@@ -3798,7 +3798,7 @@ async function handleAdminVoiceAutoBatch(env) {
     ok: true,
     ...r,
     message: (Number(r.generated || 0) === 0 && r.lastError)
-      ? `⚠️ لم يتم توليد أصوات (${r.lastError})`
-      : `🎙️ تمت معالجة دفعة آمنة: تم توليد ${r.generated || 0} صوت جديد (المخزّن مسبقاً: ${r.alreadyCached || 0} من أصل ${r.totalQueueSize || 108}).`
+      ? `تنبيه خدمة الصوت: ${r.lastError}`
+      : `🎙️ تمت معالجة الدفعة: تم توليد ${r.generated || 0} صوت جديد (المخزّن مسبقاً: ${r.alreadyCached || 0} من أصل ${r.totalQueueSize || 108}).`
   });
 }
