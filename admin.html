@@ -1867,6 +1867,103 @@
   }
 })();
 
+
+
+// ============================================================================
+// المرحلة 54: نافذة تنبيه أنيقة ومحترمة بدلاً من رسائل الخطأ التقنية الفظة
+// ============================================================================
+(function initPoliteNoticeModalV54() {
+  if (document.getElementById('politeNoticeModal54')) return;
+
+  const st = document.createElement('style');
+  st.id = 'politeNoticeV54Styles';
+  st.textContent = `
+    #politeNoticeModal54 {
+      position: fixed; inset: 0; z-index: 995;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    #politeNoticeModal54.open54 { display: flex; }
+    .pn-card54 {
+      width: 100%; max-width: 390px;
+      background: linear-gradient(160deg, #0f172a, #172554);
+      border: 1.5px solid rgba(250, 204, 21, 0.55);
+      border-radius: 18px; padding: 18px 16px;
+      color: #f8fafc; text-align: center;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+    }
+    .pn-badge54 {
+      display: inline-block; font-size: 0.7rem; font-weight: 800;
+      padding: 3px 10px; border-radius: 999px;
+      background: rgba(250, 204, 21, 0.16); color: #fde047;
+      border: 1px solid rgba(250, 204, 21, 0.35); margin-bottom: 8px;
+    }
+    .pn-title54 { font-size: 0.98rem; font-weight: 900; color: #fde047; margin-bottom: 6px; }
+    .pn-msg54 { font-size: 0.82rem; line-height: 1.6; color: #e2e8f0; margin-bottom: 14px; }
+    .pn-btn54 {
+      width: 100%; padding: 9px 14px; border: none; border-radius: 11px;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0f172a; font-size: 0.82rem; font-weight: 900; cursor: pointer;
+    }
+  `;
+  document.head.appendChild(st);
+
+  const wrap = document.createElement('div');
+  wrap.id = 'politeNoticeModal54';
+  wrap.innerHTML = `
+    <div class="pn-card54">
+      <div class="pn-badge54" id="pnBadge54">إشعار عالم التحديات</div>
+      <div class="pn-title54" id="pnTitle54">تنبيه لطيف</div>
+      <div class="pn-msg54" id="pnMsg54"></div>
+      <button type="button" class="pn-btn54" id="pnOkBtn54">حسناً</button>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+
+  function sanitizePoliteMessage(raw) {
+    const txt = String(raw || '').trim();
+    if (!txt) return 'يرجى المحاولة مرة أخرى بعد قليل.';
+    const lower = txt.toLowerCase();
+    if (lower.includes('err_no_gemini_key') || lower.includes('gemini_api_key')) {
+      return 'خدمة توليد الأصوات السحابية بانتظار ضبط مفتاح Gemini في إعدادات الخادم.';
+    }
+    if (lower.includes('429') || lower.includes('quota') || lower.includes('rate')) {
+      return 'تم بلوغ الحد المؤقت لطلبات التوليد حالياً؛ يُرجى المحاولة بعد قليل.';
+    }
+    if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
+      return 'تعذر الوصول للخادم حالياً؛ يرجى التحقق من الاتصال بالإنترنت وإعادة المحاولة.';
+    }
+    return txt.replace(/^⚠️\s*/g, '').replace(/خطأ داخلي في الخادم:\s*/g, '');
+  }
+
+  window.showPoliteNotice54 = function(message, title = 'رسالة تنبيه') {
+    const clean = sanitizePoliteMessage(message);
+    const tEl = document.getElementById('pnTitle54');
+    const mEl = document.getElementById('pnMsg54');
+    if (tEl) tEl.textContent = title;
+    if (mEl) mEl.textContent = clean;
+    wrap.classList.add('open54');
+  };
+
+  document.getElementById('pnOkBtn54').onclick = () => wrap.classList.remove('open54');
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.classList.remove('open54'); });
+
+  // عرض التنبيهات الهامة أو رسائل التوليد في نافذة أنيقة بدلاً من صبغة الخطأ التقني الفظ
+  if (typeof window.AdminAppDummy !== 'undefined' && typeof window.AdminAppDummy.toast === 'function') {
+    const origToast = window.AdminAppDummy.toast.bind(window.AdminAppDummy);
+    window.AdminAppDummy.toast = function(msg, isErr) {
+      const s = String(msg || '');
+      if (isErr && (s.includes('ERR_') || s.includes('Gemini') || s.includes('الخادم') || s.includes('400') || s.includes('500'))) {
+        window.showPoliteNotice54(s, 'تنبيه النظام');
+        return;
+      }
+      return origToast(msg, isErr);
+    };
+  }
+})();
+
 </script>
 </body>
 </html>
