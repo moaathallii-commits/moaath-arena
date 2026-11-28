@@ -931,7 +931,7 @@ async function handleAdminUpdateConfig(env, body) {
   }
   if (body.lockedModes && typeof body.lockedModes === 'object') {
     const curLocks = (await fbGet(env, 'arena_world/config/lockedModes')) || {};
-    for (const k of ['tower_match', 'hill_drive', 'cyber_shooter', 'weekly', 'pvp', 'events']) {
+    for (const k of ['tower_match', 'hill_drive', 'cyber_shooter', 'weekly', 'record', 'pvp', 'events']) {
       if (typeof body.lockedModes[k] === 'boolean') {
         curLocks[k] = body.lockedModes[k];
       }
