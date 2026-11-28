@@ -327,6 +327,21 @@
       </div>
 
       <div class="card">
+        <h4>🎟️ رسوم الدخول حسب نوع الجولة (الأسبوعية / كسر الرقم القياسي)</h4>
+        <div class="grid2">
+          <div class="field">
+            <label>رسوم جولة كسر الرقم القياسي (عملة)</label>
+            <input type="number" id="adminRecordFeeInput" min="1" value="10" />
+          </div>
+          <div class="field">
+            <label>رسوم الجولة الأسبوعية (عملة)</label>
+            <input type="number" id="adminWeeklyFeeInput" min="1" value="10" />
+          </div>
+        </div>
+        <button type="button" class="btn btn-gold" style="width:100%;" id="saveModeFeesBtn">💾 حفظ رسوم أنواع الجولات</button>
+      </div>
+
+      <div class="card">
         <h4>⚔️ تحديد سعر كل شخصية (18 مقاتلاً)</h4>
         <div class="grid2">
           <div class="field">
@@ -1734,6 +1749,53 @@
     };
   }
   setTimeout(renderCharPricesSummary, 600);
+})();
+
+
+
+// المرحلة 48: حفظ رسوم أنواع الجولات (كسر الرقم القياسي / الأسبوعية) وتحديث أسماء الشخصيات
+(function initAdminModeFeesV48() {
+  const saveModeBtn = document.getElementById('saveModeFeesBtn');
+  if (saveModeBtn) {
+    saveModeBtn.addEventListener('click', async () => {
+      const recordEntryCostPts = Math.max(1, Math.floor(Number(document.getElementById('adminRecordFeeInput')?.value || 10)));
+      const weeklyEntryCostPts = Math.max(1, Math.floor(Number(document.getElementById('adminWeeklyFeeInput')?.value || 10)));
+      saveModeBtn.disabled = true;
+      try {
+        const res = await api('/admin/config', { recordEntryCostPts, weeklyEntryCostPts });
+        if (typeof showToast === 'function') {
+          showToast((res && res.message) || `✅ تم حفظ رسوم الجولات (كسر الرقم: ${recordEntryCostPts} | الأسبوعية: ${weeklyEntryCostPts})`, false);
+        }
+        if (typeof loadDashboard === 'function') loadDashboard();
+      } catch (e) {
+        if (typeof showToast === 'function') showToast((e && e.message) || 'تعذر حفظ رسوم الجولات', true);
+      } finally {
+        saveModeBtn.disabled = false;
+      }
+    });
+  }
+
+  // تعبئة قيم الرسوم تلقائياً عند تحميل لوحة الإدارة
+  if (typeof window.fetch === 'function') {
+    const prevFetch48 = window.fetch.bind(window);
+    window.fetch = async function(...args) {
+      const resp = await prevFetch48(...args);
+      try {
+        if (String(args[0] || '').includes('/admin/dashboard')) {
+          const clone = resp.clone();
+          const data = await clone.json().catch(() => null);
+          const cfg = data && data.config;
+          if (cfg) {
+            const rInp = document.getElementById('adminRecordFeeInput');
+            const wInp = document.getElementById('adminWeeklyFeeInput');
+            if (rInp && cfg.recordEntryCostPts !== undefined) rInp.value = Number(cfg.recordEntryCostPts);
+            if (wInp && cfg.weeklyEntryCostPts !== undefined) wInp.value = Number(cfg.weeklyEntryCostPts);
+          }
+        }
+      } catch (_) {}
+      return resp;
+    };
+  }
 })();
 
 </script>

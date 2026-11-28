@@ -5931,7 +5931,7 @@
   const prevVoice = window.ArenaVoice || {};
   window.ArenaVoice = {
     ...prevVoice,
-    getCharImgUrl: (cid) => `./assets/chars/${String(cid || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '')}.jpg?v=47`,
+    getCharImgUrl: (cid) => `./assets/chars/${String(cid || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '')}.jpg?v=48`,
     getShopImgUrl: prevVoice.getShopImgUrl || ((item) => `./assets/shop/${item.id}.png`),
     prefetchCharacter: async function(characterId) {
       if (localStorage.getItem('arena_data_saver') === '1') return;
@@ -6045,7 +6045,7 @@
 
     getGuardianPortraitUrl(charId) {
       const cid = String(charId || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
-      return `./assets/guardians/${cid}_evil.jpg?v=47`;
+      return `./assets/guardians/${cid}_evil.jpg?v=48`;
     },
 
     getFallbackCharUrl(charId) {
@@ -7205,11 +7205,12 @@ ${shareUrl}`;
       setTimeout(() => {
         const prices = (ArenaApp.profile && ArenaApp.profile.charPrices) || {};
         const unlockedMap = (ArenaApp.profile && ArenaApp.profile.unlockedChars) || {};
-        document.querySelectorAll('[data-char-id], [onclick*="selectCharacter"]').forEach((card) => {
+        document.querySelectorAll('.char-card').forEach((card) => {
           if (card.querySelector('.char-ab-meta45')) return;
           let cid = card.getAttribute('data-char-id') || '';
           if (!cid) {
-            const oc = card.getAttribute('onclick') || '';
+            const btn = card.querySelector('[onclick*="selectCharacter"]');
+            const oc = (btn && btn.getAttribute('onclick')) || '';
             const m = oc.match(/selectCharacter\(['"]([^'"]+)['"]\)/);
             if (m) cid = m[1];
           }
@@ -7629,13 +7630,13 @@ ${shareUrl}`;
 
 
 // ============================================================================
-// المرحلة 47: إصلاح حفظ أسعار الشخصيات (api بدلاً من adminApi) وضمان تحديث الصور (?v=47)
+// المرحلة 47: إصلاح حفظ أسعار الشخصيات (api بدلاً من adminApi) وضمان تحديث الصور (?v=48)
 // ============================================================================
 (function initFixPhase47() {
   if (typeof ArenaApp === 'undefined') return;
-  const IMG_VER_47 = 'v47';
+  const IMG_VER_47 = 'v48';
 
-  // ضمان إلحاق ?v=47 بأي رابط صورة شخصية أو حارس إذا لم يكن مضافاً
+  // ضمان إلحاق ?v=48 بأي رابط صورة شخصية أو حارس إذا لم يكن مضافاً
   function bustCharOrGuardianUrl47(url) {
     if (!url || typeof url !== 'string') return url;
     if ((url.includes('/assets/chars/') || url.includes('/assets/guardians/')) && !url.includes('v=')) {
@@ -7672,6 +7673,235 @@ ${shareUrl}`;
       return r;
     };
   }
+})();
+
+
+
+// ============================================================================
+// المرحلة 48: حزمة الإصلاحات الشاملة والتفاعلات الخارقة (v48)
+// 1. تصحيح وتوحيد أسماء الشخصيات الـ 18 لتتطابق مع المقاتلين الواقعيين
+// 2. تحديث اسم وصورة الشخصية في الصفحة الرئيسية فوراً عند التبديل
+// 3. ضبط صوت دقات القلب ليعمل حصراً في آخر 8 ثوانٍ لكل جولة
+// 4. تفاعلات الدمج الخارق (قنبلة + مدفع صف / قنبلة + جوكر / قنبلة + كومبو عالٍ)
+// ============================================================================
+(function initMasterFixesPhase48() {
+  if (typeof ArenaApp === 'undefined') return;
+
+  const WARRIOR_NAMES_48 = {
+    buddy:          'بندق - مقاتل الفجر',
+    lolo:           'لولو - فارسة الرياح',
+    noor:           'نور - حارسة النور',
+    chef:           'الشيف - حدّاد اللهب',
+    pastry:         'ليان - خيميائية القصر',
+    athlete:        'الرياضي - مبارز السرعة',
+    sheikh:         'الشيخ - حكيم الحصن',
+    saver:          'المدخر - حارس الخزائن',
+    homemaker:      'مدبّرة الميدان',
+    coach_sakhr:    'كابتن صخر - قائد الحمم',
+    grand_chef:     'الشيف الكبير - سيد الأفران',
+    princess_layla: 'الأميرة ليلى - ملكة الصقيع',
+    butler_farid:   'السيد فريد - نبيل الظلال',
+    friend_fadi:    'فادي - فارس العاصفة',
+    anime_zain:     'زين - سيد الصواعق',
+    anime_ryu:      'ريو - ساموراي الظل',
+    anime_ritaj:    'ريتاج - فارسة الكريستال',
+    friend_saad:    'سعد - إمبراطور المجرة'
+  };
+
+  // 1) تحديث أسماء الشخصيات في ARENA_CHARACTERS فور تحميل الصفحة
+  if (Array.isArray(window.ARENA_CHARACTERS)) {
+    window.ARENA_CHARACTERS.forEach((ch) => {
+      if (ch && WARRIOR_NAMES_48[ch.id]) ch.name = WARRIOR_NAMES_48[ch.id];
+    });
+  }
+
+  // 2) مزامنة اسم وصورة الشخصية في الصفحة الرئيسية فوراً عند التبديل أو المزامنة
+  function syncHomeCompanion48(charId) {
+    const cid = String(charId || (ArenaApp.profile && ArenaApp.profile.activeCharacterId) || 'buddy');
+    const nameEl = document.getElementById('companionName');
+    const imgEl = document.getElementById('companionImg');
+    if (nameEl) {
+      nameEl.textContent = WARRIOR_NAMES_48[cid] || cid;
+    }
+    if (imgEl) {
+      imgEl.src = `./assets/chars/${cid}.jpg?v=48`;
+    }
+  }
+
+  const origSelChar48 = ArenaApp.selectCharacter ? ArenaApp.selectCharacter.bind(ArenaApp) : null;
+  if (origSelChar48) {
+    ArenaApp.selectCharacter = async function(characterId) {
+      const res = await origSelChar48(characterId);
+      syncHomeCompanion48(characterId);
+      return res;
+    };
+  }
+
+  const origSyncProf48 = ArenaApp.syncProfile ? ArenaApp.syncProfile.bind(ArenaApp) : null;
+  if (origSyncProf48) {
+    ArenaApp.syncProfile = async function(...args) {
+      const res = await origSyncProf48(...args);
+      syncHomeCompanion48(ArenaApp.profile && ArenaApp.profile.activeCharacterId);
+      return res;
+    };
+  }
+
+  // 3) ضبط صوت دقات القلب ليكون في آخر 8 ثوانٍ فقط لكل جولة
+  let lastRoundTimeLeft48 = 99;
+  if (typeof MythicFX !== 'undefined' && typeof MythicFX.playHeartbeat === 'function') {
+    const origBeat48 = MythicFX.playHeartbeat.bind(MythicFX);
+    MythicFX.playHeartbeat = function() {
+      if (lastRoundTimeLeft48 > 8 || lastRoundTimeLeft48 <= 0) return;
+      return origBeat48();
+    };
+  }
+
+  // 4) تفاعلات الدمج الخارق (قنبلة + ضربة خارقة أخرى)
+  const STYLE_ID = 'superComboV48Styles';
+  if (!document.getElementById(STYLE_ID)) {
+    const st = document.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = `
+      @keyframes superComboBanner48 {
+        0%   { opacity: 0; transform: translate(-50%, -18px) scale(0.85); }
+        18%  { opacity: 1; transform: translate(-50%, 0px) scale(1.06); }
+        82%  { opacity: 1; transform: translate(-50%, 0px) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -14px) scale(0.95); }
+      }
+      #superComboBanner48 {
+        position: fixed;
+        top: 96px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 960;
+        padding: 7px 16px;
+        border-radius: 999px;
+        font-size: 0.82rem;
+        font-weight: 900;
+        color: #fff;
+        background: linear-gradient(135deg, #dc2626, #f59e0b, #7c3aed);
+        border: 1.5px solid #fef08a;
+        box-shadow: 0 0 24px rgba(245, 158, 11, 0.75);
+        pointer-events: none;
+        display: none;
+        white-space: nowrap;
+      }
+      #superComboBanner48.show48 {
+        display: block;
+        animation: superComboBanner48 1.35s ease forwards;
+      }
+      @keyframes megaCrossWave48 {
+        0%   { opacity: 0.95; transform: scale(0.2); }
+        100% { opacity: 0; transform: scale(1.45); }
+      }
+      #megaCrossFx48 {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 955;
+        display: none;
+        background:
+          linear-gradient(90deg, transparent 46%, rgba(250,204,21,0.75) 50%, transparent 54%),
+          linear-gradient(0deg, transparent 46%, rgba(56,189,248,0.75) 50%, transparent 54%);
+      }
+      #megaCrossFx48.fire48 {
+        display: block;
+        animation: megaCrossWave48 0.42s ease-out forwards;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  let comboBannerEl = document.getElementById('superComboBanner48');
+  if (!comboBannerEl) {
+    comboBannerEl = document.createElement('div');
+    comboBannerEl.id = 'superComboBanner48';
+    document.body.appendChild(comboBannerEl);
+  }
+  let megaCrossEl = document.getElementById('megaCrossFx48');
+  if (!megaCrossEl) {
+    megaCrossEl = document.createElement('div');
+    megaCrossEl.id = 'megaCrossFx48';
+    document.body.appendChild(megaCrossEl);
+  }
+
+  let recentPower48 = { type: '', at: 0 };
+
+  function triggerSuperComboReaction48(title, color) {
+    if (comboBannerEl) {
+      comboBannerEl.textContent = title;
+      comboBannerEl.classList.remove('show48');
+      void comboBannerEl.offsetWidth;
+      comboBannerEl.classList.add('show48');
+    }
+    if (megaCrossEl) {
+      megaCrossEl.classList.remove('fire48');
+      void megaCrossEl.offsetWidth;
+      megaCrossEl.classList.add('fire48');
+    }
+    if (typeof MythicFX !== 'undefined' && MythicFX.tone) {
+      MythicFX.tone(180, 0.14, 'sawtooth', 0.16);
+      setTimeout(() => MythicFX.tone(520, 0.18, 'triangle', 0.14), 70);
+    }
+    if (navigator.vibrate) {
+      try { navigator.vibrate([35, 20, 50]); } catch (_) {}
+    }
+  }
+
+  if (window.MoaathTowerEngine && window.MoaathTowerEngine.TowerEngine) {
+    const TEProto48 = window.MoaathTowerEngine.TowerEngine.prototype;
+    const origStart48 = TEProto48.start;
+    const origEmit48 = TEProto48._emit;
+
+    TEProto48.start = function(...args) {
+      lastRoundTimeLeft48 = 99;
+      recentPower48 = { type: '', at: 0 };
+      return origStart48.apply(this, args);
+    };
+
+    TEProto48._emit = function(ev, payload) {
+      const tLeft = Number(this.timeLeft ?? this.remainingSec ?? (payload && payload.timeLeft) ?? lastRoundTimeLeft48);
+      if (!isNaN(tLeft)) lastRoundTimeLeft48 = tLeft;
+
+      // تشغيل دقات القلب حصراً في آخر 8 ثوانٍ
+      if (lastRoundTimeLeft48 > 0 && lastRoundTimeLeft48 <= 8) {
+        if (typeof MythicFX !== 'undefined' && MythicFX.playHeartbeat) {
+          MythicFX.playHeartbeat();
+        }
+      }
+
+      // رصد دمج القنبلة مع ضربة خارقة أخرى أو كومبو عالٍ خلال نافذة 4 ثوانٍ
+      const now = Date.now();
+      const itemUsed = String((payload && (payload.item || payload.power || payload.skill || payload.type)) || '');
+      const combo = Number((payload && payload.combo) || 0);
+
+      if (ev === 'skillUsed' || ev === 'powerUsed' || itemUsed.includes('bomb') || itemUsed.includes('row') || itemUsed.includes('wild')) {
+        if (recentPower48.type && (now - recentPower48.at) <= 4500 && recentPower48.type !== itemUsed) {
+          triggerSuperComboReaction48('💥 دمج خارق: انفجار الصاعقة المتقاطع!', '#facc15');
+          recentPower48 = { type: '', at: 0 };
+        } else {
+          recentPower48 = { type: itemUsed || 'special', at: now };
+        }
+      } else if ((ev === 'matchCleared' || ev === 'combo') && combo >= 4 && recentPower48.type && (now - recentPower48.at) <= 4500) {
+        triggerSuperComboReaction48('🔥 دمج القنبلة + كومبو خارق: موجة التدمير!', '#fb7185');
+        recentPower48 = { type: '', at: 0 };
+      }
+
+      return origEmit48.apply(this, arguments);
+    };
+  }
+
+  // تحديث الرسوم في واجهة بدء الجولة الأسبوعية وكسر الرقم القياسي
+  const origStartWeekly48 = ArenaApp.startWeeklyFlow ? ArenaApp.startWeeklyFlow.bind(ArenaApp) : null;
+  if (origStartWeekly48) {
+    ArenaApp.startWeeklyFlow = function(gameId) {
+      const cfgFee = Number(this.profile && this.profile.config && this.profile.config.weeklyEntryCostPts);
+      if (cfgFee > 0) return this.startFlow(gameId, 'weekly', cfgFee);
+      return origStartWeekly48(gameId);
+    };
+  }
+
+  setTimeout(() => syncHomeCompanion48(ArenaApp.profile && ArenaApp.profile.activeCharacterId), 700);
 })();
 
 </script>
