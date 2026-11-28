@@ -24,24 +24,24 @@ const VIP_CHARS = ['coach_sakhr', 'grand_chef', 'princess_layla', 'butler_farid'
 
 
 const ALL_CHAR_META = [
-  { id: 'buddy',          name: 'بندق الودود',    tier: 'basic', defaultPrice: 0 },
-  { id: 'lolo',           name: 'لولو',           tier: 'basic', defaultPrice: 0 },
-  { id: 'noor',           name: 'نور',            tier: 'basic', defaultPrice: 0 },
-  { id: 'chef',           name: 'الشيف',          tier: 'basic', defaultPrice: 0 },
-  { id: 'pastry',         name: 'الحلواني',       tier: 'basic', defaultPrice: 0 },
-  { id: 'athlete',        name: 'الرياضي',        tier: 'basic', defaultPrice: 0 },
-  { id: 'sheikh',         name: 'الشيخ',          tier: 'basic', defaultPrice: 0 },
-  { id: 'saver',          name: 'المدخر',         tier: 'basic', defaultPrice: 0 },
-  { id: 'homemaker',      name: 'ربة المنزل',     tier: 'basic', defaultPrice: 0 },
-  { id: 'coach_sakhr',    name: 'كابتن صخر',      tier: 'vip',   defaultPrice: 0 },
-  { id: 'grand_chef',     name: 'الشيف الكبير',   tier: 'vip',   defaultPrice: 0 },
-  { id: 'princess_layla', name: 'الأميرة ليلى',   tier: 'vip',   defaultPrice: 0 },
-  { id: 'butler_farid',   name: 'السيد فريد',     tier: 'vip',   defaultPrice: 0 },
-  { id: 'friend_fadi',    name: 'فادي',           tier: 'vip',   defaultPrice: 0 },
-  { id: 'anime_zain',     name: 'زين',            tier: 'vip',   defaultPrice: 0 },
-  { id: 'anime_ryu',      name: 'ريو',            tier: 'vip',   defaultPrice: 0 },
-  { id: 'anime_ritaj',    name: 'ريتاج',          tier: 'vip',   defaultPrice: 0 },
-  { id: 'friend_saad',    name: 'سعد',            tier: 'vip',   defaultPrice: 0 }
+  { id: 'buddy',          name: 'بندق - مقاتل الفجر',      tier: 'basic', defaultPrice: 0 },
+  { id: 'lolo',           name: 'لولو - فارسة الرياح',     tier: 'basic', defaultPrice: 0 },
+  { id: 'noor',           name: 'نور - حارسة النور',       tier: 'basic', defaultPrice: 0 },
+  { id: 'chef',           name: 'الشيف - حدّاد اللهب',     tier: 'basic', defaultPrice: 0 },
+  { id: 'pastry',         name: 'ليان - خيميائية القصر',   tier: 'basic', defaultPrice: 0 },
+  { id: 'athlete',        name: 'الرياضي - مبارز السرعة',  tier: 'basic', defaultPrice: 0 },
+  { id: 'sheikh',         name: 'الشيخ - حكيم الحصن',      tier: 'basic', defaultPrice: 0 },
+  { id: 'saver',          name: 'المدخر - حارس الخزائن',   tier: 'basic', defaultPrice: 0 },
+  { id: 'homemaker',      name: 'مدبّرة الميدان',          tier: 'basic', defaultPrice: 0 },
+  { id: 'coach_sakhr',    name: 'كابتن صخر - قائد الحمم',  tier: 'vip',   defaultPrice: 0 },
+  { id: 'grand_chef',     name: 'الشيف الكبير - سيد الأفران', tier: 'vip', defaultPrice: 0 },
+  { id: 'princess_layla', name: 'الأميرة ليلى - ملكة الصقيع', tier: 'vip', defaultPrice: 0 },
+  { id: 'butler_farid',   name: 'السيد فريد - نبيل الظلال', tier: 'vip',  defaultPrice: 0 },
+  { id: 'friend_fadi',    name: 'فادي - فارس العاصفة',     tier: 'vip',   defaultPrice: 0 },
+  { id: 'anime_zain',     name: 'زين - سيد الصواعق',       tier: 'vip',   defaultPrice: 0 },
+  { id: 'anime_ryu',      name: 'ريو - ساموراي الظل',      tier: 'vip',   defaultPrice: 0 },
+  { id: 'anime_ritaj',    name: 'ريتاج - فارسة الكريستال', tier: 'vip',   defaultPrice: 0 },
+  { id: 'friend_saad',    name: 'سعد - إمبراطور المجرة',   tier: 'vip',   defaultPrice: 0 }
 ];
 
 function getEffectiveCharPrices(config) {
@@ -1265,7 +1265,7 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     if (wt.settled || nowTs < wt.startAt || nowTs >= wt.endAt) {
       return jsonResponse({ code: 'ERR_WEEKLY_CLOSED', message: 'البطولة الأسبوعية لهذه اللعبة غير مفتوحة حالياً.' }, 400);
     }
-    cost = Math.max(1, Number(wt.entryFeePts || 10));
+    cost = Math.max(1, Number(config.weeklyEntryCostPts || wt.entryFeePts || 10));
     weeklyCycleId = wt.cycleId;
   } else if (playMode === 'record') {
     const gFees = getEffectiveGameEntryFees(config);
@@ -3348,24 +3348,24 @@ async function handleAdminPlayerUnbindDevice(env, body) {
 // نظام الأصوات البشرية للشخصيات عبر Gemini API (توليد مرة واحدة وحفظ سحابي)
 // ============================================================================
 const CHARACTER_VOICE_PERSONAS = {
-  buddy: { voiceName: 'Puck', style: 'ودود ومرح وحماسي بلهجة عربية محببة' },
-  lolo: { voiceName: 'Aoede', style: 'لطيفة ونشيطة ومشجعة' },
-  noor: { voiceName: 'Kore', style: 'واثقة ومشرقة وحماسية' },
-  chef: { voiceName: 'Fenrir', style: 'قوي وحماسي بأسلوب قائد مطبخ' },
-  pastry: { voiceName: 'Leda', style: 'ناعمة ومبهجة وحلوة النبرة' },
-  athlete: { voiceName: 'Puck', style: 'رياضي سريع وحماسي جداً' },
-  sheikh: { voiceName: 'Charon', style: 'وقور وحكيم ومشجع بثبات' },
-  saver: { voiceName: 'Kore', style: 'ذكي وهادئ وماهر في الحساب' },
-  homemaker: { voiceName: 'Aoede', style: 'دافئة ومطمئنة ومشجعة' },
-  coach_sakhr: { voiceName: 'Fenrir', style: 'صخري حازم وناري ومشجع بقوة' },
-  grand_chef: { voiceName: 'Charon', style: 'فخم وواثق بنكهة النصر' },
-  princess_layla: { voiceName: 'Leda', style: 'ملكية رقيقة وجليدية الأناقة' },
-  butler_farid: { voiceName: 'Charon', style: 'راقي ومهذب وواثق' },
-  friend_fadi: { voiceName: 'Puck', style: 'صديق مقرب مرح ومستفز بلطافة' },
-  anime_zain: { voiceName: 'Fenrir', style: 'بطل أنمي كهربائي سريع وحماسي' },
-  anime_ryu: { voiceName: 'Charon', style: 'مقاتل ظل غامض وحاد النبرة' },
-  anime_ritaj: { voiceName: 'Aoede', style: 'بطلة أنمي جليدية مشرقة وحماسية' },
-  friend_saad: { voiceName: 'Fenrir', style: 'قائد أسطوري واثق ومستفز للمنافسين' }
+  buddy:          { voiceName: 'Puck',   style: 'مقاتل شجاع وواثق بنبرة قيادية حماسية بلهجة عربية فصيحة سلسة' },
+  lolo:           { voiceName: 'Aoede',  style: 'فارسة سريعة واثقة وحماسية بنبرة أنثوية قوية ومشجعة' },
+  noor:           { voiceName: 'Kore',   style: 'حارسة نور هادئة وواثقة بنبرة أنثوية نبيلة ومشرقة' },
+  chef:           { voiceName: 'Fenrir', style: 'حداد لهب قوي الصوت وعميق وحماسي بأسلوب محارب مخضرم' },
+  pastry:         { voiceName: 'Leda',   style: 'خيميائية ذكية وغامضة بنبرة أنثوية ناعمة وواثقة' },
+  athlete:        { voiceName: 'Puck',   style: 'مبارز سرعة رياضي حماسي وسريع الإيقاع' },
+  sheikh:         { voiceName: 'Charon', style: 'حكيم حصن وقور وعميق الصوت يتحدث بثبات وهيبة' },
+  saver:          { voiceName: 'Charon', style: 'حارس خزائن ذكي وحازم بنبرة رجولية هادئة وتكتيكية' },
+  homemaker:      { voiceName: 'Aoede',  style: 'قائدة ميدان متزنة وحازمة بنبرة أنثوية دافئة وقوية' },
+  coach_sakhr:    { voiceName: 'Fenrir', style: 'قائد حرس بركاني صخري حازم وناري ومشجع بقوة' },
+  grand_chef:     { voiceName: 'Charon', style: 'سيد أفران ملكي فخم وواثق بنبرة عميقة مهيبة' },
+  princess_layla: { voiceName: 'Leda',   style: 'ملكة صقيع ملكية واثقة بنبرة أنثوية راقية وحاسمة' },
+  butler_farid:   { voiceName: 'Charon', style: 'نبيل ظلال أرستقراطي هادئ وعميق بنبرة غامضة فخمة' },
+  friend_fadi:    { voiceName: 'Puck',   style: 'فارس عاصفة شجاع ومندفع بنبرة شبابية حماسية' },
+  anime_zain:     { voiceName: 'Fenrir', style: 'سيد صواعق حاد وحماسي بنبرة كهربائية سريعة وقوية' },
+  anime_ryu:      { voiceName: 'Charon', style: 'ساموراي ظل هادئ وحاد بنبرة منخفضة مهيبة ومركّزة' },
+  anime_ritaj:    { voiceName: 'Kore',   style: 'فارسة كريستال شجاعة وواثقة بنبرة أنثوية نقية وحماسية' },
+  friend_saad:    { voiceName: 'Fenrir', style: 'إمبراطور مجرة عظيم ومهيب بنبرة ملكية قوية وواثقة' }
 };
 
 function buildVoiceLineText(characterId, cue, customText = '') {
