@@ -3126,9 +3126,10 @@ async function handleAdminCharacterPrice(env, body, config) {
   const price = Math.max(0, Math.floor(Number((body && body.price) || 0)));
   await fbPatch(env, 'arena_world/config/charPrices', { [charId]: price });
   const priceTxt = price > 0 ? `${price} عملة` : (meta.tier === 'vip' ? 'مقفلة لـ VIP فقط (0)' : 'مجانية (0)');
+  const mergedPrices = { ...getEffectiveCharPrices(config), [charId]: price };
   return jsonResponse({
     ok: true,
-    charPrices: { ...getEffectiveCharPrices(config), [charId]: price },
+    charPrices: mergedPrices,
     message: `✅ تم تحديد سعر شخصية (${meta.name}) إلى: ${priceTxt}.`
   });
 }
