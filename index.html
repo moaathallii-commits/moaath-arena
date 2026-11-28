@@ -1671,11 +1671,14 @@
   </div>
 
   <!-- شاشة الخطأ -->
-  <div id="errorOverlay" class="overlay hidden">
-    <h3 style="color: var(--danger);">حدث خطأ تقني</h3>
-    <p id="errorMsg" style="color: var(--silver); margin-top: 8px;"></p>
-    <div id="errorCodeBox" class="error-code">ERR_UNKNOWN</div>
-    <button class="btn btn-outline" style="max-width: 200px; margin-top: 16px;" onclick="document.getElementById('errorOverlay').classList.add('hidden')">إغلاق</button>
+  <div id="errorOverlay" class="overlay hidden" style="background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);z-index:2850;">
+    <div style="width:100%;max-width:390px;background:linear-gradient(160deg,#0f172a,#172554);border:1.5px solid rgba(250,204,21,0.55);border-radius:20px;padding:20px 16px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
+      <div style="display:inline-block;font-size:0.7rem;font-weight:800;padding:3px 11px;border-radius:999px;background:rgba(250,204,21,0.16);color:#fde047;border:1px solid rgba(250,204,21,0.35);margin-bottom:8px;">إشعار عالم التحديات</div>
+      <h3 style="color:#fde047;font-size:1.02rem;margin:0;">تنبيه لطيف</h3>
+      <p id="errorMsg" style="color:#e2e8f0;margin-top:10px;font-size:0.84rem;line-height:1.6;"></p>
+      <div id="errorCodeBox" class="error-code hidden" style="display:none !important;"></div>
+      <button class="btn btn-gold" style="max-width:210px;margin:16px auto 0;" onclick="document.getElementById('errorOverlay').classList.add('hidden')">حسناً</button>
+    </div>
   </div>
 
   <script src="./js/characters_engine.js"></script>
@@ -7993,7 +7996,7 @@ ${shareUrl}`;
 
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
-  <script src="./js/skill_book_ui.js?v=61"></script>
+  <script src="./js/skill_book_ui.js?v=64"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
@@ -8130,6 +8133,49 @@ function openSkillBookFallback58(tab) {
   d.innerHTML = '<div style="max-width:420px;width:100%;background:#0b1224;border:1.5px solid #facc15;border-radius:16px;padding:16px;color:#e2e8f0;text-align:center;"><div style="color:#fde047;font-weight:900;font-size:1rem;margin-bottom:8px;">📖 كتاب المهارات السحري (15 مهارة)</div><div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:12px;">جاري تهيئة ملف المهارات المستقل (js/skill_book_ui.js)... تأكد من رفعه داخل مجلد js/ واكتمال النشر في Actions.</div><button type="button" onclick="this.closest(\'div\').parentElement.remove()" style="padding:8px 16px;border:none;border-radius:10px;background:#f59e0b;color:#0f172a;font-weight:900;cursor:pointer;">إغلاق</button></div>';
   document.body.appendChild(d);
 }
+</script>
+
+<script>
+(function initFinalPoliteAndTowerGuardV64() {
+  function cleanErrorModalText() {
+    const ov = document.getElementById('errorOverlay');
+    if (!ov) return;
+    const h3 = ov.querySelector('h3');
+    if (h3 && h3.textContent.includes('خطأ')) h3.textContent = 'تنبيه لطيف';
+    const cb = document.getElementById('errorCodeBox');
+    if (cb) { cb.textContent = ''; cb.style.display = 'none'; cb.classList.add('hidden'); }
+    const msg = document.getElementById('errorMsg');
+    if (msg) {
+      msg.textContent = msg.textContent
+        .replace(/تعذر الوصول للخادم\.?/g, 'يرجى التحقق من الاتصال بالإنترنت والمحاولة مرة أخرى.')
+        .replace(/ERR_[A-Z0-9_]+/g, '');
+    }
+  }
+  if (typeof ArenaApp !== 'undefined' && typeof ArenaApp.showError === 'function') {
+    const origShowErr = ArenaApp.showError.bind(ArenaApp);
+    ArenaApp.showError = function(code, msg) {
+      let friendly = String(msg || 'يرجى المحاولة مرة أخرى بعد قليل.');
+      if (String(code || '').includes('NET') || friendly.includes('تعذر الوصول')) {
+        friendly = 'يرجى التحقق من الاتصال بالإنترنت والمحاولة مرة أخرى.';
+      }
+      origShowErr('', friendly);
+      cleanErrorModalText();
+    };
+  }
+  const errOvEl = document.getElementById('errorOverlay');
+  if (errOvEl) new MutationObserver(cleanErrorModalText).observe(errOvEl, { attributes: true, childList: true, subtree: true });
+
+  function enforceSingleTowerCard() {
+    const mount = document.getElementById('recordRoomMount23');
+    const cards = Array.from(document.querySelectorAll('.hero-game-card.tower'));
+    if (!cards.length) return;
+    const primary = mount ? (mount.querySelector('.hero-game-card.tower') || cards[0]) : cards[0];
+    if (mount && primary.parentElement !== mount) mount.appendChild(primary);
+    cards.forEach((c) => { if (c !== primary) c.style.display = 'none'; });
+  }
+  setTimeout(enforceSingleTowerCard, 300);
+  setInterval(enforceSingleTowerCard, 1200);
+})();
 </script>
 
 </body>
