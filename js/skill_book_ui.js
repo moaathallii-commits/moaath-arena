@@ -283,9 +283,8 @@
 
     function injectHomeMagicBookBtn() {
       if (document.getElementById('magicSkillBookBtn50')) return;
-      const compName = document.getElementById('companionName');
-      const compCard = (compName && (compName.closest('.companion-box, .companion-card, .card, .glass-card, .panel') || compName.parentElement?.parentElement?.parentElement?.parentElement))
-        || document.getElementById('homeScreen')
+      const compCard = document.querySelector('#tab-home .companion-bar')
+        || document.querySelector('.companion-bar')
         || document.getElementById('tab-home');
       if (!compCard) return;
       const btn = document.createElement('button');
@@ -299,7 +298,7 @@
         <span style="font-size:1.35rem;">✨</span>
       `;
       btn.onclick = () => window.SkillBook50.open('book');
-      compCard.insertAdjacentElement('afterend', btn);
+      if (compCard.id === 'tab-home') compCard.prepend(btn); else compCard.insertAdjacentElement('afterend', btn);
     }
     setTimeout(injectHomeMagicBookBtn, 400);
     setInterval(injectHomeMagicBookBtn, 2500);
