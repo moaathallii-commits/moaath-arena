@@ -6,7 +6,7 @@
  * - استثناء تام لـ workers.dev و firebaseio.com لمنع الغش
  */
 
-const CACHE_NAME = 'moaath-arena-smart-cache-v59';
+const CACHE_NAME = 'moaath-arena-smart-cache-v61';
 
 const CORE_ASSETS = [
   './',
@@ -14,6 +14,21 @@ const CORE_ASSETS = [
   './manifest.json',
   './js/characters_engine.js',
   './js/skill_book_ui.js',
+  './assets/books/sk_wind_slash.jpg',
+  './assets/books/sk_fire_burst.jpg',
+  './assets/books/sk_ice_lance.jpg',
+  './assets/books/sk_earth_quake.jpg',
+  './assets/books/sk_spark_bolt.jpg',
+  './assets/books/sk_order_pulse.jpg',
+  './assets/books/sk_flame_cross.jpg',
+  './assets/books/sk_frost_nova.jpg',
+  './assets/books/sk_shadow_veil.jpg',
+  './assets/books/sk_storm_chain.jpg',
+  './assets/books/sk_phoenix_wing.jpg',
+  './assets/books/sk_crystal_prism.jpg',
+  './assets/books/sk_titan_seal.jpg',
+  './assets/books/sk_galaxy_rift.jpg',
+  './assets/books/sk_emperor_judgment.jpg',
   './js/tower_match/tower_assets.js',
   './js/tower_match/tower_board.js',
   './js/tower_match/tower_engine.js',

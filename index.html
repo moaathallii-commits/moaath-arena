@@ -1247,23 +1247,6 @@
           </label>
         </div>
 
-        <!-- بطاقات الألعاب الثلاث بأيقونات فخمة (بدون تدريب مجاني وبدون زعيم يومي) -->
-        <div class="hero-game-card tower">
-          <div class="game-head">
-            <img class="game-icon-lg" src="./game_tower.png" alt="برج التحدي" />
-            <div style="flex:1;">
-              <span class="orient-badge">📱 طولية — بيد واحدة</span>
-              <h3 style="color:#fde047; margin:0;">برج التحدي اللانهائي</h3>
-              <div class="stat-row"><span>الرقم القياسي: <b id="rec-tower-score">1200</b></span><span class="jackpot-pill" id="rec-tower-jackpot">120 عملة</span></div>
-              <div style="font-size:0.72rem; color:#94a3b8;">البطل: <b id="rec-tower-holder" style="color:#fff;">إدارة العالم</b></div>
-            </div>
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <button class="btn btn-gold" style="margin:0;" id="btnRecTower" onclick="ArenaApp.startRecordFlow('tower_match')">👑 كسر الرقم (10)</button>
-            <button class="btn btn-blue" style="margin:0;" onclick="ArenaApp.startWeeklyFlow('tower_match')">🏆 البطولة الأسبوعية</button>
-          </div>
-        </div>
-
         <div id="pvpRevengeBox" class="revenge-card hidden"></div>
         <div class="hero-game-card hill hidden">
           <div class="game-head">
@@ -1301,7 +1284,25 @@
 
       <!-- تبويب غرفة كسر الرقم العالمي -->
       <div id="tab-record_room" class="hidden">
-        <div id="recordRoomMount23"></div>
+        <div id="recordRoomMount23">
+        <!-- بطاقات الألعاب الثلاث بأيقونات فخمة (بدون تدريب مجاني وبدون زعيم يومي) -->
+        <div class="hero-game-card tower">
+          <div class="game-head">
+            <img class="game-icon-lg" src="./game_tower.png" alt="برج التحدي" />
+            <div style="flex:1;">
+              <span class="orient-badge">📱 طولية — بيد واحدة</span>
+              <h3 style="color:#fde047; margin:0;">برج التحدي اللانهائي</h3>
+              <div class="stat-row"><span>الرقم القياسي: <b id="rec-tower-score">1200</b></span><span class="jackpot-pill" id="rec-tower-jackpot">120 عملة</span></div>
+              <div style="font-size:0.72rem; color:#94a3b8;">البطل: <b id="rec-tower-holder" style="color:#fff;">إدارة العالم</b></div>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button class="btn btn-gold" style="margin:0;" id="btnRecTower" onclick="ArenaApp.startRecordFlow('tower_match')">👑 كسر الرقم (10)</button>
+            <button class="btn btn-blue" style="margin:0;" onclick="ArenaApp.startWeeklyFlow('tower_match')">🏆 البطولة الأسبوعية</button>
+          </div>
+        </div>
+
+        </div>
       </div>
 
       <!-- التبويب 2: البطولات الأسبوعية المفصّلة -->
@@ -1860,9 +1861,16 @@
       },
 
       showError(code, msg) {
-        document.getElementById('errorCodeBox').textContent = code;
-        document.getElementById('errorMsg').textContent = msg;
-        document.getElementById('errorOverlay').classList.remove('hidden');
+        const cleanMsg = String(msg || 'يرجى المحاولة مرة أخرى بعد قليل.').replace(/^⚠️\s*/g, '');
+        const codeBox = document.getElementById('errorCodeBox');
+        if (codeBox) {
+          codeBox.textContent = '';
+          codeBox.classList.add('hidden');
+        }
+        const msgEl = document.getElementById('errorMsg');
+        if (msgEl) msgEl.textContent = cleanMsg;
+        const ov = document.getElementById('errorOverlay');
+        if (ov) ov.classList.remove('hidden');
       },
 
       async api(path, body = {}) {
@@ -5615,7 +5623,7 @@
 
       ArenaApp.mountRecordRoom23 = function() {
         const mount = document.getElementById('recordRoomMount23');
-        const towerCard = document.querySelector('#tab-home .hero-game-card.tower');
+        const towerCard = document.querySelector('#recordRoomMount23 .hero-game-card.tower') || document.querySelector('.hero-game-card.tower');
         if (!mount || !towerCard) return;
         towerCard.classList.remove('hidden');
         const wkBtn = towerCard.querySelector('.btn-blue');
@@ -7985,7 +7993,7 @@ ${shareUrl}`;
 
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
-  <script src="./js/skill_book_ui.js?v=59"></script>
+  <script src="./js/skill_book_ui.js?v=61"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
