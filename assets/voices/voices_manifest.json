@@ -1,1 +1,15 @@
-
+{
+  "version": "v62",
+  "storageMode": "firebase_cloud_cache + client_cache_storage + github_manifest",
+  "totalExpectedClips": 108,
+  "charactersCount": 18,
+  "cuesPerCharacter": [
+    "welcome",
+    "start",
+    "win",
+    "lose",
+    "shop",
+    "taunt"
+  ],
+  "note": "تُخزَّن المقاطع الصوتية المولّدة سحابياً في Firebase (arena_world/voice_cache) وعلى جهاز اللاعب (moaath-arena-voices-v1). في حال ظهور (429) من Gemini API فهذا يعني انتهاء حصة المفتاح الحالية مؤقتاً أو الحاجة لتفعيل الفوترة/مفتاح آخر."
+}
