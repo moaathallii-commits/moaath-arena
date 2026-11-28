@@ -2131,7 +2131,7 @@
           return `
             <div class="char-card ${isVip ? 'vip' : ''} ${isSelected ? 'selected' : ''}">
               <span class="char-badge ${isVip ? 'badge-vip' : 'badge-basic'}">${isVip ? 'VIP' : 'أساسية'}</span>
-              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" onerror="this.onerror=null;this.src='./assets/chars/buddy.jpg';" /></div>
+              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" onerror="this.onerror=null;this.src='./assets/chars/buddy.jpg';" /></div>
               <strong style="color:${isVip ? 'var(--gold-light)' : '#fff'}; font-size:0.86rem;">${ch.name}</strong>
               <p style="font-size:0.72rem; color:var(--silver); margin:5px 0; min-height:30px;">${ch.skillDesc}</p>
               ${isSelected
@@ -5931,7 +5931,7 @@
   const prevVoice = window.ArenaVoice || {};
   window.ArenaVoice = {
     ...prevVoice,
-    getCharImgUrl: prevVoice.getCharImgUrl || ((cid) => `./assets/chars/${cid || 'buddy'}.jpg`),
+    getCharImgUrl: (cid) => `./assets/chars/${String(cid || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '')}.jpg?v=47`,
     getShopImgUrl: prevVoice.getShopImgUrl || ((item) => `./assets/shop/${item.id}.png`),
     prefetchCharacter: async function(characterId) {
       if (localStorage.getItem('arena_data_saver') === '1') return;
@@ -6045,7 +6045,7 @@
 
     getGuardianPortraitUrl(charId) {
       const cid = String(charId || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
-      return `./assets/guardians/${cid}_evil.jpg`;
+      return `./assets/guardians/${cid}_evil.jpg?v=47`;
     },
 
     getFallbackCharUrl(charId) {
@@ -7228,6 +7228,448 @@ ${shareUrl}`;
         });
       }, 60);
       return res;
+    };
+  }
+})();
+
+
+
+// ============================================================================
+// المرحلة 46: حزمة ترقية المؤثرات السينمائية المتوازنة (v46)
+// تجمع بين إبهار الإعلان وسلاسة رؤية الرقعة للاعب المحترف (60 FPS):
+// 1. شرارات متوهجة حادة (Additive Glow Sparks) بدلاً من الدوائر المسطّحة الكبيرة
+// 2. قوس برق متوهج (Lightning Arc) عند التفجير والضربات الحاسمة
+// 3. طيران العملات الذهبية نحو عداد النقاط + شرارات ضرر متجهة نحو شريط صحة الزعيم
+// 4. بوابة انتقال سريعة بين الطوابق (0.42s Portal Swirl) دون حجب الرقعة طويلاً
+// 5. حوض جزيئات محكوم (Max 55 particles) + مفتاح تبديل جودة المؤثرات (سينمائي / خفيف)
+// ============================================================================
+(function initCinematicBalancedVfxPhase46() {
+  if (typeof ArenaApp === 'undefined') return;
+
+  const PREF_KEY = 'moaath_vfx_mode_v46'; // 'cinematic' | 'lite'
+  let vfxMode = localStorage.getItem(PREF_KEY) || 'cinematic';
+
+  const STYLE_ID = 'vfxPhase46Styles';
+  if (!document.getElementById(STYLE_ID)) {
+    const st = document.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = `
+      #vfx46Canvas {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 935;
+      }
+      @keyframes portalSwirl46 {
+        0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.45) rotate(0deg); }
+        35%  { opacity: 0.92; transform: translate(-50%, -50%) scale(1.08) rotate(135deg); }
+        100% { opacity: 0; transform: translate(-50%, -50%) scale(1.55) rotate(270deg); }
+      }
+      #floorPortal46 {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 240px;
+        height: 240px;
+        border-radius: 50%;
+        pointer-events: none;
+        z-index: 942;
+        display: none;
+        background:
+          conic-gradient(from 0deg, transparent 0deg, rgba(16,185,129,0.75) 75deg, rgba(56,189,248,0.85) 150deg, transparent 220deg, rgba(250,204,21,0.55) 300deg, transparent 360deg);
+        -webkit-mask-image: radial-gradient(circle, transparent 36%, #000 56%, #000 74%, transparent 95%);
+        mask-image: radial-gradient(circle, transparent 36%, #000 56%, #000 74%, transparent 95%);
+        box-shadow: 0 0 36px rgba(16, 185, 129, 0.45);
+      }
+      #floorPortal46.active46 {
+        display: block;
+        animation: portalSwirl46 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+      @keyframes hudPulse46 {
+        0%   { transform: scale(1); filter: brightness(1); }
+        45%  { transform: scale(1.08); filter: brightness(1.45); }
+        100% { transform: scale(1); filter: brightness(1); }
+      }
+      .hud-hit-flash46 {
+        animation: hudPulse46 0.24s ease-out;
+      }
+      #vfx46ToggleBtn {
+        position: fixed;
+        bottom: 12px;
+        left: 12px;
+        z-index: 941;
+        padding: 5px 9px;
+        border-radius: 10px;
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        background: rgba(15, 23, 42, 0.86);
+        color: #e2e8f0;
+        font-size: 0.66rem;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  let portalEl = document.getElementById('floorPortal46');
+  if (!portalEl) {
+    portalEl = document.createElement('div');
+    portalEl.id = 'floorPortal46';
+    document.body.appendChild(portalEl);
+  }
+
+  const MAX_PARTICLES_46 = 55;
+  const MAX_ARCS_46 = 8;
+  const MAX_FLYERS_46 = 14;
+
+  const VfxEngine46 = {
+    canvas: null,
+    ctx: null,
+    sparks: [],
+    arcs: [],
+    flyers: [],
+    raf: null,
+    lastPointer: { x: window.innerWidth * 0.5, y: window.innerHeight * 0.52 },
+
+    ensure() {
+      if (vfxMode === 'lite') return null;
+      if (!this.canvas) {
+        const c = document.createElement('canvas');
+        c.id = 'vfx46Canvas';
+        document.body.appendChild(c);
+        this.canvas = c;
+        this.ctx = c.getContext('2d');
+        this.resize();
+        window.addEventListener('resize', () => this.resize(), { passive: true });
+      }
+      return this.ctx;
+    },
+
+    resize() {
+      if (!this.canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.canvas.width = Math.floor(window.innerWidth * dpr);
+      this.canvas.height = Math.floor(window.innerHeight * dpr);
+      if (this.ctx) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    },
+
+    findTargetRect(selectors, fallbackX, fallbackY) {
+      for (const sel of selectors) {
+        const el = document.querySelector(sel);
+        if (el && el.offsetParent !== null) {
+          const r = el.getBoundingClientRect();
+          if (r.width > 4 && r.height > 4) {
+            return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5, el };
+          }
+        }
+      }
+      return { x: fallbackX, y: fallbackY, el: null };
+    },
+
+    // 1) شرارات متوهجة حادة وسريعة التلاشي (تستبدل الدوائر المسطّحة الكبيرة)
+    emitSparks(x, y, color = '#fde047', count = 12) {
+      if (!this.ensure()) return;
+      const n = Math.min(count, 18);
+      for (let i = 0; i < n; i++) {
+        if (this.sparks.length >= MAX_PARTICLES_46) this.sparks.shift();
+        const ang = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.55;
+        const spd = 2.4 + Math.random() * 5.2;
+        this.sparks.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.1,
+          len: 7 + Math.random() * 9,
+          life: 1,
+          decay: 0.048 + Math.random() * 0.028,
+          color
+        });
+      }
+      this.startLoop();
+    },
+
+    // 2) قوس برق متوهج بين نقطتين
+    emitLightningArc(x1, y1, x2, y2, color = '#38bdf8') {
+      if (!this.ensure()) return;
+      if (this.arcs.length >= MAX_ARCS_46) this.arcs.shift();
+      const segs = 6;
+      const pts = [{ x: x1, y: y1 }];
+      for (let i = 1; i < segs; i++) {
+        const t = i / segs;
+        const jitter = (1 - Math.abs(t - 0.5) * 1.4) * 14;
+        pts.push({
+          x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * jitter,
+          y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * jitter
+        });
+      }
+      pts.push({ x: x2, y: y2 });
+      this.arcs.push({ pts, color, life: 1, decay: 0.085 });
+      this.startLoop();
+    },
+
+    // 3) طيران العملات الذهبية نحو عداد النقاط + شرارات ضرر نحو شريط صحة الزعيم
+    emitScoreAndBossTrails(originX, originY, combo = 1) {
+      if (!this.ensure()) return;
+      const scoreTarget = this.findTargetRect(
+        ['[id*="score"]', '[id*="Score"]', '.tm-score', '.hud-score'],
+        window.innerWidth * 0.25,
+        36
+      );
+      const bossTarget = this.findTargetRect(
+        ['[id*="bossHp"]', '[id*="boss-hp"]', '.boss-hp-bar', '.tm-boss-bar', '#tm10BossTip'],
+        window.innerWidth * 0.5,
+        78
+      );
+
+      const coinCount = Math.min(3, Math.max(1, Math.floor(combo / 2) + 1));
+      for (let i = 0; i < coinCount; i++) {
+        if (this.flyers.length >= MAX_FLYERS_46) this.flyers.shift();
+        this.flyers.push({
+          kind: 'coin',
+          x: originX + (Math.random() - 0.5) * 26,
+          y: originY + (Math.random() - 0.5) * 18,
+          tx: scoreTarget.x,
+          ty: scoreTarget.y,
+          targetEl: scoreTarget.el,
+          t: 0,
+          speed: 0.055 + Math.random() * 0.02,
+          color: '#facc15'
+        });
+      }
+
+      if (this.flyers.length < MAX_FLYERS_46) {
+        this.flyers.push({
+          kind: 'bossHit',
+          x: originX,
+          y: originY,
+          tx: bossTarget.x,
+          ty: bossTarget.y,
+          targetEl: bossTarget.el,
+          t: 0,
+          speed: 0.068,
+          color: '#fb7185'
+        });
+      }
+      this.startLoop();
+    },
+
+    // 4) بوابة انتقال سريعة بين الطوابق (0.44s)
+    triggerFloorPortal() {
+      if (!portalEl) return;
+      portalEl.classList.remove('active46');
+      void portalEl.offsetWidth;
+      portalEl.classList.add('active46');
+      this.emitSparks(window.innerWidth * 0.5, window.innerHeight * 0.5, '#34d399', 16);
+      setTimeout(() => portalEl && portalEl.classList.remove('active46'), 460);
+    },
+
+    startLoop() {
+      if (this.raf) return;
+      const tick = () => {
+        const ctx = this.ensure();
+        if (!ctx) {
+          this.sparks = []; this.arcs = []; this.flyers = [];
+          this.raf = null;
+          return;
+        }
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        // رسم الشرارات المتوهجة
+        for (let i = this.sparks.length - 1; i >= 0; i--) {
+          const s = this.sparks[i];
+          s.x += s.vx;
+          s.y += s.vy;
+          s.vy += 0.16;
+          s.life -= s.decay;
+          if (s.life <= 0) { this.sparks.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.max(0, s.life);
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(s.x, s.y);
+          ctx.lineTo(s.x - s.vx * 2.1, s.y - s.vy * 2.1);
+          ctx.stroke();
+        }
+
+        // رسم أقواس البرق
+        for (let i = this.arcs.length - 1; i >= 0; i--) {
+          const a = this.arcs[i];
+          a.life -= a.decay;
+          if (a.life <= 0) { this.arcs.splice(i, 1); continue; }
+          ctx.globalAlpha = Math.max(0, a.life);
+          ctx.strokeStyle = a.color;
+          ctx.lineWidth = 3.2;
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = a.color;
+          ctx.beginPath();
+          a.pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+
+        // رسم العملات الطائرة وضربات الزعيم
+        for (let i = this.flyers.length - 1; i >= 0; i--) {
+          const f = this.flyers[i];
+          f.t += f.speed;
+          const ease = 1 - Math.pow(1 - Math.min(1, f.t), 3);
+          const cx = f.x + (f.tx - f.x) * ease;
+          const cy = f.y + (f.ty - f.y) * ease - Math.sin(ease * Math.PI) * 26;
+          ctx.globalAlpha = 1 - Math.max(0, (f.t - 0.75) * 4);
+          if (f.kind === 'coin') {
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fef9c3';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = '#fb7185';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (f.t >= 1) {
+            if (f.targetEl) {
+              f.targetEl.classList.remove('hud-hit-flash46');
+              void f.targetEl.offsetWidth;
+              f.targetEl.classList.add('hud-hit-flash46');
+            }
+            this.flyers.splice(i, 1);
+          }
+        }
+
+        ctx.restore();
+
+        if (this.sparks.length || this.arcs.length || this.flyers.length) {
+          this.raf = requestAnimationFrame(tick);
+        } else {
+          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          this.raf = null;
+        }
+      };
+      this.raf = requestAnimationFrame(tick);
+    }
+  };
+
+  document.addEventListener('pointerdown', (e) => {
+    VfxEngine46.lastPointer = { x: e.clientX, y: e.clientY };
+  }, { passive: true });
+
+  // ربط أحداث محرك البرج (مطابقة، كومبو، برق/تدمير، انتقال طابق)
+  if (window.MoaathTowerEngine && window.MoaathTowerEngine.TowerEngine) {
+    const TEProto46 = window.MoaathTowerEngine.TowerEngine.prototype;
+    const origEmit46 = TEProto46._emit;
+
+    TEProto46._emit = function(ev, payload) {
+      const r = origEmit46.apply(this, arguments);
+      const ox = VfxEngine46.lastPointer.x;
+      const oy = VfxEngine46.lastPointer.y;
+      if (ev === 'matchCleared' || ev === 'combo') {
+        const combo = Number((payload && payload.combo) || 1);
+        const colors = ['#38bdf8', '#facc15', '#34d399', '#c084fc', '#fb7185'];
+        const col = colors[(combo - 1) % colors.length];
+        VfxEngine46.emitSparks(ox, oy, col, combo >= 3 ? 16 : 9);
+        VfxEngine46.emitScoreAndBossTrails(ox, oy, combo);
+        if (combo >= 4) {
+          VfxEngine46.emitLightningArc(ox - 55, oy - 24, ox + 55, oy + 24, '#facc15');
+        }
+      } else if (ev === 'skillUsed' || ev === 'powerUsed') {
+        VfxEngine46.emitLightningArc(ox - 80, oy, ox + 80, oy, '#38bdf8');
+        VfxEngine46.emitSparks(ox, oy, '#38bdf8', 16);
+      } else if (ev === 'floorCleared' || ev === 'bossDefeated') {
+        VfxEngine46.triggerFloorPortal();
+      }
+      return r;
+    };
+  }
+
+  // زر تبديل سريع للجودة (سينمائي / خفيف) أثناء اللعب
+  function syncToggleBtn46() {
+    const tVisible = document.querySelector('#towerBoard, .tower-board, #tmBoardCanvas');
+    let btn = document.getElementById('vfx46ToggleBtn');
+    if (!tVisible || tVisible.offsetParent === null) {
+      if (btn) btn.remove();
+      return;
+    }
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'vfx46ToggleBtn';
+      btn.type = 'button';
+      btn.onclick = () => {
+        vfxMode = (vfxMode === 'cinematic') ? 'lite' : 'cinematic';
+        localStorage.setItem(PREF_KEY, vfxMode);
+        if (vfxMode === 'lite') {
+          document.body.classList.add('lite-fx');
+          const c = document.getElementById('vfx46Canvas');
+          if (c) c.remove();
+          VfxEngine46.canvas = null; VfxEngine46.ctx = null;
+        } else {
+          document.body.classList.remove('lite-fx');
+          VfxEngine46.emitSparks(window.innerWidth * 0.5, window.innerHeight * 0.45, '#38bdf8', 12);
+        }
+        syncToggleBtn46();
+        if (ArenaApp.toast) {
+          ArenaApp.toast(vfxMode === 'cinematic' ? '✨ تم تفعيل المؤثرات السينمائية المتوازنة' : '⚡ تم تفعيل وضع المؤثرات الخفيفة للبطارية', false);
+        }
+      };
+      document.body.appendChild(btn);
+    }
+    btn.textContent = vfxMode === 'cinematic' ? '✨ سينمائي' : '⚡ خفيف';
+  }
+
+  if (vfxMode === 'lite') document.body.classList.add('lite-fx');
+  setInterval(syncToggleBtn46, 1000);
+})();
+
+
+
+// ============================================================================
+// المرحلة 47: إصلاح حفظ أسعار الشخصيات (api بدلاً من adminApi) وضمان تحديث الصور (?v=47)
+// ============================================================================
+(function initFixPhase47() {
+  if (typeof ArenaApp === 'undefined') return;
+  const IMG_VER_47 = 'v47';
+
+  // ضمان إلحاق ?v=47 بأي رابط صورة شخصية أو حارس إذا لم يكن مضافاً
+  function bustCharOrGuardianUrl47(url) {
+    if (!url || typeof url !== 'string') return url;
+    if ((url.includes('/assets/chars/') || url.includes('/assets/guardians/')) && !url.includes('v=')) {
+      return url + (url.includes('?') ? '&' : '?') + 'v=' + IMG_VER_47;
+    }
+    return url;
+  }
+
+  // مراقبة أي <img> تحت assets/chars أو assets/guardians لتحديث إصدارها فوراً
+  const imgObs47 = new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === 'attributes' && m.attributeName === 'src' && m.target && m.target.tagName === 'IMG') {
+        const nu = bustCharOrGuardianUrl47(m.target.getAttribute('src'));
+        if (nu && nu !== m.target.getAttribute('src')) {
+          m.target.setAttribute('src', nu);
+        }
+      }
+    }
+  });
+  imgObs47.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['src'] });
+
+  // تحديث بطاقات الشخصيات فوراً عند فتح تبويب الملف الشخصي
+  const origRenderChars47 = ArenaApp.renderCharacters ? ArenaApp.renderCharacters.bind(ArenaApp) : null;
+  if (origRenderChars47) {
+    ArenaApp.renderCharacters = function(...args) {
+      const r = origRenderChars47(...args);
+      const grid = document.getElementById('charactersGrid');
+      if (grid) {
+        grid.querySelectorAll('img').forEach((im) => {
+          const fixedSrc = bustCharOrGuardianUrl47(im.getAttribute('src'));
+          if (fixedSrc && fixedSrc !== im.getAttribute('src')) im.setAttribute('src', fixedSrc);
+        });
+      }
+      return r;
     };
   }
 })();

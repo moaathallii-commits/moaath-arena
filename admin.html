@@ -1670,7 +1670,7 @@
     if (!box) return;
     box.innerHTML = Object.keys(CHAR_NAMES_44).map((id) => {
       const p = Number(currentCharPrices44[id] || 0);
-      const badge = p > 0 ? `<b style="color:#fde047;">${p} عملة</b>` : `<span style="color:#94a3b8;">افتراضي (0)</span>`;
+      const badge = p > 0 ? `<b style="color:#fde047;">${p} عملة</b>` : `<span style="color:#94a3b8;">0 (افتراضي)</span>`;
       return `<div style="background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.2);border-radius:8px;padding:5px 7px;display:flex;justify-content:space-between;gap:4px;">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${CHAR_NAMES_44[id]}</span>${badge}
       </div>`;
@@ -1698,13 +1698,17 @@
       if (!charId) return;
       saveBtn.disabled = true;
       try {
-        const res = await adminApi('/admin/character/price', { characterId: charId, price });
+        const res = await api('/admin/character/price', { characterId: charId, price });
         if (res && res.ok) {
           if (res.charPrices) currentCharPrices44 = res.charPrices;
           else currentCharPrices44[charId] = price;
           renderCharPricesSummary();
-          if (typeof showToast === 'function') showToast(res.message || '✅ تم حفظ سعر الشخصية');
+          if (typeof showToast === 'function') showToast(res.message || '✅ تم حفظ سعر الشخصية', false);
+        } else if (res && res.message && typeof showToast === 'function') {
+          showToast(res.message, true);
         }
+      } catch (err) {
+        if (typeof showToast === 'function') showToast((err && err.message) || 'تعذر حفظ سعر الشخصية', true);
       } finally {
         saveBtn.disabled = false;
       }
