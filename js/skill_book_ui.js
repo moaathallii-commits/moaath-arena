@@ -283,22 +283,21 @@
 
     function injectHomeMagicBookBtn() {
       if (document.getElementById('magicSkillBookBtn50')) return;
-      const compCard = document.querySelector('#tab-home .companion-bar')
-        || document.querySelector('.companion-bar')
-        || document.getElementById('tab-home');
+      const homeTab = document.getElementById('tab-home') || document.querySelector('[id*="home"]');
+      const compCard = document.querySelector('.companion-bar') || homeTab;
       if (!compCard) return;
       const btn = document.createElement('button');
       btn.id = 'magicSkillBookBtn50';
       btn.type = 'button';
       btn.innerHTML = `
         <div>
-          <div style="font-size:0.9rem;font-weight:900;color:#fde047;">📖 كتاب المهارات السحري</div>
+          <div style="font-size:0.92rem;font-weight:900;color:#fde047;">📖 كتاب المهارات السحري</div>
           <div style="font-size:0.7rem;color:#ddd6fe;">15 مهارة • صندوق الصفحات • سوق اللاعبين (2%)</div>
         </div>
         <span style="font-size:1.35rem;">✨</span>
       `;
       btn.onclick = () => window.SkillBook50.open('book');
-      if (compCard.id === 'tab-home') compCard.prepend(btn); else compCard.insertAdjacentElement('afterend', btn);
+      if (compCard === homeTab) homeTab.prepend(btn); else compCard.insertAdjacentElement('afterend', btn);
     }
     setTimeout(injectHomeMagicBookBtn, 400);
     setInterval(injectHomeMagicBookBtn, 2500);
