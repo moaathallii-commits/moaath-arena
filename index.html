@@ -1307,7 +1307,7 @@
 
       <!-- التبويب 2: البطولات الأسبوعية المفصّلة -->
       <div id="tab-weekly" class="hidden">
-        <div class="filter-row">
+        <div class="filter-row hidden">
           <button class="filter-pill active" onclick="ArenaApp.setWeeklyGame('tower_match', this)">🏰 برج التحدي</button>
           <button class="filter-pill" onclick="ArenaApp.setWeeklyGame('hill_drive', this)">🚗 قيادة التلال</button>
           <button class="filter-pill" onclick="ArenaApp.setWeeklyGame('cyber_shooter', this)">🔫 ميجا شوتر</button>
@@ -1679,8 +1679,6 @@
       <div id="errorCodeBox" class="error-code hidden" style="display:none !important;"></div>
       <button class="btn btn-gold" style="max-width:200px;margin:16px auto 0;" onclick="document.getElementById('errorOverlay').classList.add('hidden')">حسناً</button>
     </div>
-  </div>
-    <button class="btn btn-outline" style="max-width: 200px; margin-top: 16px;" onclick="document.getElementById('errorOverlay').classList.add('hidden')">إغلاق</button>
   </div>
 
   <script src="./js/characters_engine.js"></script>
@@ -2114,7 +2112,7 @@
               ? `<button class="btn btn-gold" onclick="ArenaApp.startFlow('${w.gameId}', 'weekly', ${w.entryFeePts})">🔥 دخول جولة البطولة (${w.entryFeePts} عملة)</button>`
               : `<button class="btn btn-outline" disabled>البطولة مغلقة حالياً</button>`
             }
-            <h4 style="color:var(--gold-light); margin:12px 0 6px; font-size:0.86rem;">👑 لوحة المتصدرين (المراكز 1 إلى 7)</h4>
+            
             ${rows}
           </div>
         `;
@@ -2695,22 +2693,22 @@
           } else {
             MythicFX.playBadgeUnlock();
           }
-          alert(res.message || 'تم تسجيل الحضور!');
+          this.toast(res.message || '🎉 تم تسجيل حضورك بنجاح!');
           await this.syncProfile();
           this.renderPhase3UI();
           this.renderTowerStreak();
-        } catch (err) { alert(err.message || 'تعذر تسجيل الحضور.'); }
+        } catch (err) { this.showError('ERR_STREAK', err.message || 'تعذر تسجيل الحضور حالياً.'); }
       };
 
       ArenaApp.equipTowerCosmetic = async function(payload) {
         try {
           const res = await this.api('/tower/cosmetic/equip', payload);
           MythicFX.playBadgeUnlock();
-          alert(res.message || 'تم التجهيز!');
+          this.toast(res.message || '✨ تم التجهيز بنجاح!');
           await this.syncProfile();
           this.renderPhase3UI();
           this.renderTowerStreak();
-        } catch (err) { alert(err.message || 'تعذر التجهيز.'); }
+        } catch (err) { this.showError('ERR_EQUIP', err.message || 'تعذر التجهيز حالياً.'); }
       };
 
       // Hook into loadProfile to show Hub first on fresh load and update Phase 3 UI
@@ -8000,7 +7998,7 @@ ${shareUrl}`;
 
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
-  <script src="./js/skill_book_ui.js?v=68"></script>
+  <script src="./js/skill_book_ui.js?v=69"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
@@ -8313,6 +8311,144 @@ function openSkillBookFallback58(tab) {
   }
 
   hookAppV68();
+})();
+</script>
+
+<script>
+(function initArenaQuickFixesV69() {
+  // 1) CSS لمنع تداخل النصوص العائمة والكومبو مع اسم الزعيم وشريط صحته (HP) داخل ساحة البرج
+  const st69 = document.createElement('style');
+  st69.id = 'v69BossHudSafeZoneStyles';
+  st69.textContent = `
+    #superComboBanner48 {
+      top: auto !important;
+      bottom: 118px !important;
+      font-size: 0.78rem !important;
+      padding: 6px 14px !important;
+    }
+    .combo-meter-pill {
+      top: auto !important;
+      bottom: 152px !important;
+      left: 10px !important;
+    }
+    #tmPhase10Hud {
+      top: auto !important;
+      bottom: 72px !important;
+      width: 90% !important;
+    }
+    .tm-float-dmg, .tm-floating-text, .tm-combo-pop {
+      top: 58% !important;
+    }
+    .dock-lock-badge69 {
+      position: absolute;
+      top: 2px;
+      left: 6px;
+      font-size: 0.58rem;
+      line-height: 1;
+      opacity: 0.9;
+    }
+  `;
+  document.head.appendChild(st69);
+
+  function hookV69() {
+    const app = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+    if (!app) { setTimeout(hookV69, 250); return; }
+
+    function checkLockBeforeStart(gameId, mode) {
+      const lm = (app.profile && app.profile.config && app.profile.config.lockedModes) || {};
+      if (gameId && lm[gameId]) {
+        app.showError('ERR_MODE_LOCKED', 'هذه اللعبة قيد الصيانة مؤقتاً من الإدارة.');
+        return true;
+      }
+      if (mode === 'record' && lm.record) {
+        app.showError('ERR_MODE_LOCKED', 'مسابقة كسر الرقم القياسي قيد الصيانة مؤقتاً من الإدارة.');
+        return true;
+      }
+      if (mode === 'weekly' && lm.weekly) {
+        app.showError('ERR_MODE_LOCKED', 'البطولة الأسبوعية قيد الصيانة مؤقتاً من الإدارة.');
+        return true;
+      }
+      if ((mode === 'pvp' || mode === 'pvp_create' || mode === 'pvp_join') && lm.pvp) {
+        app.showError('ERR_MODE_LOCKED', 'ساحة التحدي المباشر (PvP) قيد الصيانة مؤقتاً من الإدارة.');
+        return true;
+      }
+      if (mode === 'events' && lm.events) {
+        app.showError('ERR_MODE_LOCKED', 'أحداث التحدي قيد الصيانة مؤقتاً من الإدارة.');
+        return true;
+      }
+      return false;
+    }
+
+    // 2) منع العدّ التنازلي (3..2..1) فوراً إذا كان النمط أو اللعبة مقفلاً من الإدارة
+    if (typeof app.startFlow === 'function' && !app.__v69StartGuarded) {
+      app.__v69StartGuarded = true;
+      const origStartFlow = app.startFlow.bind(app);
+      app.startFlow = function(gameId, mode, stakePts, pvpMatchId) {
+        if (checkLockBeforeStart(gameId, mode)) return;
+        return origStartFlow(gameId, mode, stakePts, pvpMatchId);
+      };
+    }
+
+    if (typeof app.startRecordFlow === 'function' && !app.__v69RecGuarded) {
+      app.__v69RecGuarded = true;
+      const origRec = app.startRecordFlow.bind(app);
+      app.startRecordFlow = function(gameId) {
+        if (checkLockBeforeStart(gameId, 'record')) return;
+        return origRec(gameId);
+      };
+    }
+
+    if (typeof app.startWeeklyFlow === 'function' && !app.__v69WkGuarded) {
+      app.__v69WkGuarded = true;
+      const origWk = app.startWeeklyFlow.bind(app);
+      app.startWeeklyFlow = function(gameId) {
+        if (checkLockBeforeStart(gameId, 'weekly')) return;
+        return origWk(gameId);
+      };
+    }
+
+    // 3) إضافة شارة قفل صغيرة (🔒) على التبويبات المقفلة في الشريط السفلي
+    function updateDockLockBadges() {
+      const lm = (app.profile && app.profile.config && app.profile.config.lockedModes) || {};
+      const map = {
+        record_room: Boolean(lm.record || lm.tower_match),
+        weekly: Boolean(lm.weekly),
+        events: Boolean(lm.events),
+        pvp: Boolean(lm.pvp)
+      };
+      document.querySelectorAll('#bottomDock .dock-btn').forEach((btn) => {
+        const tab = btn.dataset.tab;
+        if (!(tab in map)) return;
+        btn.style.position = 'relative';
+        let b = btn.querySelector('.dock-lock-badge69');
+        if (map[tab]) {
+          if (!b) {
+            b = document.createElement('span');
+            b.className = 'dock-lock-badge69';
+            b.textContent = '🔒';
+            btn.appendChild(b);
+          }
+          btn.style.opacity = '0.72';
+        } else {
+          if (b) b.remove();
+          btn.style.opacity = '';
+        }
+      });
+    }
+
+    if (typeof app.syncProfile === 'function' && !app.__v69DockHooked) {
+      app.__v69DockHooked = true;
+      const origSync = app.syncProfile.bind(app);
+      app.syncProfile = async function(...args) {
+        const r = await origSync(...args);
+        updateDockLockBadges();
+        return r;
+      };
+    }
+    setTimeout(updateDockLockBadges, 800);
+  }
+
+  hookV69();
 })();
 </script>
 
