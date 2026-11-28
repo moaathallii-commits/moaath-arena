@@ -1671,15 +1671,374 @@
   </div>
 
   <!-- شاشة الخطأ -->
-  <div id="errorOverlay" class="overlay hidden" style="background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);z-index:2850;">
-    <div style="width:100%;max-width:390px;background:linear-gradient(160deg,#0f172a,#172554);border:1.5px solid rgba(250,204,21,0.55);border-radius:20px;padding:20px 16px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.75);">
-      <div style="display:inline-block;font-size:0.7rem;font-weight:800;padding:3px 11px;border-radius:999px;background:rgba(250,204,21,0.16);color:#fde047;border:1px solid rgba(250,204,21,0.35);margin-bottom:8px;">إشعار عالم التحديات</div>
-      <h3 style="color:#fde047;font-size:1.02rem;margin:0;">تنبيه لطيف</h3>
-      <p id="errorMsg" style="color:#e2e8f0;margin-top:10px;font-size:0.84rem;line-height:1.6;"></p>
-      <div id="errorCodeBox" class="error-code hidden" style="display:none !important;"></div>
-      <button class="btn btn-gold" style="max-width:210px;margin:16px auto 0;" onclick="document.getElementById('errorOverlay').classList.add('hidden')">حسناً</button>
-    </div>
-  </div>`;
+  <div id="errorOverlay" class="overlay hidden">
+    <h3 style="color: var(--danger);">حدث خطأ تقني</h3>
+    <p id="errorMsg" style="color: var(--silver); margin-top: 8px;"></p>
+    <div id="errorCodeBox" class="error-code">ERR_UNKNOWN</div>
+    <button class="btn btn-outline" style="max-width: 200px; margin-top: 16px;" onclick="document.getElementById('errorOverlay').classList.add('hidden')">إغلاق</button>
+  </div>
+
+  <script src="./js/characters_engine.js"></script>
+  <script src="./js/game_hill_drive.js"></script>
+  <script src="./js/game_cyber_shooter.js"></script>
+  <script src="./js/tower_match/tower_assets.js"></script>
+  <script src="./js/tower_match/tower_board.js"></script>
+  <script src="./js/tower_match/tower_engine.js"></script>
+  <script src="./js/tower_match/tower_ui.js"></script>
+
+  <script>
+    const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
+    const FALLBACK_FRAMES = [
+      { id: 'frame_01_steel', level: 1, name: 'إطار المبتدئ الفولاذي', file: './assets/frames/frame_01_steel.png', rarity: 'common', anim: 'anim-pulse-soft', price: 15, reqXp: 50 },
+      { id: 'frame_02_bronze', level: 2, name: 'إطار البرونز العتيق', file: './assets/frames/frame_02_bronze.png', rarity: 'common', anim: 'anim-pulse-soft', price: 25, reqXp: 150 },
+      { id: 'frame_03_silver', level: 3, name: 'إطار الفضة اللامعة', file: './assets/frames/frame_03_silver.png', rarity: 'common', anim: 'anim-shine', price: 35, reqXp: 300 },
+      { id: 'frame_04_neon_blue', level: 4, name: 'إطار النيون السماوي', file: './assets/frames/frame_04_neon_blue.png', rarity: 'rare', anim: 'anim-neon', price: 40, reqXp: 0 },
+      { id: 'frame_05_emerald', level: 5, name: 'إطار الزمرد الحيوي', file: './assets/frames/frame_05_emerald.png', rarity: 'rare', anim: 'anim-shine', price: 50, reqXp: 500 },
+      { id: 'frame_06_flame', level: 6, name: 'إطار اللهب البركاني', file: './assets/frames/frame_06_flame.png', rarity: 'rare', anim: 'anim-flame', price: 60, reqXp: 0 },
+      { id: 'frame_07_frost', level: 7, name: 'إطار الجليد الكريستالي', file: './assets/frames/frame_07_frost.png', rarity: 'rare', anim: 'anim-neon', price: 75, reqXp: 750 },
+      { id: 'frame_08_lightning', level: 8, name: 'إطار الصاعقة الذهبية', file: './assets/frames/frame_08_lightning.png', rarity: 'epic', anim: 'anim-electric', price: 90, reqXp: 0 },
+      { id: 'frame_09_amethyst', level: 9, name: 'إطار الأرجوان الغامض', file: './assets/frames/frame_09_amethyst.png', rarity: 'epic', anim: 'anim-aura', price: 110, reqXp: 1100 },
+      { id: 'frame_10_gold_crown', level: 10, name: 'إطار التاج الذهبي', file: './assets/frames/frame_10_gold_crown.png', rarity: 'epic', anim: 'anim-royal', price: 130, reqXp: 1500 },
+      { id: 'frame_11_cyber_diamond', level: 11, name: 'إطار سايبر الماسي', file: './assets/frames/frame_11_cyber_diamond.png', rarity: 'legendary', anim: 'anim-neon', price: 140, reqXp: 0 },
+      { id: 'frame_12_phoenix', level: 12, name: 'إطار أجنحة العنقاء', file: './assets/frames/frame_12_phoenix.png', rarity: 'legendary', anim: 'anim-flame', price: 180, reqXp: 2200 },
+      { id: 'frame_13_dragon', level: 13, name: 'إطار التنين الأسطوري', file: './assets/frames/frame_13_dragon.png', rarity: 'legendary', anim: 'anim-aura', price: 200, reqXp: 0 },
+      { id: 'frame_14_galaxy', level: 14, name: 'إطار المجرة الكونية', file: './assets/frames/frame_14_galaxy.png', rarity: 'mythic', anim: 'anim-galaxy', price: 260, reqXp: 3500 },
+      { id: 'frame_15_emperor', level: 15, name: 'إطار إمبراطور عالم معاذ', file: './assets/frames/frame_15_emperor.png', rarity: 'mythic', anim: 'anim-emperor', price: 350, reqXp: 5000 }
+    ];
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const b = document.getElementById('pwaInstallBtn');
+      if (b) b.classList.remove('hidden');
+    });
+
+    const ArenaApp = {
+      token: localStorage.getItem('arena_device_token'),
+      profile: null,
+      weeklyData: null,
+      podiumGame: 'tower_match',
+      weeklyGame: 'tower_match',
+      charFilter: 'all',
+      shopTab: 'frames',
+      countdownTimer: null,
+      dealTimer: null,
+      toastTimer: null,
+
+      init() {
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+        const ds = localStorage.getItem('arena_data_saver') === '1';
+        const dsEl = document.getElementById('dataSaverToggle');
+        if (dsEl) dsEl.checked = ds;
+
+        const updateNet = () => document.getElementById('offlineBanner').classList.toggle('hidden', navigator.onLine);
+        window.addEventListener('online', () => { updateNet(); if (this.token) this.syncProfile(); });
+        window.addEventListener('offline', updateNet);
+        updateNet();
+
+        // التقاط المعرف تلقائياً من الرابط (?bind=MTH-XXXX-XXXX)
+        const urlParams = new URLSearchParams(window.location.search);
+        const autoBind = urlParams.get('bind');
+        if (autoBind && !this.token) {
+          document.getElementById('bindKeyInput').value = autoBind.toUpperCase();
+          this.bindDevice();
+          return;
+        }
+
+        if (this.token) {
+          this.syncProfile();
+        } else {
+          this.loadPublicPreview();
+        }
+      },
+
+      async installPWA() {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt = null;
+        document.getElementById('pwaInstallBtn').classList.add('hidden');
+      },
+
+      async loadPublicPreview() {
+        try {
+          const res = await fetch(`${WORKER_URL}/public/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          const data = await res.json();
+          const pill = document.getElementById('loginLivePrize');
+          if (pill && data && data.ok) {
+            pill.textContent = `🔥 الجوائز الأسبوعية الحية الآن: ${Number(data.totalWeeklyPool || 0).toLocaleString()} عملة معاذ!`;
+          }
+        } catch (_) {}
+      },
+
+      formatBindInput(inp) {
+        let v = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (v.length > 3 && v.length <= 7) v = v.slice(0, 3) + '-' + v.slice(3);
+        else if (v.length > 7) v = v.slice(0, 3) + '-' + v.slice(3, 7) + '-' + v.slice(7, 11);
+        inp.value = v;
+      },
+
+      async pasteBindKey() {
+        try {
+          const txt = await navigator.clipboard.readText();
+          if (txt) {
+            document.getElementById('bindKeyInput').value = txt.trim().toUpperCase();
+            this.toast('تم لصق المعرف بنجاح!');
+          }
+        } catch (_) {
+          this.toast('الصق المعرف يدوياً داخل الخانة.');
+        }
+      },
+
+      openStoreTopupHint() {
+        this.openTopupVault();
+      },
+
+      toast(msg) {
+        const box = document.getElementById('toastBox');
+        box.textContent = msg;
+        box.classList.remove('hidden');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+      },
+
+      toggleDataSaver(enabled) { localStorage.setItem('arena_data_saver', enabled ? '1' : '0'); },
+
+      switchTab(tab) {
+        ['home', 'weekly', 'pvp', 'shop', 'profile'].forEach((t) => {
+          const el = document.getElementById(`tab-${t}`);
+          if (el) el.classList.toggle('hidden', t !== tab);
+        });
+        document.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        if (tab === 'weekly') this.loadWeeklyStatus();
+        if (tab === 'pvp') this.loadPvpList();
+        if (tab === 'shop') this.renderShop();
+        if (tab === 'profile') { this.renderCharacters(); this.renderWalletSYP(); }
+      },
+
+      setProfileSub(sub, btn) {
+        document.getElementById('profile-chars').classList.toggle('hidden', sub !== 'chars');
+        document.getElementById('profile-wallet').classList.toggle('hidden', sub !== 'wallet');
+        btn.parentElement.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        if (sub === 'wallet') this.renderWalletSYP();
+      },
+
+      setCharFilter(filter, btn) {
+        this.charFilter = filter;
+        btn.parentElement.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.renderCharacters();
+      },
+
+      setShopTab(tab, btn) {
+        this.shopTab = tab;
+        btn.parentElement.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.renderShop();
+      },
+
+      setPodiumGame(gId, btn) {
+        this.podiumGame = gId;
+        btn.parentElement.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.renderRoyalPodium();
+      },
+
+      setWeeklyGame(gId, btn) {
+        this.weeklyGame = gId;
+        btn.parentElement.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.renderWeekly();
+      },
+
+      togglePodiumRest() {
+        document.getElementById('podiumRestList').classList.toggle('hidden');
+      },
+
+      getFrameMeta(frameId) {
+        const list = (this.profile && Array.isArray(this.profile.framesCatalog) && this.profile.framesCatalog.length) ? this.profile.framesCatalog : FALLBACK_FRAMES;
+        return list.find((f) => f.id === frameId) || null;
+      },
+
+      showError(code, msg) {
+        const cleanMsg = String(msg || 'يرجى المحاولة مرة أخرى بعد قليل.').replace(/^⚠️\s*/g, '');
+        const codeBox = document.getElementById('errorCodeBox');
+        if (codeBox) {
+          codeBox.textContent = '';
+          codeBox.classList.add('hidden');
+        }
+        const msgEl = document.getElementById('errorMsg');
+        if (msgEl) msgEl.textContent = cleanMsg;
+        const ov = document.getElementById('errorOverlay');
+        if (ov) ov.classList.remove('hidden');
+      },
+
+      async api(path, body = {}) {
+        if (!navigator.onLine) { this.showError('ERR_OFFLINE', 'لا يمكن تنفيذ العملية بدون إنترنت.'); return null; }
+        try {
+          const res = await fetch(`${WORKER_URL}${path}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.token || ''}`, 'X-Device-Id': localStorage.getItem('arena_device_fp') || '' },
+            body: JSON.stringify(body)
+          });
+          const data = await res.json();
+          if (data.maintenance) { document.getElementById('maintenanceOverlay').classList.remove('hidden'); return null; }
+          if (!res.ok) { this.showError(data.code || 'ERR_SRV', data.message || 'خطأ في الخادم'); return null; }
+          return data;
+        } catch (e) {
+          this.showError('ERR_NET', 'تعذر الوصول للخادم.');
+          return null;
+        }
+      },
+
+      async bindDevice() {
+        const key = document.getElementById('bindKeyInput').value.trim();
+        if (!key) return this.showError('ERR_INPUT', 'أدخل معرف اللاعب.');
+        const btn = document.getElementById('bindSubmitBtn');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ جاري تجهيز ساحتك...'; }
+        let deviceId = localStorage.getItem('arena_device_fp') || crypto.randomUUID();
+        localStorage.setItem('arena_device_fp', deviceId);
+        const res = await this.api('/auth/bind', { bindKey: key, deviceId });
+        if (btn) { btn.disabled = false; btn.textContent = '🚀 ربط الجهاز والدخول للساحة'; }
+        if (res && res.deviceToken) {
+          this.token = res.deviceToken;
+          localStorage.setItem('arena_device_token', res.deviceToken);
+          history.replaceState({}, '', window.location.pathname);
+          this.syncProfile();
+        }
+      },
+
+      applyEquippedFrameUI() {
+        const fId = (this.profile && this.profile.activeFrame) || '';
+        const meta = this.getFrameMeta(fId);
+        const fImg = document.getElementById('companionFrameImg');
+        if (!fImg) return;
+        if (meta && meta.file) {
+          fImg.src = meta.file;
+          fImg.className = `av-frame-img ${meta.anim || 'anim-pulse-soft'}`;
+          fImg.classList.remove('hidden');
+        } else {
+          fImg.classList.add('hidden');
+        }
+      },
+
+      async syncProfile() {
+        const res = await this.api('/player/profile');
+        if (!res) return;
+        this.profile = res;
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('lobbyScreen').classList.remove('hidden');
+        document.getElementById('bottomDock').classList.remove('hidden');
+
+        document.getElementById('coinsDisplay').textContent = res.points;
+        document.getElementById('xpDisplay').textContent = res.xp;
+        document.getElementById('winsDisplay').textContent = res.wins;
+
+        // تحديث صورة الشخصية والمرافق وشريط XP نحو الإطار القادم
+        const cImg = document.getElementById('companionImg');
+        if (cImg && window.ArenaVoice) cImg.src = window.ArenaVoice.getCharImgUrl(res.activeCharacterId);
+        this.applyEquippedFrameUI();
+
+        const frames = (Array.isArray(res.framesCatalog) && res.framesCatalog.length) ? res.framesCatalog : FALLBACK_FRAMES;
+        const nextXpFrame = frames.find((f) => f.reqXp > 0 && f.reqXp > (res.xp || 0));
+        if (nextXpFrame) {
+          const pct = Math.min(100, Math.round(((res.xp || 0) / nextXpFrame.reqXp) * 100));
+          document.getElementById('xpProgressFill').style.width = `${pct}%`;
+          document.getElementById('nextFrameHint').textContent = `متبقي ${nextXpFrame.reqXp - (res.xp || 0)} XP لفتح «${nextXpFrame.name}» مجاناً`;
+        } else {
+          document.getElementById('xpProgressFill').style.width = '100%';
+          document.getElementById('nextFrameHint').textContent = '👑 وصلت لأعلى مستوى خبرة (XP)!';
+        }
+
+        if (res.records?.hill_drive) {
+          document.getElementById('rec-hill-score').textContent = res.records.hill_drive.currentRecord;
+          document.getElementById('rec-hill-holder').textContent = res.records.hill_drive.holderName;
+          document.getElementById('rec-hill-jackpot').textContent = `${res.records.hill_drive.jackpotPts} عملة`;
+        }
+        if (res.records?.cyber_shooter) {
+          document.getElementById('rec-shooter-score').textContent = res.records.cyber_shooter.currentRecord;
+          document.getElementById('rec-shooter-holder').textContent = res.records.cyber_shooter.holderName;
+          document.getElementById('rec-shooter-jackpot').textContent = `${res.records.cyber_shooter.jackpotPts} عملة`;
+        }
+        if (res.records?.tower_match) {
+          document.getElementById('rec-tower-score').textContent = res.records.tower_match.currentRecord;
+          document.getElementById('rec-tower-holder').textContent = res.records.tower_match.holderName;
+          document.getElementById('rec-tower-jackpot').textContent = `${res.records.tower_match.jackpotPts} عملة`;
+        }
+
+        const sel = document.getElementById('tacticalItemSelect');
+        const inv = res.inventory || {};
+        sel.innerHTML = '<option value="">بدون أداة تكتيكية</option>' +
+          window.ARENA_SHOP_ITEMS.filter((i) => i.type === 'tactical' && (!i.games || i.games.includes('tower_match')) && (inv[i.id] || 0) > 0)
+            .map((i) => `<option value="${i.id}">${i.emoji} ${i.name} (لديك: ${inv[i.id]})</option>`).join('');
+
+        const passCount = Number(inv.arena_pass || 0);
+        document.getElementById('passCountSpan').textContent = passCount;
+        document.getElementById('usePassRow').classList.toggle('hidden', passCount <= 0);
+
+        const recFee = Number((res.economy && res.economy.recordEntryCostPts) || 10);
+        ['btnRecTower', 'btnRecHill', 'btnRecShooter'].forEach((bId) => {
+          const b = document.getElementById(bId);
+          if (b) b.textContent = `👑 كسر الرقم (${recFee})`;
+        });
+        if (window.ArenaVoice) window.ArenaVoice.speak(res.activeCharacterId, 'welcome');
+        this.loadWeeklyStatus();
+        this.refreshPvpBadge();
+      },
+
+      async refreshPvpBadge() {
+        const res = await this.api('/pvp/list');
+        const b = document.getElementById('pvpCountBadge');
+        if (b && res && Array.isArray(res.matches)) {
+          b.textContent = res.matches.length;
+          b.classList.toggle('hidden', res.matches.length === 0);
+        }
+      },
+
+      async loadWeeklyStatus() {
+        const res = await this.api('/weekly/status');
+        if (res && res.tournaments) {
+          this.weeklyData = res.tournaments;
+          this.renderRoyalPodium();
+          this.renderWeekly();
+          const w = this.weeklyData[this.podiumGame];
+          if (w && w.status === 'active') {
+            const diff = Math.max(0, w.endAt - Date.now());
+            const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000);
+            const strip = document.getElementById('liveCountdownStrip');
+            strip.textContent = `⏳ ينتهي تحدي الأسبوع خلال: ${d} يوم و ${h} ساعة • الوعاء: ${w.poolPts} عملة`;
+            strip.classList.remove('hidden');
+          }
+        }
+      },
+
+      startRecordFlow(gameId) {
+        const fee = Number((this.profile && this.profile.economy && this.profile.economy.recordEntryCostPts) || 10);
+        this.startFlow(gameId, 'record', fee);
+      },
+
+      startWeeklyFlow(gameId) {
+        const w = this.weeklyData && this.weeklyData[gameId];
+        const fee = w ? Number(w.entryFeePts || 10) : 10;
+        this.startFlow(gameId, 'weekly', fee);
+      },
+
+      renderRoyalPodium() {
+        const stage = document.getElementById('royalPodiumStage');
+        if (!stage || !this.weeklyData) return;
+        const w = this.weeklyData[this.podiumGame];
+        if (!w) return;
+        document.getElementById('podiumPoolBadge').textContent = `الوعاء: ${w.poolPts} عملة`;
+
+        const top = w.top7 || [];
+        const order = [1, 0, 2]; // 2nd (left), 1st (center tall), 3rd (right)
+        const medals = ['👑 #1', '🥈 #2', '🥉 #3'];
+        stage.innerHTML = order.map((idx) => {
+          const row = top[idx];
+          const rankNum = idx + 1;
+          const sz = rankNum === 1 ? 64 : 52;
+          if (!row) {
+            return `<div class="podium-slot rank-${rankNum}"><span class="podium-crown">${medals[idx]}</span><div style="font-size:0.74rem; color:#64748b; padding:18px 0;">بانتظار البطل</div><div class="podium-prize">${w.rankPrizes[idx] || 0} عملة</div></div>`;
           }
           const avSrc = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(row.characterId || 'buddy') : './assets/chars/buddy.jpg';
           const fMeta = this.getFrameMeta(row.activeFrame);
@@ -7634,7 +7993,7 @@ ${shareUrl}`;
 
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
-  <script src="./js/skill_book_ui.js?v=63"></script>
+  <script src="./js/skill_book_ui.js?v=61"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
@@ -7771,62 +8130,6 @@ function openSkillBookFallback58(tab) {
   d.innerHTML = '<div style="max-width:420px;width:100%;background:#0b1224;border:1.5px solid #facc15;border-radius:16px;padding:16px;color:#e2e8f0;text-align:center;"><div style="color:#fde047;font-weight:900;font-size:1rem;margin-bottom:8px;">📖 كتاب المهارات السحري (15 مهارة)</div><div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:12px;">جاري تهيئة ملف المهارات المستقل (js/skill_book_ui.js)... تأكد من رفعه داخل مجلد js/ واكتمال النشر في Actions.</div><button type="button" onclick="this.closest(\'div\').parentElement.remove()" style="padding:8px 16px;border:none;border-radius:10px;background:#f59e0b;color:#0f172a;font-weight:900;cursor:pointer;">إغلاق</button></div>';
   document.body.appendChild(d);
 }
-
-
-// ============================================================================
-// المرحلة 62: الضبط النهائي لنوافذ التنبيه وتكرار بطاقة برج التحدي اللانهائي
-// ============================================================================
-(function initFinalPoliteAndTowerGuardV62() {
-  function cleanErrorModalText() {
-    const ov = document.getElementById('errorOverlay');
-    if (!ov) return;
-    const h3 = ov.querySelector('h3');
-    if (h3 && h3.textContent.includes('خطأ')) h3.textContent = 'تنبيه لطيف';
-    const cb = document.getElementById('errorCodeBox');
-    if (cb) { cb.textContent = ''; cb.style.display = 'none'; cb.classList.add('hidden'); }
-    const msg = document.getElementById('errorMsg');
-    if (msg) {
-      msg.textContent = msg.textContent
-        .replace(/تعذر الوصول للخادم\.?/g, 'يرجى التحقق من الاتصال بالإنترنت والمحاولة مرة أخرى.')
-        .replace(/ERR_[A-Z0-9_]+/g, '');
-    }
-  }
-
-  if (typeof ArenaApp !== 'undefined' && typeof ArenaApp.showError === 'function') {
-    const origShowErr = ArenaApp.showError.bind(ArenaApp);
-    ArenaApp.showError = function(code, msg) {
-      let friendly = String(msg || 'يرجى المحاولة مرة أخرى بعد قليل.');
-      if (String(code || '').includes('NET') || friendly.includes('تعذر الوصول')) {
-        friendly = 'يرجى التحقق من الاتصال بالإنترنت والمحاولة مرة أخرى.';
-      }
-      origShowErr('', friendly);
-      cleanErrorModalText();
-    };
-  }
-
-  const errOvEl = document.getElementById('errorOverlay');
-  if (errOvEl) {
-    new MutationObserver(cleanErrorModalText).observe(errOvEl, { attributes: true, childList: true, subtree: true });
-  }
-
-  // إزالة/إخفاء أي بطاقة إضافية لـ «برج التحدي اللانهائي» خارج غرفة كسر الرقم (#recordRoomMount23)
-  function enforceSingleTowerCard() {
-    const mount = document.getElementById('recordRoomMount23');
-    const cards = Array.from(document.querySelectorAll('.hero-game-card.tower'));
-    if (!cards.length) return;
-    const primary = mount ? (mount.querySelector('.hero-game-card.tower') || cards[0]) : cards[0];
-    if (mount && primary.parentElement !== mount) {
-      mount.appendChild(primary);
-    }
-    cards.forEach((c) => {
-      if (c !== primary) c.style.display = 'none';
-    });
-  }
-
-  setTimeout(enforceSingleTowerCard, 300);
-  setInterval(enforceSingleTowerCard, 1200);
-})();
-
 </script>
 
 </body>
