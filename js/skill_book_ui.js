@@ -9,14 +9,15 @@
  */
 (function initSkillBookStandaloneV56() {
   function bootSkillBookV56() {
-    if (typeof window.ArenaApp === 'undefined') {
-      setTimeout(bootSkillBookV56, 250);
+    const _app = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+    if (!_app) {
+      setTimeout(bootSkillBookV56, 200);
       return;
     }
     if (window.__SKILL_BOOK_V56_LOADED__) return;
     window.__SKILL_BOOK_V56_LOADED__ = true;
 
-    const ArenaApp = window.ArenaApp;
+    const ArenaApp = _app;
 
     const SKILLS_56 = [
       { id: 'sk_wind_slash',       name: 'ضربة الريح',      rarity: 'common',    icon: '🌪️', color: '#2dd4bf', desc: 'تفجير صف أفقي واحد لفتح الرقعة (مرة/جولة، بلا نقاط إضافية)' },
