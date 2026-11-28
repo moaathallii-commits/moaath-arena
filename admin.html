@@ -464,6 +464,10 @@
           <span class="switch lock-sw"><input type="checkbox" id="lk_weekly" /><span class="slider"></span></span>
         </label>
         <label class="toggle-row">
+          <span>👑 كسر الرقم القياسي</span>
+          <span class="switch lock-sw"><input type="checkbox" id="lk_record" /><span class="slider"></span></span>
+        </label>
+        <label class="toggle-row">
           <span>⚔️ التحدي المباشر (PvP)</span>
           <span class="switch lock-sw"><input type="checkbox" id="lk_pvp" /><span class="slider"></span></span>
         </label>
@@ -1478,7 +1482,7 @@
       } catch (e) { showToast(e.message, true); }
     }));
 
-    const LOCK_IDS = ['lk_tower_match', 'lk_hill_drive', 'lk_cyber_shooter', 'lk_weekly', 'lk_pvp', 'lk_events'];
+    const LOCK_IDS = ['lk_tower_match', 'lk_hill_drive', 'lk_cyber_shooter', 'lk_weekly', 'lk_record', 'lk_pvp', 'lk_events'];
     $('lockAllBtn').addEventListener('click', () => LOCK_IDS.forEach((id) => { $(id).checked = true; }));
     $('unlockAllBtn').addEventListener('click', () => LOCK_IDS.forEach((id) => { $(id).checked = false; }));
 
@@ -1490,6 +1494,7 @@
             hill_drive: $('lk_hill_drive').checked,
             cyber_shooter: $('lk_cyber_shooter').checked,
             weekly: $('lk_weekly').checked,
+            record: $('lk_record').checked,
             pvp: $('lk_pvp').checked,
             events: $('lk_events').checked
           }

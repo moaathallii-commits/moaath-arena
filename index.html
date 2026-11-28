@@ -9878,7 +9878,7 @@ ${shareUrl}`;
 
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
-  <script src="./js/skill_book_ui.js?v=66"></script>
+  <script src="./js/skill_book_ui.js?v=67"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
@@ -10015,6 +10015,54 @@ function openSkillBookFallback58(tab) {
   d.innerHTML = '<div style="max-width:420px;width:100%;background:#0b1224;border:1.5px solid #facc15;border-radius:16px;padding:16px;color:#e2e8f0;text-align:center;"><div style="color:#fde047;font-weight:900;font-size:1rem;margin-bottom:8px;">📖 كتاب المهارات السحري (15 مهارة)</div><div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:12px;">جاري تهيئة ملف المهارات المستقل (js/skill_book_ui.js)... تأكد من رفعه داخل مجلد js/ واكتمال النشر في Actions.</div><button type="button" onclick="this.closest(\'div\').parentElement.remove()" style="padding:8px 16px;border:none;border-radius:10px;background:#f59e0b;color:#0f172a;font-weight:900;cursor:pointer;">إغلاق</button></div>';
   document.body.appendChild(d);
 }
+</script>
+
+
+<script>
+(function initTowerLeaderboardAndLockPolishV67() {
+  const style67 = document.createElement('style');
+  style67.textContent = `
+    .podium-slot { transition: transform 0.18s ease, box-shadow 0.18s ease; border-radius: 14px; }
+    .podium-slot.rank-1 { background: linear-gradient(180deg, rgba(250,204,21,0.18), rgba(15,23,42,0.85)); border: 1px solid rgba(250,204,21,0.55); box-shadow: 0 8px 24px rgba(250,204,21,0.14); }
+    .podium-slot.rank-2 { background: linear-gradient(180deg, rgba(148,163,184,0.15), rgba(15,23,42,0.85)); border: 1px solid rgba(203,213,225,0.35); }
+    .podium-slot.rank-3 { background: linear-gradient(180deg, rgba(217,119,6,0.15), rgba(15,23,42,0.85)); border: 1px solid rgba(217,119,6,0.38); }
+  `;
+  document.head.appendChild(style67);
+
+  function hideSecondaryGamesInTower() {
+    document.querySelectorAll('.filter-pill').forEach((btn) => {
+      const txt = (btn.textContent || '');
+      if (txt.includes('قيادة التلال') || txt.includes('ميجا شوتر')) {
+        if (btn.closest('#tab-home, #tab-weekly, #tab-pvp, #lobbyScreen')) {
+          btn.style.display = 'none';
+        }
+      }
+    });
+    document.querySelectorAll('#pvpGameSelect option').forEach((opt) => {
+      if (opt.value === 'hill_drive' || opt.value === 'cyber_shooter') {
+        opt.hidden = true;
+        opt.disabled = true;
+      }
+    });
+  }
+
+  async function refreshLeaderboardsLive() {
+    if (!document.hasFocus()) return;
+    const app = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+    if (!app || !app.token) return;
+    try {
+      if (typeof app.syncProfile === 'function') await app.syncProfile();
+      const weeklyTab = document.getElementById('tab-weekly');
+      if (weeklyTab && !weeklyTab.classList.contains('hidden') && typeof app.loadWeeklyStatus === 'function') {
+        await app.loadWeeklyStatus();
+      }
+    } catch (_) {}
+  }
+
+  setTimeout(hideSecondaryGamesInTower, 350);
+  setInterval(hideSecondaryGamesInTower, 2500);
+  setInterval(refreshLeaderboardsLive, 15000);
+})();
 </script>
 
 </body>
