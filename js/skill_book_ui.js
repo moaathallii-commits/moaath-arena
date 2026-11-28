@@ -1,7 +1,7 @@
 /**
- * Moaath Arena World — Magic Skill Book, 15 Illustrated Book Covers & Pro UX (v67)
+ * Moaath Arena World — Magic Skill Book, 15 Illustrated Book Covers & Pro UX (v68)
  * المسار في GitHub: js/skill_book_ui.js
- * الميزات المضافة في v67:
+ * الميزات المضافة في v68:
  * 1. ربط صور الكتب الـ 15 المستقلة عالية الدقة (./assets/books/{skill_id}.jpg?v=61) مع بديل SVG تلقائي
  * 2. معاينة الشبكة التكتيكية المصغّرة (5×5 Mini Grid Preview) داخل كل بطاقة كتاب لإظهار نمط التفجير
  * 3. شارة الصفحات الفائضة (+N) وفلتر «الجاهز للتجهيز» و«الفائض للبيع» في المكتبة
