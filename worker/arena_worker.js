@@ -1,3 +1,8 @@
+import {
+  getEffectiveSkillConfig,
+  createSkillMarketHandlers
+} from './skill_market.js';
+
 /**
  * Moaath Arena World - Cloudflare Worker (Standalone v28 + Device-Bound Admin)
  * المسار في GitHub (مستودع moaath-arena): worker/arena_worker.js
@@ -52,6 +57,8 @@ function getEffectiveCharPrices(config) {
   }
   return out;
 }
+
+const skillMarket = createSkillMarketHandlers({ fbGet, fbPatch, jsonResponse, checkOrLockIdempotency });
 
 const SHOP_PRICES = {
   shield_1: { price: 25, type: 'tactical', name: 'درع الحماية' },
@@ -629,6 +636,8 @@ export default {
             return await handleAdminShopConfig(env, body, config);
           case '/admin/character/price':
             return await handleAdminCharacterPrice(env, body, config);
+          case '/admin/skills/config':
+            return await skillMarket.handleAdminSkillsConfig(env, body, config);
           case '/admin/shop/bulk':
             return await handleAdminShopBulk(env, body, config);
           case '/admin/player/notify':
@@ -690,6 +699,20 @@ export default {
           return await handleSelectCharacter(env, player, body, config);
         case '/character/buy':
           return await handleBuyCharacter(env, player, body, config);
+        case '/skills/chest/open':
+          return await skillMarket.handleSkillChestOpen(env, player, body, config);
+        case '/skills/equip':
+          return await skillMarket.handleSkillEquip(env, player, body);
+        case '/skills/forge':
+          return await skillMarket.handleSkillForge(env, player, body);
+        case '/market/listings':
+          return await skillMarket.handleMarketListings(env, player, config);
+        case '/market/list':
+          return await skillMarket.handleMarketList(env, player, body, config);
+        case '/market/cancel':
+          return await skillMarket.handleMarketCancel(env, player, body);
+        case '/market/buy':
+          return await skillMarket.handleMarketBuy(env, player, body, config);
         case '/shop/buy':
           return await handleShopBuy(env, player, body, config);
         case '/cosmetic/equip':
@@ -831,6 +854,10 @@ async function handleAdminDashboard(env, config) {
     },
     shopCatalog: getEffectiveShopCatalog(config),
     charPrices: getEffectiveCharPrices(config),
+    skillConfig: getEffectiveSkillConfig(config),
+    skillPages: player.skillPages || {},
+    unlockedSkills: player.unlockedSkills || {},
+    equippedSkillId: player.equippedSkillId || '',
     adminProfit: (() => {
       const totalPts = Number((adminStats && adminStats.totalRevenuePts) || 0);
       const buySyp = Number(config.buyRateSYP || 1);
@@ -1091,6 +1118,7 @@ async function handleProfile(env, player, config = {}, request = null) {
     },
     shopCatalog: getEffectiveShopCatalog(config),
       charPrices: getEffectiveCharPrices(config),
+      skillConfig: getEffectiveSkillConfig(config),
     records,
     supremeGuardian: buildSupremeGuardianInfo(records.tower_match, null)
   });
