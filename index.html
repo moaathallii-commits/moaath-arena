@@ -1209,6 +1209,15 @@
           </div>
         </div>
 
+        <!-- زر كتاب المهارات السحري -->
+        <button id="magicSkillBookBtn50" type="button" onclick="window.SkillBook50 && window.SkillBook50.open('book')" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:10px 0;padding:11px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(88,28,135,0.94),rgba(30,27,75,0.96));border:1.5px solid rgba(250,204,21,0.7);color:#fef9c3;box-shadow:0 6px 20px rgba(124,58,237,0.38);cursor:pointer;text-align:right;font-family:inherit;">
+          <div>
+            <div style="font-size:0.92rem;font-weight:900;color:#fde047;">📖 كتاب المهارات السحري</div>
+            <div style="font-size:0.7rem;color:#ddd6fe;">15 مهارة • صندوق الصفحات • سوق اللاعبين (2%)</div>
+          </div>
+          <span style="font-size:1.35rem;">✨</span>
+        </button>
+
         <!-- منصة الصدارة الملكية البارزة -->
         <div class="podium-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -7974,7 +7983,7 @@ ${shareUrl}`;
 })();
 
 </script>
-  <script src="./js/skill_book_ui.js?v=54">
+  <script src="./js/skill_book_ui.js?v=55">
 
 // ============================================================================
 // المرحلة 54: نافذة تنبيه أنيقة ومحترمة بدلاً من رسائل الخطأ التقنية الفظة
@@ -8069,6 +8078,25 @@ ${shareUrl}`;
       return origToast(msg, isErr);
     };
   }
+})();
+
+
+
+(function cleanDuplicateTowerCardV55() {
+  function sweepDupCards() {
+    document.querySelectorAll('.hub-card, .card, .glass-card, .mode-card, [class*="tower-card"]').forEach((el) => {
+      if (el.closest('#tab-home')) return;
+      const txt = (el.textContent || '');
+      if (txt.includes('برج التحدي اللانهائي') && (txt.includes('الرقم القياسي') || txt.includes('كسر الرقم'))) {
+        if (!el.dataset.v55Hidden) {
+          el.dataset.v55Hidden = '1';
+          el.style.display = 'none';
+        }
+      }
+    });
+  }
+  setTimeout(sweepDupCards, 400);
+  setInterval(sweepDupCards, 1500);
 })();
 
 </script>
