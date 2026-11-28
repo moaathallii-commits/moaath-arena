@@ -147,6 +147,7 @@ function getLockedModesConfig(config) {
     hill_drive: Boolean(lm.hill_drive),
     cyber_shooter: Boolean(lm.cyber_shooter),
     weekly: Boolean(lm.weekly),
+    record: Boolean(lm.record),
     pvp: Boolean(lm.pvp),
     events: Boolean(lm.events)
   };
@@ -159,6 +160,9 @@ function checkModeLock(config, gameId, mode) {
   }
   if (mode === 'weekly' && lm.weekly) {
     return 'البطولة الأسبوعية مغلقة مؤقتاً من الإدارة.';
+  }
+  if (mode === 'record' && lm.record) {
+    return 'مسابقة كسر الرقم القياسي مغلقة مؤقتاً من الإدارة.';
   }
   if ((mode === 'pvp' || mode === 'pvp_create' || mode === 'pvp_join') && lm.pvp) {
     return 'ساحة التحدي المباشر (PvP) مغلقة مؤقتاً من الإدارة.';
