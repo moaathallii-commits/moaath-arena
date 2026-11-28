@@ -283,7 +283,10 @@
 
     function injectHomeMagicBookBtn() {
       if (document.getElementById('magicSkillBookBtn50')) return;
-      const compCard = document.getElementById('companionName')?.closest('.card, .glass-card, div[style*="border"]') || document.getElementById('tab-home');
+      const compName = document.getElementById('companionName');
+      const compCard = (compName && (compName.closest('.companion-box, .companion-card, .card, .glass-card, .panel') || compName.parentElement?.parentElement?.parentElement?.parentElement))
+        || document.getElementById('homeScreen')
+        || document.getElementById('tab-home');
       if (!compCard) return;
       const btn = document.createElement('button');
       btn.id = 'magicSkillBookBtn50';
