@@ -855,9 +855,6 @@ async function handleAdminDashboard(env, config) {
     shopCatalog: getEffectiveShopCatalog(config),
     charPrices: getEffectiveCharPrices(config),
     skillConfig: getEffectiveSkillConfig(config),
-    skillPages: player.skillPages || {},
-    unlockedSkills: player.unlockedSkills || {},
-    equippedSkillId: player.equippedSkillId || '',
     adminProfit: (() => {
       const totalPts = Number((adminStats && adminStats.totalRevenuePts) || 0);
       const buySyp = Number(config.buyRateSYP || 1);
@@ -1119,6 +1116,9 @@ async function handleProfile(env, player, config = {}, request = null) {
     shopCatalog: getEffectiveShopCatalog(config),
       charPrices: getEffectiveCharPrices(config),
       skillConfig: getEffectiveSkillConfig(config),
+      skillPages: (player && player.skillPages) || {},
+      unlockedSkills: (player && player.unlockedSkills) || {},
+      equippedSkillId: (player && player.equippedSkillId) || '',
     records,
     supremeGuardian: buildSupremeGuardianInfo(records.tower_match, null)
   });
