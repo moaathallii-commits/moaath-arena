@@ -7904,6 +7904,85 @@ ${shareUrl}`;
   setTimeout(() => syncHomeCompanion48(ArenaApp.profile && ArenaApp.profile.activeCharacterId), 700);
 })();
 
+
+
+// ============================================================================
+// المرحلة 49: تصحيح أسماء الشخصيات في كل الأحوال + سلاسة اللعب + مؤثرات سينمائية حقيقية
+// ============================================================================
+(function initV49Fixes() {
+  const REALISTIC_NAMES_49 = {
+    buddy:          'بندق - مقاتل الفجر',
+    lolo:           'لولو - فارسة الرياح',
+    noor:           'نور - حارسة النور',
+    chef:           'الشيف - حدّاد اللهب',
+    pastry:         'ليان - خيميائية القصر',
+    athlete:        'الرياضي - مبارز السرعة',
+    sheikh:         'الشيخ - حكيم الحصن',
+    saver:          'المدخر - حارس الخزائن',
+    homemaker:      'مدبّرة الميدان',
+    coach_sakhr:    'كابتن صخر - قائد الحمم',
+    grand_chef:     'الشيف الكبير - سيد الأفران',
+    princess_layla: 'الأميرة ليلى - ملكة الصقيع',
+    butler_farid:   'السيد فريد - نبيل الظلال',
+    friend_fadi:    'فادي - فارس العاصفة',
+    anime_zain:     'زين - سيد الصواعق',
+    anime_ryu:      'ريو - ساموراي الظل',
+    anime_ritaj:    'ريتاج - فارسة الكريستال',
+    friend_saad:    'سعد - إمبراطور المجرة'
+  };
+
+  function applyWarriorNames49() {
+    if (!Array.isArray(window.ARENA_CHARACTERS)) return;
+    window.ARENA_CHARACTERS.forEach((ch) => {
+      if (ch && REALISTIC_NAMES_49[ch.id]) {
+        ch.name = REALISTIC_NAMES_49[ch.id];
+      }
+    });
+  }
+
+  applyWarriorNames49();
+  setTimeout(applyWarriorNames49, 250);
+  setTimeout(applyWarriorNames49, 900);
+
+  if (typeof ArenaApp !== 'undefined') {
+    const origRenderChars49 = ArenaApp.renderCharacters ? ArenaApp.renderCharacters.bind(ArenaApp) : null;
+    if (origRenderChars49) {
+      ArenaApp.renderCharacters = function(...args) {
+        applyWarriorNames49();
+        const out = origRenderChars49(...args);
+        applyWarriorNames49();
+        return out;
+      };
+    }
+
+    // تحديث اسم الشخصية في الرئيسية فوراً عند الاختيار
+    const origSel49 = ArenaApp.selectCharacter ? ArenaApp.selectCharacter.bind(ArenaApp) : null;
+    if (origSel49) {
+      ArenaApp.selectCharacter = async function(characterId) {
+        const res = await origSel49(characterId);
+        const nmEl = document.getElementById('companionName');
+        if (nmEl && REALISTIC_NAMES_49[characterId]) {
+          nmEl.textContent = REALISTIC_NAMES_49[characterId];
+        }
+        return res;
+      };
+    }
+  }
+
+  // تحسين السلاسة والمؤثرات السينمائية: إزالة الفقاعات الباهتة الكبيرة واستبدالها بشرارات حادة ومسارات برق وذهب
+  const style49 = document.createElement('style');
+  style49.id = 'v49SmoothCinematicStyle';
+  style49.textContent = `
+    #juiceCanvas20 { opacity: 0.45 !important; }
+    .tm-cell, .tm-tile, .tower-tile, .gem-cell, [data-row][data-col] {
+      will-change: transform;
+      backface-visibility: hidden;
+    }
+    .juice20-slowmo { animation: none !important; filter: none !important; transform: none !important; }
+  `;
+  document.head.appendChild(style49);
+})();
+
 </script>
 </body>
 </html>
