@@ -788,16 +788,21 @@
           el.style.width = `${cellW}px`;
           el.style.height = `${cellW}px`;
           el.style.visibility = "visible";
+          el._tx = targetX;
+          el._ty = targetY;
           if (animateNewFromTop) {
             const dropStartY = Math.max(-cellW * 1.15, targetY - cellW * 0.95);
             el.style.transition = "none";
             el.style.transform = `translate3d(${targetX}px, ${dropStartY}px, 0)`;
-            el.style.opacity = "0.78";
+            el.style.opacity = "0.82";
             boardEl.appendChild(el);
             tileDomMap.set(uidKey, el);
-            requestAnimationFrame(() => {
+            // v94.2 fix: قراءة الإحداثيات الحية el._tx/el._ty داخل rAF لمنع إرجاع القطعة لموقع قديم وترك خانة سوداء!
+            el._dropRaf = requestAnimationFrame(() => {
+              el._dropRaf = null;
+              if (!el.isConnected || el.classList.contains("is-popping")) return;
               el.style.transition = "";
-              el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+              el.style.transform = `translate3d(${el._tx}px, ${el._ty}px, 0)`;
               el.style.opacity = "1";
             });
           } else {
@@ -807,16 +812,22 @@
             tileDomMap.set(uidKey, el);
           }
         } else {
+          if (el._dropRaf) {
+            cancelAnimationFrame(el._dropRaf);
+            el._dropRaf = null;
+            el.style.transition = "";
+          }
+          el._tx = targetX;
+          el._ty = targetY;
           el.style.width = `${cellW}px`;
           el.style.height = `${cellW}px`;
-          if (el._tx !== targetX || el._ty !== targetY) {
-            el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+          const desiredTf = `translate3d(${targetX}px, ${targetY}px, 0)`;
+          if (el.style.transform !== desiredTf && !el.classList.contains("is-dragging")) {
+            el.style.transform = desiredTf;
           }
           if (el.style.opacity !== "1") el.style.opacity = "1";
           if (el.style.visibility !== "visible") el.style.visibility = "visible";
         }
-        el._tx = targetX;
-        el._ty = targetY;
 
         el.dataset.r = r;
         el.dataset.c = c;
@@ -914,6 +925,7 @@
     for (const [uid, el] of tileDomMap.entries()) {
       if (!activeUids.has(uid)) {
         tileDomMap.delete(uid);
+        if (el._dropRaf) { cancelAnimationFrame(el._dropRaf); el._dropRaf = null; }
         const px = el._tx || 0, py = el._ty || 0;
         el.classList.add("is-popping");
         el.style.transform = `translate3d(${px}px, ${py}px, 0) scale(1.18)`;
@@ -933,13 +945,23 @@
   }
 
   let animWatchdogTimer = null;
-  function unlockAnimSafe() {
+  let moveStepTimer942 = null;
+  let moveAnimSeq942 = 0;
+
+  function cancelMoveSteps942() {
+    moveAnimSeq942++;
+    clearTimeout(moveStepTimer942);
+    moveStepTimer942 = null;
     clearTimeout(animWatchdogTimer);
     animWatchdogTimer = null;
     isAnimating = false;
     if (engine && typeof engine.setCascadePlaying === "function") {
       engine.setCascadePlaying(false);
     }
+  }
+
+  function unlockAnimSafe() {
+    cancelMoveSteps942();
     if (engine && engine.board) {
       renderBoard(engine.board.getSnapshot(), false);
     }
@@ -951,21 +973,24 @@
   }
 
   function playMoveSteps(mv) {
+    cancelMoveSteps942();
     if (!mv.steps || mv.steps.length <= 1) {
-      isAnimating = false;
-      if (engine && typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(false);
-      renderBoard(mv.boardAfter, true);
+      renderBoard(engine && engine.board ? engine.board.getSnapshot() : mv.boardAfter, true);
       return;
     }
+    const mySeq = moveAnimSeq942;
     isAnimating = true;
     if (engine && typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(true);
-    clearTimeout(animWatchdogTimer);
-    animWatchdogTimer = setTimeout(unlockAnimSafe, 850);
+    animWatchdogTimer = setTimeout(() => {
+      if (mySeq === moveAnimSeq942) unlockAnimSafe();
+    }, 900);
 
     let idx = 0;
     const nextStep = () => {
+      if (mySeq !== moveAnimSeq942) return;
       if (!engine || engine.status !== "playing" || idx >= mv.steps.length) {
-        if (mv.boardAfter) renderBoard(mv.boardAfter, false);
+        if (engine && engine.board) renderBoard(engine.board.getSnapshot(), false);
+        else if (mv.boardAfter) renderBoard(mv.boardAfter, false);
         unlockAnimSafe();
         return;
       }
@@ -974,9 +999,11 @@
         SFX.match(st.comboLevel);
         spawnFloatText(`🔥 كومبو ×${st.comboLevel}!`, "#facc15");
       }
-      if (st.boardAfter) renderBoard(st.boardAfter, true);
+      const isLastStep = idx === mv.steps.length - 1;
+      const snapToDraw = (isLastStep && engine && engine.board) ? engine.board.getSnapshot() : st.boardAfter;
+      if (snapToDraw) renderBoard(snapToDraw, true);
       idx++;
-      setTimeout(nextStep, 130);
+      moveStepTimer942 = setTimeout(nextStep, 130);
     };
     nextStep();
   }
@@ -1237,6 +1264,8 @@
   function closeUI() {
     clearTimeout(idleHintTimer);
     idleHintTimer = null;
+    cancelMoveSteps942();
+    document.body.classList.remove("in-tower-play942");
     SFX.stopBeat();
     isAnimating = false;
     bufferedMove = null;
@@ -1266,6 +1295,8 @@
     }
 
     const ov = ensureDOM();
+    cancelMoveSteps942();
+    document.body.classList.add("in-tower-play942");
     ov.style.display = "flex";
     ["tmBossModal", "tmEndModal", "tmQuestsModal", "tmPauseModal", "tmRetreatConfirmModal85"].forEach((id) => {
       const el = document.getElementById(id); if (el) el.style.display = "none";
@@ -1323,6 +1354,7 @@
 
     engine.on("tick", (t) => updateTimerBar(t.timeLeftSec, t.maxTimeSec, t.freezeLeftSec, t.feverTier, t.isBossFloor, t.bossAttackCooldownSec, t.bossAttackMaxSec, t.graceActive));
     engine.on("bookSkillUsed", (bk) => {
+      cancelMoveSteps942();
       SFX.special(); triggerShockwave();
       spawnFloatText(`📖 -${bk.directDmg} ⚔️`, "#c084fc");
       if (window.ArenaVfxPro81) window.ArenaVfxPro81.orbToBoss();
@@ -1371,12 +1403,14 @@
     });
     engine.on("chestExpired", (ce) => renderBoard(ce.boardAfter, false));
     engine.on("bossAttack", (ba) => {
+      cancelMoveSteps942();
       SFX.invalid(); triggerShockwave();
       spawnFloatText(ba.label, "#f87171");
       renderBoard(ba.boardAfter, false); updateHUD(ba.state);
     });
     engine.on("questDone", (qs) => qs.forEach((q) => spawnFloatText(`✅ مهمة يومية: ${q.title}`, "#4ade80")));
     engine.on("shuffled", (sh) => {
+      cancelMoveSteps942();
       SFX.skill(); spawnFloatText("🔀 تم خلط اللوحة!", "#7dd3fc");
       renderBoard(sh.boardAfter, true); updateHUD(sh.state); resetIdleHintTimer();
     });
@@ -1422,6 +1456,7 @@
 
     engine.on("skillReady", () => { SFX.skill(); spawnFloatText("⚡ المهارة جاهزة!", "#facc15"); });
     engine.on("skillUsed", (sk) => {
+      cancelMoveSteps942();
       SFX.special(); triggerShockwave();
       if (sk.hint) hintPair = sk.hint;
       spawnFloatText(`⚡ ${sk.persona.skillName}!`, "#c084fc");
@@ -1429,6 +1464,7 @@
       renderBoard(sk.boardAfter, true); updateHUD(sk.state);
     });
     engine.on("floorCleared", (fc) => {
+      cancelMoveSteps942();
       SFX.floorClear(); triggerShockwave();
       const stage = document.getElementById("tmStage");
       stage.classList.add("is-scroll-up");
@@ -1439,6 +1475,7 @@
     });
 
     engine.on("bossDecision", (bd) => {
+      cancelMoveSteps942();
       clearTimeout(idleHintTimer);
       SFX.stopBeat();
       SFX.floorClear();
@@ -1503,6 +1540,7 @@
     });
 
     engine.on("gameOver", (summary) => {
+      cancelMoveSteps942();
       clearTimeout(idleHintTimer);
       SFX.stopBeat();
       SFX.gameOver();
@@ -1631,5 +1669,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.5", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.6", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
