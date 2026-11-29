@@ -1,1 +1,137 @@
+name: Build Moaath Arena Android APK
 
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'اسم الإصدار (مثال: 1.0.0)'
+        required: true
+        default: '1.0.0'
+      version_code:
+        description: 'رقم البناء التصاعدي (مثال: 96 ثم 97 للتحديث التالي)'
+        required: true
+        default: '96'
+      publish_release:
+        description: 'نشر رابط تحميل مباشر في GitHub Releases؟'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 3. Setup Java 17 (Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 4. Install Capacitor Dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: 5. Bundle Local Web Assets (www/)
+        env:
+          APP_VERSION_NAME: ${{ inputs.version_name }}
+          APP_VERSION_CODE: ${{ inputs.version_code }}
+        run: node scripts/prepare_www.mjs
+
+      - name: 6. Create & Sync Capacitor Android Project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: 7. Decode Optional Release Keystore (if configured in Secrets)
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "${{ runner.temp }}/moaath-release.keystore"
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${{ runner.temp }}/moaath-release.keystore" >> "$GITHUB_OUTPUT"
+            echo "✅ Release Keystore loaded from GitHub Secrets"
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "ℹ️ No Release Keystore secret found — building installable Debug-signed APK"
+          fi
+
+      - name: 8. Configure Android Manifest, Dark Theme & Version
+        env:
+          APP_VERSION_NAME: ${{ inputs.version_name }}
+          APP_VERSION_CODE: ${{ inputs.version_code }}
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: node scripts/configure_android.mjs
+
+      - name: 9. Generate Launcher Icons from Game Icon
+        run: |
+          SRC_ICON=""
+          for f in icon-512.png assets/icon-512.png game_tower.png; do
+            if [ -f "$f" ]; then SRC_ICON="$f"; break; fi
+          done
+          if [ -n "$SRC_ICON" ] && command -v convert >/dev/null 2>&1; then
+            echo "🎨 Generating Android launcher icons from $SRC_ICON"
+            declare -A SIZES=( ["mdpi"]=48 ["hdpi"]=72 ["xhdpi"]=96 ["xxhdpi"]=144 ["xxxhdpi"]=192 )
+            for dpi in "${!SIZES[@]}"; do
+              sz="${SIZES[$dpi]}"
+              dir="android/app/src/main/res/mipmap-${dpi}"
+              mkdir -p "$dir"
+              convert "$SRC_ICON" -resize "${sz}x${sz}^" -gravity center -extent "${sz}x${sz}" "$dir/ic_launcher.png"
+              convert "$SRC_ICON" -resize "${sz}x${sz}^" -gravity center -extent "${sz}x${sz}" "$dir/ic_launcher_round.png"
+              convert "$SRC_ICON" -resize "${sz}x${sz}^" -gravity center -extent "${sz}x${sz}" "$dir/ic_launcher_foreground.png"
+            done
+          fi
+
+      - name: 10. Compile Android APK via Gradle
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ]; then
+            ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../MoaathArena-v${{ inputs.version_name }}.apk"
+          else
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../MoaathArena-v${{ inputs.version_name }}.apk"
+          fi
+          ls -lh "../MoaathArena-v${{ inputs.version_name }}.apk"
+
+      - name: 11. Upload APK as Downloadable Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoaathArena-APK-v${{ inputs.version_name }}
+          path: MoaathArena-v${{ inputs.version_name }}.apk
+          retention-days: 30
+
+      - name: 12. Publish Direct Download Link in GitHub Releases
+        if: ${{ inputs.publish_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version_name }}
+          name: عالم تحديات معاذ v${{ inputs.version_name }} (Build #${{ inputs.version_code }})
+          body: |
+            الإصدار الرسمي لتطبيق **عالم تحديات معاذ** لأجهزة أندرويد (Capacitor APK بأصول مدمجة).
+            - رقم البناء: `#${{ inputs.version_code }}`
+            - حمّل ملف `MoaathArena-v${{ inputs.version_name }}.apk` وثبّته مباشرة على جهازك.
+          files: MoaathArena-v${{ inputs.version_name }}.apk
