@@ -1,0 +1,65 @@
+/**
+ * Moaath Arena — Prepare Local Web Bundle (www/) for Capacitor Android APK
+ * ينسخ جميع ملفات اللعبة والصور والأصوات إلى مجلد www/ مع استبعاد admin.html و worker/ لأمان كامل،
+ * ويختم رقم الإصدار (APP_VERSION_CODE / APP_VERSION_NAME) تلقائياً داخل arena_apk_updater.js.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+const OUT_DIR = path.join(ROOT, 'www');
+const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '96', 10) || 96);
+const VERSION_NAME = String(process.env.APP_VERSION_NAME || '1.0.0').trim();
+
+const EXCLUDE_DIRS = new Set([
+  '.git', '.github', 'android', 'ios', 'node_modules', 'scripts', 'worker', 'www', '.vscode'
+]);
+const EXCLUDE_FILES = new Set([
+  'admin.html', 'package.json', 'package-lock.json', 'capacitor.config.json',
+  'README.md', 'README.txt', '.gitignore', 'sw.js'
+]);
+const ALLOWED_EXTS = new Set([
+  '.html', '.js', '.css', '.json', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.mp3', '.wav', '.ogg', '.woff2'
+]);
+
+function copyRecursive(src, dst) {
+  const entries = fs.readdirSync(src, { withFileTypes: true });
+  fs.mkdirSync(dst, { recursive: true });
+
+  for (const entry of entries) {
+    const name = entry.name;
+    const srcPath = path.join(src, name);
+    const dstPath = path.join(dst, name);
+
+    if (entry.isDirectory()) {
+      if (EXCLUDE_DIRS.has(name)) continue;
+      copyRecursive(srcPath, dstPath);
+    } else if (entry.isFile()) {
+      if (EXCLUDE_FILES.has(name)) continue;
+      if (name.endsWith('.zip') || name.endsWith('.apk') || name.endsWith('.keystore') || name.endsWith('.jks')) continue;
+      const ext = path.extname(name).toLowerCase();
+      if (!ALLOWED_EXTS.has(ext)) continue;
+      fs.copyFileSync(srcPath, dstPath);
+    }
+  }
+}
+
+if (fs.existsSync(OUT_DIR)) {
+  fs.rmSync(OUT_DIR, { recursive: true, force: true });
+}
+fs.mkdirSync(OUT_DIR, { recursive: true });
+copyRecursive(ROOT, OUT_DIR);
+
+const updaterPath = path.join(OUT_DIR, 'js', 'arena_apk_updater.js');
+if (fs.existsSync(updaterPath)) {
+  let txt = fs.readFileSync(updaterPath, 'utf8');
+  txt = txt.replace(/const APP_VERSION_CODE\s*=\s*\d+;/, `const APP_VERSION_CODE = ${VERSION_CODE};`);
+  txt = txt.replace(/const APP_VERSION_NAME\s*=\s*'[^']*';/, `const APP_VERSION_NAME = '${VERSION_NAME}';`);
+  fs.writeFileSync(updaterPath, txt, 'utf8');
+}
+
+if (fs.existsSync(path.join(OUT_DIR, 'admin.html'))) {
+  fs.unlinkSync(path.join(OUT_DIR, 'admin.html'));
+}
+
+console.log(`✅ Prepared www/ bundle cleanly for Moaath Arena v${VERSION_NAME} (#${VERSION_CODE})`);
