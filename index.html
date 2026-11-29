@@ -1065,18 +1065,29 @@
       margin-bottom: 8px !important;
       padding: 11px !important;
     }
+    #lobbyScreen, #tab-home {
+      overflow-x: hidden !important;
+      max-width: 100% !important;
+      box-sizing: border-box !important;
+    }
     .v94-quick-strip {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
       margin: 0 0 10px;
+      width: 100%;
+      box-sizing: border-box;
     }
     .v94-q-pill {
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 4px;
-      padding: 8px 6px;
+      padding: 8px 5px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
       border-radius: 13px;
       border: 1px solid rgba(250, 204, 21, 0.42);
       background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.92));
@@ -1294,7 +1305,7 @@
         <div id="v94QuickStrip" class="v94-quick-strip">
           <button type="button" class="v94-q-pill" onclick="ArenaApp.switchTab('streak')">🔥 مسار 360</button>
           <button type="button" class="v94-q-pill evt94" onclick="ArenaApp.switchTab('events')">🎪 الأحداث</button>
-          <button id="magicSkillBookBtn50" type="button" class="v94-q-pill book94" onclick="if(window.SkillBook50){window.SkillBook50.open('book');}else if(typeof openSkillBookFallback58==='function'){openSkillBookFallback58('book');}">📖 كتاب المهارات</button>
+          <button id="v94QuickBookBtn" type="button" class="v94-q-pill book94" onclick="if(window.SkillBook50){window.SkillBook50.open('book');}else if(typeof openSkillBookFallback58==='function'){openSkillBookFallback58('book');}">📖 كتاب المهارات</button>
         </div>
 
         <!-- منصة الصدارة الملكية البارزة -->
@@ -1755,8 +1766,8 @@
   <script src="./js/game_cyber_shooter.js"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=94"></script>
-  <script src="./js/tower_match/tower_engine.js?v=94"></script>
-  <script src="./js/tower_match/tower_ui.js?v=94"></script>
+  <script src="./js/tower_match/tower_engine.js?v=941"></script>
+  <script src="./js/tower_match/tower_ui.js?v=941"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -8389,11 +8400,11 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=94"></script>
+  <script src="./js/tower_engine_smooth.js?v=941"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
-  <script src="./js/tower_modals_pro.js?v=93"></script>
+  <script src="./js/tower_modals_pro.js?v=941"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
-  <script src="./js/tower_combat_pro.js?v=94"></script>
+  <script src="./js/tower_combat_pro.js?v=941"></script>
   <script src="./js/tower_modes_pro.js?v=92"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
