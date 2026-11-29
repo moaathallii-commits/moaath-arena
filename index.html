@@ -1976,6 +1976,7 @@
           this.token = res.deviceToken;
           localStorage.setItem('arena_device_token', res.deviceToken);
           history.replaceState({}, '', window.location.pathname);
+          this._pendingLoginWelcome921 = true;
           this.syncProfile();
         }
       },
@@ -2053,7 +2054,10 @@
           const b = document.getElementById(bId);
           if (b) b.textContent = `👑 كسر الرقم (${recFee})`;
         });
-        if (window.ArenaVoice) window.ArenaVoice.speak(res.activeCharacterId, 'welcome');
+        if (this._pendingLoginWelcome921) {
+          this._pendingLoginWelcome921 = false;
+          if (window.ArenaVoice) window.ArenaVoice.speak(res.activeCharacterId, 'welcome');
+        }
         this.loadWeeklyStatus();
         this.refreshPvpBadge();
       },
@@ -3125,6 +3129,7 @@
           this.token = res.deviceToken;
           localStorage.setItem('arena_device_token', res.deviceToken);
           ArenaModal.show({ theme: 'emerald', icon: '🎉', title: 'تم إنشاء الحساب المشترك', bodyHtml: res.message });
+          this._pendingLoginWelcome921 = true;
           this.syncProfile();
         }
       };
@@ -3138,6 +3143,7 @@
         if (res && res.deviceToken) {
           this.token = res.deviceToken;
           localStorage.setItem('arena_device_token', res.deviceToken);
+          this._pendingLoginWelcome921 = true;
           this.syncProfile();
         }
       };
@@ -8276,7 +8282,7 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=92"></script>
+  <script src="./js/tower_engine_smooth.js?v=921"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=92"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
@@ -8582,9 +8588,11 @@ function openSkillBookFallback58(tab) {
     }
     hideOtherGames();
 
-    // 4. تحديث تلقائي لنتائج المتصدرين كل 15 ثانية دون تحديث الصفحة
+    // 4. تحديث تلقائي لنتائج المتصدرين كل 15 ثانية دون تحديث الصفحة (مع إيقافه أثناء اللعب داخل البرج)
     setInterval(async () => {
       if (!document.hasFocus() || !app.token) return;
+      const tOv921 = document.getElementById('moaathTowerOverlay');
+      if (tOv921 && tOv921.style.display && tOv921.style.display !== 'none') return;
       try {
         if (typeof app.syncProfile === 'function') await app.syncProfile();
         const wk = document.getElementById('tab-weekly');
