@@ -8004,7 +8004,7 @@ ${shareUrl}`;
   <script src="./js/tower_gameplay_pro.js?v=73"></script>
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
-  <script src="./js/arena_social_pro.js?v=76"></script>
+  <script src="./js/arena_social_pro.js?v=77"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
@@ -8109,7 +8109,7 @@ ${shareUrl}`;
 (function cleanDuplicateTowerCardV55() {
   function sweepDupCards() {
     document.querySelectorAll('.hub-card, .card, .glass-card, .mode-card, [class*="tower-card"]').forEach((el) => {
-      if (el.closest('#tab-home')) return;
+      if (el.id === 'weeklyContainer' || el.closest('#tab-home, #tab-weekly, #tab-record_room')) return;
       const txt = (el.textContent || '');
       if (txt.includes('برج التحدي اللانهائي') && (txt.includes('الرقم القياسي') || txt.includes('كسر الرقم'))) {
         if (!el.dataset.v55Hidden) {
