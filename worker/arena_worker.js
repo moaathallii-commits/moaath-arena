@@ -692,6 +692,10 @@ export default {
             return await handleAdminVoiceGenerate(env, body);
           case '/admin/voice/auto-batch':
             return await handleAdminVoiceAutoBatch(env);
+          case '/admin/health':
+            return await handleAdminSystemHealth(env, config);
+          case '/admin/telemetry/resolve':
+            return await handleAdminTelemetryResolve(env, body);
           case '/admin/game/reset-all':
             return await handleAdminResetAllGameData(env, body);
           default:
@@ -837,7 +841,7 @@ async function appendAdminAuditLog(env, action, target, summary) {
 
 async function handleAdminDashboard(env, config) {
   await processDueAutoCashouts(env, config);
-  const [cashouts, topups, alerts, players, adminStats, recordsRaw, voiceIndexRaw, voiceStateRaw] = await Promise.all([
+  const [cashouts, topups, alerts, players, adminStats, recordsRaw, voiceIndexRaw, voiceStateRaw, weeklyHistRaw, telemRevRaw] = await Promise.all([
     fbGet(env, 'arena_world/pending_cashouts'),
     fbGet(env, 'arena_world/pending_topups'),
     fbGet(env, 'arena_world/admin_alerts'),
@@ -845,7 +849,9 @@ async function handleAdminDashboard(env, config) {
     fbGet(env, 'arena_world/admin_stats'),
     fbGet(env, 'arena_world/admin_records'),
     fbGet(env, 'arena_world/voice_cache_index'),
-    fbGet(env, 'arena_world/voice_auto_state')
+    fbGet(env, 'arena_world/voice_auto_state'),
+    fbGet(env, 'arena_world/weekly_history'),
+    fbGet(env, 'arena_world/telemetry_review')
   ]);
   const records = recordsRaw || {};
   const allTopups = topups ? Object.entries(topups).map(([txId, v]) => ({ txId, kind: 'topup', ...v })) : [];
@@ -949,6 +955,19 @@ async function handleAdminDashboard(env, config) {
       cyber_shooter: records.cyber_shooter || { title: 'ميجا شوتر 2D', currentRecord: 200, holderName: 'إدارة العالم', entryCostPts: 10, jackpotPts: 100 }
     },
     weeklyTournaments: await getAllWeeklySummaries(env, null, players || {}),
+    weeklyHistory: (weeklyHistRaw && typeof weeklyHistRaw === 'object')
+      ? Object.values(weeklyHistRaw)
+          .filter((h) => h && h.cycleId)
+          .sort((a, b) => Number(b.settledAt || 0) - Number(a.settledAt || 0))
+          .slice(0, 15)
+      : [],
+    telemetryReviews: (telemRevRaw && typeof telemRevRaw === 'object')
+      ? Object.entries(telemRevRaw)
+          .map(([id, v]) => ({ id, ...v }))
+          .filter((x) => x && x.status !== 'dismissed')
+          .sort((a, b) => Number(b.at || 0) - Number(a.at || 0))
+          .slice(0, 25)
+      : [],
     framesCatalog: getEffectiveFramesCatalog(config)
   });
 }
@@ -1807,6 +1826,38 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   }
   const isPvpWinForEvent = (session.mode === 'pvp_join' && won) ? 1 : 0;
   const brokeRecForEvent = (session.mode === 'record' && won) ? 1 : 0;
+  // v91: رصد الأنماط المشبوهة وإرسالها للوحة مراجعة مكافحة الغش في الإدارة دون تجميد ظالم
+  try {
+    const durS = Math.max(1, Number((telemetry && telemetry.durationSec) || 1));
+    const mvCnt = Math.max(1, Number((telemetry && telemetry.totalMoves) || 1));
+    const flCnt = Math.max(1, Number((telemetry && telemetry.highestFloor) || (telemetry && telemetry.floorsCleared) || 1));
+    const ptsPerSec = Number((score / durS).toFixed(1));
+    const ptsPerMove = Number((score / mvCnt).toFixed(1));
+    const reasons = [];
+    if (ptsPerSec >= 38 && score >= 1200) reasons.push(`معدل نقاط/ثانية مرتفع (${ptsPerSec})`);
+    if (ptsPerMove >= 180 && score >= 1500) reasons.push(`نقاط عالية لكل حركة (${ptsPerMove})`);
+    if (guardianCapped) reasons.push(`تجاوز سقف الحارس المطلق (+${capPct90}%)`);
+    if (score >= 2500 && durS < 35) reasons.push(`نتيجة كبيرة بوقت قصير (${durS}ث)`);
+    if (reasons.length > 0) {
+      const trId = `tr_${now}_${Math.random().toString(36).slice(2, 6)}`;
+      await fbPatch(env, `arena_world/telemetry_review/${trId}`, {
+        phone: player.phone,
+        displayName: player.displayName || player.phone,
+        mode: session.mode,
+        gameId: session.gameId,
+        score,
+        durationSec: durS,
+        totalMoves: mvCnt,
+        highestFloor: flCnt,
+        ptsPerSec,
+        ptsPerMove,
+        reasons,
+        status: 'open',
+        at: now
+      });
+    }
+  } catch (_) {}
+
   await recordAdminEventProgress(env, player, {
     score: Number(score || 0),
     bossesDefeated: Number((telemetry && telemetry.bossesDefeated) || 0),
@@ -2184,6 +2235,7 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
   await fbPatch(env, `arena_world/weekly_history/${wt.cycleId}`, {
     gameId, cycleId: wt.cycleId, poolPts: pool, adminShare, distributed, rolloverOrHouse, winners, settledAt: now
   });
+  await logAdminAudit(env, 'WEEKLY_SETTLE', wt.cycleId, `توزيع جوائز الأسبوعية (${gameId}): وعاء ${pool} • مُوزَّع ${distributed} • فائزون ${winners.length}`);
 
   await recordAdminRevenue(env, 'weekly', adminShare);
   const cfg = (await fbGet(env, 'arena_world/config')) || {};
@@ -4325,4 +4377,87 @@ async function handleSquadLeave(env, player) {
   await fbDelete(env, `arena_world/squads/${sid}/members/${player.phone}`);
   await fbPatch(env, `arena_world/players/${player.phone}`, { squadId: '' });
   return jsonResponse({ ok: true, message: 'تمت مغادرة الفرقة بنجاح.' });
+}
+// ============================================================================
+// الدفعة 7 (v91): صحة النظام والتشخيص + مراجعة الأنماط المشبوهة (Anti-Cheat Telemetry)
+// ============================================================================
+async function handleAdminSystemHealth(env, config) {
+  const t0 = Date.now();
+  let fbOk = false;
+  let fbLatencyMs = 0;
+  let playersCount = 0;
+  let activeSessionsCount = 0;
+  let voiceCachedCount = 0;
+  let lastVoiceErr = '';
+
+  try {
+    const [playersMap, voiceIdx, voiceSt, sesMap] = await Promise.all([
+      fbGet(env, 'arena_world/players'),
+      fbGet(env, 'arena_world/voice_cache_index'),
+      fbGet(env, 'arena_world/voice_auto_state'),
+      fbGet(env, 'arena_world/sessions')
+    ]);
+    fbLatencyMs = Date.now() - t0;
+    fbOk = true;
+    if (playersMap && typeof playersMap === 'object') {
+      playersCount = Object.values(playersMap).filter((p) => p && typeof p === 'object').length;
+    }
+    if (voiceIdx && typeof voiceIdx === 'object') {
+      voiceCachedCount = Object.values(voiceIdx).filter(Boolean).length;
+    }
+    if (voiceSt && typeof voiceSt === 'object') {
+      voiceCachedCount = Math.max(voiceCachedCount, Math.min(108, Number(voiceSt.totalCachedReal || voiceSt.totalGenerated || 0)));
+      lastVoiceErr = String(voiceSt.lastError || '');
+    }
+    if (sesMap && typeof sesMap === 'object') {
+      const now = Date.now();
+      activeSessionsCount = Object.values(sesMap).filter((s) => s && !s.consumed && Number(s.expiresAt || 0) > now).length;
+    }
+  } catch (err) {
+    fbLatencyMs = Date.now() - t0;
+    lastVoiceErr = String((err && err.message) || 'FIREBASE_ERR');
+  }
+
+  const hasGeminiKey = Boolean(
+    (env && String(env.GEMINI_API_KEY || '').trim()) ||
+    (env && String(env.GEMINI_API_KEY_TOEER || '').trim()) ||
+    (env && String(env.GOOGLE_API_KEY || '').trim())
+  );
+
+  return jsonResponse({
+    ok: true,
+    health: {
+      checkedAt: Date.now(),
+      workerVersion: 'v91',
+      firebaseConnected: fbOk,
+      firebaseLatencyMs: fbLatencyMs,
+      geminiKeyConfigured: hasGeminiKey,
+      voiceCachedCount,
+      voiceQueueSize: 108,
+      playersCount,
+      activeSessionsCount,
+      guardianMaxOverPct: Math.min(100, Math.max(5, Math.floor(Number((config && config.guardianMaxOverPct) || 15)))),
+      killSwitch: Boolean(config && config.killSwitch),
+      lastError: lastVoiceErr
+    }
+  });
+}
+
+async function handleAdminTelemetryResolve(env, body) {
+  const reviewId = String((body && body.reviewId) || '').trim();
+  const action = String((body && body.action) || 'dismiss').trim(); // dismiss | freeze
+  if (!reviewId) return jsonResponse({ code: 'ERR_PARAM', message: 'معرّف المراجعة مطلوب.' }, 400);
+  const item = await fbGet(env, `arena_world/telemetry_review/${reviewId}`);
+  if (!item) return jsonResponse({ code: 'ERR_404', message: 'السجل غير موجود.' }, 404);
+
+  if (action === 'freeze' && item.phone) {
+    await fbPatch(env, `arena_world/players/${item.phone}`, { frozen: true, antiCheatFlags: 1 });
+    await fbPatch(env, `arena_world/telemetry_review/${reviewId}`, { status: 'frozen', resolvedAt: Date.now() });
+    await logAdminAudit(env, 'TELEMETRY_FREEZE', item.phone, `تجميد حساب من مراجعة الأنماط المشبوهة (نتيجة ${item.score})`);
+    return jsonResponse({ ok: true, message: `🔒 تم تجميد الحساب (${item.phone}) وتوثيق المراجعة.` });
+  }
+
+  await fbPatch(env, `arena_world/telemetry_review/${reviewId}`, { status: 'dismissed', resolvedAt: Date.now() });
+  await logAdminAudit(env, 'TELEMETRY_DISMISS', item.phone || reviewId, `اعتماد سلامة الجولة (${item.score} نقطة)`);
+  return jsonResponse({ ok: true, message: '✅ تم إغلاق التنبيه واعتماد سلامة الجولة.' });
 }
