@@ -1770,8 +1770,8 @@
   <script src="./js/game_hill_drive.js"></script>
   <script src="./js/game_cyber_shooter.js"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
-  <script src="./js/tower_match/tower_board.js?v=94"></script>
-  <script src="./js/tower_match/tower_engine.js?v=941"></script>
+  <script src="./js/tower_match/tower_board.js?v=95"></script>
+  <script src="./js/tower_match/tower_engine.js?v=95"></script>
   <script src="./js/tower_match/tower_ui.js?v=942"></script>
 
   <script>
@@ -4343,8 +4343,9 @@
         };
       }
 
-      // 4. In-Game Visual FX for Bombs, Row Blasts, Wildcards, & Skills + Hide HUD on Boss Decision
+      // 4. Legacy Phase 11 DOM FX disabled in v95 — replaced by board-clipped precision engine (arena_vfx_pro.js v95)
       function triggerGameFx11(kind) {
+        return;
         let root = document.getElementById('tmFxOverlay11');
         if (!root) {
           root = document.createElement('div');
@@ -8401,17 +8402,17 @@ ${shareUrl}`;
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
   <script src="./js/skill_book_ui.js?v=71"></script>
-  <script src="./js/arena_vfx_pro.js?v=92"></script>
+  <script src="./js/arena_vfx_pro.js?v=95"></script>
   <script src="./js/arena_audio_pro.js?v=89"></script>
   <script src="./js/tower_gameplay_pro.js?v=73"></script>
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=942"></script>
+  <script src="./js/tower_engine_smooth.js?v=95"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
-  <script src="./js/tower_modals_pro.js?v=941"></script>
+  <script src="./js/tower_modals_pro.js?v=95"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
-  <script src="./js/tower_combat_pro.js?v=941"></script>
+  <script src="./js/tower_combat_pro.js?v=95"></script>
   <script src="./js/tower_modes_pro.js?v=92"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
