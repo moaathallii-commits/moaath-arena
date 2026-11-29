@@ -1070,6 +1070,11 @@
       max-width: 100% !important;
       box-sizing: border-box !important;
     }
+    body.tm-playing-smooth78 #swUpdateBanner86,
+    body.in-tower-play942 #swUpdateBanner86 {
+      display: none !important;
+      pointer-events: none !important;
+    }
     .v94-quick-strip {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1767,7 +1772,7 @@
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=94"></script>
   <script src="./js/tower_match/tower_engine.js?v=941"></script>
-  <script src="./js/tower_match/tower_ui.js?v=941"></script>
+  <script src="./js/tower_match/tower_ui.js?v=942"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -1820,11 +1825,13 @@
               if (document.getElementById('swUpdateBanner86')) return;
               const bar = document.createElement('div');
               bar.id = 'swUpdateBanner86';
-              bar.style.cssText = 'position:fixed;bottom:72px;left:50%;transform:translateX(-50%);z-index:99997;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #facc15;color:#fff;padding:9px 14px;border-radius:14px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,0.75);font-size:0.78rem;font-weight:800;max-width:92vw;';
-              bar.innerHTML = '<span>🆕 يتوفر تحديث جديد للعبة!</span><button type="button" id="swApplyUpdateBtn86" style="background:#facc15;color:#0f172a;border:none;border-radius:9px;padding:5px 10px;font-weight:900;cursor:pointer;white-space:nowrap;">تحديث الآن</button>';
+              bar.style.cssText = 'position:fixed;bottom:76px;left:50%;transform:translateX(-50%);z-index:850;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #facc15;color:#fff;padding:8px 12px;border-radius:14px;display:flex;align-items:center;gap:8px;box-shadow:0 10px 28px rgba(0,0,0,0.75);font-size:0.76rem;font-weight:800;max-width:92vw;';
+              bar.innerHTML = '<span>🆕 يتوفر تحديث جديد للعبة!</span><button type="button" id="swApplyUpdateBtn86" style="background:#facc15;color:#0f172a;border:none;border-radius:9px;padding:5px 10px;font-weight:900;cursor:pointer;white-space:nowrap;">تحديث الآن</button><button type="button" id="swDismissUpdateBtn942" style="background:rgba(255,255,255,0.12);color:#cbd5e1;border:none;border-radius:8px;padding:4px 7px;font-weight:900;cursor:pointer;">✕</button>';
               document.body.appendChild(bar);
               const btn = document.getElementById('swApplyUpdateBtn86');
               if (btn) btn.onclick = () => { try { if (worker) worker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} window.location.reload(); };
+              const disBtn = document.getElementById('swDismissUpdateBtn942');
+              if (disBtn) disBtn.onclick = () => { bar.remove(); };
             };
             if (reg.waiting) showSwUpdateBanner86(reg.waiting);
             reg.addEventListener('updatefound', () => {
@@ -8400,7 +8407,7 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=941"></script>
+  <script src="./js/tower_engine_smooth.js?v=942"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=941"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
