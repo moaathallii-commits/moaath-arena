@@ -690,6 +690,10 @@ export default {
             return await handleAdminPlayerUnbindDevice(env, body);
           case '/admin/voice/generate':
             return await handleAdminVoiceGenerate(env, body);
+          case '/admin/voice/preview':
+            return await handleAdminVoicePreview(env, body);
+          case '/admin/voice/list':
+            return await handleAdminVoiceList(env);
           case '/admin/voice/auto-batch':
             return await handleAdminVoiceAutoBatch(env);
           case '/admin/health':
@@ -4428,7 +4432,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v91',
+      workerVersion: 'v92',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
@@ -4460,4 +4464,71 @@ async function handleAdminTelemetryResolve(env, body) {
   await fbPatch(env, `arena_world/telemetry_review/${reviewId}`, { status: 'dismissed', resolvedAt: Date.now() });
   await logAdminAudit(env, 'TELEMETRY_DISMISS', item.phone || reviewId, `اعتماد سلامة الجولة (${item.score} نقطة)`);
   return jsonResponse({ ok: true, message: '✅ تم إغلاق التنبيه واعتماد سلامة الجولة.' });
+}
+// ============================================================================
+// الدفعة v92: معاينة وتجريب جميع أصوات الشخصيات (108 صوت) للإدارة واللاعب
+// ============================================================================
+async function handleAdminVoicePreview(env, body) {
+  const charKey = String((body && body.characterId) || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
+  const cueKey = String((body && body.cue) || 'welcome').replace(/[^a-zA-Z0-9_-]/g, '');
+  const generateIfMissing = Boolean(body && body.generateIfMissing);
+  const customText = String((body && body.text) || '');
+  const cachePath = `arena_world/voice_cache/${charKey}/${cueKey}`;
+
+  const existing = await fbGet(env, cachePath);
+  if (existing && existing.audioBase64) {
+    await fbPatch(env, 'arena_world/voice_cache_index', { [`${charKey}__${cueKey}`]: 1 }).catch(() => {});
+    return jsonResponse({
+      ok: true,
+      cached: true,
+      characterId: charKey,
+      cue: cueKey,
+      text: existing.text || buildVoiceLineText(charKey, cueKey, customText),
+      mimeType: existing.mimeType || 'audio/L16;rate=24000',
+      audioBase64: existing.audioBase64
+    });
+  }
+
+  if (!generateIfMissing) {
+    return jsonResponse({
+      ok: false,
+      notCached: true,
+      characterId: charKey,
+      cue: cueKey,
+      message: 'هذا الصوت غير مولّد في السحابة بعد — اضغط «توليد صوت محدد» أو «تشغيل دفعة» أولاً.'
+    }, 200);
+  }
+
+  const res = await generateAndStoreVoiceClip(env, charKey, cueKey, customText);
+  if (!res || !res.ok) {
+    return jsonResponse({ ok: false, code: (res && res.code) || 'ERR_VOICE', message: (res && res.message) || 'تعذر توليد الصوت' }, 200);
+  }
+  return jsonResponse({
+    ok: true,
+    cached: Boolean(res.cached),
+    characterId: res.characterId,
+    cue: res.cue,
+    text: res.text,
+    mimeType: res.mimeType || 'audio/L16;rate=24000',
+    audioBase64: res.audioBase64
+  });
+}
+
+async function handleAdminVoiceList(env) {
+  const [indexRaw, queue] = await Promise.all([
+    fbGet(env, 'arena_world/voice_cache_index'),
+    Promise.resolve(buildProposedVoiceQueue())
+  ]);
+  const idxMap = (indexRaw && typeof indexRaw === 'object') ? indexRaw : {};
+  const items = queue.map((q) => {
+    const key = `${q.characterId}__${q.cue}`;
+    return {
+      characterId: q.characterId,
+      cue: q.cue,
+      text: q.text,
+      cached: Boolean(idxMap[key])
+    };
+  });
+  const totalCached = items.filter((x) => x.cached).length;
+  return jsonResponse({ ok: true, totalCached, totalQueueSize: items.length, items });
 }
