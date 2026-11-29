@@ -823,13 +823,15 @@ async function appendAdminAuditLog(env, action, target, summary) {
 
 async function handleAdminDashboard(env, config) {
   await processDueAutoCashouts(env, config);
-  const [cashouts, topups, alerts, players, adminStats, recordsRaw] = await Promise.all([
+  const [cashouts, topups, alerts, players, adminStats, recordsRaw, voiceIndexRaw, voiceStateRaw] = await Promise.all([
     fbGet(env, 'arena_world/pending_cashouts'),
     fbGet(env, 'arena_world/pending_topups'),
     fbGet(env, 'arena_world/admin_alerts'),
     fbGet(env, 'arena_world/players'),
     fbGet(env, 'arena_world/admin_stats'),
-    fbGet(env, 'arena_world/admin_records')
+    fbGet(env, 'arena_world/admin_records'),
+    fbGet(env, 'arena_world/voice_cache_index'),
+    fbGet(env, 'arena_world/voice_auto_state')
   ]);
   const records = recordsRaw || {};
   const allTopups = topups ? Object.entries(topups).map(([txId, v]) => ({ txId, kind: 'topup', ...v })) : [];
@@ -898,10 +900,24 @@ async function handleAdminDashboard(env, config) {
       return { totalPts, totalUsd, totalSyp, referralPaidPts: Number((adminStats && adminStats.referralPaidPts) || 0), bySource: (adminStats && adminStats.bySource) || {} };
     })(),
     statsSummary: (() => {
-      const pVals = players ? Object.values(players).filter((p) => p && p.phone) : [];
+      const pVals = players && typeof players === 'object'
+        ? Object.entries(players).filter(([k, p]) => p && typeof p === 'object' && (p.phone || k)).map(([k, p]) => ({ ...p, phone: p.phone || k }))
+        : [];
       const totalPlayersCount = pVals.length;
       const totalCirculatingPts = pVals.reduce((acc, p) => acc + Math.max(0, Number(p.points || 0)), 0);
       return { totalPlayersCount, totalCirculatingPts };
+    })(),
+    voiceStats: (() => {
+      const idxCount = voiceIndexRaw && typeof voiceIndexRaw === 'object'
+        ? Object.values(voiceIndexRaw).filter(Boolean).length
+        : 0;
+      const stateTotal = Number((voiceStateRaw && voiceStateRaw.totalCachedReal) || (voiceStateRaw && voiceStateRaw.totalGenerated) || 0);
+      const qSize = Number((voiceStateRaw && voiceStateRaw.totalQueueSize) || 108);
+      return {
+        totalCached: Math.max(idxCount, Math.min(qSize, stateTotal)),
+        totalQueueSize: qSize,
+        lastError: String((voiceStateRaw && voiceStateRaw.lastError) || '')
+      };
     })(),
     pendingCashouts, pendingTopups, requestsArchive, recentAlerts, frozenPlayers,
     adminAuditLog: await (async () => {
@@ -917,7 +933,7 @@ async function handleAdminDashboard(env, config) {
       hill_drive: records.hill_drive || { title: 'قيادة التلال 2D', currentRecord: 150, holderName: 'إدارة العالم', entryCostPts: 10, jackpotPts: 100 },
       cyber_shooter: records.cyber_shooter || { title: 'ميجا شوتر 2D', currentRecord: 200, holderName: 'إدارة العالم', entryCostPts: 10, jackpotPts: 100 }
     },
-    weeklyTournaments: await getAllWeeklySummaries(env),
+    weeklyTournaments: await getAllWeeklySummaries(env, null, players || {}),
     framesCatalog: getEffectiveFramesCatalog(config)
   });
 }
@@ -2063,8 +2079,8 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
   return { settledNow: true, wt, winners, pool, adminShare, distributed };
 }
 
-async function getAllWeeklySummaries(env, currentPhone = null) {
-  const playersMap = (await fbGet(env, 'arena_world/players')) || {};
+async function getAllWeeklySummaries(env, currentPhone = null, preloadedPlayersMap = null) {
+  const playersMap = preloadedPlayersMap || (await fbGet(env, 'arena_world/players')) || {};
   const result = {};
   for (const gId of WEEKLY_GAMES) {
     await settleWeeklyTournamentIfDue(env, gId, false);
@@ -2905,7 +2921,20 @@ async function handleEventStatus(env, player) {
   if (player) {
     const cfg = (await fbGet(env, 'arena_world/config')) || {};
     const lm = getLockedModesConfig(cfg);
-    if (lm.events) return jsonResponse({ code: 'ERR_MODE_LOCKED', message: 'أحداث التحدي مغلقة مؤقتاً من الإدارة.' }, 403);
+    if (lm.events) {
+      return jsonResponse({
+        ok: true,
+        lockedByAdmin: true,
+        event: {
+          enabled: false,
+          lockedByAdmin: true,
+          eventNumber: 0,
+          title: 'أحداث التحدي مغلقة مؤقتاً من الإدارة',
+          rulesText: 'سيتم فتح أحداث التحدي القادمة قريباً بإشعار رسمي من الإدارة.',
+          leaderboard: []
+        }
+      }, 200);
+    }
   }
   await settleAdminEventIfDue(env, false);
   const evObj = await ensureAdminEvent(env);
@@ -3456,8 +3485,10 @@ async function generateAndStoreVoiceClip(env, characterId, cue, customText = '')
   const cueKey = String(cue || 'welcome').replace(/[^a-zA-Z0-9_-]/g, '');
   const cachePath = `arena_world/voice_cache/${charKey}/${cueKey}`;
 
+  const indexKey = `${charKey}__${cueKey}`;
   const existing = await fbGet(env, cachePath);
   if (existing && existing.audioBase64) {
+    await fbPatch(env, 'arena_world/voice_cache_index', { [indexKey]: 1 }).catch(() => {});
     return { ok: true, cached: true, ...existing };
   }
 
@@ -3555,6 +3586,7 @@ async function generateAndStoreVoiceClip(env, characterId, cue, customText = '')
   };
 
   await fbPatch(env, cachePath, record);
+  await fbPatch(env, 'arena_world/voice_cache_index', { [indexKey]: 1 }).catch(() => {});
   return { ok: true, cached: false, ...record };
 }
 
@@ -3766,39 +3798,68 @@ async function runHourlyAutoVoiceBatch(env, force = false) {
   }
   const now = Date.now();
   const statePath = 'arena_world/voice_auto_state';
-  const state = (await fbGet(env, statePath)) || { cursor: 0, lastRunAt: 0, totalGenerated: 0 };
+  const indexPath = 'arena_world/voice_cache_index';
+  const [stateRaw, indexRaw] = await Promise.all([
+    fbGet(env, statePath),
+    fbGet(env, indexPath)
+  ]);
+  const state = stateRaw || { cursor: 0, lastRunAt: 0, totalGenerated: 0 };
+  const voiceIdx = (indexRaw && typeof indexRaw === 'object') ? { ...indexRaw } : {};
 
   if (!force && state.lastRunAt && (now - Number(state.lastRunAt)) < VOICE_AUTO_INTERVAL_MS) {
-    return { ok: true, throttled: true, generated: 0, cursor: Number(state.cursor || 0) };
+    const cachedNow = Object.values(voiceIdx).filter(Boolean).length;
+    return { ok: true, throttled: true, generated: 0, totalCached: cachedNow, totalQueueSize: 108, cursor: Number(state.cursor || 0) };
   }
 
   let cursor = Number(state.cursor || 0);
   const queue = buildProposedVoiceQueue();
   const qLen = queue.length;
-  if (!qLen) return { ok: true, generated: 0, cursor: 0 };
+  if (!qLen) return { ok: true, generated: 0, totalCached: 0, totalQueueSize: 0, cursor: 0 };
 
   let generatedCount = 0;
   let alreadyCachedCount = 0;
-  let checkedSlots = 0;
+  let remoteProbes = 0;
+  let scannedTotal = 0;
   let nextCursor = cursor % qLen;
   let lastError = '';
+  let generatedItem = null;
+  let indexDirty = false;
+  const indexPatch = {};
 
-  while (generatedCount < VOICE_AUTO_BATCH_SIZE && checkedSlots < Math.min(qLen, VOICE_AUTO_MAX_SCANS)) {
+  // تخطي الأصوات المفهرسة في الذاكرة فورياً (0 subrequests) للوصول لأول صوت غير مولّد
+  while (generatedCount < VOICE_AUTO_BATCH_SIZE && scannedTotal < qLen && remoteProbes < 8) {
     const item = queue[nextCursor];
     nextCursor = (nextCursor + 1) % qLen;
-    checkedSlots++;
+    scannedTotal++;
 
+    const idxKey = `${item.characterId}__${item.cue}`;
+    if (voiceIdx[idxKey]) {
+      alreadyCachedCount++;
+      continue;
+    }
+
+    remoteProbes++;
     const cachePath = `arena_world/voice_cache/${item.characterId}/${item.cue}`;
     const existing = await fbGet(env, cachePath);
     if (existing && existing.audioBase64) {
+      voiceIdx[idxKey] = 1;
+      indexPatch[idxKey] = 1;
+      indexDirty = true;
       alreadyCachedCount++;
       continue;
     }
 
     const res = await generateAndStoreVoiceClip(env, item.characterId, item.cue, item.text);
     if (res && res.ok) {
-      if (!res.cached) generatedCount++;
-      else alreadyCachedCount++;
+      voiceIdx[idxKey] = 1;
+      indexPatch[idxKey] = 1;
+      indexDirty = true;
+      if (!res.cached) {
+        generatedCount++;
+        generatedItem = { characterId: item.characterId, cue: item.cue };
+      } else {
+        alreadyCachedCount++;
+      }
     } else {
       lastError = (res && res.message) || 'VOICE_GEN_ERR';
       if (res && (res.code === 'ERR_NO_GEMINI_KEY' || res.code === 'ERR_GEMINI_429')) {
@@ -3807,12 +3868,21 @@ async function runHourlyAutoVoiceBatch(env, force = false) {
     }
   }
 
-  const totalGenerated = Number(state.totalGenerated || 0) + generatedCount;
+  if (indexDirty) {
+    await fbPatch(env, indexPath, indexPatch).catch(() => {});
+  }
+
+  const totalCachedReal = Object.values(voiceIdx).filter(Boolean).length;
+  const remaining = Math.max(0, qLen - totalCachedReal);
+  const done = remaining === 0;
+  const totalGenerated = Math.max(totalCachedReal, Number(state.totalGenerated || 0) + generatedCount);
+
   await fbPatch(env, statePath, {
     cursor: nextCursor,
     lastRunAt: now,
     lastGeneratedCount: generatedCount,
     lastAlreadyCachedCount: alreadyCachedCount,
+    totalCachedReal,
     lastError,
     totalGenerated,
     totalQueueSize: qLen
@@ -3821,7 +3891,11 @@ async function runHourlyAutoVoiceBatch(env, force = false) {
   return {
     ok: true,
     generated: generatedCount,
-    alreadyCached: alreadyCachedCount,
+    alreadyCached: totalCachedReal,
+    totalCached: totalCachedReal,
+    remaining,
+    done,
+    generatedItem,
     cursor: nextCursor,
     totalGenerated,
     totalQueueSize: qLen,
@@ -3831,11 +3905,16 @@ async function runHourlyAutoVoiceBatch(env, force = false) {
 
 async function handleAdminVoiceAutoBatch(env) {
   const r = await runHourlyAutoVoiceBatch(env, true);
+  const cached = Number(r.totalCached || r.alreadyCached || 0);
+  const qSize = Number(r.totalQueueSize || 108);
+  const itemLabel = r.generatedItem ? ` (${r.generatedItem.characterId} - ${r.generatedItem.cue})` : '';
   return jsonResponse({
     ok: true,
     ...r,
-    message: (Number(r.generated || 0) === 0 && r.lastError)
-      ? `تنبيه خدمة الصوت: ${r.lastError}`
-      : `🎙️ تمت معالجة الدفعة: تم توليد ${r.generated || 0} صوت جديد (المخزّن مسبقاً: ${r.alreadyCached || 0} من أصل ${r.totalQueueSize || 108}).`
+    message: r.done
+      ? `🎉 اكتمل توليد وحفظ جميع الأصوات السحابية (${cached}/${qSize})!`
+      : ((Number(r.generated || 0) === 0 && r.lastError)
+        ? `تنبيه خدمة الصوت: ${r.lastError}`
+        : `🎙️ تم توليد ${r.generated || 0} صوت جديد${itemLabel} • المحفوظ سحابياً: ${cached} من أصل ${qSize}.`)
   });
 }
