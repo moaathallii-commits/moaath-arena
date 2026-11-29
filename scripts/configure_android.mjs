@@ -69,13 +69,12 @@ if (fs.existsSync(valuesDir)) {
   const stylesPath = path.join(valuesDir, 'styles.xml');
   if (fs.existsSync(stylesPath)) {
     let stXml = fs.readFileSync(stylesPath, 'utf8');
-    if (!stXml.includes('android:windowBackground')) {
-      stXml = stXml.replace(
-        '<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">',
-        '<style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">\n        <item name="android:windowBackground">@color/splashBg</item>\n        <item name="android:statusBarColor">@color/colorPrimaryDark</item>\n        <item name="android:navigationBarColor">@color/colorPrimaryDark</item>'
-      );
-      fs.writeFileSync(stylesPath, stXml, 'utf8');
-    }
+    const darkItems = '\n        <item name="android:windowBackground">@color/splashBg</item>\n        <item name="android:statusBarColor">@color/colorPrimaryDark</item>\n        <item name="android:navigationBarColor">@color/colorPrimaryDark</item>';
+    stXml = stXml.replace(
+      /(<style\s+name="AppTheme\.NoActionBar(?:Launch)?"[^>]*>)/g,
+      (m) => m.includes('android:windowBackground') ? m : `${m}${darkItems}`
+    );
+    fs.writeFileSync(stylesPath, stXml, 'utf8');
   }
   console.log('✅ Applied dark royal #070c18 native launch colors');
 }
