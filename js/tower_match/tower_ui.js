@@ -90,7 +90,7 @@
       #moaathTowerOverlay.is-overdrive { box-shadow: inset 0 0 52px rgba(249, 115, 22, 0.82); }
       #moaathTowerOverlay.is-last-stand { box-shadow: inset 0 0 54px rgba(239, 68, 68, 0.78); }
 
-      .tm-shell { width: 100%; max-width: 460px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; padding: 7px 10px 9px 10px; box-sizing: border-box; }
+      .tm-shell { width: 100%; max-width: 460px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; padding: 5px 8px 7px 8px; box-sizing: border-box; }
       .tm-hud { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 4px; }
       .tm-pill { background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 999px; padding: 3px 9px; font-size: 10.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; color: #f8fafc; }
       .tm-pill-gold { color: #facc15; border-color: #d4af37; }
@@ -114,7 +114,7 @@
       .tm-buff-chip { font-size: 9px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(250,204,21,0.18); border: 1px solid #facc15; color: #fde047; }
       .tm-ghost-bar { display: none; font-size: 10px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px; padding: 3px 8px; margin-bottom: 4px; justify-content: space-between; align-items: center; color: #7dd3fc; font-weight: 800; }
 
-      .tm-stage { position: relative; border-radius: 15px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 8px 10px; margin-bottom: 6px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.42); }
+      .tm-stage { position: relative; border-radius: 14px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 6px 9px; margin-bottom: 4px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.42); }
       .tm-stage.is-scroll-up { animation: tmTowerClimb 0.36s ease; }
       .tm-stage.is-boss { border-color: #facc15; box-shadow: 0 0 18px rgba(250, 204, 21, 0.28); }
       .tm-stage.is-supreme-boss851 { border-color: #f43f5e !important; background: linear-gradient(180deg, rgba(88, 12, 36, 0.94), rgba(15, 10, 28, 0.98)) !important; box-shadow: 0 0 28px rgba(244, 63, 94, 0.55), inset 0 0 18px rgba(250, 204, 21, 0.22) !important; }
@@ -122,7 +122,7 @@
       .tm-stage.is-supreme-boss851 #tmHpFill { background: linear-gradient(90deg, #991b1b, #e11d48, #facc15) !important; }
       .tm-arena-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .tm-fighter { display: flex; flex-direction: column; align-items: center; width: 31%; position: relative; }
-      .tm-avatar { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2.5px solid #d4af37; background: #0f172a; transition: transform 0.12s ease; will-change: transform; }
+      .tm-avatar { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; border: 2.5px solid #d4af37; background: #0f172a; transition: transform 0.12s ease; will-change: transform; }
       .tm-avatar.is-hit { transform: scale(0.9) translateX(-5px); filter: brightness(1.5); }
       .tm-avatar.is-attack { transform: scale(1.08) translateX(-6px); }
       .tm-fighter-name { font-size: 9.5px; font-weight: 800; color: #e2e8f0; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
@@ -143,8 +143,8 @@
       .tm-proj { position: fixed; width: 11px; height: 11px; border-radius: 50%; pointer-events: none; z-index: 99999; will-change: transform, opacity; transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.26s ease; }
 
       /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
-      .tm-board-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 2px 0; position: relative; }
-      .tm-board-box { position: relative; width: min(94vw, 400px, 48vh); height: min(94vw, 400px, 48vh); background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(212, 175, 55, 0.4); border-radius: 16px; padding: 6px; box-sizing: border-box; touch-action: none; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); overflow: hidden; contain: layout style paint; }
+      .tm-board-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; width: 100%; padding: 2px 0; position: relative; overflow: hidden; }
+      .tm-board-box { position: relative; width: min(94vw, 390px, 44vh); height: min(125vw, 520px, 59vh); background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(212, 175, 55, 0.4); border-radius: 16px; padding: 5px; box-sizing: border-box; touch-action: none; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); overflow: hidden; contain: layout style paint; }
       .tm-board-layer { position: relative; width: 100%; height: 100%; transform: translateZ(0); }
       #tmParticleCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
       .tm-shockwave { position: absolute; inset: 0; border-radius: 16px; border: 3px solid #facc15; pointer-events: none; animation: tmShock 0.34s ease-out forwards; z-index: 9; }
@@ -218,16 +218,37 @@
   // --------------------------------------------------------------------------
   // تخزين الأبعاد مسبقاً لمنع الـ Reflow أثناء اللعب (Zero-Reflow Cache)
   // --------------------------------------------------------------------------
-  let cachedMetrics = { boardW: 0, cellW: 0, gap: 5, cols: 0 };
+  let cachedMetrics = { boardW: 0, boardH: 0, cellW: 0, gap: 4, cols: 0, rows: 0 };
   let cachedRects = { board: null, boss: null, timer: null, skill: null };
 
-  function refreshCachedMetrics(cols) {
+  function refreshCachedMetrics(cols, rows) {
     const boardEl = document.getElementById("tmBoard");
+    const boxEl = document.querySelector(".tm-board-box");
+    const wrapEl = document.querySelector(".tm-board-wrap");
     if (!boardEl) return cachedMetrics;
-    const w = boardEl.clientWidth || 360;
-    const gap = 5;
-    const c = cols || cachedMetrics.cols || 6;
-    cachedMetrics = { boardW: w, cellW: (w - gap * (c - 1)) / c, gap, cols: c };
+
+    const c = cols || (engine && engine.board && engine.board.cols) || cachedMetrics.cols || 6;
+    const r = rows || (engine && engine.board && engine.board.rows) || cachedMetrics.rows || 8;
+    const gap = 4;
+    const chromePad = 14; // 5px padding * 2 + 2px border * 2
+
+    if (boxEl && wrapEl) {
+      const availW = Math.max(220, (wrapEl.clientWidth || Math.min(window.innerWidth - 16, 444)) - 2);
+      const availH = Math.max(280, (wrapEl.clientHeight || Math.floor(window.innerHeight * 0.58)) - 4);
+      const maxFromW = Math.floor((availW - chromePad - gap * (c - 1)) / c);
+      const maxFromH = Math.floor((availH - chromePad - gap * (r - 1)) / r);
+      const cellW = Math.max(28, Math.min(maxFromW, maxFromH, 60));
+      const innerW = cellW * c + gap * (c - 1);
+      const innerH = cellW * r + gap * (r - 1);
+      boxEl.style.width = `${innerW + chromePad}px`;
+      boxEl.style.height = `${innerH + chromePad}px`;
+      cachedMetrics = { boardW: innerW, boardH: innerH, cellW, gap, cols: c, rows: r };
+    } else {
+      const w = boardEl.clientWidth || 340;
+      const cellW = (w - gap * (c - 1)) / c;
+      cachedMetrics = { boardW: w, boardH: cellW * r + gap * (r - 1), cellW, gap, cols: c, rows: r };
+    }
+
     cachedRects.board = boardEl.getBoundingClientRect();
     const bImg = document.getElementById("tmBossImg");
     const tFill = document.getElementById("tmTimerFill");
@@ -240,7 +261,7 @@
 
   window.addEventListener("resize", () => {
     if (engine && engine.board) {
-      refreshCachedMetrics(engine.board.cols);
+      refreshCachedMetrics(engine.board.cols, engine.board.rows);
       renderBoard(engine.board.getSnapshot(), false);
     }
   });
@@ -580,8 +601,8 @@
     const boardEl = document.getElementById("tmBoard");
     if (!boardEl || !snapshot || !snapshot.length) return;
     const rows = snapshot.length, cols = snapshot[0].length;
-    if (!cachedMetrics.cellW || cachedMetrics.cols !== cols) {
-      refreshCachedMetrics(cols);
+    if (!cachedMetrics.cellW || cachedMetrics.cols !== cols || cachedMetrics.rows !== rows) {
+      refreshCachedMetrics(cols, rows);
     }
     const { cellW, gap } = cachedMetrics;
     const step = cellW + gap;
@@ -987,6 +1008,8 @@
     if (engine) engine.destroy();
     engine = new window.MoaathTowerEngine.TowerEngine({
       mode: options.mode || "record",
+      rows: options.rows || 8,
+      cols: options.cols || 6,
       seed: options.seed,
       sessionId: options.sessionId || null,
       personaId: options.personaId || "buddy",
@@ -994,7 +1017,13 @@
       opponentTargetScore: options.opponentTargetScore || 0
     });
 
-    refreshCachedMetrics(engine.board.cols);
+    refreshCachedMetrics(engine.board.cols, engine.board.rows);
+    requestAnimationFrame(() => {
+      if (engine && engine.board) {
+        refreshCachedMetrics(engine.board.cols, engine.board.rows);
+        renderBoard(engine.board.getSnapshot(), false);
+      }
+    });
 
     const pId = engine.personaId;
     const heroImg = document.getElementById("tmHeroImg");
@@ -1193,5 +1222,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "3.6", launch, close: closeUI, syncBoard, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "3.7", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();

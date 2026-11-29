@@ -36,7 +36,7 @@
 
   class TowerBoard {
     constructor(options = {}) {
-      this.rows = Math.max(5, Math.min(8, parseInt(options.rows, 10) || 6));
+      this.rows = Math.max(5, Math.min(10, parseInt(options.rows, 10) || 8));
       this.cols = Math.max(5, Math.min(8, parseInt(options.cols, 10) || 6));
       this.tileKeys = Array.isArray(options.tileKeys) && options.tileKeys.length >= 4
         ? options.tileKeys.slice()
@@ -817,5 +817,5 @@
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.1", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.2", createSeededRNG, TowerBoard };
 })();

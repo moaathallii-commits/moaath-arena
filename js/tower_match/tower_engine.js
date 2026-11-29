@@ -117,7 +117,7 @@
       this.ceilingGuardianActive = false;
 
       this.board = new window.MoaathTowerBoard.TowerBoard({
-        rows: config.rows || 6, cols: config.cols || 6, seed: this.seed
+        rows: config.rows || 8, cols: config.cols || 6, seed: this.seed
       });
 
       this.listeners = {};
@@ -184,21 +184,8 @@
       this._graceElapsedSec = 0;
       this._graceMaxSec = 2.6;
       this.isCascadePlaying = false;
-      this.finisherReady = false;
-      this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
       this.guardianMaxHp = this._calcFloorHp(this.floor);
       this.guardianHp = this.guardianMaxHp;
-
-      // v87: تطبيق 30% من الضرر الفائض كضربة افتتاحية ضد حارس الطابق التالي (بحد أقصى 45% من صحته)
-      let overkillDmg = 0;
-      if (this.pendingOverkillDmg > 0) {
-        const cap = Math.floor(this.guardianMaxHp * 0.45);
-        overkillDmg = Math.min(cap, this.pendingOverkillDmg);
-        this.pendingOverkillDmg = 0;
-        if (overkillDmg > 0) {
-          this.guardianHp = Math.max(1, this.guardianHp - overkillDmg);
-        }
-      }
 
       this.score = 0;
       this.bankedSafeScore = 0;
@@ -260,7 +247,7 @@
         this.status === "playing" &&
         this.isBossFloor &&
         this.guardianHp > 0 &&
-        this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.15)
+        this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.25)
       );
       if (canFinish && !this.finisherReady) {
         this.finisherReady = true;
@@ -589,7 +576,7 @@
       this.score += gainedScore;
 
       // Phase 17: Summon Absolute Throne Guardian once record is exceeded by +5%
-      if (this.mode === "record" && this.opponentTargetScore > 0 && !this.ceilingGuardianSpawned) {
+      if (!window.ArenaGuardian38 && this.mode === "record" && this.opponentTargetScore > 0 && !this.ceilingGuardianSpawned) {
         const ceilingTrigger = Math.ceil(this.opponentTargetScore * 1.05);
         if (this.score >= ceilingTrigger) {
           this.ceilingGuardianSpawned = true;
@@ -627,7 +614,7 @@
         // v87: نقل 30% من الضرر الفائض للطابق التالي + مكافأة إنهاء الضربة القاضية (+3ث)
         const excess = Math.max(0, finalDmg - prevHp);
         if (excess > 0) {
-          overkillCarry = Math.round(excess * 0.30);
+          overkillCarry = Math.max(1, Math.round(excess * 0.30));
           this.pendingOverkillDmg += overkillCarry;
         }
         if (wasFinisherReady) {
@@ -790,8 +777,8 @@
       if (selectedPerkId === "perk_skill") this.perks.skillBonus += 0.25;
       this.riskMultiplier = Number((this.riskMultiplier + 0.25).toFixed(2));
       this.status = "playing";
-      this._advanceToNextFloor(true);
       this._startTimer();
+      this._advanceToNextFloor(true);
       return true;
     }
 
@@ -820,8 +807,21 @@
       else if (this.floor >= 9 && this.floor % 4 === 1 && !this.isBossFloor) this.board.applyFloorMask("center");
       else this.board.applyFloorMask("none");
 
+      this.finisherReady = false;
+      this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
       this.guardianMaxHp = this._calcFloorHp(this.floor);
       this.guardianHp = this.guardianMaxHp;
+
+      // v87.1: تطبيق 30% من الضرر الفائض كضربة افتتاحية ضد حارس الطابق التالي (بحد أقصى 45% من صحته)
+      let overkillDmg = 0;
+      if (this.pendingOverkillDmg > 0) {
+        const cap = Math.floor(this.guardianMaxHp * 0.45);
+        overkillDmg = Math.min(cap, this.pendingOverkillDmg);
+        this.pendingOverkillDmg = 0;
+        if (overkillDmg > 0) {
+          this.guardianHp = Math.max(1, this.guardianHp - overkillDmg);
+        }
+      }
 
       const timeRefill = afterBoss ? 18 : (this.floor <= 3 ? 11 : 9);
       this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + timeRefill);
@@ -898,5 +898,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.1", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "3.2", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();
