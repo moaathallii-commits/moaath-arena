@@ -1687,7 +1687,7 @@
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js"></script>
   <script src="./js/tower_match/tower_engine.js"></script>
-  <script src="./js/tower_match/tower_ui.js?v=84"></script>
+  <script src="./js/tower_match/tower_ui.js?v=85"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2385,14 +2385,45 @@
 
       async launchGame(gameId, mode, stakePts, session) {
         if (gameId === 'tower_match' && window.MoaathTowerUI) {
-          const towerMode = (mode === 'pvp_create' || mode === 'pvp_join') ? 'pvp' : 'record';
+          const arenaMode = mode || (session && session.playMode) || 'record';
+          this._activeArenaMode85 = arenaMode;
+          this.lastSessionCtx = {
+            ...(this.lastSessionCtx || {}),
+            gameId,
+            mode: arenaMode,
+            stakePts,
+            sessionId: session && session.sessionId
+          };
+          const towerMode = (arenaMode === 'pvp_create' || arenaMode === 'pvp_join') ? 'pvp' : 'record';
+          let targetScore85 = 0;
+          if (arenaMode === 'weekly') {
+            const wkTop = this.weeklyData && this.weeklyData.tower_match && Array.isArray(this.weeklyData.tower_match.top7)
+              ? this.weeklyData.tower_match.top7[0] : null;
+            targetScore85 = Number(
+              (session && session.supremeGuardian && session.supremeGuardian.source === 'weekly' && session.supremeGuardian.targetScore) ||
+              (session && session.playMode === 'weekly' && session.targetScore) ||
+              (wkTop && wkTop.bestScore) ||
+              500
+            );
+          } else if (arenaMode === 'record') {
+            targetScore85 = Number(
+              (session && session.supremeGuardian && session.supremeGuardian.source === 'record' && session.supremeGuardian.targetScore) ||
+              (session && session.playMode === 'record' && session.targetScore) ||
+              (this.profile && this.profile.records && this.profile.records.tower_match && this.profile.records.tower_match.currentRecord) ||
+              1200
+            );
+          }
+          if (window.ArenaGuardian38 && typeof window.ArenaGuardian38.resetForSession === 'function') {
+            window.ArenaGuardian38.resetForSession(session, arenaMode, targetScore85);
+          }
           window.MoaathTowerUI.launch({
             mode: towerMode,
+            arenaMode,
             seed: session.seed,
             sessionId: session.sessionId,
             personaId: session.characterId || (this.profile && this.profile.activeCharacterId) || 'buddy',
             activeItem: session.activeItem || null,
-            opponentTargetScore: (this.profile?.records?.tower_match && towerMode === 'record') ? this.profile.records.tower_match.currentRecord : 0,
+            opponentTargetScore: targetScore85,
             onComplete: async (summary) => {
               const durationSec = Math.max(2, Math.round((summary.durationMs || 2000) / 1000));
               const telemetry = {
@@ -3959,15 +3990,20 @@
           const chaseEl = document.getElementById('tm10Chase');
           const tipEl = document.getElementById('tm10BossTip');
           if (chaseEl && engine.mode === 'record' && engine.opponentTargetScore > 0) {
+            const isWk85 = (window.ArenaApp && window.ArenaApp._activeArenaMode85 === 'weekly');
             const rem = engine.opponentTargetScore - engine.score;
             chaseEl.classList.remove('hidden');
-            if (rem <= 0) {
+            if (rem < 0) {
               chaseEl.className = 'tm10-chase-bar hot';
-              chaseEl.textContent = `👑 تجاوزت الرقم القياسي! واصل الصعود لتثبيت عرشك!`;
+              chaseEl.textContent = isWk85
+                ? `👑 كسرت رقم متصدر الأسبوع! واجه الحارس المطلق وثبّت الصدارة!`
+                : `👑 كسرت الرقم القياسي! واجه الحارس المطلق وثبّت عرشك!`;
             } else {
               const hot = rem <= Math.ceil(engine.opponentTargetScore * 0.15);
               chaseEl.className = `tm10-chase-bar ${hot ? 'hot' : ''}`;
-              chaseEl.textContent = `🔥 متبقي ${rem.toLocaleString()} نقطة لكسر الرقم القياسي!`;
+              chaseEl.textContent = isWk85
+                ? `🏆 متبقي ${(rem + 1).toLocaleString()} نقطة لكسر رقم متصدر الأسبوع!`
+                : `🔥 متبقي ${(rem + 1).toLocaleString()} نقطة لكسر الرقم القياسي!`;
             }
           } else if (chaseEl) {
             chaseEl.classList.add('hidden');
@@ -5025,12 +5061,17 @@
           return this.api(endpoint, payload);
         };
 
-        // Pre-fetch at 2s left so start at 0 is instant
+        const statusPill85 = document.getElementById('fcd85StatusPill');
+        if (statusPill85) { statusPill85.textContent = 'استعد لدخول الساحة...'; statusPill85.classList.remove('is-loading'); }
+
+        // تهيئة الجلسة بالتوازي عند الثانية 2 مع إخفاء التراجع لضمان بدء فوري دون تعليق أو تداخل
         clearInterval(this.countdownTimer);
         this.countdownTimer = setInterval(async () => {
           if (cancelled) { clearInterval(this.countdownTimer); return; }
           sec--;
           if (sec === 2 && !prefetchedPromise) {
+            cancelBtn.classList.add('hidden');
+            if (statusPill85) { statusPill85.textContent = '⚡ جاري تأمين الجلسة بالتوازي...'; statusPill85.classList.add('is-loading'); }
             prefetchedPromise = fireStartRequest();
           }
           if (sec <= 1) cancelBtn.classList.add('hidden');
@@ -5039,8 +5080,10 @@
           } else {
             clearInterval(this.countdownTimer);
             cancelBtn.classList.add('hidden');
-            numEl.innerHTML = `انطلق!<div class="cd-spinner"></div>`;
+            numEl.textContent = '🚀';
+            if (statusPill85) { statusPill85.textContent = '⚡ انطلق! فتح البرج الآن...'; statusPill85.classList.add('is-loading'); }
             const session = await (prefetchedPromise || fireStartRequest());
+            if (statusPill85) statusPill85.classList.remove('is-loading');
             overlay.classList.add('hidden');
             if (!cancelled && session && session.sessionId) {
               this.launchGame(gameId, mode, stakePts, session);
@@ -5843,7 +5886,7 @@
           { text: 'إلغاء', cls: 'btn-outline' }
         ]
       });
-    } else if (confirm('هل تريد تسجيل الخروج من الحساب؟')) {
+    } else {
       doLogout();
     }
   };
@@ -6042,7 +6085,7 @@
     awakenIfReached(currentScore) {
       if (this.active || this.bannerShownForSession || !this.data) return;
       const target = Number(this.data.targetScore || 0);
-      if (target > 0 && Number(currentScore || 0) >= target) {
+      if (target > 0 && Number(currentScore || 0) > target) {
         this.active = true;
         this.bannerShownForSession = true;
         this.maxHp = Math.max(2500, Math.round(target * 4.5));
@@ -6076,7 +6119,7 @@
       const ov = document.createElement('div');
       ov.id = 'supremeGuardianOverlay38';
       ov.style.cssText = `
-        position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:14px;
+        position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; padding:14px;
         background:radial-gradient(circle at center, rgba(15,23,42,0.82), rgba(2,6,23,0.96));
         backdrop-filter:blur(5px); animation:fadeIn 0.25s ease;
       `;
@@ -6119,7 +6162,7 @@
         hud = document.createElement('div');
         hud.id = 'supremeGuardianHud38';
         hud.style.cssText = `
-          position:fixed; top:54px; left:50%; transform:translateX(-50%); z-index:950;
+          position:fixed; top:52px; left:50%; transform:translateX(-50%); z-index:99994;
           width:92%; max-width:440px; padding:7px 10px; border-radius:12px;
           background:rgba(15,23,42,0.93); border:1.5px solid ${sk.color};
           box-shadow:0 6px 20px rgba(0,0,0,0.55); color:#fff; font-size:0.72rem; pointer-events:none;
@@ -8005,10 +8048,10 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=83"></script>
-  <script src="./js/arena_ui_future.js?v=84"></script>
-  <script src="./js/tower_modals_pro.js?v=84"></script>
-  <script src="./js/tower_worldclass_fx.js?v=84"></script>
+  <script src="./js/tower_engine_smooth.js?v=85"></script>
+  <script src="./js/arena_ui_future.js?v=85"></script>
+  <script src="./js/tower_modals_pro.js?v=85"></script>
+  <script src="./js/tower_worldclass_fx.js?v=85"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
