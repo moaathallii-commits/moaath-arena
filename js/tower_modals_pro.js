@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v88)
+ * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v89)
  * المسار في GitHub: js/tower_modals_pro.js
  * الأهداف الأساسية في المرحلة 3:
  * 1. عرض بطاقات البركة الثلاث بجانب بعضها أفقياً (3 أعمدة) في وسط الشاشة بحجم أكبر وتصميم بارز
@@ -106,14 +106,63 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at 50% 50%, rgba(30, 58, 138, 0.88), rgba(5, 8, 17, 0.96));
+        background: radial-gradient(circle at 50% 45%, rgba(30, 58, 138, 0.88), rgba(5, 8, 17, 0.97));
         backdrop-filter: blur(6px);
         color: #f8fafc;
         text-align: center;
         pointer-events: none;
         opacity: 0;
-        transition: opacity 0.28s ease;
+        overflow: hidden;
+        transition: opacity 0.26s ease;
       }
+      @keyframes tm89PillarScroll {
+        0%   { background-position: 0 0; }
+        100% { background-position: 0 420px; }
+      }
+      @keyframes tm89WindRush {
+        0%   { transform: translateY(-35%); opacity: 0.2; }
+        50%  { opacity: 0.75; }
+        100% { transform: translateY(135%); opacity: 0.1; }
+      }
+      .tm89-parallax-pillar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 58px;
+        opacity: 0.42;
+        background-image:
+          repeating-linear-gradient(180deg, rgba(250,204,21,0.32) 0 3px, transparent 3px 68px),
+          repeating-linear-gradient(180deg, rgba(148,163,184,0.22) 0 34px, rgba(15,23,42,0.75) 34px 70px);
+        background-size: 100% 70px;
+        animation: tm89PillarScroll 0.85s linear infinite;
+        pointer-events: none;
+      }
+      .tm89-parallax-pillar.left  { left: 0; border-right: 2px solid rgba(250, 204, 21, 0.45); }
+      .tm89-parallax-pillar.right { right: 0; border-left: 2px solid rgba(250, 204, 21, 0.45); }
+      .tm89-wind-streaks {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(180deg, transparent, rgba(56,189,248,0.45), transparent),
+          linear-gradient(180deg, transparent, rgba(250,204,21,0.4), transparent),
+          linear-gradient(180deg, transparent, rgba(192,132,252,0.35), transparent);
+        background-size: 2px 130px, 2px 170px, 2px 110px;
+        background-position: 22% 0, 78% 20%, 50% 10%;
+        background-repeat: no-repeat;
+        animation: tm89WindRush 0.62s linear infinite;
+        pointer-events: none;
+      }
+      .tm89-ascend-core {
+        position: relative;
+        z-index: 3;
+        padding: 16px 26px;
+        border-radius: 22px;
+        background: rgba(7, 12, 24, 0.72);
+        border: 1.5px solid rgba(250, 204, 21, 0.55);
+        box-shadow: 0 12px 38px rgba(0, 0, 0, 0.65), 0 0 28px rgba(56, 189, 248, 0.25);
+      }
+      body.lite-fx .tm89-parallax-pillar,
+      body.lite-fx .tm89-wind-streaks { display: none !important; }
       #tm80FloorTransition.active80 {
         display: flex;
         opacity: 1;
@@ -158,9 +207,14 @@
       el = document.createElement('div');
       el.id = 'tm80FloorTransition';
       el.innerHTML = `
-        <div class="tm80-ascend-badge">⬆️🏰</div>
-        <div id="tm80AscendTitle" class="tm80-ascend-title">الصعود إلى الطابق التالي</div>
-        <div id="tm80AscendSub" class="tm80-ascend-sub">استعد للمواجهة...</div>
+        <div class="tm89-parallax-pillar left"></div>
+        <div class="tm89-parallax-pillar right"></div>
+        <div class="tm89-wind-streaks"></div>
+        <div class="tm89-ascend-core">
+          <div class="tm80-ascend-badge">⬆️🏰</div>
+          <div id="tm80AscendTitle" class="tm80-ascend-title">الصعود إلى الطابق التالي</div>
+          <div id="tm80AscendSub" class="tm80-ascend-sub">استعد للمواجهة...</div>
+        </div>
       `;
       document.body.appendChild(el);
     }
@@ -254,8 +308,8 @@
       setTimeout(attachBossModalObserver, 250);
       return;
     }
-    if (bossModalEl.dataset.v88ObsBound) return;
-    bossModalEl.dataset.v88ObsBound = '1';
+    if (bossModalEl.dataset.v89ObsBound) return;
+    bossModalEl.dataset.v89ObsBound = '1';
     const obs = new MutationObserver(() => {
       const visible = bossModalEl.style.display !== 'none' && !bossModalEl.classList.contains('hidden');
       if (visible) {
