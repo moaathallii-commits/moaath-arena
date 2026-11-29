@@ -176,9 +176,83 @@
 
       .tm-tile.is-selected { box-shadow: 0 0 0 2.5px #facc15, 0 0 12px rgba(250, 204, 21, 0.78); z-index: 4; }
       .tm-tile.is-hint { box-shadow: 0 0 0 2.5px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.8); }
-      .tm-tile.is-locked::after { content: "🔒"; position: absolute; inset: 0; background: rgba(15, 23, 42, 0.6); border: 2px solid #94a3b8; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
-      .tm-tile.is-ice-2::after { content: "❄️❄️"; position: absolute; inset: 0; background: rgba(56, 189, 248, 0.38); border: 2px solid #7dd3fc; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 11px; }
-      .tm-tile.is-ice-1::after { content: "❄️"; position: absolute; inset: 0; background: rgba(56, 189, 248, 0.22); border: 2px dashed #bae6fd; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+      /* v89: رفع التباين اللوني للأحجار المتشابهة */
+      .tm-tile[data-type="sword"]   { border: 1.5px solid rgba(239, 68, 68, 0.72); background: radial-gradient(circle at 50% 45%, rgba(239,68,68,0.22), rgba(30,41,59,0.72)); }
+      .tm-tile[data-type="clock"]   { border: 1.5px solid rgba(56, 189, 248, 0.8); background: radial-gradient(circle at 50% 45%, rgba(56,189,248,0.24), rgba(15,23,42,0.78)); }
+      .tm-tile[data-type="coin"]    { border: 1.5px solid rgba(250, 204, 21, 0.8); background: radial-gradient(circle at 50% 45%, rgba(250,204,21,0.22), rgba(30,41,59,0.72)); }
+      .tm-tile[data-type="star"]    { border: 1.5px solid rgba(192, 132, 252, 0.85); background: radial-gradient(circle at 50% 45%, rgba(168,85,247,0.28), rgba(24,16,48,0.8)); }
+      .tm-tile[data-type="emerald"] { border: 1.5px solid rgba(34, 197, 94, 0.82); background: radial-gradient(circle at 50% 45%, rgba(34,197,94,0.24), rgba(12,34,28,0.78)); }
+      .tm-tile[data-type="bolt"]    { border: 1.5px solid rgba(251, 146, 60, 0.82); background: radial-gradient(circle at 50% 45%, rgba(249,115,22,0.24), rgba(38,20,14,0.78)); }
+
+      /* v89: توهّج معاينة السحب (Drag Target Halo) قبل الإفلات */
+      .tm-tile.is-drag-source89 {
+        box-shadow: 0 0 0 2.5px #38bdf8, 0 0 18px rgba(56, 189, 248, 0.9) !important;
+        z-index: 7 !important;
+      }
+      .tm-tile.is-drag-target89 {
+        box-shadow: 0 0 0 2.5px #4ade80, 0 0 16px rgba(74, 222, 128, 0.85), inset 0 0 12px rgba(74, 222, 128, 0.35) !important;
+        z-index: 5 !important;
+      }
+
+      /* v89: مراحل تشقّق الجليد والأقفال (Crack Stages) */
+      .tm-tile.is-locked::after {
+        content: "🔒";
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(45deg, transparent 44%, rgba(148,163,184,0.55) 47%, rgba(226,232,240,0.8) 50%, rgba(148,163,184,0.55) 53%, transparent 56%),
+          linear-gradient(-45deg, transparent 44%, rgba(148,163,184,0.55) 47%, rgba(226,232,240,0.8) 50%, rgba(148,163,184,0.55) 53%, transparent 56%),
+          rgba(15, 23, 42, 0.62);
+        border: 2px solid #cbd5e1;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        text-shadow: 0 2px 5px #000;
+      }
+      .tm-tile.is-ice-2::after {
+        content: "❄️";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, rgba(186,230,253,0.56), rgba(56,189,248,0.42) 55%, rgba(14,116,144,0.55));
+        border: 2.5px solid #e0f2fe;
+        box-shadow: inset 0 0 12px rgba(255,255,255,0.65);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+      }
+      .tm-tile.is-ice-1::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-color: rgba(56, 189, 248, 0.22);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M8 10 L26 24 L18 42 L6 54 M34 6 L26 24 L44 32 L58 22 M44 32 L40 58 M26 24 L36 46' fill='none' stroke='%23e0f2fe' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+        background-size: cover;
+        border: 2px dashed #bae6fd;
+        border-radius: 10px;
+        pointer-events: none;
+      }
+
+      /* v89: وميض التحذير الأحمر الهادئ على الحواف في آخر 7 ثوانٍ */
+      @keyframes tm89CalmEdgePulse {
+        0%, 100% { opacity: 0.35; }
+        50% { opacity: 0.88; }
+      }
+      #tm89UrgencyVignette {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 22;
+        opacity: 0;
+        background: radial-gradient(circle at 50% 52%, transparent 56%, rgba(220, 38, 38, 0.32) 84%, rgba(185, 28, 28, 0.62) 100%);
+        transition: opacity 0.25s ease;
+      }
+      #tm89UrgencyVignette.is-warn7 { animation: tm89CalmEdgePulse 1.05s ease-in-out infinite; }
+      #tm89UrgencyVignette.is-crit3 { animation: tm89CalmEdgePulse 0.55s ease-in-out infinite; }
+      body.lite-fx #tm89UrgencyVignette { display: none !important; }
       .tm-tile.is-ticking-bomb { box-shadow: 0 0 0 2px #ef4444, inset 0 0 12px rgba(239,68,68,0.55); }
       .tm-tile.is-bomb-urgent { animation: tmPulseWarn 0.35s ease-in-out infinite alternate; box-shadow: 0 0 0 2.5px #facc15, 0 0 14px rgba(239,68,68,0.95); }
       .tm-bomb-badge87 { position: absolute; top: 1px; left: 1px; z-index: 4; background: linear-gradient(135deg, #dc2626, #991b1b); color: #fef08a; border: 1px solid #facc15; border-radius: 7px; padding: 0 4px; font-size: 10px; font-weight: 900; line-height: 1.35; box-shadow: 0 2px 5px rgba(0,0,0,0.85); pointer-events: none; }
@@ -369,6 +443,7 @@
     const ov = document.createElement("div");
     ov.id = "moaathTowerOverlay";
     ov.innerHTML = `
+      <div id="tm89UrgencyVignette"></div>
       <div class="tm-shell">
         <div class="tm-hud">
           <div style="display:flex; gap:4px; align-items:center;">
@@ -652,6 +727,7 @@
         el.dataset.r = r;
         el.dataset.c = c;
         el.dataset.uid = cell.uid;
+        el.dataset.type = cell.type || "";
 
         const isSel = selectedCell && selectedCell.r === r && selectedCell.c === c;
         const isHint = hintPair && ((hintPair.r1 === r && hintPair.c1 === c) || (hintPair.r2 === r && hintPair.c2 === c));
@@ -856,7 +932,14 @@
     if (ov) {
       ov.classList.toggle("is-fever", feverTier === 1);
       ov.classList.toggle("is-overdrive", feverTier === 2);
-      ov.classList.toggle("is-last-stand", !bonusTreasureActive && freezeLeftSec <= 0 && timeLeftSec <= 5 && timeLeftSec > 0);
+      const warn7 = !bonusTreasureActive && freezeLeftSec <= 0 && timeLeftSec <= 7 && timeLeftSec > 0;
+      const crit3 = warn7 && timeLeftSec <= 3;
+      ov.classList.toggle("is-last-stand", crit3);
+      const vig89 = document.getElementById("tm89UrgencyVignette");
+      if (vig89) {
+        vig89.classList.toggle("is-warn7", warn7 && !crit3);
+        vig89.classList.toggle("is-crit3", crit3);
+      }
     }
     if (fill && lbl) {
       const pct = Math.max(0, Math.min(100, (timeLeftSec / Math.max(1, maxTimeSec)) * 100));
@@ -893,11 +976,24 @@
       return t ? { el: t, r: parseInt(t.dataset.r, 10), c: parseInt(t.dataset.c, 10) } : null;
     };
 
+    let dragHaloTargetEl89 = null;
+    const clearDragHalo89 = () => {
+      if (pointerStart && pointerStart.el) {
+        pointerStart.el.classList.remove("is-dragging", "is-drag-source89");
+      }
+      if (dragHaloTargetEl89) {
+        dragHaloTargetEl89.classList.remove("is-drag-target89");
+        dragHaloTargetEl89 = null;
+      }
+    };
+
     boardEl.addEventListener("pointerdown", (ev) => {
       if (!engine || engine.status !== "playing") return;
       const cell = getTile(ev);
       if (!cell) return;
+      clearDragHalo89();
       pointerStart = { ...cell, x: ev.clientX, y: ev.clientY, swiped: false };
+      pointerStart.el.classList.add("is-drag-source89");
     });
 
     boardEl.addEventListener("pointermove", (ev) => {
@@ -909,12 +1005,22 @@
         const clampX = Math.max(-12, Math.min(12, dx));
         const clampY = Math.max(-12, Math.min(12, dy));
         const step = cachedMetrics.cellW + cachedMetrics.gap;
-        pointerStart.el.classList.add("is-dragging");
-        pointerStart.el.style.transform = `translate3d(${pointerStart.c * step + clampX}px, ${pointerStart.r * step + clampY}px, 0) scale(1.05)`;
+        pointerStart.el.classList.add("is-dragging", "is-drag-source89");
+        pointerStart.el.style.transform = `translate3d(${pointerStart.c * step + clampX}px, ${pointerStart.r * step + clampY}px, 0) scale(1.06)`;
+
+        let tr = pointerStart.r, tc = pointerStart.c;
+        if (Math.abs(dx) > Math.abs(dy)) tc += dx > 0 ? 1 : -1;
+        else tr += dy > 0 ? 1 : -1;
+        const nextTarget = boardEl.querySelector(`.tm-tile[data-r="${tr}"][data-c="${tc}"]`);
+        if (nextTarget !== dragHaloTargetEl89) {
+          if (dragHaloTargetEl89) dragHaloTargetEl89.classList.remove("is-drag-target89");
+          dragHaloTargetEl89 = nextTarget || null;
+          if (dragHaloTargetEl89) dragHaloTargetEl89.classList.add("is-drag-target89");
+        }
       }
 
       if (dist < 16) return;
-      pointerStart.el.classList.remove("is-dragging");
+      clearDragHalo89();
       pointerStart.swiped = true;
       let nr = pointerStart.r, nc = pointerStart.c;
       if (Math.abs(dx) > Math.abs(dy)) nc += dx > 0 ? 1 : -1;
@@ -929,9 +1035,10 @@
       resetIdleHintTimer();
     });
 
+    boardEl.addEventListener("pointercancel", () => { clearDragHalo89(); pointerStart = null; });
     boardEl.addEventListener("pointerup", () => {
       if (!pointerStart) return;
-      pointerStart.el.classList.remove("is-dragging");
+      clearDragHalo89();
       const wasSwiped = pointerStart.swiped;
       const startCell = { r: pointerStart.r, c: pointerStart.c };
       pointerStart = null;
@@ -983,6 +1090,7 @@
     if (ov) {
       ov.style.display = "none";
       document.getElementById("tmStage")?.classList.remove("is-supreme-boss851");
+      document.getElementById("tm89UrgencyVignette")?.classList.remove("is-warn7", "is-crit3");
       ov.classList.remove("is-fever", "is-overdrive", "is-last-stand", "supreme-overlord-active82",
         "floor-theme-ice82", "floor-theme-inferno82", "floor-theme-cosmic82", "floor-theme-royal82");
     }
@@ -1244,5 +1352,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "3.8", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "3.9", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
