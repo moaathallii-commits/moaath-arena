@@ -1693,7 +1693,7 @@
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=92"></script>
   <script src="./js/tower_match/tower_engine.js?v=92"></script>
-  <script src="./js/tower_match/tower_ui.js?v=92"></script>
+  <script src="./js/tower_match/tower_ui.js?v=93"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2511,6 +2511,7 @@
             })(),
             opponentTargetScore: targetScore85,
             onComplete: async (summary) => {
+              const myRoundSeq93 = this._roundSeq93 || 0;
               const durationSec = Math.max(2, Math.round((summary.durationMs || 2000) / 1000));
               const telemetry = {
                 durationSec, floorsCleared: summary.floorsCleared || 0, totalMoves: summary.totalMoves || 0,
@@ -2519,20 +2520,35 @@
               };
               const res = await this.api('/session/submit', { sessionId: session.sessionId, score: summary.score || 0, telemetry });
               if (res) {
-                if (window.ArenaVoice) window.ArenaVoice.speak(session.characterId, res.won ? 'win' : 'lose');
-                document.getElementById('resultText').textContent = res.message;
-                const waBtn = document.getElementById('waShareBtn');
-                if (mode === 'pvp_create') {
-                  waBtn.classList.remove('hidden');
-                  waBtn.onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(`أتحداك في برج التحدي اللانهائي على ${stakePts} عملة! نتيجتي (${summary.score})`)}`, '_blank');
-                } else waBtn.classList.add('hidden');
-                document.getElementById('quickRematchBtn')?.classList.remove('hidden');
-                document.getElementById('resultOverlay').classList.remove('hidden');
-                if (res.streakUpdate && Array.isArray(res.streakUpdate.newlyUnlocked) && res.streakUpdate.newlyUnlocked.length > 0 && typeof this.showStreakCelebration === 'function') {
-                  setTimeout(() => this.showStreakCelebration(res.streakUpdate.newlyUnlocked[0]), 450);
+                const isStaleOrInFlow93 = (myRoundSeq93 !== (this._roundSeq93 || 0))
+                  || !document.getElementById('countdownOverlay')?.classList.contains('hidden');
+                if (!isStaleOrInFlow93 && window.ArenaVoice) {
+                  window.ArenaVoice.speak(session.characterId, res.won ? 'win' : 'lose');
+                }
+                // v93: عند الاعتماد المدمج داخل شاشة نهاية البرج (#tmEndModal) لا نفتح نافذة #resultOverlay المكررة أبداً!
+                const shouldShowLegacyOverlay93 = !isStaleOrInFlow93 && !summary._inlineEndScreen93;
+                if (shouldShowLegacyOverlay93) {
+                  document.getElementById('resultText').textContent = res.message;
+                  const waBtn = document.getElementById('waShareBtn');
+                  if (mode === 'pvp_create') {
+                    waBtn.classList.remove('hidden');
+                    waBtn.onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(`أتحداك في برج التحدي اللانهائي على ${stakePts} عملة! نتيجتي (${summary.score})`)}`, '_blank');
+                  } else waBtn.classList.add('hidden');
+                  document.getElementById('quickRematchBtn')?.classList.remove('hidden');
+                  document.getElementById('resultOverlay').classList.remove('hidden');
+                }
+                if (!isStaleOrInFlow93 && res.streakUpdate && Array.isArray(res.streakUpdate.newlyUnlocked) && res.streakUpdate.newlyUnlocked.length > 0 && typeof this.showStreakCelebration === 'function') {
+                  setTimeout(() => {
+                    const tOvCheck = document.getElementById('moaathTowerOverlay');
+                    const cdCheck = document.getElementById('countdownOverlay');
+                    if ((!tOvCheck || tOvCheck.style.display === 'none') && cdCheck && cdCheck.classList.contains('hidden')) {
+                      this.showStreakCelebration(res.streakUpdate.newlyUnlocked[0]);
+                    }
+                  }, 550);
                 }
                 this.syncProfile();
               }
+              return res;
             }
           });
           return;
@@ -5175,10 +5191,33 @@
           return this.api(endpoint, payload);
         };
 
+        // v93: منع أي نافذة نتيجة قديمة من الظهور فوق الجولة الجديدة + نغمة عدّاد تصاعدية (3-2-1-انطلق)
+        this._roundSeq93 = (this._roundSeq93 || 0) + 1;
+        document.getElementById('resultOverlay')?.classList.add('hidden');
+
+        const playCdBeep93 = (freq, dur = 0.09) => {
+          try {
+            if ((window.MythicFX && window.MythicFX.muted) || localStorage.getItem('moaath_audio_muted') === '1') return;
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!this._cdAudioCtx93) this._cdAudioCtx93 = new Ctx();
+            if (this._cdAudioCtx93.state === 'suspended') this._cdAudioCtx93.resume().catch(() => {});
+            const osc = this._cdAudioCtx93.createOscillator();
+            const g = this._cdAudioCtx93.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, this._cdAudioCtx93.currentTime);
+            g.gain.setValueAtTime(0.12, this._cdAudioCtx93.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, this._cdAudioCtx93.currentTime + dur);
+            osc.connect(g); g.connect(this._cdAudioCtx93.destination);
+            osc.start(); osc.stop(this._cdAudioCtx93.currentTime + dur + 0.02);
+          } catch (_) {}
+        };
+        playCdBeep93(520, 0.08);
+
         const statusPill85 = document.getElementById('fcd85StatusPill');
         if (statusPill85) { statusPill85.textContent = 'استعد لدخول الساحة...'; statusPill85.classList.remove('is-loading'); }
 
-        // تهيئة الجلسة بالتوازي عند الثانية 2 مع إخفاء التراجع لضمان بدء فوري دون تعليق أو تداخل
+        // تهيئة الجلسة بالتوازي عند الثانية 2 مع إخفاء التراجع وإيقاع أسرع (820ms)
         clearInterval(this.countdownTimer);
         this.countdownTimer = setInterval(async () => {
           if (cancelled) { clearInterval(this.countdownTimer); return; }
@@ -5191,10 +5230,12 @@
           if (sec <= 1) cancelBtn.classList.add('hidden');
           if (sec > 0) {
             numEl.textContent = sec;
+            playCdBeep93(sec === 2 ? 640 : 780, 0.09);
           } else {
             clearInterval(this.countdownTimer);
             cancelBtn.classList.add('hidden');
             numEl.textContent = '🚀';
+            playCdBeep93(1040, 0.16);
             if (statusPill85) { statusPill85.textContent = '⚡ انطلق! فتح البرج الآن...'; statusPill85.classList.add('is-loading'); }
             const session = await (prefetchedPromise || fireStartRequest());
             if (statusPill85) statusPill85.classList.remove('is-loading');
@@ -5203,7 +5244,7 @@
               this.launchGame(gameId, mode, stakePts, session);
             }
           }
-        }, 1000);
+        }, 820);
       };
 
       const origCancel18 = ArenaApp.cancelCountdown.bind(ArenaApp);
@@ -8282,9 +8323,9 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=921"></script>
+  <script src="./js/tower_engine_smooth.js?v=93"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
-  <script src="./js/tower_modals_pro.js?v=92"></script>
+  <script src="./js/tower_modals_pro.js?v=93"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
   <script src="./js/tower_combat_pro.js?v=92"></script>
   <script src="./js/tower_modes_pro.js?v=92"></script>
