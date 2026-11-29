@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v83)
+ * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v84)
  * المسار في GitHub: js/tower_modals_pro.js
  * الأهداف الأساسية في المرحلة 3:
  * 1. عرض بطاقات البركة الثلاث بجانب بعضها أفقياً (3 أعمدة) في وسط الشاشة بحجم أكبر وتصميم بارز
@@ -104,30 +104,35 @@
         display: flex;
         opacity: 1;
       }
-      @keyframes tm80AscendPulse {
-        0% { transform: translateY(22px) scale(0.9); opacity: 0.2; }
-        35% { transform: translateY(0) scale(1.06); opacity: 1; }
-        80% { transform: translateY(-4px) scale(1); opacity: 1; }
-        100% { transform: translateY(-18px) scale(0.96); opacity: 0; }
+      @keyframes tm84AscendPulse {
+        0% { transform: translateY(18px) scale(0.92); opacity: 0.25; }
+        25% { transform: translateY(0) scale(1.05); opacity: 1; }
+        85% { transform: translateY(-3px) scale(1); opacity: 1; }
+        100% { transform: translateY(-12px) scale(0.98); opacity: 0.9; }
       }
       .tm80-ascend-badge {
-        font-size: 2.2rem;
-        animation: tm80AscendPulse 2s ease-in-out forwards;
-        margin-bottom: 8px;
+        font-size: 2.5rem;
+        margin-bottom: 10px;
+        opacity: 1;
+        filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.65));
       }
       .tm80-ascend-title {
-        font-size: 1.35rem;
+        font-size: 1.45rem;
         font-weight: 900;
         color: #fde047;
-        text-shadow: 0 0 20px rgba(250, 204, 21, 0.6);
-        animation: tm80AscendPulse 2s ease-in-out forwards;
+        text-shadow: 0 2px 18px rgba(250, 204, 21, 0.7), 0 2px 6px rgba(0, 0, 0, 0.9);
+        opacity: 1;
       }
       .tm80-ascend-sub {
-        font-size: 0.82rem;
-        color: #7dd3fc;
-        margin-top: 6px;
+        font-size: 0.86rem;
+        color: #bae6fd;
+        margin-top: 8px;
         font-weight: 800;
-        animation: tm80AscendPulse 2s ease-in-out forwards;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+        opacity: 1;
+      }
+      .tm84-anim-run {
+        animation: tm84AscendPulse 2s ease-in-out both;
       }
     `;
     document.head.appendChild(st);
@@ -186,8 +191,8 @@
     if (!modal || modal.style.display === 'none') return;
 
     const sub = document.getElementById('tmBossModalSub');
-    if (sub && !sub.dataset.v83Enhanced) {
-      sub.dataset.v83Enhanced = '1';
+    if (sub && !sub.dataset.v84Enhanced) {
+      sub.dataset.v84Enhanced = '1';
       const rawTxt = sub.innerText || sub.textContent || '';
       const scoreMatch = rawTxt.match(/نقاطك المضمونة[:\s]*([0-9,]+)/);
       const multMatch = rawTxt.match(/المضاعف القادم[:\s]*([×x]?\s*[0-9.]+)/i);
@@ -218,8 +223,8 @@
       setTimeout(attachBossModalObserver, 250);
       return;
     }
-    if (bossModalEl.dataset.v83ObsBound) return;
-    bossModalEl.dataset.v83ObsBound = '1';
+    if (bossModalEl.dataset.v84ObsBound) return;
+    bossModalEl.dataset.v84ObsBound = '1';
     const obs = new MutationObserver(() => {
       const visible = bossModalEl.style.display !== 'none' && !bossModalEl.classList.contains('hidden');
       if (visible) {
@@ -233,14 +238,24 @@
   let transitionTimer = null;
   function playTwoSecondFloorTransition(newFloor, isBossFloor, engineInstance) {
     const ov = ensureFloorTransitionOverlay();
+    const badgeEl = ov.querySelector('.tm80-ascend-badge');
     const titleEl = document.getElementById('tm80AscendTitle');
     const subEl = document.getElementById('tm80AscendSub');
+    if (badgeEl) badgeEl.textContent = isBossFloor ? '👑⚔️' : '⬆️🏰';
     if (titleEl) {
       titleEl.textContent = isBossFloor ? `👑 طابق الزعيم ${newFloor}!` : `⬆️ الصعود إلى الطابق ${newFloor}`;
     }
     if (subEl) {
       subEl.textContent = isBossFloor ? 'استعد لمعركة الزعيم الكبرى...' : 'تجهيز رقعة الطابق الأعلى...';
     }
+
+    // Re-trigger text entrance animation cleanly on every floor
+    [badgeEl, titleEl, subEl].forEach((el) => {
+      if (!el) return;
+      el.classList.remove('tm84-anim-run');
+      void el.offsetWidth;
+      el.classList.add('tm84-anim-run');
+    });
 
     let pausedByTransition = false;
     if (engineInstance && engineInstance.status === 'playing' && typeof engineInstance.pause === 'function') {

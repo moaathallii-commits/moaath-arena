@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 5: World-Class Game Feel & Supreme Guardian Overlord (v83)
+ * Moaath Arena World — Phase 5: World-Class Game Feel & Supreme Guardian Overlord (v84)
  * المسار في GitHub: js/tower_worldclass_fx.js
  * الميزات العالمية المضافة في المرحلة 5:
  * 1. التوقف اللحظي للضربة (Hit-Stop 40ms) عند التفجيرات الكبرى وهزيمة الزعيم لتعظيم الإحساس بالقوة
@@ -23,9 +23,9 @@
         right: 0;
         bottom: 0;
         width: 100%;
-        background: rgba(255, 255, 255, 0.78);
+        background: rgba(255, 255, 255, 0.55);
         border-radius: 999px;
-        transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.16s;
+        transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.12s;
         z-index: 1;
         pointer-events: none;
       }
@@ -115,7 +115,9 @@
   function animateScoreTo(targetScore) {
     const pill = document.getElementById('tmScorePill');
     if (!pill) return;
-    const target = Math.max(0, Math.round(Number(targetScore || 0)));
+    const rawTarget = Math.max(0, Math.round(Number(targetScore || 0)));
+    // Monotonic guard: score during an active round only increases
+    const target = Math.max(displayedScore, rawTarget);
     if (target === displayedScore) {
       pill.textContent = `🪙 ${target.toLocaleString()}`;
       return;
@@ -123,12 +125,12 @@
     cancelAnimationFrame(scoreRaf);
     const step = () => {
       const diff = target - displayedScore;
-      if (Math.abs(diff) <= 2) {
+      if (diff <= 2) {
         displayedScore = target;
         pill.textContent = `🪙 ${displayedScore.toLocaleString()}`;
         return;
       }
-      displayedScore += Math.ceil(diff * 0.28);
+      displayedScore += Math.max(1, Math.ceil(diff * 0.32));
       pill.textContent = `🪙 ${displayedScore.toLocaleString()}`;
       scoreRaf = requestAnimationFrame(step);
     };
