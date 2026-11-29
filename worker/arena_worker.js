@@ -79,14 +79,43 @@ const SHOP_PRICES = {
 
 
 
-function buildSupremeGuardianInfo(recObj, weeklySummary, playersMap = null) {
+function buildSupremeGuardianInfo(recObj, weeklySummary, playersMap = null, playMode = '') {
+  const mode = playMode || (weeklySummary ? 'weekly' : 'record');
+  const wkTop1 = (weeklySummary && Array.isArray(weeklySummary.top7) && weeklySummary.top7[0]) || null;
+
+  // فصل تام: في البطولة الأسبوعية يُبنى الحارس والهدف حصراً من متصدر الأسبوع الحالي فقط
+  if (mode === 'weekly') {
+    if (wkTop1 && Number(wkTop1.bestScore || 0) > 0) {
+      const wkChar = wkTop1.characterId || 'buddy';
+      return {
+        source: 'weekly',
+        name: wkTop1.displayName || 'متصدر الأسبوع',
+        characterId: wkChar,
+        activeFrame: wkTop1.activeFrame || '',
+        targetScore: Number(wkTop1.bestScore),
+        isVip: VIP_CHARS.includes(wkChar),
+        alwaysAwakenSameHolder: true
+      };
+    }
+    return {
+      source: 'weekly',
+      name: 'حارس البطولة الأسبوعية',
+      characterId: 'anime_ryu',
+      activeFrame: '',
+      targetScore: 500,
+      isVip: true,
+      alwaysAwakenSameHolder: true,
+      isWeeklyStarter: true
+    };
+  }
+
+  // في وضع كسر الرقم القياسي: يُبنى الحارس والهدف حصراً من الرقم القياسي العام فقط
   const recHolder = (recObj && recObj.holderName) || '';
   const recChar = (recObj && recObj.holderCharacterId) || '';
   const recScore = Number((recObj && recObj.currentRecord) || 0);
   const recFrame = (recObj && recObj.holderFrame) || '';
   const recPhone = (recObj && recObj.holderPhone) || '';
 
-  const wkTop1 = (weeklySummary && Array.isArray(weeklySummary.top7) && weeklySummary.top7[0]) || null;
   if (recScore > 0) {
     const pObj = playersMap && recPhone ? playersMap[recPhone] : null;
     const isAdminDefault = !recHolder || recHolder === 'إدارة العالم';
@@ -102,20 +131,8 @@ function buildSupremeGuardianInfo(recObj, weeklySummary, playersMap = null) {
       alwaysAwakenSameHolder: true
     };
   }
-  if (wkTop1 && Number(wkTop1.bestScore || 0) > 0) {
-    const wkChar = wkTop1.characterId || 'buddy';
-    return {
-      source: 'weekly',
-      name: wkTop1.displayName,
-      characterId: wkChar,
-      activeFrame: wkTop1.activeFrame || '',
-      targetScore: Number(wkTop1.bestScore || 0),
-      isVip: VIP_CHARS.includes(wkChar),
-      alwaysAwakenSameHolder: true
-    };
-  }
   return {
-    source: 'default',
+    source: 'record',
     name: 'حارس العرش المطلق',
     characterId: 'anime_ryu',
     activeFrame: '',
@@ -1389,8 +1406,11 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
   }
   const recForG = playMode === 'record' ? await fbGet(env, `arena_world/admin_records/${gameId}`) : null;
   const wkForG = playMode === 'weekly' ? (await getAllWeeklySummaries(env, player.phone))[gameId] : null;
-  const supremeGuardian = buildSupremeGuardianInfo(recForG, wkForG);
-  return jsonResponse({ ok: true, sessionId, seed, activeItem, characterId: lockedCharId, dynamicBoostPct, supremeGuardian, startedAt: now });
+  const supremeGuardian = (playMode === 'record' || playMode === 'weekly')
+    ? buildSupremeGuardianInfo(recForG, wkForG, null, playMode)
+    : null;
+  const targetScore = supremeGuardian ? Number(supremeGuardian.targetScore || 0) : 0;
+  return jsonResponse({ ok: true, sessionId, seed, playMode, targetScore, activeItem, characterId: lockedCharId, dynamicBoostPct, supremeGuardian, startedAt: now });
 }
 
 
