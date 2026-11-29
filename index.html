@@ -1691,9 +1691,9 @@
   <script src="./js/game_hill_drive.js"></script>
   <script src="./js/game_cyber_shooter.js"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
-  <script src="./js/tower_match/tower_board.js?v=88"></script>
-  <script src="./js/tower_match/tower_engine.js?v=88"></script>
-  <script src="./js/tower_match/tower_ui.js?v=89"></script>
+  <script src="./js/tower_match/tower_board.js?v=90"></script>
+  <script src="./js/tower_match/tower_engine.js?v=90"></script>
+  <script src="./js/tower_match/tower_ui.js?v=90"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2463,6 +2463,8 @@
           };
           const towerMode = (arenaMode === 'pvp_create' || arenaMode === 'pvp_join') ? 'pvp' : 'record';
           let targetScore85 = 0;
+          window.__WEEKLY_RIVALS_90__ = (arenaMode === 'weekly' && this.weeklyData && this.weeklyData.tower_match && Array.isArray(this.weeklyData.tower_match.top7))
+            ? this.weeklyData.tower_match.top7.slice() : [];
           if (arenaMode === 'weekly') {
             const wkTop = this.weeklyData && this.weeklyData.tower_match && Array.isArray(this.weeklyData.tower_match.top7)
               ? this.weeklyData.tower_match.top7[0] : null;
@@ -2495,7 +2497,7 @@
               const durationSec = Math.max(2, Math.round((summary.durationMs || 2000) / 1000));
               const telemetry = {
                 durationSec, floorsCleared: summary.floorsCleared || 0, totalMoves: summary.totalMoves || 0,
-                bossesDefeated: summary.bossesDefeated || 0, maxCombo: summary.maxCombo || 1,
+                bossesDefeated: summary.bossesDefeated || 0, highestFloor: summary.highestFloor || 1, maxCombo: summary.maxCombo || 1, specialsDetonated: summary.specialsDetonated || 0, bombsDefused: summary.bombsDefused || 0, supremeDefeatedCount: summary.supremeDefeatedCount || 0,
                 snapshots: [{ t: durationSec, score: summary.score || 0, floor: summary.highestFloor || 1 }]
               };
               const res = await this.api('/session/submit', { sessionId: session.sessionId, score: summary.score || 0, telemetry });
@@ -8167,13 +8169,14 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=89"></script>
+  <script src="./js/tower_engine_smooth.js?v=90"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
-  <script src="./js/tower_modals_pro.js?v=89"></script>
-  <script src="./js/tower_worldclass_fx.js?v=851"></script>
+  <script src="./js/tower_modals_pro.js?v=90"></script>
+  <script src="./js/tower_worldclass_fx.js?v=90"></script>
   <script src="./js/tower_combat_pro.js?v=871"></script>
   <script src="./js/tower_modes_pro.js?v=88"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
+  <script src="./js/arena_competitive_pro.js?v=90"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
@@ -8439,7 +8442,7 @@ function openSkillBookFallback58(tab) {
         }
         // إخفاء القائمة النصية القديمة داخل weeklyContainer إن وجدت
         box.querySelectorAll('.stat-row').forEach((sr) => {
-          if (sr.textContent.includes('#1') || sr.textContent.includes('#2') || sr.textContent.includes('#3') || sr.textContent.includes('#4')) {
+          if (/#[1-7]\b/.test(sr.textContent || '')) {
             sr.style.display = 'none';
           }
         });

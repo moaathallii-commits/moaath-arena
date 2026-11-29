@@ -618,6 +618,22 @@
           <div class="field"><label>الجائزة الكبرى (عملة)</label><input type="number" id="recJackpotInput" value="120" min="20" /></div>
         </div>
         <button type="button" class="btn btn-gold" id="recSaveBtn">🔄 تحديث / تصفير الرقم القياسي</button>
+
+        <div style="margin-top:12px; padding-top:10px; border-top:1px dashed rgba(244,63,94,0.45);">
+          <h4 style="color:#fda4af; margin-bottom:5px;">🛡️ سقف غضب حارس العرش المطلق (%)</h4>
+          <div style="font-size:0.7rem; color:#cbd5e1; margin-bottom:7px; line-height:1.5;">
+            يمنع الحارس المطلق أي لاعب من تجاوز الرقم القياسي أو متصدر الأسبوع بأكثر من هذه النسبة عبر <b>ضربة قاضية إمبراطورية</b> تنهي الجولة وتثبّت رقمه الجديد (مع حماية مزدوجة من السيرفر).
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>أقصى نسبة تجاوز مسموحة (%)</label>
+              <input type="number" id="cfgGuardianMaxOverPct" value="15" min="5" max="100" />
+            </div>
+            <div class="field" style="display:flex; align-items:flex-end;">
+              <button type="button" class="btn btn-red" style="width:100%;" id="saveGuardianCapBtn90">🛡️ حفظ سقف الحارس</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="card">
@@ -1499,6 +1515,7 @@
         $('cfgMinIn').value = Number(cfg.minTopupSYP || 100);
         $('cfgUsd').value = Number(cfg.usdToSypRate || 150);
         $('cfgWelcome').value = Number(cfg.welcomePoints || 0);
+        if ($('cfgGuardianMaxOverPct')) $('cfgGuardianMaxOverPct').value = Number(cfg.guardianMaxOverPct || 15);
 
         renderFilteredPlayers();
       } catch (e) {
@@ -1736,6 +1753,17 @@
         loadDashboard();
       } catch (e) { showToast(e.message, true); }
     }));
+
+    if ($('saveGuardianCapBtn90')) {
+      $('saveGuardianCapBtn90').addEventListener('click', () => withBtnLoading($('saveGuardianCapBtn90'), async () => {
+        try {
+          const pct = Math.min(100, Math.max(5, Math.floor(Number($('cfgGuardianMaxOverPct').value || 15))));
+          const r = await api('/admin/config', { guardianMaxOverPct: pct });
+          showToast(r.message || `🛡️ تم تثبيت سقف غضب الحارس المطلق عند +${pct}% بنجاح!`);
+          loadDashboard();
+        } catch (e) { showToast(e.message, true); }
+      }));
+    }
 
 
     function compressBannerImageFile(file) {
