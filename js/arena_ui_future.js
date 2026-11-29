@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 2: Futuristic Countdown & Hero First-Place Leaderboard (v84)
+ * Moaath Arena World — Phase 2: Futuristic Countdown & Hero First-Place Leaderboard (v86)
  * المسار في GitHub: js/arena_ui_future.js
  * الأهداف الأساسية في المرحلة 2:
  * 1. لوحة الصدارة: إلغاء وعاء الجوائز والنسب المئوية ورسم الدخول في الأعلى، وإظهار بطاقة
@@ -127,11 +127,34 @@
       .fcd79-pop {
         animation: fcd79NumPop 0.32s ease-out;
       }
+      .fcd85-status-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 28px;
+        padding: 4px 14px;
+        margin: 0 auto 12px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.8);
+        border: 1px solid rgba(56, 189, 248, 0.35);
+        color: #bae6fd;
+        font-size: 0.76rem;
+        font-weight: 800;
+        transition: all 0.2s ease;
+      }
+      @keyframes fcd85Pulse {
+        0%, 100% { opacity: 0.85; border-color: rgba(56, 189, 248, 0.45); }
+        50% { opacity: 1; border-color: #facc15; color: #fde047; }
+      }
+      .fcd85-status-pill.is-loading {
+        animation: fcd85Pulse 0.9s ease-in-out infinite;
+      }
       .fcd79-sub {
         font-size: 0.72rem;
         color: #94a3b8;
         max-width: 290px;
-        margin: 14px auto 0;
+        margin: 10px auto 0;
         line-height: 1.5;
       }
       #countdownOverlay.future-cd79 #cancelMatchBtn {
@@ -182,8 +205,14 @@
     sub.className = 'fcd79-sub';
     sub.textContent = 'اتصال مستقر يضمن حفظ نقاطك فور نهاية الجولة';
 
+    const statusPill = document.createElement('div');
+    statusPill.id = 'fcd85StatusPill';
+    statusPill.className = 'fcd85-status-pill';
+    statusPill.textContent = 'استعد لدخول الساحة...';
+
     ov.insertBefore(badge, ov.firstChild);
     ov.insertBefore(ringWrap, cancelBtn || null);
+    ov.insertBefore(statusPill, cancelBtn || null);
     if (numEl) ringWrap.appendChild(numEl);
     ov.appendChild(sub);
 
