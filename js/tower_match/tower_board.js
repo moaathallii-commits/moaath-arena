@@ -130,7 +130,8 @@
           this.grid[r][c] = this._makeTile("stone", { stone: true });
         }
       });
-      if (!this.hasValidMoves()) this.shuffleBoard();
+      if (this.findMatchGroups().length > 0) this.resolvePendingMatches();
+      else if (!this.hasValidMoves()) this.shuffleBoard();
       return this.getSnapshot();
     }
 
@@ -847,6 +848,29 @@
       return this.getSnapshot();
     }
 
+    // v90 (v89.1 fix): تصفية أي مطابقات تلقائية (3+) نتجت بعد مهارة أو تبديل زعيم أو تعديل طابق
+    resolvePendingMatches() {
+      const steps = [];
+      let comboLevel = 0;
+      let guard = 0;
+      while (guard < 15) {
+        const groups = this.findMatchGroups();
+        if (!groups.length) break;
+        comboLevel++;
+        const step = this._clearGroups(groups, comboLevel, null);
+        this._applyGravityAndRefill(step);
+        step.boardAfter = this.getSnapshot();
+        steps.push(step);
+        guard++;
+      }
+      if (!this.hasValidMoves()) this.shuffleBoard();
+      return {
+        steps,
+        totals: this._aggregateSteps(steps, comboLevel),
+        boardAfter: this.getSnapshot()
+      };
+    }
+
     skillBlastRow(targetRow = null) {
       const r = targetRow !== null && targetRow >= 0 && targetRow < this.rows ? targetRow : Math.floor(this.rows / 2);
       const toClear = new Map();
@@ -854,7 +878,8 @@
       const step = this._executeClearMap(toClear, [], [{ type: "skill_row_blast", r, c: 0 }], 1);
       this._applyGravityAndRefill(step);
       step.boardAfter = this.getSnapshot();
-      return { step, boardAfter: step.boardAfter };
+      const extra = this.resolvePendingMatches();
+      return { step, extraSteps: extra.steps, extraTotals: extra.totals, boardAfter: extra.boardAfter };
     }
 
     skillConvertRandomTiles(targetType = "sword", count = 4) {
@@ -865,9 +890,10 @@
         this.grid[pick.r][pick.c].type = targetType;
         converted.push(pick);
       }
-      return { converted, boardAfter: this.getSnapshot() };
+      const extra = this.resolvePendingMatches();
+      return { converted, extraSteps: extra.steps, extraTotals: extra.totals, boardAfter: extra.boardAfter };
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.3", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.4", createSeededRNG, TowerBoard };
 })();

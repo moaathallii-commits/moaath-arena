@@ -70,6 +70,23 @@
     friend_saad: "./assets/chars/saad.jpg"
   };
 
+  // v90 (v89.1 fix): بدائل SVG مضمونة 100% لجميع القطع الخارقة والعادية — تستحيل معها الخانة السوداء الفارغة!
+  const makeSvgUri90 = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  const SPECIAL_SVG_FALLBACKS_90 = {
+    prism_core: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="p" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="40%" stop-color="#facc15"/><stop offset="72%" stop-color="#a855f7"/><stop offset="100%" stop-color="#0ea5e9"/></radialGradient></defs><circle cx="32" cy="32" r="26" fill="url(#p)" stroke="#ffffff" stroke-width="3"/><polygon points="32,8 39,25 56,32 39,39 32,56 25,39 8,32 25,25" fill="#fff" fill-opacity="0.88"/></svg>'),
+    bomb_3x3: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="36" r="20" fill="#1e293b" stroke="#f97316" stroke-width="3.5"/><circle cx="25" cy="30" r="5" fill="#94a3b8" fill-opacity="0.55"/><path d="M32 16 Q38 6 48 10" fill="none" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/><circle cx="49" cy="10" r="6" fill="#ef4444"/><circle cx="49" cy="10" r="3" fill="#fef08a"/></svg>'),
+    row_blast: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="6" y="20" width="52" height="24" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/><polygon points="4,32 18,22 18,42" fill="#fde047"/><polygon points="60,32 46,22 46,42" fill="#fde047"/><rect x="18" y="28" width="28" height="8" rx="4" fill="#38bdf8"/></svg>'),
+    col_blast: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/><polygon points="32,4 22,18 42,18" fill="#fde047"/><polygon points="32,60 22,46 42,46" fill="#fde047"/><rect x="28" y="18" width="8" height="28" rx="4" fill="#38bdf8"/></svg>')
+  };
+  const TILE_SVG_FALLBACKS_90 = {
+    sword:   makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M48 10 L54 16 L26 44 L20 38 Z" fill="#f87171" stroke="#fff" stroke-width="2"/><path d="M16 34 L30 48 M12 52 L22 42" stroke="#fde047" stroke-width="4.5" stroke-linecap="round"/></svg>'),
+    clock:   makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="34" r="21" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="3"/><path d="M32 22 L32 34 L42 38" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'),
+    coin:    makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#facc15" stroke="#fef08a" stroke-width="3.5"/><circle cx="32" cy="32" r="14" fill="none" stroke="#b45309" stroke-width="2.5"/></svg>'),
+    star:    makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,8 39,24 56,26 43,38 46,55 32,46 18,55 21,38 8,26 25,24" fill="#c084fc" stroke="#f5d0fe" stroke-width="2.5"/></svg>'),
+    emerald: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,8 52,26 44,54 20,54 12,26" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.5"/></svg>'),
+    bolt:    makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="36,6 14,36 30,36 24,58 50,28 34,28" fill="#fb923c" stroke="#fef08a" stroke-width="2.5"/></svg>')
+  };
+
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   function injectStyles() {
@@ -163,6 +180,9 @@
       .tm-tile.is-popping { pointer-events: none; opacity: 0 !important; transition: transform 0.13s ease-out, opacity 0.13s ease-out !important; }
       .tm-tile img { width: 90%; height: 90%; object-fit: contain; pointer-events: none; }
       .tm-tile.is-col-blast img { transform: rotate(90deg); }
+      .tm-tile.is-sp-prism90 { background: radial-gradient(circle, rgba(250,204,21,0.45), rgba(147,51,234,0.65)) !important; border: 2px solid #fef08a !important; box-shadow: 0 0 14px rgba(192,132,252,0.9), inset 0 0 10px rgba(255,255,255,0.45); }
+      .tm-tile.is-sp-bomb90  { background: radial-gradient(circle, rgba(239,68,68,0.42), rgba(30,41,59,0.9)) !important; border: 2px solid #fb923c !important; box-shadow: 0 0 12px rgba(249,115,22,0.8); }
+      .tm-tile.is-sp-line90  { background: radial-gradient(circle, rgba(56,189,248,0.4), rgba(15,23,42,0.9)) !important; border: 2px solid #7dd3fc !important; box-shadow: 0 0 12px rgba(56,189,248,0.8); }
       .tm-tile.is-golden { box-shadow: 0 0 0 2px #facc15, inset 0 0 10px rgba(250,204,21,0.5); }
       .tm-tile.is-golden::before { content: "✨"; position: absolute; top: 1px; right: 2px; font-size: 10px; z-index: 2; }
       .tm-tile.is-wildcard { background: linear-gradient(135deg, #ef4444, #facc15, #10b981, #a855f7); box-shadow: 0 0 10px #fff; }
@@ -736,6 +756,9 @@
           isSel ? "is-selected" : "",
           isHint ? "is-hint" : "",
           cell.special === "col_blast" ? "is-col-blast" : "",
+          cell.special === "prism_core" ? "is-sp-prism90" : "",
+          cell.special === "bomb_3x3" ? "is-sp-bomb90" : "",
+          (cell.special === "row_blast" || cell.special === "col_blast") ? "is-sp-line90" : "",
           cell.golden ? "is-golden" : "",
           cell.wildcard ? "is-wildcard" : "",
           cell.barrel ? "is-barrel" : "",
@@ -750,10 +773,26 @@
         if (el.className !== nextClass) el.className = nextClass;
 
         let imgSrc = "";
-        if (!cell.wildcard && !cell.barrel && !cell.chest && !cell.stone && assets) {
-          if (cell.special === "col_blast" && assets.SPECIAL_DEFS.row_blast) imgSrc = assets.SPECIAL_DEFS.row_blast.src;
-          else if (cell.special && assets.SPECIAL_DEFS[cell.special]) imgSrc = assets.SPECIAL_DEFS[cell.special].src;
-          else if (assets.TILE_DEFS[cell.type]) imgSrc = assets.TILE_DEFS[cell.type].src;
+        let fallbackSvg90 = "";
+        if (!cell.wildcard && !cell.barrel && !cell.chest && !cell.stone) {
+          if (cell.special) {
+            fallbackSvg90 = SPECIAL_SVG_FALLBACKS_90[cell.special] || SPECIAL_SVG_FALLBACKS_90.bomb_3x3;
+            if (assets && assets.SPECIAL_DEFS) {
+              if (cell.special === "col_blast" && assets.SPECIAL_DEFS.row_blast && assets.SPECIAL_DEFS.row_blast.src) {
+                imgSrc = assets.SPECIAL_DEFS.row_blast.src;
+              } else if (assets.SPECIAL_DEFS[cell.special] && assets.SPECIAL_DEFS[cell.special].src) {
+                imgSrc = assets.SPECIAL_DEFS[cell.special].src;
+              }
+            }
+            if (!imgSrc) imgSrc = fallbackSvg90;
+          } else {
+            fallbackSvg90 = TILE_SVG_FALLBACKS_90[cell.type] || TILE_SVG_FALLBACKS_90.sword;
+            if (assets && assets.TILE_DEFS && assets.TILE_DEFS[cell.type] && assets.TILE_DEFS[cell.type].src) {
+              imgSrc = assets.TILE_DEFS[cell.type].src;
+            } else {
+              imgSrc = fallbackSvg90;
+            }
+          }
         }
 
         if (imgSrc) {
@@ -764,7 +803,19 @@
             img.decoding = "async";
             el.appendChild(img);
           }
-          if (img.getAttribute("src") !== imgSrc) img.src = imgSrc;
+          const fb = fallbackSvg90 || TILE_SVG_FALLBACKS_90.sword;
+          img.onerror = () => {
+            img.onerror = null;
+            img.src = fb;
+            if (cell.special === "col_blast") img.style.transform = "none";
+          };
+          if (img.dataset.reqSrc !== imgSrc) {
+            img.dataset.reqSrc = imgSrc;
+            img.style.transform = "";
+            img.src = imgSrc;
+          } else if (img.complete && img.naturalWidth === 0 && img.src !== fb) {
+            img.src = fb;
+          }
         } else if (el.firstChild) {
           el.innerHTML = "";
         }
@@ -1274,7 +1325,7 @@
         ? "🎓 انتهت جولة التدريب!"
         : (summary.mode === "daily_boss"
           ? "📅 انتهى التحدي اليومي!"
-          : (summary.endReason === "safe_retreat" ? "🛡️ انسحاب آمن ناجح!" : "⏱️ انتهى الوقت!"));
+          : (summary.endReason === "guardian_execution" ? "👑⚡ حارس العرش ثبّت رقمك القياسي!" : (summary.endReason === "safe_retreat" ? "🛡️ انسحاب آمن ناجح!" : "⏱️ انتهى الوقت!")));
       document.getElementById("tmEndScore").textContent = summary.score.toLocaleString();
       document.getElementById("tmEndFloor").textContent = `ط${summary.highestFloor}`;
       document.getElementById("tmEndBosses").textContent = summary.bossesDefeated;
@@ -1352,5 +1403,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "3.9", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.0", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();

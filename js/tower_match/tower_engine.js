@@ -238,6 +238,7 @@
       this.ceilingGuardianSpawned = false;
       this.ceilingGuardianActive = false;
       this.specialsDetonated = 0;
+      this.supremeDefeatedCount = 0;
       this.elapsedMs = 0;
       this.endReason = null;
 
@@ -498,7 +499,7 @@
       const tier = this.bossTheme?.tier || 1;
       let label = "";
       if (tier === 1) { this.board.applyBossLocks(2); label = "🔒 حارس البوابة أقفل قطعتين!"; }
-      else if (tier === 2 || tier === 7) { this.board.bossSwapRandomPair(); label = "🔀 تبديل رقمي فاجأ اللوحة!"; }
+      else if (tier === 2 || tier === 7) { this.board.bossSwapRandomPair(); if (typeof this.board.resolvePendingMatches === "function") this.board.resolvePendingMatches(); label = "🔀 تبديل رقمي فاجأ اللوحة!"; }
       else if (tier === 5) { this.board.applyBossLocks(2); label = "❄️ صقيع الزعيم الجليدي جمّد قطعتين!"; }
       else if (tier === 6) { this.board.applyBossLocks(2); label = "🌑 زعيم الظل ألقى ظلامه على قطعتين!"; }
       else if (tier === 8) { this.board.applyBossLocks(2); label = "🔥 لهب العنقاء النارية اشتعل في اللوحة!"; }
@@ -805,8 +806,17 @@
         const res = this.board.skillBlastRow();
         boardUpdate = res.boardAfter;
         directDmg += (res.step.cleared.length || 6) * 8;
+        if (res.extraTotals && res.extraTotals.clearedCount > 0) {
+          directDmg += res.extraTotals.clearedCount * 10;
+          bonusScore += res.extraTotals.clearedCount * 18;
+        }
       } else if (p.skillType === "convert_and_dmg") {
-        boardUpdate = this.board.skillConvertRandomTiles(sp.convertTo || "sword", sp.count || 4).boardAfter;
+        const res = this.board.skillConvertRandomTiles(sp.convertTo || "sword", sp.count || 4);
+        boardUpdate = res.boardAfter;
+        if (res.extraTotals && res.extraTotals.clearedCount > 0) {
+          directDmg += res.extraTotals.clearedCount * 12;
+          bonusScore += res.extraTotals.clearedCount * 22;
+        }
       } else if (p.skillType === "freeze_time") {
         this.freezeLeftSec = Math.max(this.freezeLeftSec, sp.freezeSec || 5);
       } else if (p.skillType === "hint_and_time") {
@@ -1088,7 +1098,7 @@
         gameId: "tower_match", sessionId: this.sessionId, mode: this.mode, seed: this.seed,
         personaId: this.personaId, score: this.score, floorsCleared: this.floorsCleared,
         highestFloor: this.floor, bossesDefeated: this.bossesDefeated, totalMoves: this.totalMoves,
-        maxCombo: this.maxCombo, durationMs: this.elapsedMs, endReason: this.endReason,
+        maxCombo: this.maxCombo, specialsDetonated: this.specialsDetonated || 0, supremeDefeatedCount: this.supremeDefeatedCount || 0, bombsDefused: Number(this.matchStats?.bombsDefused || 0), durationMs: this.elapsedMs, endReason: this.endReason,
         breakdown: {
           tilesByType: { ...(this.matchStats?.tilesByType || {}) },
           dmgFromSwords: Number(this.matchStats?.dmgFromSwords || 0),
@@ -1112,5 +1122,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.3", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "3.4", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();
