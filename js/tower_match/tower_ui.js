@@ -1,14 +1,12 @@
 /**
  * ============================================================================
- * واجهة اللعب الطولية بيد واحدة v3.0 Ultra — «برج التحدي اللانهائي»
+ * واجهة اللعب الطولية بيد واحدة v3.1 Ultra-Smooth 60fps — «برج التحدي اللانهائي»
  * المسار: js/tower_match/tower_ui.js
- * إضافات v3.0:
- * - تتبع دائم للقطع (Persistent DOM + translate3d) مع ارتداد هبوط 60fps
- * - تشغيل سلاسل الكومبو بالتتابع الزمني (Sequential Cascade Playback) + طابور حركات (Input Buffer)
- * - سحب حيّ يتبع الإصبع (Live Drag-Follow) + طبقة جزيئات Canvas + مقذوفات طائرة
- * - إيقاف مؤقت تلقائي عند الخروج لواتساب (visibilitychange) + شاشة متابعة
- * - عداد تحذير هجمة الزعيم + توتر آخر 5 ثوانٍ + إيقاع صوتي ديناميكي + تعليقات الشخصيات
- * - تبدّل بيئة البرج كل 5 طوابق + اختيار بركة Roguelike بعد كل زعيم + انتقال عمودي للطوابق
+ * تحسينات الأداء الجذرية (v3.1):
+ * - إلغاء إعادة الحساب (Zero-Reflow): تخزين أبعاد اللوحة والأهداف مسبقاً في الذاكرة
+ * - تسريع الاستجابة (135ms حركة، 115ms تتابع كومبو، حساسية سحب 16px)
+ * - إصلاح اختفاء الأحجار نهائياً (Web Animations API للهبوط بحيث يبقى الموقع النهائي مضموناً)
+ * - إصلاح قفز القطع المتفجرة نحو الزاوية (الحفاظ على إحداثيات القطعة أثناء التلاشي)
  * ============================================================================
  */
 (function () {
@@ -35,22 +33,22 @@
       } catch (_) {}
     },
     haptic(ms = 12) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} },
-    invalid() { this.tone(180, 0.12, "sawtooth", 0.08, 120); this.haptic([18, 25, 18]); },
+    invalid() { this.tone(180, 0.11, "sawtooth", 0.08, 120); this.haptic([15, 20, 15]); },
     match(combo = 1) {
       const base = 440 + Math.min(6, combo - 1) * 85;
-      this.tone(base, 0.11, "sine", 0.15, base * 1.25);
-      this.haptic(combo >= 2 ? 25 : 12);
+      this.tone(base, 0.1, "sine", 0.15, base * 1.25);
+      this.haptic(combo >= 2 ? 22 : 10);
     },
     special() {
-      this.tone(240, 0.22, "sawtooth", 0.16, 820);
-      setTimeout(() => this.tone(620, 0.18, "triangle", 0.14, 980), 70);
-      this.haptic([35, 30, 45]);
+      this.tone(240, 0.2, "sawtooth", 0.16, 820);
+      setTimeout(() => this.tone(620, 0.16, "triangle", 0.14, 980), 60);
+      this.haptic([30, 25, 40]);
     },
-    fever() { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => this.tone(f, 0.1, "triangle", 0.14), i * 45)); this.haptic(45); },
-    skill() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.12, "triangle", 0.14), i * 55)); this.haptic(35); },
-    floorClear() { [440, 554, 659, 880].forEach((f, i) => setTimeout(() => this.tone(f, 0.14, "sine", 0.15), i * 70)); this.haptic(40); },
+    fever() { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => this.tone(f, 0.09, "triangle", 0.14), i * 40)); this.haptic(40); },
+    skill() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.11, "triangle", 0.14), i * 50)); this.haptic(30); },
+    floorClear() { [440, 554, 659, 880].forEach((f, i) => setTimeout(() => this.tone(f, 0.13, "sine", 0.15), i * 65)); this.haptic(35); },
     heartbeat() { this.tone(110, 0.08, "sine", 0.14, 70); setTimeout(() => this.tone(95, 0.08, "sine", 0.11, 60), 140); },
-    gameOver() { [392, 349, 311, 261].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, "triangle", 0.13), i * 110)); },
+    gameOver() { [392, 349, 311, 261].forEach((f, i) => setTimeout(() => this.tone(f, 0.16, "triangle", 0.13), i * 100)); },
     startBeat(fast = false) {
       this.stopBeat();
       const ms = fast ? 380 : 620;
@@ -85,12 +83,12 @@
         background: radial-gradient(circle at 50% 18%, #1e293b 0%, #0b1120 65%, #050811 100%);
         color: #f8fafc; direction: rtl; font-family: system-ui, -apple-system, Tahoma, sans-serif;
         user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden;
-        transition: background 0.5s ease;
+        transition: background 0.4s ease;
       }
-      #moaathTowerOverlay.is-shake-screen { animation: tmScreenShake 0.28s ease; }
-      #moaathTowerOverlay.is-fever { box-shadow: inset 0 0 42px rgba(250, 204, 21, 0.6); }
-      #moaathTowerOverlay.is-overdrive { box-shadow: inset 0 0 56px rgba(249, 115, 22, 0.85); }
-      #moaathTowerOverlay.is-last-stand { box-shadow: inset 0 0 60px rgba(239, 68, 68, 0.8); }
+      #moaathTowerOverlay.is-shake-screen { animation: tmScreenShake 0.22s ease; }
+      #moaathTowerOverlay.is-fever { box-shadow: inset 0 0 38px rgba(250, 204, 21, 0.58); }
+      #moaathTowerOverlay.is-overdrive { box-shadow: inset 0 0 52px rgba(249, 115, 22, 0.82); }
+      #moaathTowerOverlay.is-last-stand { box-shadow: inset 0 0 54px rgba(239, 68, 68, 0.78); }
 
       .tm-shell { width: 100%; max-width: 460px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; padding: 7px 10px 9px 10px; box-sizing: border-box; }
       .tm-hud { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 4px; }
@@ -107,7 +105,7 @@
       .tm-map-boss.is-now { opacity: 1; transform: scale(1.2); }
 
       .tm-timer-wrap { position: relative; height: 17px; border-radius: 999px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.45); overflow: hidden; margin-bottom: 4px; }
-      .tm-timer-fill { height: 100%; width: 80%; border-radius: 999px; background: linear-gradient(90deg, #0ea5e9, #22c55e); transition: width 0.12s linear; }
+      .tm-timer-fill { height: 100%; width: 80%; border-radius: 999px; background: linear-gradient(90deg, #0ea5e9, #22c55e); transition: width 0.1s linear; will-change: width; }
       .tm-timer-fill.is-warn { background: linear-gradient(90deg, #ef4444, #f97316); animation: tmPulseWarn 0.45s ease-in-out infinite alternate; }
       .tm-timer-fill.is-frozen { background: linear-gradient(90deg, #38bdf8, #e0f2fe); }
       .tm-timer-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; text-shadow: 0 1px 3px rgba(0,0,0,0.85); }
@@ -116,49 +114,49 @@
       .tm-buff-chip { font-size: 9px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(250,204,21,0.18); border: 1px solid #facc15; color: #fde047; }
       .tm-ghost-bar { display: none; font-size: 10px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px; padding: 3px 8px; margin-bottom: 4px; justify-content: space-between; align-items: center; color: #7dd3fc; font-weight: 800; }
 
-      .tm-stage { position: relative; border-radius: 15px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 8px 10px; margin-bottom: 6px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.45); transition: transform 0.35s ease; }
-      .tm-stage.is-scroll-up { animation: tmTowerClimb 0.45s ease; }
-      .tm-stage.is-boss { border-color: #facc15; box-shadow: 0 0 22px rgba(250, 204, 21, 0.3); }
+      .tm-stage { position: relative; border-radius: 15px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 8px 10px; margin-bottom: 6px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.42); }
+      .tm-stage.is-scroll-up { animation: tmTowerClimb 0.36s ease; }
+      .tm-stage.is-boss { border-color: #facc15; box-shadow: 0 0 18px rgba(250, 204, 21, 0.28); }
       .tm-arena-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .tm-fighter { display: flex; flex-direction: column; align-items: center; width: 31%; position: relative; }
-      .tm-avatar { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2.5px solid #d4af37; background: #0f172a; transition: transform 0.16s ease; }
-      .tm-avatar.is-hit { transform: scale(0.88) translateX(-6px); filter: brightness(1.6); }
-      .tm-avatar.is-attack { transform: scale(1.1) translateX(-8px); }
+      .tm-avatar { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2.5px solid #d4af37; background: #0f172a; transition: transform 0.12s ease; will-change: transform; }
+      .tm-avatar.is-hit { transform: scale(0.9) translateX(-5px); filter: brightness(1.5); }
+      .tm-avatar.is-attack { transform: scale(1.08) translateX(-6px); }
       .tm-fighter-name { font-size: 9.5px; font-weight: 800; color: #e2e8f0; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
 
-      /* عداد تحذير هجمة الزعيم */
       .tm-boss-atk-bar { width: 85%; height: 5px; background: rgba(0,0,0,0.5); border-radius: 999px; margin-top: 3px; overflow: hidden; display: none; }
-      .tm-boss-atk-fill { height: 100%; width: 0%; background: #facc15; transition: width 0.12s linear; }
+      .tm-boss-atk-fill { height: 100%; width: 0%; background: #facc15; transition: width 0.1s linear; }
       .tm-boss-atk-fill.is-danger { background: #ef4444; animation: tmPulseWarn 0.3s infinite alternate; }
 
       .tm-center-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
       .tm-hp-wrap { width: 100%; height: 13px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid rgba(239,68,68,0.55); overflow: hidden; position: relative; }
-      .tm-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f97316); transition: width 0.2s ease; }
+      .tm-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f97316); transition: width 0.15s ease; }
       .tm-hp-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; }
       .tm-combo-badge { font-size: 10.5px; font-weight: 900; color: #fde047; min-height: 15px; text-align: center; }
 
-      .tm-float-fx { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font-size: 14px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.9); animation: tmFloatUp 0.8s ease-out forwards; z-index: 8; white-space: nowrap; }
-      .tm-proj { position: fixed; width: 12px; height: 12px; border-radius: 50%; pointer-events: none; z-index: 99999; transition: transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.34s ease; }
+      .tm-float-fx { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font-size: 14px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 5px rgba(0,0,0,0.9); animation: tmFloatUp 0.68s ease-out forwards; z-index: 8; white-space: nowrap; }
+      .tm-proj { position: fixed; width: 11px; height: 11px; border-radius: 50%; pointer-events: none; z-index: 99999; will-change: transform, opacity; transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.26s ease; }
 
-      /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Canvas Particles */
+      /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
       .tm-board-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 2px 0; position: relative; }
-      .tm-board-box { position: relative; width: min(94vw, 400px, 48vh); height: min(94vw, 400px, 48vh); background: rgba(15, 23, 42, 0.85); border: 2px solid rgba(212, 175, 55, 0.4); border-radius: 16px; padding: 6px; box-sizing: border-box; touch-action: none; box-shadow: inset 0 0 24px rgba(0,0,0,0.65); overflow: hidden; }
-      .tm-board-layer { position: relative; width: 100%; height: 100%; }
+      .tm-board-box { position: relative; width: min(94vw, 400px, 48vh); height: min(94vw, 400px, 48vh); background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(212, 175, 55, 0.4); border-radius: 16px; padding: 6px; box-sizing: border-box; touch-action: none; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); overflow: hidden; contain: layout style paint; }
+      .tm-board-layer { position: relative; width: 100%; height: 100%; transform: translateZ(0); }
       #tmParticleCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
-      .tm-shockwave { position: absolute; inset: 0; border-radius: 16px; border: 3px solid #facc15; pointer-events: none; animation: tmShock 0.42s ease-out forwards; z-index: 9; }
+      .tm-shockwave { position: absolute; inset: 0; border-radius: 16px; border: 3px solid #facc15; pointer-events: none; animation: tmShock 0.34s ease-out forwards; z-index: 9; }
 
       .tm-tile {
         position: absolute; top: 0; left: 0; border-radius: 11px;
         background: rgba(30, 41, 59, 0.58); display: flex; align-items: center; justify-content: center;
         cursor: pointer; will-change: transform, opacity;
-        transition: transform 0.22s cubic-bezier(0.22, 1.28, 0.36, 1), opacity 0.16s ease, box-shadow 0.15s ease;
+        backface-visibility: hidden; -webkit-backface-visibility: hidden;
+        transition: transform 0.135s cubic-bezier(0.2, 1.15, 0.32, 1), opacity 0.12s ease;
         box-sizing: border-box; overflow: hidden;
       }
       .tm-tile.is-dragging { transition: none !important; z-index: 6; }
-      .tm-tile.is-popping { transform: scale(1.22) !important; opacity: 0 !important; }
+      .tm-tile.is-popping { pointer-events: none; opacity: 0 !important; transition: transform 0.13s ease-out, opacity 0.13s ease-out !important; }
       .tm-tile img { width: 90%; height: 90%; object-fit: contain; pointer-events: none; }
       .tm-tile.is-col-blast img { transform: rotate(90deg); }
-      .tm-tile.is-golden { box-shadow: 0 0 0 2px #facc15, inset 0 0 12px rgba(250,204,21,0.55); }
+      .tm-tile.is-golden { box-shadow: 0 0 0 2px #facc15, inset 0 0 10px rgba(250,204,21,0.5); }
       .tm-tile.is-golden::before { content: "✨"; position: absolute; top: 1px; right: 2px; font-size: 10px; z-index: 2; }
       .tm-tile.is-wildcard { background: linear-gradient(135deg, #ef4444, #facc15, #10b981, #a855f7); box-shadow: 0 0 10px #fff; }
       .tm-tile.is-wildcard::before { content: "🃏"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; }
@@ -169,21 +167,21 @@
       .tm-tile.is-stone { background: #1e293b; border: 2px solid #475569; opacity: 0.9; cursor: not-allowed; }
       .tm-tile.is-stone::before { content: "🪨"; font-size: 20px; }
 
-      .tm-tile.is-selected { box-shadow: 0 0 0 2.5px #facc15, 0 0 14px rgba(250, 204, 21, 0.8); z-index: 4; }
-      .tm-tile.is-hint { box-shadow: 0 0 0 2.5px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.85); }
+      .tm-tile.is-selected { box-shadow: 0 0 0 2.5px #facc15, 0 0 12px rgba(250, 204, 21, 0.78); z-index: 4; }
+      .tm-tile.is-hint { box-shadow: 0 0 0 2.5px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.8); }
       .tm-tile.is-locked::after { content: "🔒"; position: absolute; inset: 0; background: rgba(15, 23, 42, 0.6); border: 2px solid #94a3b8; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
       .tm-tile.is-ice-2::after { content: "❄️❄️"; position: absolute; inset: 0; background: rgba(56, 189, 248, 0.38); border: 2px solid #7dd3fc; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 11px; }
       .tm-tile.is-ice-1::after { content: "❄️"; position: absolute; inset: 0; background: rgba(56, 189, 248, 0.22); border: 2px dashed #bae6fd; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
 
       .tm-skill-bar { margin-top: 6px; display: flex; gap: 6px; align-items: center; }
       .tm-skill-btn { flex: 1; position: relative; overflow: hidden; border: 1.5px solid rgba(192, 132, 252, 0.55); background: rgba(30, 27, 75, 0.9); color: #e2e8f0; border-radius: 12px; padding: 9px 10px; font-size: 11.5px; font-weight: 900; cursor: pointer; }
-      .tm-skill-btn.is-ready { border-color: #facc15; color: #0b1120; background: linear-gradient(135deg, #facc15, #f59e0b); box-shadow: 0 0 18px rgba(250, 204, 21, 0.6); animation: tmPulseWarn 0.75s ease-in-out infinite alternate; }
-      .tm-skill-fill { position: absolute; top: 0; right: 0; bottom: 0; width: 0%; background: rgba(168, 85, 247, 0.35); pointer-events: none; transition: width 0.2s ease; }
+      .tm-skill-btn.is-ready { border-color: #facc15; color: #0b1120; background: linear-gradient(135deg, #facc15, #f59e0b); box-shadow: 0 0 16px rgba(250, 204, 21, 0.55); animation: tmPulseWarn 0.75s ease-in-out infinite alternate; }
+      .tm-skill-fill { position: absolute; top: 0; right: 0; bottom: 0; width: 0%; background: rgba(168, 85, 247, 0.35); pointer-events: none; transition: width 0.16s ease; }
       .tm-skill-txt { position: relative; z-index: 2; }
       .tm-shuffle-btn { padding: 9px 11px; border-radius: 12px; border: 1.5px solid rgba(56,189,248,0.55); background: rgba(14,116,144,0.3); color: #bae6fd; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
       .tm-shuffle-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-      .tm-modal-backdrop { position: absolute; inset: 0; z-index: 25; background: rgba(5, 8, 17, 0.88); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; padding: 16px; }
+      .tm-modal-backdrop { position: absolute; inset: 0; z-index: 25; background: rgba(5, 8, 17, 0.88); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 16px; }
       .tm-modal-card { width: 100%; max-width: 360px; background: #151f32; border: 2px solid #d4af37; border-radius: 18px; padding: 16px; text-align: center; box-shadow: 0 14px 36px rgba(0,0,0,0.65); }
       .tm-modal-title { font-size: 16.5px; font-weight: 900; color: #facc15; margin-bottom: 8px; }
       .tm-modal-sub { font-size: 12px; color: #cbd5e1; line-height: 1.6; margin-bottom: 10px; }
@@ -200,30 +198,62 @@
 
       @keyframes tmPulseWarn { from { transform: scale(1); } to { transform: scale(1.025); } }
       @keyframes tmPulseHint { from { filter: brightness(1); } to { filter: brightness(1.3); } }
-      @keyframes tmFloatUp { 0% { opacity: 1; transform: translate(-50%, -15%) scale(0.9); } 100% { opacity: 0; transform: translate(-50%, -145%) scale(1.15); } }
-      @keyframes tmScreenShake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-4px, 3px); } 50% { transform: translate(4px, -3px); } 75% { transform: translate(-3px, -2px); } }
-      @keyframes tmTowerClimb { 0% { transform: translateY(18px); opacity: 0.4; } 100% { transform: translateY(0); opacity: 1; } }
-      @keyframes tmShock { from { transform: scale(0.85); opacity: 0.9; } to { transform: scale(1.06); opacity: 0; } }
+      @keyframes tmFloatUp { 0% { opacity: 1; transform: translate(-50%, -15%) scale(0.92); } 100% { opacity: 0; transform: translate(-50%, -135%) scale(1.12); } }
+      @keyframes tmScreenShake { 0%,100% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-4px, 2px, 0); } 50% { transform: translate3d(4px, -2px, 0); } 75% { transform: translate3d(-2px, -1px, 0); } }
+      @keyframes tmTowerClimb { 0% { transform: translate3d(0, 14px, 0); opacity: 0.45; } 100% { transform: translate3d(0, 0, 0); opacity: 1; } }
+      @keyframes tmShock { from { transform: scale(0.86); opacity: 0.9; } to { transform: scale(1.05); opacity: 0; } }
     `;
     document.head.appendChild(st);
   }
 
   // --------------------------------------------------------------------------
+  // تخزين الأبعاد مسبقاً لمنع الـ Reflow أثناء اللعب (Zero-Reflow Cache)
+  // --------------------------------------------------------------------------
+  let cachedMetrics = { boardW: 0, cellW: 0, gap: 5, cols: 0 };
+  let cachedRects = { board: null, boss: null, timer: null, skill: null };
+
+  function refreshCachedMetrics(cols) {
+    const boardEl = document.getElementById("tmBoard");
+    if (!boardEl) return cachedMetrics;
+    const w = boardEl.clientWidth || 360;
+    const gap = 5;
+    const c = cols || cachedMetrics.cols || 6;
+    cachedMetrics = { boardW: w, cellW: (w - gap * (c - 1)) / c, gap, cols: c };
+    cachedRects.board = boardEl.getBoundingClientRect();
+    const bImg = document.getElementById("tmBossImg");
+    const tFill = document.getElementById("tmTimerFill");
+    const sBtn = document.getElementById("tmSkillBtn");
+    if (bImg) cachedRects.boss = bImg.getBoundingClientRect();
+    if (tFill) cachedRects.timer = tFill.getBoundingClientRect();
+    if (sBtn) cachedRects.skill = sBtn.getBoundingClientRect();
+    return cachedMetrics;
+  }
+
+  window.addEventListener("resize", () => {
+    if (engine && engine.board) {
+      refreshCachedMetrics(engine.board.cols);
+      renderBoard(engine.board.getSnapshot(), false);
+    }
+  });
+
+  // --------------------------------------------------------------------------
   // طبقة جزيئات Canvas الخفيفة
   // --------------------------------------------------------------------------
   let particles = [], particleRaf = null;
-  function spawnParticles(count = 14, color = "#facc15") {
+  function spawnParticles(count = 12, color = "#facc15") {
+    if (document.body.classList.contains("lite-fx")) return;
     const cvs = document.getElementById("tmParticleCanvas");
     if (!cvs) return;
     if (cvs.width !== cvs.clientWidth) { cvs.width = cvs.clientWidth; cvs.height = cvs.clientHeight; }
     const cx = cvs.width / 2, cy = cvs.height / 2;
-    for (let i = 0; i < count; i++) {
-      const ang = Math.random() * Math.PI * 2, spd = 1.5 + Math.random() * 4.2;
+    const n = Math.min(count, Math.max(0, 40 - particles.length));
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * Math.PI * 2, spd = 1.6 + Math.random() * 4.0;
       particles.push({
-        x: cx + (Math.random() - 0.5) * cvs.width * 0.6,
-        y: cy + (Math.random() - 0.5) * cvs.height * 0.6,
+        x: cx + (Math.random() - 0.5) * cvs.width * 0.55,
+        y: cy + (Math.random() - 0.5) * cvs.height * 0.55,
         vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1,
-        life: 1, color, size: 2.5 + Math.random() * 3.5
+        life: 1, color, size: 2.5 + Math.random() * 3.2
       });
     }
     if (!particleRaf) runParticles();
@@ -234,32 +264,38 @@
     if (!cvs || !particles.length) { particleRaf = null; return; }
     const ctx = cvs.getContext("2d");
     ctx.clearRect(0, 0, cvs.width, cvs.height);
-    particles = particles.filter((p) => p.life > 0.04);
-    particles.forEach((p) => {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.life -= 0.045;
-      ctx.globalAlpha = Math.max(0, p.life);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.14; p.life -= 0.05;
+      if (p.life <= 0.04) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life;
       ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
-    });
+    }
     ctx.globalAlpha = 1;
-    particleRaf = requestAnimationFrame(runParticles);
+    if (particles.length) particleRaf = requestAnimationFrame(runParticles);
+    else particleRaf = null;
   }
 
-  function launchProjectile(fromEl, toEl, color = "#ef4444") {
-    if (!fromEl || !toEl) return;
-    const r1 = fromEl.getBoundingClientRect(), r2 = toEl.getBoundingClientRect();
+  function launchProjectile(targetKey, color = "#ef4444") {
+    if (document.body.classList.contains("lite-fx")) return;
+    const r1 = cachedRects.board;
+    const r2 = cachedRects[targetKey];
+    if (!r1 || !r2) return;
+    const sx = r1.left + r1.width / 2, sy = r1.top + r1.height / 2;
+    const dx = (r2.left + r2.width / 2) - sx, dy = (r2.top + r2.height / 2) - sy;
     const dot = document.createElement("div");
     dot.className = "tm-proj";
     dot.style.background = color;
-    dot.style.boxShadow = `0 0 12px ${color}`;
-    dot.style.left = `${r1.left + r1.width / 2}px`;
-    dot.style.top = `${r1.top + r1.height / 2}px`;
+    dot.style.boxShadow = `0 0 10px ${color}`;
+    dot.style.left = `${sx}px`;
+    dot.style.top = `${sy}px`;
     document.body.appendChild(dot);
     requestAnimationFrame(() => {
-      dot.style.transform = `translate3d(${r2.left + r2.width / 2 - (r1.left + r1.width / 2)}px, ${r2.top + r2.height / 2 - (r1.top + r1.height / 2)}px, 0) scale(1.5)`;
+      dot.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.4)`;
       dot.style.opacity = "0";
     });
-    setTimeout(() => dot.remove(), 360);
+    setTimeout(() => dot.remove(), 280);
   }
 
   let engine = null, onCompleteCb = null, selectedCell = null, hintPair = null;
@@ -273,19 +309,18 @@
     idleHintTimer = setTimeout(() => {
       if (!engine || engine.status !== "playing" || isAnimating) return;
       hintPair = engine.board.findBestHint();
-      if (hintPair) renderBoard(engine.board.getSnapshot());
-    }, 3500);
+      if (hintPair) renderBoard(engine.board.getSnapshot(), false);
+    }, 3200);
   }
 
   function triggerShockwave() {
     const wrap = document.querySelector(".tm-board-box");
     const ov = document.getElementById("moaathTowerOverlay");
-    if (ov) { ov.classList.add("is-shake-screen"); setTimeout(() => ov.classList.remove("is-shake-screen"), 300); }
-    if (wrap) { const sw = document.createElement("div"); sw.className = "tm-shockwave"; wrap.appendChild(sw); setTimeout(() => sw.remove(), 430); }
-    spawnParticles(18, "#facc15");
+    if (ov) { ov.classList.add("is-shake-screen"); setTimeout(() => ov.classList.remove("is-shake-screen"), 230); }
+    if (wrap) { const sw = document.createElement("div"); sw.className = "tm-shockwave"; wrap.appendChild(sw); setTimeout(() => sw.remove(), 350); }
+    spawnParticles(14, "#facc15");
   }
 
-  // إيقاف مؤقت تلقائي عند الخروج لواتساب (visibilitychange)
   function onVisibilityChange() {
     if (!engine) return;
     if (document.hidden && engine.status === "playing") {
@@ -368,7 +403,6 @@
         </div>
       </div>
 
-      <!-- نافذة الإيقاف المؤقت (لحماية اللعب عند الرد على واتساب) -->
       <div id="tmPauseModal" class="tm-modal-backdrop">
         <div class="tm-modal-card">
           <div class="tm-modal-title">⏸️ اللعبة متوقفة مؤقتاً</div>
@@ -378,10 +412,9 @@
         </div>
       </div>
 
-      <!-- دليل أول جولة -->
       <div id="tmTutorialModal" class="tm-modal-backdrop">
         <div class="tm-modal-card">
-          <div class="tm-modal-title">🏰 برج التحدي اللانهائي v3.0!</div>
+          <div class="tm-modal-title">🏰 برج التحدي اللانهائي v3.1!</div>
           <div class="tm-modal-sub" style="text-align:right;">
             1️⃣ <b>طابق 3+ قطع:</b> السيوف ⚔️ تضرب الحارس، والساعات ⏱️ تمدّد وقتك.<br>
             2️⃣ <b>القطع الخارقة:</b> 4 قطع = مدفع، L/T = قنبلة، 5 = جوهرة الطيف (بدّلها أو انقر مرتين!).<br>
@@ -391,7 +424,6 @@
         </div>
       </div>
 
-      <!-- نافذة مهام البرج اليومية -->
       <div id="tmQuestsModal" class="tm-modal-backdrop">
         <div class="tm-modal-card">
           <div class="tm-modal-title">📋 مهام البرج اليومية</div>
@@ -400,7 +432,6 @@
         </div>
       </div>
 
-      <!-- نافذة قرار الزعيم + اختيار بركة Roguelike -->
       <div id="tmBossModal" class="tm-modal-backdrop">
         <div class="tm-modal-card">
           <div class="tm-modal-title">👑 هزمت زعيم الطابق!</div>
@@ -410,7 +441,6 @@
         </div>
       </div>
 
-      <!-- نافذة نهاية الجولة -->
       <div id="tmEndModal" class="tm-modal-backdrop">
         <div class="tm-modal-card">
           <div id="tmEndTitle" class="tm-modal-title">🏆 انتهت الجولة!</div>
@@ -484,7 +514,7 @@
     el.style.color = color;
     el.textContent = text;
     stage.appendChild(el);
-    setTimeout(() => el.remove(), 800);
+    setTimeout(() => el.remove(), 700);
   }
 
   function renderMiniMap(floorNum) {
@@ -500,20 +530,17 @@
   }
 
   // --------------------------------------------------------------------------
-  // رسم القطع الدائم 60fps عبر translate3d (بدون إعادة بناء innerHTML)
+  // رسم القطع الدائم 60fps بدون Reflow + إصلاح اختفاء الأحجار (v3.1)
   // --------------------------------------------------------------------------
-  function getTileMetrics(boardEl, rows, cols) {
-    const w = boardEl.clientWidth || 360;
-    const gap = 5;
-    const cellW = (w - gap * (cols - 1)) / cols;
-    return { cellW, gap };
-  }
-
   function renderBoard(snapshot, animateNewFromTop = true) {
     const boardEl = document.getElementById("tmBoard");
-    if (!boardEl || !snapshot) return;
+    if (!boardEl || !snapshot || !snapshot.length) return;
     const rows = snapshot.length, cols = snapshot[0].length;
-    const { cellW, gap } = getTileMetrics(boardEl, rows, cols);
+    if (!cachedMetrics.cellW || cachedMetrics.cols !== cols) {
+      refreshCachedMetrics(cols);
+    }
+    const { cellW, gap } = cachedMetrics;
+    const step = cellW + gap;
     const assets = window.MoaathTowerAssets;
     const activeUids = new Set();
 
@@ -524,8 +551,8 @@
         activeUids.add(cell.uid);
 
         let el = tileDomMap.get(cell.uid);
-        const targetX = c * (cellW + gap);
-        const targetY = r * (cellW + gap);
+        const targetX = c * step;
+        const targetY = r * step;
         const isNew = !el;
 
         if (!el) {
@@ -533,17 +560,29 @@
           el.className = "tm-tile";
           el.style.width = `${cellW}px`;
           el.style.height = `${cellW}px`;
-          if (animateNewFromTop) {
-            el.style.transform = `translate3d(${targetX}px, ${-cellW}px, 0)`;
-          } else {
-            el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
-          }
+          // الموقع النهائي مضبوط فوراً حتى لا تختفي أي قطعة خارج الشاشة أبداً
+          el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+          el.style.opacity = "1";
           boardEl.appendChild(el);
           tileDomMap.set(cell.uid, el);
+
+          if (animateNewFromTop && typeof el.animate === "function") {
+            el.animate(
+              [
+                { transform: `translate3d(${targetX}px, ${Math.max(-cellW, targetY - cellW * 1.4)}px, 0)`, opacity: 0.75 },
+                { transform: `translate3d(${targetX}px, ${targetY}px, 0)`, opacity: 1 }
+              ],
+              { duration: 150, easing: "cubic-bezier(0.2, 1.15, 0.32, 1)" }
+            );
+          }
         } else {
-          el.style.width = `${cellW}px`;
-          el.style.height = `${cellW}px`;
+          if (el._tx !== targetX || el._ty !== targetY) {
+            el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+          }
+          if (el.style.opacity !== "1") el.style.opacity = "1";
         }
+        el._tx = targetX;
+        el._ty = targetY;
 
         el.dataset.r = r;
         el.dataset.c = c;
@@ -551,7 +590,7 @@
 
         const isSel = selectedCell && selectedCell.r === r && selectedCell.c === c;
         const isHint = hintPair && ((hintPair.r1 === r && hintPair.c1 === c) || (hintPair.r2 === r && hintPair.c2 === c));
-        el.className = [
+        const nextClass = [
           "tm-tile",
           isSel ? "is-selected" : "",
           isHint ? "is-hint" : "",
@@ -565,6 +604,8 @@
           cell.ice >= 2 ? "is-ice-2" : (cell.ice === 1 ? "is-ice-1" : "")
         ].filter(Boolean).join(" ");
 
+        if (el.className !== nextClass) el.className = nextClass;
+
         let imgSrc = "";
         if (!cell.wildcard && !cell.barrel && !cell.chest && !cell.stone && assets) {
           if (cell.special === "col_blast" && assets.SPECIAL_DEFS.row_blast) imgSrc = assets.SPECIAL_DEFS.row_blast.src;
@@ -573,43 +614,42 @@
         }
 
         if (imgSrc) {
-          let img = el.querySelector("img");
-          if (!img) { img = document.createElement("img"); el.appendChild(img); }
+          let img = el.firstElementChild;
+          if (!img || img.tagName !== "IMG") {
+            el.innerHTML = "";
+            img = document.createElement("img");
+            img.decoding = "async";
+            el.appendChild(img);
+          }
           if (img.getAttribute("src") !== imgSrc) img.src = imgSrc;
-        } else {
+        } else if (el.firstChild) {
           el.innerHTML = "";
-        }
-
-        if (isNew && animateNewFromTop) {
-          requestAnimationFrame(() => {
-            el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
-          });
-        } else {
-          el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
         }
       }
     }
 
-    // إزالة القطع المتفجرة مع أنيميشن Pop & Shatter
+    // إزالة القطع المتفجرة في مكانها بالضبط (بدون قفز للزاوية 0,0)
     for (const [uid, el] of tileDomMap.entries()) {
       if (!activeUids.has(uid)) {
         tileDomMap.delete(uid);
+        const px = el._tx || 0, py = el._ty || 0;
         el.classList.add("is-popping");
-        setTimeout(() => el.remove(), 170);
+        el.style.transform = `translate3d(${px}px, ${py}px, 0) scale(1.18)`;
+        setTimeout(() => el.remove(), 135);
       }
     }
   }
 
   function playMoveSteps(mv) {
     if (!mv.steps || mv.steps.length <= 1) {
-      renderBoard(mv.boardAfter);
+      renderBoard(mv.boardAfter, true);
       return;
     }
     isAnimating = true;
     let idx = 0;
     const nextStep = () => {
       if (idx >= mv.steps.length) {
-        renderBoard(mv.boardAfter);
+        renderBoard(mv.boardAfter, true);
         isAnimating = false;
         if (bufferedMove && engine && engine.status === "playing") {
           const bm = bufferedMove;
@@ -623,9 +663,9 @@
         SFX.match(st.comboLevel);
         spawnFloatText(`🔥 كومبو ×${st.comboLevel}!`, "#facc15");
       }
-      if (st.boardAfter) renderBoard(st.boardAfter);
+      if (st.boardAfter) renderBoard(st.boardAfter, true);
       idx++;
-      setTimeout(nextStep, 190);
+      setTimeout(nextStep, 115);
     };
     nextStep();
   }
@@ -637,7 +677,6 @@
     document.getElementById("tmMultPill").textContent = `×${st.riskMultiplier.toFixed(2)}`;
     renderMiniMap(st.floor);
 
-    // تبدّل بيئة البرج حسب الزعيم كل 5 طوابق
     const ov = document.getElementById("moaathTowerOverlay");
     if (ov && st.bossTheme?.bgTop && st.bossTheme?.bgBot) {
       ov.style.background = `radial-gradient(circle at 50% 18%, ${st.bossTheme.bgBot} 0%, ${st.bossTheme.bgTop} 70%, #050811 100%)`;
@@ -743,16 +782,15 @@
       const dx = ev.clientX - pointerStart.x, dy = ev.clientY - pointerStart.y;
       const dist = Math.hypot(dx, dy);
 
-      // سحب حيّ يتبع الإصبع قبل إطلاق التبديل
-      if (dist > 4 && dist < 24 && !isAnimating) {
-        const clampX = Math.max(-14, Math.min(14, dx));
-        const clampY = Math.max(-14, Math.min(14, dy));
-        const { cellW, gap } = getTileMetrics(boardEl, engine.board.rows, engine.board.cols);
+      if (dist > 3 && dist < 17 && !isAnimating) {
+        const clampX = Math.max(-12, Math.min(12, dx));
+        const clampY = Math.max(-12, Math.min(12, dy));
+        const step = cachedMetrics.cellW + cachedMetrics.gap;
         pointerStart.el.classList.add("is-dragging");
-        pointerStart.el.style.transform = `translate3d(${pointerStart.c * (cellW + gap) + clampX}px, ${pointerStart.r * (cellW + gap) + clampY}px, 0) scale(1.06)`;
+        pointerStart.el.style.transform = `translate3d(${pointerStart.c * step + clampX}px, ${pointerStart.r * step + clampY}px, 0) scale(1.05)`;
       }
 
-      if (dist < 22) return;
+      if (dist < 16) return;
       pointerStart.el.classList.remove("is-dragging");
       pointerStart.swiped = true;
       let nr = pointerStart.r, nc = pointerStart.c;
@@ -778,7 +816,7 @@
 
       if (!selectedCell) {
         selectedCell = startCell;
-        renderBoard(engine.board.getSnapshot());
+        renderBoard(engine.board.getSnapshot(), false);
         return;
       }
       if (selectedCell.r === startCell.r && selectedCell.c === startCell.c) {
@@ -790,7 +828,7 @@
           resetIdleHintTimer();
           return;
         }
-        renderBoard(engine.board.getSnapshot());
+        renderBoard(engine.board.getSnapshot(), false);
         return;
       }
       if (engine.board.isAdjacent(selectedCell.r, selectedCell.c, startCell.r, startCell.c)) {
@@ -800,7 +838,7 @@
         resetIdleHintTimer();
       } else {
         selectedCell = startCell;
-        renderBoard(engine.board.getSnapshot());
+        renderBoard(engine.board.getSnapshot(), false);
       }
     });
   }
@@ -845,6 +883,8 @@
       opponentTargetScore: options.opponentTargetScore || 0
     });
 
+    refreshCachedMetrics(engine.board.cols);
+
     const pId = engine.personaId;
     const heroImg = document.getElementById("tmHeroImg");
     heroImg.src = CHAR_IMG_MAP[pId] || `./assets/chars/${pId}.jpg`;
@@ -856,7 +896,7 @@
       const s = Math.ceil(timeLeftSec);
       if (s !== lastWarnSec && s > 0) { lastWarnSec = s; SFX.heartbeat(); }
     });
-    engine.on("invalidSwap", () => { SFX.invalid(); renderBoard(engine.board.getSnapshot()); });
+    engine.on("invalidSwap", () => { SFX.invalid(); renderBoard(engine.board.getSnapshot(), false); });
     engine.on("feverStart", ({ tier, mult }) => {
       SFX.fever();
       SFX.startBeat(true);
@@ -864,34 +904,32 @@
     });
     engine.on("chestSpawned", (cs) => {
       spawnFloatText("🎁 صندوق غنيمة (5ث)!", "#fde047");
-      renderBoard(cs.boardAfter);
+      renderBoard(cs.boardAfter, false);
     });
-    engine.on("chestExpired", (ce) => renderBoard(ce.boardAfter));
+    engine.on("chestExpired", (ce) => renderBoard(ce.boardAfter, false));
     engine.on("bossAttack", (ba) => {
       SFX.invalid(); triggerShockwave();
       spawnFloatText(ba.label, "#f87171");
-      renderBoard(ba.boardAfter); updateHUD(ba.state);
+      renderBoard(ba.boardAfter, false); updateHUD(ba.state);
     });
     engine.on("questDone", (qs) => qs.forEach((q) => spawnFloatText(`✅ مهمة يومية: ${q.title}`, "#4ade80")));
     engine.on("shuffled", (sh) => {
       SFX.skill(); spawnFloatText("🔀 تم خلط اللوحة!", "#7dd3fc");
-      renderBoard(sh.boardAfter); updateHUD(sh.state); resetIdleHintTimer();
+      renderBoard(sh.boardAfter, true); updateHUD(sh.state); resetIdleHintTimer();
     });
 
     engine.on("move", (mv) => {
       if (mv.totals.specialsTriggered > 0) { SFX.special(); triggerShockwave(); }
       else SFX.match(mv.totals.maxCombo);
 
-      const boardEl = document.getElementById("tmBoard");
       const bImg = document.getElementById("tmBossImg");
       const hImg = document.getElementById("tmHeroImg");
       hImg.classList.add("is-attack"); bImg.classList.add("is-hit");
-      setTimeout(() => { hImg.classList.remove("is-attack"); bImg.classList.remove("is-hit"); }, 220);
+      setTimeout(() => { hImg.classList.remove("is-attack"); bImg.classList.remove("is-hit"); }, 160);
 
-      // مقذوفات طائرة نحو الأهداف
-      if (mv.totals.clearedByType.sword > 0) launchProjectile(boardEl, bImg, "#ef4444");
-      if (mv.totals.clearedByType.clock > 0) launchProjectile(boardEl, document.getElementById("tmTimerFill"), "#38bdf8");
-      if (mv.totals.clearedByType.star > 0) launchProjectile(boardEl, document.getElementById("tmSkillBtn"), "#c084fc");
+      if (mv.totals.clearedByType.sword > 0) launchProjectile("boss", "#ef4444");
+      if (mv.totals.clearedByType.clock > 0) launchProjectile("timer", "#38bdf8");
+      if (mv.totals.clearedByType.star > 0) launchProjectile("skill", "#c084fc");
 
       let txt = `${mv.isCrit ? '💥 CRIT! ' : ''}-${mv.damage} ⚔️`;
       if (mv.bossStunned) txt = `⚡ إذهال الزعيم! -${mv.damage}`;
@@ -918,16 +956,16 @@
       SFX.special(); triggerShockwave();
       if (sk.hint) hintPair = sk.hint;
       spawnFloatText(`⚡ ${sk.persona.skillName}!`, "#c084fc");
-      renderBoard(sk.boardAfter); updateHUD(sk.state);
+      renderBoard(sk.boardAfter, true); updateHUD(sk.state);
     });
     engine.on("floorCleared", (fc) => {
       SFX.floorClear(); triggerShockwave();
       const stage = document.getElementById("tmStage");
       stage.classList.add("is-scroll-up");
-      setTimeout(() => stage.classList.remove("is-scroll-up"), 460);
+      setTimeout(() => stage.classList.remove("is-scroll-up"), 380);
       if (fc.isBossFloor) SFX.startBeat(true);
       spawnFloatText(`🏰 الطابق ${fc.newFloor} (+${fc.timeRefill}ث)`, "#4ade80");
-      renderBoard(fc.boardAfter); updateHUD(fc.state);
+      renderBoard(fc.boardAfter, true); updateHUD(fc.state);
     });
 
     engine.on("bossDecision", (bd) => {
@@ -982,6 +1020,7 @@
 
     const startNow = () => {
       const initialState = engine.start();
+      refreshCachedMetrics(engine.board.cols);
       renderBoard(engine.board.getSnapshot(), false);
       updateHUD(initialState);
       resetIdleHintTimer();
@@ -1004,5 +1043,5 @@
     }
   }
 
-  window.MoaathTowerUI = { version: "3.0", launch, close: closeUI };
+  window.MoaathTowerUI = { version: "3.1", launch, close: closeUI };
 })();
