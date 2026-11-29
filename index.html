@@ -946,7 +946,7 @@
   
     /* === Phase 20: Tactile Juice, Localized Canvas Bursts, Lasers, Slow-Mo & Pitch Audio === */
     #juiceCanvas20 {
-      position: fixed; inset: 0; pointer-events: none; z-index: 2250000;
+      position: fixed; inset: 0; pointer-events: none; z-index: 99991;
     }
     body.lite-fx #juiceCanvas20 { display: none !important; }
 
@@ -1691,9 +1691,9 @@
   <script src="./js/game_hill_drive.js"></script>
   <script src="./js/game_cyber_shooter.js"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
-  <script src="./js/tower_match/tower_board.js?v=90"></script>
-  <script src="./js/tower_match/tower_engine.js?v=90"></script>
-  <script src="./js/tower_match/tower_ui.js?v=90"></script>
+  <script src="./js/tower_match/tower_board.js?v=91"></script>
+  <script src="./js/tower_match/tower_engine.js?v=91"></script>
+  <script src="./js/tower_match/tower_ui.js?v=91"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2210,7 +2210,7 @@
           return `
             <div class="char-card ${isVip ? 'vip' : ''} ${isSelected ? 'selected' : ''}">
               <span class="char-badge ${isVip ? 'badge-vip' : 'badge-basic'}">${isVip ? 'VIP' : 'أساسية'}</span>
-              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/buddy.jpg';" /></div>
+              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" decoding="async" onerror="if('${ch.id}'==='homemaker'&&!this.dataset.sara91){this.dataset.sara91='1';this.src='./assets/chars/sara.jpg?v=91';return;}this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/buddy.jpg';" /></div>
               <strong style="color:${isVip ? 'var(--gold-light)' : '#fff'}; font-size:0.86rem;">${ch.name}</strong>
               <p style="font-size:0.72rem; color:var(--silver); margin:5px 0; min-height:30px;">${ch.skillDesc}</p>
               ${isSelected
@@ -2698,9 +2698,34 @@
         const b = p.broadcast;
         const bEl = document.getElementById('broadcastBanner');
         const bTxt = document.getElementById('broadcastText');
-        if (b && b.text && bEl && bTxt) {
-          bTxt.textContent = '📢 ' + b.text;
+        clearInterval(this._bcTimer91);
+        if (b && b.text && bEl && bTxt && (!b.expiresAt || Date.now() < Number(b.expiresAt))) {
+          const bStyleMap = {
+            promo: 'linear-gradient(90deg, rgba(234,179,8,0.28), rgba(56,189,248,0.22), rgba(234,179,8,0.28))',
+            info:  'linear-gradient(90deg, rgba(14,165,233,0.28), rgba(99,102,241,0.24), rgba(14,165,233,0.28))',
+            warn:  'linear-gradient(90deg, rgba(220,38,38,0.34), rgba(234,88,12,0.28), rgba(220,38,38,0.34))'
+          };
+          bEl.style.background = bStyleMap[b.type] || bStyleMap.promo;
+          const updateBcCountdown91 = () => {
+            if (b.expiresAt && Date.now() >= Number(b.expiresAt)) {
+              clearInterval(this._bcTimer91);
+              bEl.classList.add('hidden');
+              return;
+            }
+            let suffix = '';
+            if (b.expiresAt) {
+              const rem = Math.max(0, Number(b.expiresAt) - Date.now());
+              const h = Math.floor(rem / 3600000);
+              const m = Math.floor((rem % 3600000) / 60000);
+              suffix = ` • ⏳ ${h}س ${m}د`;
+            }
+            bTxt.textContent = (b.type === 'warn' ? '🚨 ' : '📢 ') + b.text + suffix;
+          };
+          updateBcCountdown91();
           bEl.classList.remove('hidden');
+          if (b.expiresAt) this._bcTimer91 = setInterval(updateBcCountdown91, 30000);
+        } else if (bEl) {
+          bEl.classList.add('hidden');
         }
         // 2. Hub Coins
         const hubCoins = document.getElementById('hubCoinsVal');
@@ -6070,7 +6095,7 @@
     athlete: './assets/chars/athlete.jpg?v=86',
     sheikh: './assets/chars/sheikh.jpg?v=86',
     saver: './assets/chars/saver.jpg?v=86',
-    homemaker: './assets/chars/sara.jpg?v=86',
+    homemaker: './assets/chars/homemaker.jpg?v=91',
     coach_sakhr: './assets/chars/coach_sakhr.jpg?v=86',
     grand_chef: './assets/chars/grand_chef.jpg?v=86',
     princess_layla: './assets/chars/princess_layla.jpg?v=86',
@@ -8163,20 +8188,20 @@ ${shareUrl}`;
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
   <script src="./js/skill_book_ui.js?v=71"></script>
-  <script src="./js/arena_vfx_pro.js?v=81"></script>
+  <script src="./js/arena_vfx_pro.js?v=91"></script>
   <script src="./js/arena_audio_pro.js?v=89"></script>
   <script src="./js/tower_gameplay_pro.js?v=73"></script>
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=90"></script>
+  <script src="./js/tower_engine_smooth.js?v=91"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
-  <script src="./js/tower_modals_pro.js?v=90"></script>
-  <script src="./js/tower_worldclass_fx.js?v=90"></script>
-  <script src="./js/tower_combat_pro.js?v=871"></script>
+  <script src="./js/tower_modals_pro.js?v=91"></script>
+  <script src="./js/tower_worldclass_fx.js?v=91"></script>
+  <script src="./js/tower_combat_pro.js?v=91"></script>
   <script src="./js/tower_modes_pro.js?v=88"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
-  <script src="./js/arena_competitive_pro.js?v=90"></script>
+  <script src="./js/arena_competitive_pro.js?v=91"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 

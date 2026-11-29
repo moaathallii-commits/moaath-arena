@@ -319,12 +319,37 @@
         <div class="stat"><small>العملات المتداولة بالمحافظ</small><strong id="stCirculatingPts" style="color:#fde047;">0</strong></div>
         <div class="stat" style="grid-column:span 2;"><small>وعاء البطولات الأسبوعية النشط الآن</small><strong id="stWeeklyPool86" style="color:#4ade80;">0 عملة</strong></div>
       </div>
-      <div class="card" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <div>
-          <h4 style="margin:0 0 2px;">💾 نسخة احتياطية فورية (JSON)</h4>
-          <div style="font-size:0.7rem; color:#94a3b8;">تنزيل ملف JSON يضم اللاعبين، الطلبات، الأرقام، والإحصائيات</div>
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+          <h4 style="margin:0;">🩺 صحة النظام والتشخيص (System Health)</h4>
+          <button type="button" class="btn-chip" id="checkHealthBtn91">🔍 فحص الآن</button>
         </div>
-        <button type="button" class="btn btn-outline" id="exportBackupBtn" style="white-space:nowrap;">⬇️ تصدير JSON</button>
+        <div id="sysHealthBox91" class="grid2" style="font-size:0.72rem;">
+          <div class="stat"><small>اتصال Firebase</small><strong id="hlFb91" style="color:#94a3b8;">جاري الفحص...</strong></div>
+          <div class="stat"><small>مفتاح Gemini للصوت</small><strong id="hlGem91" style="color:#94a3b8;">-</strong></div>
+          <div class="stat"><small>الأصوات السحابية</small><strong id="hlVoice91" style="color:#38bdf8;">0 / 108</strong></div>
+          <div class="stat"><small>الجلسات النشطة الآن</small><strong id="hlSes91" style="color:#fde047;">0</strong></div>
+        </div>
+        <div id="hlLastErr91" style="font-size:0.68rem; color:#94a3b8; margin-top:6px;">آخر خطأ مسجّل: لا يوجد ✅</div>
+      </div>
+
+      <div class="card">
+        <h4 style="margin:0 0 6px;">💾 التصدير والنسخ الاحتياطي (CSV / Excel + JSON)</h4>
+        <div style="font-size:0.7rem; color:#94a3b8; margin-bottom:8px;">ملفات CSV مهيّأة بترميز عربي كامل (UTF-8 BOM) لتفتح مباشرة في Excel دون تقطّع حروف.</div>
+        <div class="grid2">
+          <button type="button" class="btn btn-green" id="exportCsvTxBtn91" style="font-size:0.72rem;">📊 شام كاش والطلبات (CSV)</button>
+          <button type="button" class="btn btn-gold" id="exportCsvPlayersBtn91" style="font-size:0.72rem;">👥 اللاعبون والأرصدة (CSV)</button>
+          <button type="button" class="btn btn-outline" id="exportCsvWeeklyBtn91" style="font-size:0.72rem;">🏆 أرباح الأسبوعية (CSV)</button>
+          <button type="button" class="btn btn-outline" id="exportBackupBtn" style="font-size:0.72rem;">⬇️ نسخة شاملة (JSON)</button>
+        </div>
+      </div>
+
+      <div class="card" style="border-color:rgba(244,63,94,0.4);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+          <h4 style="margin:0; color:#fda4af;">🕵️ كشف الأنماط المشبوهة (Anti-Cheat Telemetry)</h4>
+          <span id="telemCntBadge91" class="sr-tag">0</span>
+        </div>
+        <div id="telemetryReviewBox91" class="ledger-box" style="max-height:210px; margin-top:4px;"></div>
       </div>
       <div class="card"><h4>🔒 الحسابات المجمدة</h4><div id="frozenBox"></div></div>
       <div class="card">
@@ -559,10 +584,33 @@
       </div>
 
       <div class="card">
-        <h4>📢 إعلان فوري في الشريط العلوي</h4>
-        <div class="field"><input type="text" id="bcText" placeholder="اكتب نص الإعلان..." /></div>
+        <h4>📢 إعلان إداري جماعي بمؤقت انتهاء تلقائي (Broadcast Banner)</h4>
+        <div id="bcActivePreview91" style="font-size:0.72rem; color:#7dd3fc; margin-bottom:7px; padding:6px 8px; border-radius:9px; background:#060b16; border:1px solid rgba(56,189,248,0.28);">لا يوجد إعلان نشط حالياً.</div>
+        <div class="field"><label>نص الإعلان</label><input type="text" id="bcText" placeholder="مثال: بدأت البطولة الأسبوعية الجديدة بجائزة كبرى!" /></div>
         <div class="grid2">
-          <button type="button" class="btn btn-gold" id="bcSendBtn">نشر الإعلان</button>
+          <div class="field">
+            <label>مدة الظهور (تلقائي الاختفاء)</label>
+            <select id="bcHoursSelect91">
+              <option value="1">ساعة واحدة (1س)</option>
+              <option value="6">6 ساعات</option>
+              <option value="12">12 ساعة</option>
+              <option value="24" selected>يوم كامل (24س)</option>
+              <option value="48">يومان (48س)</option>
+              <option value="72">3 أيام (72س)</option>
+              <option value="168">أسبوع كامل (168س)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>نمط الإعلان</label>
+            <select id="bcTypeSelect91">
+              <option value="promo">🌟 ترويجي ذهبي (بطولات/جوائز)</option>
+              <option value="info">ℹ️ معلوماتي أزرق (تحديثات)</option>
+              <option value="warn">🚨 تنبيه عاجل أحمر</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid2">
+          <button type="button" class="btn btn-gold" id="bcSendBtn">📢 نشر الإعلان بالمؤقت</button>
           <button type="button" class="btn btn-outline" id="bcClearBtn">إخفاء الإعلان</button>
         </div>
       </div>
@@ -598,6 +646,10 @@
           <button type="button" class="btn btn-green" id="wkSettleBtn">🏅 توزيع الجوائز</button>
         </div>
         <div id="wkTopPreview" class="mini-board"></div>
+        <div style="margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="font-size:0.74rem; color:#fde047; font-weight:900; margin-bottom:5px;">📜 سجل توزيع الجوائز الأسبوعية الموثّق (Auto-Settle Audit Log)</div>
+          <div id="wkAuditHistoryBox91" class="ledger-box" style="max-height:190px; margin-top:4px;"></div>
+        </div>
       </div>
 
       <div class="card">
@@ -632,6 +684,16 @@
             <div class="field" style="display:flex; align-items:flex-end;">
               <button type="button" class="btn btn-red" style="width:100%;" id="saveGuardianCapBtn90">🛡️ حفظ سقف الحارس</button>
             </div>
+          </div>
+          <div style="margin-top:8px; padding:8px; border-radius:10px; background:#060b16; border:1px solid rgba(250,204,21,0.3);">
+            <div style="font-size:0.72rem; color:#fde047; font-weight:900; margin-bottom:5px;">🧪 محاكاة واختبار الحارس المطلق (دون التأثير على أرقام اللاعبين)</div>
+            <div class="grid2">
+              <div class="field"><label>رقم اختباري للمحاكاة</label><input type="number" id="simTargetInput91" value="2500" min="100" /></div>
+              <div class="field" style="display:flex; align-items:flex-end;">
+                <button type="button" class="btn btn-outline" style="width:100%; font-size:0.72rem;" id="runGuardianSimBtn91">🧪 تشغيل المحاكاة</button>
+              </div>
+            </div>
+            <div id="simGuardianOutput91" style="font-size:0.7rem; color:#cbd5e1; line-height:1.6;"></div>
           </div>
         </div>
       </div>
@@ -1859,8 +1921,13 @@
     }));
 
     $('bcSendBtn').addEventListener('click', () => withBtnLoading($('bcSendBtn'), async () => {
-      try { const r = await api('/admin/broadcast', { text: $('bcText').value.trim(), hours: 24 }); showToast(r.message); }
-      catch (e) { showToast(e.message, true); }
+      try {
+        const hrs = Math.max(1, Number(($('bcHoursSelect91') && $('bcHoursSelect91').value) || 24));
+        const bType = ($('bcTypeSelect91') && $('bcTypeSelect91').value) || 'promo';
+        const r = await api('/admin/broadcast', { text: $('bcText').value.trim(), type: bType, hours: hrs });
+        showToast(r.message);
+        loadDashboard();
+      } catch (e) { showToast(e.message, true); }
     }));
     $('bcClearBtn').addEventListener('click', () => withBtnLoading($('bcClearBtn'), async () => {
       try { const r = await api('/admin/broadcast', { clear: true }); showToast(r.message); }
@@ -2157,6 +2224,237 @@
   }
 })();
 
+// ============================================================================
+// الدفعة 7 (v91): صحة النظام + مكافحة الغش + سجل الأسبوعية + تصدير CSV/Excel + محاكاة الحارس
+// ============================================================================
+(function initAdminBatch7V91() {
+  let weeklyHistoryCache91 = [];
+  let telemetryCache91 = [];
+
+  function downloadCsvExcel91(filename, headers, rows) {
+    const csvEsc = (v) => {
+      const s = String(v ?? '').replace(/\r?\n/g, ' ').replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const lines = [headers.map(csvEsc).join(','), ...rows.map((r) => r.map(csvEsc).join(','))];
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`📊 تم تصدير ملف Excel/CSV بنجاح: ${filename}`);
+  }
+
+  async function refreshSystemHealth91() {
+    try {
+      const res = await api('/admin/health', {});
+      const h = res && res.health;
+      if (!h) return;
+      const fbEl = document.getElementById('hlFb91');
+      if (fbEl) {
+        fbEl.textContent = h.firebaseConnected ? `متصل (${h.firebaseLatencyMs}ms)` : 'غير متصل!';
+        fbEl.style.color = h.firebaseConnected ? '#4ade80' : '#f87171';
+      }
+      const gemEl = document.getElementById('hlGem91');
+      if (gemEl) {
+        gemEl.textContent = h.geminiKeyConfigured ? 'مضبوط ✅' : 'غير مضبوط ⚠️';
+        gemEl.style.color = h.geminiKeyConfigured ? '#4ade80' : '#facc15';
+      }
+      const vcEl = document.getElementById('hlVoice91');
+      if (vcEl) vcEl.textContent = `${h.voiceCachedCount || 0} / ${h.voiceQueueSize || 108}`;
+      const sesEl = document.getElementById('hlSes91');
+      if (sesEl) sesEl.textContent = `${h.activeSessionsCount || 0} جلسة`;
+      const errEl = document.getElementById('hlLastErr91');
+      if (errEl) {
+        errEl.textContent = h.lastError ? `⚠️ آخر خطأ مسجّل: ${h.lastError}` : `✅ النظام يعمل بسلاسة (${h.workerVersion}) — لا توجد أخطاء مسجّلة.`;
+        errEl.style.color = h.lastError ? '#fca5a5' : '#86efac';
+      }
+    } catch (_) {}
+  }
+
+  function renderTelemetryReviews91(list) {
+    telemetryCache91 = Array.isArray(list) ? list : [];
+    const badge = document.getElementById('telemCntBadge91');
+    if (badge) badge.textContent = String(telemetryCache91.length);
+    const box = document.getElementById('telemetryReviewBox91');
+    if (!box) return;
+    if (!telemetryCache91.length) {
+      box.innerHTML = '<div style="color:#86efac;font-size:0.74rem;padding:6px;">✅ لا توجد جولات مشبوهة بانتظار المراجعة.</div>';
+      return;
+    }
+    box.innerHTML = telemetryCache91.map((t) => {
+      const dt = t.at ? new Date(Number(t.at)).toLocaleString('ar-SY', { hour12: true }) : '';
+      const rTxt = Array.isArray(t.reasons) ? t.reasons.join(' • ') : '';
+      const isFr = t.status === 'frozen';
+      return `
+        <div class="row">
+          <div style="flex:1;min-width:170px;">
+            <b style="color:#fde047;">${esc(t.displayName || t.phone)}</b> (${esc(t.phone)}) ${isFr ? '<span style="color:#f87171;">[مجمّد]</span>' : ''}
+            <div style="font-size:0.7rem;color:#7dd3fc;">النتيجة: <b>${Number(t.score || 0).toLocaleString()}</b> • المدة: ${t.durationSec}ث • الحركات: ${t.totalMoves} (${t.ptsPerSec} ن/ث)</div>
+            <div style="font-size:0.66rem;color:#fda4af;">${esc(rTxt)} • ${esc(dt)}</div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            ${!isFr ? `<button type="button" class="btn btn-red" style="padding:5px 8px;font-size:0.68rem;" onclick="resolveTelemetry91('${esc(t.id)}','freeze')">🔒 تجميد</button>` : ''}
+            <button type="button" class="btn btn-outline" style="padding:5px 8px;font-size:0.68rem;" onclick="resolveTelemetry91('${esc(t.id)}','dismiss')">✅ سليم</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.resolveTelemetry91 = async (reviewId, action) => {
+    if (action === 'freeze' && !confirm('هل تريد تجميد حساب هذا اللاعب بسبب النمط المشبوه؟')) return;
+    try {
+      const r = await api('/admin/telemetry/resolve', { reviewId, action });
+      showToast(r.message);
+      loadDashboard();
+    } catch (e) { showToast(e.message, true); }
+  };
+
+  function renderWeeklyAuditHistory91(list) {
+    weeklyHistoryCache91 = Array.isArray(list) ? list : [];
+    const box = document.getElementById('wkAuditHistoryBox91');
+    if (!box) return;
+    if (!weeklyHistoryCache91.length) {
+      box.innerHTML = '<div style="color:#94a3b8;font-size:0.74rem;padding:6px;">لا توجد دورات أسبوعية مصفّاة مسجّلة بعد.</div>';
+      return;
+    }
+    box.innerHTML = weeklyHistoryCache91.map((h) => {
+      const dt = h.settledAt ? new Date(Number(h.settledAt)).toLocaleString('ar-SY', { hour12: true }) : '';
+      const wList = Array.isArray(h.winners) ? h.winners.slice(0, 3).map((w) => `#${w.rank} ${esc(w.displayName)} (${Number(w.prize || 0)} عملة)`).join(' • ') : 'لا يوجد فائزون';
+      return `
+        <div class="row">
+          <div style="flex:1;">
+            <b style="color:#7dd3fc;">${esc(h.cycleId)}</b> <small style="color:#94a3b8;">(${esc(dt)})</small>
+            <div style="font-size:0.7rem;color:#4ade80;">الوعاء: ${Number(h.poolPts || 0).toLocaleString()} • المُوزَّع: ${Number(h.distributed || 0).toLocaleString()} • حصة الإدارة: ${Number(h.adminShare || 0).toLocaleString()}</div>
+            <div style="font-size:0.66rem;color:#fde047;margin-top:2px;">${wList}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderBroadcastPreview91(bc) {
+    const box = document.getElementById('bcActivePreview91');
+    if (!box) return;
+    if (!bc || !bc.text || (bc.expiresAt && Date.now() >= Number(bc.expiresAt))) {
+      box.textContent = 'لا يوجد إعلان نشط حالياً.';
+      box.style.color = '#94a3b8';
+      return;
+    }
+    const remMs = Math.max(0, Number(bc.expiresAt || 0) - Date.now());
+    const hrs = Math.floor(remMs / 3600000);
+    const mins = Math.floor((remMs % 3600000) / 60000);
+    box.innerHTML = `📢 <b>الإعلان النشط:</b> ${esc(bc.text)} <span style="color:#fde047;">(ينتهي بعد ${hrs}س ${mins}د)</span>`;
+    box.style.color = '#7dd3fc';
+  }
+
+  // Bind buttons
+  const hBtn = document.getElementById('checkHealthBtn91');
+  if (hBtn) hBtn.addEventListener('click', () => withBtnLoading(hBtn, refreshSystemHealth91));
+
+  const simBtn = document.getElementById('runGuardianSimBtn91');
+  if (simBtn) {
+    simBtn.addEventListener('click', () => {
+      const target = Math.max(100, Math.floor(Number(document.getElementById('simTargetInput91')?.value || 2500)));
+      const pct = Math.min(100, Math.max(5, Math.floor(Number(document.getElementById('cfgGuardianMaxOverPct')?.value || 15))));
+      const ceiling = Math.ceil(target * (1 + pct / 100));
+      const p1Hp = Math.max(1800, Math.round(target * 1.15));
+      const p2Hp = Math.max(1800, Math.round(target * 2.30));
+      const out = document.getElementById('simGuardianOutput91');
+      if (out) {
+        out.innerHTML = `
+          ✅ <b>نتيجة المحاكاة الآمنة (بدون تعديل الأرقام الفعلية):</b><br>
+          • لحظة استيقاظ الحارس المطلق: <b>${(target + 1).toLocaleString()}</b> نقطة<br>
+          • سقف الضربة القاضية الإمبراطورية (+${pct}%): <b style="color:#4ade80;">${ceiling.toLocaleString()}</b> نقطة<br>
+          • صحة الحارس المطلق: طور 1 = <b style="color:#fda4af;">${p1Hp.toLocaleString()} HP</b> • طور 2 = <b style="color:#f87171;">${p2Hp.toLocaleString()} HP</b><br>
+          • كبح النقاط: <b>50%</b> + هجوم عنصري كل <b>3 حركات</b> + إقفال إجباري من السيرفر عند <b>${ceiling.toLocaleString()}</b>.
+        `;
+      }
+      showToast(`🧪 تمت محاكاة الحارس: السقف ${ceiling.toLocaleString()} (+${pct}%)`);
+    });
+  }
+
+  const csvTxBtn = document.getElementById('exportCsvTxBtn91');
+  if (csvTxBtn) {
+    csvTxBtn.addEventListener('click', () => {
+      const allTx = [
+        ...topupsCache.map((t) => ({ ...t, kind: 'شحن (معلق)' })),
+        ...cashoutsCache.map((c) => ({ ...c, kind: 'سحب (معلق)' })),
+        ...archiveCache.map((r) => ({ ...r, kind: r.kind === 'topup' ? 'شحن (أرشيف)' : 'سحب (أرشيف)' }))
+      ];
+      const rows = allTx.map((t) => [
+        t.txId || '', t.kind, t.phone || '', t.displayName || '',
+        Number(t.sypAmount || t.pts || 0), Number(t.coins || t.pts || 0),
+        t.shamCashId || '-', t.status || '',
+        t.createdAt ? new Date(Number(t.createdAt)).toLocaleString('ar-SY') : ''
+      ]);
+      downloadCsvExcel91(
+        `moaath-shamcash-${new Date().toISOString().slice(0, 10)}.csv`,
+        ['معرّف العملية', 'النوع', 'الهاتف', 'الاسم', 'المبلغ (ل.س)', 'العملات', 'معرّف شام كاش', 'الحالة', 'التاريخ'],
+        rows
+      );
+    });
+  }
+
+  const csvPlBtn = document.getElementById('exportCsvPlayersBtn91');
+  if (csvPlBtn) {
+    csvPlBtn.addEventListener('click', () => {
+      const rows = playersCache.map((p) => [
+        p.phone || '', p.displayName || '', Number(p.points || 0), Number(p.xp || 0),
+        Number(p.wins || 0), Number(p.losses || 0), p.refCode || '',
+        p.frozen ? 'مجمّد' : 'نشط', p.trusted ? 'موثوق' : 'عادي', Number(p.antiCheatFlags || 0)
+      ]);
+      downloadCsvExcel91(
+        `moaath-players-${new Date().toISOString().slice(0, 10)}.csv`,
+        ['الهاتف', 'الاسم', 'الرصيد (عملة)', 'الخبرة XP', 'الانتصارات', 'الخسائر', 'كود الإحالة', 'الحالة', 'التوثيق', 'مخالفات'],
+        rows
+      );
+    });
+  }
+
+  const csvWkBtn = document.getElementById('exportCsvWeeklyBtn91');
+  if (csvWkBtn) {
+    csvWkBtn.addEventListener('click', () => {
+      const rows = weeklyHistoryCache91.map((h) => [
+        h.cycleId || '', h.gameId || 'tower_match', Number(h.poolPts || 0),
+        Number(h.distributed || 0), Number(h.adminShare || 0),
+        (h.winners && h.winners[0]) ? `${h.winners[0].displayName} (${h.winners[0].score})` : '-',
+        h.settledAt ? new Date(Number(h.settledAt)).toLocaleString('ar-SY') : ''
+      ]);
+      downloadCsvExcel91(
+        `moaath-weekly-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+        ['معرّف الدورة', 'اللعبة', 'الوعاء الكلي', 'الموزّع للفائزين', 'حصة الإدارة', 'المركز الأول', 'تاريخ التصفية'],
+        rows
+      );
+    });
+  }
+
+  // Hook /admin/dashboard responses automatically to hydrate v91 panels
+  if (typeof window.fetch === 'function') {
+    const prevFetch91 = window.fetch.bind(window);
+    window.fetch = async function(...args) {
+      const resp = await prevFetch91(...args);
+      try {
+        if (String(args[0] || '').includes('/admin/dashboard')) {
+          const clone = resp.clone();
+          const data = await clone.json().catch(() => null);
+          if (data && data.ok) {
+            renderTelemetryReviews91(data.telemetryReviews || []);
+            renderWeeklyAuditHistory91(data.weeklyHistory || []);
+            renderBroadcastPreview91(data.config && data.config.broadcast);
+            setTimeout(refreshSystemHealth91, 350);
+          }
+        }
+      } catch (_) {}
+      return resp;
+    };
+  }
+})();
 </script>
 </body>
 </html>
