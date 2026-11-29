@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v84)
+ * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v88)
  * المسار في GitHub: js/tower_modals_pro.js
  * الأهداف الأساسية في المرحلة 3:
  * 1. عرض بطاقات البركة الثلاث بجانب بعضها أفقياً (3 أعمدة) في وسط الشاشة بحجم أكبر وتصميم بارز
@@ -82,6 +82,20 @@
         font-size: 0.65rem !important;
         color: #cbd5e1 !important;
         line-height: 1.3;
+      }
+      .tm88-synergy-pill {
+        margin-top: 5px;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, #facc15, #ea580c);
+        color: #090d1a;
+        font-size: 0.58rem;
+        font-weight: 900;
+        box-shadow: 0 0 10px rgba(250, 204, 21, 0.7);
+      }
+      #tmBossModal #tmPerksBox .tm-perk-btn.is-synergy-ready88 {
+        border-color: #fde047 !important;
+        box-shadow: 0 0 18px rgba(250, 204, 21, 0.5), inset 0 0 14px rgba(234, 88, 12, 0.25) !important;
       }
 
       #tm80FloorTransition {
@@ -178,10 +192,18 @@
       const desc = lines.slice(1).join(' ') || 'تعزيز فوري لصعودك';
       const ico = pickPerkIcon(`${title} ${desc}`);
 
+      const willSyn = item.dataset && item.dataset.synergy === '1';
+      const stacks = Number((item.dataset && item.dataset.stacks) || 0);
+      item.classList.toggle('is-synergy-ready88', willSyn);
+      const synBadge = willSyn
+        ? '<div class="tm88-synergy-pill">✨ يفعّل التآزر الذهبي!</div>'
+        : (stacks >= 2 ? '<div class="tm88-synergy-pill" style="background:rgba(74,222,128,0.22);color:#86efac;box-shadow:none;">✅ تآزر مفعّل</div>' : '');
+
       item.innerHTML = `
         <div class="tm80-perk-ico">${ico}</div>
         <div class="tm80-perk-title">${title}</div>
         <div class="tm80-perk-desc">${desc}</div>
+        ${synBadge}
       `;
     });
   }
@@ -191,27 +213,36 @@
     if (!modal || modal.style.display === 'none') return;
 
     const sub = document.getElementById('tmBossModalSub');
-    if (sub && !sub.dataset.v84Enhanced) {
-      sub.dataset.v84Enhanced = '1';
+    if (sub) {
       const rawTxt = sub.innerText || sub.textContent || '';
       const scoreMatch = rawTxt.match(/نقاطك المضمونة[:\s]*([0-9,]+)/);
       const multMatch = rawTxt.match(/المضاعف القادم[:\s]*([×x]?\s*[0-9.]+)/i);
-      const safeVal = scoreMatch ? scoreMatch[1] : 'آمنة';
-      const multVal = multMatch ? multMatch[1] : 'أعلى';
+      const safeVal = scoreMatch ? scoreMatch[1] : null;
+      const multVal = multMatch ? multMatch[1] : null;
 
-      const cmp = document.createElement('div');
-      cmp.className = 'tm80-decision-compare';
-      cmp.innerHTML = `
-        <div class="tm80-cmp-box safe">
-          <div class="tm80-cmp-lbl">🛡️ نقاطك المضمونة الآن</div>
-          <div class="tm80-cmp-val" style="color:#4ade80;">${safeVal}</div>
-        </div>
-        <div class="tm80-cmp-box risk">
-          <div class="tm80-cmp-lbl">🚀 المضاعف عند المتابعة</div>
-          <div class="tm80-cmp-val" style="color:#facc15;">${multVal}</div>
-        </div>
-      `;
-      sub.parentNode.insertBefore(cmp, sub.nextSibling);
+      let cmp = document.getElementById('tm85DecisionCompare');
+      if (!cmp) {
+        cmp = document.createElement('div');
+        cmp.id = 'tm85DecisionCompare';
+        cmp.className = 'tm80-decision-compare';
+        sub.parentNode.insertBefore(cmp, sub.nextSibling);
+      }
+      if (safeVal || multVal) {
+        cmp.innerHTML = `
+          <div class="tm80-cmp-box safe">
+            <div class="tm80-cmp-lbl">🛡️ نقاطك المضمونة الآن</div>
+            <div class="tm80-cmp-val" style="color:#4ade80;">${safeVal || 'آمنة'}</div>
+          </div>
+          <div class="tm80-cmp-box risk">
+            <div class="tm80-cmp-lbl">🚀 المضاعف عند المتابعة</div>
+            <div class="tm80-cmp-val" style="color:#facc15;">${multVal || 'أعلى'}</div>
+          </div>
+        `;
+        // إزالة سطر النقاط والمضاعف المكرر من الفقرة النصية لتبقى الشاشة نظيفة
+        const lines = rawTxt.split('\n').map((l) => l.trim()).filter(Boolean);
+        const headline = lines[0] || 'هزمت زعيم الطابق بنجاح!';
+        sub.innerHTML = `${headline}<br><span style="color:#94a3b8;font-size:11px;">اختر بركة الجولة للمواصلة أو انسحب بأمان:</span>`;
+      }
     }
 
     formatPerkCardsSideBySide();
@@ -223,8 +254,8 @@
       setTimeout(attachBossModalObserver, 250);
       return;
     }
-    if (bossModalEl.dataset.v84ObsBound) return;
-    bossModalEl.dataset.v84ObsBound = '1';
+    if (bossModalEl.dataset.v88ObsBound) return;
+    bossModalEl.dataset.v88ObsBound = '1';
     const obs = new MutationObserver(() => {
       const visible = bossModalEl.style.display !== 'none' && !bossModalEl.classList.contains('hidden');
       if (visible) {
