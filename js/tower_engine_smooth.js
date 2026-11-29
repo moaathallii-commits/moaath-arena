@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 1: 60fps Smooth Engine, RAM Pre-Decode & Empty-Cell Repair (v78)
+ * Moaath Arena World — Phase 1: 60fps Smooth Engine, RAM Pre-Decode & Empty-Cell Repair (v83)
  * المسار في GitHub: js/tower_engine_smooth.js
  * الأهداف الأساسية في المرحلة 1:
  * 1. إصلاح اختفاء الأحجار (مثل الثانية 00:22) عبر حارس ذرّي (ensureNoEmptyCells) يفحص الرقعة بعد كل حركة/تعبئة
@@ -93,7 +93,7 @@
     // Warm Cache Storage quietly in background
     if ('caches' in window) {
       try {
-        const cache = await caches.open('moaath-arena-smart-cache-v78');
+        const cache = await caches.open('moaath-arena-smart-cache-v83');
         await Promise.allSettled(urls.map((u) => cache.match(u).then((m) => m || cache.add(u).catch(() => {}))));
       } catch (_) {}
     }
