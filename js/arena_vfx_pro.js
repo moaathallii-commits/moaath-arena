@@ -1,18 +1,34 @@
 /**
- * Moaath Arena World — Pro Visual Effects Engine v81 (Phase 4: Lasers, Shockwaves, Shards & Projectiles)
+ * Moaath Arena World — Precision Board-Clipped VFX Engine (v95)
  * المسار في GitHub: js/arena_vfx_pro.js
- * الترقية الشاملة في المرحلة 4:
- * 1. أشعة ليزر بلازمية عرضية وطولية (Laser Beams) عند تفجير 4+ أحجار أو تفعيل مهارة
- * 2. موجات صدمية دائرية متوسعة (Shockwave Rings) بألوان ديناميكية
- * 3. شظايا تكسّر كريستالية حادة (Crystal Shard Shatter) تطير بسرعات وزوايا متنوعة
- * 4. كرات طاقة هجومية (Damage Energy Projectiles) تنطلق من مكان التكسير وتضرب صورة الزعيم
- * 5. اهتزاز شاشة متدرج + وميض إصابة الزعيم + توهّج حدود الرقعة مع الكومبو (60fps + lite-fx)
+ * الترقية الاحترافية في v95:
+ * 1. حصر جميع مؤثرات الرقعة (الليزر، الانفجارات، البرق، الشظايا) داخل إطار .tm-board-box (Canvas Clip)
+ *    حتى لا يعبر أي شعاع أو انفجار فوق شريط الوقت أو بطاقة الزعيم أو الأزرار السفلية أبداً.
+ * 2. ربط كل مؤثر بموقع القطعة الفعلي (r, c) على رقعة 6×8 بدقة البكسل:
+ *    - مدفع الصف (row_blast): شعاع بلازمي أفقي ساطع على الصف r بالضبط
+ *    - مدفع العمود (col_blast): شعاع بلازمي عمودي ساطع على العمود c بالضبط
+ *    - القنبلة (bomb_3x3 / barrel_blast / mega_nuke_5x5): كرة لهب متمددة + موجة صدمية + شرر ناري في (r, c)
+ *    - الطيف (prism_core / prism_mega / prism_double): صواعق برق متشعبة تنطلق من (r, c) لكل حجر مدمّر
+ *    - دمج الخوارق (mega_cross_3x3 / cross_laser): تقاطع ليزر دقيق 3×3 أو 1×1 على الصفوف والأعمدة الفعلية
+ *    - مهارات «كتاب المهارات السحري» (شرارة البرق، انفجار اللهب، رمح الجليد، زلزال الأرض، قاطع الرياح):
+ *      صواعق برق حقيقية تضرب كل حجر مستهدف فعلياً (أو انفجار/صقيع/ليزر مطابق للمهارة).
+ * 3. طبقة علوية مستقلة لكرات الطاقة الهجومية المتجهة نحو صورة الزعيم مع وميض إصابة نظيف.
  */
-(function initArenaVfxProV81() {
+(function initArenaVfxProV95() {
   if (window.__ARENA_VFX_PRO_V81__) return;
   window.__ARENA_VFX_PRO_V81__ = true;
 
   const isLiteMode = () => document.body.classList.contains('lite-fx');
+
+  const TILE_COLORS_95 = {
+    sword:   '#ef4444',
+    clock:   '#38bdf8',
+    coin:    '#facc15',
+    star:    '#c084fc',
+    emerald: '#22c55e',
+    bolt:    '#f59e0b'
+  };
+  const PALETTE = ['#38bdf8', '#facc15', '#fb923c', '#c084fc', '#4ade80', '#f43f5e'];
 
   if (!document.getElementById('arenaVfxProV81Styles')) {
     const st = document.createElement('style');
@@ -36,24 +52,24 @@
       }
       @keyframes vfxShakeLg81 {
         0%, 100% { transform: translate3d(0, 0, 0); }
-        20% { transform: translate3d(-6px, 4px, 0); }
-        40% { transform: translate3d(6px, -4px, 0); }
-        60% { transform: translate3d(-4px, -3px, 0); }
-        80% { transform: translate3d(4px, 2px, 0); }
+        20% { transform: translate3d(-5px, 3px, 0); }
+        40% { transform: translate3d(5px, -3px, 0); }
+        60% { transform: translate3d(-3px, -2px, 0); }
+        80% { transform: translate3d(3px, 2px, 0); }
       }
       .vfx-shake-sm81 { animation: vfxShakeSm81 0.18s ease-out; }
-      .vfx-shake-lg81 { animation: vfxShakeLg81 0.28s ease-out; }
+      .vfx-shake-lg81 { animation: vfxShakeLg81 0.26s ease-out; }
 
       @keyframes bossHitFlash81 {
-        0% { filter: brightness(2.5) saturate(1.9); transform: scale(1.06); }
-        50% { filter: brightness(1.45) drop-shadow(0 0 14px rgba(239,68,68,0.9)); }
+        0% { filter: brightness(2.2) saturate(1.7); transform: scale(1.06); }
+        50% { filter: brightness(1.35) drop-shadow(0 0 12px rgba(239,68,68,0.85)); }
         100% { filter: none; transform: scale(1); }
       }
-      .vfx-boss-hit81 { animation: bossHitFlash81 0.24s ease-out; }
+      .vfx-boss-hit81 { animation: bossHitFlash81 0.22s ease-out; }
 
-      .vfx-board-glow-2 { box-shadow: 0 0 18px rgba(56,189,248,0.55), inset 0 0 12px rgba(56,189,248,0.25) !important; transition: box-shadow 0.25s ease; }
-      .vfx-board-glow-3 { box-shadow: 0 0 26px rgba(250,204,21,0.75), inset 0 0 16px rgba(250,204,21,0.32) !important; transition: box-shadow 0.25s ease; }
-      .vfx-board-glow-5 { box-shadow: 0 0 34px rgba(249,115,22,0.92), inset 0 0 22px rgba(239,68,68,0.4) !important; transition: box-shadow 0.25s ease; }
+      .vfx-board-glow-2 { box-shadow: 0 0 16px rgba(56,189,248,0.52), inset 0 0 12px rgba(56,189,248,0.22) !important; transition: box-shadow 0.24s ease; }
+      .vfx-board-glow-3 { box-shadow: 0 0 24px rgba(250,204,21,0.72), inset 0 0 15px rgba(250,204,21,0.3) !important; transition: box-shadow 0.24s ease; }
+      .vfx-board-glow-5 { box-shadow: 0 0 32px rgba(249,115,22,0.88), inset 0 0 20px rgba(239,68,68,0.38) !important; transition: box-shadow 0.24s ease; }
     `;
     document.head.appendChild(st);
   }
@@ -66,11 +82,22 @@
   }
   const ctx = canvas.getContext('2d');
 
-  let shards = [];
-  let shockwaves = [];
-  let lasers = [];
+  // Board-clipped effect pools (never bleed outside .tm-board-box!)
+  let boardLasers = [];
+  let fireballs = [];
+  let lightningArcs = [];
+  let boardShockwaves = [];
+  let boardShards = [];
+
+  // Unclipped overlay pools (homing orbs to boss + boss hit ring + celebrations)
   let orbs = [];
+  let overlayShockwaves = [];
+  let overlayShards = [];
+
   let rafId = null;
+  let activeGridRows = 8;
+  let activeGridCols = 6;
+  let pendingStepTimers = [];
 
   function resizeCanvas() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -81,184 +108,53 @@
   resizeCanvas();
   window.addEventListener('resize', resizeCanvas);
 
-  const PALETTE = ['#38bdf8', '#facc15', '#fb923c', '#c084fc', '#4ade80', '#f43f5e'];
-
-  function ensureLoop() {
-    if (!rafId) rafId = requestAnimationFrame(tickAllVfx);
+  function isTowerModalBlocking92() {
+    const ids = ['tmBossModal', 'tmEndModal', 'tmPauseModal', 'tmRetreatConfirmModal85'];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el && el.style.display && el.style.display !== 'none') return true;
+    }
+    const ft = document.getElementById('tm80FloorTransition');
+    if (ft && ft.classList.contains('active80')) return true;
+    return false;
   }
 
-  // 1) Crystal Shard Shatter
-  function spawnShards(x, y, count = 16, colors = PALETTE, speed = 4.6) {
-    if (isLiteMode()) return;
-    const cols = Array.isArray(colors) && colors.length ? colors : PALETTE;
-    const allowed = Math.max(0, 90 - shards.length);
-    const n = Math.min(count, allowed);
-    for (let i = 0; i < n; i++) {
-      const ang = (Math.PI * 2 * i) / Math.max(1, n) + (Math.random() - 0.5) * 0.55;
-      const spd = speed * (0.55 + Math.random() * 0.95);
-      shards.push({
-        x, y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd - 1.4,
-        g: 0.17,
-        size: 3.5 + Math.random() * 4.2,
-        color: cols[i % cols.length],
-        alpha: 1,
-        decay: 0.024 + Math.random() * 0.018,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.28
-      });
-    }
-    ensureLoop();
-  }
-
-  // 2) Expanding Shockwave Ring
-  function spawnShockwave(x, y, maxRadius = 110, color = '#facc15') {
-    if (isLiteMode() || isTowerModalBlocking92()) return;
-    if (shockwaves.length >= 8) shockwaves.shift();
-    shockwaves.push({ x, y, r: 10, maxR: maxRadius, color, alpha: 0.92 });
-    ensureLoop();
-  }
-
-  // 3) Plasma Laser Beam (horizontal or vertical)
-  function spawnLaser(x, y, axis = 'h', color = '#38bdf8') {
-    if (isLiteMode()) return;
-    if (lasers.length >= 6) lasers.shift();
-    lasers.push({ x, y, axis, color, alpha: 1, width: 16 });
-    ensureLoop();
-  }
-
-  // 4) Homing Damage Energy Orb -> flies to Boss portrait
-  function spawnDamageOrb(sx, sy, tx, ty, color = '#facc15') {
-    if (isLiteMode()) return;
-    if (orbs.length >= 12) orbs.shift();
-    const ctrlX = (sx + tx) * 0.5 + (Math.random() - 0.5) * 90;
-    const ctrlY = Math.min(sy, ty) - 45;
-    orbs.push({ sx, sy, cx: ctrlX, cy: ctrlY, tx, ty, t: 0, speed: 0.065, color, trail: [] });
-    ensureLoop();
-  }
-
-  function tickAllVfx() {
-    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
-    // Draw & update Laser Beams
-    for (let i = lasers.length - 1; i >= 0; i--) {
-      const l = lasers[i];
-      l.alpha -= 0.065;
-      l.width *= 0.92;
-      if (l.alpha <= 0.02) { lasers.splice(i, 1); continue; }
-      ctx.save();
-      ctx.globalAlpha = l.alpha;
-      ctx.shadowBlur = 18;
-      ctx.shadowColor = l.color;
-      ctx.fillStyle = l.color;
-      if (l.axis === 'h') {
-        ctx.fillRect(0, l.y - l.width / 2, window.innerWidth, l.width);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, l.y - l.width * 0.2, window.innerWidth, l.width * 0.4);
-      } else {
-        ctx.fillRect(l.x - l.width / 2, 0, l.width, window.innerHeight);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(l.x - l.width * 0.2, 0, l.width * 0.4, window.innerHeight);
-      }
-      ctx.restore();
-    }
-
-    // Draw & update Shockwaves
-    for (let i = shockwaves.length - 1; i >= 0; i--) {
-      const sw = shockwaves[i];
-      sw.r += (sw.maxR - sw.r) * 0.18 + 2.5;
-      sw.alpha -= 0.048;
-      if (sw.alpha <= 0.02) { shockwaves.splice(i, 1); continue; }
-      ctx.save();
-      ctx.globalAlpha = sw.alpha;
-      ctx.strokeStyle = sw.color;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Draw & update Diamond Shards
-    for (let i = shards.length - 1; i >= 0; i--) {
-      const p = shards[i];
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += p.g;
-      p.rot += p.vrot;
-      p.alpha -= p.decay;
-      if (p.alpha <= 0.02) { shards.splice(i, 1); continue; }
-      ctx.save();
-      ctx.globalAlpha = p.alpha;
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.moveTo(0, -p.size);
-      ctx.lineTo(p.size * 0.65, 0);
-      ctx.lineTo(0, p.size);
-      ctx.lineTo(-p.size * 0.65, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Draw & update Homing Damage Orbs
-    for (let i = orbs.length - 1; i >= 0; i--) {
-      const o = orbs[i];
-      o.t += o.speed;
-      const u = Math.min(1, o.t);
-      const inv = 1 - u;
-      const x = inv * inv * o.sx + 2 * inv * u * o.cx + u * u * o.tx;
-      const y = inv * inv * o.sy + 2 * inv * u * o.cy + u * u * o.ty;
-      o.trail.push({ x, y });
-      if (o.trail.length > 6) o.trail.shift();
-
-      ctx.save();
-      for (let j = 0; j < o.trail.length; j++) {
-        const tr = o.trail[j];
-        const ratio = (j + 1) / o.trail.length;
-        ctx.globalAlpha = ratio * 0.75;
-        ctx.fillStyle = o.color;
-        ctx.beginPath();
-        ctx.arc(tr.x, tr.y, 3 + ratio * 3.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      if (u >= 1) {
-        spawnShockwave(o.tx, o.ty, 44, o.color);
-        flashBossCard();
-        orbs.splice(i, 1);
-      }
-    }
-
-    if (shards.length || shockwaves.length || lasers.length || orbs.length) {
-      rafId = requestAnimationFrame(tickAllVfx);
-    } else {
-      rafId = null;
-    }
-  }
-
-  function getBoardImpactPoint() {
-    const b = document.querySelector('#tmBoard, .tm-board-box, #towerBoard');
-    if (b) {
-      const r = b.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
+  function getBoardMetrics95() {
+    const inner = document.getElementById('tmBoard');
+    const box = document.querySelector('.tm-board-box');
+    if (inner) {
+      const ir = inner.getBoundingClientRect();
+      const br = box ? box.getBoundingClientRect() : ir;
+      if (ir.width > 40 && ir.height > 40) {
+        const rows = Math.max(5, activeGridRows || 8);
+        const cols = Math.max(5, activeGridCols || 6);
+        const gap = 4;
+        const cellW = (ir.width - gap * (cols - 1)) / cols;
+        const cellH = (ir.height - gap * (rows - 1)) / rows;
         return {
-          x: r.left + r.width * (0.25 + Math.random() * 0.5),
-          y: r.top + r.height * (0.25 + Math.random() * 0.5),
-          box: r
+          inner: ir,
+          clip: br,
+          rows, cols, gap, cellW, cellH,
+          stepX: cellW + gap,
+          stepY: cellH + gap
         };
       }
     }
-    return { x: window.innerWidth * 0.5, y: window.innerHeight * 0.55, box: null };
+    return null;
+  }
+
+  function getCellCenter95(r, c, metrics = null) {
+    const m = metrics || getBoardMetrics95();
+    if (!m) {
+      return { x: window.innerWidth * 0.5, y: window.innerHeight * 0.55, cellW: 48 };
+    }
+    const rr = Math.max(0, Math.min(m.rows - 1, Number(r || 0)));
+    const cc = Math.max(0, Math.min(m.cols - 1, Number(c || 0)));
+    return {
+      x: m.inner.left + cc * m.stepX + m.cellW * 0.5,
+      y: m.inner.top + rr * m.stepY + m.cellH * 0.5,
+      cellW: m.cellW
+    };
   }
 
   function getBossTargetPoint() {
@@ -272,14 +168,304 @@
     return { x: window.innerWidth * 0.25, y: window.innerHeight * 0.22 };
   }
 
+  function ensureLoop() {
+    if (!rafId) rafId = requestAnimationFrame(tickAllVfx);
+  }
+
+  // 1) Board-Clipped Crystal Shards
+  function spawnShards(x, y, count = 12, colors = PALETTE, speed = 4.2, onOverlay = false) {
+    if (isLiteMode()) return;
+    if (!onOverlay && isTowerModalBlocking92()) return;
+    const pool = onOverlay ? overlayShards : boardShards;
+    const cap = onOverlay ? 50 : 85;
+    const cols = Array.isArray(colors) && colors.length ? colors : PALETTE;
+    const n = Math.min(count, Math.max(0, cap - pool.length));
+    for (let i = 0; i < n; i++) {
+      const ang = (Math.PI * 2 * i) / Math.max(1, n) + (Math.random() - 0.5) * 0.65;
+      const spd = speed * (0.48 + Math.random() * 0.88);
+      pool.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 1.1,
+        g: 0.16,
+        size: 3 + Math.random() * 3.8,
+        color: cols[i % cols.length],
+        alpha: 1,
+        decay: 0.032 + Math.random() * 0.02,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.3
+      });
+    }
+    ensureLoop();
+  }
+
+  // 2) Shockwave Ring (board-clipped by default)
+  function spawnShockwave(x, y, maxRadius = 90, color = '#facc15', onOverlay = false) {
+    if (isLiteMode() || isTowerModalBlocking92()) return;
+    const pool = onOverlay ? overlayShockwaves : boardShockwaves;
+    if (pool.length >= 10) pool.shift();
+    pool.push({ x, y, r: 8, maxR: maxRadius, color, alpha: 0.95, lineW: 3.6 });
+    ensureLoop();
+  }
+
+  // 3) Board-Clipped Plasma Laser Beam (strictly constrained to board row/col!)
+  function spawnLaser(x, y, axis = 'h', color = '#38bdf8', thickness = 18) {
+    if (isLiteMode() || isTowerModalBlocking92()) return;
+    if (boardLasers.length >= 10) boardLasers.shift();
+    boardLasers.push({ x, y, axis, color, alpha: 1, width: thickness, maxW: thickness });
+    ensureLoop();
+  }
+
+  // 4) Fiery Bomb Explosion (radial fireball + ember burst centered on bomb cell)
+  function spawnFireball95(x, y, maxRadius = 92, colorOuter = '#ef4444', colorMid = '#f97316') {
+    if (isLiteMode() || isTowerModalBlocking92()) return;
+    if (fireballs.length >= 6) fireballs.shift();
+    fireballs.push({ x, y, r: 12, maxR: maxRadius, alpha: 1, colorOuter, colorMid });
+    spawnShockwave(x, y, maxRadius * 1.15, '#fde047', false);
+    spawnShards(x, y, 22, ['#fef08a', '#facc15', colorMid, colorOuter, '#ffffff'], 5.4, false);
+    ensureLoop();
+  }
+
+  // 5) Jagged Electric Lightning Arc (from (sx, sy) to (tx, ty))
+  function spawnLightningArc95(sx, sy, tx, ty, color = '#38bdf8', width = 3.2) {
+    if (isLiteMode() || isTowerModalBlocking92()) return;
+    if (lightningArcs.length >= 20) lightningArcs.shift();
+    const segs = 6;
+    const pts = [{ x: sx, y: sy }];
+    const dx = tx - sx;
+    const dy = ty - sy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const nx = -dy / dist;
+    const ny = dx / dist;
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      const jitter = (Math.random() - 0.5) * Math.min(24, dist * 0.22);
+      pts.push({ x: sx + dx * t + nx * jitter, y: sy + dy * t + ny * jitter });
+    }
+    pts.push({ x: tx, y: ty });
+    lightningArcs.push({ pts, color, width, alpha: 1 });
+    ensureLoop();
+  }
+
+  // 6) Homing Damage Orb -> flies from board match to Boss portrait
+  function spawnDamageOrb(sx, sy, tx, ty, color = '#facc15') {
+    if (isLiteMode() || isTowerModalBlocking92()) return;
+    if (orbs.length >= 8) orbs.shift();
+    const ctrlX = (sx + tx) * 0.5 + (Math.random() - 0.5) * 75;
+    const ctrlY = Math.min(sy, ty) - 38;
+    orbs.push({ sx, sy, cx: ctrlX, cy: ctrlY, tx, ty, t: 0, speed: 0.075, color, trail: [] });
+    ensureLoop();
+  }
+
+  function drawRoundedClip(c, r, radius) {
+    const x = r.left + 2, y = r.top + 2, w = Math.max(10, r.width - 4), h = Math.max(10, r.height - 4);
+    const rad = Math.min(radius, w * 0.5, h * 0.5);
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.lineTo(x + w - rad, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rad);
+    c.lineTo(x + w, y + h - rad);
+    c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    c.lineTo(x + rad, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rad);
+    c.lineTo(x, y + rad);
+    c.quadraticCurveTo(x, y, x + rad, y);
+    c.closePath();
+    c.clip();
+  }
+
+  function renderShardList(list) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += p.g;
+      p.rot += p.vrot;
+      p.alpha -= p.decay;
+      if (p.alpha <= 0.02) { list.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(0, -p.size);
+      ctx.lineTo(p.size * 0.62, 0);
+      ctx.lineTo(0, p.size);
+      ctx.lineTo(-p.size * 0.62, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function renderShockwaveList(list) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const sw = list[i];
+      sw.r += (sw.maxR - sw.r) * 0.22 + 2.2;
+      sw.alpha -= 0.055;
+      if (sw.alpha <= 0.02) { list.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = sw.alpha;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = sw.lineW * Math.max(0.4, sw.alpha);
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function tickAllVfx() {
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+    const hasBoardFx = boardLasers.length || fireballs.length || lightningArcs.length || boardShockwaves.length || boardShards.length;
+    if (hasBoardFx) {
+      const m = getBoardMetrics95();
+      ctx.save();
+      if (m && m.clip) {
+        drawRoundedClip(ctx, m.clip, 14);
+      }
+
+      // 1. Fireballs (bomb explosions)
+      for (let i = fireballs.length - 1; i >= 0; i--) {
+        const fb = fireballs[i];
+        fb.r += (fb.maxR - fb.r) * 0.25 + 3.2;
+        fb.alpha -= 0.052;
+        if (fb.alpha <= 0.02) { fireballs.splice(i, 1); continue; }
+        ctx.save();
+        ctx.globalAlpha = fb.alpha;
+        const grad = ctx.createRadialGradient(fb.x, fb.y, fb.r * 0.08, fb.x, fb.y, fb.r);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.28, '#fef08a');
+        grad.addColorStop(0.62, fb.colorMid);
+        grad.addColorStop(0.88, fb.colorOuter);
+        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(fb.x, fb.y, fb.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2. Clipped Plasma Laser Beams (exact row/col bounds inside board)
+      for (let i = boardLasers.length - 1; i >= 0; i--) {
+        const l = boardLasers[i];
+        l.alpha -= 0.068;
+        l.width *= 0.91;
+        if (l.alpha <= 0.02) { boardLasers.splice(i, 1); continue; }
+        const left = m ? m.clip.left : 0;
+        const top = m ? m.clip.top : 0;
+        const bw = m ? m.clip.width : window.innerWidth;
+        const bh = m ? m.clip.height : window.innerHeight;
+        ctx.save();
+        ctx.globalAlpha = l.alpha;
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = l.color;
+        ctx.fillStyle = l.color;
+        if (l.axis === 'h') {
+          ctx.fillRect(left, l.y - l.width * 0.5, bw, l.width);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(left, l.y - l.width * 0.22, bw, l.width * 0.44);
+        } else {
+          ctx.fillRect(l.x - l.width * 0.5, top, l.width, bh);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(l.x - l.width * 0.22, top, l.width * 0.44, bh);
+        }
+        ctx.restore();
+      }
+
+      // 3. Jagged Electric Lightning Arcs
+      for (let i = lightningArcs.length - 1; i >= 0; i--) {
+        const arc = lightningArcs[i];
+        arc.alpha -= 0.065;
+        if (arc.alpha <= 0.02) { lightningArcs.splice(i, 1); continue; }
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = arc.alpha;
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = arc.color;
+        ctx.strokeStyle = arc.color;
+        ctx.lineWidth = arc.width * 2.1;
+        ctx.beginPath();
+        arc.pts.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.2, arc.width * 0.72);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Board Shockwaves & Shards
+      renderShockwaveList(boardShockwaves);
+      renderShardList(boardShards);
+
+      ctx.restore();
+    }
+
+    // PASS 2: Unclipped Homing Orbs -> Boss Portrait + Overlay Rings/Shards
+    for (let i = orbs.length - 1; i >= 0; i--) {
+      const o = orbs[i];
+      o.t += o.speed;
+      const u = Math.min(1, o.t);
+      const inv = 1 - u;
+      const x = inv * inv * o.sx + 2 * inv * u * o.cx + u * u * o.tx;
+      const y = inv * inv * o.sy + 2 * inv * u * o.cy + u * u * o.ty;
+      o.trail.push({ x, y });
+      if (o.trail.length > 5) o.trail.shift();
+
+      ctx.save();
+      for (let j = 0; j < o.trail.length; j++) {
+        const tr = o.trail[j];
+        const ratio = (j + 1) / o.trail.length;
+        ctx.globalAlpha = ratio * 0.72;
+        ctx.fillStyle = o.color;
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, 2.5 + ratio * 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (u >= 1) {
+        spawnShockwave(o.tx, o.ty, 36, o.color, true);
+        flashBossCard();
+        orbs.splice(i, 1);
+      }
+    }
+    renderShockwaveList(overlayShockwaves);
+    renderShardList(overlayShards);
+
+    if (
+      boardLasers.length || fireballs.length || lightningArcs.length ||
+      boardShockwaves.length || boardShards.length ||
+      orbs.length || overlayShockwaves.length || overlayShards.length
+    ) {
+      rafId = requestAnimationFrame(tickAllVfx);
+    } else {
+      rafId = null;
+    }
+  }
+
   function triggerShake(level) {
     if (isLiteMode()) return;
-    const target = document.querySelector('.tm-board-box, #tmBoard, #towerBoard') || document.body;
+    const target = document.querySelector('.tm-board-box, #tmBoard, #towerBoard');
+    if (!target) return;
     const cls = level === 'lg' ? 'vfx-shake-lg81' : 'vfx-shake-sm81';
     target.classList.remove('vfx-shake-sm81', 'vfx-shake-lg81');
     void target.offsetWidth;
     target.classList.add(cls);
-    setTimeout(() => target.classList.remove(cls), 300);
+    setTimeout(() => target.classList.remove(cls), 280);
   }
 
   function setBoardComboGlow(comboCount) {
@@ -298,14 +484,24 @@
     bossEl.classList.remove('vfx-boss-hit81');
     void bossEl.offsetWidth;
     bossEl.classList.add('vfx-boss-hit81');
-    setTimeout(() => bossEl.classList.remove('vfx-boss-hit81'), 260);
+    setTimeout(() => bossEl.classList.remove('vfx-boss-hit81'), 240);
+  }
+
+  function clearPendingStepTimers95() {
+    pendingStepTimers.forEach((id) => clearTimeout(id));
+    pendingStepTimers = [];
   }
 
   function clearAllVfx92() {
-    shards = [];
-    shockwaves = [];
-    lasers = [];
+    clearPendingStepTimers95();
+    boardLasers = [];
+    fireballs = [];
+    lightningArcs = [];
+    boardShockwaves = [];
+    boardShards = [];
     orbs = [];
+    overlayShockwaves = [];
+    overlayShards = [];
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = null;
@@ -313,15 +509,100 @@
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   }
 
-  function isTowerModalBlocking92() {
-    const ids = ['tmBossModal', 'tmEndModal', 'tmPauseModal', 'tmRetreatConfirmModal85'];
-    for (const id of ids) {
-      const el = document.getElementById(id);
-      if (el && el.style.display && el.style.display !== 'none') return true;
+  function fireStepPrecisionVfx95(step, metrics) {
+    if (!step || isLiteMode() || isTowerModalBlocking92()) return;
+    const m = metrics || getBoardMetrics95();
+    if (!m) return;
+
+    const cleared = Array.isArray(step.cleared) ? step.cleared : [];
+    const specials = Array.isArray(step.specialsTriggered) ? step.specialsTriggered : [];
+
+    // أ) مؤثرات القطع الخارقة الدقيقة في موقع (sp.r, sp.c) الفعلي!
+    specials.forEach((sp) => {
+      const pt = getCellCenter95(sp.r, sp.c, m);
+      const cw = m.cellW || 46;
+      const t = sp.type;
+
+      if (t === 'row_blast' || t === 'skill_row_blast') {
+        spawnLaser(pt.x, pt.y, 'h', '#38bdf8', Math.max(14, cw * 0.4));
+        for (let c = 0; c < m.cols; c++) {
+          const cp = getCellCenter95(sp.r, c, m);
+          spawnShards(cp.x, cp.y, 4, ['#38bdf8', '#fde047', '#ffffff'], 4.0, false);
+        }
+        triggerShake('sm');
+      } else if (t === 'col_blast') {
+        spawnLaser(pt.x, pt.y, 'v', '#38bdf8', Math.max(14, cw * 0.4));
+        for (let r = 0; r < m.rows; r++) {
+          const rp = getCellCenter95(r, sp.c, m);
+          spawnShards(rp.x, rp.y, 4, ['#38bdf8', '#fde047', '#ffffff'], 4.0, false);
+        }
+        triggerShake('sm');
+      } else if (t === 'bomb_3x3' || t === 'barrel_blast') {
+        spawnFireball95(pt.x, pt.y, cw * 1.75, '#ef4444', '#f97316');
+        triggerShake('lg');
+      } else if (t === 'mega_nuke_5x5') {
+        spawnFireball95(pt.x, pt.y, cw * 2.85, '#dc2626', '#fb923c');
+        spawnShockwave(pt.x, pt.y, cw * 3.1, '#facc15', false);
+        triggerShake('lg');
+      } else if (t === 'cross_laser') {
+        spawnLaser(pt.x, pt.y, 'h', '#facc15', Math.max(16, cw * 0.44));
+        spawnLaser(pt.x, pt.y, 'v', '#38bdf8', Math.max(16, cw * 0.44));
+        spawnShockwave(pt.x, pt.y, cw * 1.6, '#fde047', false);
+        triggerShake('lg');
+      } else if (t === 'mega_cross_3x3' || t === 'super_cross') {
+        for (let d = -1; d <= 1; d++) {
+          const rIdx = sp.r + d;
+          const cIdx = sp.c + d;
+          if (rIdx >= 0 && rIdx < m.rows) {
+            const rp = getCellCenter95(rIdx, sp.c, m);
+            spawnLaser(rp.x, rp.y, 'h', d === 0 ? '#facc15' : '#38bdf8', d === 0 ? cw * 0.46 : cw * 0.34);
+          }
+          if (cIdx >= 0 && cIdx < m.cols) {
+            const cp = getCellCenter95(sp.r, cIdx, m);
+            spawnLaser(cp.x, cp.y, 'v', d === 0 ? '#f43f5e' : '#38bdf8', d === 0 ? cw * 0.46 : cw * 0.34);
+          }
+        }
+        spawnFireball95(pt.x, pt.y, cw * 2.1, '#f43f5e', '#f59e0b');
+        triggerShake('lg');
+      } else if (t === 'prism_core' || t === 'prism_mega' || t === 'prism_double') {
+        spawnShockwave(pt.x, pt.y, cw * 2.3, '#c084fc', false);
+        spawnShards(pt.x, pt.y, 20, ['#fde047', '#c084fc', '#38bdf8', '#ffffff'], 5.2, false);
+        const targets = cleared.slice(0, 14);
+        targets.forEach((cl) => {
+          const tp = getCellCenter95(cl.r, cl.c, m);
+          const col = TILE_COLORS_95[cl.type] || '#c084fc';
+          spawnLightningArc95(pt.x, pt.y, tp.x, tp.y, col, 3.0);
+          spawnShards(tp.x, tp.y, 4, [col, '#ffffff'], 3.8, false);
+        });
+        triggerShake('lg');
+      }
+    });
+
+    // ب) شظايا مطابقة لونية في مواقع الأحجار المكسورة الفعلية + كرة طاقة من مركز المجموعة نحو الزعيم
+    if (cleared.length > 0) {
+      let sumX = 0, sumY = 0;
+      const sampleStep = cleared.length > 14 ? 2 : 1;
+      for (let i = 0; i < cleared.length; i += sampleStep) {
+        const cl = cleared[i];
+        const cp = getCellCenter95(cl.r, cl.c, m);
+        sumX += cp.x;
+        sumY += cp.y;
+        if (specials.length === 0 || i < 8) {
+          const col = TILE_COLORS_95[cl.type] || '#facc15';
+          spawnShards(cp.x, cp.y, specials.length ? 3 : 5, [col, '#ffffff', '#fde047'], 3.8, false);
+        }
+      }
+      const cnt = Math.max(1, Math.ceil(cleared.length / sampleStep));
+      const cx = sumX / cnt;
+      const cy = sumY / cnt;
+      const dst = getBossTargetPoint();
+      const mainCol = specials.length > 0 ? '#f43f5e' : (TILE_COLORS_95[cleared[0].type] || '#facc15');
+      spawnDamageOrb(cx, cy, dst.x, dst.y, mainCol);
+      if (Number(step.comboLevel || 1) >= 3 && specials.length === 0) {
+        spawnShockwave(cx, cy, m.cellW * 1.4, '#facc15', false);
+        triggerShake('sm');
+      }
     }
-    const ft = document.getElementById('tm80FloorTransition');
-    if (ft && ft.classList.contains('active80')) return true;
-    return false;
   }
 
   window.ArenaVfxPro81 = {
@@ -329,20 +610,31 @@
     shards: spawnShards,
     shockwave: spawnShockwave,
     laser: spawnLaser,
+    fireball: spawnFireball95,
+    lightning: spawnLightningArc95,
     orbToBoss() {
-      const src = getBoardImpactPoint();
+      const m = getBoardMetrics95();
+      const src = m ? getCellCenter95(Math.floor(m.rows / 2), Math.floor(m.cols / 2), m) : { x: window.innerWidth * 0.5, y: window.innerHeight * 0.55 };
       const dst = getBossTargetPoint();
       spawnDamageOrb(src.x, src.y, dst.x, dst.y, '#facc15');
     },
+    finisherStrike() {
+      if (isLiteMode()) return;
+      const dst = getBossTargetPoint();
+      spawnShockwave(dst.x, dst.y, 75, '#facc15', true);
+      spawnShards(dst.x, dst.y, 28, ['#ef4444', '#facc15', '#fb923c', '#ffffff'], 5.8, true);
+      flashBossCard();
+      triggerShake('lg');
+    },
     shake: triggerShake,
     goldenCelebration() {
+      if (isLiteMode() || isTowerModalBlocking92()) return;
       const cx = window.innerWidth * 0.5;
-      const cy = window.innerHeight * 0.42;
-      spawnShockwave(cx, cy, 180, '#facc15');
-      spawnShards(cx, cy, 38, ['#fde047', '#facc15', '#fb923c', '#ffffff'], 6.6);
+      const cy = window.innerHeight * 0.36;
+      spawnShockwave(cx, cy, 130, '#facc15', true);
+      spawnShards(cx, cy, 30, ['#fde047', '#facc15', '#fb923c', '#ffffff'], 5.6, true);
     }
   };
-  // Backward compatibility alias
   window.ArenaVfxPro71 = window.ArenaVfxPro81;
 
   function attachEngineHooks() {
@@ -359,39 +651,114 @@
 
     proto._emit = function(ev, payload) {
       try {
+        if (this.board) {
+          activeGridRows = this.board.rows || 8;
+          activeGridCols = this.board.cols || 6;
+        }
+
         if (ev === 'move' && payload) {
-          const pos = getBoardImpactPoint();
-          const dst = getBossTargetPoint();
+          clearPendingStepTimers95();
+          const m = getBoardMetrics95();
+          const steps = Array.isArray(payload.steps) ? payload.steps : [];
           const totals = payload.totals || {};
           const maxC = Number(totals.maxCombo || 1);
-          const specials = Number(totals.specialsTriggered || 0);
 
-          spawnShards(pos.x, pos.y, 14 + Math.min(18, maxC * 4), PALETTE, 4.4);
-          spawnDamageOrb(pos.x, pos.y, dst.x, dst.y, specials > 0 ? '#f43f5e' : '#facc15');
-
-          if (specials > 0 || maxC >= 3) {
-            spawnLaser(pos.x, pos.y, Math.random() > 0.5 ? 'h' : 'v', specials > 0 ? '#facc15' : '#38bdf8');
-            spawnShockwave(pos.x, pos.y, 115, '#facc15');
-            triggerShake(maxC >= 4 ? 'lg' : 'sm');
-          }
+          steps.forEach((st, idx) => {
+            if (idx === 0) {
+              fireStepPrecisionVfx95(st, m);
+            } else {
+              const tid = setTimeout(() => fireStepPrecisionVfx95(st, getBoardMetrics95()), idx * 125);
+              pendingStepTimers.push(tid);
+            }
+          });
 
           setBoardComboGlow(maxC);
           clearTimeout(comboResetTimer);
-          comboResetTimer = setTimeout(() => setBoardComboGlow(0), 2200);
-        } else if (ev === 'skillUsed') {
-          const pos = getBoardImpactPoint();
+          comboResetTimer = setTimeout(() => setBoardComboGlow(0), 2100);
+        } else if (ev === 'skillUsed' && payload) {
+          const m = getBoardMetrics95();
+          const pType = payload.persona && payload.persona.skillType;
           const dst = getBossTargetPoint();
-          spawnLaser(pos.x, pos.y, 'h', '#c084fc');
-          spawnLaser(pos.x, pos.y, 'v', '#38bdf8');
-          spawnShockwave(pos.x, pos.y, 140, '#c084fc');
-          spawnShards(pos.x, pos.y, 26, ['#c084fc', '#38bdf8', '#facc15'], 5.8);
-          spawnDamageOrb(pos.x, pos.y, dst.x, dst.y, '#c084fc');
+          if (m && pType === 'blast_row') {
+            const br = typeof payload.blastRow === 'number' ? payload.blastRow : Math.floor(m.rows / 2);
+            const pt = getCellCenter95(br, Math.floor(m.cols / 2), m);
+            spawnLaser(pt.x, pt.y, 'h', '#c084fc', Math.max(18, m.cellW * 0.48));
+            for (let c = 0; c < m.cols; c++) {
+              const cp = getCellCenter95(br, c, m);
+              spawnShards(cp.x, cp.y, 5, ['#c084fc', '#38bdf8', '#fde047'], 4.4, false);
+            }
+            spawnDamageOrb(pt.x, pt.y, dst.x, dst.y, '#c084fc');
+          } else if (m && Array.isArray(payload.convertedCells) && payload.convertedCells.length) {
+            payload.convertedCells.forEach((cc) => {
+              const cp = getCellCenter95(cc.r, cc.c, m);
+              spawnShockwave(cp.x, cp.y, m.cellW * 0.9, '#fde047', false);
+              spawnShards(cp.x, cp.y, 7, ['#fde047', '#38bdf8', '#ffffff'], 4.0, false);
+            });
+            const c0 = getCellCenter95(payload.convertedCells[0].r, payload.convertedCells[0].c, m);
+            spawnDamageOrb(c0.x, c0.y, dst.x, dst.y, '#facc15');
+          } else if (m) {
+            const mid = getCellCenter95(Math.floor(m.rows / 2), Math.floor(m.cols / 2), m);
+            const col = pType === 'freeze_time' ? '#38bdf8' : '#c084fc';
+            spawnShockwave(mid.x, mid.y, m.cellW * 2.5, col, false);
+            spawnShards(mid.x, mid.y, 20, [col, '#fde047', '#ffffff'], 4.8, false);
+            spawnDamageOrb(mid.x, mid.y, dst.x, dst.y, col);
+          }
+          triggerShake('sm');
+        } else if (ev === 'bookSkillUsed' && payload) {
+          const m = getBoardMetrics95();
+          const kind = payload.vfxKind || 'cross';
+          const cells = Array.isArray(payload.affectedCells) ? payload.affectedCells : [];
+          const dst = getBossTargetPoint();
+          if (m) {
+            const topOriginX = m.inner.left + m.inner.width * 0.5;
+            const topOriginY = m.clip.top + 4;
+            const ctr = payload.center || { r: Math.floor(m.rows / 2), c: Math.floor(m.cols / 2) };
+            const ctrPt = getCellCenter95(ctr.r, ctr.c, m);
+
+            if (kind === 'spark') {
+              // صواعق برق حقيقية تنقضّ على كل حجر من الأحجار الأربعة المستهدفة!
+              cells.forEach((cl) => {
+                const tp = getCellCenter95(cl.r, cl.c, m);
+                spawnLightningArc95(topOriginX, topOriginY, tp.x, tp.y, '#facc15', 3.4);
+                spawnLightningArc95(topOriginX, topOriginY, tp.x, tp.y, '#38bdf8', 2.0);
+                spawnShockwave(tp.x, tp.y, m.cellW * 1.15, '#fde047', false);
+                spawnShards(tp.x, tp.y, 10, ['#fde047', '#f59e0b', '#38bdf8', '#ffffff'], 4.8, false);
+              });
+            } else if (kind === 'fire') {
+              spawnFireball95(ctrPt.x, ctrPt.y, m.cellW * 2.0, '#ef4444', '#f97316');
+            } else if (kind === 'ice') {
+              cells.slice(0, 12).forEach((cl) => {
+                const tp = getCellCenter95(cl.r, cl.c, m);
+                spawnShockwave(tp.x, tp.y, m.cellW * 1.1, '#38bdf8', false);
+                spawnShards(tp.x, tp.y, 7, ['#e0f2fe', '#7dd3fc', '#38bdf8', '#ffffff'], 4.2, false);
+              });
+            } else if (kind === 'earth') {
+              [m.rows - 2, m.rows - 1].forEach((rr) => {
+                const rp = getCellCenter95(rr, ctr.c, m);
+                spawnLaser(rp.x, rp.y, 'h', '#f59e0b', Math.max(16, m.cellW * 0.45));
+              });
+              cells.slice(0, 12).forEach((cl) => {
+                const tp = getCellCenter95(cl.r, cl.c, m);
+                spawnShards(tp.x, tp.y, 5, ['#f59e0b', '#94a3b8', '#fde047'], 4.5, false);
+              });
+            } else if (kind === 'wind') {
+              spawnLaser(ctrPt.x, ctrPt.y, 'h', '#22c55e', Math.max(18, m.cellW * 0.48));
+              cells.forEach((cl) => {
+                const tp = getCellCenter95(cl.r, cl.c, m);
+                spawnShards(tp.x, tp.y, 6, ['#4ade80', '#38bdf8', '#ffffff'], 4.4, false);
+              });
+            } else {
+              spawnLaser(ctrPt.x, ctrPt.y, 'h', '#c084fc', Math.max(16, m.cellW * 0.44));
+              spawnLaser(ctrPt.x, ctrPt.y, 'v', '#facc15', Math.max(16, m.cellW * 0.44));
+              spawnShockwave(ctrPt.x, ctrPt.y, m.cellW * 1.8, '#fde047', false);
+            }
+            spawnDamageOrb(ctrPt.x, ctrPt.y, dst.x, dst.y, '#c084fc');
+          }
           triggerShake('lg');
+        } else if (ev === 'floorCleared' && payload && payload.isBossFloor) {
+          clearAllVfx92();
         } else if (ev === 'bossDecision' || ev === 'paused' || ev === 'gameOver') {
           clearAllVfx92();
-        } else if (ev === 'bossDefeated') {
-          triggerShake('lg');
-          if (!isTowerModalBlocking92()) window.ArenaVfxPro81.goldenCelebration();
         }
       } catch (_) {}
       return origEmit.apply(this, arguments);

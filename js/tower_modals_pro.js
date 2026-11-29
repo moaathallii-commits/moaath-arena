@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v94.1)
+ * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v95)
  * المسار في GitHub: js/tower_modals_pro.js
  * الأهداف الأساسية في المرحلة 3:
  * 1. عرض بطاقات البركة الثلاث بجانب بعضها أفقياً (3 أعمدة) في وسط الشاشة بحجم أكبر وتصميم بارز
@@ -337,8 +337,8 @@
       setTimeout(attachBossModalObserver, 250);
       return;
     }
-    if (bossModalEl.dataset.v94.1ObsBound) return;
-    bossModalEl.dataset.v94.1ObsBound = '1';
+    if (bossModalEl.dataset.v95ObsBound) return;
+    bossModalEl.dataset.v95ObsBound = '1';
     const obs = new MutationObserver(() => {
       const visible = bossModalEl.style.display !== 'none' && !bossModalEl.classList.contains('hidden');
       if (visible) {
@@ -361,7 +361,7 @@
   }
 
   function playTwoSecondFloorTransition(newFloor, isBossFloor, engineInstance) {
-    // v94.1: حماية حالة التدفق (Flow State) — الطوابق العادية تستخدم شريط صعود خاطف بدون إيقاف يد اللاعب،
+    // v95: حماية حالة التدفق (Flow State) — الطوابق العادية تستخدم شريط صعود خاطف بدون إيقاف يد اللاعب،
     // بينما تحتفظ طوابق الزعماء (5، 10، 15...) بمصعد البرج السينمائي الكامل!
     if (!isBossFloor) {
       showQuickFloorToast93(newFloor);

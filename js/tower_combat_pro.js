@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v94.1)
+ * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v95)
  * المسار في GitHub: js/tower_combat_pro.js
  * يغطي الواجهة والتفاعل والمؤثرات للبنود الستة في الدفعة 3:
  * 1. دمج القطع الخارقة (Special + Special Combos: مدفع+قنبلة 3×3، طيف+طيف، طيف+خارق، قنبلتين 5×5)
@@ -168,26 +168,14 @@
     }
   }
 
-  function fireSpecialComboVfx87(comboType) {
-    if (!window.ArenaVfxPro81) return;
-    const cx = window.innerWidth * 0.5;
-    const cy = window.innerHeight * 0.55;
-    if (comboType === 'prism_double' || comboType === 'prism_mega') {
-      window.ArenaVfxPro81.goldenCelebration();
-      window.ArenaVfxPro81.laser(cx, cy, 'h', '#facc15');
-      window.ArenaVfxPro81.laser(cx, cy, 'v', '#c084fc');
-      window.ArenaVfxPro81.shake('lg');
-    } else if (comboType === 'mega_cross_3x3' || comboType === 'cross_laser') {
-      window.ArenaVfxPro81.laser(cx, cy - 36, 'h', '#38bdf8');
-      window.ArenaVfxPro81.laser(cx, cy, 'h', '#facc15');
-      window.ArenaVfxPro81.laser(cx, cy + 36, 'h', '#38bdf8');
-      window.ArenaVfxPro81.laser(cx, cy, 'v', '#f43f5e');
-      window.ArenaVfxPro81.shockwave(cx, cy, 160, '#facc15');
-      window.ArenaVfxPro81.shake('lg');
-    } else if (comboType === 'mega_nuke_5x5') {
-      window.ArenaVfxPro81.shockwave(cx, cy, 190, '#ef4444');
-      window.ArenaVfxPro81.shards(cx, cy, 34, ['#ef4444', '#fb923c', '#facc15', '#ffffff'], 6.2);
-      window.ArenaVfxPro81.shake('lg');
+  function fireSpecialComboVfx87(comboType, isFinisher = false) {
+    // v95: مؤثرات دمج القطع الخارقة الدقيقة مرتبطة الآن بموقع (r, c) ومحصورة داخل الرقعة في arena_vfx_pro.js
+    if (window.ArenaVfxPro81) {
+      if (isFinisher && typeof window.ArenaVfxPro81.finisherStrike === 'function') {
+        window.ArenaVfxPro81.finisherStrike();
+      } else {
+        window.ArenaVfxPro81.shake('lg');
+      }
     }
     if (window.ArenaAudioPro81) window.ArenaAudioPro81.playLaserExplosion();
   }
@@ -240,7 +228,7 @@
         } else if (ev === 'finisherExecuted' && payload) {
           syncCombatHud87(payload.state || this.getPublicState());
           showCombatBanner87(`⚡ ضربة قاضية ساحقة! -${payload.damage} ⚔️ (+${payload.addedSec}ث)`, 'crimson');
-          fireSpecialComboVfx87('mega_cross_3x3');
+          fireSpecialComboVfx87('mega_cross_3x3', true);
           if (window.ArenaAudioPro81) window.ArenaAudioPro81.playBossDefeat();
         } else if (ev === 'floorCleared' && payload) {
           syncCombatHud87(payload.state || this.getPublicState());
