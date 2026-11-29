@@ -538,6 +538,24 @@
         </div>
         <button type="button" class="btn btn-gold" id="cfgSaveBtn">💾 حفظ الإعدادات العامة</button>
       </div>
+
+      <div class="card" style="border-color:rgba(56,189,248,0.5);">
+        <h4>📱 تحديثات تطبيق الأندرويد (APK In-App Updater)</h4>
+        <div style="font-size:0.7rem; color:#94a3b8; margin-bottom:8px; line-height:1.5;">
+          عند إصدار ملف <b>APK</b> جديد عبر GitHub Actions، ضع رقم الإصدار الأعلى ورابط التحميل المباشر هنا؛ سيظهر للاعبين تلقائياً داخل التطبيق زر «⬇️ تحميل وتثبيت التحديث الآن» دون الحاجة لـ Google Play.
+        </div>
+        <div class="grid2">
+          <div class="field"><label>رقم البناء (Version Code)</label><input type="number" id="apkVerCode96" min="1" value="96" /></div>
+          <div class="field"><label>اسم الإصدار (Version Name)</label><input type="text" id="apkVerName96" value="1.0.0" placeholder="مثال: 1.1.0" /></div>
+        </div>
+        <div class="field"><label>رابط تحميل الـ APK المباشر (من GitHub Releases)</label><input type="url" id="apkUrl96" placeholder="https://github.com/.../releases/download/v1.1.0/MoaathArena-v1.1.0.apk" /></div>
+        <div class="field"><label>ملخص التحديثات الجديدة (يظهر للاعب)</label><textarea id="apkChangelog96" rows="2" placeholder="مثال: تحسين المؤثرات البصرية، تسريع الأداء، وإصلاحات جديدة."></textarea></div>
+        <label class="toggle-row">
+          <span style="color:#fca5a5;">تحديث إجباري (يمنع اللعب قبل التحديث)</span>
+          <span class="switch danger-sw"><input type="checkbox" id="apkForce96" /><span class="slider"></span></span>
+        </label>
+        <button type="button" class="btn btn-green" style="width:100%;" id="saveApkReleaseBtn96">🚀 نشر إشعار التحديث لتطبيقات الـ APK</button>
+      </div>
     </div>
 
     <!-- 5. قفل الألعاب والمسابقات -->
@@ -2633,6 +2651,57 @@
 
   const filtEl = document.getElementById('vcStudioFilterChar92');
   if (filtEl) filtEl.addEventListener('change', renderStudioList92);
+})();
+// ============================================================================
+// الدفعة v96: إدارة تحديثات تطبيق الأندرويد (APK In-App Updater)
+// ============================================================================
+(function initAdminApkUpdaterV96() {
+  const saveBtn = document.getElementById('saveApkReleaseBtn96');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', () => withBtnLoading(saveBtn, async () => {
+      try {
+        const versionCode = Math.max(1, Math.floor(Number(document.getElementById('apkVerCode96')?.value || 96)));
+        const versionName = String(document.getElementById('apkVerName96')?.value || '1.0.0').trim();
+        const apkUrl = String(document.getElementById('apkUrl96')?.value || '').trim();
+        const changelog = String(document.getElementById('apkChangelog96')?.value || '').trim();
+        const forceUpdate = Boolean(document.getElementById('apkForce96')?.checked);
+        if (apkUrl && !apkUrl.startsWith('https://') && !apkUrl.startsWith('http://')) {
+          return showToast('أدخل رابط تحميل يبدأ بـ https://', true);
+        }
+        const r = await api('/admin/config', {
+          appRelease: { versionCode, versionName, apkUrl, changelog, forceUpdate }
+        });
+        showToast(r.message || `✅ تم حفظ إصدار الـ APK (v${versionName} / #${versionCode}) بنجاح!`);
+        loadDashboard();
+      } catch (e) {
+        showToast(e.message || 'تعذر حفظ إعدادات التحديث.', true);
+      }
+    }));
+  }
+
+  if (typeof window.fetch === 'function') {
+    const prevFetch96 = window.fetch.bind(window);
+    window.fetch = async function(...args) {
+      const resp = await prevFetch96(...args);
+      try {
+        if (String(args[0] || '').includes('/admin/dashboard')) {
+          const clone = resp.clone();
+          const data = await clone.json().catch(() => null);
+          const ar = data && data.config && data.config.appRelease;
+          if (ar) {
+            const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+            setV('apkVerCode96', ar.versionCode || 96);
+            setV('apkVerName96', ar.versionName || '1.0.0');
+            setV('apkUrl96', ar.apkUrl || '');
+            setV('apkChangelog96', ar.changelog || '');
+            const fEl = document.getElementById('apkForce96');
+            if (fEl) fEl.checked = Boolean(ar.forceUpdate);
+          }
+        }
+      } catch (_) {}
+      return resp;
+    };
+  }
 })();
 </script>
 </body>

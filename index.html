@@ -1814,7 +1814,8 @@
       toastTimer: null,
 
       init() {
-        if ('serviceWorker' in navigator) {
+        const isCapNative96 = Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+        if ('serviceWorker' in navigator && !isCapNative96) {
           navigator.serviceWorker.register('./sw.js').then((reg) => {
             const markReady = () => {
               const b = document.getElementById('pwaReadyBadge86');
@@ -4509,7 +4510,7 @@
               this.launchGame(gameId, mode, stakePts, session);
             }
           }
-        }, 820);
+        }, 680);
       };
 
       const origCancel12 = ArenaApp.cancelCountdown.bind(ArenaApp);
@@ -8408,14 +8409,15 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=95"></script>
+  <script src="./js/tower_engine_smooth.js?v=96"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=95"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
-  <script src="./js/tower_combat_pro.js?v=95"></script>
+  <script src="./js/tower_combat_pro.js?v=96"></script>
   <script src="./js/tower_modes_pro.js?v=92"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
+  <script src="./js/arena_apk_updater.js?v=96"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 

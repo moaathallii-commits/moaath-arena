@@ -1,0 +1,21 @@
+{
+  "name": "moaath-arena",
+  "version": "1.0.0",
+  "description": "عالم تحديات معاذ — Moaath Arena Android APK (Capacitor)",
+  "private": true,
+  "scripts": {
+    "prepare:www": "node scripts/prepare_www.mjs",
+    "cap:sync": "npm run prepare:www && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.0",
+    "@capacitor/app": "6.0.2",
+    "@capacitor/core": "6.2.0",
+    "@capacitor/haptics": "6.0.2",
+    "@capacitor/splash-screen": "6.0.3",
+    "@capacitor/status-bar": "6.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.0"
+  }
+}
