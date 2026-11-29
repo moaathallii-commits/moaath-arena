@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 5: World-Class Game Feel & Supreme Guardian Overlord (v85.1)
+ * Moaath Arena World — Phase 5: World-Class Game Feel & Supreme Guardian Overlord (v90)
  * المسار في GitHub: js/tower_worldclass_fx.js
  * الميزات العالمية المضافة في المرحلة 5:
  * 1. التوقف اللحظي للضربة (Hit-Stop 40ms) عند التفجيرات الكبرى وهزيمة الزعيم لتعظيم الإحساس بالقوة
@@ -118,6 +118,32 @@
         z-index: 12;
         animation: fadeIn 0.25s ease;
       }
+      @keyframes tm90ExecOverlayPop {
+        0% { opacity: 0; transform: scale(0.82); }
+        100% { opacity: 1; transform: scale(1); }
+      }
+      #tm90ExecutionOverlay {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: radial-gradient(circle, rgba(153,27,27,0.78), rgba(5,5,15,0.96));
+        backdrop-filter: blur(5px);
+        animation: tm90ExecOverlayPop 0.25s ease forwards;
+      }
+      .tm90-exec-card {
+        width: 100%;
+        max-width: 390px;
+        border-radius: 22px;
+        padding: 20px 16px;
+        text-align: center;
+        background: linear-gradient(160deg, #2a0612, #090d1a);
+        border: 2.5px solid #facc15;
+        box-shadow: 0 0 48px rgba(239,68,68,0.9), 0 0 70px rgba(250,204,21,0.45);
+      }
       #tm85RecordFireworksBanner {
         position: fixed;
         top: 12px;
@@ -205,6 +231,71 @@
   let supremePhase851 = 1;
   let supremeMoveCounter851 = 0;
   let activeSupremeTheme851 = null;
+  let supremeExecutionFired90 = false;
+
+  function getGuardianCapInfo90(gSys, app) {
+    const d = (gSys && gSys.data) || {};
+    const cfgPct = Number(
+      d.maxOverPct ||
+      (app && app.profile && app.profile.config && app.profile.config.guardianMaxOverPct) ||
+      15
+    );
+    const pct = Math.min(100, Math.max(5, Math.floor(cfgPct || 15)));
+    const target = Number(d.targetScore || 0);
+    if (d.isWeeklyStarter) return { pct, ceiling: 0 };
+    const explicitCeiling = Number(d.ceilingScore || 0);
+    const ceiling = explicitCeiling > 0 ? explicitCeiling : (target > 0 ? Math.ceil(target * (1 + pct / 100)) : 0);
+    return { pct, ceiling };
+  }
+
+  function triggerSupremeExecutionStrike90(eng, ceilingScore, pct) {
+    if (supremeExecutionFired90 || !eng || eng.status === 'ended') return;
+    supremeExecutionFired90 = true;
+    eng.score = ceilingScore;
+    if (typeof eng.stopTimer === 'function') eng.stopTimer();
+    eng.timeLeftSec = 0;
+
+    const oldSlash = document.getElementById('tm85BossSlash');
+    if (oldSlash) oldSlash.remove();
+    const slash = document.createElement('div');
+    slash.id = 'tm85BossSlash';
+    document.body.appendChild(slash);
+    setTimeout(() => slash.remove(), 750);
+
+    if (window.ArenaVfxPro81) {
+      window.ArenaVfxPro81.shake('lg');
+      window.ArenaVfxPro81.goldenCelebration();
+    }
+    if (window.ArenaAudioPro81) {
+      window.ArenaAudioPro81.playLaserExplosion();
+    }
+
+    const oldOv = document.getElementById('tm90ExecutionOverlay');
+    if (oldOv) oldOv.remove();
+    const ov = document.createElement('div');
+    ov.id = 'tm90ExecutionOverlay';
+    ov.innerHTML = `
+      <div class="tm90-exec-card">
+        <div style="font-size:2.4rem;margin-bottom:6px;">👑⚡⚔️</div>
+        <div style="display:inline-block;padding:3px 12px;border-radius:999px;background:rgba(239,68,68,0.28);border:1px solid #f87171;color:#fecaca;font-size:0.72rem;font-weight:900;margin-bottom:8px;">
+          غضب حارس العرش المطلق!
+        </div>
+        <h3 style="color:#fde047;margin:0 0 8px;font-size:1.1rem;">الضربة القاضية الإمبراطورية!</h3>
+        <div style="font-size:0.8rem;color:#e2e8f0;line-height:1.65;">
+          بلغت أقصى حد مسموح لكسر الرقم القياسي (<b>+${pct}%</b>).<br>
+          أطلق الحارس ضربته الساحقة وثبّت رقمك القياسي الجديد عند:<br>
+          <div style="font-size:1.45rem;font-weight:900;color:#4ade80;margin-top:6px;">🏆 ${Number(ceilingScore).toLocaleString()} نقطة</div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+    setTimeout(() => {
+      if (ov && ov.parentNode) ov.remove();
+      if (eng && eng.status !== 'ended' && typeof eng._finishGame === 'function') {
+        eng._finishGame('guardian_execution');
+      }
+    }, 1650);
+  }
 
   function fireBossSlashAndFireworks85(isWeekly) {
     const oldSlash = document.getElementById('tm85BossSlash');
@@ -251,7 +342,11 @@
       src: evilUrl,
       fallbackSrc: fallbackUrl,
       isSupreme: true,
-      tag: `نقاط 50% • ${sk.skillName}`,
+      tag: (() => {
+        const appRef = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+        const capInfo = getGuardianCapInfo90(gSys, appRef);
+        return capInfo.ceiling > 0 ? `سقف الحارس: ${capInfo.ceiling.toLocaleString()} (+${capInfo.pct}%)` : `نقاط 50% • ${sk.skillName}`;
+      })(),
       ability: sk.badge,
       elem: sk.elem,
       skillName: sk.skillName,
@@ -440,6 +535,7 @@
       supremePhase851 = 1;
       supremeMoveCounter851 = 0;
       activeSupremeTheme851 = null;
+      supremeExecutionFired90 = false;
       origReset(sesRes);
       const mode = explicitMode || (sesRes && sesRes.playMode) || (app && (app._activeArenaMode85 || (app.lastSessionCtx && app.lastSessionCtx.mode))) || 'record';
       if (mode === 'pvp_create' || mode === 'pvp_join' || mode === 'pvp') {
@@ -541,6 +637,7 @@
       supremePhase851 = 1;
       supremeMoveCounter851 = 0;
       activeSupremeTheme851 = null;
+      supremeExecutionFired90 = false;
       const res = origStart.apply(this, args);
       applyDynamicFloorTheme(this.floor || 1);
       setTimeout(syncDelayedHpTrail, 80);
@@ -571,6 +668,13 @@
               payload.gainedScore = Math.max(1, payload.gainedScore - trim);
               if (payload.state) payload.state.score = this.score;
             }
+            const appRef90 = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+            const cap90 = getGuardianCapInfo90(gSys, appRef90);
+            if (cap90.ceiling > 0 && Number(this.score || 0) >= cap90.ceiling) {
+              this.score = cap90.ceiling;
+              if (payload.state) payload.state.score = cap90.ceiling;
+              setTimeout(() => triggerSupremeExecutionStrike90(this, cap90.ceiling, cap90.pct), 60);
+            }
             this.isBossFloor = true;
             this.bossTheme = activeSupremeTheme851;
             if (payload.state) {
@@ -593,11 +697,27 @@
               payload.state.bossTheme = activeSupremeTheme851;
               payload.state.guardianHp = this.guardianHp;
               payload.state.guardianMaxHp = this.guardianMaxHp;
+              const appRef90 = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+              const cap90 = getGuardianCapInfo90(gSys, appRef90);
+              if (cap90.ceiling > 0 && Number(this.score || 0) >= cap90.ceiling) {
+                this.score = cap90.ceiling;
+                payload.state.score = cap90.ceiling;
+                setTimeout(() => triggerSupremeExecutionStrike90(this, cap90.ceiling, cap90.pct), 320);
+              }
             }
           }
         } else if (ev === 'floorCleared' && payload && gSys && gSys.active) {
+          this.supremeDefeatedCount = Number(this.supremeDefeatedCount || 0) + 1;
           const nextPhase = supremePhase851 + 1;
           if (typeof this.score === 'number') this.score += 300;
+          const appRef90 = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+          const cap90 = getGuardianCapInfo90(gSys, appRef90);
+          if (cap90.ceiling > 0 && Number(this.score || 0) >= cap90.ceiling) {
+            this.score = cap90.ceiling;
+            if (payload.state) payload.state.score = cap90.ceiling;
+            setTimeout(() => triggerSupremeExecutionStrike90(this, cap90.ceiling, cap90.pct), 80);
+            return origEmit.apply(this, arguments);
+          }
           if (typeof this.timeLeftSec === 'number') this.timeLeftSec = Math.min(Number(this.maxTimeSec || 60), this.timeLeftSec + 6);
           takeoverEngineAsSupremeGuardian851(this, nextPhase);
           if (payload.state) {
