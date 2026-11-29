@@ -914,7 +914,7 @@
 
     /* High-contrast visual polarity for tile classes if rendered in DOM or Canvas overlay */
     .tm-tile[data-type="sword"], .tile-sword { filter: saturate(1.25) contrast(1.12); }
-    .tm-tile[data-type="bolt"], .tile-bolt { filter: hue-rotate(175deg) saturate(1.45) brightness(1.15); }
+    .tm-tile[data-type="bolt"], .tile-bolt { filter: saturate(1.2) brightness(1.05); }
     .tm-tile[data-type="emerald"], .tile-emerald { filter: saturate(1.3) brightness(1.1); }
     .tm-tile[data-type="coin"], .tile-coin { filter: saturate(1.35) contrast(1.12); }
 
@@ -1040,13 +1040,77 @@
     }
 
   
-    /* === Phase 24: Admin Events Tab (8-Item Dock, Top Banner, Rules, Flashy Reward & Countdown) === */
+    /* === v94: شريط تنقل سفلي أصلي مبسّط (5 تبويبات مريحة) + تخطيط الرئيسية فوق خط التمرير === */
     #bottomDock {
-      grid-template-columns: repeat(8, 1fr) !important;
-      max-width: 740px !important;
+      grid-template-columns: repeat(5, 1fr) !important;
+      max-width: 560px !important;
+      padding: 6px 8px 8px !important;
+      gap: 4px !important;
     }
     #bottomDock .dock-btn {
-      font-size: 0.5rem !important;
+      font-size: 0.68rem !important;
+      padding: 5px 2px !important;
+      gap: 2px !important;
+    }
+    #bottomDock .dock-btn .dock-ico {
+      font-size: 1.24rem !important;
+    }
+    #tab-home .companion-bar {
+      padding: 8px 10px !important;
+      margin-bottom: 8px !important;
+      gap: 9px !important;
+    }
+    #tab-home .hero-game-card.tower {
+      margin-top: 0 !important;
+      margin-bottom: 8px !important;
+      padding: 11px !important;
+    }
+    .v94-quick-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 0 0 10px;
+    }
+    .v94-q-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 8px 6px;
+      border-radius: 13px;
+      border: 1px solid rgba(250, 204, 21, 0.42);
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.92));
+      color: #fde047;
+      font-size: 0.72rem;
+      font-weight: 900;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+    .v94-q-pill.book94 {
+      border-color: rgba(192, 132, 252, 0.65);
+      background: linear-gradient(145deg, rgba(88, 28, 135, 0.88), rgba(30, 27, 75, 0.94));
+      color: #f3e8ff;
+    }
+    .v94-q-pill.evt94 {
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #bae6fd;
+    }
+    .v94-back-home-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .v94-back-home-btn {
+      padding: 5px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      background: rgba(15, 23, 42, 0.88);
+      color: #fde047;
+      font-size: 0.74rem;
+      font-weight: 900;
+      cursor: pointer;
     }
     .evt-hero-banner24 {
       width: 100%; height: 30vh; min-height: 185px; max-height: 260px; object-fit: cover; border-radius: 16px;
@@ -1192,31 +1256,46 @@
 
       <!-- التبويب 1: الرئيسية (منصة الصدارة الملكية + بطاقات الألعاب) -->
       <div id="tab-home">
-        <!-- بطاقة المرافق + الإطار المتحرك + شريط XP -->
+        <!-- 1. شريط المرافق المدمج (مضغوط لرفع أزرار اللعب فوق خط التمرير) -->
         <div class="companion-bar">
-          <div id="companionFramedBox" class="avatar-framed" style="width:58px; height:58px;" onclick="ArenaApp.switchTab('profile')">
+          <div id="companionFramedBox" class="avatar-framed" style="width:48px; height:48px;" onclick="ArenaApp.switchTab('profile')">
             <img id="companionImg" class="av-photo" src="./assets/chars/buddy.jpg" alt="بطل" />
             <img id="companionFrameImg" class="av-frame-img hidden" src="" alt="" />
           </div>
           <div style="flex:1; min-width:0;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div><strong id="companionName" style="color:var(--gold-light); font-size:0.9rem;">بندق الودود</strong> <img id="activeBadgeImg" class="badge-mini hidden" src="" alt="" /><div id="activeTitlePill" class="title-pill hidden"></div></div>
-              <span style="font-size:0.74rem; color:#7dd3fc; font-weight:800;">XP: <b id="xpDisplay">0</b> • فوز: <b id="winsDisplay">0</b></span>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+              <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"><strong id="companionName" style="color:var(--gold-light); font-size:0.86rem;">بندق الودود</strong> <img id="activeBadgeImg" class="badge-mini hidden" src="" alt="" /><div id="activeTitlePill" class="title-pill hidden"></div></div>
+              <span style="font-size:0.7rem; color:#7dd3fc; font-weight:800; white-space:nowrap;">XP: <b id="xpDisplay">0</b> • فوز: <b id="winsDisplay">0</b></span>
             </div>
-            <div id="companionBubble" style="font-size:0.78rem; color:#e2e8f0; margin-top:2px;">أهلاً بك في ساحة الأبطال!</div>
-            <div class="xp-bar-bg"><div id="xpProgressFill" class="xp-bar-fill" style="width:15%"></div></div>
-            <div id="nextFrameHint" style="font-size:0.68rem; color:#94a3b8; margin-top:2px;"></div>
+            <div id="companionBubble" style="font-size:0.72rem; color:#cbd5e1; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">أهلاً بك في ساحة الأبطال!</div>
+            <div class="xp-bar-bg" style="margin-top:3px;"><div id="xpProgressFill" class="xp-bar-fill" style="width:15%"></div></div>
+            <div id="nextFrameHint" style="font-size:0.64rem; color:#94a3b8; margin-top:2px;"></div>
           </div>
         </div>
 
-        <!-- زر كتاب المهارات السحري -->
-        <button id="magicSkillBookBtn50" type="button" onclick="if(window.SkillBook50){window.SkillBook50.open('book');}else if(typeof openSkillBookFallback58==='function'){openSkillBookFallback58('book');}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:10px 0;padding:11px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(88,28,135,0.94),rgba(30,27,75,0.96));border:1.5px solid rgba(250,204,21,0.7);color:#fef9c3;box-shadow:0 6px 20px rgba(124,58,237,0.38);cursor:pointer;text-align:right;font-family:inherit;position:relative;z-index:20;">
-          <div>
-            <div style="font-size:0.92rem;font-weight:900;color:#fde047;">📖 كتاب المهارات السحري</div>
-            <div style="font-size:0.7rem;color:#ddd6fe;">15 مهارة • صندوق الصفحات • سوق اللاعبين (2%)</div>
+        <!-- 2. بطاقة اللعب الرئيسية «برج التحدي اللانهائي» — مباشرة فوق خط التمرير (Above the Fold)! -->
+        <div class="hero-game-card tower">
+          <div class="game-head">
+            <img class="game-icon-lg" src="./game_tower.png" alt="برج التحدي" />
+            <div style="flex:1;">
+              <span class="orient-badge">📱 طولية — بيد واحدة</span>
+              <h3 style="color:#fde047; margin:0;">برج التحدي اللانهائي</h3>
+              <div class="stat-row"><span>الرقم القياسي: <b id="rec-tower-score">1200</b></span><span class="jackpot-pill" id="rec-tower-jackpot">120 عملة</span></div>
+              <div style="font-size:0.72rem; color:#94a3b8;">البطل: <b id="rec-tower-holder" style="color:#fff;">إدارة العالم</b></div>
+            </div>
           </div>
-          <span style="font-size:1.35rem;">✨</span>
-        </button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+            <button class="btn btn-gold" style="margin:0;" id="btnRecTower" onclick="ArenaApp.startRecordFlow('tower_match')">👑 كسر الرقم (10)</button>
+            <button class="btn btn-blue" style="margin:0;" onclick="ArenaApp.startWeeklyFlow('tower_match')">🏆 البطولة الأسبوعية</button>
+          </div>
+        </div>
+
+        <!-- 3. شريط الوصول السريع المدمج (مسار 360 + الأحداث + كتاب المهارات) بضغطة واحدة -->
+        <div id="v94QuickStrip" class="v94-quick-strip">
+          <button type="button" class="v94-q-pill" onclick="ArenaApp.switchTab('streak')">🔥 مسار 360</button>
+          <button type="button" class="v94-q-pill evt94" onclick="ArenaApp.switchTab('events')">🎪 الأحداث</button>
+          <button id="magicSkillBookBtn50" type="button" class="v94-q-pill book94" onclick="if(window.SkillBook50){window.SkillBook50.open('book');}else if(typeof openSkillBookFallback58==='function'){openSkillBookFallback58('book');}">📖 كتاب المهارات</button>
+        </div>
 
         <!-- منصة الصدارة الملكية البارزة -->
         <div class="podium-card">
@@ -1282,27 +1361,9 @@
       </div>
 
 
-      <!-- تبويب غرفة كسر الرقم العالمي -->
+      <!-- تبويب غرفة كسر الرقم (مدمج الآن مباشرة فوق خط التمرير في الرئيسية) -->
       <div id="tab-record_room" class="hidden">
-        <div id="recordRoomMount23">
-        <!-- بطاقات الألعاب الثلاث بأيقونات فخمة (بدون تدريب مجاني وبدون زعيم يومي) -->
-        <div class="hero-game-card tower">
-          <div class="game-head">
-            <img class="game-icon-lg" src="./game_tower.png" alt="برج التحدي" />
-            <div style="flex:1;">
-              <span class="orient-badge">📱 طولية — بيد واحدة</span>
-              <h3 style="color:#fde047; margin:0;">برج التحدي اللانهائي</h3>
-              <div class="stat-row"><span>الرقم القياسي: <b id="rec-tower-score">1200</b></span><span class="jackpot-pill" id="rec-tower-jackpot">120 عملة</span></div>
-              <div style="font-size:0.72rem; color:#94a3b8;">البطل: <b id="rec-tower-holder" style="color:#fff;">إدارة العالم</b></div>
-            </div>
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-            <button class="btn btn-gold" style="margin:0;" id="btnRecTower" onclick="ArenaApp.startRecordFlow('tower_match')">👑 كسر الرقم (10)</button>
-            <button class="btn btn-blue" style="margin:0;" onclick="ArenaApp.startWeeklyFlow('tower_match')">🏆 البطولة الأسبوعية</button>
-          </div>
-        </div>
-
-        </div>
+        <div id="recordRoomMount23"></div>
       </div>
 
       <!-- التبويب 2: البطولات الأسبوعية المفصّلة -->
@@ -1318,6 +1379,10 @@
 
       <!-- تبويب أحداث تحدي الإدارة -->
       <div id="tab-events" class="hidden">
+        <div class="v94-back-home-bar">
+          <button type="button" class="v94-back-home-btn" onclick="ArenaApp.switchTab('home')">→ العودة للرئيسية</button>
+          <span style="font-size:0.74rem; color:#7dd3fc; font-weight:900;">🎪 أحداث التحدي</span>
+        </div>
         <div id="adminEventContainer24" class="card" style="text-align:center; color:var(--silver);">جاري تحميل أحداث الإدارة...</div>
       </div>
 
@@ -1371,6 +1436,7 @@
       <!-- التبويب 5: ملفي (الشخصيات الـ 18 + المحفظة بالليرة السورية) -->
       <!-- التبويب الجديد: مسار البرج 360 يوماً (20 مكافأة حصرية) -->
       <div id="tab-streak" class="hidden">
+        <div class="v94-back-home-bar"><button type="button" class="v94-back-home-btn" onclick="ArenaApp.switchTab('home')">→ العودة للرئيسية</button><span style="font-size:0.74rem; color:#fde047; font-weight:900;">🔥 مسار 360 يوماً</span></div>
         <div class="card" style="text-align:center; border-color:rgba(250,204,21,0.55);">
           <h3 style="color:#fde047; margin:0 0 6px;">🔥 مسار صعود البرج (360 يوماً)</h3>
           <p style="font-size:0.78rem; color:#cbd5e1; margin:0 0 8px;">20 مكافأة حصرية (7 ألقاب + 7 شارات + 6 إطارات أسطورية) — عدالة تنافسية 100%</p>
@@ -1450,13 +1516,10 @@
     </section>
   </main>
 
-  <!-- شريط التنقل السفلي الزجاجي الثابت (8 أقسام) -->
+  <!-- شريط التنقل السفلي الزجاجي الثابت (5 أقسام رئيسية نظيفة v94) -->
   <nav id="bottomDock" class="bottom-dock hidden">
     <button class="dock-btn active" data-tab="home" onclick="ArenaApp.switchTab('home')"><span class="dock-ico">🏠</span><span>الرئيسية</span></button>
-    <button class="dock-btn" data-tab="streak" onclick="ArenaApp.switchTab('streak')"><span class="dock-ico">🔥</span><span>مسار 360</span></button>
-    <button class="dock-btn" data-tab="record_room" onclick="ArenaApp.switchTab('record_room')"><span class="dock-ico">👑</span><span>كسر الرقم</span></button>
     <button class="dock-btn" data-tab="weekly" onclick="ArenaApp.switchTab('weekly')"><span class="dock-ico">🏆</span><span>الأسبوعية</span></button>
-    <button class="dock-btn" data-tab="events" onclick="ArenaApp.switchTab('events')"><span class="dock-ico">🎪</span><span>الأحداث</span></button>
     <button class="dock-btn" data-tab="pvp" onclick="ArenaApp.switchTab('pvp')"><span class="dock-ico">⚔️</span><span>PvP</span><span id="pvpCountBadge" class="dock-badge hidden">0</span></button>
     <button class="dock-btn" data-tab="shop" onclick="ArenaApp.switchTab('shop')"><span class="dock-ico">🛒</span><span>المتجر</span></button>
     <button class="dock-btn" data-tab="profile" onclick="ArenaApp.switchTab('profile')"><span class="dock-ico">👤</span><span>ملفي</span></button>
@@ -1691,9 +1754,9 @@
   <script src="./js/game_hill_drive.js"></script>
   <script src="./js/game_cyber_shooter.js"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
-  <script src="./js/tower_match/tower_board.js?v=92"></script>
-  <script src="./js/tower_match/tower_engine.js?v=92"></script>
-  <script src="./js/tower_match/tower_ui.js?v=93"></script>
+  <script src="./js/tower_match/tower_board.js?v=94"></script>
+  <script src="./js/tower_match/tower_engine.js?v=94"></script>
+  <script src="./js/tower_match/tower_ui.js?v=94"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2720,8 +2783,16 @@
       ArenaApp.switchTab = function(tab) {
         const st = document.getElementById('tab-streak');
         if (st) st.classList.toggle('hidden', tab !== 'streak');
+        if (tab === 'streak') {
+          ['home', 'weekly', 'pvp', 'shop', 'profile', 'record_room', 'events'].forEach((t) => {
+            const el = document.getElementById(`tab-${t}`);
+            if (el) el.classList.add('hidden');
+          });
+          document.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'home'));
+          this.renderTowerStreak();
+          return;
+        }
         origSwitchTab(tab);
-        if (tab === 'streak') this.renderTowerStreak();
       };
 
       ArenaApp.renderPhase3UI = function() {
@@ -4246,9 +4317,9 @@
           origSwitchRoom11(room);
           const wkBtnInRec = document.querySelector('#tab-home .hero-game-card.tower .btn-blue');
           if (wkBtnInRec) {
-            wkBtnInRec.classList.toggle('hidden', room === 'record');
+            wkBtnInRec.classList.remove('hidden');
             if (wkBtnInRec.parentElement) {
-              wkBtnInRec.parentElement.style.gridTemplateColumns = room === 'record' ? '1fr' : '1fr 1fr';
+              wkBtnInRec.parentElement.style.gridTemplateColumns = '1fr 1fr';
             }
           }
         };
@@ -5503,22 +5574,24 @@
         },
 
         triggerFinisherSlowMo() {
+          // v94 fix: عدم تطبيق filter/transform على document.body حتى لا تنكشف خلفية اللوبي وراء البرج!
           if (document.body.classList.contains('lite-fx')) return;
+          const tOv = document.getElementById('moaathTowerOverlay');
+          if (tOv && tOv.style.display && tOv.style.display !== 'none') return;
           this.spawnBurst(window.innerWidth * 0.5, window.innerHeight * 0.32, '#facc15', 32);
-          document.body.classList.remove('juice20-slowmo');
-          void document.body.offsetWidth;
-          document.body.classList.add('juice20-slowmo');
-          setTimeout(() => document.body.classList.remove('juice20-slowmo'), 380);
         },
 
         triggerShake(hard = false) {
+          // v94 fix: تفويض اهتزاز البرج إلى ArenaVfxPro81 (.tm-board-box) لمنع كسر position:fixed
           if (document.body.classList.contains('lite-fx')) return;
-          const cls = hard ? 'juice20-shake-hard' : 'juice20-shake-soft';
-          document.body.classList.remove('juice20-shake-soft', 'juice20-shake-hard');
-          void document.body.offsetWidth;
-          document.body.classList.add(cls);
-          if (navigator.vibrate) navigator.vibrate(hard ? 55 : 18);
-          setTimeout(() => document.body.classList.remove(cls), hard ? 280 : 180);
+          if (navigator.vibrate) { try { navigator.vibrate(hard ? 42 : 16); } catch (_) {} }
+          const tOv = document.getElementById('moaathTowerOverlay');
+          if (tOv && tOv.style.display && tOv.style.display !== 'none') {
+            if (window.ArenaVfxPro81 && typeof window.ArenaVfxPro81.shake === 'function') {
+              window.ArenaVfxPro81.shake(hard ? 'lg' : 'sm');
+            }
+            return;
+          }
         },
 
         startLoop() {
@@ -5814,27 +5887,20 @@
         if (rr) rr.classList.toggle('hidden', tab !== 'record_room');
 
         if (tab === 'record_room') {
-          ['home', 'weekly', 'pvp', 'shop', 'profile', 'streak'].forEach((t) => {
-            const el = document.getElementById(`tab-${t}`);
-            if (el) el.classList.add('hidden');
-          });
-          document.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'record_room'));
-          this.mountRecordRoom23();
+          // v94: بطاقة كسر الرقم والأسبوعية مدمجة الآن مباشرة في أعلى الرئيسية
+          origSwitch23('home');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
         origSwitch23(tab);
       };
 
       ArenaApp.mountRecordRoom23 = function() {
-        const mount = document.getElementById('recordRoomMount23');
-        const towerCard = document.querySelector('#recordRoomMount23 .hero-game-card.tower') || document.querySelector('.hero-game-card.tower');
-        if (!mount || !towerCard) return;
+        const towerCard = document.querySelector('#tab-home .hero-game-card.tower');
+        if (!towerCard) return;
         towerCard.classList.remove('hidden');
         const wkBtn = towerCard.querySelector('.btn-blue');
-        if (wkBtn) wkBtn.classList.add('hidden');
-        if (towerCard.parentElement !== mount) {
-          mount.appendChild(towerCard);
-        }
+        if (wkBtn) wkBtn.classList.remove('hidden');
       };
 
       // Hide #roomSwitchBar since navigation is now directly in the 7-item bottom dock
@@ -5898,7 +5964,7 @@
       setTimeout(() => {
         const jc = document.getElementById('juiceCanvas20');
         if (jc && jc.parentElement) {
-          jc.style.zIndex = '2300000';
+          jc.style.zIndex = '99991';
         }
       }, 400);
     })();
@@ -8323,11 +8389,11 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=93"></script>
+  <script src="./js/tower_engine_smooth.js?v=94"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=93"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
-  <script src="./js/tower_combat_pro.js?v=92"></script>
+  <script src="./js/tower_combat_pro.js?v=94"></script>
   <script src="./js/tower_modes_pro.js?v=92"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
