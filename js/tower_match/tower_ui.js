@@ -450,8 +450,9 @@
             <div class="tm-stat-box"><div id="tmEndBosses" class="tm-stat-val">0</div><div class="tm-stat-lbl">زعماء مهزومون</div></div>
             <div class="tm-stat-box"><div id="tmEndCombo" class="tm-stat-val">×1</div><div class="tm-stat-lbl">أعلى كومبو</div></div>
           </div>
+          <button type="button" id="tmQuickRetryBtn83" class="tm-btn tm-btn-gold">🔄 إعادة المحاولة السريعة</button>
           <button type="button" id="tmShareWaBtn" class="tm-btn tm-btn-green">📲 شارك نتيجتك عبر واتساب</button>
-          <button type="button" id="tmFinishCloseBtn" class="tm-btn tm-btn-gold">✅ اعتماد النتيجة والعودة</button>
+          <button type="button" id="tmFinishCloseBtn" class="tm-btn tm-btn-outline">✅ اعتماد النتيجة والعودة</button>
         </div>
       </div>
     `;
@@ -845,15 +846,23 @@
 
   function closeUI() {
     clearTimeout(idleHintTimer);
+    idleHintTimer = null;
     SFX.stopBeat();
     isAnimating = false;
     bufferedMove = null;
+    selectedCell = null;
+    hintPair = null;
+    pointerStart = null;
     tileDomMap.clear();
     const boardEl = document.getElementById("tmBoard");
     if (boardEl) boardEl.innerHTML = "";
     if (engine) { engine.destroy(); engine = null; }
     const ov = document.getElementById("moaathTowerOverlay");
-    if (ov) { ov.style.display = "none"; ov.classList.remove("is-fever", "is-overdrive", "is-last-stand"); }
+    if (ov) {
+      ov.style.display = "none";
+      ov.classList.remove("is-fever", "is-overdrive", "is-last-stand", "supreme-overlord-active82",
+        "floor-theme-ice82", "floor-theme-inferno82", "floor-theme-cosmic82", "floor-theme-royal82");
+    }
   }
 
   function launch(options = {}) {
@@ -1011,6 +1020,20 @@
         );
         window.open(`https://wa.me/?text=${shareTxt}`, "_blank");
       };
+      const retryBtn = document.getElementById("tmQuickRetryBtn83");
+      if (retryBtn) {
+        retryBtn.onclick = () => {
+          const prevOpts = {
+            mode: summary.mode || "record",
+            personaId: engine ? engine.personaId : "buddy",
+            activeItem: engine ? engine.activeItem : null,
+            opponentTargetScore: engine ? engine.opponentTargetScore : 0,
+            onComplete: onCompleteCb
+          };
+          closeUI();
+          launch(prevOpts);
+        };
+      }
       document.getElementById("tmFinishCloseBtn").onclick = () => {
         const cb = onCompleteCb;
         closeUI();
@@ -1043,5 +1066,5 @@
     }
   }
 
-  window.MoaathTowerUI = { version: "3.1", launch, close: closeUI };
+  window.MoaathTowerUI = { version: "3.2", launch, close: closeUI };
 })();
