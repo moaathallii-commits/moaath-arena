@@ -841,7 +841,7 @@
       this._applyGravityAndRefill(step);
       step.boardAfter = this.getSnapshot();
       const extra = this.resolvePendingMatches();
-      return { step, extraSteps: extra.steps, extraTotals: extra.totals, boardAfter: extra.boardAfter };
+      return { row: r, step, extraSteps: extra.steps, extraTotals: extra.totals, boardAfter: extra.boardAfter };
     }
 
     skillConvertRandomTiles(targetType = "sword", count = 4) {
@@ -868,8 +868,11 @@
       const midR = Math.floor(this.rows / 2);
       const midC = Math.floor(this.cols / 2);
       let label = "📖 تفعيل مهارة الكتاب السحري!";
+      let vfxKind = "cross";
+      const extraVisualCells = [];
 
       if (id === "sk_spark_bolt" || (id.includes("spark") && !id.includes("storm"))) {
+        vfxKind = "spark";
         // شرارة البرق: تدمير 4 أحجار متفرقة لفتح مسار سقوط (أولوية للأقفال/الجليد ثم المتفرقة)
         const priority = [];
         const normal = [];
@@ -900,23 +903,28 @@
         });
         label = "⚡ شرارة البرق: دمّرت 4 أحجار متفرقة لفتح مسار سقوط!";
       } else if (id.includes("ice") || id.includes("frost")) {
+        vfxKind = "ice";
         for (let r = 0; r < this.rows; r++) {
           for (let c = 0; c < this.cols; c++) {
             const cell = this.grid[r][c];
             if (cell && (cell.ice > 0 || cell.locked > 0)) {
               cell.ice = 0;
               cell.locked = 0;
+              extraVisualCells.push({ r, c });
             }
           }
         }
         label = "❄️ رمح الجليد: كسر جميع الأقفال والجليد وتجميد الوقت 4ث!";
       } else if (id.includes("fire") || id.includes("flame") || id.includes("lava") || id.includes("meteor")) {
+        vfxKind = "fire";
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) addCell(midR + dr, midC + dc);
         label = "🔥 انفجار اللهب: تفجير تكتيكي 3×3 وسط الرقعة!";
       } else if (id.includes("earth") || id.includes("quake")) {
+        vfxKind = "earth";
         for (let c = 0; c < this.cols; c++) { addCell(this.rows - 1, c); addCell(this.rows - 2, c); }
         label = "🪨 زلزال الأرض: سحق الصفين السفليين بالكامل!";
       } else if (id.includes("wind") || id.includes("slash")) {
+        vfxKind = "wind";
         for (let c = 0; c < this.cols; c++) addCell(midR, c);
         label = "🌪️ قاطع الرياح: مسح الصف الأوسط بالكامل!";
       } else {
@@ -926,6 +934,9 @@
         label = "🌟 مهارة الكتاب المتقدمة: صاعقة تقاطع صف وعمود!";
       }
 
+      const affectedCells = toClear.size > 0
+        ? Array.from(toClear.values())
+        : (extraVisualCells.length ? extraVisualCells : [{ r: midR, c: midC }]);
       let clearedCount = 0;
       if (toClear.size > 0) {
         const step = this._executeClearMap(toClear, [], [{ type: "book_skill_blast", r: midR, c: midC }], 1);
@@ -934,9 +945,9 @@
       }
       const extra = this.resolvePendingMatches();
       clearedCount += Number((extra.totals && extra.totals.clearedCount) || 0);
-      return { clearedCount, label, boardAfter: extra.boardAfter };
+      return { clearedCount, label, vfxKind, affectedCells, center: { r: midR, c: midC }, boardAfter: extra.boardAfter };
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.7", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.8", createSeededRNG, TowerBoard };
 })();

@@ -769,12 +769,13 @@
       if (this.status !== "playing" || this.skillCharge < 100) return { ok: false };
       this.skillCharge = 0;
       const p = this.persona, sp = p.skillPower || {};
-      let boardUpdate = null, hint = null;
+      let boardUpdate = null, hint = null, blastRow = null, convertedCells = [];
       let directDmg = sp.directDmg || 0, addedSec = sp.addSec || 0, bonusScore = sp.bonusScore || 0;
 
       if (p.skillType === "blast_row") {
         const res = this.board.skillBlastRow();
         boardUpdate = res.boardAfter;
+        blastRow = typeof res.row === "number" ? res.row : Math.floor(this.board.rows / 2);
         directDmg += (res.step.cleared.length || 6) * 8;
         if (res.extraTotals && res.extraTotals.clearedCount > 0) {
           directDmg += res.extraTotals.clearedCount * 10;
@@ -783,6 +784,7 @@
       } else if (p.skillType === "convert_and_dmg") {
         const res = this.board.skillConvertRandomTiles(sp.convertTo || "sword", sp.count || 4);
         boardUpdate = res.boardAfter;
+        convertedCells = Array.isArray(res.converted) ? res.converted : [];
         if (res.extraTotals && res.extraTotals.clearedCount > 0) {
           directDmg += res.extraTotals.clearedCount * 12;
           bonusScore += res.extraTotals.clearedCount * 22;
@@ -819,6 +821,7 @@
 
       const payload = {
         persona: p, directDmg, addedSec, bonusScore, freezeSec: sp.freezeSec || 0, hint,
+        blastRow, convertedCells,
         boardAfter: boardUpdate || this.board.getSnapshot(), state: this.getPublicState()
       };
       this._emit("skillUsed", payload);
@@ -860,6 +863,9 @@
         skillId: this.equippedSkillId,
         skillName: this.equippedSkillName || fx.label,
         label: fx.label,
+        vfxKind: fx.vfxKind || "cross",
+        affectedCells: Array.isArray(fx.affectedCells) ? fx.affectedCells : [],
+        center: fx.center || { r: Math.floor(this.board.rows / 2), c: Math.floor(this.board.cols / 2) },
         directDmg,
         boardAfter: fx.boardAfter,
         state: this.getPublicState()
@@ -1089,5 +1095,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.8", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "3.9", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();
