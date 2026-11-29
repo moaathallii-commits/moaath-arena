@@ -51,10 +51,10 @@
   ];
 
   const BOSS_WEAKNESSES_87 = [
-    { type: "sword",   icon: "⚔️", label: "نقطة ضعف: السيوف (+35%)" },
-    { type: "bolt",    icon: "⚡", label: "نقطة ضعف: البرق (+35%)" },
-    { type: "emerald", icon: "💎", label: "نقطة ضعف: الزمرد (+35%)" },
-    { type: "star",    icon: "⭐", label: "نقطة ضعف: النجوم والمهارات (+35%)" }
+    { type: "sword",   icon: "⚔️", label: "ضعف: السيوف +35%" },
+    { type: "bolt",    icon: "⚡", label: "ضعف: البرق +35%" },
+    { type: "emerald", icon: "💎", label: "ضعف: الزمرد +35%" },
+    { type: "star",    icon: "⭐", label: "ضعف: النجوم +35%" }
   ];
 
   const SPECIAL_COMBO_META_87 = {
@@ -1089,5 +1089,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.7", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "3.8", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();

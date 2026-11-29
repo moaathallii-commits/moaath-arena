@@ -152,7 +152,7 @@
       .tm-boss-atk-bar { width: 92%; height: 6px; background: rgba(0,0,0,0.55); border-radius: 999px; margin-top: 2px; overflow: hidden; display: none; border: 1px solid rgba(250,204,21,0.35); }
       .tm-boss-atk-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #facc15, #f97316); transition: width 0.1s linear; }
       .tm-boss-atk-fill.is-danger { background: linear-gradient(90deg, #ef4444, #facc15); animation: tmPulseWarn 0.3s infinite alternate; }
-      .tm-boss-atk-txt94 { display: none; font-size: 8.5px; font-weight: 900; color: #fde047; margin-top: 2px; padding: 1px 6px; border-radius: 999px; background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(250, 204, 21, 0.45); white-space: nowrap; }
+      .tm-boss-atk-txt94 { display: none; font-size: 8.5px; font-weight: 900; color: #fde047; margin-top: 2px; padding: 1px 5px; border-radius: 999px; background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(250, 204, 21, 0.45); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
       .tm-boss-atk-txt94.is-stun-window94 { color: #fef08a; background: rgba(185, 28, 28, 0.92); border-color: #fde047; box-shadow: 0 0 10px rgba(239, 68, 68, 0.85); animation: tmPulseWarn 0.35s ease-in-out infinite alternate; }
 
       .tm-center-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -1122,8 +1122,8 @@
           const secsLeft = Math.max(1, Math.ceil(bossCd));
           atkTxt.classList.toggle("is-stun-window94", inStunWin);
           atkTxt.textContent = inStunWin
-            ? `⚡ ${secsLeft}ث — قاطع بكومبو ×3!`
-            : `⚔️ هجمة الزعيم: ${secsLeft}ث`;
+            ? `⚡ ${secsLeft}ث! كومبو ×3`
+            : `⚔️ هجمة: ${secsLeft}ث`;
         }
       }
     }
@@ -1401,7 +1401,13 @@
       if (mv.wildcardSpawned) txt += ` 🃏 جوكر!`;
       spawnFloatText(txt, mv.bossStunned || mv.isCrit ? "#facc15" : "#fca5a5");
 
-      if (mv.miniObjCompleted) spawnFloatText("🎯 مهمة الطابق مكتملة! +4ث ومهارة كاملة", "#4ade80");
+      if (mv.miniObjCompleted) {
+        if (window.ArenaCombatPro941 && typeof window.ArenaCombatPro941.showBanner === "function") {
+          window.ArenaCombatPro941.showBanner("🎯 مهمة مكتملة! +4ث ومهارة كاملة", "emerald");
+        } else {
+          spawnFloatText("🎯 +4ث ومهارة!", "#4ade80");
+        }
+      }
       if (mv.totals.maxCombo >= 3 && engine.persona?.quote) {
         document.getElementById("tmComboBadge").textContent = `💬 ${engine.persona.quote}`;
       } else {
@@ -1436,23 +1442,63 @@
       clearTimeout(idleHintTimer);
       SFX.stopBeat();
       SFX.floorClear();
-      document.getElementById("tmBossModalSub").innerHTML = `
-        هزمت <b>${esc(bd.bossName)}</b> في الطابق <b>${bd.defeatedFloor}</b>!<br>
-        نقاطك المضمونة: <b style="color:#4ade80;">${bd.safeScore.toLocaleString()}</b> • المضاعف القادم: <b style="color:#facc15;">×${bd.nextMultiplier}</b><br>
-        اختر <b>بركة الجولة</b> للمواصلة أو انسحب بأمان:
-      `;
-      document.getElementById("tmPerksBox").innerHTML = (bd.perks || []).map((pk) => `
-        <button type="button" class="tm-perk-btn" data-perk="${pk.id}" data-synergy="${pk.willTriggerSynergy ? '1' : '0'}" data-stacks="${pk.stackCount || 0}" data-syn-title="${esc(pk.synergyTitle || '')}">
-          <div style="font-weight:900; font-size:12px; color:#facc15;">${esc(pk.title)}</div>
-          <div style="font-size:10.5px; color:#94a3b8;">${esc(pk.desc)}</div>
-        </button>
-      `).join("");
-      document.querySelectorAll("#tmPerksBox .tm-perk-btn").forEach((btn) => {
-        btn.onclick = () => {
-          document.getElementById("tmBossModal").style.display = "none";
-          if (engine) { engine.continueClimbing(btn.dataset.perk); resetIdleHintTimer(); }
-        };
-      });
+
+      // v94.1: بناء نافذة قرار الزعيم بصندوقي المقارنة وبطاقات البركات المنسّقة قبل إظهارها (صفر وميض!)
+      const subEl = document.getElementById("tmBossModalSub");
+      if (subEl) {
+        subEl.innerHTML = `هزمت <b>${esc(bd.bossName)}</b> في الطابق <b>${bd.defeatedFloor}</b>!<br><span style="color:#94a3b8;font-size:11px;">اختر بركة الجولة للمواصلة أو انسحب بأمان:</span>`;
+        let cmp = document.getElementById("tm85DecisionCompare");
+        if (!cmp) {
+          cmp = document.createElement("div");
+          cmp.id = "tm85DecisionCompare";
+          cmp.className = "tm80-decision-compare";
+          subEl.parentNode.insertBefore(cmp, subEl.nextSibling);
+        }
+        cmp.innerHTML = `
+          <div class="tm80-cmp-box safe">
+            <div class="tm80-cmp-lbl">🛡️ نقاطك المضمونة الآن</div>
+            <div class="tm80-cmp-val" style="color:#4ade80;">${bd.safeScore.toLocaleString()}</div>
+          </div>
+          <div class="tm80-cmp-box risk">
+            <div class="tm80-cmp-lbl">🚀 المضاعف عند المتابعة</div>
+            <div class="tm80-cmp-val" style="color:#facc15;">×${bd.nextMultiplier}</div>
+          </div>
+        `;
+      }
+
+      const pickPerkIco941 = (pk) => {
+        const s = `${pk.id || ""} ${pk.title || ""}`;
+        if (s.includes("sword") || s.includes("سيف")) return "⚔️";
+        if (s.includes("clock") || s.includes("زمن") || s.includes("ساعة")) return "⏳";
+        if (s.includes("skill") || s.includes("مهار")) return "⚡";
+        return "✨";
+      };
+
+      const perksBox = document.getElementById("tmPerksBox");
+      if (perksBox) {
+        perksBox.dataset.v941Formatted = "1";
+        perksBox.innerHTML = (bd.perks || []).map((pk) => {
+          const willSyn = Boolean(pk.willTriggerSynergy);
+          const stacks = Number(pk.stackCount || 0);
+          const synBadge = willSyn
+            ? '<div class="tm88-synergy-pill">✨ يفعّل التآزر الذهبي!</div>'
+            : (stacks >= 2 ? '<div class="tm88-synergy-pill" style="background:rgba(74,222,128,0.22);color:#86efac;box-shadow:none;">✅ تآزر مفعّل</div>' : "");
+          return `
+            <button type="button" class="tm-perk-btn ${willSyn ? 'is-synergy-ready88' : ''}" data-perk="${pk.id}" data-synergy="${willSyn ? '1' : '0'}" data-stacks="${stacks}" data-syn-title="${esc(pk.synergyTitle || '')}">
+              <div class="tm80-perk-ico">${pickPerkIco941(pk)}</div>
+              <div class="tm80-perk-title">${esc(pk.title)}</div>
+              <div class="tm80-perk-desc">${esc(pk.desc)}</div>
+              ${synBadge}
+            </button>
+          `;
+        }).join("");
+        perksBox.querySelectorAll(".tm-perk-btn").forEach((btn) => {
+          btn.onclick = () => {
+            document.getElementById("tmBossModal").style.display = "none";
+            if (engine) { engine.continueClimbing(btn.dataset.perk); resetIdleHintTimer(); }
+          };
+        });
+      }
       document.getElementById("tmBossModal").style.display = "flex";
     });
 
@@ -1585,5 +1631,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.4", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.5", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
