@@ -1465,7 +1465,7 @@
 
       <div id="tab-profile" class="hidden">
     <div id="adminEntryBox25" class="card hidden" style="border-color:#fde047; background:linear-gradient(135deg, rgba(250,204,21,0.14), rgba(15,23,42,0.95)); text-align:center;">
-      <button type="button" class="btn btn-gold" style="margin:0;" onclick="window.location.href='./admin.html#mth-vault'">🛡️ دخول الإدارة</button>
+      <button type="button" class="btn btn-gold" style="margin:0;" onclick="ArenaApp.openAdminPanel961()">🛡️ دخول الإدارة</button>
     </div>
         <div class="filter-row">
           <button class="filter-pill active" onclick="ArenaApp.setProfileSub('chars', this)">🎭 الشخصيات (18)</button>
@@ -6116,6 +6116,19 @@
     }
     return res;
   };
+  ArenaApp.openAdminPanel961 = function() {
+    const extAdminUrl = 'https://moaathallii-commits.github.io/moaath-arena/admin.html#mth-vault';
+    const isNative = Boolean(
+      (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())
+      || window.location.hostname === 'localhost'
+    );
+    if (isNative) {
+      const opened = window.open(extAdminUrl, '_blank', 'noopener');
+      if (!opened) window.location.href = extAdminUrl;
+    } else {
+      window.location.href = './admin.html#mth-vault';
+    }
+  };
   ArenaApp.logoutAccount = function() {
     const doLogout = () => {
       localStorage.removeItem('arena_device_token');
@@ -8409,7 +8422,7 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=96"></script>
+  <script src="./js/tower_engine_smooth.js?v=961"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=95"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
