@@ -6,7 +6,7 @@
  * - استثناء تام لـ workers.dev و firebaseio.com لمنع الغش
  */
 
-const CACHE_NAME = 'moaath-arena-smart-cache-v77';
+const CACHE_NAME = 'moaath-arena-smart-cache-v78';
 
 const CORE_ASSETS = [
   './',
@@ -20,6 +20,7 @@ const CORE_ASSETS = [
   './js/leaderboard_pro.js',
   './js/arena_ux_pro.js',
   './js/arena_social_pro.js',
+  './js/tower_engine_smooth.js',
   './assets/books/sk_wind_slash.jpg',
   './assets/books/sk_fire_burst.jpg',
   './assets/books/sk_ice_lance.jpg',
