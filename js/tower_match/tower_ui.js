@@ -234,6 +234,16 @@
         25% { box-shadow: 0 0 0 2.5px #ef4444, 0 0 14px rgba(239,68,68,0.85); filter: brightness(1.2); }
         75% { box-shadow: 0 0 0 2px #f87171; }
       }
+      /* v98 Level 2: فيزياء الارتداد المرن (Squash & Stretch) عند هبوط الأحجار الجديدة */
+      @keyframes tm98SquashLand {
+        0%   { scale: 0.90 1.12; }
+        55%  { scale: 1.09 0.91; }
+        82%  { scale: 0.97 1.03; }
+        100% { scale: 1 1; }
+      }
+      body:not(.lite-fx) .tm-tile.is-land-squash98 {
+        animation: tm98SquashLand 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
       .tm-tile.is-selected { box-shadow: 0 0 0 2.5px #facc15, 0 0 12px rgba(250, 204, 21, 0.78); z-index: 4; }
       .tm-tile.is-hint { animation: tm93HintPulse 0.75s ease-in-out infinite; z-index: 5; }
       .tm-tile.is-invalid-shake93 { animation: tm93InvalidBounce 0.24s ease; }
@@ -804,6 +814,16 @@
               el.style.transition = "";
               el.style.transform = `translate3d(${el._tx}px, ${el._ty}px, 0)`;
               el.style.opacity = "1";
+              if (!document.body.classList.contains("lite-fx")) {
+                clearTimeout(el._sqTimer98);
+                el._sqTimer98 = setTimeout(() => {
+                  if (!el.isConnected || el.classList.contains("is-popping")) return;
+                  el.classList.remove("is-land-squash98");
+                  void el.offsetWidth;
+                  el.classList.add("is-land-squash98");
+                  el._sqTimer98 = setTimeout(() => el.classList.remove("is-land-squash98"), 250);
+                }, 115);
+              }
             });
           } else {
             el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
@@ -1669,5 +1689,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.6", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.7", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
