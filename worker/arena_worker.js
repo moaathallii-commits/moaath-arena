@@ -508,6 +508,8 @@ async function creditReferralFromApprovedTopup(env, player, addedCoins, sourceTx
   });
   await pushPlayerNotification(env, refPhone, {
     kind: 'referral_bonus',
+    amountPts: bonus,
+    contestName: 'برنامج الإحالة (5%)',
     title: '🎁 عمولة إحالة (5%)!',
     body: `حصلت على +${bonus.toLocaleString()} عملة من شحن أحد أصدقائك المدعوين!`
   });
@@ -784,7 +786,7 @@ export default {
         case '/tower/taunt/send':
           return await handleSendTaunt(env, player, body);
         case '/player/notifications/read':
-          return await handleReadNotifications(env, player);
+          return await handleReadNotifications(env, player, body);
         case '/event/status':
           return await handleEventStatus(env, player);
         case '/voice/get':
@@ -1008,6 +1010,15 @@ async function handleAdminResolveCashout(env, { txId, action }) {
       await fbPatch(env, `arena_world/bridge_transfers/${txId}`, {
         phone: cashout.phone, direction: 'arena_to_shamcash', pts: cashout.pts, sypAmount: cashout.sypAmount || cashout.pts,
         usdAmount: cashout.usdAmount, shamCashId: cashout.shamCashId || '', status: 'completed', createdAt: Date.now()
+      });
+      await pushPlayerNotification(env, cashout.phone, {
+        kind: 'cashout_approved',
+        amountPts: Number(cashout.pts || 0),
+        sypAmount: Number(cashout.sypAmount || cashout.pts || 0),
+        shamCashId: cashout.shamCashId || '',
+        txId,
+        title: '💸 تم تحويل أرباحك عبر شام كاش!',
+        body: `تم اعتماد وتحويل مبلغ ${Number(cashout.sypAmount || cashout.pts || 0).toLocaleString()} ل.س إلى محفظتك (${cashout.shamCashId || ''}).`
       });
       return jsonResponse({ ok: true, message: `✅ تم اعتماد سحب شام كاش (${Number(cashout.sypAmount || cashout.pts).toLocaleString()} ل.س) للمعرّف ${cashout.shamCashId || ''}.` });
     }
@@ -2053,6 +2064,16 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
       delta: prize,
       at: now
     });
+    const wkGameAr = gameId === 'tower_match' ? 'برج التحدي اللانهائي' : (gameId === 'hill_drive' ? 'قيادة التلال 2D' : 'ميجا شوتر 2D');
+    await pushPlayerNotification(env, entry.phone, {
+      kind: 'weekly_winner',
+      amountPts: prize,
+      rank: i + 1,
+      gameId,
+      contestName: `البطولة الأسبوعية — ${wkGameAr}`,
+      title: `🏆 مبارك! فزت بالمركز #${i + 1} في البطولة الأسبوعية!`,
+      body: `تم تسليم جائزتك (+${prize.toLocaleString()} عملة معاذ) في محفظتك عن نتيجتك (${Number(entry.bestScore || 0).toLocaleString()} نقطة).`
+    });
     distributed += prize;
     winners.push({ rank: i + 1, phone: entry.phone, displayName: entry.displayName, score: entry.bestScore, prize });
   }
@@ -2406,9 +2427,25 @@ async function handleSendTaunt(env, player, { targetPhone, tauntId }) {
   return jsonResponse({ ok: true, message: `تم إرسال الاستفزاز إلى ${player.displayName ? targetPhone : 'المنافس'}!` });
 }
 
-async function handleReadNotifications(env, player) {
-  await fbPatch(env, `arena_world/notifications/${player.phone}`, {});
-  return jsonResponse({ ok: true });
+async function handleReadNotifications(env, player, body = {}) {
+  const nMap = (await fbGet(env, `arena_world/notifications/${player.phone}`)) || {};
+  const targetIds = Array.isArray(body && body.ids) && body.ids.length
+    ? new Set(body.ids.map((x) => String(x)))
+    : null;
+  const patch = {};
+  let updated = 0;
+  for (const [id, item] of Object.entries(nMap)) {
+    if (!item || typeof item !== 'object') continue;
+    if (targetIds && !targetIds.has(id)) continue;
+    if (!item.read) {
+      patch[id] = { ...item, read: true, readAt: Date.now() };
+      updated++;
+    }
+  }
+  if (updated > 0) {
+    await fbPatch(env, `arena_world/notifications/${player.phone}`, patch);
+  }
+  return jsonResponse({ ok: true, updated });
 }
 
 
@@ -2488,10 +2525,20 @@ async function handleAdminResolveTopup(env, { txId, action }) {
     const player = await fbGet(env, `arena_world/players/${topup.phone}`);
     if (!player) return jsonResponse({ code: 'ERR_NO_PLAYER', message: 'اللاعب غير موجود.' }, 404);
     await fbPatch(env, `arena_world/pending_topups/${txId}`, { status: 'approved', resolvedAt: Date.now() });
-    await updatePlayerBalance(env, player, Number(topup.coins || 0), {
-      txId, type: 'shamcash_topup_approved', delta: Number(topup.coins || 0), at: Date.now()
+    const addedCoins = Number(topup.coins || 0);
+    const paidSyp = Number(topup.sypAmount || 0);
+    await updatePlayerBalance(env, player, addedCoins, {
+      txId, type: 'shamcash_topup_approved', delta: addedCoins, at: Date.now()
     });
-    await creditReferralFromApprovedTopup(env, player, Number(topup.coins || 0), txId);
+    await pushPlayerNotification(env, player.phone, {
+      kind: 'topup_approved',
+      amountPts: addedCoins,
+      sypAmount: paidSyp,
+      txId,
+      title: '💳 تم شحن رصيدك بنجاح!',
+      body: `تم اعتماد طلب شحن شام كاش وإضافة +${addedCoins.toLocaleString()} عملة معاذ إلى محفظتك فوراً.`
+    });
+    await creditReferralFromApprovedTopup(env, player, addedCoins, txId);
     return jsonResponse({ ok: true, message: `✅ تم اعتماد الشحن وإضافة ${topup.coins} عملة للاعب ${topup.phone}.` });
   } else {
     await fbPatch(env, `arena_world/pending_topups/${txId}`, { status: 'rejected', resolvedAt: Date.now() });
@@ -2822,8 +2869,12 @@ async function settleAdminEventIfDue(env, force = false) {
       await fbPatch(env, `arena_world/players/${p1.phone}/games/tower_match`, { badges: nextBadges, activeBadge: ex.badgeId });
       await pushPlayerNotification(env, p1.phone, {
         kind: 'admin_event_winner',
+        amountPts: rewardPts,
+        contestName: evObj.title || 'حدث الإدارة',
+        badgeName: ex.badgeName,
+        frameName: ex.frameName,
         title: `🏆 فزت بحدث «${evObj.title}»!`,
-        body: `حصلت على المكافأة الثابتة (${rewardPts.toLocaleString()} عملة) + ${ex.badgeName} + ${ex.frameName}!`
+        body: `تم تسليم المكافأة الثابتة (+${rewardPts.toLocaleString()} عملة) + ${ex.badgeName} + ${ex.frameName} إلى حسابك!`
       });
     }
     entriesArr.slice(0, 7).forEach((row, idx) => {
@@ -3133,6 +3184,15 @@ async function handleAdminPlayerUpdate(env, body) {
         note: adjNote,
         at: now
       });
+      if (delta > 0) {
+        await pushPlayerNotification(env, phone, {
+          kind: 'admin_bonus',
+          amountPts: delta,
+          contestName: adjNote || 'مكافأة / شحن من الإدارة',
+          title: '💎 تم إضافة رصيد إلى محفظتك!',
+          body: `تمت إضافة +${delta.toLocaleString()} عملة معاذ إلى رصيدك${adjNote ? ' (' + adjNote + ')' : ''}.`
+        });
+      }
     }
   }
 
