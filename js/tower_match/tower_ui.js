@@ -117,6 +117,9 @@
       .tm-stage { position: relative; border-radius: 15px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 8px 10px; margin-bottom: 6px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.42); }
       .tm-stage.is-scroll-up { animation: tmTowerClimb 0.36s ease; }
       .tm-stage.is-boss { border-color: #facc15; box-shadow: 0 0 18px rgba(250, 204, 21, 0.28); }
+      .tm-stage.is-supreme-boss851 { border-color: #f43f5e !important; background: linear-gradient(180deg, rgba(88, 12, 36, 0.94), rgba(15, 10, 28, 0.98)) !important; box-shadow: 0 0 28px rgba(244, 63, 94, 0.55), inset 0 0 18px rgba(250, 204, 21, 0.22) !important; }
+      .tm-stage.is-supreme-boss851 #tmBossImg { border-color: #f43f5e !important; box-shadow: 0 0 18px rgba(244, 63, 94, 0.85), 0 0 8px rgba(250, 204, 21, 0.65); }
+      .tm-stage.is-supreme-boss851 #tmHpFill { background: linear-gradient(90deg, #991b1b, #e11d48, #facc15) !important; }
       .tm-arena-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .tm-fighter { display: flex; flex-direction: column; align-items: center; width: 31%; position: relative; }
       .tm-avatar { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 2.5px solid #d4af37; background: #0f172a; transition: transform 0.12s ease; will-change: transform; }
@@ -131,10 +134,12 @@
       .tm-center-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
       .tm-hp-wrap { width: 100%; height: 13px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid rgba(239,68,68,0.55); overflow: hidden; position: relative; }
       .tm-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #dc2626, #f97316); transition: width 0.15s ease; }
-      .tm-hp-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; }
+      .tm-hp-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
       .tm-combo-badge { font-size: 10.5px; font-weight: 900; color: #fde047; min-height: 15px; text-align: center; }
 
-      .tm-float-fx { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); font-size: 14px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 5px rgba(0,0,0,0.9); animation: tmFloatUp 0.68s ease-out forwards; z-index: 8; white-space: nowrap; }
+      .tm-float-fx { position: absolute; top: 14%; transform: translate(-50%, -50%); font-size: 12.5px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.95); animation: tmFloatUp 0.72s ease-out forwards; z-index: 8; white-space: nowrap; }
+      .tm-float-fx.lane-dmg { left: 24%; }
+      .tm-float-fx.lane-aux { left: 76%; }
       .tm-proj { position: fixed; width: 11px; height: 11px; border-radius: 50%; pointer-events: none; z-index: 99999; will-change: transform, opacity; transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.26s ease; }
 
       /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
@@ -361,7 +366,7 @@
 
         <div id="tmBuffsRow" class="tm-buffs-row"></div>
         <div id="tmGhostBar" class="tm-ghost-bar">
-          <span>👻 هدف المنافس: <strong id="tmGhostTarget">0</strong></span>
+          <span><span id="tmGhostLabel85">👻 هدف المنافس:</span> <strong id="tmGhostTarget">0</strong></span>
           <span id="tmGhostStatus">متقارب</span>
         </div>
 
@@ -409,6 +414,15 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
+        </div>
+      </div>
+
+      <div id="tmRetreatConfirmModal85" class="tm-modal-backdrop">
+        <div class="tm-modal-card">
+          <div class="tm-modal-title">🛡️ تأكيد الانسحاب الآمن</div>
+          <div class="tm-modal-sub">تم تجميد المؤقت مؤقتاً. هل تريد الانسحاب الآن وحفظ نقاطك الحالية بأمان؟</div>
+          <button type="button" id="tmConfirmRetreatYes85" class="tm-btn tm-btn-green">🛡️ نعم، انسحاب وحفظ النقاط</button>
+          <button type="button" id="tmConfirmRetreatNo85" class="tm-btn tm-btn-gold">⚔️ لا، استكمال اللعب</button>
         </div>
       </div>
 
@@ -493,7 +507,26 @@
     };
     document.getElementById("tmExitBtn").onclick = () => {
       if (!engine || engine.status === "ended") return closeUI();
-      if (engine.mode === "practice" || confirm("هل تريد الانسحاب وحفظ نقاطك الحالية؟")) engine.retreatSafely();
+      if (engine.mode === "practice") return engine.retreatSafely();
+      if (engine.status === "playing" && typeof engine.pause === "function") {
+        engine.pause();
+        SFX.stopBeat();
+      }
+      const rcModal = document.getElementById("tmRetreatConfirmModal85");
+      if (rcModal) rcModal.style.display = "flex";
+    };
+    document.getElementById("tmConfirmRetreatYes85").onclick = () => {
+      const rcModal = document.getElementById("tmRetreatConfirmModal85");
+      if (rcModal) rcModal.style.display = "none";
+      if (engine) engine.retreatSafely();
+    };
+    document.getElementById("tmConfirmRetreatNo85").onclick = () => {
+      const rcModal = document.getElementById("tmRetreatConfirmModal85");
+      if (rcModal) rcModal.style.display = "none";
+      if (engine && engine.status === "paused" && typeof engine.resume === "function") {
+        engine.resume();
+        resetIdleHintTimer();
+      }
     };
     document.getElementById("tmSkillBtn").onclick = () => { if (engine && !isAnimating) engine.activateSkill(); };
     document.getElementById("tmShuffleBtn").onclick = () => { if (engine && !isAnimating) engine.useEmergencyShuffle(); };
@@ -507,15 +540,21 @@
     return ov;
   }
 
+  let floatLaneToggle85 = 0;
   function spawnFloatText(text, color = "#fde047") {
     const stage = document.getElementById("tmStage");
     if (!stage) return;
+    const s = String(text || "");
+    const isDmgLane = s.includes("⚔️") || s.includes("CRIT") || s.includes("إذهال");
+    const laneCls = isDmgLane ? "lane-dmg" : "lane-aux";
+    const jitterY = (floatLaneToggle85++ % 2) * 14;
     const el = document.createElement("div");
-    el.className = "tm-float-fx";
+    el.className = `tm-float-fx ${laneCls}`;
     el.style.color = color;
-    el.textContent = text;
+    el.style.top = `${14 + jitterY}%`;
+    el.textContent = s;
     stage.appendChild(el);
-    setTimeout(() => el.remove(), 700);
+    setTimeout(() => el.remove(), 720);
   }
 
   function renderMiniMap(floorNum) {
@@ -544,27 +583,33 @@
     const step = cellW + gap;
     const assets = window.MoaathTowerAssets;
     const activeUids = new Set();
+    let hasNullCell = false;
 
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const cell = snapshot[r][c];
-        if (!cell) continue;
-        activeUids.add(cell.uid);
+        if (!cell) { hasNullCell = true; continue; }
+        let uidKey = cell.uid;
+        if (uidKey === undefined || uidKey === null || activeUids.has(uidKey)) {
+          uidKey = `fix85_${r}_${c}_${cell.type ?? 0}`;
+          cell.uid = uidKey;
+        }
+        activeUids.add(uidKey);
 
-        let el = tileDomMap.get(cell.uid);
+        let el = tileDomMap.get(uidKey);
         const targetX = c * step;
         const targetY = r * step;
-        const isNew = !el;
 
-        if (!el) {
+        if (!el || el.parentNode !== boardEl) {
           el = document.createElement("div");
           el.className = "tm-tile";
           el.style.width = `${cellW}px`;
           el.style.height = `${cellW}px`;
           el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
           el.style.opacity = "1";
+          el.style.visibility = "visible";
           boardEl.appendChild(el);
-          tileDomMap.set(cell.uid, el);
+          tileDomMap.set(uidKey, el);
         } else {
           el.style.width = `${cellW}px`;
           el.style.height = `${cellW}px`;
@@ -572,6 +617,7 @@
             el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
           }
           if (el.style.opacity !== "1") el.style.opacity = "1";
+          if (el.style.visibility !== "visible") el.style.visibility = "visible";
         }
         el._tx = targetX;
         el._ty = targetY;
@@ -629,6 +675,9 @@
         el.style.transform = `translate3d(${px}px, ${py}px, 0) scale(1.18)`;
         setTimeout(() => el.remove(), 135);
       }
+    }
+    if (hasNullCell && window.ArenaSmooth85 && typeof window.ArenaSmooth85.ensureNoEmptyCells === "function") {
+      setTimeout(() => window.ArenaSmooth85.ensureNoEmptyCells(), 35);
     }
   }
 
@@ -691,17 +740,25 @@
     }
 
     const stage = document.getElementById("tmStage");
+    const isSup = Boolean(st.bossTheme && st.bossTheme.isSupreme);
     stage.classList.toggle("is-boss", !!st.isBossFloor);
+    stage.classList.toggle("is-supreme-boss851", isSup);
 
     const hpPct = Math.max(0, Math.min(100, (st.guardianHp / Math.max(1, st.guardianMaxHp)) * 100));
     document.getElementById("tmHpFill").style.width = `${hpPct}%`;
     document.getElementById("tmHpText").textContent = `${st.guardianHp} / ${st.guardianMaxHp}`;
 
     document.getElementById("tmBossTitle").textContent = st.isBossFloor ? `👑 ${st.bossTheme?.name || "زعيم البرج"}` : `حارس الطابق ${st.floor}`;
-    document.getElementById("tmBossTag").textContent = st.isBossFloor ? "زعيم البرج" : `المستوى ${st.floor}`;
+    document.getElementById("tmBossTag").textContent = (st.bossTheme && st.bossTheme.tag)
+      ? st.bossTheme.tag
+      : (st.isBossFloor ? "زعيم البرج" : `المستوى ${st.floor}`);
     if (st.bossTheme?.src) {
       const bImg = document.getElementById("tmBossImg");
-      if (bImg.getAttribute("src") !== st.bossTheme.src) bImg.src = st.bossTheme.src;
+      if (bImg.getAttribute("src") !== st.bossTheme.src) {
+        const fbSrc = st.bossTheme.fallbackSrc || "./assets/chars/buddy.jpg";
+        bImg.onerror = () => { bImg.onerror = null; bImg.src = fbSrc; };
+        bImg.src = st.bossTheme.src;
+      }
     }
 
     const buffs = [];
@@ -867,6 +924,7 @@
     const ov = document.getElementById("moaathTowerOverlay");
     if (ov) {
       ov.style.display = "none";
+      document.getElementById("tmStage")?.classList.remove("is-supreme-boss851");
       ov.classList.remove("is-fever", "is-overdrive", "is-last-stand", "supreme-overlord-active82",
         "floor-theme-ice82", "floor-theme-inferno82", "floor-theme-cosmic82", "floor-theme-royal82");
     }
@@ -874,15 +932,23 @@
 
   function launch(options = {}) {
     if (!window.MoaathTowerEngine || !window.MoaathTowerBoard) {
-      alert("⚠️ يرجى التأكد من تحميل ملفات tower_board.js و tower_engine.js");
+      if (window.ArenaApp && typeof window.ArenaApp.toast === "function") {
+        window.ArenaApp.toast("⚠️ جاري تحديث ملفات البرج، أعد المحاولة بعد لحظة.", true);
+      }
       return;
     }
 
     const ov = ensureDOM();
     ov.style.display = "flex";
-    ["tmBossModal", "tmEndModal", "tmQuestsModal", "tmPauseModal"].forEach((id) => {
+    ["tmBossModal", "tmEndModal", "tmQuestsModal", "tmPauseModal", "tmRetreatConfirmModal85"].forEach((id) => {
       const el = document.getElementById(id); if (el) el.style.display = "none";
     });
+    const gLbl85 = document.getElementById("tmGhostLabel85");
+    if (gLbl85) {
+      if (options.arenaMode === "weekly") gLbl85.textContent = "🏆 هدف متصدر الأسبوع:";
+      else if (options.arenaMode === "record") gLbl85.textContent = "👑 هدف الرقم القياسي:";
+      else gLbl85.textContent = "👻 هدف المنافس:";
+    }
 
     clearTimeout(animWatchdogTimer);
     tileDomMap.clear();
@@ -1032,7 +1098,9 @@
       };
       const retryBtn = document.getElementById("tmQuickRetryBtn83");
       if (retryBtn) {
-        retryBtn.onclick = () => {
+        retryBtn.onclick = async () => {
+          const cb = onCompleteCb;
+          const isPrac = summary.mode === "practice";
           const prevOpts = {
             mode: summary.mode || "record",
             personaId: engine ? engine.personaId : "buddy",
@@ -1041,7 +1109,16 @@
             onComplete: onCompleteCb
           };
           closeUI();
-          launch(prevOpts);
+          if (isPrac) {
+            launch(prevOpts);
+            return;
+          }
+          if (cb) {
+            try { await cb(summary); } catch (_) {}
+          }
+          if (window.ArenaApp && typeof window.ArenaApp.quickRematch === "function") {
+            setTimeout(() => window.ArenaApp.quickRematch(), 220);
+          }
         };
       }
       document.getElementById("tmFinishCloseBtn").onclick = () => {
@@ -1076,5 +1153,13 @@
     }
   }
 
-  window.MoaathTowerUI = { version: "3.3", launch, close: closeUI };
+  function syncBoard() {
+    if (engine && engine.board && typeof engine.board.getSnapshot === "function") {
+      renderBoard(engine.board.getSnapshot(), false);
+      return true;
+    }
+    return false;
+  }
+
+  window.MoaathTowerUI = { version: "3.5", launch, close: closeUI, syncBoard };
 })();
