@@ -787,6 +787,18 @@ export default {
           return await handleSendTaunt(env, player, body);
         case '/player/notifications/read':
           return await handleReadNotifications(env, player, body);
+        case '/player/milestone/claim':
+          return await handleClaimWeeklyMilestone(env, player, body);
+        case '/player/title/equip':
+          return await handleEquipAchievementTitle(env, player, body);
+        case '/squad/status':
+          return await handleSquadStatus(env, player);
+        case '/squad/create':
+          return await handleSquadCreate(env, player, body);
+        case '/squad/join':
+          return await handleSquadJoin(env, player, body);
+        case '/squad/leave':
+          return await handleSquadLeave(env, player);
         case '/event/status':
           return await handleEventStatus(env, player);
         case '/voice/get':
@@ -872,6 +884,7 @@ async function handleAdminDashboard(env, config) {
       cashoutRateSYP: Number(config.cashoutRateSYP || 1),
       usdToSypRate: Number(config.usdToSypRate || 150),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
+      guardianMaxOverPct: Math.min(100, Math.max(5, Math.floor(Number(config.guardianMaxOverPct || 15)))),
       dynamicBoostEnabled: config.dynamicBoostEnabled !== false,
       dynamicBoostStepPts: Number(config.dynamicBoostStepPts || 100),
       dynamicBoostPctPerStep: Number(config.dynamicBoostPctPerStep || 8),
@@ -960,6 +973,7 @@ async function handleAdminUpdateConfig(env, body) {
   }
   if (body.usdToSypRate !== undefined) updates.usdToSypRate = Math.max(100, Number(body.usdToSypRate));
   if (body.recordEntryCostPts !== undefined) updates.recordEntryCostPts = Math.max(1, Math.floor(Number(body.recordEntryCostPts)));
+  if (body.guardianMaxOverPct !== undefined) updates.guardianMaxOverPct = Math.min(100, Math.max(5, Math.floor(Number(body.guardianMaxOverPct) || 15)));
   if (typeof body.autoRolloverWeekly === 'boolean') updates.autoRolloverWeekly = body.autoRolloverWeekly;
   if (typeof body.autoCashoutEnabled === 'boolean') updates.autoCashoutEnabled = body.autoCashoutEnabled;
   if (body.autoCashoutMaxPts !== undefined) updates.autoCashoutMaxPts = Math.max(100, Math.min(1000, Math.floor(Number(body.autoCashoutMaxPts))));
@@ -1172,7 +1186,8 @@ async function handleProfile(env, player, config = {}, request = null) {
       adminShamCashId: String(config.adminShamCashId || ''),
       adminWhatsApp: String(config.adminWhatsApp || '963965461504'),
       gameEntryFees: getEffectiveGameEntryFees(config),
-      lockedModes: getLockedModesConfig(config)
+      lockedModes: getLockedModesConfig(config),
+      guardianMaxOverPct: Math.min(100, Math.max(5, Math.floor(Number(config.guardianMaxOverPct || 15))))
     },
     shopCatalog: getEffectiveShopCatalog(config),
       charPrices: getEffectiveCharPrices(config),
@@ -1181,7 +1196,13 @@ async function handleProfile(env, player, config = {}, request = null) {
       unlockedSkills: (player && player.unlockedSkills) || {},
       equippedSkillId: (player && player.equippedSkillId) || '',
     records,
-    supremeGuardian: buildSupremeGuardianInfo(records.tower_match, null)
+    supremeGuardian: buildSupremeGuardianInfo(records.tower_match, null),
+    championsMeta: await buildChampionsMeta90(env, records),
+    achievements: buildAchievementsPayload90(player),
+    equippedTitle: String((player && player.equippedTitle) || ''),
+    weeklyMilestones: await buildWeeklyMilestonesPayload90(env, player),
+    squadId: String((player && player.squadId) || ''),
+    firstWinAvailableToday: (player && player.lastFirstWinDay) !== new Date().toISOString().slice(0, 10)
   });
 }
 
@@ -1437,7 +1458,23 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     ? buildSupremeGuardianInfo(recForG, wkForG, null, playMode)
     : null;
   const targetScore = supremeGuardian ? Number(supremeGuardian.targetScore || 0) : 0;
-  return jsonResponse({ ok: true, sessionId, seed, playMode, targetScore, activeItem, characterId: lockedCharId, dynamicBoostPct, supremeGuardian, startedAt: now });
+  const guardianMaxOverPct = Math.min(100, Math.max(5, Math.floor(Number(config.guardianMaxOverPct || 15))));
+  const hasRealPreviousTarget = playMode === 'record'
+    ? (targetScore > 0)
+    : Boolean(playMode === 'weekly' && wkForG && Array.isArray(wkForG.top7) && wkForG.top7[0] && Number(wkForG.top7[0].bestScore || 0) > 0);
+  const guardianCeilingScore = (hasRealPreviousTarget && targetScore > 0)
+    ? Math.ceil(targetScore * (1 + guardianMaxOverPct / 100))
+    : 0;
+  if (supremeGuardian) {
+    supremeGuardian.maxOverPct = guardianMaxOverPct;
+    supremeGuardian.ceilingScore = guardianCeilingScore;
+  }
+  await fbPatch(env, `arena_world/sessions/${sessionId}`, {
+    targetScore,
+    guardianMaxOverPct,
+    guardianCeilingScore
+  });
+  return jsonResponse({ ok: true, sessionId, seed, playMode, targetScore, guardianMaxOverPct, guardianCeilingScore, activeItem, characterId: lockedCharId, dynamicBoostPct, supremeGuardian, startedAt: now });
 }
 
 
@@ -1478,6 +1515,21 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   const charId = session.characterId || 'buddy';
   let rewardPts = 0;
   let won = false;
+
+  // v90: الحماية الصارمة من تضخم الأرقام القياسية (سقف غضب حارس العرش المطلق المحدد من الإدارة)
+  const capPct90 = Math.min(100, Math.max(5, Math.floor(Number(session.guardianMaxOverPct || config.guardianMaxOverPct || 15))));
+  let guardianCapped = false;
+  let effectiveCeiling90 = Number(session.guardianCeilingScore || 0);
+  if ((session.mode === 'record' || session.mode === 'weekly') && effectiveCeiling90 <= 0 && Number(session.targetScore || 0) >= 250) {
+    if (session.mode === 'record') {
+      effectiveCeiling90 = Math.ceil(Number(session.targetScore) * (1 + capPct90 / 100));
+    }
+  }
+  if ((session.mode === 'record' || session.mode === 'weekly') && effectiveCeiling90 > 0 && score > effectiveCeiling90) {
+    score = effectiveCeiling90;
+    guardianCapped = true;
+  }
+
   let xpGain = Math.min(50, Math.max(5, Math.floor(score / 25)));
   if (charId === 'anime_zain') xpGain *= 2;
   if (session.activeItem === 'double_xp') xpGain *= 2;
@@ -1691,9 +1743,59 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
     outcomeMsg += ` (السيد فريد أعاد لك ${cashback} عملة Cashback!)`;
   }
 
+  let firstWinBonusApplied = false;
+  if (won && player.lastFirstWinDay !== todayKey) {
+    xpGain *= 2;
+    firstWinBonusApplied = true;
+    outcomeMsg += ' • ⚡ مكافأة أول فوز يومي (2× XP)!';
+  }
+  if (guardianCapped) {
+    outcomeMsg += ` • 👑⚡ تصدّى لك حارس العرش المطلق وثبّت رقمك القياسي عند الحد الأقصى (+${capPct90}%).`;
+  }
+
+  let nearMissReward = null;
+  const sesTarget90 = Number(session.targetScore || 0);
+  if (!won && (session.mode === 'record' || session.mode === 'weekly') && sesTarget90 >= 300 && score >= Math.floor(sesTarget90 * 0.90) && player.lastNearMissDay !== todayKey) {
+    const bonusXpNm = 35;
+    xpGain += bonusXpNm;
+    const commonSkillIds = ['sk_wind_slash', 'sk_fire_burst', 'sk_ice_lance', 'sk_earth_quake', 'sk_spark_bolt'];
+    const pickedPage = commonSkillIds[Math.floor(Math.random() * commonSkillIds.length)];
+    const curPages = { ...(player.skillPages || {}) };
+    curPages[pickedPage] = Number(curPages[pickedPage] || 0) + 1;
+    nearMissReward = { xp: bonusXpNm, skillPageId: pickedPage };
+    await fbPatch(env, `arena_world/players/${player.phone}`, {
+      lastNearMissDay: todayKey,
+      skillPages: curPages
+    });
+    outcomeMsg += ' • 🎁 قريب جداً (90%+)! حصلت على صندوق التعويض التحفيزي (+35 XP وصفحة مهارة)!';
+  }
+
   const nextRounds = Number(player.totalRoundsPlayed || 0) + 1;
+  const achStats = { ...(player.achStats || {}) };
+  achStats.totalBombs = Number(achStats.totalBombs || 0) + Number((telemetry && telemetry.specialsDetonated) || 0) + Number((telemetry && telemetry.bombsDefused) || 0);
+  achStats.maxFloor = Math.max(Number(achStats.maxFloor || 0), Number((telemetry && telemetry.highestFloor) || (telemetry && telemetry.floorsCleared) || 0));
+  achStats.bestCombo = Math.max(Number(achStats.bestCombo || 0), Number((telemetry && telemetry.maxCombo) || 1));
+  achStats.supremeDefeats = Number(achStats.supremeDefeats || 0) + Number((telemetry && telemetry.supremeDefeatedCount) || 0);
+
+  let wkMs = player.weeklyMilestones || {};
+  if (session.mode === 'weekly' && session.weeklyCycleId) {
+    if (wkMs.cycleId !== session.weeklyCycleId) {
+      wkMs = { cycleId: session.weeklyCycleId, rounds: 0, claimed: {} };
+    }
+    wkMs.rounds = Number(wkMs.rounds || 0) + 1;
+  }
+
+  const playerPatch90 = {
+    xp: (player.xp || 0) + xpGain,
+    totalRoundsPlayed: nextRounds,
+    achStats,
+    weeklyMilestones: wkMs
+  };
+  if (firstWinBonusApplied) playerPatch90.lastFirstWinDay = todayKey;
   player.totalRoundsPlayed = nextRounds;
-  await fbPatch(env, `arena_world/players/${player.phone}`, { xp: (player.xp || 0) + xpGain, totalRoundsPlayed: nextRounds });
+  player.achStats = achStats;
+  player.weeklyMilestones = wkMs;
+  await fbPatch(env, `arena_world/players/${player.phone}`, playerPatch90);
   await releasePendingReferralIfEligible(env, player);
   let streakUpdate = null;
   if (session.gameId === 'tower_match') {
@@ -1716,7 +1818,7 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
     recordsBroken: brokeRecForEvent,
     durationSec: Number((telemetry && telemetry.durationSec) || 0)
   });
-  return jsonResponse({ ok: true, won, score, rewardPts, xpGain, streakUpdate, moveDigest, message: outcomeMsg });
+  return jsonResponse({ ok: true, won, score, guardianCapped, capPct: capPct90, firstWinBonusApplied, nearMissReward, rewardPts, xpGain, streakUpdate, moveDigest, message: outcomeMsg });
 }
 
 function validateTelemetry(session, score, telemetry) {
@@ -2160,8 +2262,31 @@ async function handleWeeklyStatus(env, player) {
   const cfg = (await fbGet(env, 'arena_world/config')) || {};
   const lm = getLockedModesConfig(cfg);
   if (lm.weekly) return jsonResponse({ code: 'ERR_MODE_LOCKED', message: 'البطولة الأسبوعية مغلقة مؤقتاً من الإدارة.' }, 403);
-  const tournaments = await getAllWeeklySummaries(env, player.phone);
-  return jsonResponse({ ok: true, tournaments });
+  const [tournaments, historyRaw, recordsRaw] = await Promise.all([
+    getAllWeeklySummaries(env, player.phone),
+    fbGet(env, 'arena_world/weekly_history'),
+    fbGet(env, 'arena_world/admin_records')
+  ]);
+  const weeklyArchive = historyRaw && typeof historyRaw === 'object'
+    ? Object.values(historyRaw)
+        .filter((h) => h && h.cycleId && Array.isArray(h.winners) && h.winners.length > 0)
+        .sort((a, b) => Number(b.settledAt || 0) - Number(a.settledAt || 0))
+        .slice(0, 5)
+        .map((h) => ({
+          cycleId: h.cycleId,
+          gameId: h.gameId || 'tower_match',
+          poolPts: Number(h.poolPts || 0),
+          settledAt: Number(h.settledAt || 0),
+          top3: h.winners.slice(0, 3).map((w) => ({
+            rank: w.rank,
+            displayName: w.displayName,
+            score: Number(w.score || 0),
+            prize: Number(w.prize || 0)
+          }))
+        }))
+    : [];
+  const championsMeta = await buildChampionsMeta90(env, recordsRaw || {}, tournaments);
+  return jsonResponse({ ok: true, tournaments, weeklyArchive, championsMeta });
 }
 
 async function handleAdminWeeklyConfig(env, { gameId, entryFeePts, startAt, endAt, durationDays, resetCycle }) {
@@ -3977,4 +4102,227 @@ async function handleAdminVoiceAutoBatch(env) {
         ? `تنبيه خدمة الصوت: ${r.lastError}`
         : `🎙️ تم توليد ${r.generated || 0} صوت جديد${itemLabel} • المحفوظ سحابياً: ${cached} من أصل ${qSize}.`)
   });
+}
+// ============================================================================
+// الدفعة 6 (v90): شارتا الصدارة + المهمات الأسبوعية + الإنجازات والألقاب + الفرق المصغّرة
+// ============================================================================
+const ACHIEVEMENT_DEFS_90 = [
+  { id: 'ach_bombs_100', title: '💣 مفجّر القنابل', desc: 'فجّر أو فكّك 100 قطعة خارقة/قنبلة', statKey: 'totalBombs', target: 100 },
+  { id: 'ach_floor_20',  title: '🏰 قاهر الطابق 20', desc: 'وصلت إلى الطابق 20 أو أعلى', statKey: 'maxFloor', target: 20 },
+  { id: 'ach_supreme_1', title: '👑 قاهر الحارس المطلق', desc: 'أسقطت الحارس المطلق في مواجهة مباشرة', statKey: 'supremeDefeats', target: 1 },
+  { id: 'ach_combo_5',   title: '🔥 سيد الكومبو ×5', desc: 'حققت كومبو ×5 في حركة واحدة', statKey: 'bestCombo', target: 5 },
+  { id: 'ach_rounds_15', title: '⚔️ محارب البرج', desc: 'أكملت 15 جولة في عالم التحديات', statKey: 'totalRounds', target: 15 },
+  { id: 'ach_records_1', title: '🏆 كاسر الأرقام', desc: 'حطّمت الرقم القياسي العام مرة على الأقل', statKey: 'recordsBroken', target: 1 }
+];
+
+const WEEKLY_MILESTONES_90 = [
+  { id: 'm5',  rounds: 5,  label: '5 جولات أسبوعية',  rewardText: '+50 XP',                xp: 50,  pass: 0, pages: 0 },
+  { id: 'm15', rounds: 15, label: '15 جولة أسبوعية', rewardText: '🎟️ تذكرة مرور + 80 XP', xp: 80,  pass: 1, pages: 0 },
+  { id: 'm30', rounds: 30, label: '30 جولة أسبوعية', rewardText: '+150 XP + صفحتا مهارة', xp: 150, pass: 0, pages: 2 }
+];
+
+async function buildChampionsMeta90(env, recordsMap = {}, preloadedTournaments = null) {
+  const rec = (recordsMap && recordsMap.tower_match) || (await fbGet(env, 'arena_world/admin_records/tower_match')) || {};
+  let wkTop1 = null;
+  if (preloadedTournaments && preloadedTournaments.tower_match && Array.isArray(preloadedTournaments.tower_match.top7)) {
+    wkTop1 = preloadedTournaments.tower_match.top7[0] || null;
+  } else {
+    const wt = await fbGet(env, 'arena_world/weekly_tournaments/tower_match');
+    if (wt && wt.entries) {
+      const sorted = Object.values(wt.entries)
+        .filter((e) => e && e.phone && Number(e.bestScore || 0) > 0)
+        .sort((a, b) => Number(b.bestScore || 0) - Number(a.bestScore || 0));
+      wkTop1 = sorted[0] || null;
+    }
+  }
+  return {
+    weeklyKingPhone: (wkTop1 && wkTop1.phone) || '',
+    weeklyKingName: (wkTop1 && wkTop1.displayName) || '',
+    weeklyKingScore: Number((wkTop1 && wkTop1.bestScore) || 0),
+    recordLegendPhone: (rec && rec.holderPhone) || '',
+    recordLegendName: (rec && rec.holderName && rec.holderName !== 'إدارة العالم') ? rec.holderName : '',
+    recordLegendScore: Number((rec && rec.currentRecord) || 0)
+  };
+}
+
+function buildAchievementsPayload90(player) {
+  const st = (player && player.achStats) || {};
+  const vals = {
+    totalBombs: Number(st.totalBombs || 0),
+    maxFloor: Number(st.maxFloor || 0),
+    supremeDefeats: Number(st.supremeDefeats || 0),
+    bestCombo: Number(st.bestCombo || 0),
+    totalRounds: Number((player && player.totalRoundsPlayed) || 0),
+    recordsBroken: Number((player && player.recordsBroken) || 0)
+  };
+  return ACHIEVEMENT_DEFS_90.map((a) => {
+    const prog = Math.min(a.target, vals[a.statKey] || 0);
+    return {
+      id: a.id,
+      title: a.title,
+      desc: a.desc,
+      target: a.target,
+      progress: prog,
+      unlocked: prog >= a.target
+    };
+  });
+}
+
+async function buildWeeklyMilestonesPayload90(env, player) {
+  const wt = await ensureWeeklyTournament(env, 'tower_match');
+  const curCycle = (wt && wt.cycleId) || 'default';
+  const stored = (player && player.weeklyMilestones) || {};
+  const sameCycle = stored.cycleId === curCycle;
+  const rounds = sameCycle ? Number(stored.rounds || 0) : 0;
+  const claimed = sameCycle && stored.claimed ? stored.claimed : {};
+  return {
+    cycleId: curCycle,
+    rounds,
+    tiers: WEEKLY_MILESTONES_90.map((m) => ({
+      ...m,
+      reached: rounds >= m.rounds,
+      claimed: Boolean(claimed[m.id])
+    }))
+  };
+}
+
+async function handleClaimWeeklyMilestone(env, player, body) {
+  const tierId = String((body && body.tierId) || '');
+  const def = WEEKLY_MILESTONES_90.find((m) => m.id === tierId);
+  if (!def) return jsonResponse({ code: 'ERR_MS_01', message: 'معرّف المهمة غير صالح.' }, 400);
+  const msState = await buildWeeklyMilestonesPayload90(env, player);
+  const tierObj = msState.tiers.find((t) => t.id === tierId);
+  if (!tierObj || !tierObj.reached) return jsonResponse({ code: 'ERR_MS_02', message: 'لم تكمل عدد الجولات المطلوب بعد.' }, 400);
+  if (tierObj.claimed) return jsonResponse({ code: 'ERR_MS_03', message: 'تم استلام مكافأة هذه المهمة مسبقاً.' }, 400);
+
+  const nextClaimed = { ...(((player.weeklyMilestones && player.weeklyMilestones.cycleId === msState.cycleId && player.weeklyMilestones.claimed) || {})), [tierId]: true };
+  const nextInv = { ...(player.inventory || {}) };
+  if (def.pass > 0) nextInv.arena_pass = Number(nextInv.arena_pass || 0) + def.pass;
+  const nextPages = { ...(player.skillPages || {}) };
+  if (def.pages > 0) {
+    const pool = ['sk_wind_slash', 'sk_fire_burst', 'sk_ice_lance', 'sk_earth_quake', 'sk_spark_bolt'];
+    for (let i = 0; i < def.pages; i++) {
+      const k = pool[Math.floor(Math.random() * pool.length)];
+      nextPages[k] = Number(nextPages[k] || 0) + 1;
+    }
+  }
+  await fbPatch(env, `arena_world/players/${player.phone}`, {
+    xp: Number(player.xp || 0) + def.xp,
+    inventory: nextInv,
+    skillPages: nextPages,
+    weeklyMilestones: { cycleId: msState.cycleId, rounds: msState.rounds, claimed: nextClaimed }
+  });
+  return jsonResponse({ ok: true, message: `🎉 تم استلام مكافأة (${def.label}): ${def.rewardText}!` });
+}
+
+async function handleEquipAchievementTitle(env, player, body) {
+  const achId = String((body && body.achId) || '');
+  if (!achId) {
+    await fbPatch(env, `arena_world/players/${player.phone}`, { equippedTitle: '' });
+    return jsonResponse({ ok: true, equippedTitle: '', message: 'تم إزالة اللقب المعروض.' });
+  }
+  const list = buildAchievementsPayload90(player);
+  const found = list.find((a) => a.id === achId && a.unlocked);
+  if (!found) return jsonResponse({ code: 'ERR_ACH', message: 'لم تفتح هذا الإنجاز بعد.' }, 400);
+  await fbPatch(env, `arena_world/players/${player.phone}`, { equippedTitle: found.title });
+  return jsonResponse({ ok: true, equippedTitle: found.title, message: `✨ تم تجهيز اللقب «${found.title}» بنجاح!` });
+}
+
+async function handleSquadStatus(env, player) {
+  const [squadsRaw, wt, playersMap] = await Promise.all([
+    fbGet(env, 'arena_world/squads'),
+    fbGet(env, 'arena_world/weekly_tournaments/tower_match'),
+    fbGet(env, 'arena_world/players')
+  ]);
+  const squads = (squadsRaw && typeof squadsRaw === 'object') ? squadsRaw : {};
+  const entries = (wt && wt.entries) || {};
+  const pMap = (playersMap && typeof playersMap === 'object') ? playersMap : {};
+
+  const leaderboard = Object.values(squads)
+    .filter((sq) => sq && sq.id && sq.members && Object.keys(sq.members).length > 0)
+    .map((sq) => {
+      const memberPhones = Object.keys(sq.members);
+      let totalScore = 0;
+      const members = memberPhones.map((ph) => {
+        const sc = Number((entries[ph] && entries[ph].bestScore) || 0);
+        totalScore += sc;
+        const pObj = pMap[ph] || {};
+        return {
+          phone: ph,
+          displayName: pObj.displayName || sq.members[ph].displayName || 'لاعب',
+          characterId: pObj.activeCharacterId || 'buddy',
+          weeklyScore: sc,
+          isLeader: ph === sq.leaderPhone
+        };
+      }).sort((a, b) => b.weeklyScore - a.weeklyScore);
+      return {
+        id: sq.id,
+        code: sq.code,
+        name: sq.name,
+        memberCount: members.length,
+        totalScore,
+        members,
+        isMine: Boolean(sq.members[player.phone])
+      };
+    })
+    .sort((a, b) => b.totalScore - a.totalScore)
+    .slice(0, 15);
+
+  const mySquad = leaderboard.find((s) => s.isMine) || null;
+  return jsonResponse({ ok: true, mySquad, leaderboard });
+}
+
+async function handleSquadCreate(env, player, body) {
+  if (player.squadId) {
+    const existing = await fbGet(env, `arena_world/squads/${player.squadId}`);
+    if (existing && existing.members && existing.members[player.phone]) {
+      return jsonResponse({ code: 'ERR_SQ_IN', message: 'أنت منضم بالفعل إلى فرقة؛ غادرها أولاً لإنشاء فرقة جديدة.' }, 400);
+    }
+  }
+  const name = String((body && body.name) || '').trim().slice(0, 26);
+  if (name.length < 3) return jsonResponse({ code: 'ERR_SQ_NAME', message: 'اسم الفرقة يجب أن يكون 3 أحرف على الأقل.' }, 400);
+  const code = ('SQ' + Math.random().toString(36).slice(2, 6)).toUpperCase();
+  const id = `sq_${Date.now()}_${code}`;
+  const squadObj = {
+    id, code, name,
+    leaderPhone: player.phone,
+    createdAt: Date.now(),
+    members: {
+      [player.phone]: { displayName: player.displayName || 'القائد', joinedAt: Date.now() }
+    }
+  };
+  await fbPatch(env, `arena_world/squads/${id}`, squadObj);
+  await fbPatch(env, `arena_world/players/${player.phone}`, { squadId: id });
+  return jsonResponse({ ok: true, squad: squadObj, message: `🛡️ تم تأسيس فرقة «${name}» بنجاح! كود الدعوة: ${code}` });
+}
+
+async function handleSquadJoin(env, player, body) {
+  if (player.squadId) {
+    const cur = await fbGet(env, `arena_world/squads/${player.squadId}`);
+    if (cur && cur.members && cur.members[player.phone]) {
+      return jsonResponse({ code: 'ERR_SQ_IN', message: 'أنت منضم بالفعل إلى فرقة أخرى.' }, 400);
+    }
+  }
+  const code = String((body && body.code) || '').trim().toUpperCase();
+  if (!code) return jsonResponse({ code: 'ERR_SQ_CODE', message: 'أدخل كود الدعوة الخاص بالفرقة.' }, 400);
+  const squadsRaw = (await fbGet(env, 'arena_world/squads')) || {};
+  const target = Object.values(squadsRaw).find((s) => s && String(s.code || '').toUpperCase() === code);
+  if (!target) return jsonResponse({ code: 'ERR_SQ_404', message: 'لم يتم العثور على فرقة بهذا الكود.' }, 404);
+  const memCount = Object.keys(target.members || {}).length;
+  if (memCount >= 5) return jsonResponse({ code: 'ERR_SQ_FULL', message: 'الفرقة ممتلئة (الحد الأقصى 5 أصدقاء).' }, 400);
+
+  await fbPatch(env, `arena_world/squads/${target.id}/members/${player.phone}`, {
+    displayName: player.displayName || 'عضو',
+    joinedAt: Date.now()
+  });
+  await fbPatch(env, `arena_world/players/${player.phone}`, { squadId: target.id });
+  return jsonResponse({ ok: true, message: `✅ انضممت بنجاح إلى فرقة «${target.name}»!` });
+}
+
+async function handleSquadLeave(env, player) {
+  const sid = String(player.squadId || '');
+  if (!sid) return jsonResponse({ ok: true, message: 'لست منضماً إلى أي فرقة.' });
+  await fbDelete(env, `arena_world/squads/${sid}/members/${player.phone}`);
+  await fbPatch(env, `arena_world/players/${player.phone}`, { squadId: '' });
+  return jsonResponse({ ok: true, message: 'تمت مغادرة الفرقة بنجاح.' });
 }
