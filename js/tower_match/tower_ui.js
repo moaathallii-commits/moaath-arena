@@ -177,6 +177,10 @@
       .tm-tile.is-locked::after { content: "🔒"; position: absolute; inset: 0; background: rgba(15, 23, 42, 0.6); border: 2px solid #94a3b8; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 15px; }
       .tm-tile.is-ice-2::after { content: "❄️❄️"; position: absolute; inset: 0; background: rgba(56, 189, 248, 0.38); border: 2px solid #7dd3fc; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 11px; }
       .tm-tile.is-ice-1::after { content: "❄️"; position: absolute; inset: 0; background: rgba(56, 189, 248, 0.22); border: 2px dashed #bae6fd; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+      .tm-tile.is-ticking-bomb { box-shadow: 0 0 0 2px #ef4444, inset 0 0 12px rgba(239,68,68,0.55); }
+      .tm-tile.is-bomb-urgent { animation: tmPulseWarn 0.35s ease-in-out infinite alternate; box-shadow: 0 0 0 2.5px #facc15, 0 0 14px rgba(239,68,68,0.95); }
+      .tm-bomb-badge87 { position: absolute; top: 1px; left: 1px; z-index: 4; background: linear-gradient(135deg, #dc2626, #991b1b); color: #fef08a; border: 1px solid #facc15; border-radius: 7px; padding: 0 4px; font-size: 10px; font-weight: 900; line-height: 1.35; box-shadow: 0 2px 5px rgba(0,0,0,0.85); pointer-events: none; }
+      #moaathTowerOverlay.is-grace-active87 { box-shadow: inset 0 0 65px rgba(250, 204, 21, 0.9), inset 0 0 30px rgba(239, 68, 68, 0.85) !important; }
 
       .tm-skill-bar { margin-top: 6px; display: flex; gap: 6px; align-items: center; }
       .tm-skill-btn { flex: 1; position: relative; overflow: hidden; border: 1.5px solid rgba(192, 132, 252, 0.55); background: rgba(30, 27, 75, 0.9); color: #e2e8f0; border-radius: 12px; padding: 9px 10px; font-size: 11.5px; font-weight: 900; cursor: pointer; }
@@ -639,7 +643,9 @@
           cell.chest ? "is-chest" : "",
           cell.stone ? "is-stone" : "",
           cell.locked > 0 ? "is-locked" : "",
-          cell.ice >= 2 ? "is-ice-2" : (cell.ice === 1 ? "is-ice-1" : "")
+          cell.ice >= 2 ? "is-ice-2" : (cell.ice === 1 ? "is-ice-1" : ""),
+          cell.bombTimer > 0 ? "is-ticking-bomb" : "",
+          cell.bombTimer === 1 ? "is-bomb-urgent" : ""
         ].filter(Boolean).join(" ");
 
         if (el.className !== nextClass) el.className = nextClass;
@@ -652,8 +658,8 @@
         }
 
         if (imgSrc) {
-          let img = el.firstElementChild;
-          if (!img || img.tagName !== "IMG") {
+          let img = el.querySelector("img");
+          if (!img) {
             el.innerHTML = "";
             img = document.createElement("img");
             img.decoding = "async";
@@ -662,6 +668,18 @@
           if (img.getAttribute("src") !== imgSrc) img.src = imgSrc;
         } else if (el.firstChild) {
           el.innerHTML = "";
+        }
+        let bBadge = el.querySelector(".tm-bomb-badge87");
+        if (cell.bombTimer > 0) {
+          if (!bBadge) {
+            bBadge = document.createElement("span");
+            bBadge.className = "tm-bomb-badge87";
+            el.appendChild(bBadge);
+          }
+          const bTxt = `💣${cell.bombTimer}`;
+          if (bBadge.textContent !== bTxt) bBadge.textContent = bTxt;
+        } else if (bBadge) {
+          bBadge.remove();
         }
       }
     }
@@ -686,6 +704,9 @@
     clearTimeout(animWatchdogTimer);
     animWatchdogTimer = null;
     isAnimating = false;
+    if (engine && typeof engine.setCascadePlaying === "function") {
+      engine.setCascadePlaying(false);
+    }
     if (engine && engine.board) {
       renderBoard(engine.board.getSnapshot(), false);
     }
@@ -699,10 +720,12 @@
   function playMoveSteps(mv) {
     if (!mv.steps || mv.steps.length <= 1) {
       isAnimating = false;
+      if (engine && typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(false);
       renderBoard(mv.boardAfter, false);
       return;
     }
     isAnimating = true;
+    if (engine && typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(true);
     clearTimeout(animWatchdogTimer);
     animWatchdogTimer = setTimeout(unlockAnimSafe, 650);
 
@@ -797,7 +820,7 @@
     updateTimerBar(st.timeLeftSec, st.maxTimeSec, st.freezeLeftSec, st.feverTier, st.isBossFloor, st.bossAttackCooldownSec, st.bossAttackMaxSec);
   }
 
-  function updateTimerBar(timeLeftSec, maxTimeSec, freezeLeftSec, feverTier = 0, isBoss = false, bossCd = 12, bossMax = 12) {
+  function updateTimerBar(timeLeftSec, maxTimeSec, freezeLeftSec, feverTier = 0, isBoss = false, bossCd = 12, bossMax = 12, graceActive = false) {
     const fill = document.getElementById("tmTimerFill");
     const lbl = document.getElementById("tmTimerLabel");
     const ov = document.getElementById("moaathTowerOverlay");
@@ -811,9 +834,12 @@
       fill.style.width = `${pct}%`;
       fill.classList.toggle("is-frozen", freezeLeftSec > 0);
       fill.classList.toggle("is-warn", freezeLeftSec <= 0 && timeLeftSec <= 7);
-      lbl.textContent = freezeLeftSec > 0
-        ? `❄️ مجمد (${freezeLeftSec.toFixed(1)}ث) — ⏱️ ${timeLeftSec.toFixed(1)}ث`
-        : `⏱️ ${timeLeftSec.toFixed(1)} ثانية`;
+      if (ov) ov.classList.toggle("is-grace-active87", Boolean(graceActive));
+      lbl.textContent = graceActive
+        ? "⏳ الفرصة الأخيرة... اكتمال الكومبو!"
+        : (freezeLeftSec > 0
+          ? `❄️ مجمد (${freezeLeftSec.toFixed(1)}ث) — ⏱️ ${timeLeftSec.toFixed(1)}ث`
+          : `⏱️ ${timeLeftSec.toFixed(1)} ثانية`);
     }
     const atkBar = document.getElementById("tmBossAtkBar");
     const atkFill = document.getElementById("tmBossAtkFill");
@@ -976,7 +1002,13 @@
     heroImg.onerror = () => { heroImg.src = "./assets/chars/buddy.jpg"; };
     document.getElementById("tmHeroName").textContent = engine.persona.name;
 
-    engine.on("tick", (t) => updateTimerBar(t.timeLeftSec, t.maxTimeSec, t.freezeLeftSec, t.feverTier, t.isBossFloor, t.bossAttackCooldownSec, t.bossAttackMaxSec));
+    engine.on("tick", (t) => updateTimerBar(t.timeLeftSec, t.maxTimeSec, t.freezeLeftSec, t.feverTier, t.isBossFloor, t.bossAttackCooldownSec, t.bossAttackMaxSec, t.graceActive));
+    engine.on("tickingBombExploded", (tb) => {
+      SFX.invalid(); triggerShockwave();
+      spawnFloatText(`💥 انفجرت قنبلة موقوتة! -${tb.lostSec}ث`, "#ef4444");
+      if (tb.boardAfter) renderBoard(tb.boardAfter, false);
+      if (tb.state) updateHUD(tb.state);
+    });
     engine.on("timeWarning", ({ timeLeftSec }) => {
       const s = Math.ceil(timeLeftSec);
       if (s !== lastWarnSec && s > 0) { lastWarnSec = s; SFX.heartbeat(); }
@@ -1161,5 +1193,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "3.5", launch, close: closeUI, syncBoard };
+  window.MoaathTowerUI = { version: "3.6", launch, close: closeUI, syncBoard, isAnimatingNow: () => isAnimating };
 })();

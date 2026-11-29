@@ -50,6 +50,21 @@
     { id: "perk_skill", img: "./assets/tower_match/perks/perk_skill.png", title: "شحن فائق (+25% مهارة)", desc: "تشحن مهارة شخصيتك بشكل أسرع." }
   ];
 
+  const BOSS_WEAKNESSES_87 = [
+    { type: "sword",   icon: "⚔️", label: "نقطة ضعف: السيوف (+35%)" },
+    { type: "bolt",    icon: "⚡", label: "نقطة ضعف: البرق (+35%)" },
+    { type: "emerald", icon: "💎", label: "نقطة ضعف: الزمرد (+35%)" },
+    { type: "star",    icon: "⭐", label: "نقطة ضعف: النجوم والمهارات (+35%)" }
+  ];
+
+  const SPECIAL_COMBO_META_87 = {
+    prism_double:   { dmgMult: 2.2, scoreBonus: 130, label: "🌈 انفجار الطيف المزدوج! (مسح شامل)" },
+    prism_mega:     { dmgMult: 1.9, scoreBonus: 100, label: "✨ عاصفة الطيف الخارقة!" },
+    mega_cross_3x3: { dmgMult: 1.7, scoreBonus: 85,  label: "💥 مدفع + قنبلة (3×3 صفوف وأعمدة)!" },
+    mega_nuke_5x5:  { dmgMult: 1.6, scoreBonus: 75,  label: "💣 انفجار القنبلتين 5×5!" },
+    cross_laser:    { dmgMult: 1.4, scoreBonus: 55,  label: "⚡ تقاطع الليزر المزدوج!" }
+  };
+
   function getTodayKey() { return new Date().toISOString().slice(0, 10); }
 
   function loadDailyQuests() {
@@ -162,8 +177,28 @@
       this.perks = { swordBonus: 0, clockBonus: 0, skillBonus: 0 };
 
       this.emergencyShufflesLeft = 1;
+      this.pendingOverkillDmg = 0;
+      this.finisherReady = false;
+      this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
+      this.graceActive = false;
+      this._graceElapsedSec = 0;
+      this._graceMaxSec = 2.6;
+      this.isCascadePlaying = false;
+      this.finisherReady = false;
+      this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
       this.guardianMaxHp = this._calcFloorHp(this.floor);
       this.guardianHp = this.guardianMaxHp;
+
+      // v87: تطبيق 30% من الضرر الفائض كضربة افتتاحية ضد حارس الطابق التالي (بحد أقصى 45% من صحته)
+      let overkillDmg = 0;
+      if (this.pendingOverkillDmg > 0) {
+        const cap = Math.floor(this.guardianMaxHp * 0.45);
+        overkillDmg = Math.min(cap, this.pendingOverkillDmg);
+        this.pendingOverkillDmg = 0;
+        if (overkillDmg > 0) {
+          this.guardianHp = Math.max(1, this.guardianHp - overkillDmg);
+        }
+      }
 
       this.score = 0;
       this.bankedSafeScore = 0;
@@ -200,6 +235,70 @@
       ];
       const pick = types[(floorNum - 1) % types.length];
       return { ...pick, progress: 0, done: false };
+    }
+
+    _pickBossWeakness(floorNum, theme) {
+      const idx = Math.max(0, (Number((theme && theme.tier) || Math.ceil(floorNum / 5)) - 1)) % BOSS_WEAKNESSES_87.length;
+      return { ...BOSS_WEAKNESSES_87[idx] };
+    }
+
+    setCascadePlaying(flag) {
+      this.isCascadePlaying = Boolean(flag);
+      if (!this.isCascadePlaying && this.graceActive && this.status === "playing") {
+        this.graceActive = false;
+        this._graceElapsedSec = 0;
+        if (this.timeLeftSec > 0) {
+          this._emit("graceSurvived", { timeLeftSec: this.timeLeftSec, state: this.getPublicState() });
+        } else {
+          this._finishGame("timeout");
+        }
+      }
+    }
+
+    _checkFinisherState() {
+      const canFinish = Boolean(
+        this.status === "playing" &&
+        this.isBossFloor &&
+        this.guardianHp > 0 &&
+        this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.15)
+      );
+      if (canFinish && !this.finisherReady) {
+        this.finisherReady = true;
+        this._emit("finisherReady", {
+          bossName: this.bossTheme?.name || "الزعيم",
+          hpLeft: this.guardianHp,
+          state: this.getPublicState()
+        });
+      } else if (!canFinish && this.finisherReady) {
+        this.finisherReady = false;
+      }
+    }
+
+    executeFinisher() {
+      if (this.status !== "playing" || !this.finisherReady || this.guardianHp <= 0) return { ok: false };
+      this.finisherReady = false;
+      const prevHp = this.guardianHp;
+      const finisherDmg = prevHp + Math.max(40, Math.round(this.guardianMaxHp * 0.12));
+      const excess = Math.max(0, finisherDmg - prevHp);
+      if (excess > 0) this.pendingOverkillDmg += Math.round(excess * 0.30);
+
+      this.guardianHp = 0;
+      const addedSec = this.ceilingGuardianActive ? 0 : 3.0;
+      if (addedSec > 0) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
+      const bonusScore = Math.max(10, Math.round((150 * this.riskMultiplier * this.dynamicBoostMult) / 20));
+      this.score += bonusScore;
+
+      this.board.clearAllTickingBombs();
+      const payload = {
+        damage: finisherDmg,
+        addedSec,
+        bonusScore,
+        bossName: this.bossTheme?.name || "زعيم البرج",
+        state: this.getPublicState()
+      };
+      this._emit("finisherExecuted", payload);
+      this._onFloorDefeated();
+      return { ok: true, ...payload };
     }
 
     _calcFloorHp(floorNum) {
@@ -295,7 +394,35 @@
         this._emit("timeWarning", { timeLeftSec: this.timeLeftSec });
       }
 
+      // v87: نظام «الفرصة الأخيرة» — انتظار اكتمال سلسلة الكومبو الجارية قبل إنهاء الوقت
+      if (this.timeLeftSec > 0 && this.graceActive) {
+        this.graceActive = false;
+        this._graceElapsedSec = 0;
+        this._emit("graceSurvived", { timeLeftSec: this.timeLeftSec, state: this.getPublicState() });
+      }
+
       if (this.timeLeftSec <= 0) {
+        const uiAnim = Boolean(this.isCascadePlaying || (window.MoaathTowerUI && typeof window.MoaathTowerUI.isAnimatingNow === "function" && window.MoaathTowerUI.isAnimatingNow()));
+        if (uiAnim && this._graceElapsedSec < this._graceMaxSec) {
+          if (!this.graceActive) {
+            this.graceActive = true;
+            this._emit("lastSecondGraceStart", { maxGraceSec: this._graceMaxSec });
+          }
+          this._graceElapsedSec += dtSec;
+          this._emit("tick", {
+            timeLeftSec: 0,
+            maxTimeSec: this.maxTimeSec,
+            freezeLeftSec: this.freezeLeftSec,
+            feverLeftSec: this.feverLeftSec,
+            feverTier: this.feverTier,
+            bossAttackCooldownSec: this.bossAttackCooldownSec,
+            bossAttackMaxSec: this.bossAttackMaxSec,
+            isBossFloor: this.isBossFloor,
+            graceActive: true
+          });
+          return;
+        }
+        this.graceActive = false;
         this._finishGame("timeout");
         return;
       }
@@ -308,7 +435,8 @@
         feverTier: this.feverTier,
         bossAttackCooldownSec: this.bossAttackCooldownSec,
         bossAttackMaxSec: this.bossAttackMaxSec,
-        isBossFloor: this.isBossFloor
+        isBossFloor: this.isBossFloor,
+        graceActive: false
       });
     }
 
@@ -338,6 +466,11 @@
       }
       else if (tier === 3) { this.timeLeftSec = Math.max(1, this.timeLeftSec - 2.0); label = "🐉 تنين الزمرد استنزف ثانيتين!"; }
       else { this.board.applyIceObstacles(2, 2); label = "❄️ سيد البرج جمّد قطعتين!"; }
+      // v87: زرع قنبلة موقوتة (4 حركات) من الزعماء المتقدمين
+      if (this.floor >= 5) {
+        const planted = this.board.spawnTickingBomb(4);
+        if (planted) label += " + 💣 قنبلة موقوتة (4 حركات)!";
+      }
       this._emit("bossAttack", { tier, label, boardAfter: this.board.getSnapshot(), state: this.getPublicState() });
     }
 
@@ -389,14 +522,29 @@
         this.bossAttackCooldownSec = this.bossAttackMaxSec;
       }
 
+      // v87: نقاط ضعف الزعماء (+35%) + دمج القطع الخارقة + عكس القنابل الموقوتة
+      const spComboMeta = t.specialComboType ? SPECIAL_COMBO_META_87[t.specialComboType] : null;
+      const spComboMult = spComboMeta ? spComboMeta.dmgMult : 1.0;
+
+      if (this.isBossFloor && !this.bossWeakness) {
+        this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
+      }
+      const weakType = (this.isBossFloor && this.bossWeakness) ? this.bossWeakness.type : null;
+      const weaknessHit = Boolean(weakType && (byType[weakType] || 0) > 0);
+      const weaknessMult = weaknessHit ? 1.35 : 1.0;
+
+      const bombsDefused = Number(t.bombsDefused || 0);
+      const bombReflectDmg = bombsDefused > 0 ? bombsDefused * (110 + this.floor * 8) : 0;
+
       const rawDmg =
         byType.sword * 14 * swordMult * (isCrit ? 1.4 : 1) +
         byType.bolt * 12 +
         byType.emerald * (this.isBossFloor ? 16 : 10) +
         byType.coin * 4 + byType.star * 5 + byType.clock * 4 +
-        t.specialsTriggered * 30 + t.locksBroken * 15 + (t.iceBroken || 0) * 14;
+        t.specialsTriggered * 30 + t.locksBroken * 15 + (t.iceBroken || 0) * 14 +
+        bombReflectDmg;
 
-      const finalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * bossMult * feverMult * (bossStunned ? 1.5 : 1)));
+      const finalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * bossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
 
       let addedSec = 0;
       if (byType.clock > 0) addedSec += byType.clock * (0.9 + clockExtra) * clockModMult;
@@ -425,7 +573,13 @@
         this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
       }
 
-      const goldenBonus = (t.goldenCollected || 0) * 180 + (t.chestsOpened || 0) * 250;
+      if (bombsDefused > 0 && !this.ceilingGuardianActive) {
+        const bombSec = 1.5 * bombsDefused;
+        addedSec += bombSec;
+        this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + bombSec);
+      }
+
+      const goldenBonus = (t.goldenCollected || 0) * 180 + (t.chestsOpened || 0) * 250 + (spComboMeta ? spComboMeta.scoreBonus : 0) + bombsDefused * 120;
       const rawScore =
         t.clearedCount * 10 + byType.coin * 24 * coinMult +
         t.specialsTriggered * 60 + t.locksBroken * 35 + (t.iceBroken || 0) * 25 + goldenBonus;
@@ -463,7 +617,53 @@
       this.skillCharge = Math.min(100, Math.round(this.skillCharge + chargeGain));
       if (!prevReady && this.skillCharge >= 100) this._emit("skillReady", { persona: this.persona });
 
+      const prevHp = this.guardianHp;
+      const wasFinisherReady = this.finisherReady;
       this.guardianHp = Math.max(0, this.guardianHp - finalDmg);
+
+      let finisherKill = false;
+      let overkillCarry = 0;
+      if (this.guardianHp <= 0) {
+        // v87: نقل 30% من الضرر الفائض للطابق التالي + مكافأة إنهاء الضربة القاضية (+3ث)
+        const excess = Math.max(0, finalDmg - prevHp);
+        if (excess > 0) {
+          overkillCarry = Math.round(excess * 0.30);
+          this.pendingOverkillDmg += overkillCarry;
+        }
+        if (wasFinisherReady) {
+          finisherKill = true;
+          this.finisherReady = false;
+          if (!this.ceilingGuardianActive) {
+            addedSec += 3.0;
+            this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + 3.0);
+          }
+        }
+        this.board.clearAllTickingBombs();
+      } else {
+        this._checkFinisherState();
+      }
+
+      // v87: تقليص عدّاد القنابل الموقوتة الباقية على الرقعة بعد الحركة (إن لم يُهزم الطابق)
+      let bombsExploded = 0;
+      let boardSnapshotFinal = res.boardAfter;
+      if (this.guardianHp > 0 && typeof this.board.tickDownBombs === "function") {
+        const bTick = this.board.tickDownBombs();
+        if (bTick.explodedCount > 0) {
+          bombsExploded = bTick.explodedCount;
+          const lostSec = 3.0 * bombsExploded;
+          this.timeLeftSec = Math.max(0, this.timeLeftSec - lostSec);
+          boardSnapshotFinal = this.board.getSnapshot();
+          this._emit("tickingBombExploded", {
+            count: bombsExploded,
+            lostSec,
+            coords: bTick.explodedCoords,
+            boardAfter: boardSnapshotFinal,
+            state: this.getPublicState()
+          });
+        } else {
+          boardSnapshotFinal = this.board.getSnapshot();
+        }
+      }
 
       if (this.mode !== "practice") {
         const qRes = updateDailyQuests({ specials: t.specialsTriggered || 0, maxCombo: t.maxCombo });
@@ -473,10 +673,15 @@
       const payload = {
         swap: res.swap, steps: res.steps, totals: t, damage: finalDmg,
         addedSec: Number(addedSec.toFixed(1)), gainedScore, isCrit, bossStunned,
+        weaknessHit, weaknessLabel: weaknessHit && this.bossWeakness ? this.bossWeakness.label : "",
+        specialComboType: t.specialComboType || null,
+        specialComboLabel: spComboMeta ? spComboMeta.label : "",
+        bombsDefused, bombReflectDmg, bombsExploded,
+        finisherKill, overkillCarry,
         miniObjCompleted, wildcardSpawned: !!res.wildcardSpawned,
         goldenCollected: t.goldenCollected || 0, chestsOpened: t.chestsOpened || 0,
         feverTier: this.feverTier, reshuffled: res.reshuffled,
-        boardAfter: res.boardAfter, state: this.getPublicState()
+        boardAfter: boardSnapshotFinal, state: this.getPublicState()
       };
       this._emit("move", payload);
 
@@ -527,7 +732,20 @@
 
       if (addedSec > 0) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
       if (bonusScore > 0) this.score += Math.max(1, Math.round((bonusScore * this.riskMultiplier * this.dynamicBoostMult) / 20));
-      if (directDmg > 0) this.guardianHp = Math.max(0, this.guardianHp - directDmg);
+      if (directDmg > 0 && this.isBossFloor && this.bossWeakness && this.bossWeakness.type === "star") {
+        directDmg = Math.round(directDmg * 1.35);
+      }
+      if (directDmg > 0) {
+        const prevSkHp = this.guardianHp;
+        this.guardianHp = Math.max(0, this.guardianHp - directDmg);
+        if (this.guardianHp <= 0) {
+          const skExcess = Math.max(0, directDmg - prevSkHp);
+          if (skExcess > 0) this.pendingOverkillDmg += Math.round(skExcess * 0.30);
+          this.board.clearAllTickingBombs();
+        } else {
+          this._checkFinisherState();
+        }
+      }
 
       const payload = {
         persona: p, directDmg, addedSec, bonusScore, freezeSec: sp.freezeSec || 0, hint,
@@ -614,14 +832,22 @@
       }
 
       let bossLocks = [];
+      let tickingBombsPlanted = 0;
+      this.board.clearAllTickingBombs();
       if (this.isBossFloor) {
         const lockCount = this.floor <= 5 ? 1 : Math.min(4, 2 + Math.floor(this.floor / 6));
         bossLocks = this.board.applyBossLocks(lockCount);
         if (this.floor >= 10) this.board.spawnChainBarrel();
+        // v87: زرع قنبلة موقوتة للزعيم عند الدخول للطابق 5+ (وقنبلتين في طوابق 15+)
+        const bCnt = this.floor >= 15 ? 2 : 1;
+        for (let bi = 0; bi < bCnt; bi++) {
+          if (this.board.spawnTickingBomb(4)) tickingBombsPlanted++;
+        }
       }
 
       this._emit("floorCleared", {
         newFloor: this.floor, isBossFloor: this.isBossFloor, bossTheme: this.bossTheme,
+        bossWeakness: this.bossWeakness, overkillDmg, tickingBombsPlanted,
         timeRefill, bossLocks, floorModifier: this.floorModifier,
         boardAfter: this.board.getSnapshot(), state: this.getPublicState()
       });
@@ -654,7 +880,9 @@
         riskMultiplier: this.riskMultiplier, skillCharge: this.skillCharge, persona: this.persona,
         maxCombo: this.maxCombo, totalMoves: this.totalMoves, floorsCleared: this.floorsCleared,
         bossesDefeated: this.bossesDefeated, emergencyShufflesLeft: this.emergencyShufflesLeft,
-        activeItem: this.activeItem, opponentTargetScore: this.opponentTargetScore
+        activeItem: this.activeItem, opponentTargetScore: this.opponentTargetScore,
+        bossWeakness: this.bossWeakness, finisherReady: this.finisherReady,
+        graceActive: this.graceActive, pendingOverkillDmg: this.pendingOverkillDmg
       };
     }
 
@@ -670,5 +898,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.0", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "3.1", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();

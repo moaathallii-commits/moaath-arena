@@ -69,7 +69,8 @@
         wildcard: !!opts.wildcard,
         barrel: !!opts.barrel,
         chest: !!opts.chest,
-        stone: !!opts.stone
+        stone: !!opts.stone,
+        bombTimer: Math.max(0, parseInt(opts.bombTimer, 10) || 0)
       };
     }
 
@@ -191,6 +192,55 @@
         }
       }
       return removed;
+    }
+
+    // v87: القنابل الموقوتة للزعماء المتقدمين (تحتفظ بلونها لإمكانية تفكيكها بالمطابقة أو التفجير)
+    spawnTickingBomb(turns = 4) {
+      const pool = [];
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (t && this._isMovable(t) && !t.special && !t.golden && !t.wildcard && !(t.bombTimer > 0)) {
+            pool.push({ r, c });
+          }
+        }
+      }
+      if (!pool.length) return null;
+      const pick = pool[Math.floor(this.rng() * pool.length)];
+      this.grid[pick.r][pick.c].bombTimer = Math.max(2, parseInt(turns, 10) || 4);
+      return pick;
+    }
+
+    tickDownBombs() {
+      let explodedCount = 0;
+      const explodedCoords = [];
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const cell = this.grid[r][c];
+          if (cell && cell.bombTimer > 0) {
+            cell.bombTimer--;
+            if (cell.bombTimer <= 0) {
+              explodedCount++;
+              explodedCoords.push({ r, c });
+              this.grid[r][c] = this._makeTile(this._randomType());
+            }
+          }
+        }
+      }
+      return { explodedCount, explodedCoords };
+    }
+
+    clearAllTickingBombs() {
+      let cleared = 0;
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          if (this.grid[r][c] && this.grid[r][c].bombTimer > 0) {
+            this.grid[r][c].bombTimer = 0;
+            cleared++;
+          }
+        }
+      }
+      return cleared;
     }
 
     applyBossLocks(count = 2) {
@@ -459,34 +509,89 @@
     _resolveSpecialSwap(r1, c1, r2, c2, cellAt1, cellAt2) {
       const toClear = new Map();
       const specialsTriggered = [];
+      let specialComboType = null;
       const addCell = (r, c) => {
         if (this.inBounds(r, c) && this.grid[r][c] && !this.grid[r][c].stone) toClear.set(`${r},${c}`, { r, c });
       };
       addCell(r1, c1);
       addCell(r2, c2);
 
-      if (cellAt1.special === "prism_core" && cellAt2.special === "prism_core") {
+      const s1 = cellAt1.special;
+      const s2 = cellAt2.special;
+      const isLine = (s) => s === "row_blast" || s === "col_blast";
+
+      if (s1 === "prism_core" && s2 === "prism_core") {
+        // طيف + طيف: مسح شامل للرقعة مع كسر جميع الأقفال والجليد
+        specialComboType = "prism_double";
         specialsTriggered.push({ type: "prism_double", r: r2, c: c2 });
-        for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) addCell(r, c);
-      } else if (cellAt1.special === "prism_core" || cellAt2.special === "prism_core") {
-        const targetType = cellAt1.special === "prism_core" ? cellAt2.type : cellAt1.type;
-        specialsTriggered.push({ type: "prism_core", r: r2, c: c2, targetType });
         for (let r = 0; r < this.rows; r++) {
           for (let c = 0; c < this.cols; c++) {
-            if (this.grid[r][c]?.type === targetType) addCell(r, c);
+            const cell = this.grid[r][c];
+            if (cell && !cell.stone) {
+              if (cell.locked > 0) cell.locked = 0;
+              if (cell.ice > 1) cell.ice = 1;
+              addCell(r, c);
+            }
           }
         }
-      } else if (cellAt1.special && cellAt2.special) {
-        specialsTriggered.push({ type: "super_cross", r: r2, c: c2 });
-        for (let dr = -1; dr <= 1; dr++) for (let c = 0; c < this.cols; c++) addCell(r2 + dr, c);
-        for (let dc = -1; dc <= 1; dc++) for (let r = 0; r < this.rows; r++) addCell(r, c2 + dc);
+      } else if (s1 === "prism_core" || s2 === "prism_core") {
+        const other = s1 === "prism_core" ? cellAt2 : cellAt1;
+        const targetType = other.type;
+        if (other.special) {
+          // طيف + مدفع/قنبلة: تفجير كل قطع نفس اللون بقدرة القطعة الخارقة!
+          specialComboType = "prism_mega";
+          specialsTriggered.push({ type: "prism_mega", r: r2, c: c2, targetType, otherSpecial: other.special });
+          const matches = [];
+          for (let r = 0; r < this.rows; r++) {
+            for (let c = 0; c < this.cols; c++) {
+              if (this.grid[r][c]?.type === targetType && !this.grid[r][c].stone) matches.push({ r, c });
+            }
+          }
+          matches.forEach(({ r, c }, idx) => {
+            addCell(r, c);
+            const effSp = other.special === "bomb_3x3"
+              ? "bomb_3x3"
+              : (idx % 2 === 0 ? "row_blast" : "col_blast");
+            this._expandSpecialArea(effSp, r, c, addCell);
+          });
+        } else {
+          specialComboType = "prism_color";
+          specialsTriggered.push({ type: "prism_core", r: r2, c: c2, targetType });
+          for (let r = 0; r < this.rows; r++) {
+            for (let c = 0; c < this.cols; c++) {
+              if (this.grid[r][c]?.type === targetType) addCell(r, c);
+            }
+          }
+        }
+      } else if (s1 && s2) {
+        if ((s1 === "bomb_3x3" && isLine(s2)) || (s2 === "bomb_3x3" && isLine(s1))) {
+          // مدفع + قنبلة: مسح 3 صفوف و3 أعمدة كاملة!
+          specialComboType = "mega_cross_3x3";
+          specialsTriggered.push({ type: "mega_cross_3x3", r: r2, c: c2 });
+          for (let dr = -1; dr <= 1; dr++) for (let c = 0; c < this.cols; c++) addCell(r2 + dr, c);
+          for (let dc = -1; dc <= 1; dc++) for (let r = 0; r < this.rows; r++) addCell(r, c2 + dc);
+        } else if (s1 === "bomb_3x3" && s2 === "bomb_3x3") {
+          // قنبلة + قنبلة: انفجار نووي 5×5 شامل!
+          specialComboType = "mega_nuke_5x5";
+          specialsTriggered.push({ type: "mega_nuke_5x5", r: r2, c: c2 });
+          for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) addCell(r2 + dr, c2 + dc);
+        } else {
+          // مدفع + مدفع: تقاطع ليزر عمودي وأفقي كامل!
+          specialComboType = "cross_laser";
+          specialsTriggered.push({ type: "cross_laser", r: r2, c: c2 });
+          for (let c = 0; c < this.cols; c++) addCell(r2, c);
+          for (let r = 0; r < this.rows; r++) addCell(r, c2);
+        }
       } else {
-        const spR = cellAt1.special ? r1 : r2, spC = cellAt1.special ? c1 : c2;
-        const spType = cellAt1.special ? cellAt1.special : cellAt2.special;
+        const spR = s1 ? r1 : r2, spC = s1 ? c1 : c2;
+        const spType = s1 || s2;
         specialsTriggered.push({ type: spType, r: spR, c: spC });
         this._expandSpecialArea(spType, spR, spC, addCell);
       }
-      return this._executeClearMap(toClear, [], specialsTriggered, 1);
+
+      const step = this._executeClearMap(toClear, [], specialsTriggered, 1);
+      step.specialComboType = specialComboType;
+      return step;
     }
 
     _clearGroups(groups, comboLevel, pivot) {
@@ -527,7 +632,7 @@
     _executeClearMap(toClear, spawns, specialsTriggered, comboLevel) {
       const cleared = [];
       const clearedByType = { sword: 0, clock: 0, coin: 0, star: 0, emerald: 0, bolt: 0 };
-      let locksBroken = 0, iceBroken = 0, goldenCollected = 0, chestsOpened = 0, barrelsExploded = 0;
+      let locksBroken = 0, iceBroken = 0, goldenCollected = 0, chestsOpened = 0, barrelsExploded = 0, bombsDefused = 0;
 
       // فحص المجاورات: أقفال + براميل متفجرة + صندوق الغنيمة الخاطف
       const adjChecked = new Set();
@@ -571,6 +676,7 @@
         if (cell.ice > 1) { cell.ice--; iceBroken++; return; }
         if (cell.ice === 1) { cell.ice = 0; iceBroken++; }
         if (cell.golden) goldenCollected++;
+        if (cell.bombTimer > 0) { bombsDefused++; cell.bombTimer = 0; }
 
         cleared.push({ r, c, uid: cell.uid, type: cell.type, special: cell.special, golden: cell.golden });
         if (clearedByType[cell.type] !== undefined) clearedByType[cell.type]++;
@@ -585,7 +691,7 @@
 
       return {
         comboLevel, cleared, clearedByType, spawns, specialsTriggered,
-        locksBroken, iceBroken, goldenCollected, chestsOpened, barrelsExploded,
+        locksBroken, iceBroken, goldenCollected, chestsOpened, barrelsExploded, bombsDefused,
         drops: [], refills: []
       };
     }
@@ -616,7 +722,8 @@
         clearedCount: 0,
         clearedByType: { sword: 0, clock: 0, coin: 0, star: 0, emerald: 0, bolt: 0 },
         maxCombo, specialsTriggered: 0, locksBroken: 0, iceBroken: 0,
-        goldenCollected: 0, chestsOpened: 0, barrelsExploded: 0
+        goldenCollected: 0, chestsOpened: 0, barrelsExploded: 0,
+        bombsDefused: 0, specialComboType: null
       };
       steps.forEach((st) => {
         totals.clearedCount += st.cleared.length;
@@ -626,6 +733,8 @@
         totals.goldenCollected += st.goldenCollected || 0;
         totals.chestsOpened += st.chestsOpened || 0;
         totals.barrelsExploded += st.barrelsExploded || 0;
+        totals.bombsDefused += st.bombsDefused || 0;
+        if (st.specialComboType && !totals.specialComboType) totals.specialComboType = st.specialComboType;
         Object.keys(st.clearedByType).forEach((k) => {
           totals.clearedByType[k] = (totals.clearedByType[k] || 0) + st.clearedByType[k];
         });
@@ -708,5 +817,5 @@
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.0", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.1", createSeededRNG, TowerBoard };
 })();
