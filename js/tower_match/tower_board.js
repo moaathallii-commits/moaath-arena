@@ -272,6 +272,7 @@
         this.grid[pick.r][pick.c].golden = true;
         placedGold++;
       }
+      if (this.findMatchGroups().length > 0) this.resolvePendingMatches();
       if (!this.hasValidMoves()) this.shuffleBoard();
       return { placedChests, placedGold, boardAfter: this.getSnapshot() };
     }
@@ -476,10 +477,17 @@
         guard++;
       }
 
-      // مكافأة الجوكر التلقائية عند الوصول لكومبو ×4 فأكثر
+      // مكافأة الجوكر التلقائية عند الوصول لكومبو ×4 فأكثر (مع ضمان عدم ترك 3 قطع متطابقة جامدة)
       let wildcardSpawned = null;
       if (comboLevel >= 4) {
         wildcardSpawned = this.spawnWildcardTile();
+      }
+      if (this.findMatchGroups().length > 0) {
+        const extra = this.resolvePendingMatches();
+        if (extra.steps.length) {
+          extra.steps.forEach((es) => steps.push(es));
+          comboLevel += extra.steps.length;
+        }
       }
 
       let reshuffled = false;
@@ -529,6 +537,13 @@
         guard++;
       }
 
+      if (this.findMatchGroups().length > 0) {
+        const extra = this.resolvePendingMatches();
+        if (extra.steps.length) {
+          extra.steps.forEach((es) => steps.push(es));
+          comboLevel += extra.steps.length;
+        }
+      }
       let reshuffled = false;
       if (!this.hasValidMoves()) { this.shuffleBoard(); reshuffled = true; }
 
@@ -895,5 +910,5 @@
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.4", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.5", createSeededRNG, TowerBoard };
 })();

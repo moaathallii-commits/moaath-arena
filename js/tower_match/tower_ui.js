@@ -62,7 +62,7 @@
   const CHAR_IMG_MAP = {
     buddy: "./assets/chars/buddy.jpg", lolo: "./assets/chars/lulu.jpg", noor: "./assets/chars/noor.jpg",
     chef: "./assets/chars/chef.jpg", pastry: "./assets/chars/pastry.jpg", athlete: "./assets/chars/athlete.jpg",
-    sheikh: "./assets/chars/sheikh.jpg", saver: "./assets/chars/saver.jpg", homemaker: "./assets/chars/sara.jpg",
+    sheikh: "./assets/chars/sheikh.jpg", saver: "./assets/chars/saver.jpg", homemaker: "./assets/chars/homemaker.jpg",
     coach_sakhr: "./assets/chars/coach_sakhr.jpg", grand_chef: "./assets/chars/grand_chef.jpg",
     princess_layla: "./assets/chars/princess_layla.jpg", butler_farid: "./assets/chars/butler_farid.jpg",
     friend_fadi: "./assets/chars/friend_fadi.jpg", anime_zain: "./assets/chars/anime_zain.jpg",
@@ -156,9 +156,9 @@
       .tm-hp-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
       .tm-combo-badge { font-size: 10.5px; font-weight: 900; color: #fde047; min-height: 15px; text-align: center; }
 
-      .tm-float-fx { position: absolute; top: 14%; transform: translate(-50%, -50%); font-size: 12.5px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.95); animation: tmFloatUp 0.72s ease-out forwards; z-index: 8; white-space: nowrap; }
-      .tm-float-fx.lane-dmg { left: 24%; }
-      .tm-float-fx.lane-aux { left: 76%; }
+      .tm-float-fx { position: absolute; left: 50%; top: 8%; transform: translate(-50%, -50%); font-size: 11.5px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.95); animation: tmFloatUp 0.75s ease-out forwards; z-index: 8; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; padding: 1px 8px; border-radius: 999px; background: rgba(7, 12, 24, 0.58); }
+      .tm-float-fx.lane-dmg { left: 50%; top: 10%; }
+      .tm-float-fx.lane-aux { left: 50%; top: 84%; }
       .tm-proj { position: fixed; width: 11px; height: 11px; border-radius: 50%; pointer-events: none; z-index: 99999; will-change: transform, opacity; transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.26s ease; }
 
       /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
@@ -673,7 +673,7 @@
     const el = document.createElement("div");
     el.className = `tm-float-fx ${laneCls}`;
     el.style.color = color;
-    el.style.top = `${14 + jitterY}%`;
+    el.style.top = isDmgLane ? `${8 + (jitterY ? 8 : 0)}%` : `${80 + (jitterY ? 8 : 0)}%`;
     el.textContent = s;
     stage.appendChild(el);
     setTimeout(() => el.remove(), 720);
@@ -844,6 +844,13 @@
         setTimeout(() => el.remove(), 135);
       }
     }
+    // v91 (v90.1 fix): تنظيف أي عنصر DOM يتيم خارج tileDomMap لمنع تراكب الأحجار أو توهم تطابق غير منفجر
+    Array.from(boardEl.children).forEach((child) => {
+      if (child.classList && child.classList.contains("tm-tile") && !child.classList.contains("is-popping")) {
+        const mapped = tileDomMap.get(child.dataset.uid) || tileDomMap.get(Number(child.dataset.uid));
+        if (mapped !== child) child.remove();
+      }
+    });
     if (hasNullCell && window.ArenaSmooth85 && typeof window.ArenaSmooth85.ensureNoEmptyCells === "function") {
       setTimeout(() => window.ArenaSmooth85.ensureNoEmptyCells(), 35);
     }
@@ -921,10 +928,14 @@
     document.getElementById("tmHpFill").style.width = `${hpPct}%`;
     document.getElementById("tmHpText").textContent = st.bonusTreasureActive ? "💎 اجمع الذهب والصناديق ×2!" : `${st.guardianHp} / ${st.guardianMaxHp}`;
 
-    document.getElementById("tmBossTitle").textContent = st.isBossFloor ? `👑 ${st.bossTheme?.name || "زعيم البرج"}` : `حارس الطابق ${st.floor}`;
-    document.getElementById("tmBossTag").textContent = (st.bossTheme && st.bossTheme.tag)
-      ? st.bossTheme.tag
-      : (st.isBossFloor ? "زعيم البرج" : `المستوى ${st.floor}`);
+    document.getElementById("tmBossTitle").textContent = st.bonusTreasureActive
+      ? "💎 خزينة الكنز السريع"
+      : (st.isBossFloor ? `👑 ${st.bossTheme?.name || "زعيم البرج"}` : `حارس الطابق ${st.floor}`);
+    document.getElementById("tmBossTag").textContent = st.bonusTreasureActive
+      ? "نقاط ×2 • اجمع الصناديق!"
+      : ((st.bossTheme && st.bossTheme.tag)
+        ? st.bossTheme.tag
+        : (st.isBossFloor ? "زعيم البرج" : `المستوى ${st.floor}`));
     if (st.bossTheme?.src) {
       const bImg = document.getElementById("tmBossImg");
       if (bImg.getAttribute("src") !== st.bossTheme.src) {
@@ -952,11 +963,22 @@
       synChips.map((s) => `<span class="tm-buff-chip is-synergy88">${s}</span>`).join("");
 
     const ghostBar = document.getElementById("tmGhostBar");
-    if (st.opponentTargetScore > 0) {
+    const hasWeeklyRivals91 = Boolean(
+      window.ArenaApp &&
+      window.ArenaApp._activeArenaMode85 === "weekly" &&
+      Array.isArray(window.__WEEKLY_RIVALS_90__) &&
+      window.__WEEKLY_RIVALS_90__.length > 0 &&
+      window.ArenaCompetitive90 &&
+      typeof window.ArenaCompetitive90.syncLiveRival === "function"
+    );
+    if (hasWeeklyRivals91) {
+      ghostBar.style.display = "flex";
+      window.ArenaCompetitive90.syncLiveRival(st.score);
+    } else if (st.opponentTargetScore > 0) {
       ghostBar.style.display = "flex";
       document.getElementById("tmGhostTarget").textContent = st.opponentTargetScore.toLocaleString();
       const diff = st.score - st.opponentTargetScore;
-      document.getElementById("tmGhostStatus").textContent = diff >= 0 ? `✅ متقدم +${diff}` : `⚔️ متبقٍ ${Math.abs(diff)}`;
+      document.getElementById("tmGhostStatus").textContent = diff >= 0 ? `✅ متقدم +${diff.toLocaleString()}` : `⚔️ متبقٍ ${Math.abs(diff).toLocaleString()}`;
     } else {
       ghostBar.style.display = "none";
     }
@@ -1198,7 +1220,15 @@
     const pId = engine.personaId;
     const heroImg = document.getElementById("tmHeroImg");
     heroImg.src = CHAR_IMG_MAP[pId] || `./assets/chars/${pId}.jpg`;
-    heroImg.onerror = () => { heroImg.src = "./assets/chars/buddy.jpg"; };
+    heroImg.onerror = () => {
+      if (pId === "homemaker" && !heroImg.dataset.triedSara) {
+        heroImg.dataset.triedSara = "1";
+        heroImg.src = "./assets/chars/sara.jpg";
+        return;
+      }
+      heroImg.onerror = null;
+      heroImg.src = (window.ArenaVoice && window.ArenaVoice.getCharFallbackSvg) ? window.ArenaVoice.getCharFallbackSvg(pId) : "./assets/chars/buddy.jpg";
+    };
     document.getElementById("tmHeroName").textContent = engine.persona.name;
 
     engine.on("tick", (t) => updateTimerBar(t.timeLeftSec, t.maxTimeSec, t.freezeLeftSec, t.feverTier, t.isBossFloor, t.bossAttackCooldownSec, t.bossAttackMaxSec, t.graceActive, t.bonusTreasureActive));
@@ -1403,5 +1433,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.0", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.1", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();

@@ -940,15 +940,19 @@
       this.bonusTreasureScoreGained = 0;
       this.isBossFloor = false;
       this.finisherReady = false;
+      this.bossWeakness = null;
       this.guardianMaxHp = 9999;
       this.guardianHp = 9999;
+      const vaultSvg91 = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><radialGradient id="g" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#fef08a"/><stop offset="60%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#78350f"/></radialGradient></defs><circle cx="40" cy="40" r="38" fill="url(#g)" stroke="#fde047" stroke-width="3"/><rect x="18" y="34" width="44" height="28" rx="6" fill="#451a03" stroke="#fde047" stroke-width="2.5"/><path d="M18 36 Q40 16 62 36" fill="#92400e" stroke="#fde047" stroke-width="2.5"/><rect x="35" y="40" width="10" height="12" rx="3" fill="#fde047"/></svg>');
       this.bossTheme = {
         tier: 77,
-        name: "💎 خزينة الكنز السريع (12ث)",
+        name: "💎 خزينة الكنز السريع",
+        src: vaultSvg91,
+        fallbackSrc: vaultSvg91,
         accent: "#facc15",
         bgTop: "#422006",
         bgBot: "#78350f",
-        tag: "نقاط ×2 • اجمع الصناديق والذهب!"
+        tag: "نقاط ×2 • اجمع الصناديق!"
       };
       const setup = typeof this.board.setupBonusTreasureBoard === "function"
         ? this.board.setupBonusTreasureBoard(4, 6)
@@ -1122,5 +1126,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.4", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "3.5", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();
