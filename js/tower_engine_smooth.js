@@ -93,7 +93,7 @@
     // Warm Cache Storage quietly in background
     if ('caches' in window) {
       try {
-        const cache = await caches.open('moaath-arena-smart-cache-v90');
+        const cache = await caches.open('moaath-arena-smart-cache-v91');
         await Promise.allSettled(urls.map((u) => cache.match(u).then((m) => m || cache.add(u).catch(() => {}))));
       } catch (_) {}
     }
@@ -301,9 +301,11 @@
     const elapsed = ts - fpsLastTs;
     if (elapsed >= 2000) {
       const fps = (fpsFrames * 1000) / elapsed;
-      if (fps < 42) {
+      // v91 (v90.1 fix): عدم فرض lite-fx تلقائياً إذا اختار المستخدم جودة «كاملة» أو أثناء تسجيل الشاشة
+      const userPrefGfx = localStorage.getItem('arena_gfx_mode_v86') || 'full';
+      if (fps < 24 && userPrefGfx !== 'full') {
         lowFpsStrikes++;
-        if (lowFpsStrikes >= 2 && !document.body.classList.contains('lite-fx')) {
+        if (lowFpsStrikes >= 4 && !document.body.classList.contains('lite-fx')) {
           document.body.classList.add('lite-fx');
         }
       } else {

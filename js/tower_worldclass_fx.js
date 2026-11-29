@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 5: World-Class Game Feel & Supreme Guardian Overlord (v90)
+ * Moaath Arena World — Phase 5: World-Class Game Feel & Supreme Guardian Overlord (v91)
  * المسار في GitHub: js/tower_worldclass_fx.js
  * الميزات العالمية المضافة في المرحلة 5:
  * 1. التوقف اللحظي للضربة (Hit-Stop 40ms) عند التفجيرات الكبرى وهزيمة الزعيم لتعظيم الإحساس بالقوة
@@ -729,6 +729,16 @@
           }
           if (window.ArenaApp && typeof window.ArenaApp.toast === 'function') {
             window.ArenaApp.toast(`🏆 أسقطت الحارس المطلق! +300 نقطة و +6ث — استعد للطور ${nextPhase}!`, false);
+          }
+        } else if ((ev === 'floorCleared' || ev === 'skillUsed' || ev === 'bonusTreasureEnded') && gSys && !gSys.active && typeof gSys.awakenIfReached === 'function') {
+          // v91 (v90.1 fix): إيقاظ فوري للحارس المطلق بصفر تأخير عند كسر الرقم عبر مكافأة الطابق أو المهارة أو طابق الكنز!
+          const curScore91 = Number((payload && payload.state && payload.state.score) || this.score || 0);
+          gSys.awakenIfReached(curScore91);
+          if (gSys.active && activeSupremeTheme851 && payload && payload.state) {
+            payload.state.isBossFloor = true;
+            payload.state.bossTheme = activeSupremeTheme851;
+            payload.state.guardianHp = this.guardianHp;
+            payload.state.guardianMaxHp = this.guardianMaxHp;
           }
         }
       } catch (_) {}

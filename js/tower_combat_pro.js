@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v87.1)
+ * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v91)
  * المسار في GitHub: js/tower_combat_pro.js
  * يغطي الواجهة والتفاعل والمؤثرات للبنود الستة في الدفعة 3:
  * 1. دمج القطع الخارقة (Special + Special Combos: مدفع+قنبلة 3×3، طيف+طيف، طيف+خارق، قنبلتين 5×5)
@@ -142,7 +142,7 @@
   function syncCombatHud87(st) {
     const { weakChip, finBtn } = ensureCombatHudElements();
     if (weakChip) {
-      const showWeak = Boolean(st && st.isBossFloor && st.bossWeakness);
+      const showWeak = Boolean(st && !st.bonusTreasureActive && st.isBossFloor && st.bossWeakness);
       weakChip.classList.toggle('is-visible87', showWeak);
       if (showWeak) {
         weakChip.textContent = `${st.bossWeakness.icon || '🎯'} ${st.bossWeakness.label}`;
@@ -242,9 +242,13 @@
         } else if (ev === 'graceSurvived') {
           showCombatBanner87('🔥 نجاة أسطورية في اللحظة الأخيرة!', 'emerald');
           if (window.ArenaVfxPro81) window.ArenaVfxPro81.goldenCelebration();
+        } else if (ev === 'bonusTreasureStart' && payload) {
+          syncCombatHud87(payload.state || this.getPublicState());
         } else if (ev === 'bossDecision' || ev === 'gameOver') {
           const finBtn = document.getElementById('tm87FinisherBtn');
           if (finBtn) finBtn.classList.remove('is-visible87');
+          const weakChip = document.getElementById('tm87WeaknessChip');
+          if (weakChip) weakChip.classList.remove('is-visible87');
         }
       } catch (_) {}
       return res;

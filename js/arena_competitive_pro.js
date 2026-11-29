@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Batch 6: Competitive, Economy & Social Pro (v90)
+ * Moaath Arena World — Batch 6: Competitive, Economy & Social Pro (v91)
  * المسار في GitHub: js/arena_competitive_pro.js
  * يضم كامل ميزات الدفعة 6:
  * 1. شارتا الصدارة المستقلتان («👑 ملك الأسبوع» و«🏆 أسطورة الرقم القياسي») + اللقب المجهّز
@@ -584,8 +584,9 @@
         if (app.toast) app.toast(`🔥 تجاوزت المركز #${lastOvertakenRank90}! هدفك التالي: #${nextRival.rank} ${nextRival.displayName}`, false);
       }
       lastOvertakenRank90 = nextRival.rank;
-    } else if (gLbl && gStatus) {
-      gLbl.textContent = '👑 تجاوزت كل المتصدرين! هدفك الآن:';
+    } else if (gLbl && gTarget && gStatus) {
+      gLbl.textContent = '👑 تجاوزت كل المتصدرين!';
+      gTarget.textContent = '';
       gStatus.textContent = '⚔️ صمد أمام الحارس المطلق!';
     }
   }
@@ -610,8 +611,9 @@
     proto._emit = function(ev, payload) {
       const res = origEmit.apply(this, arguments);
       try {
-        if (ev === 'move' && payload && payload.state) {
-          updateLiveNextRival90(payload.state.score);
+        if ((ev === 'move' || ev === 'floorCleared' || ev === 'state') && payload) {
+          const sc91 = payload.state ? payload.state.score : this.score;
+          updateLiveNextRival90(sc91);
         } else if (ev === 'gameOver' && payload) {
           setTimeout(() => injectVictoryCardButton90(payload), 40);
         }
@@ -668,7 +670,8 @@
       openAchievements: openAchievementsModal90,
       openSquads: openSquadsModal90,
       triggerRevengePvp: triggerRevengePvp90,
-      shareVictoryCard: generateAndShareVictoryCard90
+      shareVictoryCard: generateAndShareVictoryCard90,
+      syncLiveRival: updateLiveNextRival90
     };
 
     renderPlayerBadgesAndTitle90();

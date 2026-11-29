@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v90)
+ * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v91)
  * المسار في GitHub: js/tower_modals_pro.js
  * الأهداف الأساسية في المرحلة 3:
  * 1. عرض بطاقات البركة الثلاث بجانب بعضها أفقياً (3 أعمدة) في وسط الشاشة بحجم أكبر وتصميم بارز
@@ -101,7 +101,7 @@
       #tm80FloorTransition {
         position: fixed;
         inset: 0;
-        z-index: 99995;
+        z-index: 99998;
         display: none;
         flex-direction: column;
         align-items: center;
@@ -163,8 +163,7 @@
         border: 1.5px solid rgba(250, 204, 21, 0.55);
         box-shadow: 0 12px 38px rgba(0, 0, 0, 0.65), 0 0 28px rgba(56, 189, 248, 0.25);
       }
-      body.lite-fx .tm89-parallax-pillar,
-      body.lite-fx .tm89-wind-streaks { display: none !important; }
+      body.lite-fx .tm89-wind-streaks { opacity: 0.45; }
       #tm80FloorTransition.active80 {
         display: flex;
         opacity: 1;
@@ -310,8 +309,8 @@
       setTimeout(attachBossModalObserver, 250);
       return;
     }
-    if (bossModalEl.dataset.v90ObsBound) return;
-    bossModalEl.dataset.v90ObsBound = '1';
+    if (bossModalEl.dataset.v91ObsBound) return;
+    bossModalEl.dataset.v91ObsBound = '1';
     const obs = new MutationObserver(() => {
       const visible = bossModalEl.style.display !== 'none' && !bossModalEl.classList.contains('hidden');
       if (visible) {
