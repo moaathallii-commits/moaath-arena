@@ -93,7 +93,7 @@
     // Warm Cache Storage quietly in background
     if ('caches' in window) {
       try {
-        const cache = await caches.open('moaath-arena-smart-cache-v941');
+        const cache = await caches.open('moaath-arena-smart-cache-v942');
         await Promise.allSettled(urls.map((u) => cache.match(u).then((m) => m || cache.add(u).catch(() => {}))));
       } catch (_) {}
     }
@@ -145,19 +145,29 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  function repairDomGhostTiles() {
-    const boardEl = document.querySelector('#towerBoard, .tower-board');
+  function repairDomGhostTiles(expectedCount = 0) {
+    const boardEl = document.querySelector('#tmBoard, #towerBoard, .tower-board');
     if (!boardEl) return;
-    boardEl.querySelectorAll('.tm-tile, .tower-tile, [data-row][data-col]').forEach((el) => {
+    const liveTiles = boardEl.querySelectorAll('.tm-tile:not(.is-popping), .tower-tile:not(.is-popping)');
+    let needsSync = expectedCount > 0 && liveTiles.length !== expectedCount;
+    const occupiedPos = new Set();
+    liveTiles.forEach((el) => {
       const cs = window.getComputedStyle(el);
       if (cs.opacity === '0' || cs.visibility === 'hidden') {
         el.style.opacity = '1';
         el.style.visibility = 'visible';
-        if (el.style.transform && el.style.transform.includes('scale(0)')) {
-          el.style.transform = 'scale(1) translateZ(0)';
-        }
+        needsSync = true;
+      }
+      if (el.style.transform) {
+        if (occupiedPos.has(el.style.transform)) needsSync = true;
+        occupiedPos.add(el.style.transform);
       }
     });
+    if (needsSync && window.MoaathTowerUI && typeof window.MoaathTowerUI.syncBoard === 'function') {
+      if (!(typeof window.MoaathTowerUI.isAnimatingNow === 'function' && window.MoaathTowerUI.isAnimatingNow())) {
+        try { window.MoaathTowerUI.syncBoard(); } catch (_) {}
+      }
+    }
   }
 
   function ensureNoEmptyCells(engine) {
@@ -194,8 +204,26 @@
     }
 
     if (!missing.length) {
-      repairDomGhostTiles();
-      return false;
+      // v94.2: فحص تكرار الـ uid وسلامة جميع الـ 48 خانة في DOM حتى عند عدم وجود null
+      let dupFixed = 0;
+      const seenFast = new Set();
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = grid[r] && grid[r][c];
+          if (cell && typeof cell === 'object') {
+            if (cell.uid === undefined || cell.uid === null || seenFast.has(cell.uid)) {
+              cell.uid = `dedup942_${Date.now()}_${r}_${c}_${Math.random().toString(36).slice(2, 5)}`;
+              dupFixed++;
+            }
+            seenFast.add(cell.uid);
+          }
+        }
+      }
+      if (dupFixed > 0 && window.MoaathTowerUI && typeof window.MoaathTowerUI.syncBoard === 'function') {
+        try { window.MoaathTowerUI.syncBoard(); } catch (_) {}
+      }
+      repairDomGhostTiles(rows * cols);
+      return dupFixed > 0;
     }
 
     // First try native board refill methods if available
