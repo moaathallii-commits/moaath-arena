@@ -1431,10 +1431,16 @@
               <input type="checkbox" id="dataSaverToggle" style="width:auto; margin:0;" onchange="ArenaApp.toggleDataSaver(this.checked)" />
               <span>وضع توفير البيانات (تقليل تحميل الأصوات)</span>
             </label>
-            <label style="font-size:0.8rem; color:var(--silver); display:flex; align-items:center; gap:8px; margin-top:8px;">
-              <input type="checkbox" id="liteFxToggle" style="width:auto; margin:0;" onchange="ArenaApp.toggleLiteFx(this.checked)" />
-              <span>⚡ وضع توفير البطارية (تقليل المؤثرات الضوئية للأجهزة الضعيفة)</span>
-            </label>
+            <div style="margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
+              <div style="font-size:0.76rem; color:#fde047; font-weight:800; margin-bottom:6px;">🎨 جودة الرسوميات والمؤثرات (ليزر وشظايا v81)</div>
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;" id="gfxModeBar86">
+                <button type="button" class="filter-pill active" data-gfx="full" onclick="ArenaApp.setGraphicsMode86('full')">✨ كاملة</button>
+                <button type="button" class="filter-pill" data-gfx="balanced" onclick="ArenaApp.setGraphicsMode86('balanced')">⚖️ متوازن</button>
+                <button type="button" class="filter-pill" data-gfx="lite" onclick="ArenaApp.setGraphicsMode86('lite')">⚡ بطارية</button>
+              </div>
+              <input type="checkbox" id="liteFxToggle" class="hidden" onchange="ArenaApp.toggleLiteFx(this.checked)" />
+              <div id="pwaReadyBadge86" style="margin-top:8px; font-size:0.72rem; color:#4ade80; font-weight:800; display:none;">✅ جاهز للعب السريع (أصول البرج مخزّنة محلياً)</div>
+            </div>
           </div>
         </div>
         <div class="card" style="border-color:rgba(239,68,68,0.4); margin-top:10px; text-align:center;">
@@ -1729,7 +1735,52 @@
       toastTimer: null,
 
       init() {
-        if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('./sw.js').then((reg) => {
+            const markReady = () => {
+              const b = document.getElementById('pwaReadyBadge86');
+              if (b) b.style.display = 'block';
+            };
+            if (reg.active) markReady();
+            const showSwUpdateBanner86 = (worker) => {
+              if (document.getElementById('swUpdateBanner86')) return;
+              const bar = document.createElement('div');
+              bar.id = 'swUpdateBanner86';
+              bar.style.cssText = 'position:fixed;bottom:72px;left:50%;transform:translateX(-50%);z-index:99997;background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #facc15;color:#fff;padding:9px 14px;border-radius:14px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,0.75);font-size:0.78rem;font-weight:800;max-width:92vw;';
+              bar.innerHTML = '<span>🆕 يتوفر تحديث جديد للعبة!</span><button type="button" id="swApplyUpdateBtn86" style="background:#facc15;color:#0f172a;border:none;border-radius:9px;padding:5px 10px;font-weight:900;cursor:pointer;white-space:nowrap;">تحديث الآن</button>';
+              document.body.appendChild(bar);
+              const btn = document.getElementById('swApplyUpdateBtn86');
+              if (btn) btn.onclick = () => { try { if (worker) worker.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {} window.location.reload(); };
+            };
+            if (reg.waiting) showSwUpdateBanner86(reg.waiting);
+            reg.addEventListener('updatefound', () => {
+              const nw = reg.installing;
+              if (!nw) return;
+              nw.addEventListener('statechange', () => {
+                if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                  showSwUpdateBanner86(nw);
+                } else if (nw.state === 'activated') {
+                  markReady();
+                }
+              });
+            });
+          }).catch(() => {});
+        }
+        // تهيئة وضع الرسوميات الثلاثي (الافتراضي: كاملة لإظهار مؤثرات v81)
+        this.setGraphicsMode86 = function(mode) {
+          const m = ['full', 'balanced', 'lite'].includes(mode) ? mode : 'full';
+          localStorage.setItem('arena_gfx_mode_v86', m);
+          localStorage.setItem('arena_lite_fx', m === 'lite' ? '1' : '0');
+          document.body.classList.toggle('lite-fx', m === 'lite');
+          document.body.classList.toggle('gfx-balanced86', m === 'balanced');
+          const cb = document.getElementById('liteFxToggle');
+          if (cb) cb.checked = (m === 'lite');
+          document.querySelectorAll('#gfxModeBar86 [data-gfx]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.gfx === m);
+          });
+        };
+        const savedGfx86 = localStorage.getItem('arena_gfx_mode_v86') || (localStorage.getItem('arena_lite_fx') === '1' ? 'lite' : 'full');
+        setTimeout(() => this.setGraphicsMode86(savedGfx86), 80);
         const ds = localStorage.getItem('arena_data_saver') === '1';
         const dsEl = document.getElementById('dataSaverToggle');
         if (dsEl) dsEl.checked = ds;
@@ -1763,14 +1814,30 @@
       },
 
       async loadPublicPreview() {
+        const pill = document.getElementById('loginLivePrize');
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
         try {
-          const res = await fetch(`${WORKER_URL}/public/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          const res = await fetch(`${WORKER_URL}/public/preview`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+            signal: ctrl ? ctrl.signal : undefined
+          });
           const data = await res.json();
-          const pill = document.getElementById('loginLivePrize');
           if (pill && data && data.ok) {
-            pill.textContent = `🔥 الجوائز الأسبوعية الحية الآن: ${Number(data.totalWeeklyPool || 0).toLocaleString()} عملة معاذ!`;
+            const pool = Number(data.totalWeeklyPool || 0);
+            pill.textContent = pool > 0
+              ? `🔥 الجوائز الأسبوعية الحية الآن: ${pool.toLocaleString()} عملة معاذ!`
+              : '🔥 البطولة الأسبوعية مفتوحة الآن — شارك وتصدّر المنصة!';
+            return;
           }
-        } catch (_) {}
+        } catch (_) {} finally {
+          if (timer) clearTimeout(timer);
+        }
+        if (pill && pill.textContent.includes('جاري التحديث')) {
+          pill.textContent = '🔥 جوائز أسبوعية متجددة كل أسبوع — سجل الدخول ونافس الآن!';
+        }
       },
 
       formatBindInput(inp) {
@@ -2078,7 +2145,7 @@
           ? '<p style="font-size:0.76rem; color:#94a3b8; text-align:center;">المراكز 4 إلى 7 لا تزال متاحة للمنافسة!</p>'
           : rest.map((r) => `
               <div class="stat-row" style="padding:5px 8px; background:rgba(255,255,255,0.03); border-radius:8px;">
-                <span><b>#${r.rank}</b> ${r.displayName} <small>(${pctLabels[r.rank - 1]})</small></span>
+                <span><b>#${r.rank}</b> ${r.displayName}</span>
                 <span><b>${r.bestScore}</b> • <b style="color:#4ade80;">${r.prizePts} عملة</b></span>
               </div>
             `).join('');
@@ -2095,7 +2162,7 @@
         const pctLabels = ['40%', '20%', '15%', '5%', '4%', '3.5%', '2.5%'];
         const rows = (w.top7 || []).map((r) => `
           <div class="stat-row" style="padding:7px 8px; border-radius:10px; background:${r.isMe ? 'rgba(34,197,94,0.16)' : 'rgba(255,255,255,0.03)'}; border:1px solid ${r.isMe ? '#22c55e' : 'rgba(255,255,255,0.06)'};">
-            <span><b>#${r.rank}</b> ${r.displayName} <small style="color:#94a3b8;">(${pctLabels[r.rank - 1]})</small></span>
+            <span><b>#${r.rank}</b> ${r.displayName}</span>
             <span><b style="color:#fff;">${r.bestScore}</b> • <b style="color:#4ade80;">${r.prizePts} عملة</b></span>
           </div>
         `).join('') || '<p style="font-size:0.8rem; color:var(--silver); padding:10px;">كن أول من يسجل رقماً هذا الأسبوع!</p>';
@@ -2143,7 +2210,7 @@
           return `
             <div class="char-card ${isVip ? 'vip' : ''} ${isSelected ? 'selected' : ''}">
               <span class="char-badge ${isVip ? 'badge-vip' : 'badge-basic'}">${isVip ? 'VIP' : 'أساسية'}</span>
-              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" onerror="this.onerror=null;this.src='./assets/chars/buddy.jpg';" /></div>
+              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/buddy.jpg';" /></div>
               <strong style="color:${isVip ? 'var(--gold-light)' : '#fff'}; font-size:0.86rem;">${ch.name}</strong>
               <p style="font-size:0.72rem; color:var(--silver); margin:5px 0; min-height:30px;">${ch.skillDesc}</p>
               ${isSelected
@@ -5779,16 +5846,23 @@
         box.innerHTML = '<div class="skel-card"></div><div class="skel-card"></div>';
         const res = await this.api('/event/status');
         if (!res || !res.event) {
-          box.innerHTML = '<div style="padding:14px;color:#94a3b8;">تعذر تحميل بيانات الحدث حالياً.</div>';
+          box.innerHTML = `
+            <div style="padding:18px;text-align:center;">
+              <div style="font-size:2rem;margin-bottom:6px;">📡</div>
+              <h3 style="color:#fde047;margin:0 0 6px;">تعذر تحميل بيانات الحدث مؤقتاً</h3>
+              <p style="font-size:0.76rem;color:#94a3b8;margin-bottom:10px;">تأكد من اتصال الإنترنت أو أعد المحاولة الآن.</p>
+              <button type="button" class="btn btn-gold btn-sm" onclick="ArenaApp.loadAdminEvent24()">🔄 إعادة المحاولة</button>
+            </div>
+          `;
           return;
         }
         const ev = res.event;
-        if (!ev.enabled) {
+        if (!ev.enabled || ev.lockedByAdmin || res.lockedByAdmin) {
           box.innerHTML = `
-            <div style="padding:18px;text-align:center;">
-              <div style="font-size:2.2rem;margin-bottom:6px;">🔒</div>
-              <h3 style="color:#fde047;">أحداث تحدي الإدارة مغلقة حالياً</h3>
-              <p style="font-size:0.78rem;color:#94a3b8;margin-top:4px;">يتم تفعيل الأحداث الخاصة بالمناسبات من الإدارة قريباً.</p>
+            <div style="padding:20px 14px;text-align:center;">
+              <div style="font-size:2.3rem;margin-bottom:6px;">🔒</div>
+              <h3 style="color:#fde047;margin:0 0 6px;">${ev.lockedByAdmin ? 'أحداث التحدي مغلقة مؤقتاً من الإدارة' : 'أحداث تحدي الإدارة مغلقة حالياً'}</h3>
+              <p style="font-size:0.78rem;color:#94a3b8;margin-top:4px;line-height:1.6;">يتم فتح الأحداث الخاصة بالمناسبات والجوائز الثابتة بإعلان رسمي قريباً.</p>
             </div>
           `;
           return;
@@ -5984,9 +6058,48 @@
   }
 
   const prevVoice = window.ArenaVoice || {};
+  const UNIFIED_CHAR_MAP_86 = {
+    buddy: './assets/chars/buddy.jpg?v=86',
+    lolo: './assets/chars/lulu.jpg?v=86',
+    noor: './assets/chars/noor.jpg?v=86',
+    chef: './assets/chars/chef.jpg?v=86',
+    pastry: './assets/chars/pastry.jpg?v=86',
+    athlete: './assets/chars/athlete.jpg?v=86',
+    sheikh: './assets/chars/sheikh.jpg?v=86',
+    saver: './assets/chars/saver.jpg?v=86',
+    homemaker: './assets/chars/sara.jpg?v=86',
+    coach_sakhr: './assets/chars/coach_sakhr.jpg?v=86',
+    grand_chef: './assets/chars/grand_chef.jpg?v=86',
+    princess_layla: './assets/chars/princess_layla.jpg?v=86',
+    butler_farid: './assets/chars/butler_farid.jpg?v=86',
+    friend_fadi: './assets/chars/friend_fadi.jpg?v=86',
+    anime_zain: './assets/chars/anime_zain.jpg?v=86',
+    anime_ryu: './assets/chars/anime_ryu.jpg?v=86',
+    anime_ritaj: './assets/chars/anime_ritaj.jpg?v=86',
+    friend_saad: './assets/chars/saad.jpg?v=86'
+  };
+  const CHAR_SVG_META_86 = {
+    buddy: ['#f59e0b', 'ب'], lolo: ['#38bdf8', 'ل'], noor: ['#fde047', 'ن'],
+    chef: ['#ef4444', 'ش'], pastry: ['#ec4899', 'ل'], athlete: ['#22c55e', 'ر'],
+    sheikh: ['#eab308', 'ح'], saver: ['#14b8a6', 'م'], homemaker: ['#f472b6', 'س'],
+    coach_sakhr: ['#ea580c', 'ص'], grand_chef: ['#dc2626', 'ك'], princess_layla: ['#06b6d4', 'أ'],
+    butler_farid: ['#7c3aed', 'ف'], friend_fadi: ['#3b82f6', 'ف'], anime_zain: ['#facc15', 'ز'],
+    anime_ryu: ['#9333ea', 'ر'], anime_ritaj: ['#22d3ee', 'ر'], friend_saad: ['#c084fc', 'س']
+  };
+  const getCharFallbackSvg86 = (cid) => {
+    const clean = String(cid || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
+    const [col, ch] = CHAR_SVG_META_86[clean] || ['#facc15', '⚔'];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><radialGradient id="g" cx="50%" cy="35%" r="70%"><stop offset="0%" stop-color="${col}" stop-opacity="0.85"/><stop offset="100%" stop-color="#0f172a"/></radialGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="60" cy="60" r="52" fill="none" stroke="${col}" stroke-width="4" stroke-opacity="0.7"/><text x="60" y="75" text-anchor="middle" font-family="Tahoma,sans-serif" font-size="48" font-weight="900" fill="#ffffff">${ch}</text></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  };
   window.ArenaVoice = {
     ...prevVoice,
-    getCharImgUrl: (cid) => `./assets/chars/${String(cid || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '')}.jpg?v=48`,
+    CHAR_IMG_MAP: UNIFIED_CHAR_MAP_86,
+    getCharFallbackSvg: getCharFallbackSvg86,
+    getCharImgUrl: (cid) => {
+      const clean = String(cid || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
+      return UNIFIED_CHAR_MAP_86[clean] || `./assets/chars/${clean}.jpg?v=86`;
+    },
     getShopImgUrl: prevVoice.getShopImgUrl || ((item) => `./assets/shop/${item.id}.png`),
     prefetchCharacter: async function(characterId) {
       if (localStorage.getItem('arena_data_saver') === '1') return;
@@ -7779,7 +7892,12 @@ ${shareUrl}`;
       nameEl.textContent = WARRIOR_NAMES_48[cid] || cid;
     }
     if (imgEl) {
-      imgEl.src = `./assets/chars/${cid}.jpg?v=48`;
+      const url86 = (window.ArenaVoice && window.ArenaVoice.getCharImgUrl) ? window.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.jpg?v=86`;
+      imgEl.onerror = () => {
+        imgEl.onerror = null;
+        imgEl.src = (window.ArenaVoice && window.ArenaVoice.getCharFallbackSvg) ? window.ArenaVoice.getCharFallbackSvg(cid) : './assets/chars/buddy.jpg';
+      };
+      imgEl.src = url86;
     }
   }
 
@@ -8048,8 +8166,8 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=851"></script>
-  <script src="./js/arena_ui_future.js?v=85"></script>
+  <script src="./js/tower_engine_smooth.js?v=86"></script>
+  <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=85"></script>
   <script src="./js/tower_worldclass_fx.js?v=851"></script>
   <script>
@@ -8283,7 +8401,7 @@ function openSkillBookFallback58(tab) {
         const slotHtml = (idx, cls, medal) => {
           const r = top[idx];
           if (!r) {
-            return `<div class="glb-slot68 ${cls}"><div style="font-size:1.1rem;">${medal}</div><div style="font-size:0.7rem;color:#64748b;padding:12px 0;">بانتظار البطل</div><div class="glb-prize68">${pctLabels[idx]}</div></div>`;
+            return `<div class="glb-slot68 ${cls}"><div style="font-size:1.1rem;">${medal}</div><div style="font-size:0.7rem;color:#64748b;padding:12px 0;">بانتظار البطل</div><div class="glb-prize68">🏆 جائزة</div></div>`;
           }
           return `
             <div class="glb-slot68 ${cls}">
@@ -8301,7 +8419,7 @@ function openSkillBookFallback58(tab) {
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-weight:900;color:#fde047;min-width:24px;">#${r.rank}</span>
               <img src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(250,204,21,0.4);" alt="" />
-              <span><b>${r.displayName}</b> <small style="color:#94a3b8;">(${pctLabels[r.rank - 1] || ''})</small></span>
+              <span><b>${r.displayName}</b></span>
             </div>
             <div style="text-align:left;">
               <b style="color:#7dd3fc;">${Number(r.bestScore || 0).toLocaleString()}</b> • <b style="color:#4ade80;">${r.prizePts} عملة</b>
