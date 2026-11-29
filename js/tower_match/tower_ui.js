@@ -561,22 +561,13 @@
           el.className = "tm-tile";
           el.style.width = `${cellW}px`;
           el.style.height = `${cellW}px`;
-          // الموقع النهائي مضبوط فوراً حتى لا تختفي أي قطعة خارج الشاشة أبداً
           el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
           el.style.opacity = "1";
           boardEl.appendChild(el);
           tileDomMap.set(cell.uid, el);
-
-          if (animateNewFromTop && typeof el.animate === "function") {
-            el.animate(
-              [
-                { transform: `translate3d(${targetX}px, ${Math.max(-cellW, targetY - cellW * 1.4)}px, 0)`, opacity: 0.75 },
-                { transform: `translate3d(${targetX}px, ${targetY}px, 0)`, opacity: 1 }
-              ],
-              { duration: 150, easing: "cubic-bezier(0.2, 1.15, 0.32, 1)" }
-            );
-          }
         } else {
+          el.style.width = `${cellW}px`;
+          el.style.height = `${cellW}px`;
           if (el._tx !== targetX || el._ty !== targetY) {
             el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
           }
@@ -641,22 +632,36 @@
     }
   }
 
+  let animWatchdogTimer = null;
+  function unlockAnimSafe() {
+    clearTimeout(animWatchdogTimer);
+    animWatchdogTimer = null;
+    isAnimating = false;
+    if (engine && engine.board) {
+      renderBoard(engine.board.getSnapshot(), false);
+    }
+    if (bufferedMove && engine && engine.status === "playing") {
+      const bm = bufferedMove;
+      bufferedMove = null;
+      engine.performSwap(bm.r1, bm.c1, bm.r2, bm.c2);
+    }
+  }
+
   function playMoveSteps(mv) {
     if (!mv.steps || mv.steps.length <= 1) {
-      renderBoard(mv.boardAfter, true);
+      isAnimating = false;
+      renderBoard(mv.boardAfter, false);
       return;
     }
     isAnimating = true;
+    clearTimeout(animWatchdogTimer);
+    animWatchdogTimer = setTimeout(unlockAnimSafe, 650);
+
     let idx = 0;
     const nextStep = () => {
-      if (idx >= mv.steps.length) {
-        renderBoard(mv.boardAfter, true);
-        isAnimating = false;
-        if (bufferedMove && engine && engine.status === "playing") {
-          const bm = bufferedMove;
-          bufferedMove = null;
-          engine.performSwap(bm.r1, bm.c1, bm.r2, bm.c2);
-        }
+      if (!engine || engine.status !== "playing" || idx >= mv.steps.length) {
+        if (mv.boardAfter) renderBoard(mv.boardAfter, false);
+        unlockAnimSafe();
         return;
       }
       const st = mv.steps[idx];
@@ -664,9 +669,9 @@
         SFX.match(st.comboLevel);
         spawnFloatText(`🔥 كومبو ×${st.comboLevel}!`, "#facc15");
       }
-      if (st.boardAfter) renderBoard(st.boardAfter, true);
+      if (st.boardAfter) renderBoard(st.boardAfter, false);
       idx++;
-      setTimeout(nextStep, 115);
+      setTimeout(nextStep, 105);
     };
     nextStep();
   }
@@ -674,7 +679,9 @@
   function updateHUD(st) {
     if (!st) return;
     document.getElementById("tmFloorPill").textContent = st.isBossFloor ? `👑 زعيم ط${st.floor}` : `🏰 الطابق ${st.floor}`;
-    document.getElementById("tmScorePill").textContent = `🪙 ${st.score.toLocaleString()}`;
+    const prevShownScore = parseInt(String(document.getElementById("tmScorePill").textContent || "0").replace(/[^0-9]/g, ""), 10) || 0;
+    const safeDisplayScore = Math.max(prevShownScore, Number(st.score || 0));
+    document.getElementById("tmScorePill").textContent = `🪙 ${safeDisplayScore.toLocaleString()}`;
     document.getElementById("tmMultPill").textContent = `×${st.riskMultiplier.toFixed(2)}`;
     renderMiniMap(st.floor);
 
@@ -877,8 +884,11 @@
       const el = document.getElementById(id); if (el) el.style.display = "none";
     });
 
+    clearTimeout(animWatchdogTimer);
     tileDomMap.clear();
     document.getElementById("tmBoard").innerHTML = "";
+    const scPill = document.getElementById("tmScorePill");
+    if (scPill) scPill.textContent = "🪙 0";
     onCompleteCb = typeof options.onComplete === "function" ? options.onComplete : null;
     selectedCell = null; hintPair = null; lastWarnSec = -1; isAnimating = false; bufferedMove = null;
 
@@ -1066,5 +1076,5 @@
     }
   }
 
-  window.MoaathTowerUI = { version: "3.2", launch, close: closeUI };
+  window.MoaathTowerUI = { version: "3.3", launch, close: closeUI };
 })();
