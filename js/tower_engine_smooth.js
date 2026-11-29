@@ -93,7 +93,7 @@
     // Warm Cache Storage quietly in background
     if ('caches' in window) {
       try {
-        const cache = await caches.open('moaath-arena-smart-cache-v921');
+        const cache = await caches.open('moaath-arena-smart-cache-v93');
         await Promise.allSettled(urls.map((u) => cache.match(u).then((m) => m || cache.add(u).catch(() => {}))));
       } catch (_) {}
     }

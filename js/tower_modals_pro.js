@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v92)
+ * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v93)
  * المسار في GitHub: js/tower_modals_pro.js
  * الأهداف الأساسية في المرحلة 3:
  * 1. عرض بطاقات البركة الثلاث بجانب بعضها أفقياً (3 أعمدة) في وسط الشاشة بحجم أكبر وتصميم بارز
@@ -49,17 +49,41 @@
       #tmBossModal #tmPerksBox .tm-perk-btn,
       #tmBossModal #tmPerksBox > div {
         margin-bottom: 0 !important;
-        min-height: 118px;
+        min-height: 132px;
         display: flex !important;
         flex-direction: column !important;
         align-items: center !important;
-        justify-content: center !important;
+        justify-content: space-between !important;
+        gap: 4px !important;
         text-align: center !important;
-        padding: 10px 6px !important;
+        padding: 10px 6px 9px !important;
         border-radius: 15px !important;
         border: 1.5px solid rgba(250, 204, 21, 0.55) !important;
         background: linear-gradient(180deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98)) !important;
         transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease !important;
+      }
+      @keyframes tm93QuickFloorPop {
+        0% { transform: translate(-50%, -18px) scale(0.9); opacity: 0; }
+        18% { transform: translate(-50%, 0) scale(1.03); opacity: 1; }
+        82% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+        100% { transform: translate(-50%, -12px) scale(0.96); opacity: 0; }
+      }
+      #tm93QuickFloorBanner {
+        position: fixed;
+        top: 52px;
+        left: 50%;
+        z-index: 99996;
+        padding: 6px 18px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, rgba(15,23,42,0.95), rgba(30,58,138,0.95));
+        border: 1.5px solid #facc15;
+        color: #fde047;
+        font-size: 0.84rem;
+        font-weight: 900;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.65), 0 0 18px rgba(56,189,248,0.45);
+        pointer-events: none;
+        white-space: nowrap;
+        animation: tm93QuickFloorPop 0.92s ease forwards;
       }
       #tmBossModal #tmPerksBox .tm-perk-btn:active {
         transform: scale(0.96);
@@ -84,14 +108,16 @@
         line-height: 1.3;
       }
       .tm88-synergy-pill {
-        margin-top: 5px;
-        padding: 2px 6px;
-        border-radius: 999px;
+        margin-top: 4px;
+        padding: 3px 6px;
+        border-radius: 8px;
+        width: 100%;
         background: linear-gradient(135deg, #facc15, #ea580c);
         color: #090d1a;
         font-size: 0.58rem;
         font-weight: 900;
-        box-shadow: 0 0 10px rgba(250, 204, 21, 0.7);
+        line-height: 1.2;
+        box-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
       }
       #tmBossModal #tmPerksBox .tm-perk-btn.is-synergy-ready88 {
         border-color: #fde047 !important;
@@ -309,8 +335,8 @@
       setTimeout(attachBossModalObserver, 250);
       return;
     }
-    if (bossModalEl.dataset.v92ObsBound) return;
-    bossModalEl.dataset.v92ObsBound = '1';
+    if (bossModalEl.dataset.v93ObsBound) return;
+    bossModalEl.dataset.v93ObsBound = '1';
     const obs = new MutationObserver(() => {
       const visible = bossModalEl.style.display !== 'none' && !bossModalEl.classList.contains('hidden');
       if (visible) {
@@ -322,7 +348,23 @@
   attachBossModalObserver();
 
   let transitionTimer = null;
+  function showQuickFloorToast93(newFloor) {
+    const old = document.getElementById('tm93QuickFloorBanner');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.id = 'tm93QuickFloorBanner';
+    el.textContent = `⬆️🏰 الطابق ${newFloor} — واصل الانطلاق!`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 950);
+  }
+
   function playTwoSecondFloorTransition(newFloor, isBossFloor, engineInstance) {
+    // v93: حماية حالة التدفق (Flow State) — الطوابق العادية تستخدم شريط صعود خاطف بدون إيقاف يد اللاعب،
+    // بينما تحتفظ طوابق الزعماء (5، 10، 15...) بمصعد البرج السينمائي الكامل!
+    if (!isBossFloor) {
+      showQuickFloorToast93(newFloor);
+      return;
+    }
     const ov = ensureFloorTransitionOverlay();
     const badgeEl = ov.querySelector('.tm80-ascend-badge');
     const titleEl = document.getElementById('tm80AscendTitle');
