@@ -1693,7 +1693,7 @@
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=88"></script>
   <script src="./js/tower_match/tower_engine.js?v=88"></script>
-  <script src="./js/tower_match/tower_ui.js?v=88"></script>
+  <script src="./js/tower_match/tower_ui.js?v=89"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2913,10 +2913,11 @@
         }
         this.switchTowerRoom(this.towerRoom || 'record');
 
-        // Show unread notifications if any
+        // Show unread notifications (reward/top-up handled by Futuristic Modal v89)
         const notifs = Array.isArray(this.profile.notifications) ? this.profile.notifications : [];
         const latestNotif = notifs[0];
-        if (latestNotif && latestNotif.title && !sessionStorage.getItem('seen_notif_' + latestNotif.id)) {
+        const isFuturisticKind89 = latestNotif && ['topup_approved', 'weekly_winner', 'admin_event_winner', 'cashout_approved', 'referral_bonus', 'admin_bonus', 'admin_direct_msg'].includes(latestNotif.kind);
+        if (latestNotif && !latestNotif.read && !isFuturisticKind89 && latestNotif.title && !sessionStorage.getItem('seen_notif_' + latestNotif.id)) {
           sessionStorage.setItem('seen_notif_' + latestNotif.id, '1');
           this.toast(`${latestNotif.title}: ${latestNotif.body || ''}`);
         }
@@ -8161,17 +8162,18 @@ ${shareUrl}`;
 </script>
   <script src="./js/skill_book_ui.js?v=71"></script>
   <script src="./js/arena_vfx_pro.js?v=81"></script>
-  <script src="./js/arena_audio_pro.js?v=81"></script>
+  <script src="./js/arena_audio_pro.js?v=89"></script>
   <script src="./js/tower_gameplay_pro.js?v=73"></script>
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=88"></script>
+  <script src="./js/tower_engine_smooth.js?v=89"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
-  <script src="./js/tower_modals_pro.js?v=88"></script>
+  <script src="./js/tower_modals_pro.js?v=89"></script>
   <script src="./js/tower_worldclass_fx.js?v=851"></script>
   <script src="./js/tower_combat_pro.js?v=871"></script>
   <script src="./js/tower_modes_pro.js?v=88"></script>
+  <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
