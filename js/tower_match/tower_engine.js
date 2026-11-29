@@ -1089,5 +1089,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.6", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "3.7", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();

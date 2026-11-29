@@ -136,7 +136,7 @@
       .tm-ghost-bar { display: none; height: 24px; box-sizing: border-box; font-size: 10px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px; padding: 0 8px; margin-bottom: 4px; justify-content: space-between; align-items: center; color: #7dd3fc; font-weight: 800; white-space: nowrap; overflow: hidden; gap: 6px; }
       .tm-ghost-bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-      .tm-stage { position: relative; border-radius: 14px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 6px 9px; margin-bottom: 4px; min-height: 82px; max-height: 88px; box-sizing: border-box; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.42); }
+      .tm-stage { position: relative; border-radius: 14px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 6px 9px; margin-bottom: 4px; min-height: 86px; max-height: 98px; box-sizing: border-box; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.42); }
       .tm-stage.is-scroll-up { animation: tmTowerClimb 0.36s ease; }
       .tm-stage.is-boss { border-color: #facc15; box-shadow: 0 0 18px rgba(250, 204, 21, 0.28); }
       .tm-stage.is-supreme-boss851 { border-color: #f43f5e !important; background: linear-gradient(180deg, rgba(88, 12, 36, 0.94), rgba(15, 10, 28, 0.98)) !important; box-shadow: 0 0 28px rgba(244, 63, 94, 0.55), inset 0 0 18px rgba(250, 204, 21, 0.22) !important; }
@@ -149,9 +149,11 @@
       .tm-avatar.is-attack { transform: scale(1.08) translateX(-6px); }
       .tm-fighter-name { font-size: 9.5px; font-weight: 800; color: #e2e8f0; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
 
-      .tm-boss-atk-bar { width: 85%; height: 5px; background: rgba(0,0,0,0.5); border-radius: 999px; margin-top: 3px; overflow: hidden; display: none; }
-      .tm-boss-atk-fill { height: 100%; width: 0%; background: #facc15; transition: width 0.1s linear; }
-      .tm-boss-atk-fill.is-danger { background: #ef4444; animation: tmPulseWarn 0.3s infinite alternate; }
+      .tm-boss-atk-bar { width: 92%; height: 6px; background: rgba(0,0,0,0.55); border-radius: 999px; margin-top: 2px; overflow: hidden; display: none; border: 1px solid rgba(250,204,21,0.35); }
+      .tm-boss-atk-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #facc15, #f97316); transition: width 0.1s linear; }
+      .tm-boss-atk-fill.is-danger { background: linear-gradient(90deg, #ef4444, #facc15); animation: tmPulseWarn 0.3s infinite alternate; }
+      .tm-boss-atk-txt94 { display: none; font-size: 8.5px; font-weight: 900; color: #fde047; margin-top: 2px; padding: 1px 6px; border-radius: 999px; background: rgba(15, 23, 42, 0.86); border: 1px solid rgba(250, 204, 21, 0.45); white-space: nowrap; }
+      .tm-boss-atk-txt94.is-stun-window94 { color: #fef08a; background: rgba(185, 28, 28, 0.92); border-color: #fde047; box-shadow: 0 0 10px rgba(239, 68, 68, 0.85); animation: tmPulseWarn 0.35s ease-in-out infinite alternate; }
 
       .tm-center-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
       .tm-hp-wrap { width: 100%; height: 13px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid rgba(239,68,68,0.55); overflow: hidden; position: relative; }
@@ -554,6 +556,7 @@
               <img id="tmBossImg" class="tm-avatar" src="./assets/tower_match/boss_1_bronze.png" alt="زعيم">
               <div id="tmBossTag" class="tm-fighter-name">حارس البرج</div>
               <div id="tmBossAtkBar" class="tm-boss-atk-bar"><div id="tmBossAtkFill" class="tm-boss-atk-fill"></div></div>
+              <div id="tmBossAtkTxt94" class="tm-boss-atk-txt94">⚔️ هجمة: 12ث</div>
             </div>
           </div>
         </div>
@@ -1106,12 +1109,22 @@
     }
     const atkBar = document.getElementById("tmBossAtkBar");
     const atkFill = document.getElementById("tmBossAtkFill");
+    const atkTxt = document.getElementById("tmBossAtkTxt94");
     if (atkBar && atkFill) {
       atkBar.style.display = isBoss ? "block" : "none";
+      if (atkTxt) atkTxt.style.display = isBoss ? "inline-block" : "none";
       if (isBoss) {
         const chargePct = Math.max(0, Math.min(100, ((bossMax - bossCd) / Math.max(1, bossMax)) * 100));
         atkFill.style.width = `${chargePct}%`;
-        atkFill.classList.toggle("is-danger", bossCd <= 3.5);
+        const inStunWin = bossCd <= 4.0;
+        atkFill.classList.toggle("is-danger", inStunWin);
+        if (atkTxt) {
+          const secsLeft = Math.max(1, Math.ceil(bossCd));
+          atkTxt.classList.toggle("is-stun-window94", inStunWin);
+          atkTxt.textContent = inStunWin
+            ? `⚡ ${secsLeft}ث — قاطع بكومبو ×3!`
+            : `⚔️ هجمة الزعيم: ${secsLeft}ث`;
+        }
       }
     }
   }
@@ -1572,5 +1585,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.3", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.4", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();

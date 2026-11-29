@@ -856,7 +856,7 @@
       return { converted, extraSteps: extra.steps, extraTotals: extra.totals, boardAfter: extra.boardAfter };
     }
 
-    // v92: تنفيذ قدرة كتاب المهارات السحري المجهّزة تكتيكياً (بدون تضخيم للعملات)
+    // v94: مطابقة كاملة بين وصف مهارات «كتاب المهارات السحري» وتأثيرها التكتيكي الفعلي على الرقعة
     bookSkillTacticalEffect(skillId = "") {
       const id = String(skillId || "").toLowerCase();
       const toClear = new Map();
@@ -869,8 +869,37 @@
       const midC = Math.floor(this.cols / 2);
       let label = "📖 تفعيل مهارة الكتاب السحري!";
 
-      if (id.includes("ice") || id.includes("frost")) {
-        // كسر جميع الجليد والأقفال على الرقعة
+      if (id === "sk_spark_bolt" || (id.includes("spark") && !id.includes("storm"))) {
+        // شرارة البرق: تدمير 4 أحجار متفرقة لفتح مسار سقوط (أولوية للأقفال/الجليد ثم المتفرقة)
+        const priority = [];
+        const normal = [];
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            const cell = this.grid[r][c];
+            if (!cell || cell.stone || cell.special) continue;
+            if (cell.locked > 0 || cell.ice > 0 || cell.bombTimer > 0) priority.push({ r, c });
+            else normal.push({ r, c });
+          }
+        }
+        const pickScattered = (arr, need) => {
+          const out = [];
+          const copy = arr.slice();
+          while (out.length < need && copy.length) {
+            const idx = Math.floor(this.rng() * copy.length);
+            out.push(copy.splice(idx, 1)[0]);
+          }
+          return out;
+        };
+        const chosen = [
+          ...pickScattered(priority, 4),
+          ...pickScattered(normal, Math.max(0, 4 - Math.min(4, priority.length)))
+        ].slice(0, 4);
+        chosen.forEach(({ r, c }) => {
+          if (this.grid[r][c]) { this.grid[r][c].locked = 0; this.grid[r][c].ice = 0; }
+          addCell(r, c);
+        });
+        label = "⚡ شرارة البرق: دمّرت 4 أحجار متفرقة لفتح مسار سقوط!";
+      } else if (id.includes("ice") || id.includes("frost")) {
         for (let r = 0; r < this.rows; r++) {
           for (let c = 0; c < this.cols; c++) {
             const cell = this.grid[r][c];
@@ -880,21 +909,21 @@
             }
           }
         }
-        label = "❄️ رمح الجليد: كسر جميع الأقفال والجليد وتجميد الوقت!";
-      } else if (id.includes("fire") || id.includes("flame") || id.includes("lava")) {
+        label = "❄️ رمح الجليد: كسر جميع الأقفال والجليد وتجميد الوقت 4ث!";
+      } else if (id.includes("fire") || id.includes("flame") || id.includes("lava") || id.includes("meteor")) {
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) addCell(midR + dr, midC + dc);
         label = "🔥 انفجار اللهب: تفجير تكتيكي 3×3 وسط الرقعة!";
       } else if (id.includes("earth") || id.includes("quake")) {
         for (let c = 0; c < this.cols; c++) { addCell(this.rows - 1, c); addCell(this.rows - 2, c); }
-        label = "🪨 زلزال الأرض: سحق الصفين السفليين!";
+        label = "🪨 زلزال الأرض: سحق الصفين السفليين بالكامل!";
       } else if (id.includes("wind") || id.includes("slash")) {
         for (let c = 0; c < this.cols; c++) addCell(midR, c);
         label = "🌪️ قاطع الرياح: مسح الصف الأوسط بالكامل!";
       } else {
-        // البرق / الصاعقة / المهارات الأخرى: تقاطع صاعقة صف + عمود + كسر الأقفال
+        // مهارات النخبة/العواصف/الأسطورية: تقاطع صف + عمود + كسر أقفال
         for (let c = 0; c < this.cols; c++) addCell(midR, c);
         for (let r = 0; r < this.rows; r++) addCell(r, midC);
-        label = "⚡ شرارة البرق: صاعقة تقاطع صف وعمود!";
+        label = "🌟 مهارة الكتاب المتقدمة: صاعقة تقاطع صف وعمود!";
       }
 
       let clearedCount = 0;
@@ -909,5 +938,5 @@
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.6", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.7", createSeededRNG, TowerBoard };
 })();
