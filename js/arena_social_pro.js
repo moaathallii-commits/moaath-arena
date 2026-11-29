@@ -280,6 +280,7 @@
       const box = document.getElementById('weeklyContainer');
       const w = this.weeklyData && this.weeklyData[this.weeklyGame || 'tower_match'];
       if (!box || !w) return;
+      box.style.display = '';
 
       checkRankOneOvertake(w);
       saveHofSnapshot(app, w);
