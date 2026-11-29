@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Batch 4: Bonus Treasure, Synergy Perks, Daily Seed, Breakdown & Quick Loadout (v88)
+ * Moaath Arena World — Batch 4: Bonus Treasure, Synergy Perks, Daily Seed, Breakdown & Quick Loadout (v92)
  * المسار في GitHub: js/tower_modes_pro.js
  * البنود الخمسة للدفعة 4:
  * 1. طوابق الكنز السريع (12ث) كل 10 طوابق — إشعار ومؤثرات ذهبية عند البدء والانتهاء
@@ -310,6 +310,7 @@
           <img src="${imgUrl}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/buddy.jpg';" alt="" />
           <div style="font-size:0.68rem;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${shortName}</div>
           <div style="font-size:0.6rem;color:${isSel ? '#4ade80' : (unlocked ? '#fde047' : '#94a3b8')};">${isSel ? '✅ مفعّل' : (unlocked ? 'اختيار' : '🔒 مقفل')}</div>
+          <button type="button" class="tm92-qc-voice-btn" data-vcid="${ch.id}" style="margin-top:4px;padding:2px 7px;border-radius:999px;border:1px solid rgba(56,189,248,0.5);background:rgba(56,189,248,0.16);color:#7dd3fc;font-size:0.6rem;font-weight:900;cursor:pointer;">🔊 صوت</button>
         </div>
       `;
     }).join('');
@@ -332,6 +333,16 @@
     const goBook = document.getElementById('tm88GoBookBtn');
     if (goBook) goBook.onclick = () => { modal.classList.remove('open88'); openSkillBookShortcut88(); };
 
+    modal.querySelectorAll('.tm92-qc-voice-btn').forEach((vb) => {
+      vb.onclick = (e) => {
+        e.stopPropagation();
+        if (window.ArenaVoice && typeof window.ArenaVoice.preview === 'function') {
+          window.ArenaVoice.preview(vb.dataset.vcid, 'welcome');
+        } else if (window.ArenaVoice && typeof window.ArenaVoice.speak === 'function') {
+          window.ArenaVoice.speak(vb.dataset.vcid, 'welcome');
+        }
+      };
+    });
     modal.querySelectorAll('.tm88-qc-item').forEach((el) => {
       el.onclick = async () => {
         if (el.dataset.unlocked !== '1') {
@@ -364,6 +375,7 @@
       arenaMode: 'daily_boss',
       seed: `daily_${today}`,
       personaId: cid,
+      equippedSkillId: (app && app.profile && app.profile.equippedSkillId) || '',
       opponentTargetScore: dailyRec.bestScore > 0 ? dailyRec.bestScore : 0,
       onComplete: (summary) => {
         const res = saveDailyResult88(summary.score, summary.highestFloor);
@@ -472,7 +484,6 @@
     if (Array.isArray(bd.activeSynergies)) {
       bd.activeSynergies.forEach((s) => chips.push(s));
     }
-    if (bd.treasureFloorsCleared > 0) chips.push(`💎 خزائن كنز: ${bd.treasureFloorsCleared}`);
     if (bd.chestsOpened > 0) chips.push(`🎁 صناديق: ${bd.chestsOpened}`);
     if (bd.goldenCollected > 0) chips.push(`✨ ذهب: ${bd.goldenCollected}`);
     if (bd.finishersUsed > 0) chips.push(`⚡ ضربات قاضية: ${bd.finishersUsed}`);
@@ -534,11 +545,7 @@
           showModesBanner88(`✨ تفعيل ${payload.synergy.title}!`, true);
           if (window.ArenaVfxPro81) window.ArenaVfxPro81.goldenCelebration();
           if (window.ArenaAudioPro81) window.ArenaAudioPro81.playBossDefeat();
-        } else if (ev === 'bonusTreasureStart') {
-          showModesBanner88('💎 طابق الكنز السريع! 12 ثانية نقاط ×2 وصناديق ذهب!', true);
-          if (window.ArenaVfxPro81) window.ArenaVfxPro81.goldenCelebration();
-        } else if (ev === 'bonusTreasureEnded' && payload) {
-          showModesBanner88(`🪙 حصدت +${Number(payload.bonusScoreGained || 0).toLocaleString()} نقطة من خزينة الكنز!`, false);
+
         } else if (ev === 'gameOver' && payload) {
           setTimeout(() => renderMatchBreakdownInEndModal88(payload), 25);
         }

@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v91)
+ * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v92)
  * المسار في GitHub: js/tower_modals_pro.js
  * الأهداف الأساسية في المرحلة 3:
  * 1. عرض بطاقات البركة الثلاث بجانب بعضها أفقياً (3 أعمدة) في وسط الشاشة بحجم أكبر وتصميم بارز
@@ -196,7 +196,7 @@
         opacity: 1;
       }
       .tm84-anim-run {
-        animation: tm84AscendPulse 2s ease-in-out both;
+        animation: tm84AscendPulse 0.78s ease-in-out both;
       }
     `;
     document.head.appendChild(st);
@@ -309,8 +309,8 @@
       setTimeout(attachBossModalObserver, 250);
       return;
     }
-    if (bossModalEl.dataset.v91ObsBound) return;
-    bossModalEl.dataset.v91ObsBound = '1';
+    if (bossModalEl.dataset.v92ObsBound) return;
+    bossModalEl.dataset.v92ObsBound = '1';
     const obs = new MutationObserver(() => {
       const visible = bossModalEl.style.display !== 'none' && !bossModalEl.classList.contains('hidden');
       if (visible) {
@@ -349,6 +349,7 @@
       pausedByTransition = true;
     }
 
+    const durMs92 = isBossFloor ? 1350 : 750;
     ov.classList.add('active80');
     clearTimeout(transitionTimer);
     transitionTimer = setTimeout(() => {
@@ -356,7 +357,7 @@
       if (pausedByTransition && engineInstance && engineInstance.status === 'paused' && typeof engineInstance.resume === 'function') {
         engineInstance.resume();
       }
-    }, 2000);
+    }, durMs92);
   }
 
   function hookTowerEngineTransition() {

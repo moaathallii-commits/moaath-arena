@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v91)
+ * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v92)
  * المسار في GitHub: js/tower_combat_pro.js
  * يغطي الواجهة والتفاعل والمؤثرات للبنود الستة في الدفعة 3:
  * 1. دمج القطع الخارقة (Special + Special Combos: مدفع+قنبلة 3×3، طيف+طيف، طيف+خارق، قنبلتين 5×5)
@@ -71,9 +71,9 @@
       }
       .tm87-combat-banner {
         position: fixed;
-        top: 62px;
+        top: 108px;
         left: 50%;
-        z-index: 99998;
+        z-index: 99993;
         padding: 7px 16px;
         border-radius: 999px;
         font-size: 0.8rem;
@@ -105,6 +105,9 @@
 
   function showCombatBanner87(text, variant = 'gold') {
     if (!text) return;
+    const bm = document.getElementById('tmBossModal');
+    const ft = document.getElementById('tm80FloorTransition');
+    if ((bm && bm.style.display && bm.style.display !== 'none') || (ft && ft.classList.contains('active80'))) return;
     document.querySelectorAll('.tm87-combat-banner').forEach((n) => n.remove());
     const el = document.createElement('div');
     el.className = `tm87-combat-banner ${variant === 'crimson' ? 'is-crimson' : (variant === 'emerald' ? 'is-emerald' : '')}`;
@@ -142,7 +145,7 @@
   function syncCombatHud87(st) {
     const { weakChip, finBtn } = ensureCombatHudElements();
     if (weakChip) {
-      const showWeak = Boolean(st && !st.bonusTreasureActive && st.isBossFloor && st.bossWeakness);
+      const showWeak = Boolean(st && st.isBossFloor && st.bossWeakness);
       weakChip.classList.toggle('is-visible87', showWeak);
       if (showWeak) {
         weakChip.textContent = `${st.bossWeakness.icon || '🎯'} ${st.bossWeakness.label}`;
@@ -231,19 +234,17 @@
           if (window.ArenaAudioPro81) window.ArenaAudioPro81.playBossDefeat();
         } else if (ev === 'floorCleared' && payload) {
           syncCombatHud87(payload.state || this.getPublicState());
-          if (Number(payload.overkillDmg || 0) > 0) {
+          if (Number(payload.overkillDmg || 0) >= 15) {
             setTimeout(() => {
-              showCombatBanner87(`⚡ نقل ضرر فائض (30%): -${payload.overkillDmg} ⚔️ على حارس الطابق ${payload.newFloor}!`, 'gold');
+              showCombatBanner87(`⚡ ضرر فائض (30%): -${payload.overkillDmg} ⚔️ على حارس ط${payload.newFloor}`, 'gold');
               if (window.ArenaVfxPro81) window.ArenaVfxPro81.orbToBoss();
-            }, 2050);
+            }, 820);
           }
         } else if (ev === 'lastSecondGraceStart') {
           showCombatBanner87('⏳ الفرصة الأخيرة! انتظار اكتمال الكومبو...', 'crimson');
         } else if (ev === 'graceSurvived') {
           showCombatBanner87('🔥 نجاة أسطورية في اللحظة الأخيرة!', 'emerald');
           if (window.ArenaVfxPro81) window.ArenaVfxPro81.goldenCelebration();
-        } else if (ev === 'bonusTreasureStart' && payload) {
-          syncCombatHud87(payload.state || this.getPublicState());
         } else if (ev === 'bossDecision' || ev === 'gameOver') {
           const finBtn = document.getElementById('tm87FinisherBtn');
           if (finBtn) finBtn.classList.remove('is-visible87');

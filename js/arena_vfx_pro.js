@@ -114,7 +114,7 @@
 
   // 2) Expanding Shockwave Ring
   function spawnShockwave(x, y, maxRadius = 110, color = '#facc15') {
-    if (isLiteMode()) return;
+    if (isLiteMode() || isTowerModalBlocking92()) return;
     if (shockwaves.length >= 8) shockwaves.shift();
     shockwaves.push({ x, y, r: 10, maxR: maxRadius, color, alpha: 0.92 });
     ensureLoop();
@@ -301,7 +301,31 @@
     setTimeout(() => bossEl.classList.remove('vfx-boss-hit81'), 260);
   }
 
+  function clearAllVfx92() {
+    shards = [];
+    shockwaves = [];
+    lasers = [];
+    orbs = [];
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  }
+
+  function isTowerModalBlocking92() {
+    const ids = ['tmBossModal', 'tmEndModal', 'tmPauseModal', 'tmRetreatConfirmModal85'];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el && el.style.display && el.style.display !== 'none') return true;
+    }
+    const ft = document.getElementById('tm80FloorTransition');
+    if (ft && ft.classList.contains('active80')) return true;
+    return false;
+  }
+
   window.ArenaVfxPro81 = {
+    clearAll: clearAllVfx92,
     shards: spawnShards,
     shockwave: spawnShockwave,
     laser: spawnLaser,
@@ -363,9 +387,11 @@
           spawnShards(pos.x, pos.y, 26, ['#c084fc', '#38bdf8', '#facc15'], 5.8);
           spawnDamageOrb(pos.x, pos.y, dst.x, dst.y, '#c084fc');
           triggerShake('lg');
-        } else if (ev === 'bossDefeated' || ev === 'bossDecision') {
+        } else if (ev === 'bossDecision' || ev === 'paused' || ev === 'gameOver') {
+          clearAllVfx92();
+        } else if (ev === 'bossDefeated') {
           triggerShake('lg');
-          window.ArenaVfxPro81.goldenCelebration();
+          if (!isTowerModalBlocking92()) window.ArenaVfxPro81.goldenCelebration();
         }
       } catch (_) {}
       return origEmit.apply(this, arguments);
