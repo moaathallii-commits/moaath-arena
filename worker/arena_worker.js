@@ -715,6 +715,10 @@ export default {
       if (url.pathname === '/public/preview') {
         return await handlePublicPreview(env, config);
       }
+      // نقطة التحقق من تحديثات تطبيق الأندرويد (APK In-App Updater)
+      if (url.pathname === '/public/app-version') {
+        return await handlePublicAppVersion(env, config);
+      }
 
       // تم عزل المنصة بالكامل عن أي جسر خارجي
 
@@ -895,6 +899,9 @@ async function handleAdminDashboard(env, config) {
       usdToSypRate: Number(config.usdToSypRate || 150),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
       guardianMaxOverPct: Math.min(100, Math.max(5, Math.floor(Number(config.guardianMaxOverPct || 15)))),
+      appRelease: (config && config.appRelease && typeof config.appRelease === 'object')
+        ? config.appRelease
+        : { versionCode: 96, versionName: '1.0.0', apkUrl: '', changelog: 'الإصدار الرسمي الأول لتطبيق عالم تحديات معاذ.', forceUpdate: false },
       dynamicBoostEnabled: config.dynamicBoostEnabled !== false,
       dynamicBoostStepPts: Number(config.dynamicBoostStepPts || 100),
       dynamicBoostPctPerStep: Number(config.dynamicBoostPctPerStep || 8),
@@ -997,6 +1004,19 @@ async function handleAdminUpdateConfig(env, body) {
   if (body.usdToSypRate !== undefined) updates.usdToSypRate = Math.max(100, Number(body.usdToSypRate));
   if (body.recordEntryCostPts !== undefined) updates.recordEntryCostPts = Math.max(1, Math.floor(Number(body.recordEntryCostPts)));
   if (body.guardianMaxOverPct !== undefined) updates.guardianMaxOverPct = Math.min(100, Math.max(5, Math.floor(Number(body.guardianMaxOverPct) || 15)));
+  if (body.appRelease && typeof body.appRelease === 'object') {
+    const ar = body.appRelease;
+    const rawUrl = String(ar.apkUrl || '').trim().slice(0, 400);
+    const safeUrl = (rawUrl.startsWith('https://') || rawUrl.startsWith('http://')) ? rawUrl : '';
+    updates.appRelease = {
+      versionCode: Math.max(1, Math.floor(Number(ar.versionCode || 96))),
+      versionName: String(ar.versionName || '1.0.0').trim().slice(0, 24),
+      apkUrl: safeUrl,
+      changelog: String(ar.changelog || '').trim().slice(0, 400),
+      forceUpdate: Boolean(ar.forceUpdate),
+      updatedAt: Date.now()
+    };
+  }
   if (typeof body.autoRolloverWeekly === 'boolean') updates.autoRolloverWeekly = body.autoRolloverWeekly;
   if (typeof body.autoCashoutEnabled === 'boolean') updates.autoCashoutEnabled = body.autoCashoutEnabled;
   if (body.autoCashoutMaxPts !== undefined) updates.autoCashoutMaxPts = Math.max(100, Math.min(1000, Math.floor(Number(body.autoCashoutMaxPts))));
@@ -4432,7 +4452,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v92',
+      workerVersion: 'v96',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
@@ -4531,4 +4551,19 @@ async function handleAdminVoiceList(env) {
   });
   const totalCached = items.filter((x) => x.cached).length;
   return jsonResponse({ ok: true, totalCached, totalQueueSize: items.length, items });
+}
+// ============================================================================
+// الدفعة v96: التحقق من تحديثات تطبيق الأندرويد (APK In-App Updater)
+// ============================================================================
+async function handlePublicAppVersion(env, config) {
+  const ar = (config && config.appRelease && typeof config.appRelease === 'object') ? config.appRelease : {};
+  return jsonResponse({
+    ok: true,
+    versionCode: Math.max(1, Math.floor(Number(ar.versionCode || 96))),
+    versionName: String(ar.versionName || '1.0.0'),
+    apkUrl: String(ar.apkUrl || ''),
+    changelog: String(ar.changelog || 'تحسينات في الأداء والرسوميات وتجربة اللعب.'),
+    forceUpdate: Boolean(ar.forceUpdate),
+    updatedAt: Number(ar.updatedAt || 0)
+  });
 }
