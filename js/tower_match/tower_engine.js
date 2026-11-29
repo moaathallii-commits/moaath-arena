@@ -127,6 +127,8 @@
       this.personaId = PERSONA_SKILLS[config.personaId] ? config.personaId : "buddy";
       this.persona = PERSONA_SKILLS[this.personaId];
       this.activeItem = config.activeItem || null;
+      this.equippedSkillId = String(config.equippedSkillId || "").trim();
+      this.equippedSkillName = String(config.equippedSkillName || "").trim();
       this.opponentTargetScore = Number(config.opponentTargetScore || 0);
       this.isBalancedPvp = this.mode === "pvp";
       this.dynamicBoostPct = this.isBalancedPvp ? 0 : Math.max(0, Number(config.dynamicBoostPct || 0));
@@ -195,9 +197,7 @@
       this.perks = { swordBonus: 0, clockBonus: 0, skillBonus: 0 };
       this.perkCounts = { perk_sword: 0, perk_clock: 0, perk_skill: 0 };
       this.activeSynergies = { sword: false, clock: false, skill: false };
-      this.bonusTreasureActive = false;
-      this.bonusTreasureLeftSec = 0;
-      this.bonusTreasureScoreGained = 0;
+      this.bookSkillUsed = false;
       this.matchStats = {
         tilesByType: { sword: 0, clock: 0, coin: 0, star: 0, emerald: 0, bolt: 0 },
         dmgFromSwords: 0,
@@ -210,7 +210,6 @@
         timeFromFinishers: 0,
         goldenCollected: 0,
         chestsOpened: 0,
-        treasureFloorsCleared: 0,
         finishersUsed: 0,
         bombsDefused: 0
       };
@@ -381,28 +380,6 @@
       const dtSec = Math.min(0.5, Math.max(0.02, (now - this._lastTickMs) / 1000));
       this._lastTickMs = now;
       this.elapsedMs += Math.round(dtSec * 1000);
-
-      // v88: طابق الكنز السريع (12 ثانية) — يحمي عدّاد الجولة الرئيسي ويعدّ 12ث ذهبية مستقلة
-      if (this.bonusTreasureActive) {
-        this.bonusTreasureLeftSec = Math.max(0, this.bonusTreasureLeftSec - dtSec);
-        this._emit("tick", {
-          timeLeftSec: this.bonusTreasureLeftSec,
-          maxTimeSec: 12,
-          freezeLeftSec: 0,
-          feverLeftSec: this.feverLeftSec,
-          feverTier: this.feverTier,
-          bossAttackCooldownSec: this.bossAttackMaxSec,
-          bossAttackMaxSec: this.bossAttackMaxSec,
-          isBossFloor: false,
-          graceActive: false,
-          bonusTreasureActive: true,
-          bonusTreasureLeftSec: this.bonusTreasureLeftSec
-        });
-        if (this.bonusTreasureLeftSec <= 0) {
-          this._endBonusTreasureFloor();
-        }
-        return;
-      }
 
       if (this.feverLeftSec > 0) {
         this.feverLeftSec = Math.max(0, this.feverLeftSec - dtSec);
@@ -640,14 +617,9 @@
         t.clearedCount * 10 + byType.coin * 24 * coinMult +
         t.specialsTriggered * 60 + t.locksBroken * 35 + (t.iceBroken || 0) * 25 + goldenBonus;
 
-      // v88: مضاعف طابق الكنز السريع (×2 للنقاط) وتتبع إحصائيات التحليل التفصيلي
-      const treasureMult = this.bonusTreasureActive ? 2.0 : 1.0;
-      const gainedScore = Math.max(1, Math.round((rawScore * comboMult * scoreMult * this.riskMultiplier * feverMult * this.dynamicBoostMult * treasureMult) / 20));
+      // احتساب النقاط المتوازن وتتبع إحصائيات التحليل التفصيلي
+      const gainedScore = Math.max(1, Math.round((rawScore * comboMult * scoreMult * this.riskMultiplier * feverMult * this.dynamicBoostMult) / 20));
       this.score += gainedScore;
-      if (this.bonusTreasureActive) {
-        this.bonusTreasureScoreGained += gainedScore;
-        if (typeof this.board.replenishBonusTreasure === "function") this.board.replenishBonusTreasure();
-      }
 
       if (this.matchStats) {
         Object.keys(byType).forEach((k) => {
@@ -656,7 +628,7 @@
         const swordShare = byType.sword * 14 * swordMult * (isCrit ? 1.4 : 1);
         const specShare = t.specialsTriggered * 30 + bombReflectDmg;
         const rawTotalSafe = Math.max(1, rawDmg);
-        if (!this.bonusTreasureActive) {
+        if (true) {
           this.matchStats.dmgTotal += finalDmg;
           this.matchStats.dmgFromSwords += Math.round(finalDmg * (swordShare / rawTotalSafe));
           this.matchStats.dmgFromSpecials += Math.round(finalDmg * (specShare / rawTotalSafe));
@@ -699,9 +671,7 @@
 
       const prevHp = this.guardianHp;
       const wasFinisherReady = this.finisherReady;
-      if (!this.bonusTreasureActive) {
-        this.guardianHp = Math.max(0, this.guardianHp - finalDmg);
-      }
+      this.guardianHp = Math.max(0, this.guardianHp - finalDmg);
 
       let finisherKill = false;
       let overkillCarry = 0;
@@ -831,7 +801,7 @@
       if (directDmg > 0 && this.isBossFloor && this.bossWeakness && this.bossWeakness.type === "star") {
         directDmg = Math.round(directDmg * 1.35);
       }
-      if (directDmg > 0 && this.matchStats && !this.bonusTreasureActive) {
+      if (directDmg > 0 && this.matchStats) {
         this.matchStats.dmgTotal += directDmg;
         this.matchStats.dmgFromSkills += directDmg;
       }
@@ -852,6 +822,49 @@
         boardAfter: boardUpdate || this.board.getSnapshot(), state: this.getPublicState()
       };
       this._emit("skillUsed", payload);
+      if (this.guardianHp <= 0) this._onFloorDefeated();
+      return { ok: true, ...payload };
+    }
+
+    // v92: تفعيل مهارة «كتاب المهارات السحري» المجهّزة (مرة واحدة تكتيكية في الجولة — صفر تضخيم نقاط)
+    activateBookSkill() {
+      if (this.status !== "playing" || !this.equippedSkillId || this.bookSkillUsed) return { ok: false };
+      this.bookSkillUsed = true;
+      const skId = this.equippedSkillId.toLowerCase();
+      const fx = typeof this.board.bookSkillTacticalEffect === "function"
+        ? this.board.bookSkillTacticalEffect(skId)
+        : { clearedCount: 6, label: "📖 تفعيل مهارة الكتاب السحري!", boardAfter: this.board.getSnapshot() };
+
+      let directDmg = 65 + Math.min(110, Number(fx.clearedCount || 0) * 10);
+      if (this.isBossFloor && this.bossWeakness && this.bossWeakness.type === "star") {
+        directDmg = Math.round(directDmg * 1.35);
+      }
+      if (skId.includes("ice") || skId.includes("frost")) {
+        this.freezeLeftSec = Math.max(this.freezeLeftSec, 4.0);
+      }
+      if (this.matchStats) {
+        this.matchStats.dmgTotal += directDmg;
+        this.matchStats.dmgFromSkills += directDmg;
+      }
+      const prevHp = this.guardianHp;
+      this.guardianHp = Math.max(0, this.guardianHp - directDmg);
+      if (this.guardianHp <= 0) {
+        const excess = Math.max(0, directDmg - prevHp);
+        if (excess > 0) this.pendingOverkillDmg += Math.max(1, Math.round(excess * 0.30));
+        this.board.clearAllTickingBombs();
+      } else {
+        this._checkFinisherState();
+      }
+
+      const payload = {
+        skillId: this.equippedSkillId,
+        skillName: this.equippedSkillName || fx.label,
+        label: fx.label,
+        directDmg,
+        boardAfter: fx.boardAfter,
+        state: this.getPublicState()
+      };
+      this._emit("bookSkillUsed", payload);
       if (this.guardianHp <= 0) this._onFloorDefeated();
       return { ok: true, ...payload };
     }
@@ -925,58 +938,8 @@
       this.status = "playing";
       this._startTimer();
 
-      // v88: طابق «كنز سريع» (12 ثانية) كل 10 طوابق (بعد هزيمة زعيم الطابق 10، 20، 30...)
-      if (this.floor > 0 && this.floor % 10 === 0) {
-        this._startBonusTreasureFloor();
-      } else {
-        this._advanceToNextFloor(true);
-      }
-      return true;
-    }
-
-    _startBonusTreasureFloor() {
-      this.bonusTreasureActive = true;
-      this.bonusTreasureLeftSec = 12.0;
-      this.bonusTreasureScoreGained = 0;
-      this.isBossFloor = false;
-      this.finisherReady = false;
-      this.bossWeakness = null;
-      this.guardianMaxHp = 9999;
-      this.guardianHp = 9999;
-      const vaultSvg91 = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><defs><radialGradient id="g" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#fef08a"/><stop offset="60%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#78350f"/></radialGradient></defs><circle cx="40" cy="40" r="38" fill="url(#g)" stroke="#fde047" stroke-width="3"/><rect x="18" y="34" width="44" height="28" rx="6" fill="#451a03" stroke="#fde047" stroke-width="2.5"/><path d="M18 36 Q40 16 62 36" fill="#92400e" stroke="#fde047" stroke-width="2.5"/><rect x="35" y="40" width="10" height="12" rx="3" fill="#fde047"/></svg>');
-      this.bossTheme = {
-        tier: 77,
-        name: "💎 خزينة الكنز السريع",
-        src: vaultSvg91,
-        fallbackSrc: vaultSvg91,
-        accent: "#facc15",
-        bgTop: "#422006",
-        bgBot: "#78350f",
-        tag: "نقاط ×2 • اجمع الصناديق!"
-      };
-      const setup = typeof this.board.setupBonusTreasureBoard === "function"
-        ? this.board.setupBonusTreasureBoard(4, 6)
-        : { boardAfter: this.board.getSnapshot() };
-
-      this._emit("bonusTreasureStart", {
-        afterFloor: this.floor,
-        durationSec: 12,
-        boardAfter: setup.boardAfter,
-        state: this.getPublicState()
-      });
-    }
-
-    _endBonusTreasureFloor() {
-      if (!this.bonusTreasureActive) return;
-      this.bonusTreasureActive = false;
-      this.bonusTreasureLeftSec = 0;
-      if (this.matchStats) this.matchStats.treasureFloorsCleared++;
-      if (typeof this.board.clearFlashChest === "function") this.board.clearFlashChest();
-      this._emit("bonusTreasureEnded", {
-        bonusScoreGained: this.bonusTreasureScoreGained,
-        state: this.getPublicState()
-      });
       this._advanceToNextFloor(true);
+      return true;
     }
 
     retreatSafely() {
@@ -1088,8 +1051,9 @@
         bossWeakness: this.bossWeakness, finisherReady: this.finisherReady,
         graceActive: this.graceActive, pendingOverkillDmg: this.pendingOverkillDmg,
         activeSynergies: { ...this.activeSynergies }, perkCounts: { ...this.perkCounts },
-        bonusTreasureActive: this.bonusTreasureActive,
-        bonusTreasureLeftSec: Number(this.bonusTreasureLeftSec.toFixed(1))
+        equippedSkillId: this.equippedSkillId,
+        equippedSkillName: this.equippedSkillName,
+        bookSkillUsed: this.bookSkillUsed
       };
     }
 
@@ -1115,7 +1079,6 @@
           timeFromFinishers: Number((this.matchStats?.timeFromFinishers || 0).toFixed(1)),
           goldenCollected: Number(this.matchStats?.goldenCollected || 0),
           chestsOpened: Number(this.matchStats?.chestsOpened || 0),
-          treasureFloorsCleared: Number(this.matchStats?.treasureFloorsCleared || 0),
           finishersUsed: Number(this.matchStats?.finishersUsed || 0),
           bombsDefused: Number(this.matchStats?.bombsDefused || 0),
           activeSynergies: syms
@@ -1126,5 +1089,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.5", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "3.6", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();

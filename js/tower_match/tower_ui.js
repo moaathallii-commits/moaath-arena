@@ -156,9 +156,9 @@
       .tm-hp-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000; direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
       .tm-combo-badge { font-size: 10.5px; font-weight: 900; color: #fde047; min-height: 15px; text-align: center; }
 
-      .tm-float-fx { position: absolute; left: 50%; top: 8%; transform: translate(-50%, -50%); font-size: 11.5px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.95); animation: tmFloatUp 0.75s ease-out forwards; z-index: 8; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; padding: 1px 8px; border-radius: 999px; background: rgba(7, 12, 24, 0.58); }
-      .tm-float-fx.lane-dmg { left: 50%; top: 10%; }
-      .tm-float-fx.lane-aux { left: 50%; top: 84%; }
+      .tm-float-fx { position: absolute; transform: translate(-50%, -50%); font-size: 12px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 5px rgba(0,0,0,0.98), 0 0 8px rgba(0,0,0,0.85); animation: tmFloatUp 0.72s ease-out forwards; z-index: 8; white-space: nowrap; max-width: 56%; overflow: hidden; text-overflow: ellipsis; }
+      .tm-float-fx.lane-dmg { left: 22%; top: 22%; }
+      .tm-float-fx.lane-aux { left: 78%; top: 22%; }
       .tm-proj { position: fixed; width: 11px; height: 11px; border-radius: 50%; pointer-events: none; z-index: 99999; will-change: transform, opacity; transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.26s ease; }
 
       /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
@@ -185,8 +185,20 @@
       .tm-tile.is-sp-line90  { background: radial-gradient(circle, rgba(56,189,248,0.4), rgba(15,23,42,0.9)) !important; border: 2px solid #7dd3fc !important; box-shadow: 0 0 12px rgba(56,189,248,0.8); }
       .tm-tile.is-golden { box-shadow: 0 0 0 2px #facc15, inset 0 0 10px rgba(250,204,21,0.5); }
       .tm-tile.is-golden::before { content: "✨"; position: absolute; top: 1px; right: 2px; font-size: 10px; z-index: 2; }
-      .tm-tile.is-wildcard { background: linear-gradient(135deg, #ef4444, #facc15, #10b981, #a855f7); box-shadow: 0 0 10px #fff; }
-      .tm-tile.is-wildcard::before { content: "🃏"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+      .tm-tile.is-wildcard {
+        background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.28), rgba(168,85,247,0.55) 55%, rgba(14,165,233,0.75)) !important;
+        border: 2px solid #fef08a !important;
+        box-shadow: 0 0 14px rgba(250,204,21,0.85), inset 0 0 10px rgba(255,255,255,0.45);
+      }
+      .tm-tile.is-wildcard::before {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='w' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23fef08a'/%3E%3Cstop offset='33%25' stop-color='%2338bdf8'/%3E%3Cstop offset='66%25' stop-color='%23c084fc'/%3E%3Cstop offset='100%25' stop-color='%234ade80'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon points='32,4 54,24 44,58 20,58 10,24' fill='url(%23w)' stroke='%23ffffff' stroke-width='2.5'/%3E%3Cpolygon points='32,12 43,26 32,48 21,26' fill='%23ffffff' fill-opacity='0.52'/%3E%3C/svg%3E");
+        background-size: contain;
+        background-repeat: no-repeat;
+        background-position: center;
+      }
       .tm-tile.is-barrel { background: #450a0a; border: 2px solid #f97316; }
       .tm-tile.is-barrel::before { content: "🛢️"; font-size: 24px; }
       .tm-tile.is-chest { background: #422006; border: 2px solid #facc15; animation: tmPulseHint 0.5s infinite alternate; }
@@ -285,6 +297,9 @@
       .tm-skill-txt { position: relative; z-index: 2; }
       .tm-shuffle-btn { padding: 9px 11px; border-radius: 12px; border: 1.5px solid rgba(56,189,248,0.55); background: rgba(14,116,144,0.3); color: #bae6fd; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
       .tm-shuffle-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+      .tm-book-skill-btn92 { display: none; padding: 9px 10px; border-radius: 12px; border: 1.5px solid #c084fc; background: linear-gradient(135deg, rgba(126,34,206,0.88), rgba(37,99,235,0.85)); color: #fef08a; font-size: 10.5px; font-weight: 900; cursor: pointer; white-space: nowrap; max-width: 118px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 12px rgba(168,85,247,0.55); }
+      .tm-book-skill-btn92.is-shown92 { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+      .tm-book-skill-btn92:disabled { opacity: 0.42; background: rgba(30,41,59,0.7); border-color: #64748b; color: #94a3b8; box-shadow: none; cursor: not-allowed; }
 
       .tm-modal-backdrop { position: absolute; inset: 0; z-index: 25; background: rgba(5, 8, 17, 0.88); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 16px; }
       .tm-modal-card { width: 100%; max-width: 360px; background: #151f32; border: 2px solid #d4af37; border-radius: 18px; padding: 16px; text-align: center; box-shadow: 0 14px 36px rgba(0,0,0,0.65); }
@@ -526,6 +541,7 @@
             <div id="tmSkillFill" class="tm-skill-fill"></div>
             <span id="tmSkillTxt" class="tm-skill-txt">⭐ شحن المهارة: 0%</span>
           </button>
+          <button type="button" id="tmBookSkillBtn92" class="tm-book-skill-btn92">📖 مهارة الكتاب</button>
           <button type="button" id="tmShuffleBtn" class="tm-shuffle-btn">🔀 خلط (1)</button>
         </div>
       </div>
@@ -651,6 +667,9 @@
       }
     };
     document.getElementById("tmSkillBtn").onclick = () => { if (engine && !isAnimating) engine.activateSkill(); };
+    document.getElementById("tmBookSkillBtn92").onclick = () => {
+      if (engine && !isAnimating && typeof engine.activateBookSkill === "function") engine.activateBookSkill();
+    };
     document.getElementById("tmShuffleBtn").onclick = () => { if (engine && !isAnimating) engine.useEmergencyShuffle(); };
     document.getElementById("tmRetreatBtn").onclick = () => {
       document.getElementById("tmBossModal").style.display = "none";
@@ -658,6 +677,14 @@
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("blur", () => {
+      if (engine && engine.status === "playing") {
+        engine.pause();
+        SFX.stopBeat();
+        const pm = document.getElementById("tmPauseModal");
+        if (pm) pm.style.display = "flex";
+      }
+    });
     bindBoardInput();
     return ov;
   }
@@ -673,7 +700,7 @@
     const el = document.createElement("div");
     el.className = `tm-float-fx ${laneCls}`;
     el.style.color = color;
-    el.style.top = isDmgLane ? `${8 + (jitterY ? 8 : 0)}%` : `${80 + (jitterY ? 8 : 0)}%`;
+    el.style.top = `${18 + (jitterY ? 10 : 0)}%`;
     el.textContent = s;
     stage.appendChild(el);
     setTimeout(() => el.remove(), 720);
@@ -727,11 +754,25 @@
           el.className = "tm-tile";
           el.style.width = `${cellW}px`;
           el.style.height = `${cellW}px`;
-          el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
-          el.style.opacity = "1";
           el.style.visibility = "visible";
-          boardEl.appendChild(el);
-          tileDomMap.set(uidKey, el);
+          if (animateNewFromTop) {
+            const dropStartY = Math.max(-cellW * 1.15, targetY - cellW * 0.95);
+            el.style.transition = "none";
+            el.style.transform = `translate3d(${targetX}px, ${dropStartY}px, 0)`;
+            el.style.opacity = "0.78";
+            boardEl.appendChild(el);
+            tileDomMap.set(uidKey, el);
+            requestAnimationFrame(() => {
+              el.style.transition = "";
+              el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+              el.style.opacity = "1";
+            });
+          } else {
+            el.style.transform = `translate3d(${targetX}px, ${targetY}px, 0)`;
+            el.style.opacity = "1";
+            boardEl.appendChild(el);
+            tileDomMap.set(uidKey, el);
+          }
         } else {
           el.style.width = `${cellW}px`;
           el.style.height = `${cellW}px`;
@@ -878,13 +919,13 @@
     if (!mv.steps || mv.steps.length <= 1) {
       isAnimating = false;
       if (engine && typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(false);
-      renderBoard(mv.boardAfter, false);
+      renderBoard(mv.boardAfter, true);
       return;
     }
     isAnimating = true;
     if (engine && typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(true);
     clearTimeout(animWatchdogTimer);
-    animWatchdogTimer = setTimeout(unlockAnimSafe, 650);
+    animWatchdogTimer = setTimeout(unlockAnimSafe, 850);
 
     let idx = 0;
     const nextStep = () => {
@@ -898,16 +939,16 @@
         SFX.match(st.comboLevel);
         spawnFloatText(`🔥 كومبو ×${st.comboLevel}!`, "#facc15");
       }
-      if (st.boardAfter) renderBoard(st.boardAfter, false);
+      if (st.boardAfter) renderBoard(st.boardAfter, true);
       idx++;
-      setTimeout(nextStep, 105);
+      setTimeout(nextStep, 130);
     };
     nextStep();
   }
 
   function updateHUD(st) {
     if (!st) return;
-    document.getElementById("tmFloorPill").textContent = st.bonusTreasureActive ? "💎 خزينة الكنز!" : (st.isBossFloor ? `👑 زعيم ط${st.floor}` : `🏰 الطابق ${st.floor}`);
+    document.getElementById("tmFloorPill").textContent = st.isBossFloor ? `👑 زعيم ط${st.floor}` : `🏰 الطابق ${st.floor}`;
     const prevShownScore = parseInt(String(document.getElementById("tmScorePill").textContent || "0").replace(/[^0-9]/g, ""), 10) || 0;
     const safeDisplayScore = Math.max(prevShownScore, Number(st.score || 0));
     document.getElementById("tmScorePill").textContent = `🪙 ${safeDisplayScore.toLocaleString()}`;
@@ -926,16 +967,12 @@
 
     const hpPct = Math.max(0, Math.min(100, (st.guardianHp / Math.max(1, st.guardianMaxHp)) * 100));
     document.getElementById("tmHpFill").style.width = `${hpPct}%`;
-    document.getElementById("tmHpText").textContent = st.bonusTreasureActive ? "💎 اجمع الذهب والصناديق ×2!" : `${st.guardianHp} / ${st.guardianMaxHp}`;
+    document.getElementById("tmHpText").textContent = `${st.guardianHp} / ${st.guardianMaxHp}`;
 
-    document.getElementById("tmBossTitle").textContent = st.bonusTreasureActive
-      ? "💎 خزينة الكنز السريع"
-      : (st.isBossFloor ? `👑 ${st.bossTheme?.name || "زعيم البرج"}` : `حارس الطابق ${st.floor}`);
-    document.getElementById("tmBossTag").textContent = st.bonusTreasureActive
-      ? "نقاط ×2 • اجمع الصناديق!"
-      : ((st.bossTheme && st.bossTheme.tag)
-        ? st.bossTheme.tag
-        : (st.isBossFloor ? "زعيم البرج" : `المستوى ${st.floor}`));
+    document.getElementById("tmBossTitle").textContent = st.isBossFloor ? `👑 ${st.bossTheme?.name || "زعيم البرج"}` : `حارس الطابق ${st.floor}`;
+    document.getElementById("tmBossTag").textContent = (st.bossTheme && st.bossTheme.tag)
+      ? st.bossTheme.tag
+      : (st.isBossFloor ? "زعيم البرج" : `المستوى ${st.floor}`);
     if (st.bossTheme?.src) {
       const bImg = document.getElementById("tmBossImg");
       if (bImg.getAttribute("src") !== st.bossTheme.src) {
@@ -991,6 +1028,15 @@
       ? `⚡ فعّل «${st.persona?.skillName || "المهارة"}» الآن!`
       : `⭐ ${st.persona?.skillName || "المهارة"}: ${st.skillCharge}%`;
 
+    const bkBtn = document.getElementById("tmBookSkillBtn92");
+    if (bkBtn) {
+      const hasBk = Boolean(st.equippedSkillId);
+      bkBtn.classList.toggle("is-shown92", hasBk);
+      if (hasBk) {
+        bkBtn.disabled = Boolean(st.bookSkillUsed);
+        bkBtn.textContent = st.bookSkillUsed ? "✅ استُخدمت" : `📖 ${st.equippedSkillName || "مهارة الكتاب"}`;
+      }
+    }
     const shBtn = document.getElementById("tmShuffleBtn");
     shBtn.disabled = st.emergencyShufflesLeft <= 0;
     shBtn.textContent = `🔀 خلط (${st.emergencyShufflesLeft})`;
@@ -998,14 +1044,14 @@
     updateTimerBar(st.timeLeftSec, st.maxTimeSec, st.freezeLeftSec, st.feverTier, st.isBossFloor, st.bossAttackCooldownSec, st.bossAttackMaxSec);
   }
 
-  function updateTimerBar(timeLeftSec, maxTimeSec, freezeLeftSec, feverTier = 0, isBoss = false, bossCd = 12, bossMax = 12, graceActive = false, bonusTreasureActive = false) {
+  function updateTimerBar(timeLeftSec, maxTimeSec, freezeLeftSec, feverTier = 0, isBoss = false, bossCd = 12, bossMax = 12, graceActive = false) {
     const fill = document.getElementById("tmTimerFill");
     const lbl = document.getElementById("tmTimerLabel");
     const ov = document.getElementById("moaathTowerOverlay");
     if (ov) {
       ov.classList.toggle("is-fever", feverTier === 1);
       ov.classList.toggle("is-overdrive", feverTier === 2);
-      const warn7 = !bonusTreasureActive && freezeLeftSec <= 0 && timeLeftSec <= 7 && timeLeftSec > 0;
+      const warn7 = freezeLeftSec <= 0 && timeLeftSec <= 7 && timeLeftSec > 0;
       const crit3 = warn7 && timeLeftSec <= 3;
       ov.classList.toggle("is-last-stand", crit3);
       const vig89 = document.getElementById("tm89UrgencyVignette");
@@ -1017,17 +1063,14 @@
     if (fill && lbl) {
       const pct = Math.max(0, Math.min(100, (timeLeftSec / Math.max(1, maxTimeSec)) * 100));
       fill.style.width = `${pct}%`;
-      fill.classList.toggle("is-treasure88", Boolean(bonusTreasureActive));
-      fill.classList.toggle("is-frozen", !bonusTreasureActive && freezeLeftSec > 0);
-      fill.classList.toggle("is-warn", !bonusTreasureActive && freezeLeftSec <= 0 && timeLeftSec <= 7);
+      fill.classList.toggle("is-frozen", freezeLeftSec > 0);
+      fill.classList.toggle("is-warn", freezeLeftSec <= 0 && timeLeftSec <= 7);
       if (ov) ov.classList.toggle("is-grace-active87", Boolean(graceActive));
-      lbl.textContent = bonusTreasureActive
-        ? `💎 طابق الكنز السريع! ${timeLeftSec.toFixed(1)} ثانية (نقاط ×2)`
-        : (graceActive
-          ? "⏳ الفرصة الأخيرة... اكتمال الكومبو!"
-          : (freezeLeftSec > 0
-            ? `❄️ مجمد (${freezeLeftSec.toFixed(1)}ث) — ⏱️ ${timeLeftSec.toFixed(1)}ث`
-            : `⏱️ ${timeLeftSec.toFixed(1)} ثانية`));
+      lbl.textContent = graceActive
+        ? "⏳ الفرصة الأخيرة... اكتمال الكومبو!"
+        : (freezeLeftSec > 0
+          ? `❄️ مجمد (${freezeLeftSec.toFixed(1)}ث) — ⏱️ ${timeLeftSec.toFixed(1)}ث`
+          : `⏱️ ${timeLeftSec.toFixed(1)} ثانية`);
     }
     const atkBar = document.getElementById("tmBossAtkBar");
     const atkFill = document.getElementById("tmBossAtkFill");
@@ -1206,6 +1249,8 @@
       sessionId: options.sessionId || null,
       personaId: options.personaId || "buddy",
       activeItem: options.activeItem || null,
+      equippedSkillId: options.equippedSkillId || (window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.equippedSkillId) || "",
+      equippedSkillName: options.equippedSkillName || "",
       opponentTargetScore: options.opponentTargetScore || 0
     });
 
@@ -1231,15 +1276,13 @@
     };
     document.getElementById("tmHeroName").textContent = engine.persona.name;
 
-    engine.on("tick", (t) => updateTimerBar(t.timeLeftSec, t.maxTimeSec, t.freezeLeftSec, t.feverTier, t.isBossFloor, t.bossAttackCooldownSec, t.bossAttackMaxSec, t.graceActive, t.bonusTreasureActive));
-    engine.on("bonusTreasureStart", (bt) => {
-      SFX.fever(); triggerShockwave();
-      spawnFloatText("💎 طابق الكنز السريع! 12ث من الذهب!", "#fde047");
-      renderBoard(bt.boardAfter, false); updateHUD(bt.state);
-    });
-    engine.on("bonusTreasureEnded", (be) => {
-      SFX.floorClear();
-      spawnFloatText(`🪙 انتهى طابق الكنز! (+${Number(be.bonusScoreGained || 0).toLocaleString()})`, "#4ade80");
+    engine.on("tick", (t) => updateTimerBar(t.timeLeftSec, t.maxTimeSec, t.freezeLeftSec, t.feverTier, t.isBossFloor, t.bossAttackCooldownSec, t.bossAttackMaxSec, t.graceActive));
+    engine.on("bookSkillUsed", (bk) => {
+      SFX.special(); triggerShockwave();
+      spawnFloatText(`📖 -${bk.directDmg} ⚔️`, "#c084fc");
+      if (window.ArenaVfxPro81) window.ArenaVfxPro81.orbToBoss();
+      if (window.ArenaVoice && engine) window.ArenaVoice.speak(engine.personaId, "start");
+      renderBoard(bk.boardAfter, true); updateHUD(bk.state);
     });
     engine.on("tickingBombExploded", (tb) => {
       SFX.invalid(); triggerShockwave();
@@ -1311,6 +1354,7 @@
       SFX.special(); triggerShockwave();
       if (sk.hint) hintPair = sk.hint;
       spawnFloatText(`⚡ ${sk.persona.skillName}!`, "#c084fc");
+      if (window.ArenaVoice && engine) window.ArenaVoice.speak(engine.personaId, "start");
       renderBoard(sk.boardAfter, true); updateHUD(sk.state);
     });
     engine.on("floorCleared", (fc) => {
@@ -1433,5 +1477,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.1", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.2", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();

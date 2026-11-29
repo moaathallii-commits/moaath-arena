@@ -244,59 +244,6 @@
       return cleared;
     }
 
-    // v88: تهيئة رقعة «طابق الكنز السريع» (تنظيف العوائق + زرع صناديق غنيمة وأحجار ذهبية)
-    setupBonusTreasureBoard(chestCount = 4, goldenCount = 6) {
-      for (let r = 0; r < this.rows; r++) {
-        for (let c = 0; c < this.cols; c++) {
-          const cell = this.grid[r][c];
-          if (!cell || cell.stone || cell.barrel || cell.chest) {
-            this.grid[r][c] = this._makeTile(this._randomType());
-          } else {
-            cell.locked = 0;
-            cell.ice = 0;
-            cell.bombTimer = 0;
-          }
-        }
-      }
-      let placedChests = 0;
-      for (let i = 0; i < chestCount; i++) {
-        const pick = this._pickNormalCell();
-        if (!pick) break;
-        this.grid[pick.r][pick.c] = this._makeTile("chest", { chest: true });
-        placedChests++;
-      }
-      let placedGold = 0;
-      for (let i = 0; i < goldenCount; i++) {
-        const pick = this._pickNormalCell();
-        if (!pick) break;
-        this.grid[pick.r][pick.c].golden = true;
-        placedGold++;
-      }
-      if (this.findMatchGroups().length > 0) this.resolvePendingMatches();
-      if (!this.hasValidMoves()) this.shuffleBoard();
-      return { placedChests, placedGold, boardAfter: this.getSnapshot() };
-    }
-
-    replenishBonusTreasure() {
-      let chests = 0, golds = 0;
-      for (let r = 0; r < this.rows; r++) {
-        for (let c = 0; c < this.cols; c++) {
-          const cell = this.grid[r][c];
-          if (!cell) continue;
-          if (cell.chest) chests++;
-          if (cell.golden) golds++;
-        }
-      }
-      if (chests < 2) {
-        const pick = this._pickNormalCell();
-        if (pick) this.grid[pick.r][pick.c] = this._makeTile("chest", { chest: true });
-      }
-      if (golds < 4) {
-        const pick = this._pickNormalCell();
-        if (pick) this.grid[pick.r][pick.c].golden = true;
-      }
-    }
-
     applyBossLocks(count = 2) {
       const lockedCoords = [];
       for (let i = 0; i < count; i++) {
@@ -908,7 +855,59 @@
       const extra = this.resolvePendingMatches();
       return { converted, extraSteps: extra.steps, extraTotals: extra.totals, boardAfter: extra.boardAfter };
     }
+
+    // v92: تنفيذ قدرة كتاب المهارات السحري المجهّزة تكتيكياً (بدون تضخيم للعملات)
+    bookSkillTacticalEffect(skillId = "") {
+      const id = String(skillId || "").toLowerCase();
+      const toClear = new Map();
+      const addCell = (r, c) => {
+        if (this.inBounds(r, c) && this.grid[r][c] && !this.grid[r][c].stone) {
+          toClear.set(`${r},${c}`, { r, c });
+        }
+      };
+      const midR = Math.floor(this.rows / 2);
+      const midC = Math.floor(this.cols / 2);
+      let label = "📖 تفعيل مهارة الكتاب السحري!";
+
+      if (id.includes("ice") || id.includes("frost")) {
+        // كسر جميع الجليد والأقفال على الرقعة
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            const cell = this.grid[r][c];
+            if (cell && (cell.ice > 0 || cell.locked > 0)) {
+              cell.ice = 0;
+              cell.locked = 0;
+            }
+          }
+        }
+        label = "❄️ رمح الجليد: كسر جميع الأقفال والجليد وتجميد الوقت!";
+      } else if (id.includes("fire") || id.includes("flame") || id.includes("lava")) {
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) addCell(midR + dr, midC + dc);
+        label = "🔥 انفجار اللهب: تفجير تكتيكي 3×3 وسط الرقعة!";
+      } else if (id.includes("earth") || id.includes("quake")) {
+        for (let c = 0; c < this.cols; c++) { addCell(this.rows - 1, c); addCell(this.rows - 2, c); }
+        label = "🪨 زلزال الأرض: سحق الصفين السفليين!";
+      } else if (id.includes("wind") || id.includes("slash")) {
+        for (let c = 0; c < this.cols; c++) addCell(midR, c);
+        label = "🌪️ قاطع الرياح: مسح الصف الأوسط بالكامل!";
+      } else {
+        // البرق / الصاعقة / المهارات الأخرى: تقاطع صاعقة صف + عمود + كسر الأقفال
+        for (let c = 0; c < this.cols; c++) addCell(midR, c);
+        for (let r = 0; r < this.rows; r++) addCell(r, midC);
+        label = "⚡ شرارة البرق: صاعقة تقاطع صف وعمود!";
+      }
+
+      let clearedCount = 0;
+      if (toClear.size > 0) {
+        const step = this._executeClearMap(toClear, [], [{ type: "book_skill_blast", r: midR, c: midC }], 1);
+        this._applyGravityAndRefill(step);
+        clearedCount = step.cleared.length;
+      }
+      const extra = this.resolvePendingMatches();
+      clearedCount += Number((extra.totals && extra.totals.clearedCount) || 0);
+      return { clearedCount, label, boardAfter: extra.boardAfter };
+    }
   }
 
-  window.MoaathTowerBoard = { version: "3.5", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.6", createSeededRNG, TowerBoard };
 })();
