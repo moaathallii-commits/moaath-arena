@@ -87,29 +87,42 @@ function buildSupremeGuardianInfo(recObj, weeklySummary, playersMap = null) {
   const recPhone = (recObj && recObj.holderPhone) || '';
 
   const wkTop1 = (weeklySummary && Array.isArray(weeklySummary.top7) && weeklySummary.top7[0]) || null;
-  if (recHolder && recHolder !== 'إدارة العالم' && recScore > 0) {
+  if (recScore > 0) {
     const pObj = playersMap && recPhone ? playersMap[recPhone] : null;
+    const isAdminDefault = !recHolder || recHolder === 'إدارة العالم';
+    const charId = isAdminDefault ? 'anime_ryu' : (recChar || (pObj && pObj.activeCharacterId) || 'buddy');
     return {
       source: 'record',
-      name: recHolder,
+      name: isAdminDefault ? 'إمبراطور العرش الأول' : recHolder,
       phone: recPhone,
-      characterId: recChar || (pObj && pObj.activeCharacterId) || 'buddy',
+      characterId: charId,
       activeFrame: recFrame || (pObj && pObj.activeFrame) || '',
       targetScore: recScore,
-      isVip: VIP_CHARS.includes(recChar || (pObj && pObj.activeCharacterId) || 'buddy')
+      isVip: isAdminDefault ? true : VIP_CHARS.includes(charId),
+      alwaysAwakenSameHolder: true
     };
   }
   if (wkTop1 && Number(wkTop1.bestScore || 0) > 0) {
+    const wkChar = wkTop1.characterId || 'buddy';
     return {
       source: 'weekly',
       name: wkTop1.displayName,
-      characterId: wkTop1.characterId || 'buddy',
+      characterId: wkChar,
       activeFrame: wkTop1.activeFrame || '',
       targetScore: Number(wkTop1.bestScore || 0),
-      isVip: VIP_CHARS.includes(wkTop1.characterId || 'buddy')
+      isVip: VIP_CHARS.includes(wkChar),
+      alwaysAwakenSameHolder: true
     };
   }
-  return null;
+  return {
+    source: 'default',
+    name: 'حارس العرش المطلق',
+    characterId: 'anime_ryu',
+    activeFrame: '',
+    targetScore: 1200,
+    isVip: true,
+    alwaysAwakenSameHolder: true
+  };
 }
 
 function getEffectiveShopItem(itemId, config) {
