@@ -75,8 +75,8 @@
   const SPECIAL_SVG_FALLBACKS_90 = {
     prism_core: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="p" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="40%" stop-color="#facc15"/><stop offset="72%" stop-color="#a855f7"/><stop offset="100%" stop-color="#0ea5e9"/></radialGradient></defs><circle cx="32" cy="32" r="26" fill="url(#p)" stroke="#ffffff" stroke-width="3"/><polygon points="32,8 39,25 56,32 39,39 32,56 25,39 8,32 25,25" fill="#fff" fill-opacity="0.88"/></svg>'),
     bomb_3x3: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="36" r="20" fill="#1e293b" stroke="#f97316" stroke-width="3.5"/><circle cx="25" cy="30" r="5" fill="#94a3b8" fill-opacity="0.55"/><path d="M32 16 Q38 6 48 10" fill="none" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/><circle cx="49" cy="10" r="6" fill="#ef4444"/><circle cx="49" cy="10" r="3" fill="#fef08a"/></svg>'),
-    row_blast: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="6" y="20" width="52" height="24" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/><polygon points="4,32 18,22 18,42" fill="#fde047"/><polygon points="60,32 46,22 46,42" fill="#fde047"/><rect x="18" y="28" width="28" height="8" rx="4" fill="#38bdf8"/></svg>'),
-    col_blast: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/><polygon points="32,4 22,18 42,18" fill="#fde047"/><polygon points="32,60 22,46 42,46" fill="#fde047"/><rect x="28" y="18" width="8" height="28" rx="4" fill="#38bdf8"/></svg>')
+    row_blast: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="rb" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fde047"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><rect x="5" y="19" width="54" height="26" rx="13" fill="#0b1328" stroke="#7dd3fc" stroke-width="2.6"/><polygon points="5,32 21,19 21,45" fill="#fde047" stroke="#fff" stroke-width="1.2"/><polygon points="59,32 43,19 43,45" fill="#fde047" stroke="#fff" stroke-width="1.2"/><rect x="20" y="27" width="24" height="10" rx="5" fill="url(#rb)"/></svg>'),
+    col_blast: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="cb" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#fde047"/></linearGradient></defs><rect x="19" y="5" width="26" height="54" rx="13" fill="#0b1328" stroke="#7dd3fc" stroke-width="2.6"/><polygon points="32,5 19,21 45,21" fill="#fde047" stroke="#fff" stroke-width="1.2"/><polygon points="32,59 19,43 45,43" fill="#fde047" stroke="#fff" stroke-width="1.2"/><rect x="27" y="20" width="10" height="24" rx="5" fill="url(#cb)"/></svg>')
   };
   const TILE_SVG_FALLBACKS_90 = {
     sword:   makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M48 10 L54 16 L26 44 L20 38 Z" fill="#f87171" stroke="#fff" stroke-width="2"/><path d="M16 34 L30 48 M12 52 L22 42" stroke="#fde047" stroke-width="4.5" stroke-linecap="round"/></svg>'),
@@ -84,7 +84,7 @@
     coin:    makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="#facc15" stroke="#fef08a" stroke-width="3.5"/><circle cx="32" cy="32" r="14" fill="none" stroke="#b45309" stroke-width="2.5"/></svg>'),
     star:    makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,8 39,24 56,26 43,38 46,55 32,46 18,55 21,38 8,26 25,24" fill="#c084fc" stroke="#f5d0fe" stroke-width="2.5"/></svg>'),
     emerald: makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,8 52,26 44,54 20,54 12,26" fill="#22c55e" stroke="#bbf7d0" stroke-width="2.5"/></svg>'),
-    bolt:    makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="36,6 14,36 30,36 24,58 50,28 34,28" fill="#fb923c" stroke="#fef08a" stroke-width="2.5"/></svg>')
+    bolt:    makeSvgUri90('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="blt" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="52%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs><circle cx="32" cy="32" r="26" fill="#431407" fill-opacity="0.7" stroke="#f97316" stroke-width="2"/><polygon points="38,6 14,35 29,35 22,58 51,26 35,26" fill="url(#blt)" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/></svg>')
   };
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -129,11 +129,14 @@
       .tm-buff-chip.is-synergy88 { background: linear-gradient(135deg, rgba(250,204,21,0.32), rgba(234,88,12,0.32)); border-color: #fde047; color: #fef08a; box-shadow: 0 0 8px rgba(250,204,21,0.45); }
       .tm-timer-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; text-shadow: 0 1px 3px rgba(0,0,0,0.85); }
 
-      .tm-buffs-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; min-height: 16px; margin-bottom: 4px; }
-      .tm-buff-chip { font-size: 9px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(250,204,21,0.18); border: 1px solid #facc15; color: #fde047; }
-      .tm-ghost-bar { display: none; font-size: 10px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px; padding: 3px 8px; margin-bottom: 4px; justify-content: space-between; align-items: center; color: #7dd3fc; font-weight: 800; }
+      /* v93: Zero Layout Shift — تثبيت ارتفاع الشريط العلوي لمنع اهتزاز الرقعة أثناء اللعب */
+      .tm-buffs-row { display: flex; gap: 4px; flex-wrap: nowrap; align-items: center; justify-content: flex-start; height: 22px; min-height: 22px; max-height: 22px; margin-bottom: 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      .tm-buffs-row::-webkit-scrollbar { display: none; }
+      .tm-buff-chip { font-size: 9px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(250,204,21,0.18); border: 1px solid #facc15; color: #fde047; white-space: nowrap; flex-shrink: 0; line-height: 1.5; }
+      .tm-ghost-bar { display: none; height: 24px; box-sizing: border-box; font-size: 10px; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px; padding: 0 8px; margin-bottom: 4px; justify-content: space-between; align-items: center; color: #7dd3fc; font-weight: 800; white-space: nowrap; overflow: hidden; gap: 6px; }
+      .tm-ghost-bar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-      .tm-stage { position: relative; border-radius: 14px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 6px 9px; margin-bottom: 4px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.42); }
+      .tm-stage { position: relative; border-radius: 14px; border: 1.5px solid rgba(212, 175, 55, 0.45); background: linear-gradient(180deg, rgba(30,41,59,0.85), rgba(15,23,42,0.95)); padding: 6px 9px; margin-bottom: 4px; min-height: 82px; max-height: 88px; box-sizing: border-box; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.42); }
       .tm-stage.is-scroll-up { animation: tmTowerClimb 0.36s ease; }
       .tm-stage.is-boss { border-color: #facc15; box-shadow: 0 0 18px rgba(250, 204, 21, 0.28); }
       .tm-stage.is-supreme-boss851 { border-color: #f43f5e !important; background: linear-gradient(180deg, rgba(88, 12, 36, 0.94), rgba(15, 10, 28, 0.98)) !important; box-shadow: 0 0 28px rgba(244, 63, 94, 0.55), inset 0 0 18px rgba(250, 204, 21, 0.22) !important; }
@@ -179,7 +182,7 @@
       .tm-tile.is-dragging { transition: none !important; z-index: 6; }
       .tm-tile.is-popping { pointer-events: none; opacity: 0 !important; transition: transform 0.13s ease-out, opacity 0.13s ease-out !important; }
       .tm-tile img { width: 90%; height: 90%; object-fit: contain; pointer-events: none; }
-      .tm-tile.is-col-blast img { transform: rotate(90deg); }
+      .tm-tile.is-col-blast img { transform: none; }
       .tm-tile.is-sp-prism90 { background: radial-gradient(circle, rgba(250,204,21,0.45), rgba(147,51,234,0.65)) !important; border: 2px solid #fef08a !important; box-shadow: 0 0 14px rgba(192,132,252,0.9), inset 0 0 10px rgba(255,255,255,0.45); }
       .tm-tile.is-sp-bomb90  { background: radial-gradient(circle, rgba(239,68,68,0.42), rgba(30,41,59,0.9)) !important; border: 2px solid #fb923c !important; box-shadow: 0 0 12px rgba(249,115,22,0.8); }
       .tm-tile.is-sp-line90  { background: radial-gradient(circle, rgba(56,189,248,0.4), rgba(15,23,42,0.9)) !important; border: 2px solid #7dd3fc !important; box-shadow: 0 0 12px rgba(56,189,248,0.8); }
@@ -203,18 +206,42 @@
       .tm-tile.is-barrel::before { content: "🛢️"; font-size: 24px; }
       .tm-tile.is-chest { background: #422006; border: 2px solid #facc15; animation: tmPulseHint 0.5s infinite alternate; }
       .tm-tile.is-chest::before { content: "🎁"; font-size: 24px; }
-      .tm-tile.is-stone { background: #1e293b; border: 2px solid #475569; opacity: 0.9; cursor: not-allowed; }
-      .tm-tile.is-stone::before { content: "🪨"; font-size: 20px; }
+      /* v93: صخور كريستالية ثلاثية الأبعاد متناسقة مع الرقعة */
+      .tm-tile.is-stone {
+        background: radial-gradient(circle at 35% 30%, #475569, #1e293b 58%, #090e1a 100%) !important;
+        border: 2px solid #64748b !important;
+        box-shadow: inset 0 2px 5px rgba(226,232,240,0.28), inset 0 -4px 8px rgba(0,0,0,0.78);
+        cursor: not-allowed;
+      }
+      .tm-tile.is-stone::before {
+        content: "";
+        position: absolute;
+        inset: 4px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='18,8 48,10 58,28 50,54 16,56 6,34' fill='%23334155' stroke='%2394a3b8' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpolygon points='18,8 34,26 6,34' fill='%2364748b' fill-opacity='0.65'/%3E%3Cpolygon points='48,10 58,28 34,26' fill='%23475569' fill-opacity='0.75'/%3E%3Cpolygon points='34,26 50,54 16,56' fill='%231e293b' fill-opacity='0.85'/%3E%3Cpath d='M22 24 L36 34 L30 46' fill='none' stroke='%230f172a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+        background-size: contain;
+        background-repeat: no-repeat;
+        background-position: center;
+      }
 
+      @keyframes tm93HintPulse {
+        0%, 100% { box-shadow: 0 0 0 2.5px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.9); filter: brightness(1.06); }
+        50% { box-shadow: 0 0 0 3.5px #fde047, 0 0 22px rgba(250, 204, 21, 0.98); filter: brightness(1.26); }
+      }
+      @keyframes tm93InvalidBounce {
+        0%, 100% { filter: none; }
+        25% { box-shadow: 0 0 0 2.5px #ef4444, 0 0 14px rgba(239,68,68,0.85); filter: brightness(1.2); }
+        75% { box-shadow: 0 0 0 2px #f87171; }
+      }
       .tm-tile.is-selected { box-shadow: 0 0 0 2.5px #facc15, 0 0 12px rgba(250, 204, 21, 0.78); z-index: 4; }
-      .tm-tile.is-hint { box-shadow: 0 0 0 2.5px #38bdf8, 0 0 12px rgba(56, 189, 248, 0.8); }
+      .tm-tile.is-hint { animation: tm93HintPulse 0.75s ease-in-out infinite; z-index: 5; }
+      .tm-tile.is-invalid-shake93 { animation: tm93InvalidBounce 0.24s ease; }
       /* v89: رفع التباين اللوني للأحجار المتشابهة */
       .tm-tile[data-type="sword"]   { border: 1.5px solid rgba(239, 68, 68, 0.72); background: radial-gradient(circle at 50% 45%, rgba(239,68,68,0.22), rgba(30,41,59,0.72)); }
       .tm-tile[data-type="clock"]   { border: 1.5px solid rgba(56, 189, 248, 0.8); background: radial-gradient(circle at 50% 45%, rgba(56,189,248,0.24), rgba(15,23,42,0.78)); }
       .tm-tile[data-type="coin"]    { border: 1.5px solid rgba(250, 204, 21, 0.8); background: radial-gradient(circle at 50% 45%, rgba(250,204,21,0.22), rgba(30,41,59,0.72)); }
       .tm-tile[data-type="star"]    { border: 1.5px solid rgba(192, 132, 252, 0.85); background: radial-gradient(circle at 50% 45%, rgba(168,85,247,0.28), rgba(24,16,48,0.8)); }
       .tm-tile[data-type="emerald"] { border: 1.5px solid rgba(34, 197, 94, 0.82); background: radial-gradient(circle at 50% 45%, rgba(34,197,94,0.24), rgba(12,34,28,0.78)); }
-      .tm-tile[data-type="bolt"]    { border: 1.5px solid rgba(251, 146, 60, 0.82); background: radial-gradient(circle at 50% 45%, rgba(249,115,22,0.24), rgba(38,20,14,0.78)); }
+      .tm-tile[data-type="bolt"]    { border: 1.8px solid rgba(251, 191, 36, 0.92); background: radial-gradient(circle at 50% 45%, rgba(245,158,11,0.34), rgba(67,20,7,0.86)); }
 
       /* v89: توهّج معاينة السحب (Drag Target Halo) قبل الإفلات */
       .tm-tile.is-drag-source89 {
@@ -297,7 +324,9 @@
       .tm-skill-txt { position: relative; z-index: 2; }
       .tm-shuffle-btn { padding: 9px 11px; border-radius: 12px; border: 1.5px solid rgba(56,189,248,0.55); background: rgba(14,116,144,0.3); color: #bae6fd; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }
       .tm-shuffle-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-      .tm-book-skill-btn92 { display: none; padding: 9px 10px; border-radius: 12px; border: 1.5px solid #c084fc; background: linear-gradient(135deg, rgba(126,34,206,0.88), rgba(37,99,235,0.85)); color: #fef08a; font-size: 10.5px; font-weight: 900; cursor: pointer; white-space: nowrap; max-width: 118px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 12px rgba(168,85,247,0.55); }
+      .tm-book-skill-btn92 { display: none; padding: 9px 9px; border-radius: 12px; border: 1.5px solid #c084fc; background: linear-gradient(135deg, rgba(126,34,206,0.9), rgba(37,99,235,0.86)); color: #fef08a; font-size: 10.5px; font-weight: 900; cursor: pointer; white-space: nowrap; max-width: 112px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 0 12px rgba(168,85,247,0.55); flex-shrink: 0; }
+      #tmEndSubmitBanner93 { display: none; margin: 0 0 10px; padding: 8px 10px; border-radius: 11px; font-size: 11.5px; font-weight: 800; line-height: 1.5; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45); color: #bae6fd; text-align: center; }
+      #tmEndSubmitBanner93.is-ok93 { background: rgba(34, 197, 94, 0.16); border-color: rgba(74, 222, 128, 0.6); color: #bbf7d0; }
       .tm-book-skill-btn92.is-shown92 { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
       .tm-book-skill-btn92:disabled { opacity: 0.42; background: rgba(30,41,59,0.7); border-color: #64748b; color: #94a3b8; box-shadow: none; cursor: not-allowed; }
 
@@ -596,6 +625,7 @@
       <div id="tmEndModal" class="tm-modal-backdrop">
         <div class="tm-modal-card">
           <div id="tmEndTitle" class="tm-modal-title">🏆 انتهت الجولة!</div>
+          <div id="tmEndSubmitBanner93"></div>
           <div class="tm-modal-stats">
             <div class="tm-stat-box"><div id="tmEndScore" class="tm-stat-val">0</div><div class="tm-stat-lbl">النقاط النهائية</div></div>
             <div class="tm-stat-box"><div id="tmEndFloor" class="tm-stat-val">1</div><div class="tm-stat-lbl">أعلى طابق</div></div>
@@ -818,17 +848,19 @@
         if (!cell.wildcard && !cell.barrel && !cell.chest && !cell.stone) {
           if (cell.special) {
             fallbackSvg90 = SPECIAL_SVG_FALLBACKS_90[cell.special] || SPECIAL_SVG_FALLBACKS_90.bomb_3x3;
-            if (assets && assets.SPECIAL_DEFS) {
-              if (cell.special === "col_blast" && assets.SPECIAL_DEFS.row_blast && assets.SPECIAL_DEFS.row_blast.src) {
-                imgSrc = assets.SPECIAL_DEFS.row_blast.src;
-              } else if (assets.SPECIAL_DEFS[cell.special] && assets.SPECIAL_DEFS[cell.special].src) {
-                imgSrc = assets.SPECIAL_DEFS[cell.special].src;
-              }
+            // v93: استخدام أسهم اتجاهية واضحة ↔ و ↕ دائماً لمدافع الصف والعمود لسرعة القراءة التكتيكية
+            if (cell.special === "row_blast" || cell.special === "col_blast") {
+              imgSrc = fallbackSvg90;
+            } else if (assets && assets.SPECIAL_DEFS && assets.SPECIAL_DEFS[cell.special] && assets.SPECIAL_DEFS[cell.special].src) {
+              imgSrc = assets.SPECIAL_DEFS[cell.special].src;
             }
             if (!imgSrc) imgSrc = fallbackSvg90;
           } else {
             fallbackSvg90 = TILE_SVG_FALLBACKS_90[cell.type] || TILE_SVG_FALLBACKS_90.sword;
-            if (assets && assets.TILE_DEFS && assets.TILE_DEFS[cell.type] && assets.TILE_DEFS[cell.type].src) {
+            // v93: فصل حجر البرق (أصفر-برتقالي ذهبي ناري) تماماً عن حجر الساعة (أزرق سماوي)
+            if (cell.type === "bolt") {
+              imgSrc = TILE_SVG_FALLBACKS_90.bolt;
+            } else if (assets && assets.TILE_DEFS && assets.TILE_DEFS[cell.type] && assets.TILE_DEFS[cell.type].src) {
               imgSrc = assets.TILE_DEFS[cell.type].src;
             } else {
               imgSrc = fallbackSvg90;
@@ -1294,7 +1326,27 @@
       const s = Math.ceil(timeLeftSec);
       if (s !== lastWarnSec && s > 0) { lastWarnSec = s; SFX.heartbeat(); }
     });
-    engine.on("invalidSwap", () => { SFX.invalid(); renderBoard(engine.board.getSnapshot(), false); });
+    engine.on("invalidSwap", (inv) => {
+      SFX.invalid();
+      if (navigator.vibrate) { try { navigator.vibrate(25); } catch (_) {} }
+      const boardEl = document.getElementById("tmBoard");
+      if (boardEl && inv) {
+        const el1 = boardEl.querySelector(`.tm-tile[data-r="${inv.r1}"][data-c="${inv.c1}"]`);
+        const el2 = boardEl.querySelector(`.tm-tile[data-r="${inv.r2}"][data-c="${inv.c2}"]`);
+        [el1, el2].forEach((el) => {
+          if (!el) return;
+          const dx = (inv.c2 - inv.c1) * 7 * (el === el1 ? 1 : -1);
+          const dy = (inv.r2 - inv.r1) * 7 * (el === el1 ? 1 : -1);
+          el.classList.add("is-invalid-shake93");
+          el.style.transform = `translate3d(${(el._tx || 0) + dx}px, ${(el._ty || 0) + dy}px, 0)`;
+          setTimeout(() => {
+            el.classList.remove("is-invalid-shake93");
+            el.style.transform = `translate3d(${el._tx || 0}px, ${el._ty || 0}px, 0)`;
+          }, 145);
+        });
+      }
+      setTimeout(() => { if (engine && engine.board) renderBoard(engine.board.getSnapshot(), false); }, 160);
+    });
     engine.on("feverStart", ({ tier, mult }) => {
       SFX.fever();
       SFX.startBeat(true);
@@ -1412,36 +1464,79 @@
         );
         window.open(`https://wa.me/?text=${shareTxt}`, "_blank");
       };
+      const isPracOrDaily93 = summary.mode === "practice" || summary.mode === "daily_boss";
+      const submitBanner = document.getElementById("tmEndSubmitBanner93");
+      const cbRef = onCompleteCb;
+      let submitPromise93 = null;
+
+      // v93: اعتماد النتيجة تلقائياً فور ظهور نافذة النهاية (دمج نافذتي النهاية ومنع التداخل تماماً)
+      if (!isPracOrDaily93 && cbRef) {
+        if (submitBanner) {
+          submitBanner.style.display = "block";
+          submitBanner.classList.remove("is-ok93");
+          submitBanner.textContent = "⏳ جاري اعتماد نتيجتك وتحديث الترتيب...";
+        }
+        summary._inlineEndScreen93 = true;
+        submitPromise93 = Promise.resolve(cbRef(summary))
+          .then((res) => {
+            if (submitBanner) {
+              submitBanner.classList.add("is-ok93");
+              submitBanner.textContent = (res && res.message)
+                ? `✅ ${res.message}`
+                : "✅ تم اعتماد نتيجتك وتحديث الترتيب بنجاح!";
+            }
+            return res;
+          })
+          .catch(() => {
+            if (submitBanner) submitBanner.textContent = "⚠️ تعذر تأكيد الاتصال — ستُحدَّث النتيجة عند العودة.";
+            return null;
+          });
+      } else if (submitBanner) {
+        submitBanner.style.display = "none";
+        if (summary.mode === "daily_boss" && cbRef) {
+          try { cbRef(summary); } catch (_) {}
+        }
+      }
+
       const retryBtn = document.getElementById("tmQuickRetryBtn83");
       if (retryBtn) {
         retryBtn.onclick = async () => {
-          const cb = onCompleteCb;
-          const isPrac = summary.mode === "practice" || summary.mode === "daily_boss";
           const prevOpts = {
             mode: summary.mode || "record",
             personaId: engine ? engine.personaId : "buddy",
             activeItem: engine ? engine.activeItem : null,
+            equippedSkillId: engine ? engine.equippedSkillId : "",
+            equippedSkillName: engine ? engine.equippedSkillName : "",
             opponentTargetScore: engine ? engine.opponentTargetScore : 0,
-            onComplete: onCompleteCb
+            onComplete: cbRef
           };
+          if (submitPromise93) {
+            retryBtn.disabled = true;
+            try { await submitPromise93; } catch (_) {}
+            retryBtn.disabled = false;
+          }
           closeUI();
-          if (isPrac) {
+          if (isPracOrDaily93) {
             launch(prevOpts);
             return;
           }
-          if (cb) {
-            try { await cb(summary); } catch (_) {}
-          }
           if (window.ArenaApp && typeof window.ArenaApp.quickRematch === "function") {
-            setTimeout(() => window.ArenaApp.quickRematch(), 220);
+            setTimeout(() => window.ArenaApp.quickRematch(), 120);
           }
         };
       }
-      document.getElementById("tmFinishCloseBtn").onclick = () => {
-        const cb = onCompleteCb;
-        closeUI();
-        if (cb && summary.mode !== "practice") cb(summary);
-      };
+      const finBtn = document.getElementById("tmFinishCloseBtn");
+      if (finBtn) {
+        finBtn.textContent = isPracOrDaily93 ? "✅ العودة للوبي" : "✅ العودة للوبي (تم الاعتماد)";
+        finBtn.onclick = async () => {
+          if (submitPromise93) {
+            finBtn.disabled = true;
+            try { await submitPromise93; } catch (_) {}
+            finBtn.disabled = false;
+          }
+          closeUI();
+        };
+      }
     });
 
     const startNow = () => {
@@ -1477,5 +1572,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.2", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.3", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
