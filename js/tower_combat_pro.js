@@ -1,10 +1,10 @@
 /**
- * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v87)
+ * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v87.1)
  * المسار في GitHub: js/tower_combat_pro.js
  * يغطي الواجهة والتفاعل والمؤثرات للبنود الستة في الدفعة 3:
  * 1. دمج القطع الخارقة (Special + Special Combos: مدفع+قنبلة 3×3، طيف+طيف، طيف+خارق، قنبلتين 5×5)
  * 2. شارة نقطة ضعف الزعيم العنصرية (+35%) أسفل اسمه مع وميض عند إصابتها
- * 3. زر الضربة القاضية النابض (⚡ ضربة قاضية! +3ث) عند انخفاض صحة الزعيم لأقل من 15%
+ * 3. زر الضربة القاضية النابض (⚡ ضربة قاضية! +3ث) عند انخفاض صحة الزعيم لأقل من 25%
  * 4. تنبيهات القنابل الموقوتة (زرع / تفكيك وانعكاس على الزعيم / انفجار)
  * 5. إشعار نقل الضرر الفائض (Overkill Carry-Over 30%) كضربة افتتاحية للطابق التالي
  * 6. إشعار نظام «الفرصة الأخيرة» (Last-Second Grace) والنجاة في اللحظة الحاسمة
@@ -40,23 +40,26 @@
       #tm87WeaknessChip.is-hit87 { animation: tm87WeakHitPulse 0.35s ease; }
 
       @keyframes tm87FinisherPulse {
-        0%, 100% { transform: scale(1); box-shadow: 0 0 16px rgba(244, 63, 94, 0.75), 0 0 28px rgba(250, 204, 21, 0.45); }
-        50% { transform: scale(1.03); box-shadow: 0 0 28px rgba(250, 204, 21, 0.95), 0 0 42px rgba(239, 68, 68, 0.8); }
+        0%, 100% { transform: translateX(-50%) scale(1); box-shadow: 0 0 18px rgba(244, 63, 94, 0.85), 0 0 32px rgba(250, 204, 21, 0.55); }
+        50% { transform: translateX(-50%) scale(1.035); box-shadow: 0 0 30px rgba(250, 204, 21, 1), 0 0 46px rgba(239, 68, 68, 0.9); }
       }
       #tm87FinisherBtn {
         display: none;
-        width: 100%;
-        margin-top: 5px;
-        padding: 8px 12px;
+        position: fixed;
+        left: 50%;
+        bottom: 58px;
+        width: min(92vw, 430px);
+        z-index: 99993;
+        padding: 10px 14px;
         border: 2px solid #fde047;
-        border-radius: 12px;
+        border-radius: 14px;
         background: linear-gradient(135deg, #dc2626, #ea580c, #facc15);
         color: #ffffff;
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 900;
-        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
         cursor: pointer;
-        animation: tm87FinisherPulse 0.75s ease-in-out infinite;
+        animation: tm87FinisherPulse 0.72s ease-in-out infinite;
       }
       #tm87FinisherBtn.is-visible87 { display: block; }
 
@@ -119,9 +122,9 @@
       centerCol.appendChild(weakChip);
     }
 
-    const skillBar = document.querySelector('#moaathTowerOverlay .tm-skill-bar');
+    const towerOv = document.getElementById('moaathTowerOverlay');
     let finBtn = document.getElementById('tm87FinisherBtn');
-    if (skillBar && skillBar.parentNode && !finBtn) {
+    if (towerOv && !finBtn) {
       finBtn = document.createElement('button');
       finBtn.type = 'button';
       finBtn.id = 'tm87FinisherBtn';
@@ -131,7 +134,7 @@
           currentEngine87.executeFinisher();
         }
       };
-      skillBar.parentNode.insertBefore(finBtn, skillBar);
+      towerOv.appendChild(finBtn);
     }
     return { weakChip, finBtn };
   }
@@ -220,7 +223,7 @@
           }
         } else if (ev === 'finisherReady' && payload) {
           syncCombatHud87(payload.state || this.getPublicState());
-          showCombatBanner87('⚡ صحة الزعيم < 15%! اضغط «الضربة القاضية» الآن!', 'crimson');
+          showCombatBanner87('⚡ صحة الزعيم تحت 25%! اضغط «الضربة القاضية» الآن!', 'crimson');
         } else if (ev === 'finisherExecuted' && payload) {
           syncCombatHud87(payload.state || this.getPublicState());
           showCombatBanner87(`⚡ ضربة قاضية ساحقة! -${payload.damage} ⚔️ (+${payload.addedSec}ث)`, 'crimson');
