@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v92)
+ * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v94)
  * المسار في GitHub: js/tower_combat_pro.js
  * يغطي الواجهة والتفاعل والمؤثرات للبنود الستة في الدفعة 3:
  * 1. دمج القطع الخارقة (Special + Special Combos: مدفع+قنبلة 3×3، طيف+طيف، طيف+خارق، قنبلتين 5×5)
@@ -64,14 +64,15 @@
       #tm87FinisherBtn.is-visible87 { display: block; }
 
       @keyframes tm87BannerPop {
-        0% { transform: translate(-50%, -18px) scale(0.86); opacity: 0; }
-        18% { transform: translate(-50%, 0) scale(1.05); opacity: 1; }
+        0% { transform: translate(-50%, 16px) scale(0.88); opacity: 0; }
+        18% { transform: translate(-50%, 0) scale(1.04); opacity: 1; }
         82% { transform: translate(-50%, 0) scale(1); opacity: 1; }
-        100% { transform: translate(-50%, -14px) scale(0.95); opacity: 0; }
+        100% { transform: translate(-50%, 10px) scale(0.96); opacity: 0; }
       }
       .tm87-combat-banner {
         position: fixed;
-        top: 108px;
+        top: auto;
+        bottom: 66px;
         left: 50%;
         z-index: 99993;
         padding: 7px 16px;
