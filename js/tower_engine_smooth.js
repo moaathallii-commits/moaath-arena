@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 1: 60fps Smooth Engine, RAM Pre-Decode & Empty-Cell Repair (v83)
+ * Moaath Arena World — Phase 1: 60fps Smooth Engine, RAM Pre-Decode & Empty-Cell Repair (v85)
  * المسار في GitHub: js/tower_engine_smooth.js
  * الأهداف الأساسية في المرحلة 1:
  * 1. إصلاح اختفاء الأحجار (مثل الثانية 00:22) عبر حارس ذرّي (ensureNoEmptyCells) يفحص الرقعة بعد كل حركة/تعبئة
@@ -7,14 +7,14 @@
  * 3. رفع انسيابية اللعب إلى 60fps (عزل GPU، تعطيل فلاتر blur الثقيلة أثناء اللعب، وضبط الدقة DPR)
  * 4. تحسين استجابة السحب السريع (Input Buffering) وحارس تلقائي للسلاسة عند هبوط الإطارات
  */
-(function initTowerSmoothEngineV78() {
-  if (window.__TOWER_SMOOTH_ENGINE_V78__) return;
-  window.__TOWER_SMOOTH_ENGINE_V78__ = true;
+(function initTowerSmoothEngineV85() {
+  if (window.__TOWER_SMOOTH_ENGINE_V85__) return;
+  window.__TOWER_SMOOTH_ENGINE_V85__ = true;
 
   // 1) GPU Acceleration & 60fps CSS Optimizations
-  if (!document.getElementById('towerSmoothV78Styles')) {
+  if (!document.getElementById('towerSmoothV85Styles')) {
     const st = document.createElement('style');
-    st.id = 'towerSmoothV78Styles';
+    st.id = 'towerSmoothV85Styles';
     st.textContent = `
       #tmBoardCanvas, #towerBoard, .tower-board {
         transform: translateZ(0);
@@ -93,7 +93,7 @@
     // Warm Cache Storage quietly in background
     if ('caches' in window) {
       try {
-        const cache = await caches.open('moaath-arena-smart-cache-v83');
+        const cache = await caches.open('moaath-arena-smart-cache-v851');
         await Promise.allSettled(urls.map((u) => cache.match(u).then((m) => m || cache.add(u).catch(() => {}))));
       } catch (_) {}
     }
@@ -221,10 +221,12 @@
 
         if (isNull) {
           const newType = pickSafeType(grid, r, c, types);
+          const uniqueUid85 = `rep85_${Date.now()}_${r}_${c}_${Math.random().toString(36).slice(2, 6)}`;
           if (sampleObj) {
             grid[r][c] = {
               ...sampleObj,
-              id: `rep_${Date.now()}_${r}_${c}_${Math.random().toString(36).slice(2, 5)}`,
+              id: uniqueUid85,
+              uid: uniqueUid85,
               type: newType,
               row: r,
               col: c,
@@ -261,10 +263,25 @@
       }
     }
 
+    // فحص ومنع تكرار uid بين أي خليتين على الرقعة (السبب الخفي لاختفاء قطعة)
+    const seenUids85 = new Set();
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = grid[r] && grid[r][c];
+        if (cell && typeof cell === 'object') {
+          if (cell.uid === undefined || cell.uid === null || seenUids85.has(cell.uid)) {
+            cell.uid = `dedup85_${Date.now()}_${r}_${c}_${Math.random().toString(36).slice(2, 5)}`;
+            repairedCount++;
+          }
+          seenUids85.add(cell.uid);
+        }
+      }
+    }
+
     if (repairedCount > 0) {
+      try { if (window.MoaathTowerUI && typeof window.MoaathTowerUI.syncBoard === 'function') window.MoaathTowerUI.syncBoard(); } catch (_) {}
       try { if (typeof engine.render === 'function') engine.render(); } catch (_) {}
       try { if (typeof board.render === 'function') board.render(); } catch (_) {}
-      try { if (window.MoaathTowerUI && typeof window.MoaathTowerUI.render === 'function') window.MoaathTowerUI.render(); } catch (_) {}
       repairDomGhostTiles();
       return true;
     }
@@ -308,8 +325,8 @@
       return;
     }
     const proto = window.MoaathTowerEngine.TowerEngine.prototype;
-    if (proto.__smoothV78Hooked) return;
-    proto.__smoothV78Hooked = true;
+    if (proto.__smoothV85Hooked) return;
+    proto.__smoothV85Hooked = true;
 
     const origStart = proto.start;
     const origEmit = proto._emit;
@@ -343,7 +360,7 @@
       if (ev === 'move' || ev === 'matchCleared' || ev === 'skillUsed' || ev === 'floorCleared' || ev === 'floorChanged') {
         const eng = this;
         // Run repair right after cascade animation settles (~280ms)
-        setTimeout(() => ensureNoEmptyCells(eng), 280);
+        setTimeout(() => ensureNoEmptyCells(eng), 90);
       }
       return res;
     };
@@ -358,7 +375,7 @@
     };
   }
 
-  window.ArenaSmooth78 = {
+  window.ArenaSmooth85 = window.ArenaSmooth78 = {
     preloadAll: preloadTowerAssetsToRAM,
     ensureNoEmptyCells: () => ensureNoEmptyCells(activeEngine),
     getBitmap: (url) => bitmapCache.get(url) || null,
