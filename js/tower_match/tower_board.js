@@ -243,6 +243,58 @@
       return cleared;
     }
 
+    // v88: تهيئة رقعة «طابق الكنز السريع» (تنظيف العوائق + زرع صناديق غنيمة وأحجار ذهبية)
+    setupBonusTreasureBoard(chestCount = 4, goldenCount = 6) {
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const cell = this.grid[r][c];
+          if (!cell || cell.stone || cell.barrel || cell.chest) {
+            this.grid[r][c] = this._makeTile(this._randomType());
+          } else {
+            cell.locked = 0;
+            cell.ice = 0;
+            cell.bombTimer = 0;
+          }
+        }
+      }
+      let placedChests = 0;
+      for (let i = 0; i < chestCount; i++) {
+        const pick = this._pickNormalCell();
+        if (!pick) break;
+        this.grid[pick.r][pick.c] = this._makeTile("chest", { chest: true });
+        placedChests++;
+      }
+      let placedGold = 0;
+      for (let i = 0; i < goldenCount; i++) {
+        const pick = this._pickNormalCell();
+        if (!pick) break;
+        this.grid[pick.r][pick.c].golden = true;
+        placedGold++;
+      }
+      if (!this.hasValidMoves()) this.shuffleBoard();
+      return { placedChests, placedGold, boardAfter: this.getSnapshot() };
+    }
+
+    replenishBonusTreasure() {
+      let chests = 0, golds = 0;
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const cell = this.grid[r][c];
+          if (!cell) continue;
+          if (cell.chest) chests++;
+          if (cell.golden) golds++;
+        }
+      }
+      if (chests < 2) {
+        const pick = this._pickNormalCell();
+        if (pick) this.grid[pick.r][pick.c] = this._makeTile("chest", { chest: true });
+      }
+      if (golds < 4) {
+        const pick = this._pickNormalCell();
+        if (pick) this.grid[pick.r][pick.c].golden = true;
+      }
+    }
+
     applyBossLocks(count = 2) {
       const lockedCoords = [];
       for (let i = 0; i < count; i++) {
@@ -817,5 +869,5 @@
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.2", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.3", createSeededRNG, TowerBoard };
 })();

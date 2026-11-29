@@ -108,6 +108,8 @@
       .tm-timer-fill { height: 100%; width: 80%; border-radius: 999px; background: linear-gradient(90deg, #0ea5e9, #22c55e); transition: width 0.1s linear; will-change: width; }
       .tm-timer-fill.is-warn { background: linear-gradient(90deg, #ef4444, #f97316); animation: tmPulseWarn 0.45s ease-in-out infinite alternate; }
       .tm-timer-fill.is-frozen { background: linear-gradient(90deg, #38bdf8, #e0f2fe); }
+      .tm-timer-fill.is-treasure88 { background: linear-gradient(90deg, #f59e0b, #fde047, #fb923c) !important; box-shadow: 0 0 14px rgba(250, 204, 21, 0.85); }
+      .tm-buff-chip.is-synergy88 { background: linear-gradient(135deg, rgba(250,204,21,0.32), rgba(234,88,12,0.32)); border-color: #fde047; color: #fef08a; box-shadow: 0 0 8px rgba(250,204,21,0.45); }
       .tm-timer-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; text-shadow: 0 1px 3px rgba(0,0,0,0.85); }
 
       .tm-buffs-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; min-height: 16px; margin-bottom: 4px; }
@@ -771,7 +773,7 @@
 
   function updateHUD(st) {
     if (!st) return;
-    document.getElementById("tmFloorPill").textContent = st.isBossFloor ? `👑 زعيم ط${st.floor}` : `🏰 الطابق ${st.floor}`;
+    document.getElementById("tmFloorPill").textContent = st.bonusTreasureActive ? "💎 خزينة الكنز!" : (st.isBossFloor ? `👑 زعيم ط${st.floor}` : `🏰 الطابق ${st.floor}`);
     const prevShownScore = parseInt(String(document.getElementById("tmScorePill").textContent || "0").replace(/[^0-9]/g, ""), 10) || 0;
     const safeDisplayScore = Math.max(prevShownScore, Number(st.score || 0));
     document.getElementById("tmScorePill").textContent = `🪙 ${safeDisplayScore.toLocaleString()}`;
@@ -790,7 +792,7 @@
 
     const hpPct = Math.max(0, Math.min(100, (st.guardianHp / Math.max(1, st.guardianMaxHp)) * 100));
     document.getElementById("tmHpFill").style.width = `${hpPct}%`;
-    document.getElementById("tmHpText").textContent = `${st.guardianHp} / ${st.guardianMaxHp}`;
+    document.getElementById("tmHpText").textContent = st.bonusTreasureActive ? "💎 اجمع الذهب والصناديق ×2!" : `${st.guardianHp} / ${st.guardianMaxHp}`;
 
     document.getElementById("tmBossTitle").textContent = st.isBossFloor ? `👑 ${st.bossTheme?.name || "زعيم البرج"}` : `حارس الطابق ${st.floor}`;
     document.getElementById("tmBossTag").textContent = (st.bossTheme && st.bossTheme.tag)
@@ -814,7 +816,13 @@
     if (st.freezeLeftSec > 0) buffs.push(`❄️ مجمد (${st.freezeLeftSec}ث)`);
     if (st.floorModifier) buffs.push(st.floorModifier.label);
     if (st.miniObjective && !st.miniObjective.done) buffs.push(`🎯 ${st.miniObjective.label} (${st.miniObjective.progress}/${st.miniObjective.target})`);
-    document.getElementById("tmBuffsRow").innerHTML = buffs.map((b) => `<span class="tm-buff-chip">${b}</span>`).join("");
+    const synChips = [];
+    if (st.activeSynergies?.sword) synChips.push("✨ تآزر السيوف");
+    if (st.activeSynergies?.clock) synChips.push("✨ تآزر الزمن");
+    if (st.activeSynergies?.skill) synChips.push("✨ تآزر المهارة");
+    document.getElementById("tmBuffsRow").innerHTML =
+      buffs.map((b) => `<span class="tm-buff-chip">${b}</span>`).join("") +
+      synChips.map((s) => `<span class="tm-buff-chip is-synergy88">${s}</span>`).join("");
 
     const ghostBar = document.getElementById("tmGhostBar");
     if (st.opponentTargetScore > 0) {
@@ -841,26 +849,29 @@
     updateTimerBar(st.timeLeftSec, st.maxTimeSec, st.freezeLeftSec, st.feverTier, st.isBossFloor, st.bossAttackCooldownSec, st.bossAttackMaxSec);
   }
 
-  function updateTimerBar(timeLeftSec, maxTimeSec, freezeLeftSec, feverTier = 0, isBoss = false, bossCd = 12, bossMax = 12, graceActive = false) {
+  function updateTimerBar(timeLeftSec, maxTimeSec, freezeLeftSec, feverTier = 0, isBoss = false, bossCd = 12, bossMax = 12, graceActive = false, bonusTreasureActive = false) {
     const fill = document.getElementById("tmTimerFill");
     const lbl = document.getElementById("tmTimerLabel");
     const ov = document.getElementById("moaathTowerOverlay");
     if (ov) {
       ov.classList.toggle("is-fever", feverTier === 1);
       ov.classList.toggle("is-overdrive", feverTier === 2);
-      ov.classList.toggle("is-last-stand", freezeLeftSec <= 0 && timeLeftSec <= 5 && timeLeftSec > 0);
+      ov.classList.toggle("is-last-stand", !bonusTreasureActive && freezeLeftSec <= 0 && timeLeftSec <= 5 && timeLeftSec > 0);
     }
     if (fill && lbl) {
       const pct = Math.max(0, Math.min(100, (timeLeftSec / Math.max(1, maxTimeSec)) * 100));
       fill.style.width = `${pct}%`;
-      fill.classList.toggle("is-frozen", freezeLeftSec > 0);
-      fill.classList.toggle("is-warn", freezeLeftSec <= 0 && timeLeftSec <= 7);
+      fill.classList.toggle("is-treasure88", Boolean(bonusTreasureActive));
+      fill.classList.toggle("is-frozen", !bonusTreasureActive && freezeLeftSec > 0);
+      fill.classList.toggle("is-warn", !bonusTreasureActive && freezeLeftSec <= 0 && timeLeftSec <= 7);
       if (ov) ov.classList.toggle("is-grace-active87", Boolean(graceActive));
-      lbl.textContent = graceActive
-        ? "⏳ الفرصة الأخيرة... اكتمال الكومبو!"
-        : (freezeLeftSec > 0
-          ? `❄️ مجمد (${freezeLeftSec.toFixed(1)}ث) — ⏱️ ${timeLeftSec.toFixed(1)}ث`
-          : `⏱️ ${timeLeftSec.toFixed(1)} ثانية`);
+      lbl.textContent = bonusTreasureActive
+        ? `💎 طابق الكنز السريع! ${timeLeftSec.toFixed(1)} ثانية (نقاط ×2)`
+        : (graceActive
+          ? "⏳ الفرصة الأخيرة... اكتمال الكومبو!"
+          : (freezeLeftSec > 0
+            ? `❄️ مجمد (${freezeLeftSec.toFixed(1)}ث) — ⏱️ ${timeLeftSec.toFixed(1)}ث`
+            : `⏱️ ${timeLeftSec.toFixed(1)} ثانية`));
     }
     const atkBar = document.getElementById("tmBossAtkBar");
     const atkFill = document.getElementById("tmBossAtkFill");
@@ -1031,7 +1042,16 @@
     heroImg.onerror = () => { heroImg.src = "./assets/chars/buddy.jpg"; };
     document.getElementById("tmHeroName").textContent = engine.persona.name;
 
-    engine.on("tick", (t) => updateTimerBar(t.timeLeftSec, t.maxTimeSec, t.freezeLeftSec, t.feverTier, t.isBossFloor, t.bossAttackCooldownSec, t.bossAttackMaxSec, t.graceActive));
+    engine.on("tick", (t) => updateTimerBar(t.timeLeftSec, t.maxTimeSec, t.freezeLeftSec, t.feverTier, t.isBossFloor, t.bossAttackCooldownSec, t.bossAttackMaxSec, t.graceActive, t.bonusTreasureActive));
+    engine.on("bonusTreasureStart", (bt) => {
+      SFX.fever(); triggerShockwave();
+      spawnFloatText("💎 طابق الكنز السريع! 12ث من الذهب!", "#fde047");
+      renderBoard(bt.boardAfter, false); updateHUD(bt.state);
+    });
+    engine.on("bonusTreasureEnded", (be) => {
+      SFX.floorClear();
+      spawnFloatText(`🪙 انتهى طابق الكنز! (+${Number(be.bonusScoreGained || 0).toLocaleString()})`, "#4ade80");
+    });
     engine.on("tickingBombExploded", (tb) => {
       SFX.invalid(); triggerShockwave();
       spawnFloatText(`💥 انفجرت قنبلة موقوتة! -${tb.lostSec}ث`, "#ef4444");
@@ -1124,7 +1144,7 @@
         اختر <b>بركة الجولة</b> للمواصلة أو انسحب بأمان:
       `;
       document.getElementById("tmPerksBox").innerHTML = (bd.perks || []).map((pk) => `
-        <button type="button" class="tm-perk-btn" data-perk="${pk.id}">
+        <button type="button" class="tm-perk-btn" data-perk="${pk.id}" data-synergy="${pk.willTriggerSynergy ? '1' : '0'}" data-stacks="${pk.stackCount || 0}" data-syn-title="${esc(pk.synergyTitle || '')}">
           <div style="font-weight:900; font-size:12px; color:#facc15;">${esc(pk.title)}</div>
           <div style="font-size:10.5px; color:#94a3b8;">${esc(pk.desc)}</div>
         </button>
@@ -1144,7 +1164,9 @@
       SFX.gameOver();
       document.getElementById("tmEndTitle").textContent = summary.mode === "practice"
         ? "🎓 انتهت جولة التدريب!"
-        : (summary.endReason === "safe_retreat" ? "🛡️ انسحاب آمن ناجح!" : "⏱️ انتهى الوقت!");
+        : (summary.mode === "daily_boss"
+          ? "📅 انتهى التحدي اليومي!"
+          : (summary.endReason === "safe_retreat" ? "🛡️ انسحاب آمن ناجح!" : "⏱️ انتهى الوقت!"));
       document.getElementById("tmEndScore").textContent = summary.score.toLocaleString();
       document.getElementById("tmEndFloor").textContent = `ط${summary.highestFloor}`;
       document.getElementById("tmEndBosses").textContent = summary.bossesDefeated;
@@ -1161,7 +1183,7 @@
       if (retryBtn) {
         retryBtn.onclick = async () => {
           const cb = onCompleteCb;
-          const isPrac = summary.mode === "practice";
+          const isPrac = summary.mode === "practice" || summary.mode === "daily_boss";
           const prevOpts = {
             mode: summary.mode || "record",
             personaId: engine ? engine.personaId : "buddy",
@@ -1222,5 +1244,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "3.7", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "3.8", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
