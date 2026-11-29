@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v94)
+ * Moaath Arena World — Batch 3: Deep Combat Pro HUD & Tactical Mechanics (v94.1)
  * المسار في GitHub: js/tower_combat_pro.js
  * يغطي الواجهة والتفاعل والمؤثرات للبنود الستة في الدفعة 3:
  * 1. دمج القطع الخارقة (Special + Special Combos: مدفع+قنبلة 3×3، طيف+طيف، طيف+خارق، قنبلتين 5×5)
@@ -21,16 +21,20 @@
         display: none;
         align-items: center;
         justify-content: center;
-        gap: 4px;
-        padding: 2px 8px;
+        gap: 3px;
+        padding: 1px 7px;
         border-radius: 999px;
-        font-size: 9.5px;
+        font-size: 9px;
         font-weight: 900;
         color: #fef08a;
         background: rgba(234, 88, 12, 0.25);
         border: 1px solid rgba(250, 204, 21, 0.6);
         box-shadow: 0 0 10px rgba(234, 88, 12, 0.3);
-        margin-top: 2px;
+        margin-top: 1px;
+        white-space: nowrap;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       #tm87WeaknessChip.is-visible87 { display: inline-flex; }
       @keyframes tm87WeakHitPulse {
@@ -98,6 +102,9 @@
         background: linear-gradient(135deg, #22c55e, #38bdf8);
         color: #052e16;
       }
+      .tm87-combat-banner.is-above-finisher941 {
+        bottom: 114px !important;
+      }
     `;
     document.head.appendChild(st);
   }
@@ -110,12 +117,15 @@
     const ft = document.getElementById('tm80FloorTransition');
     if ((bm && bm.style.display && bm.style.display !== 'none') || (ft && ft.classList.contains('active80'))) return;
     document.querySelectorAll('.tm87-combat-banner').forEach((n) => n.remove());
+    const finBtn = document.getElementById('tm87FinisherBtn');
+    const liftAboveFin = Boolean(finBtn && finBtn.classList.contains('is-visible87'));
     const el = document.createElement('div');
-    el.className = `tm87-combat-banner ${variant === 'crimson' ? 'is-crimson' : (variant === 'emerald' ? 'is-emerald' : '')}`;
+    el.className = `tm87-combat-banner ${variant === 'crimson' ? 'is-crimson' : (variant === 'emerald' ? 'is-emerald' : '')} ${liftAboveFin ? 'is-above-finisher941' : ''}`;
     el.textContent = text;
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 1900);
   }
+  window.ArenaCombatPro941 = { showBanner: showCombatBanner87 };
 
   function ensureCombatHudElements() {
     const centerCol = document.querySelector('#tmStage .tm-center-col');
@@ -227,7 +237,6 @@
           }
         } else if (ev === 'finisherReady' && payload) {
           syncCombatHud87(payload.state || this.getPublicState());
-          showCombatBanner87('⚡ صحة الزعيم تحت 25%! اضغط «الضربة القاضية» الآن!', 'crimson');
         } else if (ev === 'finisherExecuted' && payload) {
           syncCombatHud87(payload.state || this.getPublicState());
           showCombatBanner87(`⚡ ضربة قاضية ساحقة! -${payload.damage} ⚔️ (+${payload.addedSec}ث)`, 'crimson');

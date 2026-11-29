@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v93)
+ * Moaath Arena World — Phase 3: Side-by-Side Perks, Retreat/Continue Polish & 2s Floor Transition (v94.1)
  * المسار في GitHub: js/tower_modals_pro.js
  * الأهداف الأساسية في المرحلة 3:
  * 1. عرض بطاقات البركة الثلاث بجانب بعضها أفقياً (3 أعمدة) في وسط الشاشة بحجم أكبر وتصميم بارز
@@ -292,6 +292,8 @@
   function enhanceBossDecisionModal() {
     const modal = document.getElementById('tmBossModal');
     if (!modal || modal.style.display === 'none') return;
+    const perksPre = document.getElementById('tmPerksBox');
+    if (perksPre && perksPre.dataset && perksPre.dataset.v941Formatted === '1') return;
 
     const sub = document.getElementById('tmBossModalSub');
     if (sub) {
@@ -335,8 +337,8 @@
       setTimeout(attachBossModalObserver, 250);
       return;
     }
-    if (bossModalEl.dataset.v93ObsBound) return;
-    bossModalEl.dataset.v93ObsBound = '1';
+    if (bossModalEl.dataset.v94.1ObsBound) return;
+    bossModalEl.dataset.v94.1ObsBound = '1';
     const obs = new MutationObserver(() => {
       const visible = bossModalEl.style.display !== 'none' && !bossModalEl.classList.contains('hidden');
       if (visible) {
@@ -359,7 +361,7 @@
   }
 
   function playTwoSecondFloorTransition(newFloor, isBossFloor, engineInstance) {
-    // v93: حماية حالة التدفق (Flow State) — الطوابق العادية تستخدم شريط صعود خاطف بدون إيقاف يد اللاعب،
+    // v94.1: حماية حالة التدفق (Flow State) — الطوابق العادية تستخدم شريط صعود خاطف بدون إيقاف يد اللاعب،
     // بينما تحتفظ طوابق الزعماء (5، 10، 15...) بمصعد البرج السينمائي الكامل!
     if (!isBossFloor) {
       showQuickFloorToast93(newFloor);
