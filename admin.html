@@ -779,9 +779,27 @@
         </div>
         <div class="grid2">
           <button type="button" class="btn btn-gold" id="vcGenBtn">🎙️ توليد صوت محدد</button>
+          <button type="button" class="btn btn-outline" id="vcPreviewBtn92">🔊 تشغيل وتجريب الصوت</button>
+        </div>
+        <div class="grid2" style="margin-top:6px;">
           <button type="button" class="btn btn-green" id="vcBatchBtn">⚡ تشغيل دفعة (10 أصوات)</button>
+          <button type="button" class="btn btn-outline" id="vcOpenStudioBtn92">🎧 استوديو الـ 108 صوت</button>
         </div>
         <button type="button" class="btn btn-red hidden" id="vcStopBatchBtn86" style="width:100%; margin-top:6px;">⏹️ إيقاف الدفعة الحالية</button>
+        <div id="vcStudioBox92" class="hidden" style="margin-top:10px; padding-top:8px; border-top:1px solid rgba(56,189,248,0.3);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+            <span style="font-size:0.74rem; color:#7dd3fc; font-weight:900;">🎧 استوديو تجريب الأصوات السحابية (108 صوت)</span>
+            <button type="button" class="btn-chip" id="vcReloadStudioBtn92">🔄 تحديث القائمة</button>
+          </div>
+          <div class="field" style="margin-bottom:6px;">
+            <select id="vcStudioFilterChar92">
+              <option value="all">عرض جميع الشخصيات (108 صوت)</option>
+              <option value="cached">✅ المحفوظة سحابياً فقط</option>
+              <option value="missing">⏳ غير المولّدة فقط</option>
+            </select>
+          </div>
+          <div id="vcStudioList92" class="ledger-box" style="max-height:260px; margin-top:4px;"></div>
+        </div>
       </div>
 
       <div class="card" style="border-color:rgba(239,68,68,0.55); background:rgba(127,29,29,0.16);">
@@ -2454,6 +2472,167 @@
       return resp;
     };
   }
+})();
+// ============================================================================
+// الدفعة v92: محوّل PCM->WAV + استوديو تجريب جميع أصوات الشخصيات الـ 108 في الإدارة
+// ============================================================================
+(function initAdminVoiceStudioV92() {
+  let activeAudio92 = null;
+  let studioItems92 = [];
+
+  const CUE_LABELS_92 = {
+    welcome: 'ترحيب', start: 'بداية الجولة', win: 'فوز',
+    lose: 'خسارة', shop: 'شراء', taunt: 'استفزاز'
+  };
+
+  function buildPlayableAudioUrl92(base64Data, mimeType) {
+    const cleanB64 = String(base64Data || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
+    const binStr = atob(cleanB64);
+    const len = binStr.length;
+    const raw = new Uint8Array(len);
+    for (let i = 0; i < len; i++) raw[i] = binStr.charCodeAt(i);
+
+    // فحص إن كانت البيانات تحتوي مسبقاً على ترويسة WAV/MP3/OGG/FLAC صالحة
+    const isWav  = len >= 4 && raw[0] === 0x52 && raw[1] === 0x49 && raw[2] === 0x46 && raw[3] === 0x46; // RIFF
+    const isId3  = len >= 3 && raw[0] === 0x49 && raw[1] === 0x44 && raw[2] === 0x33; // ID3
+    const isMp3  = len >= 2 && raw[0] === 0xFF && (raw[1] & 0xE0) === 0xE0;
+    const isOgg  = len >= 4 && raw[0] === 0x4F && raw[1] === 0x67 && raw[2] === 0x67 && raw[3] === 0x53; // OggS
+    const isFlac = len >= 4 && raw[0] === 0x66 && raw[1] === 0x4C && raw[2] === 0x61 && raw[3] === 0x43; // fLaC
+
+    if (isWav || isId3 || isMp3 || isOgg || isFlac) {
+      const mime = isWav ? 'audio/wav' : (isOgg ? 'audio/ogg' : (isFlac ? 'audio/flac' : 'audio/mpeg'));
+      return URL.createObjectURL(new Blob([raw], { type: mime }));
+    }
+
+    // تغليف PCM الخام القادم من Gemini TTS (16-bit Signed Little-Endian Mono @ 24kHz) بترويسة WAV قياسية 44 بايت
+    const rateMatch = String(mimeType || '').match(/rate=(\d+)/i);
+    const sampleRate = rateMatch ? Math.max(8000, Math.min(96000, parseInt(rateMatch[1], 10))) : 24000;
+    const numChannels = 1;
+    const bitsPerSample = 16;
+    const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+    const blockAlign = numChannels * (bitsPerSample / 8);
+
+    const wavBuf = new ArrayBuffer(44 + len);
+    const view = new DataView(wavBuf);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + len, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeStr(36, 'data');
+    view.setUint32(40, len, true);
+    new Uint8Array(wavBuf, 44).set(raw);
+
+    return URL.createObjectURL(new Blob([wavBuf], { type: 'audio/wav' }));
+  }
+
+  async function playVoiceClip92(characterId, cue, generateIfMissing = false, customText = '') {
+    try {
+      const res = await api('/admin/voice/preview', { characterId, cue, generateIfMissing, text: customText });
+      if (!res || !res.ok || !res.audioBase64) {
+        showToast((res && res.message) || 'هذا الصوت غير متوفر في السحابة بعد.', true);
+        return false;
+      }
+      if (activeAudio92) {
+        try { activeAudio92.pause(); } catch (_) {}
+      }
+      const url = buildPlayableAudioUrl92(res.audioBase64, res.mimeType);
+      activeAudio92 = new Audio(url);
+      activeAudio92.volume = 1.0;
+      activeAudio92.onended = () => { try { URL.revokeObjectURL(url); } catch (_) {} };
+      await activeAudio92.play();
+      showToast(`🔊 يُشغّل الآن (${characterId} — ${CUE_LABELS_92[cue] || cue}): «${res.text || ''}»`);
+      return true;
+    } catch (err) {
+      showToast((err && err.message) || 'تعذر تشغيل المقطع الصوتي.', true);
+      return false;
+    }
+  }
+
+  function renderStudioList92() {
+    const box = document.getElementById('vcStudioList92');
+    const filter = (document.getElementById('vcStudioFilterChar92') && document.getElementById('vcStudioFilterChar92').value) || 'all';
+    if (!box) return;
+    let list = studioItems92.slice();
+    if (filter === 'cached') list = list.filter((x) => x.cached);
+    else if (filter === 'missing') list = list.filter((x) => !x.cached);
+
+    if (!list.length) {
+      box.innerHTML = '<div style="color:#94a3b8;font-size:0.74rem;padding:8px;text-align:center;">لا توجد أصوات مطابقة للفلتر المحدد.</div>';
+      return;
+    }
+    box.innerHTML = list.map((it) => `
+      <div class="row">
+        <div style="flex:1;min-width:150px;">
+          <b style="color:${it.cached ? '#4ade80' : '#94a3b8'};">${it.cached ? '✅' : '⏳'} ${esc(it.characterId)}</b>
+          <span style="color:#fde047;">(${esc(CUE_LABELS_92[it.cue] || it.cue)})</span>
+          <div style="font-size:0.66rem;color:#cbd5e1;">«${esc(it.text)}»</div>
+        </div>
+        <div style="display:flex;gap:4px;">
+          ${it.cached
+            ? `<button type="button" class="btn btn-outline" style="padding:4px 8px;font-size:0.68rem;" onclick="adminPlayVoice92('${esc(it.characterId)}','${esc(it.cue)}',false)">🔊 تشغيل</button>`
+            : `<button type="button" class="btn btn-gold" style="padding:4px 8px;font-size:0.68rem;width:auto;" onclick="adminPlayVoice92('${esc(it.characterId)}','${esc(it.cue)}',true)">🎙️ توليد وتشغيل</button>`
+          }
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function loadVoiceStudio92() {
+    const box = document.getElementById('vcStudioList92');
+    if (box) box.innerHTML = '<div style="color:#7dd3fc;font-size:0.74rem;padding:8px;text-align:center;">⏳ جاري جلب فهرس الأصوات الـ 108...</div>';
+    try {
+      const res = await api('/admin/voice/list', {});
+      if (res && res.ok) {
+        studioItems92 = Array.isArray(res.items) ? res.items : [];
+        if (typeof updateVoiceProgressUI86 === 'function') {
+          updateVoiceProgressUI86(res.totalCached || 0, res.totalQueueSize || 108, 'جاهز');
+        }
+        renderStudioList92();
+      }
+    } catch (e) {
+      showToast(e.message || 'تعذر تحميل قائمة الأصوات', true);
+    }
+  }
+
+  window.adminPlayVoice92 = async (cid, cue, genIfMissing) => {
+    const ok = await playVoiceClip92(cid, cue, Boolean(genIfMissing), '');
+    if (ok && genIfMissing) loadVoiceStudio92();
+  };
+
+  const prevBtn = document.getElementById('vcPreviewBtn92');
+  if (prevBtn) {
+    prevBtn.addEventListener('click', () => withBtnLoading(prevBtn, async () => {
+      const cid = document.getElementById('vcCharSelect')?.value || 'buddy';
+      const cue = document.getElementById('vcCueSelect')?.value || 'welcome';
+      const txt = (document.getElementById('vcCustomText')?.value || '').trim();
+      await playVoiceClip92(cid, cue, true, txt);
+    }));
+  }
+
+  const openStudioBtn = document.getElementById('vcOpenStudioBtn92');
+  if (openStudioBtn) {
+    openStudioBtn.addEventListener('click', () => {
+      const box = document.getElementById('vcStudioBox92');
+      if (!box) return;
+      const willShow = box.classList.contains('hidden');
+      box.classList.toggle('hidden', !willShow);
+      if (willShow) loadVoiceStudio92();
+    });
+  }
+
+  const relBtn = document.getElementById('vcReloadStudioBtn92');
+  if (relBtn) relBtn.addEventListener('click', () => withBtnLoading(relBtn, loadVoiceStudio92));
+
+  const filtEl = document.getElementById('vcStudioFilterChar92');
+  if (filtEl) filtEl.addEventListener('change', renderStudioList92);
 })();
 </script>
 </body>

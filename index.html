@@ -1691,9 +1691,9 @@
   <script src="./js/game_hill_drive.js"></script>
   <script src="./js/game_cyber_shooter.js"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
-  <script src="./js/tower_match/tower_board.js?v=91"></script>
-  <script src="./js/tower_match/tower_engine.js?v=91"></script>
-  <script src="./js/tower_match/tower_ui.js?v=91"></script>
+  <script src="./js/tower_match/tower_board.js?v=92"></script>
+  <script src="./js/tower_match/tower_engine.js?v=92"></script>
+  <script src="./js/tower_match/tower_ui.js?v=92"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2213,6 +2213,7 @@
               <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" decoding="async" onerror="if('${ch.id}'==='homemaker'&&!this.dataset.sara91){this.dataset.sara91='1';this.src='./assets/chars/sara.jpg?v=91';return;}this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/buddy.jpg';" /></div>
               <strong style="color:${isVip ? 'var(--gold-light)' : '#fff'}; font-size:0.86rem;">${ch.name}</strong>
               <p style="font-size:0.72rem; color:var(--silver); margin:5px 0; min-height:30px;">${ch.skillDesc}</p>
+              <button type="button" class="btn btn-outline btn-sm" style="margin:4px 0 6px;border-color:rgba(56,189,248,0.55);color:#7dd3fc;" onclick="if(window.ArenaVoice&&window.ArenaVoice.preview)window.ArenaVoice.preview('${ch.id}','welcome');">🔊 جرّب الصوت</button>
               ${isSelected
                 ? '<button class="btn btn-outline btn-sm" disabled>مفعّلة حالياً</button>'
                 : isUnlocked
@@ -2492,6 +2493,18 @@
             sessionId: session.sessionId,
             personaId: session.characterId || (this.profile && this.profile.activeCharacterId) || 'buddy',
             activeItem: session.activeItem || null,
+            equippedSkillId: (this.profile && this.profile.equippedSkillId) || '',
+            equippedSkillName: (() => {
+              const sid = (this.profile && this.profile.equippedSkillId) || '';
+              if (!sid) return '';
+              const map92 = { sk_spark_bolt: 'شرارة البرق', sk_fire_burst: 'انفجار اللهب', sk_ice_lance: 'رمح الجليد', sk_earth_quake: 'زلزال الأرض', sk_wind_slash: 'قاطع الرياح' };
+              if (map92[sid]) return map92[sid];
+              if (window.SkillBook50 && Array.isArray(window.SkillBook50.CATALOG)) {
+                const found = window.SkillBook50.CATALOG.find((x) => x.id === sid);
+                if (found && found.name) return found.name;
+              }
+              return 'مهارة الكتاب';
+            })(),
             opponentTargetScore: targetScore85,
             onComplete: async (summary) => {
               const durationSec = Math.max(2, Math.round((summary.durationMs || 2000) / 1000));
@@ -4251,8 +4264,8 @@
           const hud = document.getElementById('tmPhase10Hud');
           if (ev === 'bossDecision' || ev === 'gameOver') {
             if (hud) hud.classList.add('hidden');
-            if (ev === 'bossDecision') {
-              // Upgrade perk buttons into 3D Visual Image Cards right after tower_ui renders them
+            if (false && ev === 'bossDecision') {
+              // Disabled in v92 — handled cleanly by tower_modals_pro.js without flicker
               setTimeout(() => {
                 const imgs = [
                   './assets/tower_match/perks/perk_sword.png',
@@ -4384,7 +4397,7 @@
               this.launchGame(gameId, mode, stakePts, session);
             }
           }
-        }, 1000);
+        }, 820);
       };
 
       const origCancel12 = ArenaApp.cancelCountdown.bind(ArenaApp);
@@ -5341,7 +5354,8 @@
         rafId: null,
 
         ensureCanvas() {
-          if (document.body.classList.contains('lite-fx')) return null;
+          const tOv92 = document.getElementById('moaathTowerOverlay');
+          if (document.body.classList.contains('lite-fx') || (tOv92 && tOv92.style.display !== 'none')) return null;
           if (!this.canvas) {
             const c = document.createElement('canvas');
             c.id = 'juiceCanvas20';
@@ -5999,17 +6013,60 @@
 // يحمّل الصوت مرة واحدة من الخادم/Gemini ويحفظه في Cache Storage للاستخدام السريع
 // ============================================================================
 (function initCloudArenaVoice() {
-  const VOICE_CACHE_NAME = 'moaath-arena-voices-v1';
+  const VOICE_CACHE_NAME = 'moaath-arena-voices-v2';
   const memUrlMap = new Map();
   const inflightMap = new Map();
+  let activeVoiceAudio92 = null;
+
+  // v92: محوّل PCM خام (Gemini TTS) إلى WAV قياسي (44-byte RIFF Header) لتعمل الأصوات على كل المتصفحات والأندرويد!
+  function buildPlayableVoiceBlob92(base64Data, mimeType) {
+    const cleanB64 = String(base64Data || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
+    const binStr = atob(cleanB64);
+    const len = binStr.length;
+    const raw = new Uint8Array(len);
+    for (let i = 0; i < len; i++) raw[i] = binStr.charCodeAt(i);
+
+    const isWav  = len >= 4 && raw[0] === 0x52 && raw[1] === 0x49 && raw[2] === 0x46 && raw[3] === 0x46;
+    const isId3  = len >= 3 && raw[0] === 0x49 && raw[1] === 0x44 && raw[2] === 0x33;
+    const isMp3  = len >= 2 && raw[0] === 0xFF && (raw[1] & 0xE0) === 0xE0;
+    const isOgg  = len >= 4 && raw[0] === 0x4F && raw[1] === 0x67 && raw[2] === 0x67 && raw[3] === 0x53;
+    const isFlac = len >= 4 && raw[0] === 0x66 && raw[1] === 0x4C && raw[2] === 0x61 && raw[3] === 0x43;
+
+    if (isWav || isId3 || isMp3 || isOgg || isFlac) {
+      const mime = isWav ? 'audio/wav' : (isOgg ? 'audio/ogg' : (isFlac ? 'audio/flac' : 'audio/mpeg'));
+      return { blob: new Blob([raw], { type: mime }), mime };
+    }
+
+    const rateMatch = String(mimeType || '').match(/rate=(\d+)/i);
+    const sampleRate = rateMatch ? Math.max(8000, Math.min(96000, parseInt(rateMatch[1], 10))) : 24000;
+    const numChannels = 1;
+    const bitsPerSample = 16;
+    const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+    const blockAlign = numChannels * (bitsPerSample / 8);
+
+    const wavBuf = new ArrayBuffer(44 + len);
+    const view = new DataView(wavBuf);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + len, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, bitsPerSample, true);
+    writeStr(36, 'data');
+    view.setUint32(40, len, true);
+    new Uint8Array(wavBuf, 44).set(raw);
+    return { blob: new Blob([wavBuf], { type: 'audio/wav' }), mime: 'audio/wav' };
+  }
 
   async function saveBase64ToDeviceCache(cacheKey, mimeType, base64Data) {
     try {
-      const binStr = atob(base64Data);
-      const len = binStr.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) bytes[i] = binStr.charCodeAt(i);
-      const blob = new Blob([bytes], { type: mimeType || 'audio/wav' });
+      const { blob, mime } = buildPlayableVoiceBlob92(base64Data, mimeType);
       const blobUrl = URL.createObjectURL(blob);
       memUrlMap.set(cacheKey, blobUrl);
 
@@ -6017,7 +6074,7 @@
         const cache = await caches.open(VOICE_CACHE_NAME);
         const virtualReq = new Request(`https://arena-voice.local/${encodeURIComponent(cacheKey)}`);
         await cache.put(virtualReq, new Response(blob, {
-          headers: { 'Content-Type': mimeType || 'audio/wav', 'X-Cached-At': String(Date.now()) }
+          headers: { 'Content-Type': mime, 'X-Cached-At': String(Date.now()) }
         }));
       }
       return blobUrl;
@@ -6136,6 +6193,29 @@
         await fetchFromCloudAndCache(characterId, c);
       }
     },
+    preview: async function(characterId, cue = 'welcome') {
+      const charKey = String(characterId || 'buddy');
+      const app = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+      if (app && typeof app.toast === 'function') app.toast('⏳ جاري تجهيز صوت الشخصية...', false);
+      const clip = await fetchFromCloudAndCache(charKey, cue, '');
+      if (clip && clip.url) {
+        try {
+          if (activeVoiceAudio92) { try { activeVoiceAudio92.pause(); } catch (_) {} }
+          activeVoiceAudio92 = new Audio(clip.url);
+          activeVoiceAudio92.volume = 1.0;
+          await activeVoiceAudio92.play();
+          if (app && typeof app.toast === 'function') {
+            app.toast(clip.text ? `🔊 «${clip.text}»` : '🔊 تم تشغيل صوت الشخصية بنجاح!', false);
+          }
+          return true;
+        } catch (_) {
+          if (app && typeof app.toast === 'function') app.toast('⚠️ اضغط مرة أخرى للسماح بتشغيل الصوت.', true);
+        }
+      } else if (app && typeof app.toast === 'function') {
+        app.toast('⏳ صوت هذه الشخصية قيد التوليد في السحابة حالياً.', true);
+      }
+      return false;
+    },
     speak: async function(characterId, cue = 'welcome', customText = '') {
       const charKey = String(characterId || 'buddy');
       const bubble = document.getElementById('companionBubble');
@@ -6148,9 +6228,10 @@
       }
       if (clip && clip.url) {
         try {
-          const aud = new Audio(clip.url);
-          aud.volume = 0.92;
-          aud.play().catch(() => {});
+          if (activeVoiceAudio92) { try { activeVoiceAudio92.pause(); } catch (_) {} }
+          activeVoiceAudio92 = new Audio(clip.url);
+          activeVoiceAudio92.volume = 0.96;
+          activeVoiceAudio92.play().catch(() => {});
         } catch (_) {}
       } else if (prevVoice.speak) {
         prevVoice.speak(charKey, cue);
@@ -7532,7 +7613,8 @@ ${shareUrl}`;
     lastPointer: { x: window.innerWidth * 0.5, y: window.innerHeight * 0.52 },
 
     ensure() {
-      if (vfxMode === 'lite') return null;
+      const tOv92 = document.getElementById('moaathTowerOverlay');
+      if (vfxMode === 'lite' || (tOv92 && tOv92.style.display !== 'none')) return null;
       if (!this.canvas) {
         const c = document.createElement('canvas');
         c.id = 'vfx46Canvas';
@@ -8188,18 +8270,18 @@ ${shareUrl}`;
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
   <script src="./js/skill_book_ui.js?v=71"></script>
-  <script src="./js/arena_vfx_pro.js?v=91"></script>
+  <script src="./js/arena_vfx_pro.js?v=92"></script>
   <script src="./js/arena_audio_pro.js?v=89"></script>
   <script src="./js/tower_gameplay_pro.js?v=73"></script>
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=91"></script>
+  <script src="./js/tower_engine_smooth.js?v=92"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
-  <script src="./js/tower_modals_pro.js?v=91"></script>
+  <script src="./js/tower_modals_pro.js?v=92"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
-  <script src="./js/tower_combat_pro.js?v=91"></script>
-  <script src="./js/tower_modes_pro.js?v=88"></script>
+  <script src="./js/tower_combat_pro.js?v=92"></script>
+  <script src="./js/tower_modes_pro.js?v=92"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
   <script>
