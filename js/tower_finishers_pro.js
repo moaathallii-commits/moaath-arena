@@ -41,10 +41,52 @@
     const st = document.createElement('style');
     st.id = 'towerFinishersProV103Styles';
     st.textContent = `
-      #tmOverkillBanner941, .tm-combat-banner941, .tm94-combat-banner {
+      #tmOverkillBanner941, .tm-combat-banner941, .tm94-combat-banner,
+      #tmCombatBanner941, .tm-banner941, .tm-combat-toast941, [id*="CombatBanner"], [id*="OverkillBanner"] {
         bottom: auto !important;
         top: 6px !important;
       }
+      #tm104SupremeVictoryOverlay {
+        position: fixed;
+        inset: 0;
+        z-index: 100030;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: radial-gradient(circle at center, rgba(88, 28, 135, 0.88), rgba(2, 6, 23, 0.97));
+        backdrop-filter: blur(8px);
+        direction: rtl;
+        font-family: system-ui, -apple-system, Tahoma, sans-serif;
+      }
+      .tm104-vic-card {
+        width: 100%;
+        max-width: 390px;
+        border-radius: 24px;
+        padding: 18px 15px;
+        text-align: center;
+        background: linear-gradient(155deg, #2e1065, #0f172a 55%, #450a0a);
+        border: 2.5px solid #facc15;
+        box-shadow: 0 0 46px rgba(250, 204, 21, 0.72), 0 18px 46px rgba(0, 0, 0, 0.9);
+        color: #f8fafc;
+        animation: tm103FinHeroIn 2.35s ease forwards;
+      }
+      .tm104-vic-rewards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 7px;
+        margin: 12px 0 8px;
+      }
+      .tm104-vic-box {
+        background: rgba(15, 23, 42, 0.88);
+        border: 1.5px solid rgba(250, 204, 21, 0.55);
+        border-radius: 13px;
+        padding: 8px 4px;
+        font-size: 0.7rem;
+        font-weight: 900;
+        color: #fef08a;
+      }
+      .tm104-vic-box span { display: block; font-size: 1.35rem; margin-bottom: 3px; }
 
       @keyframes tm103FinBgIn {
         0% { opacity: 0; }
@@ -310,8 +352,8 @@
           لقد كسرت الرقم القياسي! المباراة <b>متوقفة تماماً</b> ولن تبدأ حتى تضغط زر المواجهة أدناه.
         </div>
         <div class="tm103-sup-rates">
-          <div class="tm103-sup-stat"><b>20%</b><span>قوة الضربات ومعدل النقاط</span></div>
-          <div class="tm103-sup-stat"><b>1% عند الغضب</b><span>${rageMeta.title}</span></div>
+          <div class="tm103-sup-stat"><b>${(info.supremeConfig && info.supremeConfig.phase1RatePct) ?? 20}%</b><span>قوة الضربات والنقاط الآن</span></div>
+          <div class="tm103-sup-stat"><b>${(info.supremeConfig && info.supremeConfig.phase2RatePct) ?? 1}% عند ${(info.supremeConfig && info.supremeConfig.rageTriggerPct) ?? 10}% HP</b><span>درع غضب + قدرة كل ${(info.supremeConfig && info.supremeConfig.rageHazardSec) ?? 2}ث</span></div>
         </div>
         <button type="button" id="tm103StartSupremeBtn" class="tm103-sup-start-btn">⚔️ ابدأ مواجهة الحارس المطلق الآن</button>
       </div>
@@ -353,7 +395,7 @@
         </div>
         <div style="font-size:0.84rem;font-weight:900;color:#ffffff;margin-bottom:5px;">${meta.sub}</div>
         <div style="display:inline-block;padding:4px 12px;border-radius:999px;background:rgba(220,38,38,0.85);color:#fef08a;font-size:0.78rem;font-weight:900;">
-          🛡️ الضرر ومعدل النقاط الآن: 1% فقط — اصمد للثانية الأخيرة!
+          🛡️ درع الغضب تفعّل! الضرر والنقاط الآن: ${(info.supremeConfig && info.supremeConfig.phase2RatePct) ?? 1}% — كل ${(info.supremeConfig && info.supremeConfig.rageHazardSec) ?? 2}ث
         </div>
       </div>
     `;
@@ -363,6 +405,32 @@
       window.TowerPixiVfx100.fireCharacterFinisherVfx(info.elem || 'shadow', meta.color);
     }
     setTimeout(() => { if (ov.isConnected) ov.remove(); }, 2080);
+  }
+
+  function showSupremeVictoryOverlay(payload) {
+    document.getElementById('tm104SupremeVictoryOverlay')?.remove();
+    const ov = document.createElement('div');
+    ov.id = 'tm104SupremeVictoryOverlay';
+    ov.innerHTML = `
+      <div class="tm104-vic-card">
+        <div style="font-size:0.78rem;font-weight:900;color:#4ade80;margin-bottom:4px;">🏆 إنجاز تاريخي نادر!</div>
+        <h3 style="margin:0 0 6px;font-size:1.25rem;color:#fef08a;text-shadow:0 0 18px rgba(250,204,21,0.75);">👑 هزمت الحارس المطلق!</h3>
+        <div style="font-size:0.78rem;color:#e2e8f0;line-height:1.55;">
+          انتهت الجولة بنصر أسطوري كامل وحفظ <b>100%</b> من نقاطك (<b>${Number(payload?.score || 0).toLocaleString()}</b>) + مكافآت خالدة:
+        </div>
+        <div class="tm104-vic-rewards">
+          <div class="tm104-vic-box"><span>👑</span>لقب أسطوري<br><small style="color:#cbd5e1;">قاهر الحارس المطلق</small></div>
+          <div class="tm104-vic-box"><span>🌌</span>إطار أسطوري<br><small style="color:#cbd5e1;">عرش العدم الناري</small></div>
+          <div class="tm104-vic-box"><span>⚔️</span>شعار أسطوري<br><small style="color:#cbd5e1;">التاج المحطّم</small></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(ov);
+    playFinisherFanfare(false);
+    if (window.TowerPixiVfx100 && typeof window.TowerPixiVfx100.fireCharacterFinisherVfx === 'function') {
+      window.TowerPixiVfx100.fireCharacterFinisherVfx('cosmic', '#facc15');
+    }
+    setTimeout(() => { if (ov.isConnected) ov.remove(); }, 2380);
   }
 
   if (window.ArenaGuardian38) {
@@ -404,6 +472,8 @@
         if (window.TowerPixiVfx100 && typeof window.TowerPixiVfx100.fireRageHazardVfx === 'function') {
           window.TowerPixiVfx100.fireRageHazardVfx(payload.elem, payload.affected);
         }
+      } else if (ev === 'supremeDefeated') {
+        showSupremeVictoryOverlay(payload);
       } else if (ev === 'finisherExecuted') {
         playCharacterFinisher(payload);
       }
@@ -412,7 +482,7 @@
   }
 
   window.TowerFinishersPro103 = {
-    version: '1.0',
+    version: '1.1',
     CHARACTER_FINISHERS,
     RAGE_HAZARD_META,
     playCharacterFinisher,
