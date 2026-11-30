@@ -469,11 +469,11 @@
                 <option value="lolo">لولو — فارسة الرياح</option>
                 <option value="noor">نور — حارسة النور</option>
                 <option value="chef">الشيف — حدّاد اللهب</option>
-                <option value="pastry">ليان — خيميائية القصر</option>
+                <option value="pastry">ليث — خيميائي القصر</option>
                 <option value="athlete">الرياضي — مبارز السرعة</option>
                 <option value="sheikh">الشيخ — حكيم الحصن</option>
                 <option value="saver">المدخر — حارس الخزائن</option>
-                <option value="homemaker">مدبّرة الميدان</option>
+                <option value="homemaker">طارق — قائد الميدان</option>
               </optgroup>
               <optgroup label="مقاتلو النخبة VIP (9)">
                 <option value="coach_sakhr">👑 كابتن صخر — قائد الحمم</option>
@@ -489,7 +489,7 @@
             </select>
           </div>
           <div class="field">
-            <label>السعر (عملة معاذ — 0 = مجاني/VIP)</label>
+            <label>السعر (عملة معاذ — 0 للـ VIP = جائزة من الإدارة فقط 🎁)</label>
             <input type="number" id="adminCharPriceInput" min="0" value="0" placeholder="0" />
           </div>
         </div>
@@ -756,11 +756,11 @@
               <option value="lolo">لولو — فارسة الرياح</option>
               <option value="noor">نور — حارسة النور</option>
               <option value="chef">الشيف — حدّاد اللهب</option>
-              <option value="pastry">ليان — خيميائية القصر</option>
+              <option value="pastry">ليث — خيميائي القصر</option>
               <option value="athlete">الرياضي — مبارز السرعة</option>
               <option value="sheikh">الشيخ — حكيم الحصن</option>
               <option value="saver">المدخر — حارس الخزائن</option>
-              <option value="homemaker">مدبّرة الميدان</option>
+              <option value="homemaker">طارق — قائد الميدان</option>
               <option value="coach_sakhr">👑 الكابتن صخر</option>
               <option value="grand_chef">👑 الشيف الكبير</option>
               <option value="princess_layla">👑 الأميرة ليلى</option>
@@ -892,6 +892,35 @@
           <div class="field"><label>الكمية (+/-)</label><input type="number" id="invGrantQty" value="1" /></div>
         </div>
         <button type="button" class="btn btn-green" style="width:100%;" id="invGrantBtn">📦 تحديث حقيبة اللاعب</button>
+      </div>
+
+      <div class="card" style="margin-top:8px; background:rgba(36,14,56,0.65); border-color:rgba(250,204,21,0.45);">
+        <h4 style="color:#fde047;">👑 منح / سحب شخصية VIP كجائزة للاعب</h4>
+        <div id="edVipBadges103" style="font-size:0.72rem; color:#fde047; margin-bottom:7px; line-height:1.5;">لا يملك شخصيات VIP بعد.</div>
+        <div class="grid2">
+          <div class="field">
+            <label>اختر شخصية VIP</label>
+            <select id="vipGrantCharSelect103">
+              <option value="coach_sakhr">👑 كابتن صخر — قائد الحمم</option>
+              <option value="grand_chef">👑 الشيف الكبير — سيد الأفران</option>
+              <option value="princess_layla">👑 الأميرة ليلى — ملكة الصقيع</option>
+              <option value="butler_farid">👑 السيد فريد — نبيل الظلال</option>
+              <option value="friend_fadi">👑 فادي — فارس العاصفة</option>
+              <option value="anime_zain">👑 زين — سيد الصواعق</option>
+              <option value="anime_ryu">👑 ريو — ساموراي الظل</option>
+              <option value="anime_ritaj">👑 ريتاج — فارسة الكريستال</option>
+              <option value="friend_saad">👑 سعد — إمبراطور المجرة</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>ملاحظة الجائزة (تصل للاعب)</label>
+            <input type="text" id="vipGrantNote103" placeholder="مثال: جائزة بطل الأسبوع" />
+          </div>
+        </div>
+        <div class="grid2">
+          <button type="button" class="btn btn-gold" id="vipGrantBtn103">🎁 منح الشخصية كجائزة</button>
+          <button type="button" class="btn btn-red" id="vipRevokeBtn103">🔒 سحب الشخصية</button>
+        </div>
       </div>
 
       <div class="card" style="margin-top:8px; background:rgba(7,12,24,0.75);">
@@ -1118,6 +1147,31 @@
         selectPlayerForEdit(phone);
       } catch (e) { showToast(e.message, true); }
     }));
+
+    if ($('vipGrantBtn103')) {
+      $('vipGrantBtn103').addEventListener('click', () => withBtnLoading($('vipGrantBtn103'), async () => {
+        try {
+          const phone = $('edPhone').value.trim();
+          const characterId = $('vipGrantCharSelect103').value;
+          const note = ($('vipGrantNote103')?.value || '').trim();
+          const r = await api('/admin/player/vip-grant', { phone, characterId, action: 'grant', note });
+          showToast(r.message);
+          selectPlayerForEdit(phone);
+        } catch (e) { showToast(e.message, true); }
+      }));
+    }
+    if ($('vipRevokeBtn103')) {
+      $('vipRevokeBtn103').addEventListener('click', () => withBtnLoading($('vipRevokeBtn103'), async () => {
+        try {
+          const phone = $('edPhone').value.trim();
+          const characterId = $('vipGrantCharSelect103').value;
+          if (!confirm(`سحب شخصية VIP (${characterId}) من اللاعب (${phone})؟`)) return;
+          const r = await api('/admin/player/vip-grant', { phone, characterId, action: 'revoke' });
+          showToast(r.message);
+          selectPlayerForEdit(phone);
+        } catch (e) { showToast(e.message, true); }
+      }));
+    }
 
     $('sendNotifBtn').addEventListener('click', () => withBtnLoading($('sendNotifBtn'), async () => {
       try {
@@ -1695,6 +1749,14 @@
         $('edInventoryBadges').innerHTML = invKeys.length
           ? 'الأدوات الحالية: ' + invKeys.map((k) => `<b>${esc(k)}</b>: ${Number(invMap[k])}`).join(' • ')
           : 'حقيبة الأدوات فارغة حالياً.';
+        const vipBox103 = $('edVipBadges103');
+        if (vipBox103) {
+          const vipList = Array.isArray(p.unlockedVips) ? p.unlockedVips : [];
+          vipBox103.innerHTML = vipList.length
+            ? '👑 شخصيات VIP المملوكة: ' + vipList.map((cid) => `<span class="char-vip-tag86">${esc(cid)}</span>`).join(' ')
+            : 'لا يملك هذا اللاعب أي شخصية VIP حالياً.';
+        }
+        if ($('vipGrantNote103')) $('vipGrantNote103').value = '';
         $('newPlayerPassInput').value = '';
         $('notifTitleInput').value = '';
         $('notifBodyInput').value = '';
@@ -1974,8 +2036,8 @@
 // إدارة أسعار الشخصيات الـ 18 (v44)
 (function initAdminCharPricingV44() {
   const CHAR_NAMES_44 = {
-    buddy: 'بندق - مقاتل الفجر', lolo: 'لولو - فارسة الرياح', noor: 'نور - حارسة النور', chef: 'الشيف - حدّاد اللهب', pastry: 'ليان - خيميائية القصر',
-    athlete: 'الرياضي - مبارز السرعة', sheikh: 'الشيخ - حكيم الحصن', saver: 'المدخر - حارس الخزائن', homemaker: 'مدبّرة الميدان',
+    buddy: 'بندق - مقاتل الفجر', lolo: 'لولو - فارسة الرياح', noor: 'نور - حارسة النور', chef: 'الشيف - حدّاد اللهب', pastry: 'ليث - خيميائي القصر',
+    athlete: 'الرياضي - مبارز السرعة', sheikh: 'الشيخ - حكيم الحصن', saver: 'المدخر - حارس الخزائن', homemaker: 'طارق — قائد الميدان',
     coach_sakhr: 'كابتن صخر - قائد الحمم (VIP)', grand_chef: 'الشيف الكبير - سيد الأفران (VIP)', princess_layla: 'الأميرة ليلى - ملكة الصقيع (VIP)',
     butler_farid: 'السيد فريد - نبيل الظلال (VIP)', friend_fadi: 'فادي - فارس العاصفة (VIP)', anime_zain: 'زين - سيد الصواعق (VIP)',
     anime_ryu: 'ريو - ساموراي الظل (VIP)', anime_ritaj: 'ريتاج - فارسة الكريستال (VIP)', friend_saad: 'سعد - إمبراطور المجرة (VIP)'
@@ -1996,7 +2058,7 @@
       const isVip = rawName.includes('(VIP)');
       const cleanName = rawName.replace(/\s*\(VIP\)/g, '');
       const vipTag = isVip ? '<span class="char-vip-tag86">VIP</span>' : '';
-      const badge = p > 0 ? `<b style="color:#fde047;white-space:nowrap;">${p} عملة</b>` : `<span style="color:#94a3b8;white-space:nowrap;">مجاني</span>`;
+      const badge = p > 0 ? `<b style="color:#fde047;white-space:nowrap;">${p} عملة</b>` : (isVip ? `<span style="color:#fde047;white-space:nowrap;font-size:0.68rem;">🎁 جائزة إدارة</span>` : `<span style="color:#94a3b8;white-space:nowrap;">مجاني</span>`);
       return `<div class="char-price-item86">
         <span style="font-weight:700;color:#e2e8f0;">${vipTag}${cleanName}</span>${badge}
       </div>`;
@@ -2408,7 +2470,7 @@
           • لحظة استيقاظ الحارس المطلق: <b>${(target + 1).toLocaleString()}</b> نقطة<br>
           • سقف الضربة القاضية الإمبراطورية (+${pct}%): <b style="color:#4ade80;">${ceiling.toLocaleString()}</b> نقطة<br>
           • صحة الحارس المطلق: طور 1 = <b style="color:#fda4af;">${p1Hp.toLocaleString()} HP</b> • طور 2 = <b style="color:#f87171;">${p2Hp.toLocaleString()} HP</b><br>
-          • كبح النقاط: <b>50%</b> + هجوم عنصري كل <b>3 حركات</b> + إقفال إجباري من السيرفر عند <b>${ceiling.toLocaleString()}</b>.
+          • المرحلة 1 (الحارس المطلق): الضرر والنقاط <b>20%</b> (يتوقف العدّاد حتى يضغط اللاعب)<br>• المرحلة 2 (ضربة الغضب): الضرر والنقاط <b>1%</b> + قدرة عنصرية كل <b>2 ثانية</b> + إقفال السيرفر عند <b>${ceiling.toLocaleString()}</b>.
         `;
       }
       showToast(`🧪 تمت محاكاة الحارس: السقف ${ceiling.toLocaleString()} (+${pct}%)`);

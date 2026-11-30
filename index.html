@@ -1772,13 +1772,13 @@
   <!-- v99 Level 3 (Phase 1 & 2): محرك PixiJS / WebGL المحلي للـ APK مع بديل CDN تلقائي للويب -->
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
-  <script src="./js/tower_match/tower_board.js?v=100"></script>
-  <script src="./js/tower_match/tower_engine.js?v=100"></script>
-  <script src="./js/tower_match/tower_pixi_atlas.js?v=101"></script>
-  <script src="./js/tower_match/tower_pixi_board.js?v=1002"></script>
-  <script src="./js/tower_match/tower_pixi_vfx.js?v=102"></script>
+  <script src="./js/tower_match/tower_board.js?v=103"></script>
+  <script src="./js/tower_match/tower_engine.js?v=103"></script>
+  <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
+  <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
+  <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=102"></script>
+  <script src="./js/tower_match/tower_ui.js?v=103"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2296,25 +2296,31 @@
         if (!grid) return;
         const activeId = this.profile ? this.profile.activeCharacterId : 'buddy';
         const unlockedVips = (this.profile && this.profile.unlockedVips) || [];
+        const unlockedMap = (this.profile && this.profile.unlockedChars) || {};
+        const prices = (this.profile && (this.profile.charPrices || (this.profile.config && this.profile.config.charPrices))) || {};
         const list = window.ARENA_CHARACTERS.filter((ch) => this.charFilter === 'all' || ch.tier === this.charFilter);
         grid.innerHTML = list.map((ch) => {
           const isVip = ch.tier === 'vip';
-          const isUnlocked = !isVip || unlockedVips.includes(ch.id);
+          const isUnlocked = !isVip || unlockedVips.includes(ch.id) || Boolean(unlockedMap[ch.id]);
           const isSelected = ch.id === activeId;
           const imgUrl = window.ArenaVoice.getCharImgUrl(ch.id);
+          const rootFallback = `./${(imgUrl.match(/([^\/]+\.jpg)/) || ['', ch.id + '.jpg'])[1]}`;
+          const vipPrice = isVip ? Math.max(0, Number(prices[ch.id] ?? ch.price ?? 0)) : 0;
+          const actionBtnHtml = isSelected
+            ? '<button class="btn btn-outline btn-sm" disabled>✅ مفعّلة حالياً</button>'
+            : isUnlocked
+              ? `<button class="btn btn-gold btn-sm" onclick="ArenaApp.selectCharacter('${ch.id}')">اختيار</button>`
+              : vipPrice > 0
+                ? `<button type="button" class="btn btn-gold btn-sm" onclick="ArenaApp.buyCharacter('${ch.id}')">🛒 شراء VIP (${vipPrice.toLocaleString()} عملة)</button><div style="font-size:0.64rem;color:#94a3b8;margin-top:3px;">أو تُمنح كجائزة من الإدارة 🎁</div>`
+                : '<button class="btn btn-outline btn-sm" style="opacity:0.85;border-color:rgba(250,204,21,0.45);color:#fde047;" disabled>🎁 جائزة حصرية من الإدارة</button>';
           return `
-            <div class="char-card ${isVip ? 'vip' : ''} ${isSelected ? 'selected' : ''}">
+            <div class="char-card ${isVip ? 'vip' : ''} ${isSelected ? 'selected' : ''}" data-char-id="${ch.id}">
               <span class="char-badge ${isVip ? 'badge-vip' : 'badge-basic'}">${isVip ? 'VIP' : 'أساسية'}</span>
-              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" decoding="async" onerror="if('${ch.id}'==='homemaker'&&!this.dataset.sara91){this.dataset.sara91='1';this.src='./assets/chars/sara.jpg?v=91';return;}this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/buddy.jpg';" /></div>
+              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" decoding="async" onerror="if(!this.dataset.root103){this.dataset.root103='1';this.src='${rootFallback}';return;}this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/buddy.jpg';" /></div>
               <strong style="color:${isVip ? 'var(--gold-light)' : '#fff'}; font-size:0.86rem;">${ch.name}</strong>
               <p style="font-size:0.72rem; color:var(--silver); margin:5px 0; min-height:30px;">${ch.skillDesc}</p>
               <button type="button" class="btn btn-outline btn-sm" style="margin:4px 0 6px;border-color:rgba(56,189,248,0.55);color:#7dd3fc;" onclick="if(window.ArenaVoice&&window.ArenaVoice.preview)window.ArenaVoice.preview('${ch.id}','welcome');">🔊 جرّب الصوت</button>
-              ${isSelected
-                ? '<button class="btn btn-outline btn-sm" disabled>مفعّلة حالياً</button>'
-                : isUnlocked
-                  ? `<button class="btn btn-gold btn-sm" onclick="ArenaApp.selectCharacter('${ch.id}')">اختيار</button>`
-                  : '<button class="btn btn-outline btn-sm" style="opacity:0.6;" disabled>🔒 شخصية VIP حصرية</button>'
-              }
+              ${actionBtnHtml}
             </div>
           `;
         }).join('');
@@ -2601,6 +2607,10 @@
               return 'مهارة الكتاب';
             })(),
             opponentTargetScore: targetScore85,
+            globalRecordScore: Math.max(
+              Number((this.profile && this.profile.records && this.profile.records.tower_match && this.profile.records.tower_match.currentRecord) || 0),
+              Number(targetScore85 || 0)
+            ),
             onComplete: async (summary) => {
               const myRoundSeq93 = this._roundSeq93 || 0;
               const durationSec = Math.max(2, Math.round((summary.durationMs || 2000) / 1000));
@@ -6299,24 +6309,24 @@
 
   const prevVoice = window.ArenaVoice || {};
   const UNIFIED_CHAR_MAP_86 = {
-    buddy: './assets/chars/buddy.jpg?v=86',
-    lolo: './assets/chars/lulu.jpg?v=86',
-    noor: './assets/chars/noor.jpg?v=86',
-    chef: './assets/chars/chef.jpg?v=86',
-    pastry: './assets/chars/pastry.jpg?v=86',
-    athlete: './assets/chars/athlete.jpg?v=86',
-    sheikh: './assets/chars/sheikh.jpg?v=86',
-    saver: './assets/chars/saver.jpg?v=86',
-    homemaker: './assets/chars/homemaker.jpg?v=91',
-    coach_sakhr: './assets/chars/coach_sakhr.jpg?v=86',
-    grand_chef: './assets/chars/grand_chef.jpg?v=86',
-    princess_layla: './assets/chars/princess_layla.jpg?v=86',
-    butler_farid: './assets/chars/butler_farid.jpg?v=86',
-    friend_fadi: './assets/chars/friend_fadi.jpg?v=86',
-    anime_zain: './assets/chars/anime_zain.jpg?v=86',
-    anime_ryu: './assets/chars/anime_ryu.jpg?v=86',
-    anime_ritaj: './assets/chars/anime_ritaj.jpg?v=86',
-    friend_saad: './assets/chars/saad.jpg?v=86'
+    buddy: './assets/chars/buddy.jpg?v=103',
+    lolo: './assets/chars/lolo.jpg?v=103',
+    noor: './assets/chars/sheikh.jpg?v=103',
+    chef: './assets/chars/chef.jpg?v=103',
+    pastry: './assets/chars/pastry.jpg?v=103',
+    athlete: './assets/chars/athlete.jpg?v=103',
+    sheikh: './assets/chars/homemaker.jpg?v=103',
+    saver: './assets/chars/saver.jpg?v=103',
+    homemaker: './assets/chars/noor.jpg?v=103',
+    coach_sakhr: './assets/chars/coach_sakhr.jpg?v=103',
+    grand_chef: './assets/chars/grand_chef.jpg?v=103',
+    princess_layla: './assets/chars/princess_layla.jpg?v=103',
+    butler_farid: './assets/chars/butler_farid.jpg?v=103',
+    friend_fadi: './assets/chars/friend_fadi.jpg?v=103',
+    anime_zain: './assets/chars/anime_zain.jpg?v=103',
+    anime_ryu: './assets/chars/anime_ryu.jpg?v=103',
+    anime_ritaj: './assets/chars/anime_ritaj.jpg?v=103',
+    friend_saad: './assets/chars/friend_saad.jpg?v=103'
   };
   const CHAR_SVG_META_86 = {
     buddy: ['#f59e0b', 'ب'], lolo: ['#38bdf8', 'ل'], noor: ['#fde047', 'ن'],
@@ -7655,7 +7665,7 @@ ${shareUrl}`;
           metaDiv.innerHTML = `
             <div style="color:${ab.color};font-weight:900;">⚔️ ${ab.title} <span style="color:#94a3b8;font-weight:600;">(${ab.trigger})</span></div>
             <div>${ab.effect}</div>
-            ${price > 0 && !unlockedMap[cid] ? `<button type="button" onclick="event.stopPropagation();ArenaApp.buyCharacter('${cid}')" style="margin-top:5px;width:100%;padding:4px 6px;border:none;border-radius:8px;background:linear-gradient(135deg,#fde047,#d97706);color:#0f172a;font-weight:900;font-size:0.68rem;cursor:pointer;">🛒 شراء المقاتل (${price} عملة)</button>` : ''}
+            
           `;
           card.appendChild(metaDiv);
         });
@@ -8125,11 +8135,11 @@ ${shareUrl}`;
     lolo:           'لولو - فارسة الرياح',
     noor:           'نور - حارسة النور',
     chef:           'الشيف - حدّاد اللهب',
-    pastry:         'ليان - خيميائية القصر',
+    pastry:         'ليث - خيميائي القصر',
     athlete:        'الرياضي - مبارز السرعة',
     sheikh:         'الشيخ - حكيم الحصن',
     saver:          'المدخر - حارس الخزائن',
-    homemaker:      'مدبّرة الميدان',
+    homemaker:      'طارق - قائد الميدان',
     coach_sakhr:    'كابتن صخر - قائد الحمم',
     grand_chef:     'الشيف الكبير - سيد الأفران',
     princess_layla: 'الأميرة ليلى - ملكة الصقيع',
@@ -8353,11 +8363,11 @@ ${shareUrl}`;
     lolo:           'لولو - فارسة الرياح',
     noor:           'نور - حارسة النور',
     chef:           'الشيف - حدّاد اللهب',
-    pastry:         'ليان - خيميائية القصر',
+    pastry:         'ليث - خيميائي القصر',
     athlete:        'الرياضي - مبارز السرعة',
     sheikh:         'الشيخ - حكيم الحصن',
     saver:          'المدخر - حارس الخزائن',
-    homemaker:      'مدبّرة الميدان',
+    homemaker:      'طارق - قائد الميدان',
     coach_sakhr:    'كابتن صخر - قائد الحمم',
     grand_chef:     'الشيف الكبير - سيد الأفران',
     princess_layla: 'الأميرة ليلى - ملكة الصقيع',
@@ -8430,7 +8440,7 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=102"></script>
+  <script src="./js/tower_engine_smooth.js?v=103"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=95"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
@@ -8440,7 +8450,8 @@ ${shareUrl}`;
   <script src="./js/arena_competitive_pro.js?v=91"></script>
   <script src="./js/arena_apk_updater.js?v=96"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
-  <script src="./js/tower_visuals_lvl2.js?v=100"></script>
+  <script src="./js/tower_visuals_lvl2.js?v=103"></script>
+  <script src="./js/tower_finishers_pro.js?v=103"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
