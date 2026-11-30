@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Precision Board-Clipped VFX Engine (v95)
+ * Moaath Arena World — Precision Board-Clipped VFX Engine (v100)
  * المسار في GitHub: js/arena_vfx_pro.js
  * الترقية الاحترافية في v95:
  * 1. حصر جميع مؤثرات الرقعة (الليزر، الانفجارات، البرق، الشظايا) داخل إطار .tm-board-box (Canvas Clip)
@@ -492,8 +492,15 @@
     pendingStepTimers = [];
   }
 
+  function isGpuBoardVfxActive100() {
+    return Boolean(window.TowerPixiVfx100 && typeof window.TowerPixiVfx100.isActive === 'function' && window.TowerPixiVfx100.isActive());
+  }
+
   function clearAllVfx92() {
     clearPendingStepTimers95();
+    if (window.TowerPixiVfx100 && typeof window.TowerPixiVfx100.clearAll === 'function') {
+      try { window.TowerPixiVfx100.clearAll(); } catch (_) {}
+    }
     boardLasers = [];
     fireballs = [];
     lightningArcs = [];
@@ -516,6 +523,25 @@
 
     const cleared = Array.isArray(step.cleared) ? step.cleared : [];
     const specials = Array.isArray(step.specialsTriggered) ? step.specialsTriggered : [];
+
+    // v100 Phase 3: تفويض مؤثرات الرقعة بالكامل لمحرك PixiJS / WebGL + Shaders ومنع الرسم المزدوج!
+    if (isGpuBoardVfxActive100()) {
+      window.TowerPixiVfx100.fireStepVfx(step);
+      if (specials.length > 0) {
+        const isBig = specials.some((sp) => ['bomb_3x3', 'barrel_blast', 'mega_nuke_5x5', 'cross_laser', 'mega_cross_3x3', 'super_cross', 'prism_core', 'prism_mega', 'prism_double'].includes(sp.type));
+        triggerShake(isBig ? 'lg' : 'sm');
+      } else if (Number(step.comboLevel || 1) >= 3) {
+        triggerShake('sm');
+      }
+      if (cleared.length > 0) {
+        const c0 = cleared[Math.floor(cleared.length / 2)];
+        const cp = getCellCenter95(c0.r, c0.c, m);
+        const dst = getBossTargetPoint();
+        const mainCol = specials.length > 0 ? '#f43f5e' : (TILE_COLORS_95[c0.type] || '#facc15');
+        spawnDamageOrb(cp.x, cp.y, dst.x, dst.y, mainCol);
+      }
+      return;
+    }
 
     // أ) مؤثرات القطع الخارقة الدقيقة في موقع (sp.r, sp.c) الفعلي!
     specials.forEach((sp) => {
@@ -679,6 +705,15 @@
           const m = getBoardMetrics95();
           const pType = payload.persona && payload.persona.skillType;
           const dst = getBossTargetPoint();
+          if (isGpuBoardVfxActive100()) {
+            window.TowerPixiVfx100.fireSkillVfx(payload);
+            if (m) {
+              const mid = getCellCenter95(Math.floor(m.rows / 2), Math.floor(m.cols / 2), m);
+              spawnDamageOrb(mid.x, mid.y, dst.x, dst.y, '#c084fc');
+            }
+            triggerShake('sm');
+            return origEmit.apply(this, arguments);
+          }
           if (m && pType === 'blast_row') {
             const br = typeof payload.blastRow === 'number' ? payload.blastRow : Math.floor(m.rows / 2);
             const pt = getCellCenter95(br, Math.floor(m.cols / 2), m);
@@ -709,6 +744,16 @@
           const kind = payload.vfxKind || 'cross';
           const cells = Array.isArray(payload.affectedCells) ? payload.affectedCells : [];
           const dst = getBossTargetPoint();
+          if (isGpuBoardVfxActive100()) {
+            window.TowerPixiVfx100.fireBookSkillVfx(payload);
+            if (m) {
+              const ctr = payload.center || { r: Math.floor(m.rows / 2), c: Math.floor(m.cols / 2) };
+              const ctrPt = getCellCenter95(ctr.r, ctr.c, m);
+              spawnDamageOrb(ctrPt.x, ctrPt.y, dst.x, dst.y, '#c084fc');
+            }
+            triggerShake('lg');
+            return origEmit.apply(this, arguments);
+          }
           if (m) {
             const topOriginX = m.inner.left + m.inner.width * 0.5;
             const topOriginY = m.clip.top + 4;
@@ -755,8 +800,11 @@
             spawnDamageOrb(ctrPt.x, ctrPt.y, dst.x, dst.y, '#c084fc');
           }
           triggerShake('lg');
-        } else if (ev === 'floorCleared' && payload && payload.isBossFloor) {
-          clearAllVfx92();
+        } else if (ev === 'floorCleared' && payload) {
+          if (payload.isBossFloor) clearAllVfx92();
+          if (window.TowerPixiVfx100 && typeof window.TowerPixiVfx100.setAmbientBloom === 'function') {
+            window.TowerPixiVfx100.setAmbientBloom(Boolean(payload.state && (payload.state.isSupremeGuardian || payload.state.feverTier >= 2)));
+          }
         } else if (ev === 'bossDecision' || ev === 'paused' || ev === 'gameOver') {
           clearAllVfx92();
         }

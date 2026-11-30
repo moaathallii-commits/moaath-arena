@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Level 2 Visual Upgrade (v98)
+ * Moaath Arena World — Level 2 Visual Upgrade (v100)
  * المسار في GitHub: js/tower_visuals_lvl2.js
  * الترقية البصرية — المستوى الثاني (أداء 60fps خفيف ومضبوط):
  * 1. مشهد انبثاق سينمائي خاطف للبطل (Skill Cut-in) عند تفعيل مهارة الشخصية أو مهارة الكتاب أو الضربة القاضية
@@ -71,17 +71,23 @@
         100% { transform: scale(1); filter: none; }
       }
       .tm98-shield-crack {
+        position: absolute;
+        top: 33px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 6;
+        pointer-events: none;
         display: inline-flex;
         align-items: center;
-        gap: 3px;
-        margin-top: 2px;
-        padding: 1px 7px;
+        gap: 2px;
+        padding: 1px 6px;
         border-radius: 999px;
         font-size: 8.5px;
         font-weight: 900;
         color: #fef08a;
-        background: rgba(153, 27, 27, 0.78);
-        border: 1px solid rgba(251, 146, 60, 0.85);
+        background: linear-gradient(135deg, rgba(185, 28, 28, 0.96), rgba(127, 29, 29, 0.96));
+        border: 1px solid #fde047;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8), 0 0 10px rgba(249, 115, 22, 0.65);
         white-space: nowrap;
         animation: tm98ShieldCrackPop 0.28s ease-out;
       }
@@ -126,8 +132,9 @@
   }
 
   function syncBossShieldCrack98(st) {
-    const centerCol = document.querySelector('#tmStage .tm-center-col');
-    if (!centerCol) return;
+    const bossImg = document.getElementById('tmBossImg');
+    const bossBox = bossImg ? bossImg.parentElement : null;
+    if (!bossBox) return;
     let badge = document.getElementById('tm98ShieldCrackBadge');
     if (!st || !st.isBossFloor || Number(st.guardianHp || 0) <= 0 || Number(st.guardianMaxHp || 0) <= 0) {
       lastCrackStage = 0;
@@ -141,13 +148,14 @@
       if (badge) badge.remove();
       return;
     }
-    if (!badge) {
+    if (!badge || badge.parentElement !== bossBox) {
+      if (badge) badge.remove();
       badge = document.createElement('div');
       badge.id = 'tm98ShieldCrackBadge';
-      centerCol.appendChild(badge);
+      bossBox.appendChild(badge);
     }
     badge.className = 'tm98-shield-crack';
-    badge.textContent = stage === 2 ? '💥 الدرع متصدع بشدة (≤25%)' : '🛡️💥 تصدّع درع الزعيم (≤50%)';
+    badge.textContent = stage === 2 ? '🔥 درع حرج 25%' : '🛡️💥 تصدّع 50%';
     if (stage > lastCrackStage) {
       lastCrackStage = stage;
       badge.style.animation = 'none';
