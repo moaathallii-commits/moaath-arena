@@ -93,7 +93,7 @@
     // Warm Cache Storage quietly in background
     if ('caches' in window) {
       try {
-        const cache = await caches.open('moaath-arena-smart-cache-v100');
+        const cache = await caches.open('moaath-arena-smart-cache-v1001');
         await Promise.allSettled(urls.map((u) => cache.match(u).then((m) => m || cache.add(u).catch(() => {}))));
       } catch (_) {}
     }
@@ -146,20 +146,21 @@
   }
 
   function repairDomGhostTiles(expectedCount = 0) {
+    // v100.1: عند عمل PixiJS/WebGL أو أثناء أنيميشن الكومبو لا نتدخل في DOM لمنع أي انفصال بصري
+    if (document.body.classList.contains('pixi-board-active99')) return;
+    if (window.MoaathTowerUI && typeof window.MoaathTowerUI.isAnimatingNow === 'function' && window.MoaathTowerUI.isAnimatingNow()) return;
+
     const boardEl = document.querySelector('#tmBoard, #towerBoard, .tower-board');
     if (!boardEl) return;
     const liveTiles = boardEl.querySelectorAll('.tm-tile:not(.is-popping), .tower-tile:not(.is-popping)');
     let needsSync = expectedCount > 0 && liveTiles.length !== expectedCount;
     const occupiedPos = new Set();
-    const isPixiActive99 = document.body.classList.contains('pixi-board-active99');
     liveTiles.forEach((el) => {
-      if (!isPixiActive99) {
-        const cs = window.getComputedStyle(el);
-        if (cs.opacity === '0' || cs.visibility === 'hidden') {
-          el.style.opacity = '1';
-          el.style.visibility = 'visible';
-          needsSync = true;
-        }
+      const cs = window.getComputedStyle(el);
+      if (cs.opacity === '0' || cs.visibility === 'hidden') {
+        el.style.opacity = '1';
+        el.style.visibility = 'visible';
+        needsSync = true;
       }
       if (el.style.transform) {
         if (occupiedPos.has(el.style.transform)) needsSync = true;
@@ -167,9 +168,7 @@
       }
     });
     if (needsSync && window.MoaathTowerUI && typeof window.MoaathTowerUI.syncBoard === 'function') {
-      if (!(typeof window.MoaathTowerUI.isAnimatingNow === 'function' && window.MoaathTowerUI.isAnimatingNow())) {
-        try { window.MoaathTowerUI.syncBoard(); } catch (_) {}
-      }
+      try { window.MoaathTowerUI.syncBoard(); } catch (_) {}
     }
   }
 
@@ -181,8 +180,14 @@
       return false;
     }
 
-    // Do not interrupt active swap/fall lock if engine explicitly marks itself busy
-    if (engine.isAnimating || engine.busy || engine.locked || board.isAnimating) return false;
+    // v100.1: منع أي تدخل أو syncBoard أثناء تشغيل خطوات الكومبو أو عند التوقف المؤقت
+    if (
+      engine.status !== 'playing' ||
+      engine.isAnimating || engine.busy || engine.locked || board.isAnimating ||
+      (window.MoaathTowerUI && typeof window.MoaathTowerUI.isAnimatingNow === 'function' && window.MoaathTowerUI.isAnimatingNow())
+    ) {
+      return false;
+    }
 
     const grid = board.grid;
     const rows = grid.length;
@@ -263,7 +268,7 @@
               col: c,
               r,
               c,
-              locked: false,
+              locked: 0,
               frozen: false,
               matched: false,
               removing: false,
@@ -392,8 +397,8 @@
       const res = origEmit.apply(this, arguments);
       if (ev === 'move' || ev === 'matchCleared' || ev === 'skillUsed' || ev === 'floorCleared' || ev === 'floorChanged') {
         const eng = this;
-        // Run repair right after cascade animation settles (~280ms)
-        setTimeout(() => ensureNoEmptyCells(eng), 90);
+        // v100.1: تشغيل الحارس بعد هدوء أنيميشن الكومبو فقط
+        setTimeout(() => ensureNoEmptyCells(eng), 260);
       }
       return res;
     };
