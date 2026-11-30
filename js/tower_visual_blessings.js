@@ -482,16 +482,51 @@
         gap: 3px;
         pointer-events: none;
       }
+      @keyframes tm102MiniPop {
+        0% { transform: scale(0.4); opacity: 0; }
+        70% { transform: scale(1.18); opacity: 1; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      @keyframes tm102BannerSlide {
+        0%   { opacity: 0; transform: translate(-50%, -10px) scale(0.92); }
+        16%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        82%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+        100% { opacity: 0; transform: translate(-50%, -8px) scale(0.96); }
+      }
       .tm101-mini-bl-dot {
-        width: 16px;
-        height: 16px;
+        width: 18px;
+        height: 18px;
         border-radius: 50%;
         padding: 1px;
-        background: rgba(15, 23, 42, 0.92);
-        border: 1.3px solid var(--bl-accent, #facc15);
-        box-shadow: 0 0 6px var(--bl-accent, #facc15);
+        background: rgba(15, 23, 42, 0.94);
+        border: 1.4px solid var(--bl-accent, #facc15);
+        box-shadow: 0 0 8px var(--bl-accent, #facc15);
+        animation: tm102MiniPop 0.32s ease-out;
       }
       .tm101-mini-bl-dot svg { width: 100%; height: 100%; display: block; }
+      .tm102-bless-banner {
+        position: absolute;
+        top: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 14;
+        pointer-events: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 12px 4px 8px;
+        border-radius: 999px;
+        background: linear-gradient(135deg, rgba(15,23,42,0.95), rgba(30,41,59,0.95));
+        border: 1.5px solid var(--bl-accent, #facc15);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.7), 0 0 16px var(--bl-accent, #facc15);
+        color: #fef08a;
+        font-size: 10.5px;
+        font-weight: 900;
+        white-space: nowrap;
+        animation: tm102BannerSlide 1.75s ease forwards;
+      }
+      .tm102-bless-banner-ico { width: 18px; height: 18px; flex-shrink: 0; }
+      .tm102-bless-banner-ico svg { width: 100%; height: 100%; display: block; }
     `;
     document.head.appendChild(st);
   }
@@ -586,12 +621,34 @@
     });
   }
 
+  function getLatest() {
+    if (!activeIds.length) return null;
+    return BLESSING_MAP.get(activeIds[activeIds.length - 1]) || null;
+  }
+
+  function showActivationBanner(blessingObj) {
+    const b = typeof blessingObj === 'string' ? BLESSING_MAP.get(blessingObj) : blessingObj;
+    const stage = document.getElementById('tmStage');
+    if (!b || !stage) return;
+    const prev = document.getElementById('tm102BlessBanner');
+    if (prev) prev.remove();
+    const el = document.createElement('div');
+    el.id = 'tm102BlessBanner';
+    el.className = 'tm102-bless-banner';
+    el.style.setProperty('--bl-accent', b.accent || '#facc15');
+    el.innerHTML = `<span class="tm102-bless-banner-ico">${b.svg}</span><span>✨ تفعّلت بركة: ${b.title}</span>`;
+    stage.appendChild(el);
+    setTimeout(() => { if (el.isConnected) el.remove(); }, 1800);
+  }
+
   window.TowerVisualBlessings101 = {
-    version: '1.0',
+    version: '1.1',
     catalog: BLESSINGS,
     drawThreeChoices,
     activate,
     reset,
+    getLatest,
+    showActivationBanner,
     getActiveIds: () => activeIds.slice(),
     has: (id) => activeIds.includes(id),
     renderBossChoiceCards,

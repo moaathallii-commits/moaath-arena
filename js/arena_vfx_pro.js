@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Precision Board-Clipped VFX Engine (v100)
+ * Moaath Arena World — Precision Board-Clipped VFX Engine (v102)
  * المسار في GitHub: js/arena_vfx_pro.js
  * الترقية الاحترافية في v95:
  * 1. حصر جميع مؤثرات الرقعة (الليزر، الانفجارات، البرق، الشظايا) داخل إطار .tm-board-box (Canvas Clip)
@@ -248,12 +248,26 @@
   }
 
   // 6) Homing Damage Orb -> flies from board match to Boss portrait
+  function getActiveBlessingProjectileTheme102() {
+    if (!window.TowerVisualBlessings101 || typeof window.TowerVisualBlessings101.getLatest !== 'function') return null;
+    const b = window.TowerVisualBlessings101.getLatest();
+    if (!b || !b.id) return null;
+    return { id: b.id, accent: b.accent || '#facc15' };
+  }
+
   function spawnDamageOrb(sx, sy, tx, ty, color = '#facc15') {
     if (isLiteMode() || isTowerModalBlocking92()) return;
     if (orbs.length >= 8) orbs.shift();
+    const theme = getActiveBlessingProjectileTheme102();
+    const finalColor = theme ? theme.accent : color;
     const ctrlX = (sx + tx) * 0.5 + (Math.random() - 0.5) * 75;
     const ctrlY = Math.min(sy, ty) - 38;
-    orbs.push({ sx, sy, cx: ctrlX, cy: ctrlY, tx, ty, t: 0, speed: 0.075, color, trail: [] });
+    orbs.push({
+      sx, sy, cx: ctrlX, cy: ctrlY, tx, ty, t: 0, speed: 0.078,
+      color: finalColor,
+      style: theme ? theme.id : '',
+      trail: []
+    });
     ensureLoop();
   }
 
@@ -421,24 +435,86 @@
       if (o.trail.length > 5) o.trail.shift();
 
       ctx.save();
-      for (let j = 0; j < o.trail.length; j++) {
-        const tr = o.trail[j];
-        const ratio = (j + 1) / o.trail.length;
-        ctx.globalAlpha = ratio * 0.72;
-        ctx.fillStyle = o.color;
+      const rainbowCols = ['#fde047', '#4ade80', '#38bdf8', '#c084fc', '#fb7185', '#f97316'];
+      if (o.style === 'bl_blue_storm' && o.trail.length >= 2) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.85;
         ctx.beginPath();
-        ctx.arc(tr.x, tr.y, 2.5 + ratio * 3.2, 0, Math.PI * 2);
-        ctx.fill();
+        o.trail.forEach((tr, idx) => {
+          const jx = tr.x + (idx < o.trail.length - 1 ? (Math.random() - 0.5) * 8 : 0);
+          const jy = tr.y + (idx < o.trail.length - 1 ? (Math.random() - 0.5) * 8 : 0);
+          if (idx === 0) ctx.moveTo(jx, jy); else ctx.lineTo(jx, jy);
+        });
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      } else if (o.style === 'bl_samurai_slash' && o.trail.length >= 2) {
+        const prev = o.trail[o.trail.length - 2];
+        const ang = Math.atan2(y - prev.y, x - prev.x);
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 4.5;
+        ctx.globalAlpha = 0.92;
+        ctx.beginPath();
+        ctx.arc(-4, 0, 12, -Math.PI * 0.42, Math.PI * 0.42);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        for (let j = 0; j < o.trail.length; j++) {
+          const tr = o.trail[j];
+          const ratio = (j + 1) / o.trail.length;
+          ctx.globalAlpha = ratio * 0.78;
+          ctx.fillStyle = o.style === 'bl_prism_rainbow'
+            ? rainbowCols[j % rainbowCols.length]
+            : (o.style === 'bl_neon_shadow' && j % 2 === 0 ? '#e879f9' : o.color);
+          ctx.beginPath();
+          ctx.arc(tr.x, tr.y, 2.6 + ratio * 3.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        if (o.style === 'bl_royal_frost' || o.style === 'bl_emerald_gleam') {
+          ctx.translate(x, y);
+          ctx.rotate(u * 8);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = o.color;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(0, -6.5); ctx.lineTo(4.8, 0); ctx.lineTo(0, 6.5); ctx.lineTo(-4.8, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(x, y, o.style === 'bl_golden_throne' || o.style === 'bl_phoenix_flame' ? 5.2 : 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(x, y, 4.2, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
 
       if (u >= 1) {
-        spawnShockwave(o.tx, o.ty, 36, o.color, true);
+        spawnShockwave(o.tx, o.ty, o.style ? 42 : 36, o.color, true);
+        if (o.style === 'bl_phoenix_flame') {
+          spawnShards(o.tx, o.ty, 7, ['#fef08a', '#f97316', '#ef4444'], 3.8, true);
+        } else if (o.style === 'bl_royal_frost') {
+          spawnShards(o.tx, o.ty, 7, ['#ffffff', '#e0f2fe', '#67e8f9'], 3.4, true);
+        } else if (o.style === 'bl_golden_throne') {
+          spawnShards(o.tx, o.ty, 8, ['#ffffff', '#fef9c3', '#facc15'], 3.6, true);
+        } else if (o.style === 'bl_prism_rainbow') {
+          spawnShards(o.tx, o.ty, 8, rainbowCols, 3.8, true);
+        } else if (o.style === 'bl_neon_shadow') {
+          spawnShockwave(o.tx, o.ty, 28, '#e879f9', true);
+        } else if (o.style === 'bl_samurai_slash') {
+          spawnShards(o.tx, o.ty, 7, ['#fb7185', '#fef08a', '#ffffff'], 4.2, true);
+        } else if (o.style === 'bl_galaxy_rift') {
+          spawnShockwave(o.tx, o.ty, 30, '#38bdf8', true);
+        }
         flashBossCard();
         orbs.splice(i, 1);
       }
