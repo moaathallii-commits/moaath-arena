@@ -93,7 +93,7 @@
     // Warm Cache Storage quietly in background
     if ('caches' in window) {
       try {
-        const cache = await caches.open('moaath-arena-smart-cache-v98');
+        const cache = await caches.open('moaath-arena-smart-cache-v99');
         await Promise.allSettled(urls.map((u) => cache.match(u).then((m) => m || cache.add(u).catch(() => {}))));
       } catch (_) {}
     }
@@ -151,12 +151,15 @@
     const liveTiles = boardEl.querySelectorAll('.tm-tile:not(.is-popping), .tower-tile:not(.is-popping)');
     let needsSync = expectedCount > 0 && liveTiles.length !== expectedCount;
     const occupiedPos = new Set();
+    const isPixiActive99 = document.body.classList.contains('pixi-board-active99');
     liveTiles.forEach((el) => {
-      const cs = window.getComputedStyle(el);
-      if (cs.opacity === '0' || cs.visibility === 'hidden') {
-        el.style.opacity = '1';
-        el.style.visibility = 'visible';
-        needsSync = true;
+      if (!isPixiActive99) {
+        const cs = window.getComputedStyle(el);
+        if (cs.opacity === '0' || cs.visibility === 'hidden') {
+          el.style.opacity = '1';
+          el.style.visibility = 'visible';
+          needsSync = true;
+        }
       }
       if (el.style.transform) {
         if (occupiedPos.has(el.style.transform)) needsSync = true;
