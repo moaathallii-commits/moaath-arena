@@ -33,11 +33,11 @@ const ALL_CHAR_META = [
   { id: 'lolo',           name: 'لولو - فارسة الرياح',     tier: 'basic', defaultPrice: 0 },
   { id: 'noor',           name: 'نور - حارسة النور',       tier: 'basic', defaultPrice: 0 },
   { id: 'chef',           name: 'الشيف - حدّاد اللهب',     tier: 'basic', defaultPrice: 0 },
-  { id: 'pastry',         name: 'ليان - خيميائية القصر',   tier: 'basic', defaultPrice: 0 },
+  { id: 'pastry',         name: 'ليث - خيميائي القصر',   tier: 'basic', defaultPrice: 0 },
   { id: 'athlete',        name: 'الرياضي - مبارز السرعة',  tier: 'basic', defaultPrice: 0 },
   { id: 'sheikh',         name: 'الشيخ - حكيم الحصن',      tier: 'basic', defaultPrice: 0 },
   { id: 'saver',          name: 'المدخر - حارس الخزائن',   tier: 'basic', defaultPrice: 0 },
-  { id: 'homemaker',      name: 'مدبّرة الميدان',          tier: 'basic', defaultPrice: 0 },
+  { id: 'homemaker',      name: 'طارق - قائد الميدان',          tier: 'basic', defaultPrice: 0 },
   { id: 'coach_sakhr',    name: 'كابتن صخر - قائد الحمم',  tier: 'vip',   defaultPrice: 0 },
   { id: 'grand_chef',     name: 'الشيف الكبير - سيد الأفران', tier: 'vip', defaultPrice: 0 },
   { id: 'princess_layla', name: 'الأميرة ليلى - ملكة الصقيع', tier: 'vip', defaultPrice: 0 },
@@ -680,6 +680,8 @@ export default {
             return await handleAdminPlayerNotify(env, body);
           case '/admin/player/inventory-grant':
             return await handleAdminPlayerInventoryGrant(env, body);
+          case '/admin/player/vip-grant':
+            return await handleAdminPlayerVipGrant(env, body);
           case '/admin/backup/export':
             return await handleAdminBackupExport(env, config);
           case '/admin/alerts/clear':
@@ -834,6 +836,8 @@ function normalizeDbUrl(rawUrl) {
 }
 
 
+
+const logAdminAudit = (...args) => appendAdminAuditLog(...args);
 
 async function appendAdminAuditLog(env, action, target, summary) {
   try {
@@ -1100,14 +1104,19 @@ async function handleAdminUnfreeze(env, { phone }) {
 
 async function getPlayerUnlockedVips(env, phone) {
   const storeUser = await fbGet(env, `arena_world/players/${phone}`);
-  const unlocked = [];
+  const unlockedSet = new Set();
   const now = Date.now();
   if (storeUser && storeUser.vipCharacters) {
     for (const [charId, info] of Object.entries(storeUser.vipCharacters)) {
-      if (info === true || (info && (info.permanent === true || Number(info.expiresAt || 0) > now))) unlocked.push(charId);
+      if (info === true || (info && (info.permanent === true || Number(info.expiresAt || 0) > now))) unlockedSet.add(charId);
     }
   }
-  return unlocked;
+  if (storeUser && storeUser.unlockedChars) {
+    for (const [charId, owned] of Object.entries(storeUser.unlockedChars)) {
+      if (owned === true && VIP_CHARS.includes(charId)) unlockedSet.add(charId);
+    }
+  }
+  return Array.from(unlockedSet);
 }
 
 async function handleBindDevice(env, { bindKey, deviceId, refCode }, config) {
@@ -1198,6 +1207,7 @@ async function handleProfile(env, player, config = {}, request = null) {
     activeCharacterId: activeChar,
     activeFrame: player.activeFrame || '',
     unlockedVips,
+    unlockedChars: (player && player.unlockedChars) || {},
     points: player.points,
     xp: player.xp || 0,
     wins: player.wins || 0,
@@ -1275,27 +1285,35 @@ async function handleBuyCharacter(env, player, { characterId }, config = {}) {
   if (!meta) return jsonResponse({ code: 'ERR_CHAR', message: 'شخصية غير معروفة.' }, 400);
   const charPrices = getEffectiveCharPrices(config);
   const price = Number(charPrices[characterId] || 0);
-  if (price <= 0) return jsonResponse({ code: 'ERR_CHAR_NOT_FOR_SALE', message: 'هذه الشخصية غير معروضة للشراء بالعملات حالياً.' }, 400);
+  if (price <= 0) return jsonResponse({ code: 'ERR_CHAR_NOT_FOR_SALE', message: 'هذه الشخصية غير معروضة للشراء حالياً (تُمنح كجائزة من الإدارة 🎁).' }, 400);
 
+  const unlockedVips = await getPlayerUnlockedVips(env, player.phone);
   const unlockedChars = { ...(player.unlockedChars || {}) };
-  if (unlockedChars[characterId]) {
+  if (unlockedChars[characterId] || unlockedVips.includes(characterId)) {
     await fbPatch(env, `arena_world/players/${player.phone}`, { activeCharacterId: characterId });
     return jsonResponse({ ok: true, message: `تم تفعيل شخصية ${meta.name}!`, activeCharacterId: characterId });
   }
   if (Number(player.points || 0) < price) {
     return jsonResponse({ code: 'ERR_NO_FUNDS', message: `رصيدك غير كافٍ لشراء ${meta.name} (المطلوب ${price} عملة).` }, 400);
   }
-  const newPts = Math.max(0, Number(player.points || 0) - price);
+  const now = Date.now();
+  const txId = `chr_${crypto.randomUUID().slice(0, 8)}`;
+  await updatePlayerBalance(env, player, -price, { txId, type: `shop_buy_char_${characterId}`, delta: -price, at: now });
+  await recordAdminRevenue(env, 'character_buy', price);
+
   unlockedChars[characterId] = true;
-  await fbPatch(env, `arena_world/players/${player.phone}`, {
-    points: newPts,
-    unlockedChars,
-    activeCharacterId: characterId
-  });
+  const patchObj = { unlockedChars, activeCharacterId: characterId };
+  if (VIP_CHARS.includes(characterId)) {
+    const vipChars = { ...(player.vipCharacters || {}) };
+    vipChars[characterId] = { permanent: true, purchasedAt: now, price };
+    patchObj.vipCharacters = vipChars;
+  }
+  await fbPatch(env, `arena_world/players/${player.phone}`, patchObj);
   return jsonResponse({
     ok: true,
-    points: newPts,
+    points: player.points,
     unlockedChars,
+    unlockedVips: VIP_CHARS.includes(characterId) ? Array.from(new Set([...unlockedVips, characterId])) : unlockedVips,
     activeCharacterId: characterId,
     message: `🎉 تم شراء وتفعيل شخصية (${meta.name}) مقابل ${price} عملة!`
   });
@@ -3456,7 +3474,8 @@ async function handleAdminPlayerLedger(env, body) {
       referredBy: player.referredBy || '',
       referralStats: player.referralStats || { totalCount: 0, totalEarnedPts: 0 },
       inventory: player.inventory || {},
-      cosmetics: player.cosmetics || {}
+      cosmetics: player.cosmetics || {},
+      unlockedVips: await getPlayerUnlockedVips(env, player.phone)
     },
     ledger: entries.slice(0, 40),
     notifications: notifList
@@ -3622,6 +3641,45 @@ async function handleAdminPlayerInventoryGrant(env, body) {
   return jsonResponse({ ok: true, inventory: inv, message: `✅ تم تحديث حقيبة اللاعب (${phone}) للأداة (${SHOP_PRICES[itemId].name}).` });
 }
 
+async function handleAdminPlayerVipGrant(env, body) {
+  const phone = String((body && body.phone) || '').replace(/[^0-9]/g, '');
+  const charId = String((body && body.characterId) || '').trim();
+  const action = String((body && body.action) || 'grant').trim(); // grant | revoke
+  const note = String((body && body.note) || '').trim().slice(0, 100);
+  if (!phone) return jsonResponse({ code: 'ERR_PHONE', message: 'رقم اللاعب مطلوب.' }, 400);
+  const meta = ALL_CHAR_META.find((c) => c.id === charId);
+  if (!meta) return jsonResponse({ code: 'ERR_CHAR', message: 'معرّف الشخصية غير صالح.' }, 400);
+
+  const player = await fbGet(env, `arena_world/players/${phone}`);
+  if (!player) return jsonResponse({ code: 'ERR_NO_PLAYER', message: 'اللاعب غير موجود.' }, 404);
+
+  const now = Date.now();
+  const vipChars = { ...(player.vipCharacters || {}) };
+  const unlockedChars = { ...(player.unlockedChars || {}) };
+
+  if (action === 'revoke') {
+    vipChars[charId] = null;
+    unlockedChars[charId] = null;
+    const patchObj = { vipCharacters: vipChars, unlockedChars };
+    if (player.activeCharacterId === charId) patchObj.activeCharacterId = 'buddy';
+    await fbPatch(env, `arena_world/players/${phone}`, patchObj);
+    await appendAdminAuditLog(env, 'VIP_REVOKE', phone, `سحب شخصية (${meta.name}) من اللاعب ${phone}`);
+    return jsonResponse({ ok: true, message: `🔒 تم سحب شخصية (${meta.name}) من اللاعب (${phone}).` });
+  }
+
+  vipChars[charId] = { permanent: true, giftedByAdmin: true, note, grantedAt: now };
+  unlockedChars[charId] = true;
+  await fbPatch(env, `arena_world/players/${phone}`, { vipCharacters: vipChars, unlockedChars });
+  await pushPlayerNotification(env, phone, {
+    kind: 'vip_character_gift',
+    characterId: charId,
+    title: '🎁 جائزة حصرية من الإدارة — شخصية VIP!',
+    body: `مبارك! منحتك الإدارة شخصية (${meta.name}) بشكل دائم${note ? ' (' + note + ')' : ''}. يمكنك تفعيلها الآن من قائمة الشخصيات!`
+  });
+  await appendAdminAuditLog(env, 'VIP_GRANT', phone, `منح شخصية VIP (${meta.name}) كجائزة للاعب ${phone}${note ? ' - ' + note : ''}`);
+  return jsonResponse({ ok: true, message: `🎁 تم منح شخصية VIP (${meta.name}) للاعب (${phone}) وإرسال إشعار فوري له!` });
+}
+
 async function handleAdminBackupExport(env, config) {
   const [players, pendingCashouts, pendingTopups, adminStats, records] = await Promise.all([
     fbGet(env, 'arena_world/players'),
@@ -3707,11 +3765,11 @@ const CHARACTER_VOICE_PERSONAS = {
   lolo:           { voiceName: 'Aoede',  style: 'فارسة سريعة واثقة وحماسية بنبرة أنثوية قوية ومشجعة' },
   noor:           { voiceName: 'Kore',   style: 'حارسة نور هادئة وواثقة بنبرة أنثوية نبيلة ومشرقة' },
   chef:           { voiceName: 'Fenrir', style: 'حداد لهب قوي الصوت وعميق وحماسي بأسلوب محارب مخضرم' },
-  pastry:         { voiceName: 'Leda',   style: 'خيميائية ذكية وغامضة بنبرة أنثوية ناعمة وواثقة' },
+  pastry:         { voiceName: 'Puck',   style: 'خيميائي ذكي وواثق بنبرة شبابية حماسية ومتزنة' },
   athlete:        { voiceName: 'Puck',   style: 'مبارز سرعة رياضي حماسي وسريع الإيقاع' },
   sheikh:         { voiceName: 'Charon', style: 'حكيم حصن وقور وعميق الصوت يتحدث بثبات وهيبة' },
   saver:          { voiceName: 'Charon', style: 'حارس خزائن ذكي وحازم بنبرة رجولية هادئة وتكتيكية' },
-  homemaker:      { voiceName: 'Aoede',  style: 'قائدة ميدان متزنة وحازمة بنبرة أنثوية دافئة وقوية' },
+  homemaker:      { voiceName: 'Charon', style: 'قائد ميدان حازم ووقور بنبرة رجولية قيادية ثابتة' },
   coach_sakhr:    { voiceName: 'Fenrir', style: 'قائد حرس بركاني صخري حازم وناري ومشجع بقوة' },
   grand_chef:     { voiceName: 'Charon', style: 'سيد أفران ملكي فخم وواثق بنبرة عميقة مهيبة' },
   princess_layla: { voiceName: 'Leda',   style: 'ملكة صقيع ملكية واثقة بنبرة أنثوية راقية وحاسمة' },
@@ -4452,7 +4510,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v96',
+      workerVersion: 'v103',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
