@@ -51,8 +51,8 @@
     bolt:    { bg1: '#431407', bg2: '#1c1008', border: '#fbbf24', glow: 'rgba(245,158,11,0.52)' },
     bomb_3x3:   { bg1: '#450a0a', bg2: '#1a0b12', border: '#f97316', glow: 'rgba(239,68,68,0.62)' },
     prism_core: { bg1: '#2e1065', bg2: '#0c1936', border: '#f472b6', glow: 'rgba(192,132,252,0.66)' },
-    row_blast:  { bg1: '#0c2340', bg2: '#091224', border: '#38bdf8', glow: 'rgba(56,189,248,0.58)' },
-    col_blast:  { bg1: '#0c2340', bg2: '#091224', border: '#38bdf8', glow: 'rgba(56,189,248,0.58)' }
+    row_blast:  { bg1: '#0e2a4d', bg2: '#091224', border: '#fde047', glow: 'rgba(250,204,21,0.68)' },
+    col_blast:  { bg1: '#0e2a4d', bg2: '#091224', border: '#fde047', glow: 'rgba(250,204,21,0.68)' }
   };
 
   let atlasCanvas = null;
@@ -469,7 +469,7 @@
   }
 
   window.TowerPixiAtlas99 = {
-    version: '1.0',
+    version: '1.1',
     SLOT_SIZE: SLOT,
     getTextures: buildAtlas,
     destroy: destroyAtlas

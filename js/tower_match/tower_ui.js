@@ -162,8 +162,8 @@
       .tm-combo-badge { font-size: 10.5px; font-weight: 900; color: #fde047; min-height: 15px; text-align: center; }
 
       .tm-float-fx { position: absolute; transform: translate(-50%, -50%); font-size: 12px; font-weight: 900; pointer-events: none; text-shadow: 0 2px 5px rgba(0,0,0,0.98), 0 0 8px rgba(0,0,0,0.85); animation: tmFloatUp 0.72s ease-out forwards; z-index: 8; white-space: nowrap; max-width: 56%; overflow: hidden; text-overflow: ellipsis; }
-      .tm-float-fx.lane-dmg { left: 22%; top: 22%; }
-      .tm-float-fx.lane-aux { left: 78%; top: 22%; }
+      .tm-float-fx.lane-dmg { left: 36%; top: 24%; }
+      .tm-float-fx.lane-aux { left: 64%; top: 24%; }
       .tm-proj { position: fixed; width: 11px; height: 11px; border-radius: 50%; pointer-events: none; z-index: 99999; will-change: transform, opacity; transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.26s ease; }
 
       /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
@@ -598,6 +598,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Build v101</div>
         </div>
       </div>
 
@@ -612,7 +613,7 @@
 
       <div id="tmTutorialModal" class="tm-modal-backdrop">
         <div class="tm-modal-card">
-          <div class="tm-modal-title">🏰 برج التحدي اللانهائي v3.1!</div>
+          <div class="tm-modal-title">🏰 برج التحدي اللانهائي</div>
           <div class="tm-modal-sub" style="text-align:right;">
             1️⃣ <b>طابق 3+ قطع:</b> السيوف ⚔️ تضرب الحارس، والساعات ⏱️ تمدّد وقتك.<br>
             2️⃣ <b>القطع الخارقة:</b> 4 قطع = مدفع، L/T = قنبلة، 5 = جوهرة الطيف (بدّلها أو انقر مرتين!).<br>
@@ -667,6 +668,11 @@
         engine.pause();
         SFX.stopBeat();
         if (window.TowerPixiBoard99) window.TowerPixiBoard99.setPaused(true);
+        const bi = document.getElementById("tmBuildInfo1002");
+        if (bi) {
+          const isGpu = Boolean(window.TowerPixiBoard99 && window.TowerPixiBoard99.isEnabled());
+          bi.textContent = isGpu ? "Build v101 • PixiJS WebGL GPU ✅" : "Build v101 • DOM Mode";
+        }
         document.getElementById("tmPauseModal").style.display = "flex";
       }
     };
@@ -986,6 +992,7 @@
     moveAnimSeq942++;
     clearTimeout(moveStepTimer942);
     moveStepTimer942 = null;
+    if (window.TowerVisualBlessings101) window.TowerVisualBlessings101.reset();
     clearTimeout(animWatchdogTimer);
     animWatchdogTimer = null;
     isAnimating = false;
@@ -1130,7 +1137,11 @@
       bkBtn.classList.toggle("is-shown92", hasBk);
       if (hasBk) {
         bkBtn.disabled = Boolean(st.bookSkillUsed);
-        bkBtn.textContent = st.bookSkillUsed ? "✅ استُخدمت" : `📖 ${st.equippedSkillName || "مهارة الكتاب"}`;
+        if (window.TowerVisualBlessings101 && typeof window.TowerVisualBlessings101.renderSpellbookButton === "function") {
+          window.TowerVisualBlessings101.renderSpellbookButton(bkBtn, st.equippedSkillId, st.equippedSkillName || "مهارة الكتاب", Boolean(st.bookSkillUsed), Boolean(st.isBossFloor));
+        } else {
+          bkBtn.textContent = st.bookSkillUsed ? "✅ استُخدمت" : `📖 ${st.equippedSkillName || "مهارة الكتاب"}`;
+        }
       }
     }
     const shBtn = document.getElementById("tmShuffleBtn");
@@ -1194,6 +1205,19 @@
     const boardEl = document.getElementById("tmBoard");
     if (!boardEl) return;
     const getTile = (ev) => {
+      // v100.2: حساب الخانة (r, c) هندسياً من إحداثيات اللمس لمطابقة رقعة PixiJS بنسبة 100%
+      if (cachedMetrics.cellW > 0 && cachedMetrics.cols > 0 && cachedMetrics.rows > 0) {
+        const rect = boardEl.getBoundingClientRect();
+        const lx = ev.clientX - rect.left;
+        const ly = ev.clientY - rect.top;
+        if (lx >= 0 && ly >= 0 && lx <= rect.width && ly <= rect.height) {
+          const step = cachedMetrics.cellW + cachedMetrics.gap;
+          const c = Math.max(0, Math.min(cachedMetrics.cols - 1, Math.floor(lx / step)));
+          const r = Math.max(0, Math.min(cachedMetrics.rows - 1, Math.floor(ly / step)));
+          const el = boardEl.querySelector(`.tm-tile[data-r="${r}"][data-c="${c}"]`) || ev.target.closest(".tm-tile");
+          return { el, r, c };
+        }
+      }
       const t = ev.target.closest(".tm-tile");
       return t ? { el: t, r: parseInt(t.dataset.r, 10), c: parseInt(t.dataset.c, 10) } : null;
     };
@@ -1216,7 +1240,7 @@
       if (!cell) return;
       clearDragHalo89();
       pointerStart = { ...cell, x: ev.clientX, y: ev.clientY, swiped: false };
-      pointerStart.el.classList.add("is-drag-source89");
+      if (pointerStart.el) pointerStart.el.classList.add("is-drag-source89");
     });
 
     boardEl.addEventListener("pointermove", (ev) => {
@@ -1228,8 +1252,10 @@
         const clampX = Math.max(-12, Math.min(12, dx));
         const clampY = Math.max(-12, Math.min(12, dy));
         const step = cachedMetrics.cellW + cachedMetrics.gap;
-        pointerStart.el.classList.add("is-dragging", "is-drag-source89");
-        pointerStart.el.style.transform = `translate3d(${pointerStart.c * step + clampX}px, ${pointerStart.r * step + clampY}px, 0) scale(1.06)`;
+        if (pointerStart.el) {
+          pointerStart.el.classList.add("is-dragging", "is-drag-source89");
+          pointerStart.el.style.transform = `translate3d(${pointerStart.c * step + clampX}px, ${pointerStart.r * step + clampY}px, 0) scale(1.06)`;
+        }
 
         let tr = pointerStart.r, tc = pointerStart.c;
         if (Math.abs(dx) > Math.abs(dy)) tc += dx > 0 ? 1 : -1;
@@ -1261,6 +1287,9 @@
       else nr += dy > 0 ? 1 : -1;
 
       selectedCell = null; hintPair = null;
+      if (window.TowerPixiVfx100 && typeof window.TowerPixiVfx100.spawnSlashTrail === "function") {
+        window.TowerPixiVfx100.spawnSlashTrail(pointerStart.r, pointerStart.c, nr, nc);
+      }
       if (isAnimating) {
         bufferedMove = { r1: pointerStart.r, c1: pointerStart.c, r2: nr, c2: nc };
       } else {
@@ -1311,6 +1340,7 @@
     clearTimeout(idleHintTimer);
     idleHintTimer = null;
     cancelMoveSteps942();
+    if (window.TowerVisualBlessings101) window.TowerVisualBlessings101.reset();
     if (window.TowerPixiBoard99) window.TowerPixiBoard99.detach();
     document.body.classList.remove("in-tower-play942");
     SFX.stopBeat();
@@ -1345,7 +1375,12 @@
     cancelMoveSteps942();
     document.body.classList.add("in-tower-play942");
     ov.style.display = "flex";
-    if (window.TowerPixiBoard99) window.TowerPixiBoard99.attach(document.querySelector(".tm-board-box"));
+    if (window.TowerPixiBoard99) {
+      window.TowerPixiBoard99.attach(document.querySelector(".tm-board-box"));
+      if (typeof window.TowerPixiBoard99.setLiveBoardGetter === "function") {
+        window.TowerPixiBoard99.setLiveBoardGetter(() => (engine && engine.board && !isAnimating && engine.status === "playing" ? engine.board.grid : null));
+      }
+    }
     ["tmBossModal", "tmEndModal", "tmQuestsModal", "tmPauseModal", "tmRetreatConfirmModal85"].forEach((id) => {
       const el = document.getElementById(id); if (el) el.style.display = "none";
     });
@@ -1529,10 +1564,10 @@
       SFX.stopBeat();
       SFX.floorClear();
 
-      // v94.1: بناء نافذة قرار الزعيم بصندوقي المقارنة وبطاقات البركات المنسّقة قبل إظهارها (صفر وميض!)
+      // v101: نافذة قرار الزعيم مع 3 بطاقات بركات بصرية مرسومة فنياً (من أصل 9 — بدون أي تأثير على التوازن)
       const subEl = document.getElementById("tmBossModalSub");
       if (subEl) {
-        subEl.innerHTML = `هزمت <b>${esc(bd.bossName)}</b> في الطابق <b>${bd.defeatedFloor}</b>!<br><span style="color:#94a3b8;font-size:11px;">اختر بركة الجولة للمواصلة أو انسحب بأمان:</span>`;
+        subEl.innerHTML = `هزمت <b>${esc(bd.bossName)}</b> في الطابق <b>${bd.defeatedFloor}</b>!<br><div class="tm101-bless-note">✨ اختر بركة بصرية للجولة (1 من 3 • مؤثر أنيق بلا تأثير على التوازن)</div>`;
         let cmp = document.getElementById("tm85DecisionCompare");
         if (!cmp) {
           cmp = document.createElement("div");
@@ -1552,38 +1587,22 @@
         `;
       }
 
-      const pickPerkIco941 = (pk) => {
-        const s = `${pk.id || ""} ${pk.title || ""}`;
-        if (s.includes("sword") || s.includes("سيف")) return "⚔️";
-        if (s.includes("clock") || s.includes("زمن") || s.includes("ساعة")) return "⏳";
-        if (s.includes("skill") || s.includes("مهار")) return "⚡";
-        return "✨";
-      };
-
       const perksBox = document.getElementById("tmPerksBox");
-      if (perksBox) {
-        perksBox.dataset.v941Formatted = "1";
-        perksBox.innerHTML = (bd.perks || []).map((pk) => {
-          const willSyn = Boolean(pk.willTriggerSynergy);
-          const stacks = Number(pk.stackCount || 0);
-          const synBadge = willSyn
-            ? '<div class="tm88-synergy-pill">✨ يفعّل التآزر الذهبي!</div>'
-            : (stacks >= 2 ? '<div class="tm88-synergy-pill" style="background:rgba(74,222,128,0.22);color:#86efac;box-shadow:none;">✅ تآزر مفعّل</div>' : "");
-          return `
-            <button type="button" class="tm-perk-btn ${willSyn ? 'is-synergy-ready88' : ''}" data-perk="${pk.id}" data-synergy="${willSyn ? '1' : '0'}" data-stacks="${stacks}" data-syn-title="${esc(pk.synergyTitle || '')}">
-              <div class="tm80-perk-ico">${pickPerkIco941(pk)}</div>
-              <div class="tm80-perk-title">${esc(pk.title)}</div>
-              <div class="tm80-perk-desc">${esc(pk.desc)}</div>
-              ${synBadge}
-            </button>
-          `;
-        }).join("");
-        perksBox.querySelectorAll(".tm-perk-btn").forEach((btn) => {
-          btn.onclick = () => {
-            document.getElementById("tmBossModal").style.display = "none";
-            if (engine) { engine.continueClimbing(btn.dataset.perk); resetIdleHintTimer(); }
-          };
+      if (perksBox && window.TowerVisualBlessings101 && typeof window.TowerVisualBlessings101.renderBossChoiceCards === "function") {
+        window.TowerVisualBlessings101.renderBossChoiceCards(perksBox, (chosen) => {
+          document.getElementById("tmBossModal").style.display = "none";
+          if (chosen) spawnFloatText(`✨ ${chosen.title}`, chosen.accent || "#facc15");
+          // تمرير null يحافظ على عدالة التوازن 100% (نفس المضاعف وتجديد الوقت للجميع بدون عشوائية قوة)
+          if (engine) { engine.continueClimbing(null); resetIdleHintTimer(); }
         });
+      } else if (perksBox) {
+        perksBox.dataset.v941Formatted = "1";
+        perksBox.innerHTML = `<button type="button" class="tm-btn tm-btn-gold" id="tm101FallbackClimb">🚀 متابعة الصعود (×${bd.nextMultiplier})</button>`;
+        const fb = document.getElementById("tm101FallbackClimb");
+        if (fb) fb.onclick = () => {
+          document.getElementById("tmBossModal").style.display = "none";
+          if (engine) { engine.continueClimbing(null); resetIdleHintTimer(); }
+        };
       }
       document.getElementById("tmBossModal").style.display = "flex";
     });
@@ -1722,5 +1741,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.9", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "5.1", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();

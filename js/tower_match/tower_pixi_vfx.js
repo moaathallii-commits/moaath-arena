@@ -114,6 +114,9 @@
   let shockwaveState = { active: false, time: 0, duration: 0.42, cx: 160, cy: 200, radius: 160, amp: 14 };
   let bloomLevel = 0;
   let bloomFloorMin = 0; // حد أدنى ناعم أثناء الحارس المطلق أو الحماس الذهبي
+  const activeBlessings = new Set();
+  const activeSlashes = [];
+  let ambientSpawnAccum = 0;
 
   function parseHexColor(col) {
     if (typeof col === 'number') return col;
@@ -467,6 +470,7 @@
       f.outer.destroy(); f.mid.destroy(); f.hot.destroy();
     }
     activeLightning.length = 0;
+    activeSlashes.length = 0;
     if (lightningGfx) lightningGfx.clear();
 
     shockwaveState.active = false;
@@ -600,6 +604,45 @@
         lightningGfx.moveTo(pts[0].x, pts[0].y);
         for (let s = 1; s < pts.length; s++) lightningGfx.lineTo(pts[s].x, pts[s].y);
       }
+
+      // v101: رسم أثر نصل الساموراي (Samurai Slash Trail) بمزج ضوئي ساطع
+      for (let i = activeSlashes.length - 1; i >= 0; i--) {
+        const sl = activeSlashes[i];
+        sl.life += dt;
+        const t = sl.life / sl.maxLife;
+        if (t >= 1) {
+          activeSlashes.splice(i, 1);
+          continue;
+        }
+        const a = Math.max(0, 1 - t * t);
+        lightningGfx.lineStyle(8 * (1 - t * 0.6), 0xfb7185, a * 0.65);
+        lightningGfx.moveTo(sl.x1, sl.y1);
+        lightningGfx.lineTo(sl.x2, sl.y2);
+        lightningGfx.lineStyle(2.8 * (1 - t * 0.5), 0xffffff, a);
+        lightningGfx.moveTo(sl.x1, sl.y1);
+        lightningGfx.lineTo(sl.x2, sl.y2);
+      }
+    }
+
+    // v101: جزيئات محيطية فائقة الخفة للبركات البصرية النشطة (1 جزيء كل 0.22ث من Object Pool)
+    if (activeBlessings.size > 0 && !rt.isBalanced() && activeParticles.length < 110) {
+      ambientSpawnAccum += dt;
+      if (ambientSpawnAccum >= 0.22) {
+        ambientSpawnAccum = 0;
+        const bw = rt.app.screen.width || 320;
+        const bh = rt.app.screen.height || 420;
+        if (activeBlessings.has('bl_phoenix_flame')) {
+          spawnParticles(Math.random() * bw, bh - 8, 1, [0xf97316, 0xfde047], 75, true);
+        } else if (activeBlessings.has('bl_royal_frost')) {
+          spawnParticles(Math.random() * bw, 10, 1, [0x67e8f9, 0xe0f2fe], 55, true);
+        } else if (activeBlessings.has('bl_golden_throne')) {
+          spawnParticles(Math.random() * bw, Math.random() * bh, 1, [0xfacc15, 0xfef08a], 45, true);
+        } else if (activeBlessings.has('bl_galaxy_rift')) {
+          spawnParticles(Math.random() * bw, Math.random() * bh, 1, [0xc084fc, 0x38bdf8], 40, true);
+        } else if (activeBlessings.has('bl_neon_shadow')) {
+          spawnParticles(Math.random() < 0.5 ? 6 : bw - 6, Math.random() * bh, 1, [0x22d3ee, 0xe879f9], 60, false);
+        }
+      }
     }
 
     // و) تحديث مظلّل الانكسار الهوائي (ShockwaveFilter) على حاوية الأحجار
@@ -721,12 +764,51 @@
       }
       const cnt = Math.max(1, Math.ceil(cleared.length / sampleStep));
       const comboLv = Number(step.comboLevel || 1);
+      const cx = sumX / cnt;
+      const cy = sumY / cnt;
+      const cw0 = cellToLocal(0, 0).cellW;
+
       if (comboLv >= 3) {
-        const cx = sumX / cnt;
-        const cy = sumY / cnt;
-        spawnRing(cx, cy, cellToLocal(0, 0).cellW * 1.5, 0xfacc15, comboLv >= 4);
+        spawnRing(cx, cy, cw0 * 1.5, 0xfacc15, comboLv >= 4);
         spawnParticles(cx, cy, 6, [0xfde047, 0xffffff], 150, true);
         pulseBloom(Math.min(0.95, 0.35 + comboLv * 0.14));
+      }
+
+      // v101: تفعيل مؤثرات البركات البصرية المختارة (مؤثرات GPU خالصة بدون أي تأثير على التوازن)
+      if (activeBlessings.size > 0) {
+        if (activeBlessings.has('bl_blue_storm') && (comboLv >= 2 || cleared.length >= 4) && cleared.length >= 2) {
+          const lim = Math.min(cleared.length - 1, 4);
+          for (let k = 0; k < lim; k++) {
+            const pA = cellToLocal(cleared[k].r, cleared[k].c);
+            const pB = cellToLocal(cleared[k + 1].r, cleared[k + 1].c);
+            spawnLightning(pA.x, pA.y, pB.x, pB.y, 0x38bdf8, 2.6);
+          }
+        }
+        if (activeBlessings.has('bl_phoenix_flame')) {
+          spawnParticles(cx, cy, 6, [0xfef08a, 0xf97316, 0xef4444], 235, true);
+        }
+        if (activeBlessings.has('bl_royal_frost')) {
+          spawnParticles(cx, cy, 6, [0xe0f2fe, 0x67e8f9, 0x38bdf8], 185, true);
+          if (cleared.length >= 4) spawnRing(cx, cy, cw0 * 1.25, 0x67e8f9, false);
+        }
+        if (activeBlessings.has('bl_golden_throne')) {
+          spawnParticles(cx, cy, 7, [0xfef9c3, 0xfacc15, 0xffffff], 210, true);
+        }
+        if (activeBlessings.has('bl_galaxy_rift') && (specials.length > 0 || cleared.length >= 4)) {
+          spawnRing(cx, cy, cw0 * 1.55, 0xc084fc, false);
+          spawnParticles(cx, cy, 6, [0xc084fc, 0x38bdf8, 0xf5d0fe], 200, true);
+        }
+        if (activeBlessings.has('bl_emerald_gleam')) {
+          spawnParticles(cx, cy, 6, [0xdcfce7, 0x4ade80, 0x22c55e], 195, true);
+        }
+        if (activeBlessings.has('bl_prism_rainbow')) {
+          spawnParticles(cx, cy, 8, PALETTE_HEX, 225, false);
+          if (comboLv >= 2) pulseBloom(0.55);
+        }
+        if (activeBlessings.has('bl_neon_shadow') && (specials.length > 0 || comboLv >= 2)) {
+          spawnRing(cx, cy, cw0 * 1.35, 0x22d3ee, false);
+          spawnParticles(cx, cy, 7, [0x22d3ee, 0xe879f9, 0xffffff], 230, false);
+        }
       }
     }
     return true;
@@ -827,14 +909,41 @@
     if (isHighIntensity) pulseBloom(0.45);
   }
 
+  function setActiveBlessings(ids) {
+    activeBlessings.clear();
+    if (Array.isArray(ids)) {
+      ids.forEach((id) => { if (id) activeBlessings.add(String(id)); });
+    }
+  }
+
+  function spawnSlashTrail(r1, c1, r2, c2) {
+    if (!activeBlessings.has('bl_samurai_slash') || !ensureInitialized()) return;
+    const p1 = cellToLocal(r1, c1);
+    const p2 = cellToLocal(r2, c2);
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const ext = 0.45;
+    activeSlashes.push({
+      x1: p1.x - dx * ext,
+      y1: p1.y - dy * ext,
+      x2: p2.x + dx * ext,
+      y2: p2.y + dy * ext,
+      life: 0,
+      maxLife: 0.22
+    });
+    spawnParticles((p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5, 5, [0xfb7185, 0xfef08a, 0xffffff], 180, true);
+  }
+
   window.TowerPixiVfx100 = {
-    version: '1.0',
+    version: '1.1',
     isActive: () => Boolean(window.TowerPixiBoard99 && window.TowerPixiBoard99.isEnabled() && ensureInitialized()),
     fireStepVfx,
     fireSkillVfx,
     fireBookSkillVfx,
     pulseBloom,
     setAmbientBloom,
+    setActiveBlessings,
+    spawnSlashTrail,
     clearAll: clearAllVfx100
   };
 })();
