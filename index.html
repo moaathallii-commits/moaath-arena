@@ -1769,10 +1769,14 @@
   <script src="./js/characters_engine.js"></script>
   <script src="./js/game_hill_drive.js"></script>
   <script src="./js/game_cyber_shooter.js"></script>
+  <!-- v99 Level 3 (Phase 1 & 2): محرك PixiJS / WebGL المحلي للـ APK مع بديل CDN تلقائي للويب -->
+  <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=95"></script>
   <script src="./js/tower_match/tower_engine.js?v=95"></script>
-  <script src="./js/tower_match/tower_ui.js?v=98"></script>
+  <script src="./js/tower_match/tower_pixi_atlas.js?v=99"></script>
+  <script src="./js/tower_match/tower_pixi_board.js?v=99"></script>
+  <script src="./js/tower_match/tower_ui.js?v=99"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -1860,6 +1864,9 @@
           document.querySelectorAll('#gfxModeBar86 [data-gfx]').forEach((b) => {
             b.classList.toggle('active', b.dataset.gfx === m);
           });
+          if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.onGraphicsModeChange === 'function') {
+            window.TowerPixiBoard99.onGraphicsModeChange(m);
+          }
         };
         const savedGfx86 = localStorage.getItem('arena_gfx_mode_v86') || (localStorage.getItem('arena_lite_fx') === '1' ? 'lite' : 'full');
         setTimeout(() => this.setGraphicsMode86(savedGfx86), 80);
@@ -8422,7 +8429,7 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=98"></script>
+  <script src="./js/tower_engine_smooth.js?v=99"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=95"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
