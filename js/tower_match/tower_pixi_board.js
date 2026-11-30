@@ -548,6 +548,7 @@
     const step = cellW + gap;
     const animateNewFromTop = opts.animateNewFromTop !== false;
     const activeUids = new Set();
+    const expectedRoots = new Set();
 
     for (let r = 0; r < snapshot.length; r++) {
       for (let c = 0; c < snapshot[r].length; c++) {
@@ -587,13 +588,22 @@
           node.c = c;
           node.tx = targetX;
           node.ty = targetY;
-          if (targetY > prevY + cellW * 0.4 && !node.falling) {
+          if (node.root.parent !== tileLayer) {
+            tileLayer.addChild(node.root);
+          }
+          if (!animateNewFromTop) {
+            node.falling = false;
+            node.vy = 0;
+            node.root.x = targetX;
+            node.root.y = targetY;
+          } else if (targetY > prevY + cellW * 0.4 && !node.falling) {
             // قطعة تسقط لصف أدنى بجاذبية حقيقية
             node.falling = true;
             node.vy = Math.max(node.vy, 140);
           }
         }
         updateNodeVisuals(node, cell, cellW);
+        expectedRoots.add(node.root);
       }
     }
 
@@ -604,8 +614,20 @@
         node.falling = false;
         node.popLife = 0;
         if (node.root.parent) node.root.parent.removeChild(node.root);
-        popLayer.addChild(node.root);
-        poppingNodes.push(node);
+        if (animateNewFromTop) {
+          popLayer.addChild(node.root);
+          poppingNodes.push(node);
+        } else {
+          recycleNode(node);
+        }
+      }
+    }
+
+    // v100.1: تطهير صارم لأي Sprite يتيم أو متراكب داخل tileLayer لمنع أي انفصال بصري نهائياً
+    for (let i = tileLayer.children.length - 1; i >= 0; i--) {
+      const child = tileLayer.children[i];
+      if (!expectedRoots.has(child)) {
+        tileLayer.removeChildAt(i);
       }
     }
     return true;
@@ -686,7 +708,7 @@
   });
 
   window.TowerPixiBoard99 = {
-    version: '1.1',
+    version: '1.2',
     isEnabled: () => isActive,
     getRuntime: () => ({
       app,

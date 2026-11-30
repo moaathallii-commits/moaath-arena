@@ -1008,13 +1008,14 @@
 
   function playMoveSteps(mv) {
     cancelMoveSteps942();
+    if (!engine || engine.status !== "playing") return;
     if (!mv.steps || mv.steps.length <= 1) {
-      renderBoard(engine && engine.board ? engine.board.getSnapshot() : mv.boardAfter, true);
+      renderBoard(engine.board.getSnapshot(), true);
       return;
     }
     const mySeq = moveAnimSeq942;
     isAnimating = true;
-    if (engine && typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(true);
+    if (typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(true);
     animWatchdogTimer = setTimeout(() => {
       if (mySeq === moveAnimSeq942) unlockAnimSafe();
     }, 900);
@@ -1024,7 +1025,6 @@
       if (mySeq !== moveAnimSeq942) return;
       if (!engine || engine.status !== "playing" || idx >= mv.steps.length) {
         if (engine && engine.board) renderBoard(engine.board.getSnapshot(), false);
-        else if (mv.boardAfter) renderBoard(mv.boardAfter, false);
         unlockAnimSafe();
         return;
       }
@@ -1711,12 +1711,16 @@
   }
 
   function syncBoard() {
+    if (isAnimating) return false;
     if (engine && engine.board && typeof engine.board.getSnapshot === "function") {
+      if (engine.status === "playing" && typeof engine.board.findMatchGroups === "function" && engine.board.findMatchGroups().length > 0) {
+        engine.board.resolvePendingMatches();
+      }
       renderBoard(engine.board.getSnapshot(), false);
       return true;
     }
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.8", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.9", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
