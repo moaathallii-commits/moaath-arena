@@ -91,7 +91,37 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: node scripts/configure_android.mjs
+        run: |
+          set -e
+          node scripts/configure_android.mjs
+          if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ] && [ -f "android/app/build.gradle" ]; then
+            node -e '
+              const fs = require("fs");
+              const p = "android/app/build.gradle";
+              let g = fs.readFileSync(p, "utf8");
+              g = g.replace(/signingConfig\s*\(\s*signingConfigs\.release\s*\)/g, "signingConfig signingConfigs.release");
+              if (/storeFile\s+null/i.test(g) || /Could not find method signingConfig/i.test(g)) {
+                g = g.replace(/signingConfigs\s*\{[\s\S]*?\n\s*\}/m, `signingConfigs {
+        release {
+            def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            def ksPass = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            def kAlias = System.getenv("ANDROID_KEY_ALIAS")
+            def kPass  = System.getenv("ANDROID_KEY_PASSWORD")
+            if (ksPath && ksPass && kAlias && kPass) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias kAlias
+                keyPassword kPass
+            }
+        }
+    }`);
+              }
+              if (/buildTypes\s*\{[\s\S]*?release\s*\{/m.test(g) && !/buildTypes\s*\{[\s\S]*?release\s*\{[\s\S]*?signingConfig\s+signingConfigs\.release/m.test(g)) {
+                g = g.replace(/(buildTypes\s*\{[\s\S]*?release\s*\{)/m, "$1\n            signingConfig signingConfigs.release");
+              }
+              fs.writeFileSync(p, g, "utf8");
+            '
+          fi
 
       - name: 9. Generate Launcher Icons from Game Icon
         run: |
