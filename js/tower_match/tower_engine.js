@@ -1018,6 +1018,14 @@
         }
       }
 
+      // v100 fix: فحص تصفية نهائي بعد توزيع الجليد والأقفال والصخور لمنع بقاء 3+ أحجار متطابقة جامدة في الطابق 12+
+      if (this.board.findMatchGroups().length > 0) {
+        this.board.resolvePendingMatches();
+      }
+      if (!this.board.hasValidMoves()) {
+        this.board.shuffleBoard();
+      }
+
       this._emit("floorCleared", {
         newFloor: this.floor, isBossFloor: this.isBossFloor, bossTheme: this.bossTheme,
         bossWeakness: this.bossWeakness, overkillDmg, tickingBombsPlanted,
@@ -1095,5 +1103,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "3.9", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "4.0", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();

@@ -1,0 +1,840 @@
+/**
+ * Moaath Arena World — Level 3 (Phase 3): PixiJS / WebGL GPU VFX & Shaders Engine (v100)
+ * المسار في GitHub: js/tower_match/tower_pixi_vfx.js
+ * الترقية الكاملة لمؤثرات كرت الشاشة (GPU):
+ * 1. جزيئات وشظايا كريستالية ونجوم وميض بتجمّع كائنات (Object Pool حتى 160 جزيء) ومزج ضوئي (BLEND_MODES.ADD).
+ * 2. أشعة ليزر بلازمية مزدوجة الطبقات (غلاف ملون متوهّج + قلب أبيض ساطع) محصورة طبيعياً داخل رقعة WebGL.
+ * 3. كرات لهب حجمية للقنابل (3×3 و 5×5 والبراميل) مع موجات صدمية متوهّجة.
+ * 4. صواعق برق كهربائية حيّة (PIXI.Graphics ADD) للطيف ومهارة «⚡ شرارة البرق» بتعرّج ديناميكي.
+ * 5. مظلّل الانكسار الهوائي الحقيقي (GLSL ShockwaveFilter) الذي يموّج الأحجار فعلياً حول انفجار القنابل!
+ * 6. مظلّل التوهّج الضوئي الحقيقي (GLSL BloomFilter) أثناء الكومبو ×3+ والدمج الخارق والحارس المطلق،
+ *    مع فصل المظلّلات تلقائياً عند السكون لتوفير 100% من طاقة GPU والبطارية.
+ */
+(function initTowerPixiVfxV100() {
+  if (window.TowerPixiVfx100) return;
+
+  const TILE_HEX = {
+    sword:   0xef4444,
+    clock:   0x38bdf8,
+    coin:    0xfacc15,
+    star:    0xc084fc,
+    emerald: 0x22c55e,
+    bolt:    0xf59e0b
+  };
+  const PALETTE_HEX = [0x38bdf8, 0xfacc15, 0xfb923c, 0xc084fc, 0x4ade80, 0xf43f5e];
+
+  // ==========================================================================
+  // مظلّلات كرت الشاشة (WebGL 1 & 2 Compatible GLSL Shaders)
+  // ==========================================================================
+  const SHOCKWAVE_FRAG = `
+    precision mediump float;
+    varying vec2 vTextureCoord;
+    uniform sampler2D uSampler;
+    uniform vec4 filterArea;
+    uniform vec2 uCenter;
+    uniform float uTime;
+    uniform float uAmplitude;
+    uniform float uWavelength;
+    uniform float uRadius;
+    uniform float uBrightness;
+
+    void main(void) {
+      vec2 px = vTextureCoord * filterArea.xy;
+      vec2 diff = px - uCenter;
+      float dist = length(diff);
+      float curR = uTime * uRadius;
+      float band = abs(dist - curR);
+      if (band < uWavelength && dist > 1.0 && curR > 1.0) {
+        float t = 1.0 - (band / uWavelength);
+        float fade = (1.0 - uTime);
+        float wave = sin(t * 3.14159265) * uAmplitude * fade;
+        vec2 dir = diff / dist;
+        vec2 displaced = clamp(vTextureCoord + (dir * wave) / filterArea.xy, 0.0, 1.0);
+        vec4 col = texture2D(uSampler, displaced);
+        float glint = t * t * uBrightness * fade;
+        col.rgb += vec3(glint * 0.42, glint * 0.30, glint * 0.14) * col.a;
+        gl_FragColor = col;
+      } else {
+        gl_FragColor = texture2D(uSampler, vTextureCoord);
+      }
+    }
+  `;
+
+  const BLOOM_FRAG = `
+    precision mediump float;
+    varying vec2 vTextureCoord;
+    uniform sampler2D uSampler;
+    uniform vec4 filterArea;
+    uniform float uIntensity;
+    uniform float uSpread;
+
+    void main(void) {
+      vec4 base = texture2D(uSampler, vTextureCoord);
+      if (uIntensity <= 0.005) {
+        gl_FragColor = base;
+        return;
+      }
+      vec2 pxStep = vec2(uSpread) / max(filterArea.xy, vec2(1.0));
+      vec4 s1 = texture2D(uSampler, clamp(vTextureCoord + vec2( pxStep.x,  pxStep.y), 0.0, 1.0));
+      vec4 s2 = texture2D(uSampler, clamp(vTextureCoord + vec2(-pxStep.x,  pxStep.y), 0.0, 1.0));
+      vec4 s3 = texture2D(uSampler, clamp(vTextureCoord + vec2( pxStep.x, -pxStep.y), 0.0, 1.0));
+      vec4 s4 = texture2D(uSampler, clamp(vTextureCoord + vec2(-pxStep.x, -pxStep.y), 0.0, 1.0));
+      vec4 s5 = texture2D(uSampler, clamp(vTextureCoord + vec2( pxStep.x * 1.6, 0.0), 0.0, 1.0));
+      vec4 s6 = texture2D(uSampler, clamp(vTextureCoord + vec2(-pxStep.x * 1.6, 0.0), 0.0, 1.0));
+      vec4 avg = (s1 + s2 + s3 + s4 + s5 + s6) * 0.1666667;
+      float luma = dot(avg.rgb, vec3(0.299, 0.587, 0.114));
+      float glowMask = smoothstep(0.32, 0.92, luma);
+      vec3 bloomRgb = avg.rgb * glowMask * uIntensity;
+      gl_FragColor = vec4(base.rgb + bloomRgb, max(base.a, glowMask * avg.a * uIntensity * 0.65));
+    }
+  `;
+
+  let vfxBaseTex = null;
+  let vfxTex = null;
+  let initialized = false;
+  let boundBoard = false;
+
+  // حاويات وطبقات GPU داخل vfxLayer
+  let beamLayer = null;
+  let ringLayer = null;
+  let particleLayer = null;
+  let lightningGfx = null;
+
+  // تجمّعات الكائنات (Zero GC Stutter)
+  const particlePool = [];
+  const activeParticles = [];
+  const activeBeams = [];
+  const activeRings = [];
+  const activeFireballs = [];
+  const activeLightning = [];
+
+  // مظلّلات GPU النشطة
+  let shockwaveFilter = null;
+  let bloomFilter = null;
+  let shockwaveState = { active: false, time: 0, duration: 0.42, cx: 160, cy: 200, radius: 160, amp: 14 };
+  let bloomLevel = 0;
+  let bloomFloorMin = 0; // حد أدنى ناعم أثناء الحارس المطلق أو الحماس الذهبي
+
+  function parseHexColor(col) {
+    if (typeof col === 'number') return col;
+    if (typeof col === 'string') {
+      const s = col.trim();
+      if (s.startsWith('#')) {
+        const n = parseInt(s.slice(1), 16);
+        if (!Number.isNaN(n)) return n;
+      }
+    }
+    return 0xfacc15;
+  }
+
+  function buildVfxTextures() {
+    if (vfxTex && vfxBaseTex && !vfxBaseTex.destroyed) return vfxTex;
+    if (typeof window.PIXI === 'undefined') return null;
+
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext('2d');
+
+    // 1) [0,0] spark (64x64) — شظية كريستالية ماسية حادة
+    g.save();
+    g.translate(32, 32);
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(0, -28);
+    g.lineTo(14, 0);
+    g.lineTo(0, 28);
+    g.lineTo(-14, 0);
+    g.closePath();
+    g.fill();
+    g.restore();
+
+    // 2) [64,0] glow_orb (64x64) — نواة ضوئية ناعمة للهب والتوهج
+    g.save();
+    const og = g.createRadialGradient(96, 32, 2, 96, 32, 30);
+    og.addColorStop(0, 'rgba(255,255,255,1)');
+    og.addColorStop(0.32, 'rgba(255,255,255,0.78)');
+    og.addColorStop(0.68, 'rgba(255,255,255,0.22)');
+    og.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = og;
+    g.fillRect(64, 0, 64, 64);
+    g.restore();
+
+    // 3) [128,0] star_flare (64x64) — نجمة وميض رباعية
+    g.save();
+    g.translate(160, 32);
+    const sg = g.createRadialGradient(0, 0, 1, 0, 0, 28);
+    sg.addColorStop(0, 'rgba(255,255,255,1)');
+    sg.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+    sg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sg;
+    g.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const r = i % 2 === 0 ? 30 : 6;
+      const a = (i * Math.PI) / 4;
+      if (i === 0) g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    g.closePath();
+    g.fill();
+    g.restore();
+
+    // 4) [192,0] laser_core (128x64) — شريط ليزر بلازمي ناعم الحواف
+    g.save();
+    const lg = g.createLinearGradient(192, 0, 192, 64);
+    lg.addColorStop(0, 'rgba(255,255,255,0)');
+    lg.addColorStop(0.24, 'rgba(255,255,255,0.45)');
+    lg.addColorStop(0.5, 'rgba(255,255,255,1)');
+    lg.addColorStop(0.76, 'rgba(255,255,255,0.45)');
+    lg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = lg;
+    g.fillRect(192, 0, 128, 64);
+    g.restore();
+
+    // 5) [0,128] ring (128x128) — حلقة موجة صدمية ساطعة
+    g.save();
+    const rg = g.createRadialGradient(64, 192, 42, 64, 192, 62);
+    rg.addColorStop(0, 'rgba(255,255,255,0)');
+    rg.addColorStop(0.45, 'rgba(255,255,255,0.92)');
+    rg.addColorStop(0.72, 'rgba(255,255,255,0.42)');
+    rg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.arc(64, 192, 62, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+
+    const PIXI = window.PIXI;
+    vfxBaseTex = PIXI.BaseTexture.from(c, {
+      scaleMode: PIXI.SCALE_MODES.LINEAR,
+      mipmap: PIXI.MIPMAP_MODES.OFF
+    });
+    vfxTex = {
+      spark:      new PIXI.Texture(vfxBaseTex, new PIXI.Rectangle(0, 0, 64, 64)),
+      glow_orb:   new PIXI.Texture(vfxBaseTex, new PIXI.Rectangle(64, 0, 64, 64)),
+      star_flare: new PIXI.Texture(vfxBaseTex, new PIXI.Rectangle(128, 0, 64, 64)),
+      laser_core: new PIXI.Texture(vfxBaseTex, new PIXI.Rectangle(192, 0, 128, 64)),
+      ring:       new PIXI.Texture(vfxBaseTex, new PIXI.Rectangle(0, 128, 128, 128))
+    };
+    return vfxTex;
+  }
+
+  function ensureInitialized() {
+    if (!window.TowerPixiBoard99 || !window.TowerPixiBoard99.isEnabled()) return false;
+    const rt = window.TowerPixiBoard99.getRuntime();
+    if (!rt || !rt.app || !rt.vfxLayer) return false;
+
+    if (!vfxTex) buildVfxTextures();
+    if (!vfxTex) return false;
+
+    const PIXI = window.PIXI;
+    if (!initialized || !beamLayer || beamLayer.parent !== rt.vfxLayer) {
+      beamLayer = new PIXI.Container();
+      ringLayer = new PIXI.Container();
+      particleLayer = new PIXI.Container();
+      lightningGfx = new PIXI.Graphics();
+      lightningGfx.blendMode = PIXI.BLEND_MODES.ADD;
+
+      rt.vfxLayer.removeChildren();
+      rt.vfxLayer.addChild(ringLayer, beamLayer, particleLayer, lightningGfx);
+
+      // إنشاء المظلّلات مرة واحدة (آمنة داخل try/catch لصمّام الأمان)
+      try {
+        if (!shockwaveFilter) {
+          shockwaveFilter = new PIXI.Filter(null, SHOCKWAVE_FRAG, {
+            uCenter: new Float32Array([160, 200]),
+            uTime: 0,
+            uAmplitude: 14,
+            uWavelength: 42,
+            uRadius: 160,
+            uBrightness: 0.75
+          });
+        }
+        if (!bloomFilter) {
+          bloomFilter = new PIXI.Filter(null, BLOOM_FRAG, {
+            uIntensity: 0,
+            uSpread: 3.2
+          });
+        }
+      } catch (_) {
+        shockwaveFilter = null;
+        bloomFilter = null;
+      }
+      initialized = true;
+    }
+
+    if (!boundBoard) {
+      boundBoard = true;
+      window.TowerPixiBoard99.addTickListener(tickVfx100);
+      window.TowerPixiBoard99.onStateChange((evt) => {
+        if (evt === 'disabled' || evt === 'cleared') clearAllVfx100();
+      });
+    }
+    return true;
+  }
+
+  function cellToLocal(r, c) {
+    const rt = window.TowerPixiBoard99 && window.TowerPixiBoard99.getRuntime();
+    const m = (rt && rt.metrics) || { cellW: 48, gap: 4, cols: 6, rows: 8 };
+    const step = (m.cellW || 48) + (m.gap ?? 4);
+    const rr = Math.max(0, Math.min((m.rows || 8) - 1, Number(r || 0)));
+    const cc = Math.max(0, Math.min((m.cols || 6) - 1, Number(c || 0)));
+    return {
+      x: cc * step + (m.cellW || 48) * 0.5,
+      y: rr * step + (m.cellW || 48) * 0.5,
+      cellW: m.cellW || 48,
+      cols: m.cols || 6,
+      rows: m.rows || 8,
+      boardW: (m.cols || 6) * step,
+      boardH: (m.rows || 8) * step
+    };
+  }
+
+  // 1) جزيئات وشظايا بتجمّع كائنات (Object Pool)
+  function spawnParticles(x, y, count, colors, speed = 220, isFlare = false) {
+    if (!ensureInitialized()) return;
+    const PIXI = window.PIXI;
+    const cols = Array.isArray(colors) && colors.length ? colors : PALETTE_HEX;
+    const maxCap = 160;
+    const n = Math.min(count, Math.max(0, maxCap - activeParticles.length));
+    for (let i = 0; i < n; i++) {
+      let sp = particlePool.length ? particlePool.pop() : new PIXI.Sprite(vfxTex.spark);
+      sp.texture = isFlare ? vfxTex.star_flare : (i % 5 === 0 ? vfxTex.glow_orb : vfxTex.spark);
+      sp.anchor.set(0.5);
+      sp.blendMode = PIXI.BLEND_MODES.ADD;
+      sp.tint = parseHexColor(cols[i % cols.length]);
+      sp.x = x;
+      sp.y = y;
+      const ang = (Math.PI * 2 * i) / Math.max(1, n) + (Math.random() - 0.5) * 0.65;
+      const spd = speed * (0.42 + Math.random() * 0.85);
+      const baseScale = isFlare ? (0.35 + Math.random() * 0.45) : (0.18 + Math.random() * 0.24);
+      sp.scale.set(baseScale);
+      sp.rotation = Math.random() * Math.PI * 2;
+      sp.alpha = 1;
+      sp.visible = true;
+      particleLayer.addChild(sp);
+      activeParticles.push({
+        sp,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        g: isFlare ? 120 : 540,
+        vrot: (Math.random() - 0.5) * 14,
+        life: 0,
+        maxLife: 0.28 + Math.random() * 0.24,
+        baseScale
+      });
+    }
+  }
+
+  // 2) موجة صدمية ضوئية (Ring) + مظلّل الانكسار الحقيقي (GLSL ShockwaveFilter)
+  function spawnRing(x, y, maxRadius, color, triggerShader = false) {
+    if (!ensureInitialized()) return;
+    const PIXI = window.PIXI;
+    const sp = new PIXI.Sprite(vfxTex.ring);
+    sp.anchor.set(0.5);
+    sp.blendMode = PIXI.BLEND_MODES.ADD;
+    sp.tint = parseHexColor(color);
+    sp.x = x;
+    sp.y = y;
+    sp.width = 16;
+    sp.height = 16;
+    sp.alpha = 0.96;
+    ringLayer.addChild(sp);
+    activeRings.push({ sp, r: 10, maxR: maxRadius, life: 0, maxLife: 0.34 });
+
+    // تفعيل مظلّل الانكسار الهوائي الحقيقي على أحجار الرقعة في الوضع الكامل فقط
+    const rt = window.TowerPixiBoard99.getRuntime();
+    if (triggerShader && shockwaveFilter && rt && !rt.isBalanced()) {
+      shockwaveState.active = true;
+      shockwaveState.time = 0.01;
+      shockwaveState.duration = maxRadius > 140 ? 0.46 : 0.36;
+      shockwaveState.cx = x;
+      shockwaveState.cy = y;
+      shockwaveState.radius = Math.max(115, maxRadius * 1.45);
+      shockwaveState.amp = maxRadius > 140 ? 18 : 13;
+    }
+  }
+
+  // 3) نبضة توهّج Bloom (GLSL BloomFilter)
+  function pulseBloom(strength = 0.72) {
+    const rt = window.TowerPixiBoard99 && window.TowerPixiBoard99.getRuntime();
+    if (!bloomFilter || !rt || rt.isBalanced()) return;
+    bloomLevel = Math.min(1.15, Math.max(bloomLevel, strength));
+  }
+
+  // 4) شعاع ليزر بلازمي مزدوج الطبقات (غلاف + قلب أبيض ساطع)
+  function spawnLaser(x, y, axis, color, thickness = 28) {
+    if (!ensureInitialized()) return;
+    const PIXI = window.PIXI;
+    const rt = window.TowerPixiBoard99.getRuntime();
+    const w = rt.app.screen.width || 340;
+    const h = rt.app.screen.height || 450;
+    const colHex = parseHexColor(color);
+
+    const outer = new PIXI.Sprite(vfxTex.laser_core);
+    outer.anchor.set(0.5);
+    outer.blendMode = PIXI.BLEND_MODES.ADD;
+    outer.tint = colHex;
+    outer.x = axis === 'h' ? w * 0.5 : x;
+    outer.y = axis === 'h' ? y : h * 0.5;
+    if (axis === 'v') outer.rotation = Math.PI / 2;
+    outer.width = axis === 'h' ? w * 1.04 : h * 1.04;
+    outer.height = thickness * 1.65;
+
+    const core = new PIXI.Sprite(vfxTex.laser_core);
+    core.anchor.set(0.5);
+    core.blendMode = PIXI.BLEND_MODES.ADD;
+    core.tint = 0xffffff;
+    core.x = outer.x;
+    core.y = outer.y;
+    core.rotation = outer.rotation;
+    core.width = outer.width;
+    core.height = thickness * 0.58;
+
+    beamLayer.addChild(outer, core);
+    activeBeams.push({ outer, core, life: 0, maxLife: 0.28, initH: thickness * 1.65 });
+    pulseBloom(0.65);
+  }
+
+  // 5) كرة لهب حجمية متمددة للقنابل (3×3 و 5×5) مع انكسار هوائي حقيقي!
+  function spawnFireball(x, y, maxRadius, outerHex = 0xef4444, midHex = 0xf97316) {
+    if (!ensureInitialized()) return;
+    const PIXI = window.PIXI;
+    const outer = new PIXI.Sprite(vfxTex.glow_orb);
+    outer.anchor.set(0.5);
+    outer.blendMode = PIXI.BLEND_MODES.ADD;
+    outer.tint = parseHexColor(outerHex);
+    outer.x = x; outer.y = y;
+
+    const mid = new PIXI.Sprite(vfxTex.glow_orb);
+    mid.anchor.set(0.5);
+    mid.blendMode = PIXI.BLEND_MODES.ADD;
+    mid.tint = parseHexColor(midHex);
+    mid.x = x; mid.y = y;
+
+    const hot = new PIXI.Sprite(vfxTex.star_flare);
+    hot.anchor.set(0.5);
+    hot.blendMode = PIXI.BLEND_MODES.ADD;
+    hot.tint = 0xfef08a;
+    hot.x = x; hot.y = y;
+
+    beamLayer.addChild(outer, mid, hot);
+    activeFireballs.push({ outer, mid, hot, maxR: maxRadius, life: 0, maxLife: 0.38 });
+
+    spawnRing(x, y, maxRadius * 1.2, 0xfde047, true);
+    spawnParticles(x, y, 28, [0xfef08a, 0xfacc15, midHex, outerHex, 0xffffff], 290, false);
+    spawnParticles(x, y, 8, [0xffffff, 0xfde047], 160, true);
+    pulseBloom(0.95);
+  }
+
+  // 6) صاعقة برق كهربائية حيّة تتعرّج ديناميكياً كل إطار
+  function spawnLightning(sx, sy, tx, ty, color = 0x38bdf8, width = 3.2) {
+    if (!ensureInitialized()) return;
+    activeLightning.push({
+      sx, sy, tx, ty,
+      color: parseHexColor(color),
+      width,
+      life: 0,
+      maxLife: 0.30
+    });
+    pulseBloom(0.72);
+  }
+
+  function clearAllVfx100() {
+    while (activeParticles.length) {
+      const p = activeParticles.pop();
+      if (p.sp.parent) p.sp.parent.removeChild(p.sp);
+      p.sp.visible = false;
+      if (particlePool.length < 180) particlePool.push(p.sp);
+    }
+    while (activeBeams.length) {
+      const b = activeBeams.pop();
+      if (b.outer.parent) b.outer.parent.removeChild(b.outer);
+      if (b.core.parent) b.core.parent.removeChild(b.core);
+      b.outer.destroy();
+      b.core.destroy();
+    }
+    while (activeRings.length) {
+      const r = activeRings.pop();
+      if (r.sp.parent) r.sp.parent.removeChild(r.sp);
+      r.sp.destroy();
+    }
+    while (activeFireballs.length) {
+      const f = activeFireballs.pop();
+      if (f.outer.parent) f.outer.parent.removeChild(f.outer);
+      if (f.mid.parent) f.mid.parent.removeChild(f.mid);
+      if (f.hot.parent) f.hot.parent.removeChild(f.hot);
+      f.outer.destroy(); f.mid.destroy(); f.hot.destroy();
+    }
+    activeLightning.length = 0;
+    if (lightningGfx) lightningGfx.clear();
+
+    shockwaveState.active = false;
+    bloomLevel = 0;
+    bloomFloorMin = 0;
+    const rt = window.TowerPixiBoard99 && window.TowerPixiBoard99.getRuntime();
+    if (rt && rt.worldContainer) rt.worldContainer.filters = null;
+    if (rt && rt.stage) rt.stage.filters = null;
+  }
+
+  // حلقة التحديث الرئيسية على كرت الشاشة (60fps متزامنة مع Pixi ticker)
+  function tickVfx100(dt) {
+    const rt = window.TowerPixiBoard99 && window.TowerPixiBoard99.getRuntime();
+    if (!rt || !rt.isActive || !rt.app) return;
+
+    // أ) تحديث الجزيئات
+    for (let i = activeParticles.length - 1; i >= 0; i--) {
+      const p = activeParticles[i];
+      p.life += dt;
+      const t = p.life / p.maxLife;
+      if (t >= 1) {
+        if (p.sp.parent) p.sp.parent.removeChild(p.sp);
+        p.sp.visible = false;
+        if (particlePool.length < 180) particlePool.push(p.sp);
+        activeParticles.splice(i, 1);
+        continue;
+      }
+      p.vy += p.g * dt;
+      p.sp.x += p.vx * dt;
+      p.sp.y += p.vy * dt;
+      p.sp.rotation += p.vrot * dt;
+      p.sp.alpha = Math.max(0, 1 - t * t);
+      const sc = p.baseScale * (1 - t * 0.45);
+      p.sp.scale.set(sc);
+    }
+
+    // ب) تحديث أشعة الليزر
+    for (let i = activeBeams.length - 1; i >= 0; i--) {
+      const b = activeBeams[i];
+      b.life += dt;
+      const t = b.life / b.maxLife;
+      if (t >= 1) {
+        if (b.outer.parent) b.outer.parent.removeChild(b.outer);
+        if (b.core.parent) b.core.parent.removeChild(b.core);
+        b.outer.destroy();
+        b.core.destroy();
+        activeBeams.splice(i, 1);
+        continue;
+      }
+      const ease = 1 - t;
+      b.outer.alpha = ease;
+      b.core.alpha = Math.min(1, ease * 1.25);
+      b.outer.height = b.initH * (0.28 + ease * 0.82);
+      b.core.height = b.initH * 0.36 * ease;
+    }
+
+    // ج) تحديث الحلقات المتوسعة
+    for (let i = activeRings.length - 1; i >= 0; i--) {
+      const r = activeRings[i];
+      r.life += dt;
+      const t = r.life / r.maxLife;
+      if (t >= 1) {
+        if (r.sp.parent) r.sp.parent.removeChild(r.sp);
+        r.sp.destroy();
+        activeRings.splice(i, 1);
+        continue;
+      }
+      const easeOut = 1 - Math.pow(1 - t, 3);
+      const sz = (12 + r.maxR * 2 * easeOut);
+      r.sp.width = sz;
+      r.sp.height = sz;
+      r.sp.alpha = Math.max(0, 1 - t);
+    }
+
+    // د) تحديث كرات اللهب الحجمية
+    for (let i = activeFireballs.length - 1; i >= 0; i--) {
+      const f = activeFireballs[i];
+      f.life += dt;
+      const t = f.life / f.maxLife;
+      if (t >= 1) {
+        if (f.outer.parent) f.outer.parent.removeChild(f.outer);
+        if (f.mid.parent) f.mid.parent.removeChild(f.mid);
+        if (f.hot.parent) f.hot.parent.removeChild(f.hot);
+        f.outer.destroy(); f.mid.destroy(); f.hot.destroy();
+        activeFireballs.splice(i, 1);
+        continue;
+      }
+      const easeOut = 1 - Math.pow(1 - t, 3);
+      const dia = f.maxR * 2.2 * (0.25 + easeOut * 0.9);
+      f.outer.width = f.outer.height = dia;
+      f.mid.width = f.mid.height = dia * 0.72;
+      f.hot.width = f.hot.height = dia * 0.56;
+      f.hot.rotation += dt * 7;
+      f.outer.alpha = Math.max(0, 1 - t * 1.05);
+      f.mid.alpha = Math.max(0, 1 - t * 1.15);
+      f.hot.alpha = Math.max(0, 1 - t * 1.45);
+    }
+
+    // هـ) رسم صواعق البرق الحية المتعرّجة
+    if (lightningGfx) {
+      lightningGfx.clear();
+      for (let i = activeLightning.length - 1; i >= 0; i--) {
+        const arc = activeLightning[i];
+        arc.life += dt;
+        const t = arc.life / arc.maxLife;
+        if (t >= 1) {
+          activeLightning.splice(i, 1);
+          continue;
+        }
+        const alpha = Math.max(0, 1 - t * t);
+        const segs = 6;
+        const dx = arc.tx - arc.sx;
+        const dy = arc.ty - arc.sy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        const pts = [{ x: arc.sx, y: arc.sy }];
+        for (let s = 1; s < segs; s++) {
+          const frac = s / segs;
+          const jitter = (Math.random() - 0.5) * Math.min(22, dist * 0.22);
+          pts.push({ x: arc.sx + dx * frac + nx * jitter, y: arc.sy + dy * frac + ny * jitter });
+        }
+        pts.push({ x: arc.tx, y: arc.ty });
+
+        // هالة ملونة خارجية
+        lightningGfx.lineStyle(arc.width * 2.4, arc.color, alpha * 0.72);
+        lightningGfx.moveTo(pts[0].x, pts[0].y);
+        for (let s = 1; s < pts.length; s++) lightningGfx.lineTo(pts[s].x, pts[s].y);
+        // قلب أبيض كهربائي حاد
+        lightningGfx.lineStyle(Math.max(1.4, arc.width * 0.8), 0xffffff, alpha);
+        lightningGfx.moveTo(pts[0].x, pts[0].y);
+        for (let s = 1; s < pts.length; s++) lightningGfx.lineTo(pts[s].x, pts[s].y);
+      }
+    }
+
+    // و) تحديث مظلّل الانكسار الهوائي (ShockwaveFilter) على حاوية الأحجار
+    if (shockwaveFilter && rt.worldContainer) {
+      if (shockwaveState.active) {
+        shockwaveState.time += dt / shockwaveState.duration;
+        if (shockwaveState.time >= 1) {
+          shockwaveState.active = false;
+          rt.worldContainer.filters = null;
+        } else {
+          shockwaveFilter.uniforms.uCenter[0] = shockwaveState.cx;
+          shockwaveFilter.uniforms.uCenter[1] = shockwaveState.cy;
+          shockwaveFilter.uniforms.uTime = shockwaveState.time;
+          shockwaveFilter.uniforms.uRadius = shockwaveState.radius;
+          shockwaveFilter.uniforms.uAmplitude = shockwaveState.amp;
+          rt.worldContainer.filterArea = rt.app.screen;
+          if (!rt.worldContainer.filters || rt.worldContainer.filters[0] !== shockwaveFilter) {
+            rt.worldContainer.filters = [shockwaveFilter];
+          }
+        }
+      } else if (rt.worldContainer.filters) {
+        rt.worldContainer.filters = null;
+      }
+    }
+
+    // ز) تحديث مظلّل التوهّج الضوئي (BloomFilter) على كامل مشهد الرقعة + فصله عند السكون
+    if (bloomFilter && rt.stage) {
+      if (bloomLevel > bloomFloorMin) {
+        bloomLevel = Math.max(bloomFloorMin, bloomLevel - dt * 1.55);
+      }
+      if (bloomLevel > 0.015 && !rt.isBalanced()) {
+        bloomFilter.uniforms.uIntensity = bloomLevel;
+        rt.stage.filterArea = rt.app.screen;
+        if (!rt.stage.filters || rt.stage.filters[0] !== bloomFilter) {
+          rt.stage.filters = [bloomFilter];
+        }
+      } else if (rt.stage.filters) {
+        rt.stage.filters = null;
+      }
+    }
+  }
+
+  // ==========================================================================
+  // واجهة تشغيل مؤثرات خطوات اللعب والمهارات مباشرةً على GPU
+  // ==========================================================================
+  function fireStepVfx(step) {
+    if (!step || !ensureInitialized()) return false;
+    const cleared = Array.isArray(step.cleared) ? step.cleared : [];
+    const specials = Array.isArray(step.specialsTriggered) ? step.specialsTriggered : [];
+
+    specials.forEach((sp) => {
+      const pt = cellToLocal(sp.r, sp.c);
+      const cw = pt.cellW;
+      const t = sp.type;
+
+      if (t === 'row_blast' || t === 'skill_row_blast') {
+        spawnLaser(pt.x, pt.y, 'h', 0x38bdf8, Math.max(20, cw * 0.5));
+        for (let c = 0; c < pt.cols; c++) {
+          const cp = cellToLocal(sp.r, c);
+          spawnParticles(cp.x, cp.y, 5, [0x38bdf8, 0xfde047, 0xffffff], 220, false);
+        }
+        spawnRing(pt.x, pt.y, cw * 1.4, 0x38bdf8, false);
+      } else if (t === 'col_blast') {
+        spawnLaser(pt.x, pt.y, 'v', 0x38bdf8, Math.max(20, cw * 0.5));
+        for (let r = 0; r < pt.rows; r++) {
+          const rp = cellToLocal(r, sp.c);
+          spawnParticles(rp.x, rp.y, 5, [0x38bdf8, 0xfde047, 0xffffff], 220, false);
+        }
+        spawnRing(pt.x, pt.y, cw * 1.4, 0x38bdf8, false);
+      } else if (t === 'bomb_3x3' || t === 'barrel_blast') {
+        spawnFireball(pt.x, pt.y, cw * 1.85, 0xef4444, 0xf97316);
+      } else if (t === 'mega_nuke_5x5') {
+        spawnFireball(pt.x, pt.y, cw * 2.95, 0xdc2626, 0xfb923c);
+        spawnRing(pt.x, pt.y, cw * 3.1, 0xfacc15, true);
+      } else if (t === 'cross_laser') {
+        spawnLaser(pt.x, pt.y, 'h', 0xfacc15, Math.max(22, cw * 0.52));
+        spawnLaser(pt.x, pt.y, 'v', 0x38bdf8, Math.max(22, cw * 0.52));
+        spawnRing(pt.x, pt.y, cw * 1.8, 0xfde047, true);
+      } else if (t === 'mega_cross_3x3' || t === 'super_cross') {
+        for (let d = -1; d <= 1; d++) {
+          const rIdx = sp.r + d;
+          const cIdx = sp.c + d;
+          if (rIdx >= 0 && rIdx < pt.rows) {
+            const rp = cellToLocal(rIdx, sp.c);
+            spawnLaser(rp.x, rp.y, 'h', d === 0 ? 0xfacc15 : 0x38bdf8, d === 0 ? cw * 0.52 : cw * 0.36);
+          }
+          if (cIdx >= 0 && cIdx < pt.cols) {
+            const cp = cellToLocal(sp.r, cIdx);
+            spawnLaser(cp.x, cp.y, 'v', d === 0 ? 0xf43f5e : 0x38bdf8, d === 0 ? cw * 0.52 : cw * 0.36);
+          }
+        }
+        spawnFireball(pt.x, pt.y, cw * 2.2, 0xf43f5e, 0xf59e0b);
+      } else if (t === 'prism_core' || t === 'prism_mega' || t === 'prism_double') {
+        spawnRing(pt.x, pt.y, cw * 2.5, 0xc084fc, true);
+        spawnParticles(pt.x, pt.y, 24, [0xfde047, 0xc084fc, 0x38bdf8, 0xffffff], 270, false);
+        spawnParticles(pt.x, pt.y, 8, [0xffffff, 0xc084fc], 160, true);
+        cleared.slice(0, 16).forEach((cl) => {
+          const tp = cellToLocal(cl.r, cl.c);
+          const col = TILE_HEX[cl.type] || 0xc084fc;
+          spawnLightning(pt.x, pt.y, tp.x, tp.y, col, 3.2);
+          spawnParticles(tp.x, tp.y, 5, [col, 0xffffff], 190, false);
+        });
+        pulseBloom(1.0);
+      }
+    });
+
+    if (cleared.length > 0) {
+      let sumX = 0, sumY = 0;
+      const sampleStep = cleared.length > 16 ? 2 : 1;
+      for (let i = 0; i < cleared.length; i += sampleStep) {
+        const cl = cleared[i];
+        const cp = cellToLocal(cl.r, cl.c);
+        sumX += cp.x;
+        sumY += cp.y;
+        const col = TILE_HEX[cl.type] || 0xfacc15;
+        if (specials.length === 0 || i < 8) {
+          spawnParticles(cp.x, cp.y, specials.length ? 3 : 6, [col, 0xffffff, 0xfde047], 195, false);
+        }
+      }
+      const cnt = Math.max(1, Math.ceil(cleared.length / sampleStep));
+      const comboLv = Number(step.comboLevel || 1);
+      if (comboLv >= 3) {
+        const cx = sumX / cnt;
+        const cy = sumY / cnt;
+        spawnRing(cx, cy, cellToLocal(0, 0).cellW * 1.5, 0xfacc15, comboLv >= 4);
+        spawnParticles(cx, cy, 6, [0xfde047, 0xffffff], 150, true);
+        pulseBloom(Math.min(0.95, 0.35 + comboLv * 0.14));
+      }
+    }
+    return true;
+  }
+
+  function fireSkillVfx(payload) {
+    if (!payload || !ensureInitialized()) return false;
+    const pType = payload.persona && payload.persona.skillType;
+    const sample = cellToLocal(0, 0);
+    const midR = Math.floor(sample.rows / 2);
+    const midC = Math.floor(sample.cols / 2);
+
+    if (pType === 'blast_row') {
+      const br = typeof payload.blastRow === 'number' ? payload.blastRow : midR;
+      const pt = cellToLocal(br, midC);
+      spawnLaser(pt.x, pt.y, 'h', 0xc084fc, Math.max(22, pt.cellW * 0.56));
+      for (let c = 0; c < pt.cols; c++) {
+        const cp = cellToLocal(br, c);
+        spawnParticles(cp.x, cp.y, 6, [0xc084fc, 0x38bdf8, 0xfde047], 230, false);
+      }
+      spawnRing(pt.x, pt.y, pt.cellW * 1.8, 0xc084fc, true);
+    } else if (Array.isArray(payload.convertedCells) && payload.convertedCells.length) {
+      payload.convertedCells.forEach((cc) => {
+        const cp = cellToLocal(cc.r, cc.c);
+        spawnRing(cp.x, cp.y, cp.cellW * 0.95, 0xfde047, false);
+        spawnParticles(cp.x, cp.y, 8, [0xfde047, 0x38bdf8, 0xffffff], 190, false);
+      });
+      pulseBloom(0.6);
+    } else {
+      const mid = cellToLocal(midR, midC);
+      const col = pType === 'freeze_time' ? 0x38bdf8 : 0xc084fc;
+      spawnRing(mid.x, mid.y, mid.cellW * 2.5, col, true);
+      spawnParticles(mid.x, mid.y, 22, [col, 0xfde047, 0xffffff], 230, false);
+      pulseBloom(0.75);
+    }
+    return true;
+  }
+
+  function fireBookSkillVfx(payload) {
+    if (!payload || !ensureInitialized()) return false;
+    const kind = payload.vfxKind || 'cross';
+    const cells = Array.isArray(payload.affectedCells) ? payload.affectedCells : [];
+    const sample = cellToLocal(0, 0);
+    const ctr = payload.center || { r: Math.floor(sample.rows / 2), c: Math.floor(sample.cols / 2) };
+    const ctrPt = cellToLocal(ctr.r, ctr.c);
+    const topX = sample.boardW * 0.5;
+    const topY = 4;
+
+    if (kind === 'spark') {
+      cells.forEach((cl) => {
+        const tp = cellToLocal(cl.r, cl.c);
+        spawnLightning(topX, topY, tp.x, tp.y, 0xfacc15, 3.6);
+        spawnLightning(topX, topY, tp.x, tp.y, 0x38bdf8, 2.2);
+        spawnRing(tp.x, tp.y, tp.cellW * 1.2, 0xfde047, false);
+        spawnParticles(tp.x, tp.y, 12, [0xfde047, 0xf59e0b, 0x38bdf8, 0xffffff], 240, false);
+      });
+      if (cells.length) {
+        const p0 = cellToLocal(cells[0].r, cells[0].c);
+        spawnRing(p0.x, p0.y, p0.cellW * 1.8, 0x38bdf8, true);
+      }
+      pulseBloom(0.85);
+    } else if (kind === 'fire') {
+      spawnFireball(ctrPt.x, ctrPt.y, ctrPt.cellW * 2.15, 0xef4444, 0xf97316);
+    } else if (kind === 'ice') {
+      cells.slice(0, 12).forEach((cl) => {
+        const tp = cellToLocal(cl.r, cl.c);
+        spawnRing(tp.x, tp.y, tp.cellW * 1.15, 0x38bdf8, false);
+        spawnParticles(tp.x, tp.y, 8, [0xe0f2fe, 0x7dd3fc, 0x38bdf8, 0xffffff], 200, false);
+      });
+      pulseBloom(0.62);
+    } else if (kind === 'earth') {
+      [sample.rows - 2, sample.rows - 1].forEach((rr) => {
+        const rp = cellToLocal(rr, ctr.c);
+        spawnLaser(rp.x, rp.y, 'h', 0xf59e0b, Math.max(20, rp.cellW * 0.5));
+      });
+      spawnRing(ctrPt.x, sample.boardH - sample.cellW, sample.cellW * 2.4, 0xf59e0b, true);
+      cells.slice(0, 12).forEach((cl) => {
+        const tp = cellToLocal(cl.r, cl.c);
+        spawnParticles(tp.x, tp.y, 6, [0xf59e0b, 0x94a3b8, 0xfde047], 220, false);
+      });
+    } else if (kind === 'wind') {
+      spawnLaser(ctrPt.x, ctrPt.y, 'h', 0x22c55e, Math.max(22, ctrPt.cellW * 0.54));
+      cells.forEach((cl) => {
+        const tp = cellToLocal(cl.r, cl.c);
+        spawnParticles(tp.x, tp.y, 7, [0x4ade80, 0x38bdf8, 0xffffff], 225, false);
+      });
+      spawnRing(ctrPt.x, ctrPt.y, ctrPt.cellW * 1.8, 0x4ade80, true);
+    } else {
+      spawnLaser(ctrPt.x, ctrPt.y, 'h', 0xc084fc, Math.max(20, ctrPt.cellW * 0.5));
+      spawnLaser(ctrPt.x, ctrPt.y, 'v', 0xfacc15, Math.max(20, ctrPt.cellW * 0.5));
+      spawnRing(ctrPt.x, ctrPt.y, ctrPt.cellW * 2.1, 0xfde047, true);
+    }
+    return true;
+  }
+
+  function setAmbientBloom(isHighIntensity) {
+    bloomFloorMin = isHighIntensity ? 0.28 : 0;
+    if (isHighIntensity) pulseBloom(0.45);
+  }
+
+  window.TowerPixiVfx100 = {
+    version: '1.0',
+    isActive: () => Boolean(window.TowerPixiBoard99 && window.TowerPixiBoard99.isEnabled() && ensureInitialized()),
+    fireStepVfx,
+    fireSkillVfx,
+    fireBookSkillVfx,
+    pulseBloom,
+    setAmbientBloom,
+    clearAll: clearAllVfx100
+  };
+})();

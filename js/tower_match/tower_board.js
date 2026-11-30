@@ -104,6 +104,22 @@
       return false;
     }
 
+    // v100 fix: اختيار لون آمن لا يشكّل 3 متطابقات جامدة في أي اتجاه (أفقي أو عمودي)
+    _randomSafeType(r, c) {
+      const safe = [];
+      for (const t of this.tileKeys) {
+        const hL = (c >= 2 && this.grid[r][c - 1]?.type === t && this.grid[r][c - 2]?.type === t);
+        const hR = (c + 2 < this.cols && this.grid[r][c + 1]?.type === t && this.grid[r][c + 2]?.type === t);
+        const hM = (c >= 1 && c + 1 < this.cols && this.grid[r][c - 1]?.type === t && this.grid[r][c + 1]?.type === t);
+        const vU = (r >= 2 && this.grid[r - 1][c]?.type === t && this.grid[r - 2][c]?.type === t);
+        const vD = (r + 2 < this.rows && this.grid[r + 1][c]?.type === t && this.grid[r + 2][c]?.type === t);
+        const vM = (r >= 1 && r + 1 < this.rows && this.grid[r - 1][c]?.type === t && this.grid[r + 1][c]?.type === t);
+        if (!hL && !hR && !hM && !vU && !vD && !vM) safe.push(t);
+      }
+      if (safe.length > 0) return safe[Math.floor(this.rng() * safe.length)];
+      return this._randomType();
+    }
+
     getSnapshot() {
       return this.grid.map((row) => row.map((cell) => (cell ? { ...cell } : null)));
     }
@@ -113,7 +129,7 @@
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
           if (this.grid[r][c]?.stone) {
-            this.grid[r][c] = this._makeTile(this._randomType());
+            this.grid[r][c] = this._makeTile(this._randomSafeType(r, c));
           }
         }
       }
@@ -187,7 +203,7 @@
       for (let r = 0; r < this.rows; r++) {
         for (let c = 0; c < this.cols; c++) {
           if (this.grid[r][c]?.chest) {
-            this.grid[r][c] = this._makeTile(this._randomType());
+            this.grid[r][c] = this._makeTile(this._randomSafeType(r, c));
             removed = true;
           }
         }
@@ -223,7 +239,7 @@
             if (cell.bombTimer <= 0) {
               explodedCount++;
               explodedCoords.push({ r, c });
-              this.grid[r][c] = this._makeTile(this._randomType());
+              this.grid[r][c] = this._makeTile(this._randomSafeType(r, c));
             }
           }
         }
@@ -807,6 +823,15 @@
         }
         if (this.findMatchGroups().length === 0 && this.hasValidMoves()) return this.getSnapshot();
       }
+      // v100 fix: ضمان عدم ترك أي 3 أحجار متطابقة جامدة إذا لم ينجح الخلط في إزالتها
+      if (this.findMatchGroups().length > 0) {
+        let guard = 0;
+        while (guard < 8 && this.findMatchGroups().length > 0) {
+          const step = this._clearGroups(this.findMatchGroups(), 1, null);
+          this._applyGravityAndRefill(step);
+          guard++;
+        }
+      }
       return this.getSnapshot();
     }
 
@@ -949,5 +974,5 @@
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.8", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "3.9", createSeededRNG, TowerBoard };
 })();

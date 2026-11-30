@@ -19,11 +19,15 @@
   let isActive = false;
   let isPaused = false;
 
-  // طبقات العرض داخل WebGL
+  // طبقات العرض داخل WebGL (مع حاوية worldContainer لمظلّل الانكسار + طبقة vfxLayer للمرحلة 3)
+  let worldContainer = null;
   let bgGridLayer = null;
   let tileLayer = null;
   let popLayer = null;
   let overlayLayer = null;
+  let vfxLayer = null;
+  const tickListeners = new Set();
+  const stateListeners = new Set();
 
   // عناصر الهالات التفاعلية الثابتة
   let selRingSprite = null;
@@ -414,6 +418,15 @@
         dragHaloSprite.visible = false;
       }
     }
+
+    // 4. تحديث مؤثرات المرحلة 3 (WebGL VFX & Shaders) على نفس حلقة 60fps
+    if (tickListeners.size > 0) {
+      tickListeners.forEach((fn) => { try { fn(dt, elapsedSec); } catch (_) {} });
+    }
+  }
+
+  function notifyStateListeners(evtName) {
+    stateListeners.forEach((fn) => { try { fn(evtName, isActive); } catch (_) {} });
   }
 
   function disableAndFallbackToDom() {
@@ -421,6 +434,7 @@
     document.body.classList.remove('pixi-board-active99');
     if (canvasEl) canvasEl.style.display = 'none';
     if (app && app.ticker) app.ticker.stop();
+    notifyStateListeners('disabled');
   }
 
   function attach(boardBoxEl) {
@@ -463,10 +477,12 @@
         disableAndFallbackToDom();
       }, false);
 
+      worldContainer = new PIXI.Container();
       bgGridLayer = new PIXI.Container();
       tileLayer = new PIXI.Container();
       popLayer = new PIXI.Container();
       overlayLayer = new PIXI.Container();
+      vfxLayer = new PIXI.Container();
 
       selRingSprite = new PIXI.Sprite(textures.sel_ring);
       selRingSprite.anchor.set(0.5);
@@ -489,7 +505,8 @@
       dragHaloSprite.visible = false;
 
       overlayLayer.addChild(dragHaloSprite, hintRingA, hintRingB, selRingSprite);
-      app.stage.addChild(bgGridLayer, tileLayer, popLayer, overlayLayer);
+      worldContainer.addChild(bgGridLayer, tileLayer, popLayer, overlayLayer);
+      app.stage.addChild(worldContainer, vfxLayer);
       app.ticker.add(tickPhysics);
     }
 
@@ -502,6 +519,7 @@
     document.body.classList.add('pixi-board-active99');
     syncCanvasSize();
     if (app && app.ticker) app.ticker.start();
+    notifyStateListeners('attached');
     return true;
   }
 
@@ -637,6 +655,7 @@
     for (const node of activeNodes.values()) recycleNode(node);
     activeNodes.clear();
     while (poppingNodes.length) recycleNode(poppingNodes.pop());
+    notifyStateListeners('cleared');
   }
 
   function detach() {
@@ -667,8 +686,19 @@
   });
 
   window.TowerPixiBoard99 = {
-    version: '1.0',
+    version: '1.1',
     isEnabled: () => isActive,
+    getRuntime: () => ({
+      app,
+      stage: app ? app.stage : null,
+      worldContainer,
+      vfxLayer,
+      metrics: currentMetrics,
+      isActive,
+      isBalanced: () => document.body.classList.contains('gfx-balanced86')
+    }),
+    addTickListener: (fn) => { if (typeof fn === 'function') tickListeners.add(fn); },
+    onStateChange: (fn) => { if (typeof fn === 'function') stateListeners.add(fn); },
     attach,
     syncSnapshot,
     setDragState,
