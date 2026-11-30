@@ -70,7 +70,9 @@
         barrel: !!opts.barrel,
         chest: !!opts.chest,
         stone: !!opts.stone,
-        bombTimer: Math.max(0, parseInt(opts.bombTimer, 10) || 0)
+        bombTimer: Math.max(0, parseInt(opts.bombTimer, 10) || 0),
+        burned: Math.max(0, parseInt(opts.burned, 10) || 0),
+        hiddenTile: Math.max(0, parseInt(opts.hiddenTile, 10) || 0)
       };
     }
 
@@ -282,6 +284,81 @@
         }
       }
       return iced;
+    }
+
+    // v103: قدرات غضب الحارس المطلق كل 2 ثانية (إحراق / تجميد / إخفاء / صعق / صدع كوني)
+    applySupremeRageHazard(elem = "shadow") {
+      const affected = [];
+      let drainSkill = 0;
+      const pickPool = (filterFn) => {
+        const out = [];
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            const t = this.grid[r][c];
+            if (t && !t.stone && !t.barrel && !t.chest && filterFn(t)) out.push({ r, c });
+          }
+        }
+        return out;
+      };
+      const pickRandom = (pool, count) => {
+        const res = [];
+        const copy = pool.slice();
+        for (let i = 0; i < count && copy.length > 0; i++) {
+          const idx = Math.floor(this.rng() * copy.length);
+          res.push(copy.splice(idx, 1)[0]);
+        }
+        return res;
+      };
+
+      if (elem === "fire") {
+        const pool = pickPool((t) => !(t.burned > 0) && t.locked === 0);
+        pickRandom(pool, 2).forEach(({ r, c }) => {
+          this.grid[r][c].burned = 2;
+          this.grid[r][c].locked = 1;
+          affected.push({ r, c });
+        });
+      } else if (elem === "frost") {
+        const pool = pickPool((t) => t.ice < 2);
+        pickRandom(pool, 2).forEach(({ r, c }) => {
+          this.grid[r][c].ice = 2;
+          affected.push({ r, c });
+        });
+      } else if (elem === "shadow") {
+        const pool = pickPool((t) => !(t.hiddenTile > 0));
+        pickRandom(pool, 3).forEach(({ r, c }) => {
+          this.grid[r][c].hiddenTile = 3;
+          affected.push({ r, c });
+        });
+      } else if (elem === "lightning") {
+        const pool = pickPool((t) => t.locked === 0);
+        pickRandom(pool, 2).forEach(({ r, c }) => {
+          this.grid[r][c].locked = 1;
+          affected.push({ r, c });
+        });
+        drainSkill = 14;
+      } else {
+        const sw = this.bossSwapRandomPair();
+        if (sw) affected.push(sw.p1, sw.p2);
+        const hPool = pickPool((t) => !(t.hiddenTile > 0));
+        pickRandom(hPool, 1).forEach(({ r, c }) => { this.grid[r][c].hiddenTile = 2; affected.push({ r, c }); });
+        const iPool = pickPool((t) => t.ice === 0);
+        pickRandom(iPool, 1).forEach(({ r, c }) => { this.grid[r][c].ice = 1; affected.push({ r, c }); });
+        if (this.findMatchGroups().length > 0) this.resolvePendingMatches();
+      }
+      if (!this.hasValidMoves()) this.shuffleBoard();
+      return { elem, affected, drainSkill, boardAfter: this.getSnapshot() };
+    }
+
+    clearSupremeHazards() {
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const cell = this.grid[r][c];
+          if (cell) {
+            cell.burned = 0;
+            cell.hiddenTile = 0;
+          }
+        }
+      }
     }
 
     bossSwapRandomPair() {
@@ -675,7 +752,7 @@
             adjChecked.add(nk);
             const adj = this.grid[nr][nc];
             if (!adj || adj.stone) return;
-            if (adj.locked > 0) { adj.locked--; locksBroken++; }
+            if (adj.locked > 0) { adj.locked--; locksBroken++; } if (adj.burned > 0) adj.burned = 0; if (adj.hiddenTile > 0) adj.hiddenTile = 0;
             if (adj.chest) {
               chestsOpened++;
               extraFromBarrels.push({ r: nr, c: nc });
@@ -703,7 +780,7 @@
       toClear.forEach(({ r, c }, key) => {
         const cell = this.grid[r][c];
         if (!cell || cell.stone) return;
-        if (cell.locked > 0) { cell.locked--; locksBroken++; }
+        if (cell.locked > 0) { cell.locked--; locksBroken++; } if (cell.burned > 0) cell.burned = 0; if (cell.hiddenTile > 0) cell.hiddenTile = 0;
         if (cell.ice > 1) { cell.ice--; iceBroken++; return; }
         if (cell.ice === 1) { cell.ice = 0; iceBroken++; }
         if (cell.golden) goldenCollected++;
@@ -974,5 +1051,5 @@
     }
   }
 
-  window.MoaathTowerBoard = { version: "3.9", createSeededRNG, TowerBoard };
+  window.MoaathTowerBoard = { version: "4.1", createSeededRNG, TowerBoard };
 })();

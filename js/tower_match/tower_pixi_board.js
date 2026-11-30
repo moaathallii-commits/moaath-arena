@@ -1,15 +1,16 @@
 /**
- * Moaath Arena World — Level 3 (Phase 2): 60fps Spring-Physics PixiJS / WebGL Board Renderer (v99)
+ * Moaath Arena World — Level 3 (v100.2 / v2.0): Fixed-Grid Deterministic PixiJS / WebGL Board Renderer
  * المسار في GitHub: js/tower_match/tower_pixi_board.js
- * المزايا الأساسية:
- * 1. رسم كامل رقعة 6×8 مباشرة على كرت الشاشة (WebGL) عبر أطلس واحد (TowerPixiAtlas99).
- * 2. تجمّع كائنات (Object Pool) للأحجار لمنع توقّفات الذاكرة (Zero GC Stutter) أثناء الكومبو الطويل.
- * 3. فيزياء جاذبية ونابض حقيقية (Spring Gravity + Squash & Stretch) مستقلة عن تردد الشاشة (60/90/120Hz).
- * 4. مزج ضوئي (Additive Blending) لهالات السحب، التحديد، التلميح، وتوهّج القطع الخارقة والذهبية.
- * 5. صمّام أمان تلقائي: يتوقف عند الخلفية أو الوضع الخفيف (lite-fx) أو فقدان WebGL ويعيد DOM فوراً.
+ * التصميم الجذري (Single Source of Truth — استحالة الانفصال البصري رياضياً):
+ * 1. مصفوفة عرض ثابتة من 48 خانة دائمة (slots[r][c]) داخل tileLayer — صفر حذف/إضافة عقد أثناء اللعب
+ *    وصفر احتمال لتراكب حجر قديم فوق صخرة أو حجر جديد.
+ * 2. فيزياء جاذبية ونابض حقيقية (Spring Gravity + Squash & Stretch + Swap Glide) تعمل على إزاحة (ox, oy)
+ *    فوق الإحداثي الثابت للخانة (baseX, baseY) بسرعة 60fps ثابتة.
+ * 3. فحص تطابق حي تلقائي كل 0.35 ثانية مع engine.board.grid[r][c] لتصحيح أي فرق فوري في أقل من إطار واحد.
+ * 4. توافق كامل 100% مع محرك مؤثرات ومظلّلات المرحلة 3 (TowerPixiVfx100: Shockwave + Bloom + Lasers).
  */
-(function initTowerPixiBoardV99() {
-  if (window.TowerPixiBoard99) return;
+(function initTowerPixiBoardV1002() {
+  if (window.TowerPixiBoard99 && window.TowerPixiBoard99.version === '2.0') return;
 
   let app = null;
   let canvasEl = null;
@@ -19,13 +20,14 @@
   let isActive = false;
   let isPaused = false;
 
-  // طبقات العرض داخل WebGL (مع حاوية worldContainer لمظلّل الانكسار + طبقة vfxLayer للمرحلة 3)
+  // طبقات العرض داخل WebGL (مع worldContainer لمظلّل Shockwave و vfxLayer للمرحلة 3)
   let worldContainer = null;
   let bgGridLayer = null;
   let tileLayer = null;
   let popLayer = null;
   let overlayLayer = null;
   let vfxLayer = null;
+
   const tickListeners = new Set();
   const stateListeners = new Set();
 
@@ -35,11 +37,13 @@
   let hintRingB = null;
   let dragHaloSprite = null;
 
-  // تجمّع الكائنات والعقد النشطة
-  const activeNodes = new Map();
-  const nodePool = [];
-  const poppingNodes = [];
+  // مصفوفة العرض الثابتة (slots[r][c]) وطبقة التفجير العابرة
+  let slotMatrix = [];
+  let slotRows = 0;
+  let slotCols = 0;
   const bgSlotSprites = [];
+  const popPool = [];
+  const poppingSprites = [];
   const bombBadgeTextures = new Map();
 
   let currentMetrics = { cellW: 48, gap: 4, cols: 6, rows: 8 };
@@ -47,7 +51,9 @@
   let currentHint = null;
   let dragState = null; // { uid, r, c, dx, dy, tr, tc }
   let lastSnapshot = null;
+  let liveBoardGetter = null;
   let elapsedSec = 0;
+  let verifyAccumSec = 0;
 
   function isLiteMode() {
     return document.body.classList.contains('lite-fx');
@@ -73,7 +79,8 @@
     g.strokeStyle = num <= 1 ? '#fef08a' : '#f97316';
     g.lineWidth = 4;
     g.beginPath();
-    g.roundRect ? g.roundRect(3, 3, 66, 30, 14) : g.rect(3, 3, 66, 30);
+    if (g.roundRect) g.roundRect(3, 3, 66, 30, 14);
+    else g.rect(3, 3, 66, 30);
     g.fill();
     g.stroke();
     g.fillStyle = '#ffffff';
@@ -86,9 +93,26 @@
     return tex;
   }
 
-  function createTileNode() {
+  function pickTextureKey(cell) {
+    if (!cell) return 'sword';
+    if (cell.wildcard) return 'wildcard';
+    if (cell.barrel) return 'barrel';
+    if (cell.chest) return 'chest';
+    if (cell.stone) return 'stone';
+    if (cell.special && textures && textures[cell.special]) return cell.special;
+    if (cell.type && textures && textures[cell.type]) return cell.type;
+    return 'sword';
+  }
+
+  function cellSignature(cell) {
+    if (!cell) return 'empty';
+    return `${cell.uid ?? ''}|${cell.type || ''}|${cell.special || ''}|${cell.stone ? 1 : 0}|${cell.wildcard ? 1 : 0}|${cell.barrel ? 1 : 0}|${cell.chest ? 1 : 0}|${cell.golden ? 1 : 0}|${cell.ice || 0}|${cell.locked || 0}|${cell.bombTimer || 0}|${cell.burned || 0}|${cell.hiddenTile || 0}`;
+  }
+
+  function createSlotNode(r, c) {
     const PIXI = window.PIXI;
     const root = new PIXI.Container();
+    root.visible = false;
 
     const glow = new PIXI.Sprite(textures.glow_soft);
     glow.anchor.set(0.5);
@@ -116,62 +140,86 @@
     lock.anchor.set(0.5);
     lock.visible = false;
 
+    const burnedSp = new PIXI.Sprite(textures.burned_fx || textures.glow_soft);
+    burnedSp.anchor.set(0.5);
+    burnedSp.visible = false;
+
+    const veilSp = new PIXI.Sprite(textures.shadow_veil || textures.slot_bg);
+    veilSp.anchor.set(0.5);
+    veilSp.visible = false;
+
     const bombBadge = new PIXI.Sprite();
     bombBadge.anchor.set(0.5);
     bombBadge.visible = false;
 
-    root.addChild(glow, main, golden, sheen, ice, lock, bombBadge);
+    root.addChild(glow, main, golden, sheen, ice, burnedSp, lock, veilSp, bombBadge);
 
     return {
-      root, glow, main, golden, sheen, ice, lock, bombBadge,
+      root, glow, main, golden, sheen, ice, burnedSp, lock, veilSp, bombBadge,
+      r, c,
       uid: '',
-      r: 0, c: 0,
-      tx: 0, ty: 0,
+      sig: '',
+      texKey: 'sword',
+      baseX: 0,
+      baseY: 0,
+      ox: 0,
+      oy: 0,
       vy: 0,
       falling: false,
-      sx: 1, sy: 1,
-      vsx: 0, vsy: 0,
+      sx: 1,
+      sy: 1,
+      vsx: 0,
+      vsy: 0,
       isShiny: false,
       sheenPhase: Math.random() * Math.PI * 2,
       bombTimer: 0,
       bounceT: 0,
       bounceDx: 0,
-      bounceDy: 0,
-      popLife: 0
+      bounceDy: 0
     };
   }
 
-  function acquireNode() {
-    const node = nodePool.length ? nodePool.pop() : createTileNode();
-    node.root.visible = true;
-    node.root.alpha = 1;
-    node.root.rotation = 0;
-    node.main.tint = 0xffffff;
-    node.sx = 1; node.sy = 1;
-    node.vsx = 0; node.vsy = 0;
-    node.vy = 0;
-    node.falling = false;
-    node.bounceT = 0;
-    node.popLife = 0;
-    return node;
+  function ensureSlotMatrix(rows, cols) {
+    if (!tileLayer || !textures) return;
+    if (slotRows === rows && slotCols === cols && slotMatrix.length === rows) return;
+
+    tileLayer.removeChildren();
+    slotMatrix = [];
+    slotRows = rows;
+    slotCols = cols;
+    for (let r = 0; r < rows; r++) {
+      const rowArr = [];
+      for (let c = 0; c < cols; c++) {
+        const slot = createSlotNode(r, c);
+        tileLayer.addChild(slot.root);
+        rowArr.push(slot);
+      }
+      slotMatrix.push(rowArr);
+    }
   }
 
-  function recycleNode(node) {
-    if (!node) return;
-    if (node.root.parent) node.root.parent.removeChild(node.root);
-    node.root.visible = false;
-    node.uid = '';
-    if (nodePool.length < 96) nodePool.push(node);
+  function spawnPopBurst(texKey, x, y, cellW) {
+    if (!popLayer || !textures) return;
+    const sp = popPool.length ? popPool.pop() : new window.PIXI.Sprite();
+    sp.anchor.set(0.5);
+    sp.texture = textures[texKey] || textures.sword;
+    sp.width = cellW;
+    sp.height = cellW;
+    sp.x = x;
+    sp.y = y;
+    sp.alpha = 0.92;
+    sp.visible = true;
+    popLayer.addChild(sp);
+    poppingSprites.push({ sp, baseW: cellW, life: 0, maxLife: 0.15 });
   }
 
-  function pickTextureKey(cell) {
-    if (cell.wildcard) return 'wildcard';
-    if (cell.barrel) return 'barrel';
-    if (cell.chest) return 'chest';
-    if (cell.stone) return 'stone';
-    if (cell.special && textures[cell.special]) return cell.special;
-    if (cell.type && textures[cell.type]) return cell.type;
-    return 'sword';
+  function clearPopSprites() {
+    while (poppingSprites.length) {
+      const item = poppingSprites.pop();
+      if (item.sp.parent) item.sp.parent.removeChild(item.sp);
+      item.sp.visible = false;
+      if (popPool.length < 64) popPool.push(item.sp);
+    }
   }
 
   function rebuildGridBackdrop() {
@@ -212,68 +260,126 @@
     }
   }
 
-  function updateNodeVisuals(node, cell, cellW) {
+  function updateSlotVisuals(slot, cell, cellW) {
+    if (!cell) {
+      slot.root.visible = false;
+      slot.uid = '';
+      slot.sig = 'empty';
+      return;
+    }
+    slot.root.visible = true;
     const texKey = pickTextureKey(cell);
-    node.main.texture = textures[texKey] || textures.sword;
-    node.main.width = cellW;
-    node.main.height = cellW;
+    slot.texKey = texKey;
+    slot.main.texture = textures[texKey] || textures.sword;
+    slot.main.width = cellW;
+    slot.main.height = cellW;
 
     const isSpecial = Boolean(cell.special);
     const isShiny = Boolean(isSpecial || cell.golden || cell.wildcard);
-    node.isShiny = isShiny;
+    slot.isShiny = isShiny;
 
-    node.glow.visible = isSpecial || Boolean(cell.wildcard) || Boolean(cell.golden);
-    if (node.glow.visible) {
-      node.glow.width = cellW * 1.24;
-      node.glow.height = cellW * 1.24;
-      node.glow.tint = cell.special === 'bomb_3x3'
+    slot.glow.visible = isSpecial || Boolean(cell.wildcard) || Boolean(cell.golden);
+    if (slot.glow.visible) {
+      slot.glow.width = cellW * 1.24;
+      slot.glow.height = cellW * 1.24;
+      slot.glow.tint = cell.special === 'bomb_3x3'
         ? 0xf97316
         : (cell.special === 'prism_core' || cell.wildcard ? 0xc084fc : (cell.golden ? 0xfacc15 : 0x38bdf8));
     }
 
-    node.golden.visible = Boolean(cell.golden);
-    if (node.golden.visible) {
-      node.golden.width = cellW * 1.03;
-      node.golden.height = cellW * 1.03;
+    slot.golden.visible = Boolean(cell.golden);
+    if (slot.golden.visible) {
+      slot.golden.width = cellW * 1.03;
+      slot.golden.height = cellW * 1.03;
     }
 
-    node.sheen.visible = isShiny;
+    slot.sheen.visible = isShiny;
     if (isShiny) {
-      node.sheen.width = cellW * 0.72;
-      node.sheen.height = cellW * 0.92;
+      slot.sheen.width = cellW * 0.72;
+      slot.sheen.height = cellW * 0.92;
     }
 
     if (cell.ice >= 2) {
-      node.ice.visible = true;
-      node.ice.texture = textures.ice_2;
-      node.ice.width = cellW;
-      node.ice.height = cellW;
+      slot.ice.visible = true;
+      slot.ice.texture = textures.ice_2;
+      slot.ice.width = cellW;
+      slot.ice.height = cellW;
     } else if (cell.ice === 1) {
-      node.ice.visible = true;
-      node.ice.texture = textures.ice_1;
-      node.ice.width = cellW;
-      node.ice.height = cellW;
+      slot.ice.visible = true;
+      slot.ice.texture = textures.ice_1;
+      slot.ice.width = cellW;
+      slot.ice.height = cellW;
     } else {
-      node.ice.visible = false;
+      slot.ice.visible = false;
     }
 
-    node.lock.visible = Boolean(cell.locked > 0);
-    if (node.lock.visible) {
-      node.lock.width = cellW;
-      node.lock.height = cellW;
+    slot.lock.visible = Boolean(cell.locked > 0);
+    if (slot.lock.visible) {
+      slot.lock.width = cellW;
+      slot.lock.height = cellW;
+    }
+
+    if (slot.burnedSp) {
+      slot.burnedSp.visible = Boolean(cell.burned > 0);
+      if (slot.burnedSp.visible) {
+        slot.burnedSp.width = cellW;
+        slot.burnedSp.height = cellW;
+      }
+    }
+    if (slot.veilSp) {
+      slot.veilSp.visible = Boolean(cell.hiddenTile > 0);
+      if (slot.veilSp.visible) {
+        slot.veilSp.width = cellW;
+        slot.veilSp.height = cellW;
+      }
     }
 
     const bt = Number(cell.bombTimer || 0);
-    node.bombTimer = bt;
+    slot.bombTimer = bt;
     if (bt > 0) {
-      node.bombBadge.visible = true;
-      node.bombBadge.texture = getBombBadgeTexture(bt);
-      node.bombBadge.width = Math.max(28, cellW * 0.68);
-      node.bombBadge.height = Math.max(15, cellW * 0.34);
-      node.bombBadge.x = 0;
-      node.bombBadge.y = cellW * 0.28;
+      slot.bombBadge.visible = true;
+      slot.bombBadge.texture = getBombBadgeTexture(bt);
+      slot.bombBadge.width = Math.max(28, cellW * 0.68);
+      slot.bombBadge.height = Math.max(15, cellW * 0.34);
+      slot.bombBadge.x = 0;
+      slot.bombBadge.y = cellW * 0.28;
     } else {
-      node.bombBadge.visible = false;
+      slot.bombBadge.visible = false;
+    }
+  }
+
+  // حارس تطابق ذاتي يتحقق من تطابق الـ 48 خانة مع engine.board.grid الحي عند السكون
+  function verifyAgainstLiveGrid() {
+    if (typeof liveBoardGetter !== 'function' || !slotMatrix.length) return;
+    let liveGrid = null;
+    try { liveGrid = liveBoardGetter(); } catch (_) { return; }
+    if (!liveGrid || liveGrid.length !== slotRows || !liveGrid[0] || liveGrid[0].length !== slotCols) return;
+
+    const { cellW, gap } = currentMetrics;
+    const step = cellW + gap;
+    let mismatches = 0;
+
+    for (let r = 0; r < slotRows; r++) {
+      for (let c = 0; c < slotCols; c++) {
+        const cell = liveGrid[r][c];
+        const slot = slotMatrix[r][c];
+        const sig = cellSignature(cell);
+        if (slot.sig !== sig) {
+          mismatches++;
+          slot.uid = cell && cell.uid !== undefined && cell.uid !== null ? String(cell.uid) : `px_${r}_${c}`;
+          slot.sig = sig;
+          slot.baseX = c * step + cellW * 0.5;
+          slot.baseY = r * step + cellW * 0.5;
+          slot.ox = 0;
+          slot.oy = 0;
+          slot.vy = 0;
+          slot.falling = false;
+          updateSlotVisuals(slot, cell, cellW);
+        }
+      }
+    }
+    if (mismatches > 0) {
+      lastSnapshot = liveGrid.map((row) => row.map((cell) => (cell ? { ...cell } : null)));
     }
   }
 
@@ -283,99 +389,108 @@
     elapsedSec += dt;
     const { cellW, gap } = currentMetrics;
     const step = cellW + gap;
+    let anyFalling = false;
 
-    // 1) تحديث فيزياء الجاذبية والانزلاق والارتداد المرن لجميع الأحجار الـ 48
-    for (const node of activeNodes.values()) {
-      const isDragged = dragState && (dragState.uid === node.uid || (dragState.r === node.r && dragState.c === node.c));
-      let goalX = node.tx;
-      let goalY = node.ty;
+    // 1. تحديث فيزياء الجاذبية والانزلاق والارتداد المرن لمصفوفة الـ 48 خانة الثابتة
+    for (let r = 0; r < slotRows; r++) {
+      const row = slotMatrix[r];
+      if (!row) continue;
+      for (let c = 0; c < slotCols; c++) {
+        const slot = row[c];
+        if (!slot || !slot.root.visible) continue;
 
-      if (isDragged) {
-        goalX += dragState.dx;
-        goalY += dragState.dy;
-      }
+        const isDragged = Boolean(dragState && dragState.r === r && dragState.c === c);
+        let extraX = isDragged ? dragState.dx : 0;
+        let extraY = isDragged ? dragState.dy : 0;
 
-      if (node.bounceT > 0) {
-        node.bounceT = Math.max(0, node.bounceT - dt * 5.2);
-        const s = Math.sin(node.bounceT * Math.PI);
-        goalX += node.bounceDx * s;
-        goalY += node.bounceDy * s;
-        node.main.tint = node.bounceT > 0.2 ? 0xff9999 : 0xffffff;
-      } else if (node.main.tint !== 0xffffff) {
-        node.main.tint = 0xffffff;
-      }
-
-      if (node.falling && !isDragged) {
-        // سقوط حر بتسارع جاذبي حقيقي حتى لحظة الارتطام
-        node.vy += 2650 * dt;
-        node.root.y += node.vy * dt;
-        node.root.x += (goalX - node.root.x) * (1 - Math.exp(-24 * dt));
-        if (node.root.y >= goalY) {
-          node.root.y = goalY;
-          node.falling = false;
-          const impact = Math.min(0.18, Math.max(0.08, node.vy / 3400));
-          node.vy = 0;
-          // ارتداد مرن (Squash & Stretch) عند لحظة الهبوط!
-          node.sx = 1 + impact;
-          node.sy = 1 - impact;
-          node.vsx = 0;
-          node.vsy = 0;
+        if (slot.bounceT > 0) {
+          slot.bounceT = Math.max(0, slot.bounceT - dt * 5.2);
+          const s = Math.sin(slot.bounceT * Math.PI);
+          extraX += slot.bounceDx * s;
+          extraY += slot.bounceDy * s;
+          slot.main.tint = slot.bounceT > 0.2 ? 0xff9999 : 0xffffff;
+        } else if (slot.main.tint !== 0xffffff) {
+          slot.main.tint = 0xffffff;
         }
-      } else {
-        const k = isDragged ? 38 : 22;
-        const factor = 1 - Math.exp(-k * dt);
-        node.root.x += (goalX - node.root.x) * factor;
-        node.root.y += (goalY - node.root.y) * factor;
-      }
 
-      // نابض مرن لاستعادة النسبة الطبيعية (1, 1)
-      const targetScale = isDragged ? 1.09 : 1.0;
-      const stiffness = 260;
-      const damping = 18;
-      node.vsx += ((targetScale - node.sx) * stiffness - node.vsx * damping) * dt;
-      node.vsy += ((targetScale - node.sy) * stiffness - node.vsy * damping) * dt;
-      node.sx += node.vsx * dt;
-      node.sy += node.vsy * dt;
-
-      // نبض طفيف للقنابل الموقوتة العاجلة (💣1)
-      let pulse = 1;
-      if (node.bombTimer === 1) {
-        pulse = 1 + Math.sin(elapsedSec * 14) * 0.055;
-      }
-      node.root.scale.set(node.sx * pulse, node.sy * pulse);
-
-      // لمعان زجاجي دوري وتوهّج ضوئي للقطع الخارقة والذهبية
-      if (node.isShiny) {
-        const cyc = (elapsedSec * 0.9 + node.sheenPhase) % 2.6;
-        if (cyc < 0.55) {
-          const p = cyc / 0.55;
-          node.sheen.visible = true;
-          node.sheen.x = (p - 0.5) * cellW * 0.85;
-          node.sheen.alpha = Math.sin(p * Math.PI) * 0.68;
-        } else {
-          node.sheen.visible = false;
+        if (slot.falling && !isDragged) {
+          anyFalling = true;
+          slot.vy += 2650 * dt;
+          slot.oy += slot.vy * dt;
+          slot.ox *= Math.exp(-24 * dt);
+          if (slot.oy >= 0) {
+            slot.oy = 0;
+            slot.ox = 0;
+            slot.falling = false;
+            const impact = Math.min(0.18, Math.max(0.08, slot.vy / 3400));
+            slot.vy = 0;
+            slot.sx = 1 + impact;
+            slot.sy = 1 - impact;
+            slot.vsx = 0;
+            slot.vsy = 0;
+          }
+        } else if (!isDragged) {
+          const damp = Math.exp(-24 * dt);
+          if (Math.abs(slot.ox) > 0.25) slot.ox *= damp;
+          else slot.ox = 0;
+          if (Math.abs(slot.oy) > 0.25) slot.oy *= damp;
+          else slot.oy = 0;
         }
-        if (node.glow.visible) {
-          node.glow.alpha = 0.34 + 0.24 * Math.sin(elapsedSec * 4.5 + node.sheenPhase);
+
+        slot.root.x = slot.baseX + slot.ox + extraX;
+        slot.root.y = slot.baseY + slot.oy + extraY;
+
+        // نابض مرن لاستعادة الحجم الطبيعي (1, 1)
+        const targetScale = isDragged ? 1.09 : 1.0;
+        const stiffness = 260;
+        const damping = 18;
+        slot.vsx += ((targetScale - slot.sx) * stiffness - slot.vsx * damping) * dt;
+        slot.vsy += ((targetScale - slot.sy) * stiffness - slot.vsy * damping) * dt;
+        slot.sx += slot.vsx * dt;
+        slot.sy += slot.vsy * dt;
+
+        let pulse = 1;
+        if (slot.bombTimer === 1) {
+          pulse = 1 + Math.sin(elapsedSec * 14) * 0.055;
+        }
+        slot.root.scale.set(slot.sx * pulse, slot.sy * pulse);
+
+        // لمعان زجاجي دوري وتوهّج ضوئي للقطع الخارقة والذهبية
+        if (slot.isShiny) {
+          const cyc = (elapsedSec * 0.9 + slot.sheenPhase) % 2.6;
+          if (cyc < 0.55) {
+            const p = cyc / 0.55;
+            slot.sheen.visible = true;
+            slot.sheen.x = (p - 0.5) * cellW * 0.85;
+            slot.sheen.alpha = Math.sin(p * Math.PI) * 0.68;
+          } else {
+            slot.sheen.visible = false;
+          }
+          if (slot.glow.visible) {
+            slot.glow.alpha = 0.34 + 0.24 * Math.sin(elapsedSec * 4.5 + slot.sheenPhase);
+          }
         }
       }
     }
 
-    // 2) تحديث القطع المتفجرة وإعادتها لتجمّع الكائنات
-    for (let i = poppingNodes.length - 1; i >= 0; i--) {
-      const pn = poppingNodes[i];
-      pn.popLife += dt;
-      const t = Math.min(1, pn.popLife / 0.16);
-      const sc = 1 + t * 0.32;
-      pn.root.scale.set(sc, sc);
-      pn.root.alpha = Math.max(0, 1 - t);
+    // 2. تحديث وميض تفجير القطع العابرة في popLayer
+    for (let i = poppingSprites.length - 1; i >= 0; i--) {
+      const item = poppingSprites[i];
+      item.life += dt;
+      const t = Math.min(1, item.life / item.maxLife);
+      const sz = item.baseW * (1 + t * 0.32);
+      item.sp.width = sz;
+      item.sp.height = sz;
+      item.sp.alpha = Math.max(0, 1 - t);
       if (t >= 1) {
-        poppingNodes.splice(i, 1);
-        recycleNode(pn);
+        if (item.sp.parent) item.sp.parent.removeChild(item.sp);
+        item.sp.visible = false;
+        if (popPool.length < 64) popPool.push(item.sp);
+        poppingSprites.splice(i, 1);
       }
     }
 
-    // 3) تحديث هالات التحديد والتلميح والسحب
+    // 3. تحديث هالات التحديد والتلميح والسحب
     if (selRingSprite) {
       if (currentSelected) {
         selRingSprite.visible = true;
@@ -419,7 +534,14 @@
       }
     }
 
-    // 4. تحديث مؤثرات المرحلة 3 (WebGL VFX & Shaders) على نفس حلقة 60fps
+    // 4. فحص التطابق الذاتي الحتمي مع المصفوفة الحية عند السكون كل 0.35ث
+    verifyAccumSec += dt;
+    if (verifyAccumSec >= 0.35 && !anyFalling && !dragState) {
+      verifyAccumSec = 0;
+      verifyAgainstLiveGrid();
+    }
+
+    // 5. تحديث مؤثرات المرحلة 3 (WebGL VFX & Shaders) على نفس حلقة 60fps
     if (tickListeners.size > 0) {
       tickListeners.forEach((fn) => { try { fn(dt, elapsedSec); } catch (_) {} });
     }
@@ -459,7 +581,8 @@
           backgroundAlpha: 0,
           antialias: true,
           autoDensity: true,
-          resolution: Math.min(window.devicePixelRatio || 1, 2),
+          roundPixels: true,
+          resolution: Math.min(window.devicePixelRatio || 1, document.body.classList.contains('gfx-balanced86') ? 2 : 3),
           powerPreference: 'high-performance'
         });
       } catch (_) {
@@ -539,109 +662,114 @@
     if (!isActive) {
       if (!hasPixiAndWebGL() || !attach(boardBoxRef)) return false;
     }
-    if (!snapshot || !snapshot.length || !textures) return false;
+    if (!snapshot || !snapshot.length || !snapshot[0] || !textures) return false;
+
+    const rows = snapshot.length;
+    const cols = snapshot[0].length;
+    currentMetrics.rows = rows;
+    currentMetrics.cols = cols;
 
     syncCanvasSize();
     rebuildGridBackdrop();
+    ensureSlotMatrix(rows, cols);
 
     const { cellW, gap } = currentMetrics;
     const step = cellW + gap;
     const animateNewFromTop = opts.animateNewFromTop !== false;
-    const activeUids = new Set();
-    const expectedRoots = new Set();
 
-    for (let r = 0; r < snapshot.length; r++) {
-      for (let c = 0; c < snapshot[r].length; c++) {
+    // 1. تسجيل المواقع السابقة للـ uid قبل الكتابة لحساب حركة السقوط/التبديل والتفجير بدقة
+    const prevByUid = new Map();
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const s = slotMatrix[r][c];
+        if (s && s.uid && s.root.visible) {
+          prevByUid.set(s.uid, { r, c, texKey: s.texKey, x: s.baseX, y: s.baseY });
+        }
+      }
+    }
+
+    const nextUids = new Set();
+
+    // 2. كتابة كل خانة (r, c) مباشرة وحتمياً من اللقطة الحية في مصفوفة الـ 48 خانة
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
         const cell = snapshot[r][c];
-        if (!cell) continue;
+        const slot = slotMatrix[r][c];
+        const baseX = c * step + cellW * 0.5;
+        const baseY = r * step + cellW * 0.5;
+        slot.baseX = baseX;
+        slot.baseY = baseY;
+
+        if (!cell) {
+          updateSlotVisuals(slot, null, cellW);
+          continue;
+        }
+
         const uidKey = String(cell.uid !== undefined && cell.uid !== null ? cell.uid : `px_${r}_${c}_${cell.type || 0}`);
-        activeUids.add(uidKey);
+        nextUids.add(uidKey);
+        const prev = prevByUid.get(uidKey);
+        slot.uid = uidKey;
+        slot.sig = cellSignature(cell);
 
-        const targetX = c * step + cellW * 0.5;
-        const targetY = r * step + cellW * 0.5;
-
-        let node = activeNodes.get(uidKey);
-        if (!node) {
-          node = acquireNode();
-          node.uid = uidKey;
-          node.r = r;
-          node.c = c;
-          node.tx = targetX;
-          node.ty = targetY;
-          if (animateNewFromTop) {
-            node.root.x = targetX;
-            node.root.y = Math.min(-cellW * 0.45, targetY - cellW * 1.55);
-            node.vy = 180;
-            node.falling = true;
-            node.sx = 0.90;
-            node.sy = 1.12;
-          } else {
-            node.root.x = targetX;
-            node.root.y = targetY;
-            node.falling = false;
-          }
-          tileLayer.addChild(node.root);
-          activeNodes.set(uidKey, node);
-        } else {
-          const prevY = node.ty;
-          node.r = r;
-          node.c = c;
-          node.tx = targetX;
-          node.ty = targetY;
-          if (node.root.parent !== tileLayer) {
-            tileLayer.addChild(node.root);
-          }
-          if (!animateNewFromTop) {
-            node.falling = false;
-            node.vy = 0;
-            node.root.x = targetX;
-            node.root.y = targetY;
-          } else if (targetY > prevY + cellW * 0.4 && !node.falling) {
-            // قطعة تسقط لصف أدنى بجاذبية حقيقية
-            node.falling = true;
-            node.vy = Math.max(node.vy, 140);
-          }
-        }
-        updateNodeVisuals(node, cell, cellW);
-        expectedRoots.add(node.root);
-      }
-    }
-
-    // نقل القطع المكسورة إلى طبقة التفجير (popLayer) لتتمدد وتختفي بنعومة ثم تعود لـ Object Pool
-    for (const [uid, node] of activeNodes.entries()) {
-      if (!activeUids.has(uid)) {
-        activeNodes.delete(uid);
-        node.falling = false;
-        node.popLife = 0;
-        if (node.root.parent) node.root.parent.removeChild(node.root);
         if (animateNewFromTop) {
-          popLayer.addChild(node.root);
-          poppingNodes.push(node);
+          if (prev) {
+            if (prev.r < r) {
+              // سقوط عمودي بجاذبية حقيقية نحو صف أدنى
+              slot.ox = (prev.c - c) * step;
+              slot.oy = (prev.r - r) * step;
+              slot.vy = 160;
+              slot.falling = true;
+            } else if (prev.r !== r || prev.c !== c) {
+              // انزلاق تبديل ناعم
+              slot.ox = (prev.c - c) * step;
+              slot.oy = (prev.r - r) * step;
+              slot.vy = 0;
+              slot.falling = false;
+            }
+          } else {
+            // حجر جديد هابط من أعلى الرقعة
+            slot.ox = 0;
+            slot.oy = Math.min(-cellW * 1.15, -(r + 1) * step * 0.45);
+            slot.vy = 180;
+            slot.falling = true;
+            slot.sx = 0.90;
+            slot.sy = 1.12;
+          }
         } else {
-          recycleNode(node);
+          // مزامنة مستقرة: تثبيت فوري 100% في الموضع الدقيق
+          slot.ox = 0;
+          slot.oy = 0;
+          slot.vy = 0;
+          slot.falling = false;
         }
+
+        updateSlotVisuals(slot, cell, cellW);
+        slot.root.x = baseX + slot.ox;
+        slot.root.y = baseY + slot.oy;
       }
     }
 
-    // v100.1: تطهير صارم لأي Sprite يتيم أو متراكب داخل tileLayer لمنع أي انفصال بصري نهائياً
-    for (let i = tileLayer.children.length - 1; i >= 0; i--) {
-      const child = tileLayer.children[i];
-      if (!expectedRoots.has(child)) {
-        tileLayer.removeChildAt(i);
-      }
+    // 3. تشغيل وميض التفجير العابر لأي حجر اختفى من اللقطة (في popLayer منفصلة لا تمس tileLayer)
+    if (animateNewFromTop) {
+      prevByUid.forEach((info, uid) => {
+        if (!nextUids.has(uid)) {
+          spawnPopBurst(info.texKey, info.x, info.y, cellW);
+        }
+      });
+    } else {
+      clearPopSprites();
     }
+
+    verifyAccumSec = 0;
     return true;
   }
 
   function setDragState(info) {
     dragState = info || null;
-    if (dragState && tileLayer) {
-      for (const node of activeNodes.values()) {
-        if (node.r === dragState.r && node.c === dragState.c) {
-          // رفع القطعة المسحوبة فوق بقية الأحجار
-          tileLayer.setChildIndex(node.root, tileLayer.children.length - 1);
-          break;
-        }
+    if (dragState && tileLayer && slotMatrix[dragState.r] && slotMatrix[dragState.r][dragState.c]) {
+      const s = slotMatrix[dragState.r][dragState.c];
+      if (s && s.root && s.root.parent === tileLayer) {
+        tileLayer.setChildIndex(s.root, tileLayer.children.length - 1);
       }
     }
   }
@@ -650,17 +778,10 @@
     if (!isActive || !inv) return;
     const dx = (inv.c2 - inv.c1) * 9;
     const dy = (inv.r2 - inv.r1) * 9;
-    for (const node of activeNodes.values()) {
-      if (node.r === inv.r1 && node.c === inv.c1) {
-        node.bounceT = 1;
-        node.bounceDx = dx;
-        node.bounceDy = dy;
-      } else if (node.r === inv.r2 && node.c === inv.c2) {
-        node.bounceT = 1;
-        node.bounceDx = -dx;
-        node.bounceDy = -dy;
-      }
-    }
+    const s1 = slotMatrix[inv.r1] && slotMatrix[inv.r1][inv.c1];
+    const s2 = slotMatrix[inv.r2] && slotMatrix[inv.r2][inv.c2];
+    if (s1) { s1.bounceT = 1; s1.bounceDx = dx; s1.bounceDy = dy; }
+    if (s2) { s2.bounceT = 1; s2.bounceDx = -dx; s2.bounceDy = -dy; }
   }
 
   function setPaused(paused) {
@@ -674,13 +795,25 @@
     dragState = null;
     currentSelected = null;
     currentHint = null;
-    for (const node of activeNodes.values()) recycleNode(node);
-    activeNodes.clear();
-    while (poppingNodes.length) recycleNode(poppingNodes.pop());
+    clearPopSprites();
+    for (let r = 0; r < slotRows; r++) {
+      for (let c = 0; c < slotCols; c++) {
+        const s = slotMatrix[r] && slotMatrix[r][c];
+        if (s) {
+          s.root.visible = false;
+          s.uid = '';
+          s.sig = '';
+          s.ox = 0;
+          s.oy = 0;
+          s.falling = false;
+        }
+      }
+    }
     notifyStateListeners('cleared');
   }
 
   function detach() {
+    liveBoardGetter = null;
     clearBoardNodes();
     disableAndFallbackToDom();
   }
@@ -708,8 +841,9 @@
   });
 
   window.TowerPixiBoard99 = {
-    version: '1.2',
+    version: '2.1',
     isEnabled: () => isActive,
+    setLiveBoardGetter: (fn) => { liveBoardGetter = typeof fn === 'function' ? fn : null; },
     getRuntime: () => ({
       app,
       stage: app ? app.stage : null,

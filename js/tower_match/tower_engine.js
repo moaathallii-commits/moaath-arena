@@ -20,11 +20,11 @@
     lolo:      { id: "lolo",      name: "لولو النشيطة",    tier: "standard", archetype: "attack", quote: "سرعة البرق! كمّل!",       skillName: "ومضة السرعة",   skillType: "convert_and_dmg", passive: { scoreMult: 1.06 },                    skillPower: { convertTo: "bolt", count: 4, directDmg: 35 } },
     noor:      { id: "noor",      name: "نور الهادئة",     tier: "standard", archetype: "time",   quote: "هدوء وتركيز.. ضربة رائعة!",skillName: "سكينة الزمن",   skillType: "freeze_time",     passive: { clockBonusSec: 0.35 },                skillPower: { freezeSec: 5, addSec: 2 } },
     chef:      { id: "chef",      name: "الشيف الماهر",    tier: "standard", archetype: "attack", quote: "وصفة نارية على أصولها!",  skillName: "وصفة الهجوم",   skillType: "convert_and_dmg", passive: { swordDmgMult: 1.08 },                 skillPower: { convertTo: "sword", count: 4, directDmg: 35 } },
-    pastry:    { id: "pastry",    name: "صانعة الحلويات",  tier: "standard", archetype: "logic",  quote: "أحلى كومبو في الساحة!",   skillName: "مكافأة الضيافة",skillType: "coin_burst",      passive: { coinScoreMult: 1.08 },                skillPower: { bonusScore: 180, addSec: 2 } },
+    pastry:    { id: "pastry",    name: "ليث الخيميائي",  tier: "standard", archetype: "logic",  quote: "أحلى كومبو في الساحة!",   skillName: "مكافأة الضيافة",skillType: "coin_burst",      passive: { coinScoreMult: 1.08 },                skillPower: { bonusScore: 180, addSec: 2 } },
     athlete:   { id: "athlete",   name: "البطل الرياضي",   tier: "standard", archetype: "attack", quote: "قوة ولياقة! لا تتوقف!",   skillName: "ضربة الاندفاع", skillType: "blast_row",       passive: { comboDmgMult: 1.10 },                 skillPower: { directDmg: 50 } },
     sheikh:    { id: "sheikh",    name: "شيخ الشباب",      tier: "standard", archetype: "attack", quote: "فزعة الأبطال! أبدعت!",    skillName: "فزعة الساحة",   skillType: "blast_row",       passive: { skillChargeMult: 1.10 },              skillPower: { directDmg: 45, addSec: 1.5 } },
     saver:     { id: "saver",     name: "خبير التوفير",    tier: "standard", archetype: "logic",  quote: "صفقة رابحة 100%!",        skillName: "صفقة ذكية",     skillType: "coin_burst",      passive: { safeRetainBonus: 0.08 },              skillPower: { bonusScore: 200, directDmg: 20 } },
-    homemaker: { id: "homemaker", name: "رفيقة المنزل",    tier: "standard", archetype: "logic",  quote: "ترتيب ونظام ولا أروع!",   skillName: "ترتيب اللوحة",  skillType: "convert_and_dmg", passive: { bossDmgMult: 1.10 },                  skillPower: { convertTo: "emerald", count: 4, directDmg: 35 } },
+    homemaker: { id: "homemaker", name: "طارق قائد الميدان",    tier: "standard", archetype: "logic",  quote: "ترتيب ونظام ولا أروع!",   skillName: "ترتيب اللوحة",  skillType: "convert_and_dmg", passive: { bossDmgMult: 1.10 },                  skillPower: { convertTo: "emerald", count: 4, directDmg: 35 } },
 
     // === 9 شخصيات VIP (نفس السقف التنافسي العادل تماماً — تميّزها في XP والـ Cashback والهيبة) ===
     coach_sakhr:    { id: "coach_sakhr",    name: "كابتن صخر",    tier: "vip", archetype: "attack", quote: "حطّم البرج بقوة الصخر!",     skillName: "زلزال الصخر",    skillType: "blast_row",       passive: { swordDmgMult: 1.08 },    skillPower: { directDmg: 52 } },
@@ -39,9 +39,9 @@
   };
 
   const FLOOR_MODIFIERS = [
-    { id: "sword_storm", label: "⚔️ عاصفة السيوف: ضرر السيوف ×1.5", swordMult: 1.5 },
-    { id: "time_surge", label: "⏱️ زمن مضاعف: الساعات تمنح وقتاً مضاعفاً", clockMult: 2.0 },
-    { id: "coin_rain", label: "🪙 مطر العملات: نقاط العملات ×1.5", coinMult: 1.5 }
+    { id: "sword_storm", label: "⚔️ سيوف ×1.5", swordMult: 1.5 },
+    { id: "time_surge", label: "⏱️ ساعات ×2", clockMult: 2.0 },
+    { id: "coin_rain", label: "🪙 عملات ×1.5", coinMult: 1.5 }
   ];
 
   const ROGUELIKE_PERKS = [
@@ -130,11 +130,20 @@
       this.equippedSkillId = String(config.equippedSkillId || "").trim();
       this.equippedSkillName = String(config.equippedSkillName || "").trim();
       this.opponentTargetScore = Number(config.opponentTargetScore || 0);
+      this.globalRecordScore = Math.max(0, Number(config.globalRecordScore || config.opponentTargetScore || 0));
+      this.arenaMode = String(config.arenaMode || config.mode || "record");
       this.isBalancedPvp = this.mode === "pvp";
       this.dynamicBoostPct = this.isBalancedPvp ? 0 : Math.max(0, Number(config.dynamicBoostPct || 0));
       this.dynamicBoostMult = 1 + (this.dynamicBoostPct / 100);
       this.ceilingGuardianSpawned = false;
       this.ceilingGuardianActive = false;
+      this.supremePhase = 0; // 0 = عادي | 1 = الحارس المطلق (20%) | 2 = ضربة الغضب (1% + قدرة كل 2ث)
+      this.supremeAwaitingStart = false;
+      this.supremeGuardianInfo = null;
+      this._supremeScoreFrac = 0;
+      this._supremeElapsedSec = 0;
+      this._supremeRageHazardTimer = 2.0;
+      this._cinematicTimer = null;
 
       this.board = new window.MoaathTowerBoard.TowerBoard({
         rows: config.rows || 8, cols: config.cols || 6, seed: this.seed
@@ -236,6 +245,13 @@
       this.bossesDefeated = 0;
       this.ceilingGuardianSpawned = false;
       this.ceilingGuardianActive = false;
+      this.supremePhase = 0;
+      this.supremeAwaitingStart = false;
+      this.supremeGuardianInfo = null;
+      this._supremeScoreFrac = 0;
+      this._supremeElapsedSec = 0;
+      this._supremeRageHazardTimer = 2.0;
+      if (this._cinematicTimer) { clearTimeout(this._cinematicTimer); this._cinematicTimer = null; }
       this.specialsDetonated = 0;
       this.supremeDefeatedCount = 0;
       this.elapsedMs = 0;
@@ -304,14 +320,15 @@
       if (this.status !== "playing" || !this.finisherReady || this.guardianHp <= 0) return { ok: false };
       this.finisherReady = false;
       const prevHp = this.guardianHp;
-      const finisherDmg = prevHp + Math.max(40, Math.round(this.guardianMaxHp * 0.12));
+      const rawFinDmg = prevHp + Math.max(40, Math.round(this.guardianMaxHp * 0.12));
+      const finisherDmg = this.supremePhase > 0 ? Math.max(1, Math.round(rawFinDmg * this.getSupremeRate())) : rawFinDmg;
       const excess = Math.max(0, finisherDmg - prevHp);
       if (excess > 0) this.pendingOverkillDmg += Math.round(excess * 0.30);
 
-      this.guardianHp = 0;
+      this.guardianHp = this.supremePhase > 0 ? Math.max(0, prevHp - finisherDmg) : 0;
       const addedSec = this.ceilingGuardianActive ? 0 : 3.0;
       if (addedSec > 0) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
-      const bonusScore = Math.max(10, Math.round((150 * this.riskMultiplier * this.dynamicBoostMult) / 20));
+      const bonusScore = this._scaleSupremeScore(Math.max(10, Math.round((150 * this.riskMultiplier * this.dynamicBoostMult) / 20)));
       this.score += bonusScore;
 
       this.board.clearAllTickingBombs();
@@ -328,9 +345,153 @@
         bossName: this.bossTheme?.name || "زعيم البرج",
         state: this.getPublicState()
       };
-      this._emit("finisherExecuted", payload);
-      this._onFloorDefeated();
+      this._emit("finisherExecuted", { ...payload, personaId: this.personaId, persona: this.persona });
+      // v103: تجميد العداد 1.55 ثانية للاستمتاع بالضربة القاضية الشخصية الكاملة قبل الانتقال
+      this.stopTimer();
+      this.status = "cinematic_pause";
+      if (this._cinematicTimer) clearTimeout(this._cinematicTimer);
+      this._cinematicTimer = setTimeout(() => {
+        this._cinematicTimer = null;
+        if (this.status === "cinematic_pause") {
+          this.status = "playing";
+          if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status === "playing") this._onFloorDefeated();
+          if (this.status === "playing") this._startTimer();
+        }
+      }, 1550);
       return { ok: true, ...payload };
+    }
+
+    // v103: مضاعفات الحارس المطلق (100% عادي | 20% الحارس المطلق | 1% بعد ضربة الغضب)
+    getSupremeRate() {
+      if (this.supremePhase === 2) return 0.01;
+      if (this.supremePhase === 1) return 0.20;
+      return 1.0;
+    }
+
+    _scaleSupremeScore(rawPoints) {
+      const rate = this.getSupremeRate();
+      if (rate >= 1) return Math.max(1, Math.round(rawPoints));
+      const exact = rawPoints * rate + this._supremeScoreFrac;
+      const whole = Math.floor(exact);
+      this._supremeScoreFrac = exact - whole;
+      return whole;
+    }
+
+    _resolveSupremeInfo() {
+      const gData = (window.ArenaGuardian38 && window.ArenaGuardian38.data) || null;
+      const charId = String((gData && gData.characterId) || "butler_farid");
+      const holderName = String((gData && gData.name) || "حامل الرقم القياسي");
+      const elemByChar = {
+        coach_sakhr:    { elem: "fire",      color: "#f97316", skillName: "حرق اللهب البركاني",   badge: "🔥 إحراق مكعبات" },
+        grand_chef:     { elem: "fire",      color: "#ef4444", skillName: "جحيم الأفران الملكي",  badge: "🔥 إحراق مكعبات" },
+        chef:           { elem: "fire",      color: "#fb923c", skillName: "لهب الفرن القرمزي",    badge: "🔥 إحراق مكعبات" },
+        princess_layla: { elem: "frost",     color: "#22d3ee", skillName: "تجميد الكريستال",      badge: "❄️ تجميد مكعبات" },
+        anime_ritaj:    { elem: "frost",     color: "#38bdf8", skillName: "عاصفة الكريستال",      badge: "❄️ تجميد مكعبات" },
+        noor:           { elem: "frost",     color: "#7dd3fc", skillName: "تجميد النور الصافي",   badge: "❄️ تجميد مكعبات" },
+        butler_farid:   { elem: "shadow",    color: "#9333ea", skillName: "عباءة الظلام",         badge: "🌑 إخفاء مكعبات" },
+        anime_ryu:      { elem: "shadow",    color: "#a855f7", skillName: "ضباب الساموراي",       badge: "🌑 إخفاء مكعبات" },
+        homemaker:      { elem: "shadow",    color: "#c084fc", skillName: "ستار الظلال",          badge: "🌑 إخفاء مكعبات" },
+        anime_zain:     { elem: "lightning", color: "#facc15", skillName: "صاعقة استنزاف الطاقة", badge: "⚡ صعق واستنزاف" },
+        friend_fadi:    { elem: "lightning", color: "#3b82f6", skillName: "عاصفة البرق المزدوج",  badge: "⚡ صعق واستنزاف" },
+        lolo:           { elem: "lightning", color: "#38bdf8", skillName: "إعصار الصواعق",        badge: "⚡ صعق واستنزاف" },
+        athlete:        { elem: "lightning", color: "#22c55e", skillName: "شرارة الاندفاع",       badge: "⚡ صعق واستنزاف" },
+        friend_saad:    { elem: "cosmic",    color: "#c084fc", skillName: "عاصفة العرش الكونية",  badge: "🌌 صدع كوني" },
+        buddy:          { elem: "cosmic",    color: "#f59e0b", skillName: "صدع الفجر الكوني",     badge: "🌌 صدع كوني" },
+        sheikh:         { elem: "cosmic",    color: "#d4af37", skillName: "ختم الحكمة الكوني",    badge: "🌌 صدع كوني" },
+        pastry:         { elem: "cosmic",    color: "#ec4899", skillName: "تحويل الخيمياء",       badge: "🌌 صدع كوني" },
+        saver:          { elem: "cosmic",    color: "#14b8a6", skillName: "قفل الخزائن الكوني",   badge: "🌌 صدع كوني" }
+      };
+      const meta = elemByChar[charId] || elemByChar.butler_farid;
+      const target = Math.max(0, Number((gData && gData.targetScore) || this.opponentTargetScore || 0));
+      return {
+        charId,
+        holderName,
+        elem: meta.elem,
+        color: meta.color,
+        badge: meta.badge,
+        skillName: meta.skillName,
+        isVip: Boolean(gData && gData.isVip),
+        target
+      };
+    }
+
+    _awakenSupremeGuardian(targetScore) {
+      if (this.supremePhase > 0) return;
+      const info = this._resolveSupremeInfo();
+      info.target = targetScore;
+      this.supremeGuardianInfo = info;
+      this.supremePhase = 1;
+      this.supremeAwaitingStart = true;
+      this.ceilingGuardianSpawned = true;
+      this.ceilingGuardianActive = true;
+      this.isBossFloor = true;
+      this._supremeScoreFrac = 0;
+      this._supremeElapsedSec = 0;
+      this._supremeRageHazardTimer = 2.0;
+
+      if (this.score > targetScore + 1) {
+        this.score = targetScore + 1;
+      }
+
+      this.guardianMaxHp = Math.max(1200, Math.round(this.guardianMaxHp * 2.8));
+      this.guardianHp = this.guardianMaxHp;
+      this.bossAttackMaxSec = 7.0;
+      this.bossAttackCooldownSec = 6.0;
+      this.finisherReady = false;
+      this.bossTheme = {
+        tier: 99,
+        name: "👑 الحارس المطلق",
+        accent: info.color,
+        bgTop: "#24041c",
+        bgBot: "#080312",
+        src: `./assets/guardians/${info.charId}_evil.jpg?v=48`,
+        isNemesis: true,
+        isSupreme: true,
+        ability: `قوة الضربات والنقاط 20% • ${info.skillName}`
+      };
+
+      // v103: إيقاف المباراة والعدّاد تماماً حتى يضغط اللاعب زر بدء المواجهة!
+      this.stopTimer();
+      this.status = "paused";
+      this._emit("supremeAwaken", { info, hp: this.guardianMaxHp, state: this.getPublicState() });
+      this._emit("ceilingGuardian", { name: this.bossTheme.name, hp: this.guardianMaxHp, info, awaitingClick: true });
+    }
+
+    beginSupremeBattle() {
+      if (!this.supremeAwaitingStart) return false;
+      this.supremeAwaitingStart = false;
+      if (this.status === "paused") {
+        this.status = "playing";
+        this._startTimer();
+      }
+      this._emit("supremeBattleStarted", { info: this.supremeGuardianInfo, state: this.getPublicState() });
+      return true;
+    }
+
+    _triggerSupremeRage() {
+      if (this.supremePhase !== 1) return;
+      this.supremePhase = 2;
+      this._supremeScoreFrac = 0;
+      this._supremeRageHazardTimer = 2.0;
+      const info = this.supremeGuardianInfo || this._resolveSupremeInfo();
+      this.bossTheme = {
+        ...(this.bossTheme || {}),
+        name: "🔥 غضب الحارس المطلق",
+        ability: `الضرر والنقاط 1% • ${info.skillName} كل 2ث`
+      };
+      this.stopTimer();
+      this.status = "cinematic_pause";
+      this._emit("supremeRageTriggered", { info, state: this.getPublicState() });
+
+      if (this._cinematicTimer) clearTimeout(this._cinematicTimer);
+      this._cinematicTimer = setTimeout(() => {
+        this._cinematicTimer = null;
+        if (this.status === "cinematic_pause") {
+          this.status = "playing";
+          this._startTimer();
+          this._emit("state", this.getPublicState());
+        }
+      }, 2100);
     }
 
     _calcFloorHp(floorNum) {
@@ -412,8 +573,34 @@
         this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate);
       }
 
+      // v103: إدارة مراحل الحارس المطلق — ضربة الغضب وقدرة العنصر كل 2 ثانية
+      if (this.supremePhase === 1 && !this.supremeAwaitingStart) {
+        this._supremeElapsedSec += dtSec;
+        if (this._supremeElapsedSec >= 14.0) {
+          this._triggerSupremeRage();
+          return;
+        }
+      } else if (this.supremePhase === 2 && this.status === "playing") {
+        this._supremeRageHazardTimer -= dtSec;
+        if (this._supremeRageHazardTimer <= 0) {
+          this._supremeRageHazardTimer = 2.0;
+          const elem = (this.supremeGuardianInfo && this.supremeGuardianInfo.elem) || "shadow";
+          if (typeof this.board.applySupremeRageHazard === "function") {
+            const hz = this.board.applySupremeRageHazard(elem);
+            if (hz.drainSkill > 0) this.skillCharge = Math.max(0, this.skillCharge - hz.drainSkill);
+            this._emit("supremeRageHazard", {
+              elem,
+              info: this.supremeGuardianInfo,
+              affected: hz.affected,
+              boardAfter: hz.boardAfter,
+              state: this.getPublicState()
+            });
+          }
+        }
+      }
+
       // عداد تحذير وهجمة الزعيم
-      if (this.isBossFloor && this.freezeLeftSec <= 0) {
+      if (this.isBossFloor && this.supremePhase < 2 && this.freezeLeftSec <= 0) {
         this.bossAttackCooldownSec = Math.max(0, this.bossAttackCooldownSec - dtSec);
         if (this.bossAttackCooldownSec <= 0) {
           this.bossAttackCooldownSec = this.bossAttackMaxSec;
@@ -577,7 +764,8 @@
         t.specialsTriggered * 30 + t.locksBroken * 15 + (t.iceBroken || 0) * 14 +
         bombReflectDmg;
 
-      const finalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * bossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
+      const baseFinalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * bossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
+      const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * this.getSupremeRate())) : baseFinalDmg;
 
       let addedSec = 0;
       if (byType.clock > 0) addedSec += byType.clock * (0.9 + clockExtra) * clockModMult;
@@ -617,8 +805,9 @@
         t.clearedCount * 10 + byType.coin * 24 * coinMult +
         t.specialsTriggered * 60 + t.locksBroken * 35 + (t.iceBroken || 0) * 25 + goldenBonus;
 
-      // احتساب النقاط المتوازن وتتبع إحصائيات التحليل التفصيلي
-      const gainedScore = Math.max(1, Math.round((rawScore * comboMult * scoreMult * this.riskMultiplier * feverMult * this.dynamicBoostMult) / 20));
+      // احتساب النقاط المتوازن مع تطبيق نسبة الحارس المطلق (20% ثم 1% بعد ضربة الغضب)
+      const baseGainedScore = Math.max(1, Math.round((rawScore * comboMult * scoreMult * this.riskMultiplier * feverMult * this.dynamicBoostMult) / 20));
+      const gainedScore = this._scaleSupremeScore(baseGainedScore);
       this.score += gainedScore;
 
       if (this.matchStats) {
@@ -640,27 +829,16 @@
         this.matchStats.bombsDefused += bombsDefused;
       }
 
-      // Phase 17: Summon Absolute Throne Guardian once record is exceeded by +5%
-      if (!window.ArenaGuardian38 && this.mode === "record" && this.opponentTargetScore > 0 && !this.ceilingGuardianSpawned) {
-        const ceilingTrigger = Math.ceil(this.opponentTargetScore * 1.05);
-        if (this.score >= ceilingTrigger) {
-          this.ceilingGuardianSpawned = true;
-          this.ceilingGuardianActive = true;
-          this.isBossFloor = true;
-          this.guardianMaxHp = Math.max(600, Math.round(this.guardianMaxHp * 2.2));
-          this.guardianHp = this.guardianMaxHp;
-          this.bossAttackMaxSec = 4.5;
-          this.bossAttackCooldownSec = 3.0;
-          this.bossTheme = {
-            tier: 99,
-            name: "👑 حارس العرش المطلق",
-            accent: "#f43f5e",
-            bgTop: "#2e0219",
-            bgBot: "#09040e",
-            isNemesis: true,
-            ability: "يمنع تمديد الوقت ويحرق الثواني بسرعة لمنع تضخم الرقم!"
-          };
-          this._emit("ceilingGuardian", { name: this.bossTheme.name, hp: this.guardianMaxHp });
+      // v103: استيقاظ الحارس المطلق فور كسر الرقم القياسي (تجميد حتى يضغط اللاعب + 20% ثم ضربة الغضب 1%)
+      const supTarget = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
+      if (this.mode !== "pvp" && this.mode !== "practice" && supTarget > 0) {
+        if (this.supremePhase === 0 && this.score > supTarget) {
+          this._awakenSupremeGuardian(supTarget);
+        } else if (this.supremePhase === 1 && !this.supremeAwaitingStart) {
+          const rageScoreMark = supTarget + Math.max(8, Math.round(supTarget * 0.025));
+          if (this.score >= rageScoreMark || this.guardianHp <= Math.round(this.guardianMaxHp * 0.55)) {
+            this._triggerSupremeRage();
+          }
         }
       }
 
@@ -739,7 +917,7 @@
       };
       this._emit("move", payload);
 
-      if (this.guardianHp <= 0) this._onFloorDefeated();
+      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status === "playing") this._onFloorDefeated();
       return { ...res, effects: { damage: finalDmg, addedSec, gainedScore } };
     }
 
@@ -795,13 +973,20 @@
         hint = this.board.findBestHint();
       }
 
-      if (addedSec > 0) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
-      if (bonusScore > 0) this.score += Math.max(1, Math.round((bonusScore * this.riskMultiplier * this.dynamicBoostMult) / 20));
+      if (addedSec > 0 && !this.ceilingGuardianActive) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
+      if (bonusScore > 0) this.score += this._scaleSupremeScore(Math.max(1, Math.round((bonusScore * this.riskMultiplier * this.dynamicBoostMult) / 20)));
       if (directDmg > 0 && this.activeSynergies.skill) {
         directDmg = Math.round(directDmg * 1.35);
       }
       if (directDmg > 0 && this.isBossFloor && this.bossWeakness && this.bossWeakness.type === "star") {
         directDmg = Math.round(directDmg * 1.35);
+      }
+      if (directDmg > 0 && this.supremePhase > 0) {
+        directDmg = Math.max(1, Math.round(directDmg * this.getSupremeRate()));
+      }
+      const supTargetSk = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
+      if (this.mode !== "pvp" && this.mode !== "practice" && supTargetSk > 0 && this.supremePhase === 0 && this.score > supTargetSk) {
+        this._awakenSupremeGuardian(supTargetSk);
       }
       if (directDmg > 0 && this.matchStats) {
         this.matchStats.dmgTotal += directDmg;
@@ -825,7 +1010,7 @@
         boardAfter: boardUpdate || this.board.getSnapshot(), state: this.getPublicState()
       };
       this._emit("skillUsed", payload);
-      if (this.guardianHp <= 0) this._onFloorDefeated();
+      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status === "playing") this._onFloorDefeated();
       return { ok: true, ...payload };
     }
 
@@ -839,6 +1024,7 @@
         : { clearedCount: 6, label: "📖 تفعيل مهارة الكتاب السحري!", boardAfter: this.board.getSnapshot() };
 
       let directDmg = 65 + Math.min(110, Number(fx.clearedCount || 0) * 10);
+      if (this.supremePhase > 0) directDmg = Math.max(1, Math.round(directDmg * this.getSupremeRate()));
       if (this.isBossFloor && this.bossWeakness && this.bossWeakness.type === "star") {
         directDmg = Math.round(directDmg * 1.35);
       }
@@ -871,14 +1057,14 @@
         state: this.getPublicState()
       };
       this._emit("bookSkillUsed", payload);
-      if (this.guardianHp <= 0) this._onFloorDefeated();
+      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status === "playing") this._onFloorDefeated();
       return { ok: true, ...payload };
     }
 
     _onFloorDefeated() {
       const wasBoss = this.isBossFloor;
       this.floorsCleared++;
-      this.score += Math.max(5, Math.round(((wasBoss ? 250 : 80) * this.floor * this.riskMultiplier * this.dynamicBoostMult) / 20));
+      this.score += this._scaleSupremeScore(Math.max(5, Math.round(((wasBoss ? 250 : 80) * this.floor * this.riskMultiplier * this.dynamicBoostMult) / 20)));
 
       if (wasBoss) {
         this.bossesDefeated++;
@@ -949,7 +1135,7 @@
     }
 
     retreatSafely() {
-      if (this.status !== "boss_decision" && this.status !== "playing" && this.status !== "paused") return false;
+      if (this.status !== "boss_decision" && this.status !== "playing" && this.status !== "paused" && this.status !== "cinematic_pause") return false;
       this._finishGame("safe_retreat");
       return true;
     }
@@ -1067,7 +1253,12 @@
         activeSynergies: { ...this.activeSynergies }, perkCounts: { ...this.perkCounts },
         equippedSkillId: this.equippedSkillId,
         equippedSkillName: this.equippedSkillName,
-        bookSkillUsed: this.bookSkillUsed
+        bookSkillUsed: this.bookSkillUsed,
+        globalRecordScore: this.globalRecordScore,
+        supremePhase: this.supremePhase,
+        supremeAwaitingStart: this.supremeAwaitingStart,
+        supremeRatePct: Math.round(this.getSupremeRate() * 100),
+        supremeGuardianInfo: this.supremeGuardianInfo
       };
     }
 
@@ -1103,5 +1294,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "4.0", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "4.1", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();

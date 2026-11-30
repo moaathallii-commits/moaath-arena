@@ -2,13 +2,16 @@
  * Moaath Arena World — Level 3 (Phase 1): Unified GPU Texture Atlas for PixiJS / WebGL (v99)
  * المسار في GitHub: js/tower_match/tower_pixi_atlas.js
  * يجمع جميع الأحجار والقطع الخارقة والعوائق وطبقات الجليد والأقفال والهالات في أطلس رسومي واحد
- * (1024×512 — خلية 128×128 عالية الدقة) مربوط بـ PIXI.BaseTexture واحد فقط
+ * (2048×1024 — خلية HD 256×256 مع Mipmap حاد) مربوط بـ PIXI.BaseTexture واحد فقط
  * ليتم رسم رقعة 6×8 بالكامل في أمر رسم واحد على كرت الشاشة (Single GPU Batch Draw Call).
  */
 (function initTowerPixiAtlasV99() {
   if (window.TowerPixiAtlas99) return;
 
-  const SLOT = 128;
+  const DESIGN_SLOT = 128;
+  const HD_SCALE = 2;
+  const SLOT = DESIGN_SLOT;
+  const PIXEL_SLOT = DESIGN_SLOT * HD_SCALE; // 256px HD حقيقي
   const COLS = 8;
   const ROWS = 4;
 
@@ -39,7 +42,10 @@
     drag_halo:    [4, 2],
     glow_soft:    [5, 2],
     sheen_bar:    [6, 2],
-    slot_bg:      [7, 2]
+    slot_bg:      [7, 2],
+
+    burned_fx:    [0, 3],
+    shadow_veil:  [1, 3]
   };
 
   const TILE_PALETTE = {
@@ -372,6 +378,43 @@
       ctx.lineWidth = 2;
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
       ctx.stroke();
+    } else if (key === 'burned_fx') {
+      const pad = 5;
+      rrect(ctx, ox + pad, oy + pad, SLOT - pad * 2, SLOT - pad * 2, 24);
+      const fg = ctx.createRadialGradient(cx, cy + 8, 6, cx, cy, 56);
+      fg.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
+      fg.addColorStop(0.55, 'rgba(249, 115, 22, 0.48)');
+      fg.addColorStop(1, 'rgba(185, 28, 28, 0.88)');
+      ctx.fillStyle = fg;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#fb923c';
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(ox + 22, oy + SLOT - 12);
+      ctx.quadraticCurveTo(ox + 34, oy + 62, ox + 46, oy + SLOT - 14);
+      ctx.quadraticCurveTo(cx, oy + 46, ox + 82, oy + SLOT - 14);
+      ctx.quadraticCurveTo(ox + 96, oy + 64, ox + 106, oy + SLOT - 12);
+      ctx.closePath();
+      ctx.fill();
+    } else if (key === 'shadow_veil') {
+      const pad = 5;
+      rrect(ctx, ox + pad, oy + pad, SLOT - pad * 2, SLOT - pad * 2, 24);
+      const sg = ctx.createRadialGradient(cx, cy - 8, 8, cx, cy, 60);
+      sg.addColorStop(0, '#3b0764');
+      sg.addColorStop(0.65, '#11061f');
+      sg.addColorStop(1, '#020617');
+      ctx.fillStyle = sg;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#a855f7';
+      ctx.stroke();
+      ctx.fillStyle = '#e9d5ff';
+      ctx.font = '900 62px Tahoma, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', cx, cy + 4);
     }
 
     ctx.restore();
@@ -384,15 +427,22 @@
     img.onload = () => {
       if (!img.naturalWidth || !atlasCtx) return;
       const [col, row] = SLOT_MAP[key];
-      const ox = col * SLOT;
-      const oy = row * SLOT;
-      atlasCtx.clearRect(ox, oy, SLOT, SLOT);
-      if (TILE_PALETTE[key]) {
-        drawJewelBase(atlasCtx, ox, oy, TILE_PALETTE[key]);
-      }
-      const pad = 16;
+      const pxOx = col * PIXEL_SLOT;
+      const pxOy = row * PIXEL_SLOT;
       atlasCtx.save();
-      atlasCtx.drawImage(img, ox + pad, oy + pad, SLOT - pad * 2, SLOT - pad * 2);
+      atlasCtx.setTransform(1, 0, 0, 1, 0, 0);
+      atlasCtx.clearRect(pxOx, pxOy, PIXEL_SLOT, PIXEL_SLOT);
+      if (TILE_PALETTE[key]) {
+        atlasCtx.save();
+        atlasCtx.scale(HD_SCALE, HD_SCALE);
+        drawJewelBase(atlasCtx, col * SLOT, row * SLOT, TILE_PALETTE[key]);
+        atlasCtx.restore();
+      }
+      // رسم صورة PNG الأصلية بكامل حدة 224×224 بكسل مع تنعيم عالي الجودة (HD Sharp)
+      const pxPad = 16;
+      atlasCtx.imageSmoothingEnabled = true;
+      atlasCtx.imageSmoothingQuality = 'high';
+      atlasCtx.drawImage(img, pxOx + pxPad, pxOy + pxPad, PIXEL_SLOT - pxPad * 2, PIXEL_SLOT - pxPad * 2);
       atlasCtx.restore();
       try { baseTexture.update(); } catch (_) {}
     };
@@ -431,24 +481,29 @@
     if (typeof window.PIXI === 'undefined') return null;
 
     atlasCanvas = document.createElement('canvas');
-    atlasCanvas.width = COLS * SLOT;
-    atlasCanvas.height = ROWS * SLOT;
+    atlasCanvas.width = COLS * PIXEL_SLOT;
+    atlasCanvas.height = ROWS * PIXEL_SLOT;
     atlasCtx = atlasCanvas.getContext('2d');
+    atlasCtx.imageSmoothingEnabled = true;
+    atlasCtx.imageSmoothingQuality = 'high';
 
+    atlasCtx.save();
+    atlasCtx.scale(HD_SCALE, HD_SCALE);
     Object.keys(SLOT_MAP).forEach((key) => {
       const [col, row] = SLOT_MAP[key];
       drawVectorIcon(atlasCtx, key, col * SLOT, row * SLOT);
     });
+    atlasCtx.restore();
 
     baseTexture = window.PIXI.BaseTexture.from(atlasCanvas, {
       scaleMode: window.PIXI.SCALE_MODES.LINEAR,
-      mipmap: window.PIXI.MIPMAP_MODES.OFF
+      mipmap: window.PIXI.MIPMAP_MODES.ON
     });
 
     textures = {};
     Object.keys(SLOT_MAP).forEach((key) => {
       const [col, row] = SLOT_MAP[key];
-      const frame = new window.PIXI.Rectangle(col * SLOT, row * SLOT, SLOT, SLOT);
+      const frame = new window.PIXI.Rectangle(col * PIXEL_SLOT, row * PIXEL_SLOT, PIXEL_SLOT, PIXEL_SLOT);
       textures[key] = new window.PIXI.Texture(baseTexture, frame);
     });
 
@@ -469,8 +524,8 @@
   }
 
   window.TowerPixiAtlas99 = {
-    version: '1.1',
-    SLOT_SIZE: SLOT,
+    version: '2.0',
+    SLOT_SIZE: PIXEL_SLOT,
     getTextures: buildAtlas,
     destroy: destroyAtlas
   };

@@ -327,6 +327,7 @@
 
       // إنشاء المظلّلات مرة واحدة (آمنة داخل try/catch لصمّام الأمان)
       try {
+        const targetRes = (rt.app && rt.app.renderer && rt.app.renderer.resolution) || Math.min(window.devicePixelRatio || 1, 3);
         if (!shockwaveFilter) {
           shockwaveFilter = new PIXI.Filter(null, SHOCKWAVE_FRAG, {
             uCenter: new Float32Array([160, 200]),
@@ -336,12 +337,14 @@
             uRadius: 160,
             uBrightness: 0.75
           });
+          shockwaveFilter.resolution = targetRes;
         }
         if (!bloomFilter) {
           bloomFilter = new PIXI.Filter(null, BLOOM_FRAG, {
             uIntensity: 0,
             uSpread: 3.2
           });
+          bloomFilter.resolution = targetRes;
         }
       } catch (_) {
         shockwaveFilter = null;
@@ -809,6 +812,9 @@
           shockwaveFilter.uniforms.uTime = shockwaveState.time;
           shockwaveFilter.uniforms.uRadius = shockwaveState.radius;
           shockwaveFilter.uniforms.uAmplitude = shockwaveState.amp;
+          if (rt.app.renderer && shockwaveFilter.resolution !== rt.app.renderer.resolution) {
+            shockwaveFilter.resolution = rt.app.renderer.resolution;
+          }
           rt.worldContainer.filterArea = rt.app.screen;
           if (!rt.worldContainer.filters || rt.worldContainer.filters[0] !== shockwaveFilter) {
             rt.worldContainer.filters = [shockwaveFilter];
@@ -826,6 +832,9 @@
       }
       if (bloomLevel > 0.015 && !rt.isBalanced()) {
         bloomFilter.uniforms.uIntensity = bloomLevel;
+        if (rt.app.renderer && bloomFilter.resolution !== rt.app.renderer.resolution) {
+          bloomFilter.resolution = rt.app.renderer.resolution;
+        }
         rt.stage.filterArea = rt.app.screen;
         if (!rt.stage.filters || rt.stage.filters[0] !== bloomFilter) {
           rt.stage.filters = [bloomFilter];
@@ -1180,7 +1189,7 @@
   }
 
   window.TowerPixiVfx100 = {
-    version: '1.2',
+    version: '1.3',
     isActive: () => Boolean(window.TowerPixiBoard99 && window.TowerPixiBoard99.isEnabled() && ensureInitialized()),
     fireStepVfx,
     fireSkillVfx,
@@ -1190,6 +1199,64 @@
     setActiveBlessings,
     spawnSlashTrail,
     celebrateBlessing,
+    fireRageHazardVfx: (elem, coords) => {
+      if (!ensureInitialized()) return false;
+      const list = Array.isArray(coords) ? coords : [];
+      const rt = window.TowerPixiBoard99.getRuntime();
+      const bw = (rt && rt.app && rt.app.screen.width) || 320;
+      const topX = bw * 0.5;
+      list.forEach((p) => {
+        const pt = cellToLocal(p.r, p.c);
+        if (elem === 'fire') {
+          spawnTypedParticles(pt.x, pt.y, 12, 'ember_petal', [0xfef08a, 0xf97316, 0xef4444], { speed: 185, g: -220, vyBias: -95, minScale: 0.3, maxScale: 0.56, life: 0.58 });
+          spawnRing(pt.x, pt.y, pt.cellW * 1.15, 0xf97316, false);
+        } else if (elem === 'frost') {
+          spawnTypedParticles(pt.x, pt.y, 12, 'snowflake', [0xffffff, 0xe0f2fe, 0x67e8f9, 0x38bdf8], { speed: 165, g: 75, minScale: 0.3, maxScale: 0.56, life: 0.62 });
+          spawnRing(pt.x, pt.y, pt.cellW * 1.15, 0x67e8f9, false);
+        } else if (elem === 'shadow') {
+          spawnTypedParticles(pt.x, pt.y, 10, 'glow_orb', [0x9333ea, 0xc084fc, 0x4c1d95], { speed: 150, g: 0, minScale: 0.34, maxScale: 0.58, life: 0.56 });
+          spawnRing(pt.x, pt.y, pt.cellW * 1.1, 0x9333ea, false);
+        } else if (elem === 'lightning') {
+          spawnLightning(topX, 4, pt.x, pt.y, 0xfacc15, 3.4);
+          spawnTypedParticles(pt.x, pt.y, 10, 'spark', [0xfef08a, 0x38bdf8, 0xffffff], { speed: 210, g: 80, minScale: 0.24, maxScale: 0.42, life: 0.45 });
+        } else {
+          spawnTypedParticles(pt.x, pt.y, 12, 'diamond_glint', [0xc084fc, 0x38bdf8, 0xfacc15], { speed: 180, g: 0, minScale: 0.3, maxScale: 0.54, life: 0.55 });
+          spawnRing(pt.x, pt.y, pt.cellW * 1.25, 0xc084fc, true);
+        }
+      });
+      pulseBloom(0.7);
+      return true;
+    },
+    fireCharacterFinisherVfx: (elem, hexColor) => {
+      if (!ensureInitialized()) return false;
+      const rt = window.TowerPixiBoard99.getRuntime();
+      const w = (rt && rt.app && rt.app.screen.width) || 320;
+      const h = (rt && rt.app && rt.app.screen.height) || 420;
+      const cx = w * 0.5;
+      const cy = h * 0.46;
+      const col = parseHexColor(hexColor || 0xfacc15);
+      const rad = Math.min(w, h) * 0.48;
+      spawnRing(cx, cy, rad, col, true);
+      spawnLaser(cx, cy, 'h', col, 36);
+      spawnLaser(cx, cy, 'v', 0xffffff, 26);
+      if (elem === 'fire') {
+        spawnFireball(cx, cy, rad * 0.72, 0xdc2626, 0xf97316);
+      } else if (elem === 'frost') {
+        spawnTypedParticles(cx, cy, 32, 'snowflake', [0xffffff, 0xe0f2fe, 0x67e8f9, 0x38bdf8], { speed: 270, g: 40, minScale: 0.34, maxScale: 0.66, life: 0.85 });
+      } else if (elem === 'lightning') {
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          spawnLightning(cx, cy, cx + Math.cos(a) * rad, cy + Math.sin(a) * rad, col, 3.8);
+        }
+      } else if (elem === 'shadow' || elem === 'slash') {
+        activeSlashes.push({ x1: cx - rad, y1: cy - rad * 0.7, x2: cx + rad, y2: cy + rad * 0.7, curveX: 28, curveY: -24, color: col, life: 0, maxLife: 0.52 });
+        activeSlashes.push({ x1: cx + rad, y1: cy - rad * 0.7, x2: cx - rad, y2: cy + rad * 0.7, curveX: -28, curveY: -24, color: 0xffffff, life: 0, maxLife: 0.52 });
+      } else {
+        spawnTypedParticles(cx, cy, 32, 'diamond_glint', [col, 0xfef08a, 0xffffff, 0x38bdf8], { speed: 280, g: 0, minScale: 0.34, maxScale: 0.66, life: 0.85 });
+      }
+      pulseBloom(1.0);
+      return true;
+    },
     clearAll: clearAllVfx100
   };
 })();
