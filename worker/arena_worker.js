@@ -23,6 +23,82 @@ const WEEKLY_GAME_TITLES = {
 const WEEKLY_ADMIN_PCT = 0.10;
 const WEEKLY_RANK_SPLITS = [0.40, 0.20, 0.15, 0.05, 0.04, 0.035, 0.025];
 
+// v104: الإطار والشعار الأسطوريان الحصريان لقاهر الحارس المطلق (SVG Data URI عالية التفاصيل بدون ملفات خارجية)
+const SUPREME_SLAYER_FRAME_SVG = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="35%" stop-color="#f97316"/><stop offset="68%" stop-color="#e11d48"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><rect x="4" y="4" width="112" height="112" rx="26" fill="none" stroke="url(#sg)" stroke-width="7"/><rect x="10" y="10" width="100" height="100" rx="22" fill="none" stroke="#fef9c3" stroke-width="1.6" stroke-dasharray="6 4"/><polygon points="60,1 66,12 78,7 72,18 48,18 42,7 54,12" fill="#facc15" stroke="#7f1d1d" stroke-width="1.5"/><circle cx="14" cy="14" r="4" fill="#fef08a"/><circle cx="106" cy="14" r="4" fill="#fef08a"/><circle cx="14" cy="106" r="4" fill="#e879f9"/><circle cx="106" cy="106" r="4" fill="#e879f9"/></svg>');
+const SUPREME_SLAYER_BADGE_SVG = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="bg" cx="50%" cy="45%" r="55%"><stop offset="0%" stop-color="#fde047"/><stop offset="60%" stop-color="#e11d48"/><stop offset="100%" stop-color="#2e1065"/></radialGradient></defs><circle cx="32" cy="32" r="29" fill="url(#bg)" stroke="#fef08a" stroke-width="3"/><path d="M16 42 L13 24 L25 32 L32 15 L39 32 L51 24 L48 42 Z" fill="#fef08a" stroke="#7f1d1d" stroke-width="2" stroke-linejoin="round"/><line x1="12" y1="52" x2="52" y2="12" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/><line x1="12" y1="52" x2="52" y2="12" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/></svg>');
+
+function getEffectiveEconomyRatios(config = {}) {
+  const winnersCount = Math.max(1, Math.min(50, Math.floor(Number(config.weeklyWinnersCount || 7))));
+  let weeklyAdminPct = Math.max(0, Math.min(50, Number(config.weeklyAdminPct ?? 10)));
+  let weeklySeedPct = Math.max(0, Math.min(50, Number(config.weeklySeedPct ?? 5)));
+  if (weeklyAdminPct + weeklySeedPct > 90) {
+    weeklySeedPct = Math.max(0, 90 - weeklyAdminPct);
+  }
+  const weeklyWinnersTotalPct = Number((100 - weeklyAdminPct - weeklySeedPct).toFixed(2));
+
+  let recordWinnerPct = Math.max(10, Math.min(95, Number(config.recordWinnerPct ?? 75)));
+  let recordAdminPct = Math.max(0, Math.min(60, Number(config.recordAdminPct ?? 15)));
+  let recordSeedPct = Math.max(0, Math.min(60, Number(config.recordSeedPct ?? 10)));
+  const recSum = recordWinnerPct + recordAdminPct + recordSeedPct;
+  if (recSum !== 100 && recSum > 0) {
+    recordWinnerPct = Math.round((recordWinnerPct / recSum) * 100);
+    recordAdminPct = Math.round((recordAdminPct / recSum) * 100);
+    recordSeedPct = Math.max(0, 100 - recordWinnerPct - recordAdminPct);
+  }
+
+  const pvpWinnerPct = Math.max(50, Math.min(98, Number(config.pvpWinnerPct ?? 80)));
+  let pvpDefCreatorPct = Math.max(20, Math.min(95, Number(config.pvpDefenseCreatorPct ?? 80)));
+  let pvpDefAdminPct = Math.max(0, Math.min(50, Number(config.pvpDefenseAdminPct ?? 10)));
+  let pvpDefBountyPct = Math.max(0, Math.min(50, Number(config.pvpDefenseBountyPct ?? 10)));
+  const defSum = pvpDefCreatorPct + pvpDefAdminPct + pvpDefBountyPct;
+  if (defSum !== 100 && defSum > 0) {
+    pvpDefCreatorPct = Math.round((pvpDefCreatorPct / defSum) * 100);
+    pvpDefAdminPct = Math.round((pvpDefAdminPct / defSum) * 100);
+    pvpDefBountyPct = Math.max(0, 100 - pvpDefCreatorPct - pvpDefAdminPct);
+  }
+  const pvpCancelRefundPct = Math.max(0, Math.min(100, Number(config.pvpCancelRefundPct ?? 50)));
+  const globalScoreBoostPct = Math.max(0, Math.min(300, Number(config.globalScoreBoostPct ?? 0)));
+
+  const sc = (config.supremeConfig && typeof config.supremeConfig === 'object') ? config.supremeConfig : {};
+  const supremeConfig = {
+    baseHp: Math.max(200, Math.min(50000, Math.round(Number(sc.baseHp ?? 900)))),
+    phase1RatePct: Math.max(1, Math.min(100, Number(sc.phase1RatePct ?? 20))),
+    rageTriggerPct: Math.max(5, Math.min(60, Number(sc.rageTriggerPct ?? 10))),
+    phase2RatePct: Math.max(1, Math.min(50, Number(sc.phase2RatePct ?? 1))),
+    rageHazardSec: Math.max(1.0, Math.min(10.0, Number(sc.rageHazardSec ?? 2.0)))
+  };
+
+  return {
+    weeklyWinnersCount: winnersCount,
+    weeklyAdminPct,
+    weeklySeedPct,
+    weeklyWinnersTotalPct,
+    recordWinnerPct,
+    recordAdminPct,
+    recordSeedPct,
+    pvpWinnerPct,
+    pvpDefenseCreatorPct: pvpDefCreatorPct,
+    pvpDefenseAdminPct: pvpDefAdminPct,
+    pvpDefenseBountyPct: pvpDefBountyPct,
+    pvpCancelRefundPct,
+    globalScoreBoostPct,
+    supremeConfig
+  };
+}
+
+function computeDynamicWeeklyRankSplits(winnersCount, winnersTotalPct) {
+  const n = Math.max(1, Math.min(50, Math.floor(Number(winnersCount || 7))));
+  const wPct = Math.max(1, Number(winnersTotalPct || 85)) / 100;
+  const weights = [];
+  let sumW = 0;
+  for (let i = 1; i <= n; i++) {
+    const w = 1 / Math.pow(i, 0.85);
+    weights.push(w);
+    sumW += w;
+  }
+  return weights.map((w) => (w / sumW) * wPct);
+}
+
 
 const BASIC_CHARS = ['buddy', 'lolo', 'noor', 'chef', 'pastry', 'athlete', 'sheikh', 'saver', 'homemaker'];
 const VIP_CHARS = ['coach_sakhr', 'grand_chef', 'princess_layla', 'butler_farid', 'friend_fadi', 'anime_zain', 'anime_ryu', 'anime_ritaj', 'friend_saad'];
@@ -223,7 +299,7 @@ const DEFAULT_FRAMES_CATALOG = [
 
 function getEffectiveFramesCatalog(config) {
   const overrides = (config && config.frameOverrides) || {};
-  return DEFAULT_FRAMES_CATALOG.map((f) => {
+  const list = DEFAULT_FRAMES_CATALOG.map((f) => {
     const ov = overrides[f.id] || {};
     return {
       ...f,
@@ -231,6 +307,18 @@ function getEffectiveFramesCatalog(config) {
       reqXp: ov.reqXp !== undefined ? Math.max(0, Number(ov.reqXp)) : f.reqXp
     };
   });
+  list.push({
+    id: 'frame_supreme_slayer',
+    level: 99,
+    name: '👑 إطار قاهر الحارس المطلق (أسطوري)',
+    file: SUPREME_SLAYER_FRAME_SVG,
+    rarity: 'mythic',
+    anim: 'anim-emperor',
+    price: 0,
+    reqXp: 999999,
+    exclusivePrize: true
+  });
+  return list;
 }
 
 
@@ -902,7 +990,10 @@ async function handleAdminDashboard(env, config) {
       cashoutRateSYP: Number(config.cashoutRateSYP || 1),
       usdToSypRate: Number(config.usdToSypRate || 150),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
+      weeklyEntryCostPts: Number(config.weeklyEntryCostPts || 10),
+      ...getEffectiveEconomyRatios(config),
       guardianMaxOverPct: Math.min(100, Math.max(5, Math.floor(Number(config.guardianMaxOverPct || 15)))),
+      ...getEffectiveEconomyRatios(config),
       appRelease: (config && config.appRelease && typeof config.appRelease === 'object')
         ? config.appRelease
         : { versionCode: 96, versionName: '1.0.0', apkUrl: '', changelog: 'الإصدار الرسمي الأول لتطبيق عالم تحديات معاذ.', forceUpdate: false },
@@ -1007,6 +1098,29 @@ async function handleAdminUpdateConfig(env, body) {
   }
   if (body.usdToSypRate !== undefined) updates.usdToSypRate = Math.max(100, Number(body.usdToSypRate));
   if (body.recordEntryCostPts !== undefined) updates.recordEntryCostPts = Math.max(1, Math.floor(Number(body.recordEntryCostPts)));
+  if (body.weeklyEntryCostPts !== undefined) updates.weeklyEntryCostPts = Math.max(1, Math.floor(Number(body.weeklyEntryCostPts)));
+  if (body.weeklyWinnersCount !== undefined) updates.weeklyWinnersCount = Math.max(1, Math.min(50, Math.floor(Number(body.weeklyWinnersCount))));
+  if (body.weeklyAdminPct !== undefined) updates.weeklyAdminPct = Math.max(0, Math.min(50, Number(body.weeklyAdminPct)));
+  if (body.weeklySeedPct !== undefined) updates.weeklySeedPct = Math.max(0, Math.min(50, Number(body.weeklySeedPct)));
+  if (body.recordWinnerPct !== undefined) updates.recordWinnerPct = Math.max(10, Math.min(95, Number(body.recordWinnerPct)));
+  if (body.recordAdminPct !== undefined) updates.recordAdminPct = Math.max(0, Math.min(60, Number(body.recordAdminPct)));
+  if (body.recordSeedPct !== undefined) updates.recordSeedPct = Math.max(0, Math.min(60, Number(body.recordSeedPct)));
+  if (body.pvpWinnerPct !== undefined) updates.pvpWinnerPct = Math.max(50, Math.min(98, Number(body.pvpWinnerPct)));
+  if (body.pvpDefenseCreatorPct !== undefined) updates.pvpDefenseCreatorPct = Math.max(20, Math.min(95, Number(body.pvpDefenseCreatorPct)));
+  if (body.pvpDefenseAdminPct !== undefined) updates.pvpDefenseAdminPct = Math.max(0, Math.min(50, Number(body.pvpDefenseAdminPct)));
+  if (body.pvpDefenseBountyPct !== undefined) updates.pvpDefenseBountyPct = Math.max(0, Math.min(50, Number(body.pvpDefenseBountyPct)));
+  if (body.pvpCancelRefundPct !== undefined) updates.pvpCancelRefundPct = Math.max(0, Math.min(100, Number(body.pvpCancelRefundPct)));
+  if (body.globalScoreBoostPct !== undefined) updates.globalScoreBoostPct = Math.max(0, Math.min(300, Number(body.globalScoreBoostPct)));
+  if (body.supremeConfig && typeof body.supremeConfig === 'object') {
+    const sc = body.supremeConfig;
+    updates.supremeConfig = {
+      baseHp: Math.max(200, Math.min(50000, Math.round(Number(sc.baseHp ?? 900)))),
+      phase1RatePct: Math.max(1, Math.min(100, Number(sc.phase1RatePct ?? 20))),
+      rageTriggerPct: Math.max(5, Math.min(60, Number(sc.rageTriggerPct ?? 10))),
+      phase2RatePct: Math.max(1, Math.min(50, Number(sc.phase2RatePct ?? 1))),
+      rageHazardSec: Math.max(1.0, Math.min(10.0, Number(sc.rageHazardSec ?? 2.0)))
+    };
+  }
   if (body.guardianMaxOverPct !== undefined) updates.guardianMaxOverPct = Math.min(100, Math.max(5, Math.floor(Number(body.guardianMaxOverPct) || 15)));
   if (body.appRelease && typeof body.appRelease === 'object') {
     const ar = body.appRelease;
@@ -1471,16 +1585,14 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     await updatePlayerBalance(env, player, -cost, { txId: sessionId, type: `entry_${playMode}`, delta: -cost, at: now });
   }
 
+  const ecoRatios = getEffectiveEconomyRatios(config);
   if (playMode === 'weekly' && cost > 0) {
     const wtCur = await ensureWeeklyTournament(env, gameId);
-    const nextSeedAdd = Math.floor(cost * 0.05); // 5% رصيد بداية للبطولة القادمة
-    const poolAdd = Math.max(0, cost - nextSeedAdd);
-    const nextPool = Number(wtCur.poolPts || 0) + poolAdd;
-    const nextSeedTotal = Number(wtCur.nextWeeklySeedPts || 0) + nextSeedAdd;
+    // v104: يدخل 100% من رسم الدخول في الوعاء وتُقتطع نسبة الإدارة ونسبة البذرة الديناميكية بدقة عند التوزيع والمعاينة
+    const nextPool = Number(wtCur.poolPts || 0) + cost;
     const nextEntriesCount = Number(wtCur.totalRounds || 0) + 1;
     await fbPatch(env, `arena_world/weekly_tournaments/${gameId}`, {
       poolPts: nextPool,
-      nextWeeklySeedPts: nextSeedTotal,
       totalRounds: nextEntriesCount
     });
   }
@@ -1490,15 +1602,24 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
       title: gameId === 'hill_drive' ? 'قيادة التلال 2D' : (gameId === 'tower_match' ? 'برج التحدي اللانهائي' : 'ميجا شوتر 2D'),
       currentRecord: gameId === 'hill_drive' ? 350 : (gameId === 'tower_match' ? 1200 : 500), holderName: 'إدارة العالم', entryCostPts: 10, jackpotPts: gameId === 'tower_match' ? 120 : 100
     };
-    const jackpotAdd = cost > 0 ? Math.floor(cost * 0.75) : 0; // 75% جائزة كسر الرقم الحالي
-    const adminRecShare = cost > 0 ? Math.floor(cost * 0.15) : 0; // 15% للإدارة
-    const nextSeedAdd = cost > 0 ? Math.max(0, cost - jackpotAdd - adminRecShare) : 0; // 10% لبدء الرقم الجديد
+    const jackpotAdd = cost > 0 ? Math.floor(cost * (ecoRatios.recordWinnerPct / 100)) : 0;
+    const adminRecShare = cost > 0 ? Math.floor(cost * (ecoRatios.recordAdminPct / 100)) : 0;
+    const nextSeedAdd = cost > 0 ? Math.max(0, cost - jackpotAdd - adminRecShare) : 0;
     if (adminRecShare > 0) await recordAdminRevenue(env, 'record', adminRecShare);
     await fbPatch(env, `arena_world/admin_records/${gameId}`, {
       ...rec,
       jackpotPts: Number(rec.jackpotPts || 100) + jackpotAdd,
       nextSeedPts: Number(rec.nextSeedPts || 0) + nextSeedAdd
     });
+  }
+
+  // v104: معامل زيادة نقاط اللاعبين العالمي مع استثناء صارم لتحديات PvP المنشأة قبل تغيير النسبة!
+  let effectiveScoreBoostPct = ecoRatios.globalScoreBoostPct;
+  if (playMode === 'pvp_join' && pvpMatchId) {
+    const existingPvp = await fbGet(env, `arena_world/pvp_matches/${pvpMatchId}`);
+    effectiveScoreBoostPct = (existingPvp && existingPvp.scoreBoostPctSnapshot !== undefined)
+      ? Number(existingPvp.scoreBoostPctSnapshot)
+      : 0;
   }
 
   await fbPatch(env, `arena_world/sessions/${sessionId}`, {
@@ -1533,9 +1654,10 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
   await fbPatch(env, `arena_world/sessions/${sessionId}`, {
     targetScore,
     guardianMaxOverPct,
-    guardianCeilingScore
+    guardianCeilingScore,
+    scoreBoostPct: effectiveScoreBoostPct
   });
-  return jsonResponse({ ok: true, sessionId, seed, playMode, targetScore, guardianMaxOverPct, guardianCeilingScore, activeItem, characterId: lockedCharId, dynamicBoostPct, supremeGuardian, startedAt: now });
+  return jsonResponse({ ok: true, sessionId, seed, playMode, targetScore, guardianMaxOverPct, guardianCeilingScore, scoreBoostPct: effectiveScoreBoostPct, supremeConfig: ecoRatios.supremeConfig, activeItem, characterId: lockedCharId, dynamicBoostPct, supremeGuardian, startedAt: now });
 }
 
 
@@ -1679,6 +1801,7 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
       matchId, gameId: session.gameId, creatorPhone: player.phone, creatorName: player.displayName,
       creatorCharId: charId, creatorPrestigeId: (((player.games && player.games.tower_match) || {}).activePvpPrestige) || '',
       creatorScore: score, stakePts: session.stakePts, seed: session.seed,
+      scoreBoostPctSnapshot: Number(session.scoreBoostPct || 0),
       isPermanent: true, isPrivate: Boolean(session.isPrivate), roomCode,
       bountyPts: 0, defensesCount: 0, uniqueVictims: {}, activeChallenge: null,
       status: 'open', createdAt: now
@@ -1695,9 +1818,10 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
       if (score > match.creatorScore) {
         // فوز المتحدي: 80% من مجموع ما دفعه الطرفان + كامل الـ bountyPts، و20% كاملة للإدارة
         won = true;
+        const pvpRat = getEffectiveEconomyRatios(config);
         const totalStakes = S * 2;
-        const baseWin = Math.floor(totalStakes * 0.80);
-        const adminCut = totalStakes - baseWin; // 20% كاملة للإدارة
+        const baseWin = Math.floor(totalStakes * (pvpRat.pvpWinnerPct / 100));
+        const adminCut = Math.max(0, totalStakes - baseWin);
         const totalPrize = baseWin + currentBounty;
         rewardPts = totalPrize;
 
@@ -1729,8 +1853,9 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
         outcomeMsg = `🏆 أسطورة! هزمت ${match.creatorName} (${score} مقابل ${match.creatorScore}) وربحت ${totalPrize.toLocaleString()} عملة` + (currentBounty > 0 ? ` (منها ${currentBounty} جائزة صيد 🎯)!` : '!');
       } else if (score < match.creatorScore) {
         // خسارة المتحدي: 80% لصاحب التحدي + 10% للإدارة + 10% جائزة إضافية (bountyPts) + جمجمة 💀 ويستمر التحدي
-        const creatorShare = Math.floor(S * 0.80);
-        const adminShare = Math.floor(S * 0.10);
+        const pvpRatDef = getEffectiveEconomyRatios(config);
+        const creatorShare = Math.floor(S * (pvpRatDef.pvpDefenseCreatorPct / 100));
+        const adminShare = Math.floor(S * (pvpRatDef.pvpDefenseAdminPct / 100));
         const bountyAdd = Math.max(0, S - creatorShare - adminShare);
         const nextDefenses = Number(match.defensesCount || 0) + 1;
         const nextBounty = currentBounty + bountyAdd;
@@ -1836,7 +1961,33 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   achStats.totalBombs = Number(achStats.totalBombs || 0) + Number((telemetry && telemetry.specialsDetonated) || 0) + Number((telemetry && telemetry.bombsDefused) || 0);
   achStats.maxFloor = Math.max(Number(achStats.maxFloor || 0), Number((telemetry && telemetry.highestFloor) || (telemetry && telemetry.floorsCleared) || 0));
   achStats.bestCombo = Math.max(Number(achStats.bestCombo || 0), Number((telemetry && telemetry.maxCombo) || 1));
-  achStats.supremeDefeats = Number(achStats.supremeDefeats || 0) + Number((telemetry && telemetry.supremeDefeatedCount) || 0);
+  const supDefNow = Number((telemetry && telemetry.supremeDefeatedCount) || 0) + ((telemetry && telemetry.supremeVictory) ? 1 : 0);
+  achStats.supremeDefeats = Number(achStats.supremeDefeats || 0) + (supDefNow > 0 ? 1 : 0);
+  let supremeSlayerRewarded = false;
+  if (supDefNow > 0) {
+    supremeSlayerRewarded = true;
+    const nextCosSup = { ...(player.cosmetics || {}), frame_supreme_slayer: true };
+    const tGamePrev = (player.games && player.games.tower_match) || {};
+    const nextTitlesSup = { ...(tGamePrev.titles || {}), title_supreme_slayer: '👑 قاهر الحارس المطلق' };
+    const nextBadgesSup = { ...(tGamePrev.badges || {}), badge_supreme_slayer: { name: 'شعار قاهر الحارس المطلق', file: SUPREME_SLAYER_BADGE_SVG } };
+    await fbPatch(env, `arena_world/players/${player.phone}`, {
+      cosmetics: nextCosSup,
+      activeFrame: 'frame_supreme_slayer',
+      equippedTitle: '👑 قاهر الحارس المطلق'
+    });
+    await fbPatch(env, `arena_world/players/${player.phone}/games/tower_match`, {
+      titles: nextTitlesSup,
+      badges: nextBadgesSup,
+      activeTitle: '👑 قاهر الحارس المطلق',
+      activeBadge: 'badge_supreme_slayer'
+    });
+    await pushPlayerNotification(env, player.phone, {
+      kind: 'supreme_slayer_reward',
+      title: '👑 إنجاز أسطوري: هزمت الحارس المطلق!',
+      body: 'حصلت على لقب «👑 قاهر الحارس المطلق» + إطار عرش العدم الأسطوري + شعار التاج المحطّم وتم تجهيزها تلقائياً على حسابك!'
+    });
+    outcomeMsg += ' • 👑🌌 إنجاز أسطوري! حصلت على اللقب والإطار والشعار الأسطوري لقاهر الحارس المطلق!';
+  }
 
   let wkMs = player.weeklyMilestones || {};
   if (session.mode === 'weekly' && session.weeklyCycleId) {
@@ -1941,7 +2092,8 @@ function validateTelemetry(session, score, telemetry) {
     const floors = Number(telemetry.floorsCleared || 0);
     const maxAllowedMoves = Math.ceil(effectiveSec * 4.5) + 8;
     const maxAllowedFloors = Math.ceil(effectiveSec * 1.1) + 4;
-    const maxAllowedScore = Math.ceil(effectiveSec * 380) + (floors * 650) + 1200;
+    const boostMultVal = 1 + Math.max(0, Number(session.scoreBoostPct || 0)) / 100;
+    const maxAllowedScore = Math.ceil((Math.ceil(effectiveSec * 480) + (floors * 850) + 1500) * boostMultVal);
 
     if (score > 500 && moves < 2) {
       return { valid: false, reason: 'TOWER_ZERO_MOVES_CHEAT' };
@@ -2048,7 +2200,9 @@ async function handlePvpCancel(env, player, { matchId }) {
     return jsonResponse({ code: 'ERR_PVP_BUSY', message: 'لا يمكن إلغاء التحدي أثناء وجود منافس يلعب ضده حالياً!' }, 409);
   }
   const S = Number(match.stakePts || 0);
-  const refund = Math.floor(S * 0.50);
+  const cfgCan = (await fbGet(env, 'arena_world/config')) || {};
+  const canRat = getEffectiveEconomyRatios(cfgCan);
+  const refund = Math.floor(S * (canRat.pvpCancelRefundPct / 100));
   const adminTake = (S - refund) + Number(match.bountyPts || 0);
 
   await fbPatch(env, `arena_world/pvp_matches/${matchId}`, { status: 'cancelled', bountyPts: 0, activeChallenge: null, cancelledAt: now });
@@ -2222,11 +2376,24 @@ function buildWeeklyLeaderboard(entriesMap, playersMap) {
   return arr;
 }
 
-function computePrizeBreakdown(poolPts) {
+function computePrizeBreakdown(poolPts, config = {}) {
   const pool = Math.max(0, Number(poolPts || 0));
-  const adminShare = Math.floor(pool * WEEKLY_ADMIN_PCT);
-  const rankPrizes = WEEKLY_RANK_SPLITS.map((pct) => Math.floor(pool * pct));
-  return { pool, adminShare, rankPrizes };
+  const r = getEffectiveEconomyRatios(config);
+  const adminShare = Math.floor(pool * (r.weeklyAdminPct / 100));
+  const seedShare = Math.floor(pool * (r.weeklySeedPct / 100));
+  const splits = computeDynamicWeeklyRankSplits(r.weeklyWinnersCount, r.weeklyWinnersTotalPct);
+  const rankPrizes = splits.map((pct) => Math.floor(pool * pct));
+  return {
+    pool,
+    adminShare,
+    seedShare,
+    winnersCount: r.weeklyWinnersCount,
+    weeklyAdminPct: r.weeklyAdminPct,
+    weeklySeedPct: r.weeklySeedPct,
+    weeklyWinnersTotalPct: r.weeklyWinnersTotalPct,
+    rankSplitsPct: splits.map((s) => Number((s * 100).toFixed(2))),
+    rankPrizes
+  };
 }
 
 async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
@@ -2239,14 +2406,18 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
   await fbPatch(env, `arena_world/weekly_tournaments/${gameId}`, { settled: true, settledAt: now });
   wt.settled = true;
 
-  const playersMap = (await fbGet(env, 'arena_world/players')) || {};
+  const [playersMapRaw, cfgSettle] = await Promise.all([
+    fbGet(env, 'arena_world/players'),
+    fbGet(env, 'arena_world/config')
+  ]);
+  const playersMap = playersMapRaw || {};
   const board = buildWeeklyLeaderboard(wt.entries, playersMap);
-  const { pool, adminShare, rankPrizes } = computePrizeBreakdown(wt.poolPts);
+  const { pool, adminShare, seedShare, winnersCount, rankPrizes } = computePrizeBreakdown(wt.poolPts, cfgSettle || {});
 
   let distributed = 0;
   const winners = [];
 
-  for (let i = 0; i < Math.min(7, board.length); i++) {
+  for (let i = 0; i < Math.min(winnersCount, board.length); i++) {
     const entry = board[i];
     const prize = rankPrizes[i] || 0;
     if (prize <= 0) continue;
@@ -2285,7 +2456,7 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
     const nextCycleId = `wk_${gameId}_${now + 1000}`;
     const durDays = Math.max(1, Number(wt.durationDays || 7));
     const nextEnd = now + durDays * 24 * 60 * 60 * 1000;
-    const seedStart = Number(wt.nextWeeklySeedPts || 0);
+    const seedStart = Number(wt.nextWeeklySeedPts || 0) + Number(seedShare || 0);
     await fbDelete(env, `arena_world/weekly_tournaments/${gameId}/entries`);
     await fbPatch(env, `arena_world/weekly_tournaments/${gameId}`, {
       gameId, title: WEEKLY_GAME_TITLES[gameId] || gameId, cycleId: nextCycleId,
@@ -2297,15 +2468,19 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
 }
 
 async function getAllWeeklySummaries(env, currentPhone = null, preloadedPlayersMap = null) {
-  const playersMap = preloadedPlayersMap || (await fbGet(env, 'arena_world/players')) || {};
+  const [playersMapRes, cfgSum] = await Promise.all([
+    preloadedPlayersMap ? Promise.resolve(preloadedPlayersMap) : fbGet(env, 'arena_world/players'),
+    fbGet(env, 'arena_world/config')
+  ]);
+  const playersMap = playersMapRes || {};
   const result = {};
   for (const gId of WEEKLY_GAMES) {
     await settleWeeklyTournamentIfDue(env, gId, false);
     const wt = await ensureWeeklyTournament(env, gId);
     const board = buildWeeklyLeaderboard(wt.entries, playersMap);
-    const { pool, adminShare, rankPrizes } = computePrizeBreakdown(wt.poolPts);
+    const { pool, adminShare, seedShare, winnersCount, weeklyAdminPct, weeklySeedPct, rankSplitsPct, rankPrizes } = computePrizeBreakdown(wt.poolPts, cfgSum || {});
 
-    const top7 = board.slice(0, 7).map((e, idx) => {
+    const top7 = board.slice(0, winnersCount).map((e, idx) => {
       const pObj = playersMap && playersMap[e.phone];
       const rankBadgeLabels = ['👑 متصدر الأسبوع #1', '🥈 وصيف الأسبوع #2', '🥉 ثالث الأسبوع #3', '🏅 رابع الأسبوع #4', '🏅 خامس الأسبوع #5', '🏅 سادس الأسبوع #6', '🏅 سابع الأسبوع #7'];
       return {
@@ -2343,6 +2518,11 @@ async function getAllWeeklySummaries(env, currentPhone = null, preloadedPlayersM
       durationDays: Number(wt.durationDays || 7),
       totalRounds: Number(wt.totalRounds || 0),
       adminShare,
+      seedShare,
+      winnersCount,
+      weeklyAdminPct,
+      weeklySeedPct,
+      rankSplitsPct,
       rankPrizes,
       top7,
       myRank,
@@ -4510,7 +4690,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v103',
+      workerVersion: 'v104',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
