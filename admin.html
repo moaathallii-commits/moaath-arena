@@ -292,13 +292,14 @@
         <div id="smartSearchResults" class="smart-results hidden"></div>
       </div>
 
-      <div class="tabs">
+      <div class="tabs" style="grid-template-columns: repeat(4, 1fr);">
         <button type="button" class="tab-btn active" data-tab="overview">📊 الملخص</button>
         <button type="button" class="tab-btn" data-tab="requests">💳 الطلبات (<span id="reqCnt">0</span>)</button>
+        <button type="button" class="tab-btn" data-tab="economy">⚖️ الاقتصاد والنسب</button>
         <button type="button" class="tab-btn" data-tab="players">👥 اللاعبون</button>
-        <button type="button" class="tab-btn" data-tab="shop">🛒 المتجر والرسوم</button>
-        <button type="button" class="tab-btn" data-tab="locks">🔒 قفل الألعاب</button>
-        <button type="button" class="tab-btn" data-tab="events">🎪 الأحداث والتصفير</button>
+        <button type="button" class="tab-btn" data-tab="shop">🛒 المتجر والشخصيات</button>
+        <button type="button" class="tab-btn" data-tab="events">🏆 البطولات والأحداث</button>
+        <button type="button" class="tab-btn" data-tab="locks" style="grid-column: span 2;">⚙️ النظام والقفل والـ APK</button>
       </div>
     </div>
 
@@ -382,6 +383,98 @@
       </div>
       <div id="reqSub_archive" class="hidden">
         <div class="card"><h4>🗂️ آخر 30 طلب شحن وسحب تمت معالجته</h4><div id="archiveRequestsBox"></div></div>
+      </div>
+    </div>
+
+
+    <!-- 2.5 الاقتصاد والنسب والتحكم المطلق (v104 — مركز موحّد بلا أي تكرار) -->
+    <div id="pane_economy" class="hidden">
+      <div class="card" style="border-color:rgba(250,204,21,0.55); background:linear-gradient(155deg, rgba(30,41,59,0.92), rgba(15,23,42,0.95));">
+        <h4 style="color:#fde047;">🚀 زيادة نسبة جمع نقاط جميع اللاعبين (%)</h4>
+        <div style="font-size:0.7rem; color:#cbd5e1; margin-bottom:8px; line-height:1.5;">
+          يرفع معدل جمع النقاط لجميع اللاعبين في <b>كسر الرقم القياسي + المسابقة الأسبوعية + الأحداث + تحديات PvP الجديدة</b>.<br>
+          <span style="color:#4ade80;">🛡️ حماية العدالة:</span> تحديات <b>PvP</b> المنشأة قبل تغيير النسبة تحتفظ بنسبتها القديمة تلقائياً ولا تتأثر!
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>نسبة زيادة جمع النقاط (+% من 0 إلى 300)</label>
+            <input type="number" id="ecoScoreBoostPct104" min="0" max="300" value="0" />
+          </div>
+          <div class="field" style="display:flex; align-items:flex-end;">
+            <button type="button" class="btn btn-gold" id="saveGlobalScoreBoostBtn104">🚀 حفظ نسبة زيادة النقاط</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="border-color:rgba(56,189,248,0.55);">
+        <h4 style="color:#7dd3fc;">🏆 نظام توزيع جوائز المسابقة الأسبوعية الديناميكي (قبل أو أثناء البطولة)</h4>
+        <div style="font-size:0.7rem; color:#cbd5e1; margin-bottom:8px; line-height:1.5;">
+          حدّد <b>عدد الفائزين (1 إلى 50)</b> + <b>نسبة الإدارة%</b> + <b>نسبة بذرة البطولة القادمة%</b>، وسيُقسّم الباقي تلقائياً وبشكل عادل متدرّج على الفائزين حسب الترتيب!
+        </div>
+        <div class="grid3">
+          <div class="field"><label>عدد الفائزين (N)</label><input type="number" id="ecoWkWinnersCnt104" min="1" max="50" value="7" /></div>
+          <div class="field"><label>نسبة الإدارة (%)</label><input type="number" id="ecoWkAdminPct104" min="0" max="50" value="10" /></div>
+          <div class="field"><label>بذرة القادم (%)</label><input type="number" id="ecoWkSeedPct104" min="0" max="50" value="5" /></div>
+        </div>
+        <div id="ecoWkLivePreview104" class="ledger-box" style="max-height:175px; margin-bottom:8px; font-size:0.72rem;"></div>
+        <button type="button" class="btn btn-gold" id="saveWeeklyRatiosBtn104">💾 حفظ وتطبيق توزيع الأسبوعية فوراً</button>
+      </div>
+
+      <div class="card" style="border-color:rgba(74,222,128,0.45);">
+        <h4 style="color:#4ade80;">👑 نسب توزيع رسوم كسر الرقم القياسي (المجموع = 100%)</h4>
+        <div class="grid3">
+          <div class="field"><label>جائزة الفائز (%)</label><input type="number" id="ecoRecWinPct104" min="10" max="95" value="75" /></div>
+          <div class="field"><label>حصة الإدارة (%)</label><input type="number" id="ecoRecAdmPct104" min="0" max="60" value="15" /></div>
+          <div class="field"><label>بذرة الرقم القادم (%)</label><input type="number" id="ecoRecSeedPct104" min="0" max="60" value="10" /></div>
+        </div>
+        <div id="ecoRecSumNote104" style="font-size:0.7rem; color:#86efac; margin-bottom:7px; font-weight:800;">المجموع الحالي: 100% ✅</div>
+        <button type="button" class="btn btn-green" style="width:100%;" id="saveRecordRatiosBtn104">💾 حفظ نسب كسر الرقم القياسي</button>
+      </div>
+
+      <div class="card" style="border-color:rgba(192,132,252,0.45);">
+        <h4 style="color:#d8b4fe;">⚔️ نسب توزيع ساحة التحدي المباشر (PvP)</h4>
+        <div class="grid2">
+          <div class="field"><label>حصة الفائز من الرهانين (%)</label><input type="number" id="ecoPvpWinPct104" min="50" max="98" value="80" /></div>
+          <div class="field"><label>استرداد الإلغاء (%)</label><input type="number" id="ecoPvpCanPct104" min="0" max="100" value="50" /></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label>دفاع: صاحب التحدي (%)</label><input type="number" id="ecoPvpDefCr104" min="20" max="95" value="80" /></div>
+          <div class="field"><label>دفاع: الإدارة (%)</label><input type="number" id="ecoPvpDefAdm104" min="0" max="50" value="10" /></div>
+          <div class="field"><label>دفاع: جائزة الصيد (%)</label><input type="number" id="ecoPvpDefBnt104" min="0" max="50" value="10" /></div>
+        </div>
+        <button type="button" class="btn btn-gold" id="savePvpRatiosBtn104">💾 حفظ نسب PvP</button>
+      </div>
+
+      <div class="card" style="border-color:rgba(244,63,94,0.55); background:rgba(69,10,10,0.22);">
+        <h4 style="color:#fda4af;">🛡️ التحكم الكامل بالحارس المطلق (الصحة + بوابة الغضب + النسب)</h4>
+        <div style="font-size:0.7rem; color:#fecdd3; margin-bottom:8px; line-height:1.5;">
+          بوابة الغضب تمنع أي ضربة (حتى عند 101 HP) من إنهاء الحارس قبل خوض طور الغضب! وهزيمته في طور الغضب تنهي الجولة فوراً وتمنح <b>اللقب والإطار والشعار الأسطوري</b>.
+        </div>
+        <div class="grid3">
+          <div class="field"><label>صحة الحارس (HP)</label><input type="number" id="ecoSupHp104" min="200" max="50000" value="900" /></div>
+          <div class="field"><label>مرحلة 1 (ضرر/نقاط %)</label><input type="number" id="ecoSupP1Pct104" min="1" max="100" value="20" /></div>
+          <div class="field"><label>بوابة الغضب (% HP)</label><input type="number" id="ecoSupGatePct104" min="5" max="60" value="10" /></div>
+        </div>
+        <div class="grid3">
+          <div class="field"><label>طور الغضب (%)</label><input type="number" id="ecoSupP2Pct104" min="1" max="50" value="1" /></div>
+          <div class="field"><label>قدرة الغضب (كل X ث)</label><input type="number" id="ecoSupHzSec104" min="1" max="10" step="0.5" value="2" /></div>
+          <div class="field"><label>سقف التجاوز (%)</label><input type="number" id="ecoSupCapPct104" min="5" max="100" value="15" /></div>
+        </div>
+        <button type="button" class="btn btn-red" style="width:100%;" id="saveSupremeCfgBtn104">🛡️ حفظ قوانين الحارس المطلق</button>
+      </div>
+
+      <div class="card">
+        <h4>🎟️ رسوم الدخول الموحّدة لجميع الألعاب والأنماط</h4>
+        <div class="grid3">
+          <div class="field"><label>برج التحدي</label><input type="number" id="ecoFeeTower104" min="1" value="10" /></div>
+          <div class="field"><label>قيادة التلال</label><input type="number" id="ecoFeeHill104" min="1" value="10" /></div>
+          <div class="field"><label>ميجا شوتر</label><input type="number" id="ecoFeeShooter104" min="1" value="10" /></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>رسوم كسر الرقم القياسي</label><input type="number" id="ecoFeeRecord104" min="1" value="10" /></div>
+          <div class="field"><label>رسوم المسابقة الأسبوعية</label><input type="number" id="ecoFeeWeekly104" min="1" value="10" /></div>
+        </div>
+        <button type="button" class="btn btn-gold" id="saveAllUnifiedFeesBtn104">💾 حفظ جميع رسوم الدخول الموحّدة</button>
       </div>
     </div>
 
@@ -978,7 +1071,8 @@
 
     const SETTINGS_SHORTCUTS = [
       { label: 'وضع الصيانة الطارئ / شام كاش', tab: 'shop', kw: 'صيانة شام كاش سحب شحن صرف ترحيب' },
-      { label: 'رسوم الدخول لكل جولة', tab: 'shop', kw: 'رسوم جولة برج قيادة شوتر' },
+      { label: '⚖️ الاقتصاد والنسب (عدد الفائزين / زيادة النقاط / الحارس / الرسوم)', tab: 'economy', kw: 'نسب فائزين اسبوعية بذرة زيادة نقاط حارس مطلق رسوم pvp' },
+      { label: 'رسوم الدخول لكل جولة', tab: 'economy', kw: 'رسوم جولة برج قيادة شوتر' },
       { label: 'قفل الألعاب والمسابقات', tab: 'locks', kw: 'قفل فتح لعبة اسبوعية تحدي pvp' },
       { label: 'إعلان فوري في الشريط العلوي', tab: 'locks', kw: 'اعلان شريط بث تنبيه' },
       { label: 'إدارة البطولات الأسبوعية', tab: 'events', kw: 'بطولة اسبوعية وعاء جوائز توزيع' },
@@ -1069,7 +1163,7 @@
 
     function switchTab(tabName) {
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabName));
-      ['overview', 'requests', 'players', 'shop', 'locks', 'events'].forEach((t) => {
+      ['overview', 'requests', 'economy', 'players', 'shop', 'locks', 'events'].forEach((t) => {
         $('pane_' + t).classList.toggle('hidden', t !== tabName);
       });
       if (tabName === 'players') renderFilteredPlayers();
@@ -2765,6 +2859,193 @@
     };
   }
 })();
+
+// ============================================================================
+// الدفعة v104: مركز التحكم المطلق بالاقتصاد والنسب والتوزيع الديناميكي والحارس المطلق
+// ============================================================================
+(function initAdminEconomyV104() {
+  function calcWeeklyPreviewSplits104(n, adminPct, seedPct) {
+    const cnt = Math.max(1, Math.min(50, Math.floor(Number(n || 7))));
+    const adm = Math.max(0, Math.min(50, Number(adminPct || 0)));
+    const sd = Math.max(0, Math.min(50, Number(seedPct || 0)));
+    const wTotal = Math.max(5, 100 - adm - sd);
+    const weights = [];
+    let sumW = 0;
+    for (let i = 1; i <= cnt; i++) {
+      const w = 1 / Math.pow(i, 0.85);
+      weights.push(w);
+      sumW += w;
+    }
+    return {
+      cnt, adm, sd, wTotal,
+      ranks: weights.map((w, idx) => ({
+        rank: idx + 1,
+        pct: Number(((w / sumW) * wTotal).toFixed(2))
+      }))
+    };
+  }
+
+  function renderWeeklyPreview104() {
+    const box = document.getElementById('ecoWkLivePreview104');
+    if (!box) return;
+    const n = document.getElementById('ecoWkWinnersCnt104')?.value || 7;
+    const adm = document.getElementById('ecoWkAdminPct104')?.value || 10;
+    const sd = document.getElementById('ecoWkSeedPct104')?.value || 5;
+    const samplePool = Math.max(1000, Number((weeklyCache && weeklyCache.tower_match && weeklyCache.tower_match.poolPts) || 1000));
+    const res = calcWeeklyPreviewSplits104(n, adm, sd);
+    const header = `<div style="color:#fde047;font-weight:900;margin-bottom:5px;">📊 معاينة توزيع وعاء (${samplePool.toLocaleString()} عملة): الإدارة ${res.adm}% • البذرة ${res.sd}% • للفائزين (${res.cnt}): ${res.wTotal.toFixed(1)}%</div>`;
+    const rows = res.ranks.map((r) => {
+      const coins = Math.floor(samplePool * (r.pct / 100));
+      return `<div class="row" style="padding:3px 0;"><span>المركز <b>#${r.rank}</b></span><span><b style="color:#7dd3fc;">${r.pct}%</b> • <b style="color:#4ade80;">${coins.toLocaleString()} عملة</b></span></div>`;
+    }).join('');
+    box.innerHTML = header + rows;
+  }
+
+  function updateRecordSumNote104() {
+    const el = document.getElementById('ecoRecSumNote104');
+    if (!el) return;
+    const w = Number(document.getElementById('ecoRecWinPct104')?.value || 0);
+    const a = Number(document.getElementById('ecoRecAdmPct104')?.value || 0);
+    const s = Number(document.getElementById('ecoRecSeedPct104')?.value || 0);
+    const total = w + a + s;
+    el.textContent = total === 100 ? `المجموع الحالي: 100% ✅` : `⚠️ المجموع الحالي: ${total}% (يجب أن يساوي 100%)`;
+    el.style.color = total === 100 ? '#86efac' : '#f87171';
+  }
+
+  ['ecoWkWinnersCnt104', 'ecoWkAdminPct104', 'ecoWkSeedPct104'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', renderWeeklyPreview104);
+  });
+  ['ecoRecWinPct104', 'ecoRecAdmPct104', 'ecoRecSeedPct104'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', updateRecordSumNote104);
+  });
+
+  const bindSave = (btnId, buildPayloadFn, successMsg) => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', () => withBtnLoading(btn, async () => {
+      try {
+        const payload = buildPayloadFn();
+        if (!payload) return;
+        const r = await api('/admin/config', payload);
+        showToast((r && r.message) || successMsg);
+        loadDashboard();
+      } catch (e) { showToast((e && e.message) || 'تعذر الحفظ', true); }
+    }));
+  };
+
+  bindSave('saveGlobalScoreBoostBtn104', () => ({
+    globalScoreBoostPct: Math.max(0, Math.min(300, Number(document.getElementById('ecoScoreBoostPct104')?.value || 0)))
+  }), '🚀 تم تحديث نسبة زيادة نقاط اللاعبين بنجاح!');
+
+  bindSave('saveWeeklyRatiosBtn104', () => {
+    const weeklyWinnersCount = Math.max(1, Math.min(50, Math.floor(Number(document.getElementById('ecoWkWinnersCnt104')?.value || 7))));
+    const weeklyAdminPct = Math.max(0, Math.min(50, Number(document.getElementById('ecoWkAdminPct104')?.value || 10)));
+    const weeklySeedPct = Math.max(0, Math.min(50, Number(document.getElementById('ecoWkSeedPct104')?.value || 5)));
+    if (weeklyAdminPct + weeklySeedPct > 90) {
+      showToast('مجموع نسبة الإدارة والبذرة يجب ألا يتجاوز 90%.', true);
+      return null;
+    }
+    return { weeklyWinnersCount, weeklyAdminPct, weeklySeedPct };
+  }, '🏆 تم تحديث نظام توزيع جوائز الأسبوعية بنجاح!');
+
+  bindSave('saveRecordRatiosBtn104', () => {
+    const recordWinnerPct = Number(document.getElementById('ecoRecWinPct104')?.value || 75);
+    const recordAdminPct = Number(document.getElementById('ecoRecAdmPct104')?.value || 15);
+    const recordSeedPct = Number(document.getElementById('ecoRecSeedPct104')?.value || 10);
+    if (recordWinnerPct + recordAdminPct + recordSeedPct !== 100) {
+      showToast('يجب أن يكون مجموع نسب كسر الرقم القياسي يساوي 100% بالضبط.', true);
+      return null;
+    }
+    return { recordWinnerPct, recordAdminPct, recordSeedPct };
+  }, '👑 تم حفظ نسب كسر الرقم القياسي بنجاح!');
+
+  bindSave('savePvpRatiosBtn104', () => {
+    const pvpWinnerPct = Number(document.getElementById('ecoPvpWinPct104')?.value || 80);
+    const pvpCancelRefundPct = Number(document.getElementById('ecoPvpCanPct104')?.value || 50);
+    const pvpDefenseCreatorPct = Number(document.getElementById('ecoPvpDefCr104')?.value || 80);
+    const pvpDefenseAdminPct = Number(document.getElementById('ecoPvpDefAdm104')?.value || 10);
+    const pvpDefenseBountyPct = Number(document.getElementById('ecoPvpDefBnt104')?.value || 10);
+    if (pvpDefenseCreatorPct + pvpDefenseAdminPct + pvpDefenseBountyPct !== 100) {
+      showToast('مجموع نسب الدفاع في PvP يجب أن يساوي 100%.', true);
+      return null;
+    }
+    return { pvpWinnerPct, pvpCancelRefundPct, pvpDefenseCreatorPct, pvpDefenseAdminPct, pvpDefenseBountyPct };
+  }, '⚔️ تم حفظ نسب PvP بنجاح!');
+
+  bindSave('saveSupremeCfgBtn104', () => ({
+    guardianMaxOverPct: Math.min(100, Math.max(5, Math.floor(Number(document.getElementById('ecoSupCapPct104')?.value || 15)))),
+    supremeConfig: {
+      baseHp: Math.max(200, Math.min(50000, Math.round(Number(document.getElementById('ecoSupHp104')?.value || 900)))),
+      phase1RatePct: Math.max(1, Math.min(100, Number(document.getElementById('ecoSupP1Pct104')?.value || 20))),
+      rageTriggerPct: Math.max(5, Math.min(60, Number(document.getElementById('ecoSupGatePct104')?.value || 10))),
+      phase2RatePct: Math.max(1, Math.min(50, Number(document.getElementById('ecoSupP2Pct104')?.value || 1))),
+      rageHazardSec: Math.max(1, Math.min(10, Number(document.getElementById('ecoSupHzSec104')?.value || 2)))
+    }
+  }), '🛡️ تم حفظ قوانين الحارس المطلق بنجاح!');
+
+  bindSave('saveAllUnifiedFeesBtn104', () => {
+    const tFee = Math.max(1, Math.floor(Number(document.getElementById('ecoFeeTower104')?.value || 10)));
+    const hFee = Math.max(1, Math.floor(Number(document.getElementById('ecoFeeHill104')?.value || 10)));
+    const sFee = Math.max(1, Math.floor(Number(document.getElementById('ecoFeeShooter104')?.value || 10)));
+    const rFee = Math.max(1, Math.floor(Number(document.getElementById('ecoFeeRecord104')?.value || 10)));
+    const wFee = Math.max(1, Math.floor(Number(document.getElementById('ecoFeeWeekly104')?.value || 10)));
+    return {
+      gameEntryFees: { tower_match: tFee, hill_drive: hFee, cyber_shooter: sFee },
+      recordEntryCostPts: rFee,
+      weeklyEntryCostPts: wFee
+    };
+  }, '🎟️ تم توحيد وحفظ جميع رسوم الدخول بنجاح!');
+
+  // تعبئة قيم الاقتصاد تلقائياً عند تحميل لوحة الإدارة
+  if (typeof window.fetch === 'function') {
+    const prevFetch104 = window.fetch.bind(window);
+    window.fetch = async function(...args) {
+      const resp = await prevFetch104(...args);
+      try {
+        if (String(args[0] || '').includes('/admin/dashboard')) {
+          const clone = resp.clone();
+          const data = await clone.json().catch(() => null);
+          const c = data && data.config;
+          if (c) {
+            const setV = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined) el.value = v; };
+            setV('ecoScoreBoostPct104', c.globalScoreBoostPct ?? 0);
+            setV('ecoWkWinnersCnt104', c.weeklyWinnersCount ?? 7);
+            setV('ecoWkAdminPct104', c.weeklyAdminPct ?? 10);
+            setV('ecoWkSeedPct104', c.weeklySeedPct ?? 5);
+            setV('ecoRecWinPct104', c.recordWinnerPct ?? 75);
+            setV('ecoRecAdmPct104', c.recordAdminPct ?? 15);
+            setV('ecoRecSeedPct104', c.recordSeedPct ?? 10);
+            setV('ecoPvpWinPct104', c.pvpWinnerPct ?? 80);
+            setV('ecoPvpCanPct104', c.pvpCancelRefundPct ?? 50);
+            setV('ecoPvpDefCr104', c.pvpDefenseCreatorPct ?? 80);
+            setV('ecoPvpDefAdm104', c.pvpDefenseAdminPct ?? 10);
+            setV('ecoPvpDefBnt104', c.pvpDefenseBountyPct ?? 10);
+            setV('ecoSupCapPct104', c.guardianMaxOverPct ?? 15);
+            if (c.supremeConfig) {
+              setV('ecoSupHp104', c.supremeConfig.baseHp ?? 900);
+              setV('ecoSupP1Pct104', c.supremeConfig.phase1RatePct ?? 20);
+              setV('ecoSupGatePct104', c.supremeConfig.rageTriggerPct ?? 10);
+              setV('ecoSupP2Pct104', c.supremeConfig.phase2RatePct ?? 1);
+              setV('ecoSupHzSec104', c.supremeConfig.rageHazardSec ?? 2);
+            }
+            const gf = c.gameEntryFees || {};
+            setV('ecoFeeTower104', gf.tower_match ?? c.recordEntryCostPts ?? 10);
+            setV('ecoFeeHill104', gf.hill_drive ?? c.recordEntryCostPts ?? 10);
+            setV('ecoFeeShooter104', gf.cyber_shooter ?? c.recordEntryCostPts ?? 10);
+            setV('ecoFeeRecord104', c.recordEntryCostPts ?? 10);
+            setV('ecoFeeWeekly104', c.weeklyEntryCostPts ?? 10);
+            setTimeout(() => { renderWeeklyPreview104(); updateRecordSumNote104(); }, 60);
+          }
+        }
+      } catch (_) {}
+      return resp;
+    };
+  }
+  setTimeout(() => { renderWeeklyPreview104(); updateRecordSumNote104(); }, 400);
+})();
+
 </script>
 </body>
 </html>

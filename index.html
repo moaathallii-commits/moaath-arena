@@ -1773,12 +1773,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=103"></script>
+  <script src="./js/tower_match/tower_engine.js?v=104"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=103"></script>
+  <script src="./js/tower_match/tower_ui.js?v=104"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2611,12 +2611,14 @@
               Number((this.profile && this.profile.records && this.profile.records.tower_match && this.profile.records.tower_match.currentRecord) || 0),
               Number(targetScore85 || 0)
             ),
+            scoreBoostPct: Number((session && session.scoreBoostPct !== undefined) ? session.scoreBoostPct : ((this.profile && this.profile.economy && this.profile.economy.globalScoreBoostPct) || 0)),
+            supremeConfig: (session && session.supremeConfig) || (this.profile && this.profile.economy && this.profile.economy.supremeConfig) || null,
             onComplete: async (summary) => {
               const myRoundSeq93 = this._roundSeq93 || 0;
               const durationSec = Math.max(2, Math.round((summary.durationMs || 2000) / 1000));
               const telemetry = {
                 durationSec, floorsCleared: summary.floorsCleared || 0, totalMoves: summary.totalMoves || 0,
-                bossesDefeated: summary.bossesDefeated || 0, highestFloor: summary.highestFloor || 1, maxCombo: summary.maxCombo || 1, specialsDetonated: summary.specialsDetonated || 0, bombsDefused: summary.bombsDefused || 0, supremeDefeatedCount: summary.supremeDefeatedCount || 0,
+                bossesDefeated: summary.bossesDefeated || 0, highestFloor: summary.highestFloor || 1, maxCombo: summary.maxCombo || 1, specialsDetonated: summary.specialsDetonated || 0, bombsDefused: summary.bombsDefused || 0, supremeDefeatedCount: summary.supremeDefeatedCount || 0, supremeVictory: Boolean(summary.supremeVictory),
                 snapshots: [{ t: durationSec, score: summary.score || 0, floor: summary.highestFloor || 1 }]
               };
               const res = await this.api('/session/submit', { sessionId: session.sessionId, score: summary.score || 0, telemetry });
@@ -8440,7 +8442,7 @@ ${shareUrl}`;
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=103"></script>
+  <script src="./js/tower_engine_smooth.js?v=104"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=95"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
@@ -8451,7 +8453,7 @@ ${shareUrl}`;
   <script src="./js/arena_apk_updater.js?v=96"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
   <script src="./js/tower_visuals_lvl2.js?v=103"></script>
-  <script src="./js/tower_finishers_pro.js?v=103"></script>
+  <script src="./js/tower_finishers_pro.js?v=104"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
@@ -8696,7 +8698,7 @@ function openSkillBookFallback58(tab) {
           `;
         };
 
-        const restRows = top.slice(3, 7).map((r) => `
+        const restRows = top.slice(3).map((r) => `
           <div class="glb-row68 ${r.isMe ? 'me' : ''}">
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-weight:900;color:#fde047;min-width:24px;">#${r.rank}</span>
