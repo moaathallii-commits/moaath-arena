@@ -58,6 +58,17 @@ if (fs.existsSync(updaterPath)) {
   fs.writeFileSync(updaterPath, txt, 'utf8');
 }
 
+// دمج مكتبة PixiJS محلياً داخل حزمة الـ APK (www/js/lib/pixi.min.js) للعمل الفوري بدون إنترنت
+const pixiSrc = path.join(ROOT, 'node_modules', 'pixi.js', 'dist', 'pixi.min.js');
+if (fs.existsSync(pixiSrc)) {
+  const libDir = path.join(OUT_DIR, 'js', 'lib');
+  fs.mkdirSync(libDir, { recursive: true });
+  fs.copyFileSync(pixiSrc, path.join(libDir, 'pixi.min.js'));
+  console.log('✅ Bundled local PixiJS WebGL engine into www/js/lib/pixi.min.js');
+} else {
+  console.warn('⚠️ node_modules/pixi.js/dist/pixi.min.js not found — will rely on runtime fallback');
+}
+
 if (fs.existsSync(path.join(OUT_DIR, 'admin.html'))) {
   fs.unlinkSync(path.join(OUT_DIR, 'admin.html'));
 }
