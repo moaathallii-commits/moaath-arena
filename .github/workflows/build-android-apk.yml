@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'اسم الإصدار (مثال: 1.0.0)'
+        description: 'اسم الإصدار (مثال: 1.5.0)'
         required: true
-        default: '1.0.0'
+        default: '1.5.0'
       version_code:
-        description: 'رقم البناء التصاعدي (مثال: 96 ثم 97 للتحديث التالي)'
+        description: 'رقم البناء التصاعدي (مثال: 104 ثم 105 للتحديث التالي)'
         required: true
-        default: '96'
+        default: '104'
       publish_release:
         description: 'نشر رابط تحميل مباشر في GitHub Releases؟'
         type: boolean
@@ -55,19 +55,32 @@ jobs:
           fi
           npx cap sync android
 
-      - name: 7. Decode Optional Release Keystore (if configured in Secrets)
+      - name: 7. Decode & Validate Release Keystore Secrets
         id: signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -e
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 --decode > "${{ runner.temp }}/moaath-release.keystore"
+            if [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
+              echo "❌ خطأ: ANDROID_KEYSTORE_BASE64 موجود لكن واحد أو أكثر من (ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD) مفقود!"
+              exit 1
+            fi
+            KEYSTORE_FILE="${{ runner.temp }}/moaath-release.jks"
+            printf '%s' "$KEYSTORE_B64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_FILE"
+            if [ ! -s "$KEYSTORE_FILE" ]; then
+              echo "❌ خطأ: فشل فك تشفير ANDROID_KEYSTORE_BASE64 — الملف الناتج فارغ!"
+              exit 1
+            fi
             echo "has_keystore=true" >> "$GITHUB_OUTPUT"
-            echo "keystore_path=${{ runner.temp }}/moaath-release.keystore" >> "$GITHUB_OUTPUT"
-            echo "✅ Release Keystore loaded from GitHub Secrets"
+            echo "keystore_path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
+            echo "✅ Release Keystore decoded cleanly to $KEYSTORE_FILE"
           else
             echo "has_keystore=false" >> "$GITHUB_OUTPUT"
-            echo "ℹ️ No Release Keystore secret found — building installable Debug-signed APK"
+            echo "ℹ️ No Release Keystore secret found — building Debug-signed APK"
           fi
 
       - name: 8. Configure Android Manifest, Dark Theme & Version
@@ -99,23 +112,51 @@ jobs:
             done
           fi
 
-      - name: 10. Compile Android APK via Gradle
+      - name: 10. Compile & Sign Android Release APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          cd android
-          chmod +x gradlew
+          set -e
+          OUT_APK="$PWD/MoaathArena-v${{ inputs.version_name }}.apk"
+
           if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ]; then
-            ./gradlew assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk "../MoaathArena-v${{ inputs.version_name }}.apk"
+            (cd android && chmod +x gradlew && ./gradlew assembleRelease)
+
+            SIGNED_GRADLE_APK="android/app/build/outputs/apk/release/app-release.apk"
+            UNSIGNED_GRADLE_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)
+
+            if [ -f "$SIGNED_GRADLE_APK" ]; then
+              cp "$SIGNED_GRADLE_APK" "$OUT_APK"
+            elif [ -f "$UNSIGNED_GRADLE_APK" ] && [ -n "$BUILD_TOOLS" ]; then
+              ALIGNED_APK="${{ runner.temp }}/app-release-aligned.apk"
+              "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_GRADLE_APK" "$ALIGNED_APK"
+              "$BUILD_TOOLS/apksigner" sign \
+                --ks "$ANDROID_KEYSTORE_PATH" \
+                --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+                --ks-key-alias "$ANDROID_KEY_ALIAS" \
+                --key-pass env:ANDROID_KEY_PASSWORD \
+                --out "$OUT_APK" \
+                "$ALIGNED_APK"
+              rm -f "$ALIGNED_APK"
+            else
+              echo "❌ لم يتم العثور على مخرجات Release APK بعد assembleRelease"
+              exit 1
+            fi
+
+            if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/apksigner" ]; then
+              echo "🔍 التحقق من توقيع Release وبصمة الشهادة (SHA-256):"
+              "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT_APK"
+            fi
           else
-            ./gradlew assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "../MoaathArena-v${{ inputs.version_name }}.apk"
+            (cd android && chmod +x gradlew && ./gradlew assembleDebug)
+            cp "android/app/build/outputs/apk/debug/app-debug.apk" "$OUT_APK"
           fi
-          ls -lh "../MoaathArena-v${{ inputs.version_name }}.apk"
+
+          ls -lh "$OUT_APK"
 
       - name: 11. Upload APK as Downloadable Artifact
         uses: actions/upload-artifact@v4
