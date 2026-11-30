@@ -170,6 +170,10 @@
       .tm-board-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; width: 100%; padding: 2px 0; position: relative; overflow: hidden; }
       .tm-board-box { position: relative; width: min(94vw, 390px, 44vh); height: min(125vw, 520px, 59vh); background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(212, 175, 55, 0.4); border-radius: 16px; padding: 5px; box-sizing: border-box; touch-action: none; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); overflow: hidden; contain: layout style paint; }
       .tm-board-layer { position: relative; width: 100%; height: 100%; transform: translateZ(0); }
+      /* v99 Level 3: عند عمل محرك PixiJS/WebGL تصبح أحجار DOM شفافة للمس فقط بصفر تكلفة رسم مكرر */
+      body.pixi-board-active99 #tmBoard .tm-tile { opacity: 0 !important; animation: none !important; box-shadow: none !important; }
+      body.pixi-board-active99 #tmBoard .tm-tile::before,
+      body.pixi-board-active99 #tmBoard .tm-tile::after { display: none !important; }
       #tmParticleCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
       .tm-shockwave { position: absolute; inset: 0; border-radius: 16px; border: 3px solid #facc15; pointer-events: none; animation: tmShock 0.34s ease-out forwards; z-index: 9; }
 
@@ -662,6 +666,7 @@
       if (engine && engine.status === "playing") {
         engine.pause();
         SFX.stopBeat();
+        if (window.TowerPixiBoard99) window.TowerPixiBoard99.setPaused(true);
         document.getElementById("tmPauseModal").style.display = "flex";
       }
     };
@@ -669,6 +674,7 @@
       document.getElementById("tmPauseModal").style.display = "none";
       if (engine && engine.status === "paused") {
         engine.resume();
+        if (window.TowerPixiBoard99) window.TowerPixiBoard99.setPaused(false);
         resetIdleHintTimer();
       }
     };
@@ -959,6 +965,14 @@
         if (mapped !== child) child.remove();
       }
     });
+    if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.syncSnapshot === "function") {
+      window.TowerPixiBoard99.syncSnapshot(snapshot, {
+        animateNewFromTop,
+        selectedCell,
+        hintPair,
+        metrics: cachedMetrics
+      });
+    }
     if (hasNullCell && window.ArenaSmooth85 && typeof window.ArenaSmooth85.ensureNoEmptyCells === "function") {
       setTimeout(() => window.ArenaSmooth85.ensureNoEmptyCells(), 35);
     }
@@ -1193,6 +1207,7 @@
         dragHaloTargetEl89.classList.remove("is-drag-target89");
         dragHaloTargetEl89 = null;
       }
+      if (window.TowerPixiBoard99) window.TowerPixiBoard99.setDragState(null);
     };
 
     boardEl.addEventListener("pointerdown", (ev) => {
@@ -1224,6 +1239,17 @@
           if (dragHaloTargetEl89) dragHaloTargetEl89.classList.remove("is-drag-target89");
           dragHaloTargetEl89 = nextTarget || null;
           if (dragHaloTargetEl89) dragHaloTargetEl89.classList.add("is-drag-target89");
+        }
+        if (window.TowerPixiBoard99) {
+          window.TowerPixiBoard99.setDragState({
+            uid: pointerStart.el ? pointerStart.el.dataset.uid : "",
+            r: pointerStart.r,
+            c: pointerStart.c,
+            dx: clampX,
+            dy: clampY,
+            tr: nextTarget ? tr : null,
+            tc: nextTarget ? tc : null
+          });
         }
       }
 
@@ -1285,6 +1311,7 @@
     clearTimeout(idleHintTimer);
     idleHintTimer = null;
     cancelMoveSteps942();
+    if (window.TowerPixiBoard99) window.TowerPixiBoard99.detach();
     document.body.classList.remove("in-tower-play942");
     SFX.stopBeat();
     isAnimating = false;
@@ -1318,6 +1345,7 @@
     cancelMoveSteps942();
     document.body.classList.add("in-tower-play942");
     ov.style.display = "flex";
+    if (window.TowerPixiBoard99) window.TowerPixiBoard99.attach(document.querySelector(".tm-board-box"));
     ["tmBossModal", "tmEndModal", "tmQuestsModal", "tmPauseModal", "tmRetreatConfirmModal85"].forEach((id) => {
       const el = document.getElementById(id); if (el) el.style.display = "none";
     });
@@ -1393,6 +1421,7 @@
     });
     engine.on("invalidSwap", (inv) => {
       SFX.invalid();
+      if (window.TowerPixiBoard99) window.TowerPixiBoard99.triggerInvalidBounce(inv);
       if (navigator.vibrate) { try { navigator.vibrate(25); } catch (_) {} }
       const boardEl = document.getElementById("tmBoard");
       if (boardEl && inv) {
@@ -1689,5 +1718,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "4.7", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "4.8", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
