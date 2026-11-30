@@ -600,7 +600,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Build v103 • HD</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Build v104 • HD</div>
         </div>
       </div>
 
@@ -673,7 +673,7 @@
         const bi = document.getElementById("tmBuildInfo1002");
         if (bi) {
           const isGpu = Boolean(window.TowerPixiBoard99 && window.TowerPixiBoard99.isEnabled());
-          bi.textContent = isGpu ? "Build v103 • HD • PixiJS WebGL GPU ✅" : "Build v103 • HD • DOM Mode";
+          bi.textContent = isGpu ? "Build v104 • HD • PixiJS WebGL GPU ✅" : "Build v104 • HD • DOM Mode";
         }
         document.getElementById("tmPauseModal").style.display = "flex";
       }
@@ -1094,8 +1094,9 @@
     if (st.feverTier === 2) buffs.push(`💥 انفجار أقصى ×2.0 (${st.feverLeftSec}ث)`);
     else if (st.feverTier === 1) buffs.push(`🔥 حماس ذهبي ×1.5 (${st.feverLeftSec}ث)`);
     if (st.freezeLeftSec > 0) buffs.push(`❄️ مجمد (${st.freezeLeftSec}ث)`);
-    if (st.supremePhase === 2) buffs.push("🔥 غضب المطلق: 1%");
-    else if (st.supremePhase === 1) buffs.push("👑 الحارس المطلق: 20%");
+    if (st.supremePhase === 2) buffs.push(`🔥 غضب المطلق: ${st.supremeRatePct || 1}%`);
+    else if (st.supremePhase === 1) buffs.push(`👑 الحارس المطلق: ${st.supremeRatePct || 20}%`);
+    if (st.globalScoreBoostPct > 0 && st.supremePhase === 0) buffs.push(`🚀 نقاط +${st.globalScoreBoostPct}%`);
     if (st.floorModifier) buffs.push(st.floorModifier.label);
     if (st.miniObjective && !st.miniObjective.done) buffs.push(`🎯 ${st.miniObjective.label} (${st.miniObjective.progress}/${st.miniObjective.target})`);
     const synChips = [];
@@ -1132,7 +1133,7 @@
     } else {
       ghostBar.style.display = "flex";
       const lbl = document.getElementById("tmGhostLabel85");
-      if (lbl) lbl.textContent = st.supremePhase === 2 ? "🔥 غضب المطلق (1%) • 👑 القياسي:" : (st.supremePhase === 1 ? "👑 الحارس المطلق (20%) • القياسي:" : "👑 الرقم القياسي:");
+      if (lbl) lbl.textContent = st.supremePhase === 2 ? `🔥 غضب المطلق (${st.supremeRatePct || 1}%) • 👑 القياسي:` : (st.supremePhase === 1 ? `👑 الحارس المطلق (${st.supremeRatePct || 20}%) • القياسي:` : "👑 الرقم القياسي:");
       document.getElementById("tmGhostTarget").textContent = recVal103 > 0 ? recVal103.toLocaleString() : "—";
       if (recVal103 > 0) {
         const diff = st.score - recVal103;
@@ -1431,7 +1432,9 @@
       equippedSkillName: options.equippedSkillName || "",
       opponentTargetScore: options.opponentTargetScore || 0,
       globalRecordScore: options.globalRecordScore || options.opponentTargetScore || 0,
-      arenaMode: options.arenaMode || options.mode || "record"
+      arenaMode: options.arenaMode || options.mode || "record",
+      scoreBoostPct: Number(options.scoreBoostPct || 0),
+      supremeConfig: options.supremeConfig || null
     });
 
     refreshCachedMetrics(engine.board.cols, engine.board.rows);
@@ -1536,6 +1539,10 @@
       if (sb && sb.state) updateHUD(sb.state);
       resetIdleHintTimer();
     });
+    engine.on("supremePhaseGateBlocked", (pg) => {
+      spawnFloatText(`🛡️ درع الغضب صدّ الضربة عند ${pg.rageTriggerPct || 10}%!`, "#f43f5e");
+      if (pg && pg.state) updateHUD(pg.state);
+    });
     engine.on("supremeRageTriggered", (sr) => {
       cancelMoveSteps942();
       if (sr && sr.state) updateHUD(sr.state);
@@ -1583,9 +1590,10 @@
       if (mv.totals.maxCombo >= 3 && engine.persona?.quote) {
         document.getElementById("tmComboBadge").textContent = `💬 ${engine.persona.quote}`;
       } else {
+        const ptsPart = mv.gainedScore > 0 ? ` (+${mv.gainedScore})` : "";
         document.getElementById("tmComboBadge").textContent = mv.totals.maxCombo >= 2
-          ? `🔥 كومبو ×${mv.totals.maxCombo}! (+${mv.gainedScore})`
-          : `+${mv.gainedScore} نقطة`;
+          ? `🔥 كومبو ×${mv.totals.maxCombo}!${ptsPart}`
+          : (mv.gainedScore > 0 ? `+${mv.gainedScore} نقطة` : `⚔️ ضربة ${mv.damage}`);
       }
 
       playMoveSteps(mv);
@@ -1804,5 +1812,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "5.3", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "5.4", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();

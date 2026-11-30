@@ -135,6 +135,18 @@
       this.isBalancedPvp = this.mode === "pvp";
       this.dynamicBoostPct = this.isBalancedPvp ? 0 : Math.max(0, Number(config.dynamicBoostPct || 0));
       this.dynamicBoostMult = 1 + (this.dynamicBoostPct / 100);
+      this.globalScoreBoostPct = Math.max(0, Math.min(300, Number(config.scoreBoostPct || 0)));
+      this.globalScoreBoostMult = 1 + (this.globalScoreBoostPct / 100);
+      const scfg = (config.supremeConfig && typeof config.supremeConfig === "object") ? config.supremeConfig : {};
+      this.supremeConfig = {
+        baseHp: Math.max(200, Math.min(50000, Math.round(Number(scfg.baseHp || 900)))),
+        phase1RatePct: Math.max(1, Math.min(100, Number(scfg.phase1RatePct ?? 20))),
+        rageTriggerPct: Math.max(5, Math.min(60, Number(scfg.rageTriggerPct ?? 10))),
+        phase2RatePct: Math.max(1, Math.min(50, Number(scfg.phase2RatePct ?? 1))),
+        rageHazardSec: Math.max(1.0, Math.min(10.0, Number(scfg.rageHazardSec ?? 2.0)))
+      };
+      this.supremeRageThresholdHp = Math.max(1, Math.round(this.supremeConfig.baseHp * (this.supremeConfig.rageTriggerPct / 100)));
+      this.supremeVictory = false;
       this.ceilingGuardianSpawned = false;
       this.ceilingGuardianActive = false;
       this.supremePhase = 0; // 0 = عادي | 1 = الحارس المطلق (20%) | 2 = ضربة الغضب (1% + قدرة كل 2ث)
@@ -254,6 +266,7 @@
       if (this._cinematicTimer) { clearTimeout(this._cinematicTimer); this._cinematicTimer = null; }
       this.specialsDetonated = 0;
       this.supremeDefeatedCount = 0;
+      this.supremeVictory = false;
       this.elapsedMs = 0;
       this.endReason = null;
 
@@ -298,9 +311,11 @@
     }
 
     _checkFinisherState() {
+      // v104: تعطيل الضربة القاضية الفورية ضد الحارس المطلق لمنع تجاوز بوابة الغضب (10%) أو تخطي طور 1%
       const canFinish = Boolean(
         this.status === "playing" &&
         this.isBossFloor &&
+        this.supremePhase === 0 &&
         this.guardianHp > 0 &&
         this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.25)
       );
@@ -328,7 +343,7 @@
       this.guardianHp = this.supremePhase > 0 ? Math.max(0, prevHp - finisherDmg) : 0;
       const addedSec = this.ceilingGuardianActive ? 0 : 3.0;
       if (addedSec > 0) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
-      const bonusScore = this._scaleSupremeScore(Math.max(10, Math.round((150 * this.riskMultiplier * this.dynamicBoostMult) / 20)));
+      const bonusScore = this._scaleSupremeScore(Math.max(10, Math.round((150 * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
       this.score += bonusScore;
 
       this.board.clearAllTickingBombs();
@@ -361,11 +376,74 @@
       return { ok: true, ...payload };
     }
 
-    // v103: مضاعفات الحارس المطلق (100% عادي | 20% الحارس المطلق | 1% بعد ضربة الغضب)
+    // v104: مضاعفات الحارس المطلق القابلة للتعديل من الإدارة (افتراضياً: 20% مرحلة 1 | 1% مرحلة الغضب)
     getSupremeRate() {
-      if (this.supremePhase === 2) return 0.01;
-      if (this.supremePhase === 1) return 0.20;
+      if (this.supremePhase === 2) return Math.max(0.01, (this.supremeConfig?.phase2RatePct ?? 1) / 100);
+      if (this.supremePhase === 1) return Math.max(0.01, (this.supremeConfig?.phase1RatePct ?? 20) / 100);
       return 1.0;
+    }
+
+    // v104: درع بوابة المرحلة الصارم (Phase-Gate HP Clamp) — يمنع أي ضربة عند 101 HP من إنهاء الحارس وتخطي طور الغضب!
+    _applyDamageToGuardian(dmg) {
+      const d = Math.max(0, Math.round(Number(dmg || 0)));
+      const prevHp = this.guardianHp;
+      if (d <= 0) return { prevHp, phaseGateClamped: false, supremeKilled: false, excess: 0 };
+
+      if (this.supremePhase === 1) {
+        const gateHp = Math.max(1, this.supremeRageThresholdHp || Math.round(this.guardianMaxHp * 0.10));
+        if (this.guardianHp - d <= gateHp) {
+          this.guardianHp = gateHp;
+          this.finisherReady = false;
+          this._emit("supremePhaseGateBlocked", {
+            clampedHp: gateHp,
+            rageTriggerPct: this.supremeConfig?.rageTriggerPct ?? 10,
+            blockedDmg: Math.max(0, d - Math.max(0, prevHp - gateHp)),
+            state: this.getPublicState()
+          });
+          this._triggerSupremeRage();
+          return { prevHp, phaseGateClamped: true, supremeKilled: false, excess: 0 };
+        }
+        this.guardianHp = Math.max(gateHp, this.guardianHp - d);
+        return { prevHp, phaseGateClamped: false, supremeKilled: false, excess: 0 };
+      }
+
+      this.guardianHp = Math.max(0, this.guardianHp - d);
+      if (this.supremePhase === 2 && this.guardianHp <= 0) {
+        this._completeSupremeVictory();
+        return { prevHp, phaseGateClamped: false, supremeKilled: true, excess: 0 };
+      }
+      return { prevHp, phaseGateClamped: false, supremeKilled: false, excess: Math.max(0, d - prevHp) };
+    }
+
+    _completeSupremeVictory() {
+      if (this.supremeVictory) return;
+      this.supremeVictory = true;
+      this.supremeDefeatedCount = Number(this.supremeDefeatedCount || 0) + 1;
+      this.bankedSafeScore = Math.max(this.bankedSafeScore, this.score);
+      this.finisherReady = false;
+      this.board.clearAllTickingBombs();
+      if (typeof this.board.clearSupremeHazards === "function") this.board.clearSupremeHazards();
+      this.stopTimer();
+      this.status = "cinematic_pause";
+      this._emit("supremeDefeated", {
+        score: this.score,
+        info: this.supremeGuardianInfo,
+        rewards: {
+          title: "👑 قاهر الحارس المطلق",
+          frameId: "frame_supreme_slayer",
+          frameName: "إطار قاهر الحارس المطلق",
+          badgeId: "badge_supreme_slayer",
+          badgeName: "شعار قاهر الحارس المطلق"
+        },
+        state: this.getPublicState()
+      });
+      if (this._cinematicTimer) clearTimeout(this._cinematicTimer);
+      this._cinematicTimer = setTimeout(() => {
+        this._cinematicTimer = null;
+        if (this.status === "cinematic_pause") {
+          this._finishGame("supreme_victory");
+        }
+      }, 2400);
     }
 
     _scaleSupremeScore(rawPoints) {
@@ -429,15 +507,17 @@
       this._supremeElapsedSec = 0;
       this._supremeRageHazardTimer = 2.0;
 
-      if (this.score > targetScore + 1) {
-        this.score = targetScore + 1;
-      }
-
-      this.guardianMaxHp = Math.max(1200, Math.round(this.guardianMaxHp * 2.8));
+      // v104: حفظ كامل النقاط المكسورة دون أي خصم لاحق وتفعيل صحة وبوابة الغضب من إعدادات الإدارة
+      this.bankedSafeScore = Math.max(this.bankedSafeScore, this.score);
+      const scfg = this.supremeConfig || { baseHp: 900, phase1RatePct: 20, rageTriggerPct: 10, phase2RatePct: 1, rageHazardSec: 2.0 };
+      this.guardianMaxHp = Math.max(200, Math.round(Number(scfg.baseHp || 900)));
       this.guardianHp = this.guardianMaxHp;
+      this.supremeRageThresholdHp = Math.max(1, Math.round(this.guardianMaxHp * (Number(scfg.rageTriggerPct || 10) / 100)));
+      this._supremeRageHazardTimer = Number(scfg.rageHazardSec || 2.0);
       this.bossAttackMaxSec = 7.0;
       this.bossAttackCooldownSec = 6.0;
       this.finisherReady = false;
+      info.supremeConfig = { ...scfg, thresholdHp: this.supremeRageThresholdHp };
       this.bossTheme = {
         tier: 99,
         name: "👑 الحارس المطلق",
@@ -447,7 +527,7 @@
         src: `./assets/guardians/${info.charId}_evil.jpg?v=48`,
         isNemesis: true,
         isSupreme: true,
-        ability: `قوة الضربات والنقاط 20% • ${info.skillName}`
+        ability: `قوة الضربات والنقاط ${scfg.phase1RatePct}% • غضب عند ${scfg.rageTriggerPct}% HP`
       };
 
       // v103: إيقاف المباراة والعدّاد تماماً حتى يضغط اللاعب زر بدء المواجهة!
@@ -472,12 +552,14 @@
       if (this.supremePhase !== 1) return;
       this.supremePhase = 2;
       this._supremeScoreFrac = 0;
-      this._supremeRageHazardTimer = 2.0;
+      const scfg = this.supremeConfig || { phase2RatePct: 1, rageHazardSec: 2.0 };
+      this._supremeRageHazardTimer = Number(scfg.rageHazardSec || 2.0);
       const info = this.supremeGuardianInfo || this._resolveSupremeInfo();
+      info.supremeConfig = { ...scfg, thresholdHp: this.supremeRageThresholdHp };
       this.bossTheme = {
         ...(this.bossTheme || {}),
         name: "🔥 غضب الحارس المطلق",
-        ability: `الضرر والنقاط 1% • ${info.skillName} كل 2ث`
+        ability: `الضرر والنقاط ${scfg.phase2RatePct}% • ${info.skillName} كل ${scfg.rageHazardSec}ث`
       };
       this.stopTimer();
       this.status = "cinematic_pause";
@@ -573,17 +655,11 @@
         this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate);
       }
 
-      // v103: إدارة مراحل الحارس المطلق — ضربة الغضب وقدرة العنصر كل 2 ثانية
-      if (this.supremePhase === 1 && !this.supremeAwaitingStart) {
-        this._supremeElapsedSec += dtSec;
-        if (this._supremeElapsedSec >= 14.0) {
-          this._triggerSupremeRage();
-          return;
-        }
-      } else if (this.supremePhase === 2 && this.status === "playing") {
+      // v104: طور الغضب ينطلق بدقة عند بوابة الـ HP (10%) وتعمل قدرة العنصر كل rageHazardSec ثانية
+      if (this.supremePhase === 2 && this.status === "playing") {
         this._supremeRageHazardTimer -= dtSec;
         if (this._supremeRageHazardTimer <= 0) {
-          this._supremeRageHazardTimer = 2.0;
+          this._supremeRageHazardTimer = Number((this.supremeConfig && this.supremeConfig.rageHazardSec) || 2.0);
           const elem = (this.supremeGuardianInfo && this.supremeGuardianInfo.elem) || "shadow";
           if (typeof this.board.applySupremeRageHazard === "function") {
             const hz = this.board.applySupremeRageHazard(elem);
@@ -806,7 +882,7 @@
         t.specialsTriggered * 60 + t.locksBroken * 35 + (t.iceBroken || 0) * 25 + goldenBonus;
 
       // احتساب النقاط المتوازن مع تطبيق نسبة الحارس المطلق (20% ثم 1% بعد ضربة الغضب)
-      const baseGainedScore = Math.max(1, Math.round((rawScore * comboMult * scoreMult * this.riskMultiplier * feverMult * this.dynamicBoostMult) / 20));
+      const baseGainedScore = Math.max(1, Math.round((rawScore * comboMult * scoreMult * this.riskMultiplier * feverMult * this.dynamicBoostMult * this.globalScoreBoostMult) / 12));
       const gainedScore = this._scaleSupremeScore(baseGainedScore);
       this.score += gainedScore;
 
@@ -829,17 +905,12 @@
         this.matchStats.bombsDefused += bombsDefused;
       }
 
-      // v103: استيقاظ الحارس المطلق فور كسر الرقم القياسي (تجميد حتى يضغط اللاعب + 20% ثم ضربة الغضب 1%)
+      // v104: استيقاظ الحارس المطلق فور كسر الرقم القياسي + عدم خصم ضرر حركة الاستيقاظ من صحته
       const supTarget = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
-      if (this.mode !== "pvp" && this.mode !== "practice" && supTarget > 0) {
-        if (this.supremePhase === 0 && this.score > supTarget) {
-          this._awakenSupremeGuardian(supTarget);
-        } else if (this.supremePhase === 1 && !this.supremeAwaitingStart) {
-          const rageScoreMark = supTarget + Math.max(8, Math.round(supTarget * 0.025));
-          if (this.score >= rageScoreMark || this.guardianHp <= Math.round(this.guardianMaxHp * 0.55)) {
-            this._triggerSupremeRage();
-          }
-        }
+      let justAwakenedSupreme = false;
+      if (this.mode !== "pvp" && this.mode !== "practice" && supTarget > 0 && this.supremePhase === 0 && this.score > supTarget) {
+        this._awakenSupremeGuardian(supTarget);
+        justAwakenedSupreme = true;
       }
 
       const prevReady = this.skillCharge >= 100;
@@ -847,32 +918,32 @@
       this.skillCharge = Math.min(100, Math.round(this.skillCharge + chargeGain));
       if (!prevReady && this.skillCharge >= 100) this._emit("skillReady", { persona: this.persona });
 
-      const prevHp = this.guardianHp;
       const wasFinisherReady = this.finisherReady;
-      this.guardianHp = Math.max(0, this.guardianHp - finalDmg);
-
       let finisherKill = false;
       let overkillCarry = 0;
-      if (this.guardianHp <= 0) {
-        // v87: نقل 30% من الضرر الفائض للطابق التالي + مكافأة إنهاء الضربة القاضية (+3ث)
-        const excess = Math.max(0, finalDmg - prevHp);
-        if (excess > 0) {
-          overkillCarry = Math.max(1, Math.round(excess * 0.30));
-          this.pendingOverkillDmg += overkillCarry;
-        }
-        if (wasFinisherReady) {
-          finisherKill = true;
-          this.finisherReady = false;
-          if (this.matchStats) this.matchStats.finishersUsed++;
-          if (!this.ceilingGuardianActive) {
-            addedSec += 3.0;
-            this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + 3.0);
-            if (this.matchStats) this.matchStats.timeFromFinishers += 3.0;
+      if (!justAwakenedSupreme) {
+        const dmgRes = this._applyDamageToGuardian(finalDmg);
+        if (dmgRes.supremeKilled) {
+          // هُزم الحارس المطلق في المرحلة الثانية — انتهت الجولة بنصر أسطوري!
+        } else if (!dmgRes.phaseGateClamped && this.guardianHp <= 0) {
+          if (dmgRes.excess > 0) {
+            overkillCarry = Math.max(1, Math.round(dmgRes.excess * 0.30));
+            this.pendingOverkillDmg += overkillCarry;
           }
+          if (wasFinisherReady) {
+            finisherKill = true;
+            this.finisherReady = false;
+            if (this.matchStats) this.matchStats.finishersUsed++;
+            if (!this.ceilingGuardianActive) {
+              addedSec += 3.0;
+              this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + 3.0);
+              if (this.matchStats) this.matchStats.timeFromFinishers += 3.0;
+            }
+          }
+          this.board.clearAllTickingBombs();
+        } else if (!dmgRes.phaseGateClamped) {
+          this._checkFinisherState();
         }
-        this.board.clearAllTickingBombs();
-      } else {
-        this._checkFinisherState();
       }
 
       // v87: تقليص عدّاد القنابل الموقوتة الباقية على الرقعة بعد الحركة (إن لم يُهزم الطابق)
@@ -974,7 +1045,7 @@
       }
 
       if (addedSec > 0 && !this.ceilingGuardianActive) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
-      if (bonusScore > 0) this.score += this._scaleSupremeScore(Math.max(1, Math.round((bonusScore * this.riskMultiplier * this.dynamicBoostMult) / 20)));
+      if (bonusScore > 0) this.score += this._scaleSupremeScore(Math.max(1, Math.round((bonusScore * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
       if (directDmg > 0 && this.activeSynergies.skill) {
         directDmg = Math.round(directDmg * 1.35);
       }
@@ -985,22 +1056,24 @@
         directDmg = Math.max(1, Math.round(directDmg * this.getSupremeRate()));
       }
       const supTargetSk = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
+      let justAwakenedSk = false;
       if (this.mode !== "pvp" && this.mode !== "practice" && supTargetSk > 0 && this.supremePhase === 0 && this.score > supTargetSk) {
         this._awakenSupremeGuardian(supTargetSk);
+        justAwakenedSk = true;
       }
       if (directDmg > 0 && this.matchStats) {
         this.matchStats.dmgTotal += directDmg;
         this.matchStats.dmgFromSkills += directDmg;
       }
-      if (directDmg > 0) {
-        const prevSkHp = this.guardianHp;
-        this.guardianHp = Math.max(0, this.guardianHp - directDmg);
-        if (this.guardianHp <= 0) {
-          const skExcess = Math.max(0, directDmg - prevSkHp);
-          if (skExcess > 0) this.pendingOverkillDmg += Math.round(skExcess * 0.30);
-          this.board.clearAllTickingBombs();
-        } else {
-          this._checkFinisherState();
+      if (directDmg > 0 && !justAwakenedSk) {
+        const skRes = this._applyDamageToGuardian(directDmg);
+        if (!skRes.supremeKilled && !skRes.phaseGateClamped) {
+          if (this.guardianHp <= 0) {
+            if (skRes.excess > 0) this.pendingOverkillDmg += Math.round(skRes.excess * 0.30);
+            this.board.clearAllTickingBombs();
+          } else {
+            this._checkFinisherState();
+          }
         }
       }
 
@@ -1035,14 +1108,14 @@
         this.matchStats.dmgTotal += directDmg;
         this.matchStats.dmgFromSkills += directDmg;
       }
-      const prevHp = this.guardianHp;
-      this.guardianHp = Math.max(0, this.guardianHp - directDmg);
-      if (this.guardianHp <= 0) {
-        const excess = Math.max(0, directDmg - prevHp);
-        if (excess > 0) this.pendingOverkillDmg += Math.max(1, Math.round(excess * 0.30));
-        this.board.clearAllTickingBombs();
-      } else {
-        this._checkFinisherState();
+      const bkRes = this._applyDamageToGuardian(directDmg);
+      if (!bkRes.supremeKilled && !bkRes.phaseGateClamped) {
+        if (this.guardianHp <= 0) {
+          if (bkRes.excess > 0) this.pendingOverkillDmg += Math.max(1, Math.round(bkRes.excess * 0.30));
+          this.board.clearAllTickingBombs();
+        } else {
+          this._checkFinisherState();
+        }
       }
 
       const payload = {
@@ -1064,7 +1137,13 @@
     _onFloorDefeated() {
       const wasBoss = this.isBossFloor;
       this.floorsCleared++;
-      this.score += this._scaleSupremeScore(Math.max(5, Math.round(((wasBoss ? 250 : 80) * this.floor * this.riskMultiplier * this.dynamicBoostMult) / 20)));
+      this.score += this._scaleSupremeScore(Math.max(5, Math.round(((wasBoss ? 250 : 80) * this.floor * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
+
+      const supTargetFl = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
+      if (this.mode !== "pvp" && this.mode !== "practice" && supTargetFl > 0 && this.supremePhase === 0 && this.score > supTargetFl) {
+        this._awakenSupremeGuardian(supTargetFl);
+        return;
+      }
 
       if (wasBoss) {
         this.bossesDefeated++;
@@ -1225,7 +1304,8 @@
       this.status = "ended";
       this.endReason = reason;
       let finalScore = this.score;
-      if (reason === "timeout" && this.bankedSafeScore > 0 && this.score > this.bankedSafeScore) {
+      // v104: بمجرد إيقاظ الحارس المطلق أو هزيمته تُحفظ 100% من نقاط اللاعب بلا أي خصم 25%!
+      if (reason === "timeout" && this.supremePhase === 0 && !this.supremeVictory && this.bankedSafeScore > 0 && this.score > this.bankedSafeScore) {
         const retainRatio = Math.min(0.95, 0.75 + this._effPassive("safeRetainBonus", 0));
         finalScore = Math.round(this.bankedSafeScore + (this.score - this.bankedSafeScore) * retainRatio);
       }
@@ -1258,7 +1338,11 @@
         supremePhase: this.supremePhase,
         supremeAwaitingStart: this.supremeAwaitingStart,
         supremeRatePct: Math.round(this.getSupremeRate() * 100),
-        supremeGuardianInfo: this.supremeGuardianInfo
+        supremeGuardianInfo: this.supremeGuardianInfo,
+        supremeConfig: this.supremeConfig,
+        supremeRageThresholdHp: this.supremeRageThresholdHp,
+        supremeVictory: this.supremeVictory,
+        globalScoreBoostPct: this.globalScoreBoostPct
       };
     }
 
@@ -1271,7 +1355,7 @@
         gameId: "tower_match", sessionId: this.sessionId, mode: this.mode, seed: this.seed,
         personaId: this.personaId, score: this.score, floorsCleared: this.floorsCleared,
         highestFloor: this.floor, bossesDefeated: this.bossesDefeated, totalMoves: this.totalMoves,
-        maxCombo: this.maxCombo, specialsDetonated: this.specialsDetonated || 0, supremeDefeatedCount: this.supremeDefeatedCount || 0, bombsDefused: Number(this.matchStats?.bombsDefused || 0), durationMs: this.elapsedMs, endReason: this.endReason,
+        maxCombo: this.maxCombo, specialsDetonated: this.specialsDetonated || 0, supremeDefeatedCount: this.supremeDefeatedCount || 0, supremeVictory: Boolean(this.supremeVictory), bombsDefused: Number(this.matchStats?.bombsDefused || 0), durationMs: this.elapsedMs, endReason: this.endReason,
         breakdown: {
           tilesByType: { ...(this.matchStats?.tilesByType || {}) },
           dmgFromSwords: Number(this.matchStats?.dmgFromSwords || 0),
@@ -1294,5 +1378,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "4.1", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "4.2", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();
