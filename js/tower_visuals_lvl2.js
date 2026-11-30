@@ -1,5 +1,5 @@
 /**
- * Moaath Arena World — Level 2 Visual Upgrade (v100)
+ * Moaath Arena World — Level 2 Visual Upgrade (v103)
  * المسار في GitHub: js/tower_visuals_lvl2.js
  * الترقية البصرية — المستوى الثاني (أداء 60fps خفيف ومضبوط):
  * 1. مشهد انبثاق سينمائي خاطف للبطل (Skill Cut-in) عند تفعيل مهارة الشخصية أو مهارة الكتاب أو الضربة القاضية
@@ -205,7 +205,9 @@
         } else if (ev === 'bookSkillUsed' && payload) {
           triggerSkillCutIn98(payload.skillName || 'مهارة الكتاب', `ضرر -${payload.directDmg || 0} ⚔️`);
         } else if (ev === 'finisherExecuted' && payload) {
-          triggerSkillCutIn98('ضربة قاضية إمبراطورية!', `-${payload.damage || 0} ⚔️ • +${payload.addedSec || 3}ث`);
+          if (!window.TowerFinishersPro103) {
+            triggerSkillCutIn98('ضربة قاضية إمبراطورية!', `-${payload.damage || 0} ⚔️ • +${payload.addedSec || 3}ث`);
+          }
         }
 
         const st = (payload && payload.state) || (typeof this.getPublicState === 'function' ? this.getPublicState() : null);
