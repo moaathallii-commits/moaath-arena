@@ -1775,9 +1775,9 @@
   <script src="./js/tower_match/tower_board.js?v=100"></script>
   <script src="./js/tower_match/tower_engine.js?v=100"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=99"></script>
-  <script src="./js/tower_match/tower_pixi_board.js?v=100"></script>
+  <script src="./js/tower_match/tower_pixi_board.js?v=1001"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=100"></script>
-  <script src="./js/tower_match/tower_ui.js?v=99"></script>
+  <script src="./js/tower_match/tower_ui.js?v=1001"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -7571,7 +7571,7 @@ ${shareUrl}`;
         for (const row of engineRef.board.grid) {
           for (const cell of row) {
             if (cell && typeof cell === 'object' && (cell.locked || cell.frozen)) {
-              cell.locked = false;
+              cell.locked = 0;
               cell.frozen = false;
               unlocked++;
               if (unlocked >= 2) break;
@@ -8426,11 +8426,10 @@ ${shareUrl}`;
   <script src="./js/skill_book_ui.js?v=71"></script>
   <script src="./js/arena_vfx_pro.js?v=100"></script>
   <script src="./js/arena_audio_pro.js?v=89"></script>
-  <script src="./js/tower_gameplay_pro.js?v=73"></script>
   <script src="./js/leaderboard_pro.js?v=74"></script>
   <script src="./js/arena_ux_pro.js?v=75"></script>
   <script src="./js/arena_social_pro.js?v=77"></script>
-  <script src="./js/tower_engine_smooth.js?v=100"></script>
+  <script src="./js/tower_engine_smooth.js?v=1001"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=95"></script>
   <script src="./js/tower_worldclass_fx.js?v=91"></script>
