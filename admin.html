@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة إدارة عالم تحديات معاذ — LiveOps & Sandbox v1.6.0</title>
+  <title>لوحة إدارة عالم تحديات معاذ — LiveOps & Sandbox v1.6.1</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 16px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0b1120; color: #f8fafc; }
@@ -15,20 +15,20 @@
     label { display: block; font-size: 13px; color: #cbd5e1; margin: 8px 0 4px; }
     input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0b1120; color: #f8fafc; font-size: 14px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    button { flex: 1; min-width: 140px; padding: 10px 12px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; color: #fff; background: #2563eb; }
+    button { flex: 1; min-width: 145px; padding: 10px 12px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; color: #fff; background: #2563eb; }
     button.warn { background: #d97706; }
     button.ok { background: #059669; }
     button.danger { background: #dc2626; }
     pre { background: #020617; border: 1px solid #1e293b; border-radius: 8px; padding: 12px; color: #38bdf8; overflow-x: auto; direction: ltr; text-align: left; font-size: 12px; min-height: 90px; }
     .grid-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; margin-top: 10px; }
     .icon-tile { background: #0b1120; border: 1px solid #1e293b; border-radius: 8px; padding: 6px; text-align: center; font-size: 10px; color: #94a3b8; }
-    .icon-tile img { width: 48px; height: 48px; border-radius: 8px; display: block; margin: 0 auto 4px; }
+    .icon-tile img { width: 48px; height: 48px; object-fit: contain; display: block; margin: 0 auto 4px; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>لوحة إدارة الحدادة والأبراج — moaath-arena</h1>
-    <div class="badge">Build #105 • v1.6.0 • Catalog 2.0.0 • فرع test</div>
+    <div class="badge">Build #106 • v1.6.1 • Dual-Auth Ready • فرع test</div>
 
     <div class="card">
       <h2>1. الاتصال بالخادم والمصادقة الإدارية</h2>
@@ -44,26 +44,19 @@
 
     <div class="card">
       <h2>2. مختبر حساب التجربة المعزول (Sandbox)</h2>
-      <label>معرّف حساب التجربة (Test UID):</label>
-      <input id="sandboxUid" type="text" value="test_sandbox_admin" dir="ltr" />
+      <label>معرّف حساب التجربة (انسخه من شريط الحدادة داخل التطبيق — مثال: arena_0965461504):</label>
+      <input id="sandboxUid" type="text" placeholder="arena_09xxxxxxxx" dir="ltr" />
       <div class="row">
-        <button class="ok" onclick="runSandbox('grant_all')">شحن خامات وأدوات تجريبية</button>
-        <button class="warn" onclick="runSandbox('rotate_pool')">تدوير صندوق الـ 6 ساعات</button>
+        <button class="ok" onclick="runSandbox('grant_full_kit', { upgrade_level: 7, god_roll: true })">منح الحقيبة الكاملة (24 سلاح + 6 أدوات + 10,000 تجربة)</button>
+        <button onclick="runSandbox('grant_test_bonus', { amount: 5000 })">+5,000 رصيد تجربة</button>
+        <button onclick="runSandbox('unlock_checkpoints', { tower_id: 'all' })">فتح محطات 25..450</button>
+        <button class="warn" onclick="runSandbox('rotate_pool')">فحص وتدوير صندوق الـ 6 ساعات</button>
         <button class="danger" onclick="runSandbox('reset_sandbox')">تصفير حساب التجربة</button>
       </div>
     </div>
 
     <div class="card">
-      <h2>3. اختبار الحداد الأسطوري (بنك المعرفة + Gemini)</h2>
-      <label>سؤال تجريبي للحداد:</label>
-      <input id="blacksmithQ" type="text" placeholder="مثال: كيف أصنع نصل البركان الخارق؟" />
-      <div class="row">
-        <button onclick="testBlacksmith()">إرسال السؤال إلى /api/blacksmith/ask</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>4. سجل الاستجابات (Live JSON Output)</h2>
+      <h2>3. سجل الاستجابات (Live JSON Output)</h2>
       <pre id="output">جاهز للاختبار...</pre>
       <div id="assetPreview" class="grid-icons"></div>
     </div>
@@ -74,35 +67,28 @@
   <script>
     const outEl = document.getElementById("output");
     function logOut(obj) { outEl.textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2); }
+
     async function doHealth() {
       logOut("جاري فحص /api/health ...");
       try { logOut(await window.MoaathAdminLiveOps.checkHealth(document.getElementById("workerUrl").value)); }
       catch (err) { logOut({ ok: false, error: err.message }); }
     }
-    async function runSandbox(action) {
+
+    async function runSandbox(action, extra = {}) {
       const secret = document.getElementById("adminSecret").value.trim();
+      const targetUid = document.getElementById("sandboxUid").value.trim();
       if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
+      if (!targetUid) return logOut("تنبيه: أدخل معرّف اللاعب (مثل arena_0965461504).");
       logOut("جاري تنفيذ أمر المختبر: " + action + " ...");
       try {
         logOut(await window.MoaathAdminLiveOps.runSandboxAction(
           secret,
-          { action, uid: document.getElementById("sandboxUid").value.trim() },
+          Object.assign({ action, target_uid: targetUid }, extra),
           document.getElementById("workerUrl").value
         ));
       } catch (err) { logOut({ ok: false, error: err.message }); }
     }
-    async function testBlacksmith() {
-      const q = document.getElementById("blacksmithQ").value.trim();
-      if (!q) return logOut("اكتب سؤالاً أولاً.");
-      logOut("جاري سؤال الحداد الأسطوري...");
-      try {
-        const base = window.MoaathAdminLiveOps.getBaseUrl(document.getElementById("workerUrl").value);
-        const res = await fetch(`${base}/api/blacksmith/ask`, {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q })
-        });
-        logOut(await res.json());
-      } catch (err) { logOut({ ok: false, error: err.message }); }
-    }
+
     function doInspectAssets() {
       const box = document.getElementById("assetPreview");
       const paths = window.FORGE_CATALOG ? window.FORGE_CATALOG.getAllAssetPaths() : [];
