@@ -1313,6 +1313,18 @@
           <button id="v94QuickBookBtn" type="button" class="v94-q-pill book94" onclick="if(window.SkillBook50){window.SkillBook50.open('book');}else if(typeof openSkillBookFallback58==='function'){openSkillBookFallback58('book');}">📖 كتاب المهارات</button>
         </div>
 
+        <!-- 4. بوابة ورشة الحدادة والأبراج الخمسة الجديدة (v1.6.0 Build #105) -->
+        <div id="v105ForgeQuickBar" style="display:grid; grid-template-columns:1.15fr 1fr; gap:7px; margin:0 0 10px;">
+          <button type="button" onclick="(window.MoaathForgeHub && typeof window.MoaathForgeHub.open==='function') ? window.MoaathForgeHub.open('forge') : (ArenaApp && ArenaApp.toast && ArenaApp.toast('⚠️ ارفع ملف js/moaath_arena_forge_hub.js المحدّث لفتح الورشة!'))" style="display:flex; align-items:center; justify-content:center; gap:7px; padding:10px 8px; border-radius:14px; border:1.5px solid #f59e0b; background:linear-gradient(135deg, rgba(180,83,9,0.9), rgba(15,23,42,0.96)); color:#fef3c7; font-size:0.78rem; font-weight:900; cursor:pointer; box-shadow:0 5px 16px rgba(245,158,11,0.28);">
+            <img src="./assets/forge/wpn_mythic_inferno.webp" alt="" style="width:24px;height:24px;object-fit:contain;" onerror="this.style.display='none'" />
+            <span>⚒️ ورشة الحدادة (+SS)</span>
+          </button>
+          <button type="button" onclick="(window.MoaathForgeHub && typeof window.MoaathForgeHub.open==='function') ? window.MoaathForgeHub.open('towers') : (ArenaApp && ArenaApp.toast && ArenaApp.toast('⚠️ ارفع ملف js/moaath_arena_forge_hub.js المحدّث لفتح الأبراج!'))" style="display:flex; align-items:center; justify-content:center; gap:7px; padding:10px 8px; border-radius:14px; border:1.5px solid #38bdf8; background:linear-gradient(135deg, rgba(3,105,161,0.88), rgba(15,23,42,0.96)); color:#e0f2fe; font-size:0.78rem; font-weight:900; cursor:pointer; box-shadow:0 5px 16px rgba(56,189,248,0.24);">
+            <img src="./assets/forge/npc_legendary_blacksmith.webp" alt="" style="width:24px;height:24px;object-fit:contain;" onerror="this.style.display='none'" />
+            <span>🗼 الأبراج الخمسة</span>
+          </button>
+        </div>
+
         <!-- منصة الصدارة الملكية البارزة -->
         <div class="podium-card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -8450,7 +8462,15 @@ ${shareUrl}`;
   <script src="./js/tower_modes_pro.js?v=92"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
-  <script src="./js/arena_apk_updater.js?v=96"></script>
+  <script>
+    // v1.6.0 (Build #105) Version Metadata — prevents legacy #96 (v1.0.0) false update prompt
+    window.MOAATH_ARENA_VERSION = { versionName: '1.6.0', versionCode: 105, build: 105, catalogVersion: '2.0.0' };
+    window.ARENA_APP_VERSION_NAME = '1.6.0';
+    window.ARENA_APP_VERSION_CODE = 105;
+    window.APP_VERSION_NAME = '1.6.0';
+    window.APP_VERSION_CODE = 105;
+  </script>
+  <script src="./js/arena_apk_updater.js?v=105"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
   <script src="./js/tower_visuals_lvl2.js?v=103"></script>
   <script src="./js/tower_finishers_pro.js?v=104"></script>
@@ -8908,7 +8928,187 @@ function openSkillBookFallback58(tab) {
   hookV69();
 })();
 </script>
-<script src="js/moaath_arena_forge_hub.js" defer></script>
-  
+
+
+<!-- =========================================================================
+     تحديث v1.6.0 (Build #105): دمج الحدادة والأبراج + إصلاح نافذة #96 + جسر إشعارات FCM المغلق
+     ========================================================================= -->
+<style id="v105ForgeAndPushStyles">
+  /* وضع الزر العائم للحدادة فوق الشريط السفلي جهة اليمين لمنع أي تداخل مع زر واتساب أو شريط التنقل */
+  #ma-forge-fab {
+    bottom: 84px !important;
+    right: 12px !important;
+    left: auto !important;
+    padding: 8px 13px !important;
+    font-size: 0.76rem !important;
+    z-index: 625 !important;
+  }
+  /* إخفاء الزر العائم أثناء اللعب النشط داخل ساحة البرج */
+  body.tm-playing-smooth78 #ma-forge-fab,
+  body.in-tower-play942 #ma-forge-fab {
+    display: none !important;
+  }
+</style>
+
+<div id="moaath-forge-hub-root"></div>
+<script src="./js/moaath_arena_forge_hub.js?v=105" defer></script>
+
+<script>
+(function initMoaathV105PatchAndPushBridge() {
+  const CURRENT_BUILD_CODE = 105;
+  const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
+
+  // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
+  // مع الإبقاء على عمل نافذة التحديث تلقائياً لأي إصدار مستقبلي حقيقي أعلى من #105 (مثل #106+)
+  function suppressStaleUpdateModal105() {
+    try {
+      const nodes = document.querySelectorAll('div, section');
+      for (const el of nodes) {
+        if (!el || el.id === 'lobbyScreen' || el.id === 'loginScreen') continue;
+        const st = window.getComputedStyle(el);
+        if (st.position !== 'fixed') continue;
+        const txt = (el.textContent || '').trim();
+        if (!txt || txt.length > 900) continue;
+        if (txt.includes('تحديث جديد لتطبيق عالم تحديات معاذ') && txt.includes('إصدارك الحالي')) {
+          const availMatch = txt.match(/#(\d+)/);
+          const availCode = availMatch ? parseInt(availMatch[1], 10) : 0;
+          const isStaleLegacy = txt.includes('#96') || (availCode > 0 && availCode <= CURRENT_BUILD_CODE);
+          if (isStaleLegacy) {
+            el.style.display = 'none';
+            el.setAttribute('data-v105-suppressed', '1');
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  const mo105 = new MutationObserver(() => suppressStaleUpdateModal105());
+  mo105.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(suppressStaleUpdateModal105, 300);
+  setTimeout(suppressStaleUpdateModal105, 1200);
+  setTimeout(suppressStaleUpdateModal105, 3000);
+
+  // 2) تمرير هوية اللاعب للحدادة والأبراج تلقائياً فور جاهزية MoaathForgeHub
+  function wireForgeAuth105() {
+    const hub = window.MoaathForgeHub;
+    if (!hub) return;
+    if (typeof hub.setTokenProvider === 'function') {
+      hub.setTokenProvider(async () => {
+        if (window.firebase && window.firebase.auth && window.firebase.auth().currentUser) {
+          return window.firebase.auth().currentUser.getIdToken();
+        }
+        return (window.ArenaApp && window.ArenaApp.token) || localStorage.getItem('arena_device_token') || '';
+      });
+    }
+  }
+  window.addEventListener('moaath:forge:ready', wireForgeAuth105);
+  setTimeout(wireForgeAuth105, 1500);
+
+  // 3) جسر الإشعارات الأصلي (FCM عبر Capacitor PushNotifications) للعمل حتى والتطبيق مغلق بالكامل
+  const PushBridge105 = {
+    initialized: false,
+    fcmToken: localStorage.getItem('moaath_fcm_token') || '',
+
+    async syncTokenToServer(fcmToken) {
+      if (!fcmToken) return;
+      this.fcmToken = fcmToken;
+      try { localStorage.setItem('moaath_fcm_token', fcmToken); } catch (_) {}
+      const authTok = (window.ArenaApp && window.ArenaApp.token) || localStorage.getItem('arena_device_token') || '';
+      const deviceId = localStorage.getItem('arena_device_fp') || '';
+      const phone = (window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.phone) || '';
+      if (!authTok && !deviceId) return;
+      try {
+        await fetch(`${FORGE_WORKER_URL}/api/push/register`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': authTok ? `Bearer ${authTok}` : '',
+            'X-Device-Id': deviceId
+          },
+          body: JSON.stringify({
+            fcmToken,
+            platform: 'android',
+            appVersion: '1.6.0',
+            buildCode: CURRENT_BUILD_CODE,
+            phone,
+            deviceId
+          })
+        });
+      } catch (_) {}
+    },
+
+    async init() {
+      if (this.initialized) return;
+      const cap = window.Capacitor;
+      const PushPlugin = cap && cap.Plugins && cap.Plugins.PushNotifications;
+      if (!PushPlugin) return; // يعمل تلقائياً عند تضمين @capacitor/push-notifications و google-services.json
+      this.initialized = true;
+
+      try {
+        // إنشاء قناة إشعارات عالية الأولوية على أندرويد لتظهر بالصوت والتنبيه حتى والشاشة مقفلة
+        if (typeof PushPlugin.createChannel === 'function') {
+          await PushPlugin.createChannel({
+            id: 'moaath_arena_alerts',
+            name: 'تنبيهات عالم تحديات معاذ',
+            description: 'إشعارات الحدادة والأبراج وصندوق الـ 6 ساعات وتحديات PvP',
+            importance: 5,
+            visibility: 1,
+            sound: 'default',
+            vibration: true
+          }).catch(() => {});
+        }
+
+        let perm = await PushPlugin.checkPermissions();
+        if (perm && perm.receive === 'prompt') {
+          perm = await PushPlugin.requestPermissions();
+        }
+        if (!perm || perm.receive !== 'granted') return;
+
+        PushPlugin.addListener('registration', (tok) => {
+          if (tok && tok.value) this.syncTokenToServer(tok.value);
+        });
+
+        PushPlugin.addListener('pushNotificationReceived', (notif) => {
+          if (window.ArenaApp && typeof window.ArenaApp.toast === 'function') {
+            const msg = [notif.title, notif.body].filter(Boolean).join(': ');
+            if (msg) window.ArenaApp.toast('🔔 ' + msg);
+          }
+        });
+
+        PushPlugin.addListener('pushNotificationActionPerformed', (action) => {
+          const data = (action && action.notification && action.notification.data) || {};
+          const target = data.openTab || data.route || '';
+          if ((target === 'forge' || target === 'towers' || target === 'market' || target === 'blacksmith') && window.MoaathForgeHub) {
+            window.MoaathForgeHub.open(target);
+          } else if (target && window.ArenaApp && typeof window.ArenaApp.switchTab === 'function') {
+            window.ArenaApp.switchTab(target);
+          }
+        });
+
+        await PushPlugin.register();
+      } catch (_) {}
+    }
+  };
+
+  window.MoaathPushBridge105 = PushBridge105;
+
+  // تفعيل الجسر بعد تحميل التطبيق وإعادة مزامنة رمز FCM بعد تسجيل الدخول
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => PushBridge105.init(), 1200));
+  if (document.readyState !== 'loading') setTimeout(() => PushBridge105.init(), 1200);
+
+  const waitSync105 = setInterval(() => {
+    if (window.ArenaApp && typeof window.ArenaApp.syncProfile === 'function' && !window.ArenaApp.__v105PushHooked) {
+      window.ArenaApp.__v105PushHooked = true;
+      const origSync105 = window.ArenaApp.syncProfile.bind(window.ArenaApp);
+      window.ArenaApp.syncProfile = async function(...args) {
+        const res = await origSync105(...args);
+        if (PushBridge105.fcmToken) PushBridge105.syncTokenToServer(PushBridge105.fcmToken);
+        return res;
+      };
+      clearInterval(waitSync105);
+    }
+  }, 600);
+})();
+</script>
 </body>
 </html>
