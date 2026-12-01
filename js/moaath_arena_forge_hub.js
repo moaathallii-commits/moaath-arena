@@ -1,5 +1,4 @@
-// Moaath Arena — Master Integration Hub v1.6.0 (Build #105)
-// Auto-mounts floating RPG launcher button + full 5-tab Forge/Towers/Pool/Market/Blacksmith overlay
+// Moaath Arena — Master Integration Hub v1.6.1 (Dual-Auth + Live Catalog Sync + Zero FAB Overlap)
 (function (global) {
   "use strict";
 
@@ -18,9 +17,9 @@
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
-      if (document.querySelector(`script[src="${src}"]`)) return resolve();
+      if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src;
+      s.src = src + "?v=106";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -34,151 +33,66 @@
     style.id = "ma-forge-hub-styles";
     style.textContent = `
       #ma-forge-fab {
-        position: fixed;
-        bottom: 18px;
-        left: 16px;
-        z-index: 99998;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 16px;
-        border-radius: 999px;
-        border: 2px solid #f59e0b;
+        position: fixed; bottom: 84px; right: 12px; z-index: 625;
+        display: flex; align-items: center; gap: 7px; padding: 8px 13px;
+        border-radius: 999px; border: 2px solid #f59e0b;
         background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-        color: #fef3c7;
-        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-        font-size: 14px;
-        font-weight: 800;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 14px rgba(245, 158, 11, 0.35);
-        cursor: pointer;
-        direction: rtl;
-        -webkit-tap-highlight-color: transparent;
+        color: #fef3c7; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 13px; font-weight: 800; box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+        cursor: pointer; direction: rtl;
       }
-      #ma-forge-fab img {
-        width: 28px;
-        height: 28px;
-        object-fit: contain;
-        border-radius: 6px;
-      }
+      #ma-forge-fab img { width: 24px; height: 24px; object-fit: contain; }
       #ma-forge-modal {
-        position: fixed;
-        inset: 0;
-        z-index: 99999;
-        display: none;
-        flex-direction: column;
-        background: rgba(6, 10, 22, 0.97);
-        color: #f8fafc;
-        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-        direction: rtl;
+        position: fixed; inset: 0; z-index: 99999; display: none; flex-direction: column;
+        background: rgba(6, 10, 22, 0.98); color: #f8fafc;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif; direction: rtl;
       }
-      #ma-forge-modal.open {
-        display: flex;
-      }
+      #ma-forge-modal.open { display: flex; }
       .ma-hub-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 12px 14px;
-        background: #0f172a;
-        border-bottom: 1px solid #334155;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 12px 14px; background: #0f172a; border-bottom: 1px solid #334155;
       }
-      .ma-hub-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 16px;
-        font-weight: 800;
-        color: #fbbf24;
-      }
+      .ma-hub-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: #fbbf24; }
       .ma-hub-close {
-        padding: 6px 12px;
-        border-radius: 8px;
-        border: 1px solid #475569;
-        background: #1e293b;
-        color: #f8fafc;
-        font-weight: 700;
-        cursor: pointer;
+        padding: 6px 12px; border-radius: 8px; border: 1px solid #475569;
+        background: #1e293b; color: #f8fafc; font-weight: 700; cursor: pointer;
       }
       .ma-hub-tabs {
-        display: flex;
-        gap: 6px;
-        overflow-x: auto;
-        padding: 10px 12px;
-        background: #0b1120;
-        border-bottom: 1px solid #1e293b;
+        display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px;
+        background: #0b1120; border-bottom: 1px solid #1e293b;
       }
       .ma-hub-tab {
-        flex: 0 0 auto;
-        padding: 8px 12px;
-        border-radius: 10px;
-        border: 1px solid #334155;
-        background: #131c31;
-        color: #cbd5e1;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
+        flex: 0 0 auto; padding: 8px 12px; border-radius: 10px; border: 1px solid #334155;
+        background: #131c31; color: #cbd5e1; font-size: 13px; font-weight: 700; cursor: pointer;
       }
       .ma-hub-tab.active {
-        background: linear-gradient(135deg, #d97706, #b45309);
-        border-color: #fbbf24;
-        color: #ffffff;
+        background: linear-gradient(135deg, #d97706, #b45309); border-color: #fbbf24; color: #fff;
       }
-      .ma-hub-body {
-        flex: 1;
-        overflow-y: auto;
-        padding: 12px;
-      }
+      .ma-hub-body { flex: 1; overflow-y: auto; padding: 12px; }
       .ma-hub-status {
-        margin-bottom: 10px;
-        padding: 8px 12px;
-        border-radius: 8px;
-        background: #131c31;
-        border: 1px solid #24324d;
-        font-size: 12px;
-        color: #7dd3fc;
+        margin-bottom: 10px; padding: 9px 12px; border-radius: 10px;
+        background: #131c31; border: 1px solid #24324d; font-size: 12px; color: #7dd3fc;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
       }
       .ma-hub-card {
-        background: #131c31;
-        border: 1px solid #24324d;
-        border-radius: 12px;
-        padding: 12px;
-        margin-bottom: 12px;
+        background: #131c31; border: 1px solid #24324d; border-radius: 12px;
+        padding: 12px; margin-bottom: 12px;
       }
       .ma-hub-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-        gap: 8px;
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px;
       }
       .ma-hub-item {
-        background: #0b1120;
-        border: 1px solid #334155;
-        border-radius: 10px;
-        padding: 8px;
-        text-align: center;
+        background: #0b1120; border: 1px solid #334155; border-radius: 10px;
+        padding: 8px; text-align: center;
       }
       .ma-hub-item img {
-        width: 64px;
-        height: 64px;
-        object-fit: contain;
-        display: block;
-        margin: 0 auto 6px;
+        width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto 6px;
       }
       .ma-hub-toast {
-        position: fixed;
-        top: 16px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 100000;
-        padding: 10px 16px;
-        border-radius: 10px;
-        background: #0f172a;
-        border: 1px solid #38bdf8;
-        color: #f8fafc;
-        font-size: 13px;
-        font-weight: 700;
-        box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-        display: none;
-        direction: rtl;
+        position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 100000;
+        padding: 10px 16px; border-radius: 10px; background: #0f172a; border: 1.5px solid #38bdf8;
+        color: #f8fafc; font-size: 13px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+        display: none; direction: rtl; max-width: 92vw; text-align: center;
       }
     `;
     document.head.appendChild(style);
@@ -196,45 +110,69 @@
     el.textContent = msg;
     el.style.display = "block";
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => { el.style.display = "none"; }, 3200);
+    el._timer = setTimeout(() => { el.style.display = "none"; }, 3600);
   }
 
   const MoaathForgeHub = {
-    version: "1.6.0",
-    build: 105,
+    version: "1.6.1",
+    build: 106,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
     activeTab: "forge",
+    liveCatalog: null,
+    playerState: null,
     _idTokenProvider: null,
 
     setTokenProvider(fn) {
       this._idTokenProvider = fn;
     },
 
-    async _getAuthHeaders() {
-      const headers = { "Content-Type": "application/json" };
+    showToast,
+
+    resolveAssetIcon(itemId, fallbackPrefix = "") {
+      const clean = String(itemId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      if (!clean) return "assets/forge/mat_scrap.webp";
+      return `assets/forge/${clean}.webp`;
+    },
+
+    async _getAuthHeaders(extra = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, extra);
       try {
+        let token = "";
         if (typeof this._idTokenProvider === "function") {
-          const token = await this._idTokenProvider();
-          if (token) headers["Authorization"] = `Bearer ${token}`;
-        } else if (global.firebase && global.firebase.auth && global.firebase.auth().currentUser) {
-          const token = await global.firebase.auth().currentUser.getIdToken();
-          if (token) headers["Authorization"] = `Bearer ${token}`;
+          token = (await this._idTokenProvider()) || "";
         }
+        if (!token && global.firebase && global.firebase.auth && global.firebase.auth().currentUser) {
+          token = await global.firebase.auth().currentUser.getIdToken();
+        }
+        if (!token && global.ArenaApp && global.ArenaApp.token) {
+          token = global.ArenaApp.token;
+        }
+        if (!token) {
+          token = localStorage.getItem("arena_device_token") || "";
+        }
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+        const devId = localStorage.getItem("arena_device_fp") || "";
+        if (devId) headers["X-Device-Id"] = devId;
       } catch (_) {}
       return headers;
     },
 
     async apiGet(path) {
       const headers = await this._getAuthHeaders();
+      delete headers["Content-Type"];
       const res = await fetch(`${this.workerUrl}${path}`, { method: "GET", headers });
       return res.json();
     },
 
-    async apiPost(path, body = {}) {
-      const headers = await this._getAuthHeaders();
+    async apiPost(path, body = {}, opts = {}) {
+      const extra = {};
+      if (opts && opts.idempotent) {
+        extra["Idempotency-Key"] = `ma_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+      const headers = await this._getAuthHeaders(extra);
       const res = await fetch(`${this.workerUrl}${path}`, {
         method: "POST",
         headers,
@@ -248,12 +186,56 @@
       return res.json();
     },
 
-    open(tabName) {
+    async syncLiveData() {
+      try {
+        const [catRes, stateRes] = await Promise.all([
+          fetch(`${this.workerUrl}/api/catalog`).then((r) => r.json()).catch(() => null),
+          this.apiPost("/api/player/state", {}).catch(() => null)
+        ]);
+        if (catRes && catRes.ok) this.liveCatalog = catRes;
+        if (stateRes && stateRes.ok) this.playerState = stateRes;
+      } catch (_) {}
+      this._refreshHeaderStatus();
+    },
+
+    _refreshHeaderStatus() {
+      const badge = document.getElementById("ma-hub-status");
+      if (!badge) return;
+      const st = this.playerState;
+      if (st && st.ok) {
+        const w = st.wallet || {};
+        const mainBal = Number(w.withdrawable_balance || 0);
+        const bonusBal = Number(w.bonus_balance || 0);
+        const wpnCount = Object.keys((st.inventory && st.inventory.weapons) || {}).length;
+        badge.style.color = "#4ade80";
+        badge.innerHTML = `
+          <div>
+            <span>✓ متصل (${st.is_sandbox ? "حساب تجربة معزول" : "حساب لاعب"})</span>
+            <span style="color:#fbbf24;margin-right:8px;">الرصيد: ${mainBal} | تجربة: ${bonusBal} | أسلحة: ${wpnCount}</span>
+          </div>
+          <button type="button" id="ma-copy-uid-btn" style="padding:3px 8px;border-radius:6px;border:1px solid #38bdf8;background:#0b1120;color:#7dd3fc;font-size:11px;cursor:pointer;">UID: ${st.uid} 📋</button>
+        `;
+        const copyBtn = document.getElementById("ma-copy-uid-btn");
+        if (copyBtn) {
+          copyBtn.onclick = () => {
+            if (navigator.clipboard) navigator.clipboard.writeText(st.uid).catch(() => {});
+            showToast(`تم نسخ معرّف الحدادة: ${st.uid}`);
+          };
+        }
+      } else {
+        badge.style.color = "#fbbf24";
+        badge.textContent = "متصل بخادم الحدادة ✓ — سجّل دخولك داخل اللعبة لتفعيل المحفظة والمخزون.";
+      }
+    },
+
+    async open(tabName) {
       if (!this.mounted) this.mount();
       if (tabName) this.activeTab = tabName;
       const modal = document.getElementById("ma-forge-modal");
       if (modal) {
         modal.classList.add("open");
+        this.renderTab(this.activeTab);
+        await this.syncLiveData();
         this.renderTab(this.activeTab);
       }
     },
@@ -274,7 +256,9 @@
         document.body.appendChild(root);
       }
 
-      if (!document.getElementById("ma-forge-fab")) {
+      // Only show floating FAB if the inline Home Quick Bar (#v105ForgeQuickBar) does NOT exist
+      const hasInlineBar = Boolean(document.getElementById("v105ForgeQuickBar"));
+      if (!hasInlineBar && !document.getElementById("ma-forge-fab")) {
         const fab = document.createElement("button");
         fab.id = "ma-forge-fab";
         fab.type = "button";
@@ -289,7 +273,7 @@
         modal.innerHTML = `
           <div class="ma-hub-header">
             <div class="ma-hub-title">
-              <img src="assets/forge/npc_legendary_blacksmith.webp" alt="" style="width:28px;height:28px;border-radius:6px;object-fit:contain;" onerror="this.style.display='none'" />
+              <img src="assets/forge/npc_legendary_blacksmith.webp" alt="" style="width:28px;height:28px;object-fit:contain;" onerror="this.style.display='none'" />
               <span>ورشة الحدادة والأبراج الخمسة • v${this.version}</span>
             </div>
             <button type="button" class="ma-hub-close" id="ma-hub-close-btn">إغلاق ✕</button>
@@ -302,7 +286,7 @@
             <button type="button" class="ma-hub-tab" data-tab="blacksmith">🧙‍♂️ الحداد الأسطوري</button>
           </div>
           <div class="ma-hub-body">
-            <div class="ma-hub-status" id="ma-hub-status">جاري التحقق من اتصال خادم الحدادة...</div>
+            <div class="ma-hub-status" id="ma-hub-status">جاري مزامنة حسابك مع خادم الحدادة...</div>
             <div id="ma-hub-content"></div>
           </div>
         `;
@@ -317,36 +301,26 @@
         });
       }
 
-      global.addEventListener("moaath:forge:craft", (ev) => {
+      global.addEventListener("moaath:forge:craft", async (ev) => {
         const d = ev.detail || {};
-        showToast(d.messageAr || (d.ok ? "تمت العملية بنجاح!" : "تعذّرت العملية — تحقق من الخامات أو تسجيل الدخول."), !d.ok);
+        showToast(d.messageAr || (d.ok ? "تمت العملية بنجاح!" : "تعذّرت العملية."), !d.ok);
+        if (d.ok) {
+          await this.syncLiveData();
+          this.renderTab(this.activeTab);
+        }
       });
 
-      global.addEventListener("moaath:tower:result", (ev) => {
+      global.addEventListener("moaath:tower:result", async (ev) => {
         const d = ev.detail || {};
-        showToast(d.messageAr || (d.ok ? "تم دخول البرج بنجاح!" : "تعذّر دخول البرج — تحقق من تسجيل الدخول."), !d.ok);
+        showToast(d.messageAr || (d.ok ? "بدأت الجولة داخل البرج بنجاح!" : "تعذّر دخول البرج."), !d.ok);
+        if (d.ok) {
+          await this.syncLiveData();
+          this.renderTab(this.activeTab);
+        }
       });
 
       this.mounted = true;
-      this._refreshHealthBadge();
-    },
-
-    async _refreshHealthBadge() {
-      const badge = document.getElementById("ma-hub-status");
-      if (!badge) return;
-      try {
-        const h = await this.checkHealth();
-        if (h && h.ok) {
-          badge.style.color = "#4ade80";
-          badge.textContent = `متصل بخادم الحدادة ✓ • الكتالوج v${h.catalog_version || this.catalogVersion} • Build #${this.build}`;
-        } else {
-          badge.style.color = "#fbbf24";
-          badge.textContent = "الخادم استجاب بحالة غير مكتملة.";
-        }
-      } catch (e) {
-        badge.style.color = "#f87171";
-        badge.textContent = "تعذّر الاتصال بخادم الحدادة — تحقق من الإنترنت.";
-      }
+      this.syncLiveData();
     },
 
     renderTab(tab) {
@@ -358,51 +332,75 @@
       content.innerHTML = "";
 
       if (tab === "forge") {
-        if (global.MoaathForgeWorkshopUI) {
-          global.MoaathForgeWorkshopUI.mount("ma-hub-content");
-        } else {
-          content.textContent = "جاري تحميل ورشة الحدادة...";
-        }
+        if (global.MoaathForgeWorkshopUI) global.MoaathForgeWorkshopUI.mount("ma-hub-content");
       } else if (tab === "towers") {
-        if (global.MoaathExtractionTowerUI) {
-          global.MoaathExtractionTowerUI.mount("ma-hub-content");
-        } else {
-          content.textContent = "جاري تحميل الأبراج الخمسة...";
-        }
+        if (global.MoaathExtractionTowerUI) global.MoaathExtractionTowerUI.mount("ma-hub-content");
       } else if (tab === "tools") {
-        const cat = global.FORGE_CATALOG;
-        if (!cat) {
-          content.textContent = "الكتالوج غير محمّل بعد.";
-          return;
-        }
-        const tools = Object.values(cat.LIMITED_TOOLS || {});
-        const mats = Object.values(cat.MATERIALS || {});
+        const live = this.liveCatalog;
+        const tools = live && live.limited_tools
+          ? Object.values(live.limited_tools)
+          : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.LIMITED_TOOLS) || {});
+        const mats = live && live.materials
+          ? Object.values(live.materials)
+          : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.MATERIALS) || {});
+        const myMats = (this.playerState && this.playerState.inventory && this.playerState.inventory.materials) || {};
+
         content.innerHTML = `
           <div class="ma-hub-card">
             <h3 style="margin:0 0 10px;color:#fbbf24;font-size:15px;">أدوات الحداد الأسطوري (+SS)</h3>
             <div class="ma-hub-grid">
-              ${tools.map((t) => `
-                <div class="ma-hub-item">
-                  <img src="${t.icon}" alt="${t.nameAr}" />
-                  <div style="font-size:12px;font-weight:700;">${t.nameAr}</div>
-                  <div style="font-size:11px;color:#fbbf24;">حد أقصى: ${t.maxStack}</div>
-                </div>
-              `).join("")}
+              ${tools.map((t) => {
+                const id = t.id;
+                const name = t.ar || t.nameAr || id;
+                const icon = t.icon || this.resolveAssetIcon(id);
+                const uses = t.maxUses || t.maxStack || 3;
+                return `
+                  <div class="ma-hub-item">
+                    <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                    <div style="font-size:12px;font-weight:700;">${name}</div>
+                    <div style="font-size:11px;color:#fbbf24;">شحنات: ${uses}</div>
+                    <button type="button" class="ma-buy-tool-btn" data-tool="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#d97706;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">شراء من الحداد</button>
+                  </div>
+                `;
+              }).join("")}
             </div>
           </div>
           <div class="ma-hub-card">
-            <h3 style="margin:0 0 10px;color:#38bdf8;font-size:15px;">خامات الحدادة الأساسية</h3>
+            <h3 style="margin:0 0 10px;color:#38bdf8;font-size:15px;">خامات الحدادة والمخزون</h3>
             <div class="ma-hub-grid">
-              ${mats.map((m) => `
-                <div class="ma-hub-item">
-                  <img src="${m.icon}" alt="${m.nameAr}" />
-                  <div style="font-size:12px;font-weight:700;">${m.nameAr}</div>
-                  <div style="font-size:11px;color:#94a3b8;">${m.rarity}</div>
-                </div>
-              `).join("")}
+              ${mats.map((m) => {
+                const id = m.id;
+                const name = m.ar || m.nameAr || id;
+                const icon = m.icon || this.resolveAssetIcon(id);
+                const invBucket = myMats[id] || { standard: 0, low_grade: 0 };
+                const stdQty = Number(invBucket.standard || 0);
+                const lowQty = Number(invBucket.low_grade || 0);
+                return `
+                  <div class="ma-hub-item">
+                    <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                    <div style="font-size:12px;font-weight:700;">${name}</div>
+                    <div style="font-size:10px;color:#94a3b8;">أصلي: ${stdQty} | تذكرة: ${lowQty}</div>
+                    ${stdQty > 0 ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:5px;padding:4px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10px;font-weight:700;cursor:pointer;">بيع 1 للحداد</button>` : ""}
+                  </div>
+                `;
+              }).join("")}
             </div>
           </div>
         `;
+        content.querySelectorAll(".ma-buy-tool-btn").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const res = await this.apiPost("/api/blacksmith/buy-item", { item_id: btn.getAttribute("data-tool") }, { idempotent: true });
+            showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "تم الشراء من الحداد الأسطوري بنجاح!" : "تعذّر الشراء."), !(res && res.ok));
+            if (res && res.ok) { await this.syncLiveData(); this.renderTab("tools"); }
+          });
+        });
+        content.querySelectorAll(".ma-sell-mat-btn").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const res = await this.apiPost("/api/blacksmith/sell-materials", { item_id: btn.getAttribute("data-mat"), qty: 1, quality: "standard" }, { idempotent: true });
+            showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "تم البيع للحداد الأسطوري!" : "تعذّر البيع."), !(res && res.ok));
+            if (res && res.ok) { await this.syncLiveData(); this.renderTab("tools"); }
+          });
+        });
       } else if (tab === "market") {
         content.innerHTML = `
           <div class="ma-hub-card">
@@ -418,22 +416,22 @@
           if (!box || !global.MoaathMarketplaceUI) return;
           try {
             const data = await global.MoaathMarketplaceUI.listMarket();
-            const list = (data && (data.listings || data.items)) || [];
+            const list = (data && data.listings) || [];
             if (!list.length) {
               box.textContent = (data && data.messageAr) || "لا توجد عروض نشطة في السوق حالياً.";
               return;
             }
             box.innerHTML = list.map((item) => `
               <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;background:#0b1120;border:1px solid #334155;border-radius:8px;">
-                <span>${item.itemId || "عنصر"} — السعر: ${item.price || 0}</span>
-                <button type="button" data-buy="${item.id}" class="ma-buy-btn" style="padding:5px 10px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">شراء</button>
+                <span>${item.item_id || "عنصر"} ×${item.qty || 1} — السعر: ${item.price || 0}</span>
+                <button type="button" data-buy="${item.listing_id}" class="ma-buy-btn" style="padding:5px 10px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">شراء</button>
               </div>
             `).join("");
             box.querySelectorAll(".ma-buy-btn").forEach((buyBtn) => {
               buyBtn.addEventListener("click", async () => {
                 const res = await global.MoaathMarketplaceUI.buyListing(buyBtn.getAttribute("data-buy"));
-                showToast((res && res.messageAr) || (res && res.ok ? "تم الشراء بنجاح!" : "تعذّر إتمام الشراء."), !(res && res.ok));
-                if (res && res.ok) loadMarket();
+                showToast((res && res.messageAr) || (res && res.ok ? "تم الشراء بنجاح!" : "تعذّر الشراء."), !(res && res.ok));
+                if (res && res.ok) { await this.syncLiveData(); loadMarket(); }
               });
             });
           } catch (e) {
@@ -444,19 +442,13 @@
         if (btn) btn.addEventListener("click", loadMarket);
         loadMarket();
       } else if (tab === "blacksmith") {
-        if (global.MoaathBlacksmithKB) {
-          global.MoaathBlacksmithKB.mount("ma-hub-content");
-        } else {
-          content.textContent = "جاري تحميل الحداد الأسطوري...";
-        }
+        if (global.MoaathBlacksmithKB) global.MoaathBlacksmithKB.mount("ma-hub-content");
       }
     },
 
     async init() {
       if (this.ready) return true;
-      for (const mod of MODULE_LIST) {
-        await loadScript(mod);
-      }
+      for (const mod of MODULE_LIST) await loadScript(mod);
       if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.init();
       if (global.MoaathLocalCache && global.FORGE_CATALOG) {
         global.MoaathLocalCache.preloadIcons(global.FORGE_CATALOG.getAllAssetPaths());
