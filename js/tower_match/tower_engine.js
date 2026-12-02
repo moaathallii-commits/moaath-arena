@@ -157,6 +157,12 @@
       this._supremeRageHazardTimer = 2.0;
       this._cinematicTimer = null;
 
+      this.towerBossProfile = config.towerBossProfile || window.__ACTIVE_TOWER_BOSS_PROFILE__ || null;
+      this.customStartFloor = Math.max(1, parseInt(config.startFloor || window.__ACTIVE_EXTRACTION_START_FLOOR__ || 1, 10) || 1);
+      this._towerBossAbilityIdx = 0;
+      this._towerBossMoveCounter = 0;
+      this._finisherExecutedThisFloor = false;
+
       this.board = new window.MoaathTowerBoard.TowerBoard({
         rows: config.rows || 8, cols: config.cols || 6, seed: this.seed
       });
@@ -187,11 +193,12 @@
     resetState() {
       this.stopTimer();
       this.status = "idle"; // idle | playing | paused | boss_decision | ended
-      this.floor = this.mode === "hardcore" ? 10 : 1;
-      this.isBossFloor = this.floor % 5 === 0;
-      this.bossTheme = window.MoaathTowerAssets
-        ? window.MoaathTowerAssets.getBossForFloor(this.floor, this.floor >= 10 && this.mode === 'record' ? this.nemesisBoss : null)
-        : { tier: 1, name: "حارس البوابة البرونزية", accent: "#f59e0b", bgTop: "#1c1917", bgBot: "#451a03" };
+      this.floor = this.mode === "hardcore" ? 10 : (this.customStartFloor || 1);
+      this.isBossFloor = (this.floor % 5 === 0) || Boolean(this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL");
+      this._towerBossAbilityIdx = 0;
+      this._towerBossMoveCounter = 0;
+      this._finisherExecutedThisFloor = false;
+      this.bossTheme = this._resolveActiveFloorTheme(this.floor);
 
       this.maxTimeSec = 50;
       const startBonus = this._effPassive("startTimeBonus", 0);
@@ -237,7 +244,11 @@
 
       this.emergencyShufflesLeft = 1;
       this.pendingOverkillDmg = 0;
+      this._finisherExecutedThisFloor = false;
+      this._towerBossMoveCounter = 0;
       this.finisherReady = false;
+      this.bossTheme = this._resolveActiveFloorTheme(this.floor);
+      this.isBossFloor = (this.floor % 5 === 0) || Boolean(this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL");
       this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
       this.graceActive = false;
       this._graceElapsedSec = 0;
@@ -310,12 +321,190 @@
       }
     }
 
+    _resolveActiveFloorTheme(floorNum) {
+      const baseTheme = window.MoaathTowerAssets
+        ? window.MoaathTowerAssets.getBossForFloor(floorNum, floorNum >= 10 && this.mode === "record" ? this.nemesisBoss : null)
+        : { tier: 1, name: "حارس البوابة البرونزية", accent: "#f59e0b", bgTop: "#1c1917", bgBot: "#451a03" };
+
+      const bp = this.towerBossProfile;
+      const isBossFl = (floorNum % 5 === 0) || Boolean(bp && bp.threatTier === "OMEGA_FINAL");
+      if (bp && isBossFl) {
+        const isOmega = bp.threatTier === "OMEGA_FINAL";
+        const abSummary = Array.isArray(bp.abilities) ? bp.abilities.map((a) => `${a.icon} ${a.tagAr}`).join(" • ") : "";
+        return {
+          ...baseTheme,
+          tier: isOmega ? 99 : Math.max(5, Number(baseTheme.tier || 5)),
+          name: bp.nameAr || baseTheme.name,
+          accent: bp.accentColor || baseTheme.accent,
+          bgTop: isOmega ? "#2a0612" : "#1c1226",
+          bgBot: "#070b17",
+          src: bp.portrait || baseTheme.src,
+          isTowerSupremeBoss: true,
+          isOmegaBoss: isOmega,
+          ability: abSummary
+        };
+      }
+      return baseTheme;
+    },
+
+    _triggerTowerSupremeBossAbility(customAbilityId = null) {
+      const bp = this.towerBossProfile;
+      if (!bp || !Array.isArray(bp.abilities) || !bp.abilities.length) return false;
+
+      const idx = this._towerBossAbilityIdx % bp.abilities.length;
+      this._towerBossAbilityIdx++;
+      const ab = customAbilityId
+        ? (bp.abilities.find((x) => x.id === customAbilityId) || bp.abilities[idx])
+        : bp.abilities[idx];
+
+      let fxKind = "shuffle";
+      let affected = [];
+      let label = `${ab.icon || "⚡"} ${bp.nameAr.split("—")[0].trim()}: ${ab.nameAr}!`;
+
+      if (ab.id === "row_scorch") {
+        fxKind = "burn";
+        const res = this.board.bossAbilityBurnRow();
+        affected = res.affected;
+        label = `🔥 ${ab.nameAr}: إحراق صف كامل + جمر موقوت!`;
+      } else if (ab.id === "ember_bombs") {
+        fxKind = "burn";
+        const p1 = this.board.spawnTickingBomb(3);
+        const p2 = this.board.spawnTickingBomb(4);
+        if (p1) affected.push(p1);
+        if (p2) affected.push(p2);
+        label = `💣 ${ab.nameAr}: زرع قنابل جمرية موقوتة على الرقعة!`;
+      } else if (ab.id === "molten_armor") {
+        fxKind = "burn";
+        affected = this.board.applyBossLocks(2);
+        label = `🛡️ ${ab.nameAr}: تحصين الرماد وقفل قطعتين!`;
+      } else if (ab.id === "crystal_freeze") {
+        fxKind = "freeze";
+        const res = this.board.bossAbilityFreezeTiles(4, 1);
+        affected = res.affected;
+        label = `❄️ ${ab.nameAr}: تجميد ${affected.length} مكعبات بالجليد!`;
+      } else if (ab.id === "tempest_shuffle") {
+        fxKind = "shuffle";
+        const res = this.board.bossAbilitySwapColumnsOrCells("columns");
+        affected = res.affected;
+        label = `🔀 ${ab.nameAr}: العاصفة بدّلت أماكن عمودين في الرقعة!`;
+      } else if (ab.id === "storm_drain") {
+        fxKind = "drain";
+        this.skillCharge = Math.max(0, this.skillCharge - 18);
+        affected = this.board.applyBossLocks(1);
+        label = `⚡ ${ab.nameAr}: سحب 18% من شحن مهارتك!`;
+      } else if (ab.id === "toxic_decay") {
+        fxKind = "burn";
+        const res = this.board.bossAbilityBurnRow();
+        affected = res.affected;
+        label = `🧪 ${ab.nameAr}: تآكل سام يحرق صفاً من الرقعة!`;
+      } else if (ab.id === "root_entangle") {
+        fxKind = "freeze";
+        const res = this.board.bossAbilityFreezeTiles(3, 2);
+        affected = res.affected;
+        label = `🌿 ${ab.nameAr}: الجذور الشائكة قيّدت وجمّدت مكعبات الرقعة!`;
+      } else if (ab.id === "bio_regen") {
+        fxKind = "drain";
+        const heal = Math.max(12, Math.round(this.guardianMaxHp * 0.08));
+        this.guardianHp = Math.min(this.guardianMaxHp, this.guardianHp + heal);
+        label = `🩸 ${ab.nameAr}: استعاد الزعيم +${heal} نقطة صحة!`;
+      } else if (ab.id === "eclipse_veil") {
+        fxKind = "hide";
+        const res = this.board.bossAbilityHideColors(6, 3);
+        affected = res.affected;
+        label = `🌑 ${ab.nameAr}: حجاب الكسوف أخفى ألوان ${affected.length} مكعبات!`;
+      } else if (ab.id === "orbital_swap") {
+        fxKind = "shuffle";
+        const res = this.board.bossAbilitySwapColumnsOrCells("diagonal");
+        affected = res.affected;
+        label = `🔀 ${ab.nameAr}: انقلاب قطري غيّر أماكن المكعبات!`;
+      } else if (ab.id === "solar_flare") {
+        fxKind = "hide";
+        const hRes = this.board.bossAbilityHideColors(3, 2);
+        const sRes = this.board.bossAbilitySwapColumnsOrCells("columns");
+        affected = [...hRes.affected, ...sRes.affected];
+        label = `☀️ ${ab.nameAr}: توهج أعمى الرؤية وبدّل الأعمدة!`;
+      } else if (ab.id === "reality_shuffle") {
+        fxKind = "shuffle";
+        const res = this.board.bossAbilitySwapColumnsOrCells("full_shuffle");
+        affected = res.affected;
+        label = `🌀 ${ab.nameAr}: تشويه كوني أعاد خلط الرقعة بالكامل!`;
+      } else if (ab.id === "frostburn_lock") {
+        fxKind = "freeze";
+        const fRes = this.board.bossAbilityFreezeTiles(4, 1);
+        const bRes = this.board.bossAbilityBurnRow();
+        affected = [...fRes.affected, ...bRes.affected];
+        label = `❄️🔥 ${ab.nameAr}: تجميد 4 مكعبات وإحراق صف كامل معاً!`;
+      } else if (ab.id === "eclipse_time_eater") {
+        fxKind = "hide";
+        const hRes = this.board.bossAbilityHideColors(6, 3);
+        affected = hRes.affected;
+        this.timeLeftSec = Math.max(1, this.timeLeftSec - 2.0);
+        label = `🌑⏳ ${ab.nameAr}: إخفاء ألوان 6 مكعبات والتهام ثانيتين من الوقت!`;
+      } else if (ab.id === "abyssal_corrosion") {
+        fxKind = "drain";
+        const heal = Math.max(15, Math.round(this.guardianMaxHp * 0.08));
+        this.guardianHp = Math.min(this.guardianMaxHp, this.guardianHp + heal);
+        const fRes = this.board.bossAbilityFreezeTiles(2, 2);
+        affected = fRes.affected;
+        label = `☠️ ${ab.nameAr}: تجدّد +${heal} صحة وتجميد مزدوج!`;
+      }
+
+      const snap = this.board.getSnapshot();
+      if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.playBossAbilityFx === "function") {
+        window.TowerPixiBoard99.playBossAbilityFx(fxKind, affected);
+      }
+      this._emit("towerBossAbility", {
+        boss: bp,
+        ability: ab,
+        fxKind,
+        label,
+        affectedCells: affected,
+        boardAfter: snap,
+        state: this.getPublicState()
+      });
+      this._emit("bossAttack", {
+        tier: this.bossTheme?.tier || 5,
+        label,
+        boardAfter: snap,
+        state: this.getPublicState()
+      });
+      return true;
+    },
+
+    activateExtractionTool(toolId) {
+      if (this.status !== "playing") return { ok: false };
+      const id = String(toolId || "");
+      let label = "✨ تم تفعيل الأداة التكتيكية!";
+      if (id === "tool_bomb_detector") {
+        const bombsCleared = typeof this.board.clearAllTickingBombs === "function" ? this.board.clearAllTickingBombs() : 0;
+        const hiddenRevealed = typeof this.board.revealAllHiddenTiles === "function" ? this.board.revealAllHiddenTiles() : 0;
+        label = `📡 كاشف القنابل: تم تفكيك ${bombsCleared} قنبلة وكشف ${hiddenRevealed} مكعب مخفي!`;
+      } else if (id === "tool_chrono_vial") {
+        this.freezeLeftSec = Math.max(this.freezeLeftSec, 6.0);
+        this.bossAttackCooldownSec = Math.min(this.bossAttackMaxSec, this.bossAttackCooldownSec + 4.0);
+        label = "⏳ قارورة الزمن: تجميد الوقت وهجمات الزعيم لمدة 6 ثوانٍ!";
+      } else if (id === "tool_arcane_charge") {
+        this.skillCharge = 100;
+        this.bookSkillUsed = false;
+        this._emit("skillReady", { persona: this.persona });
+        label = "🔮 الشحنة السحرية: امتلأت طاقة مهارتك بالكامل (100%)!";
+      }
+      const snap = this.board.getSnapshot();
+      this._emit("extractionToolActivated", { toolId: id, label, boardAfter: snap, state: this.getPublicState() });
+      return { ok: true, label, boardAfter: snap };
+    },
+
     _checkFinisherState() {
+      if (this.guardianHp <= 0 || this._finisherExecutedThisFloor) {
+        this.finisherReady = false;
+        return;
+      }
       // v104: تعطيل الضربة القاضية الفورية ضد الحارس المطلق لمنع تجاوز بوابة الغضب (10%) أو تخطي طور 1%
       const canFinish = Boolean(
         this.status === "playing" &&
         this.isBossFloor &&
         this.supremePhase === 0 &&
+        !this._finisherExecutedThisFloor &&
         this.guardianHp > 0 &&
         this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.25)
       );
@@ -332,7 +521,10 @@
     }
 
     executeFinisher() {
-      if (this.status !== "playing" || !this.finisherReady || this.guardianHp <= 0) return { ok: false };
+      if (this.status !== "playing" || !this.finisherReady || this.guardianHp <= 0 || this._finisherExecutedThisFloor) {
+        return { ok: false };
+      }
+      this._finisherExecutedThisFloor = true;
       this.finisherReady = false;
       const prevHp = this.guardianHp;
       const rawFinDmg = prevHp + Math.max(40, Math.round(this.guardianMaxHp * 0.12));
@@ -347,6 +539,7 @@
       this.score += bonusScore;
 
       this.board.clearAllTickingBombs();
+      if (typeof this.board.clearSupremeHazards === "function") this.board.clearSupremeHazards();
       if (this.matchStats) {
         this.matchStats.finishersUsed++;
         this.matchStats.dmgTotal += finisherDmg;
@@ -361,16 +554,20 @@
         state: this.getPublicState()
       };
       this._emit("finisherExecuted", { ...payload, personaId: this.personaId, persona: this.persona });
-      // v103: تجميد العداد 1.55 ثانية للاستمتاع بالضربة القاضية الشخصية الكاملة قبل الانتقال
+
+      // تجميد العداد 1.55 ثانية للاستمتاع بالضربة القاضية ثم إتمام هزيمة الزعيم بشكل حتمي 100%
       this.stopTimer();
       this.status = "cinematic_pause";
       if (this._cinematicTimer) clearTimeout(this._cinematicTimer);
       this._cinematicTimer = setTimeout(() => {
         this._cinematicTimer = null;
-        if (this.status === "cinematic_pause") {
-          this.status = "playing";
-          if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status === "playing") this._onFloorDefeated();
-          if (this.status === "playing") this._startTimer();
+        if (this.status === "ended" || this.status === "boss_decision") return;
+        this.status = "playing";
+        if (this.guardianHp <= 0 && !this.supremeAwaitingStart) {
+          this._onFloorDefeated();
+        }
+        if (this.status === "playing") {
+          this._startTimer();
         }
       }, 1550);
       return { ok: true, ...payload };
@@ -588,6 +785,13 @@
       this.status = "playing";
       this._startTimer();
       this._emit("state", this.getPublicState());
+      if (this.towerBossProfile && this.isBossFloor) {
+        setTimeout(() => {
+          if (this.status === "playing" && this.guardianHp > 0) {
+            this._triggerTowerSupremeBossAbility();
+          }
+        }, 550);
+      }
       return this.getPublicState();
     }
 
@@ -736,6 +940,10 @@
     }
 
     _triggerBossMechanic() {
+      if (this.towerBossProfile && this.isBossFloor) {
+        this._triggerTowerSupremeBossAbility();
+        return;
+      }
       const tier = this.bossTheme?.tier || 1;
       let label = "";
       if (tier === 1) { this.board.applyBossLocks(2); label = "🔒 حارس البوابة أقفل قطعتين!"; }
@@ -988,7 +1196,26 @@
       };
       this._emit("move", payload);
 
-      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status === "playing") this._onFloorDefeated();
+      if (typeof this.board.tickDownHazards === "function") {
+        if (this.board.tickDownHazards()) {
+          boardSnapshotFinal = this.board.getSnapshot();
+          payload.boardAfter = boardSnapshotFinal;
+        }
+      }
+
+      // Periodic real board ability trigger on every 3rd move during Tower Supreme Boss battles
+      if (this.guardianHp > 0 && this.towerBossProfile && this.isBossFloor) {
+        this._towerBossMoveCounter = (this._towerBossMoveCounter || 0) + 1;
+        const cadence = this.towerBossProfile.threatTier === "OMEGA_FINAL" ? 2 : 3;
+        if (this._towerBossMoveCounter % cadence === 0) {
+          this._triggerTowerSupremeBossAbility();
+        }
+      }
+
+      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status !== "boss_decision" && this.status !== "ended") {
+        this.status = "playing";
+        this._onFloorDefeated();
+      }
       return { ...res, effects: { damage: finalDmg, addedSec, gainedScore } };
     }
 
@@ -1297,6 +1524,13 @@
         timeRefill, bossLocks, floorModifier: this.floorModifier,
         boardAfter: this.board.getSnapshot(), state: this.getPublicState()
       });
+      if (this.towerBossProfile && this.isBossFloor) {
+        setTimeout(() => {
+          if (this.status === "playing" && this.guardianHp > 0) {
+            this._triggerTowerSupremeBossAbility();
+          }
+        }, 450);
+      }
     }
 
     _finishGame(reason) {
@@ -1378,5 +1612,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "4.2", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "4.3", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();

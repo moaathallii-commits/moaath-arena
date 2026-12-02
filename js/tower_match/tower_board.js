@@ -80,7 +80,7 @@
     isAdjacent(r1, c1, r2, c2) { return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1; }
 
     _isMovable(cell) {
-      return !!(cell && cell.locked === 0 && !cell.stone && !cell.barrel && !cell.chest);
+      return !!(cell && cell.locked === 0 && (cell.ice || 0) === 0 && !cell.stone && !cell.barrel && !cell.chest);
     }
 
     initBoard() {
@@ -752,7 +752,10 @@
             adjChecked.add(nk);
             const adj = this.grid[nr][nc];
             if (!adj || adj.stone) return;
-            if (adj.locked > 0) { adj.locked--; locksBroken++; } if (adj.burned > 0) adj.burned = 0; if (adj.hiddenTile > 0) adj.hiddenTile = 0;
+            if (adj.locked > 0) { adj.locked--; locksBroken++; }
+            if (adj.ice > 0) { adj.ice--; iceBroken++; }
+            if (adj.burned > 0) adj.burned = 0;
+            if (adj.hiddenTile > 0) adj.hiddenTile = 0;
             if (adj.chest) {
               chestsOpened++;
               extraFromBarrels.push({ r: nr, c: nc });
@@ -1051,5 +1054,164 @@
     }
   }
 
-  window.MoaathTowerBoard = { version: "4.1", createSeededRNG, TowerBoard };
+
+    // ========================================================================
+    // v4.2: قدرات الزعماء المطلقين الخمسة الفعلية داخل الرقعة
+    // (حرق الصفوف • التجميد الكريستالي • تغيير أماكن المكعبات • إخفاء الألوان)
+    // ========================================================================
+
+    bossAbilityBurnRow(targetRow = null) {
+      const candidateRows = [];
+      for (let r = 0; r < this.rows; r++) {
+        let usable = 0;
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (t && !t.stone && !t.barrel && !t.chest) usable++;
+        }
+        if (usable >= 3) candidateRows.push(r);
+      }
+      if (!candidateRows.length) return { row: -1, affected: [], boardAfter: this.getSnapshot() };
+      const r = (targetRow !== null && candidateRows.includes(targetRow))
+        ? targetRow
+        : candidateRows[Math.floor(this.rng() * candidateRows.length)];
+
+      const affected = [];
+      for (let c = 0; c < this.cols; c++) {
+        const cell = this.grid[r][c];
+        if (cell && !cell.stone && !cell.barrel && !cell.chest) {
+          cell.burned = 3;
+          affected.push({ r, c });
+        }
+      }
+      // Plant 1 ember bomb on a random non-burned cell if possible
+      this.spawnTickingBomb(3);
+      return { row: r, affected, boardAfter: this.getSnapshot() };
+    }
+
+    bossAbilityFreezeTiles(count = 4, layers = 1) {
+      const pool = [];
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (t && !t.stone && !t.barrel && !t.chest && (t.ice || 0) < 2) {
+            pool.push({ r, c });
+          }
+        }
+      }
+      const affected = [];
+      for (let i = 0; i < count && pool.length > 0; i++) {
+        const idx = Math.floor(this.rng() * pool.length);
+        const pick = pool.splice(idx, 1)[0];
+        const cell = this.grid[pick.r][pick.c];
+        if (cell) {
+          cell.ice = Math.min(2, Math.max(1, Number(layers || 1)));
+          affected.push(pick);
+        }
+      }
+      if (!this.hasValidMoves()) {
+        // Thaw 1 frozen cell if needed so player always has a valid move
+        if (affected.length > 0) {
+          const first = affected[0];
+          if (this.grid[first.r]?.[first.c]) this.grid[first.r][first.c].ice = 0;
+        }
+        if (!this.hasValidMoves()) this.shuffleBoard();
+      }
+      return { affected, boardAfter: this.getSnapshot() };
+    }
+
+    bossAbilitySwapColumnsOrCells(mode = "columns") {
+      const affected = [];
+      if (mode === "full_shuffle") {
+        for (let r = 0; r < this.rows; r++) {
+          for (let c = 0; c < this.cols; c++) {
+            if (this._isMovable(this.grid[r][c])) affected.push({ r, c });
+          }
+        }
+        this.shuffleBoard();
+        return { mode, affected, boardAfter: this.getSnapshot() };
+      }
+
+      if (mode === "diagonal") {
+        const pairs = Math.min(4, Math.floor(Math.min(this.rows, this.cols) / 2) + 2);
+        for (let i = 0; i < pairs; i++) {
+          const r1 = Math.floor(this.rng() * this.rows);
+          const c1 = Math.floor(this.rng() * this.cols);
+          const r2 = (this.rows - 1) - r1;
+          const c2 = (this.cols - 1) - c1;
+          if ((r1 !== r2 || c1 !== c2) && this._isMovable(this.grid[r1][c1]) && this._isMovable(this.grid[r2][c2])) {
+            const tmp = this.grid[r1][c1];
+            this.grid[r1][c1] = this.grid[r2][c2];
+            this.grid[r2][c2] = tmp;
+            affected.push({ r: r1, c: c1 }, { r: r2, c: c2 });
+          }
+        }
+      } else {
+        // Swap two distinct columns of movable tiles
+        const c1 = Math.floor(this.rng() * this.cols);
+        let c2 = (c1 + 1 + Math.floor(this.rng() * Math.max(1, this.cols - 1))) % this.cols;
+        if (c2 === c1) c2 = (c1 + 1) % this.cols;
+        for (let r = 0; r < this.rows; r++) {
+          if (this._isMovable(this.grid[r][c1]) && this._isMovable(this.grid[r][c2])) {
+            const tmp = this.grid[r][c1];
+            this.grid[r][c1] = this.grid[r][c2];
+            this.grid[r][c2] = tmp;
+            affected.push({ r, c: c1 }, { r, c: c2 });
+          }
+        }
+      }
+
+      if (this.findMatchGroups().length > 0) this.resolvePendingMatches();
+      if (!this.hasValidMoves()) this.shuffleBoard();
+      return { mode, affected, boardAfter: this.getSnapshot() };
+    }
+
+    bossAbilityHideColors(count = 6, turns = 3) {
+      const pool = [];
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const t = this.grid[r][c];
+          if (t && !t.stone && !t.barrel && !t.chest && !(t.hiddenTile > 0)) {
+            pool.push({ r, c });
+          }
+        }
+      }
+      const affected = [];
+      for (let i = 0; i < count && pool.length > 0; i++) {
+        const idx = Math.floor(this.rng() * pool.length);
+        const pick = pool.splice(idx, 1)[0];
+        if (this.grid[pick.r]?.[pick.c]) {
+          this.grid[pick.r][pick.c].hiddenTile = Math.max(2, Number(turns || 3));
+          affected.push(pick);
+        }
+      }
+      return { affected, boardAfter: this.getSnapshot() };
+    }
+
+    revealAllHiddenTiles() {
+      let revealed = 0;
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          if (this.grid[r][c] && this.grid[r][c].hiddenTile > 0) {
+            this.grid[r][c].hiddenTile = 0;
+            revealed++;
+          }
+        }
+      }
+      return revealed;
+    }
+
+    tickDownHazards() {
+      let changed = false;
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const cell = this.grid[r][c];
+          if (!cell) continue;
+          if (cell.hiddenTile > 0) { cell.hiddenTile--; changed = true; }
+          if (cell.burned > 0) { cell.burned--; changed = true; }
+        }
+      }
+      return changed;
+    }
+
+  window.MoaathTowerBoard = { version: "4.2", createSeededRNG, TowerBoard };
 })();
