@@ -34,7 +34,8 @@
 
   const TOOL_DESC_FALLBACK = {
     tool_instant_extract: "خروج فوري آمن بجميع غنائمك من أي طابق عند الخطر.",
-    tool_bomb_detector: "يكشف قنابل البرج والفخاخ المخفية قبل انفجارها.",
+    tool_bomb_defuser: "يكشف القنابل الموقوتة للزعماء ويُبطلها فوراً مع كشف المكعبات المخفية.",
+    tool_bomb_detector: "يكشف القنابل الموقوتة للزعماء ويُبطلها فوراً مع كشف المكعبات المخفية.",
     tool_chrono_vial: "يجمّد مؤقت القتال مؤقتاً لتنفيذ كومبو قاتل.",
     tool_field_oil: "يُصلح +40% من متانة سلاحك ميدانياً داخل البرج.",
     tool_arcane_charge: "يشحن طاقة كتاب المهارات السحري فوراً.",
@@ -45,7 +46,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=120";
+      s.src = src + "?v=121";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -171,12 +172,7 @@
         display: none !important;
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
-      .ma-stable-fever-slot {
-        min-height: 30px !important;
-        max-height: 30px !important;
-        overflow: hidden !important;
-        box-sizing: border-box !important;
-      }
+      /* v2.1.5: removed max-height clipping slot so board container stays 100% visible */
       body.ma-in-extraction-mode [id*="fever"],
       body.ma-in-extraction-mode [class*="fever"] {
         transition: opacity 0.15s ease !important;
@@ -220,8 +216,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.1.4",
-    build: 120,
+    version: "2.1.5",
+    build: 121,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,

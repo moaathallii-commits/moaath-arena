@@ -1,4 +1,4 @@
-// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v1.9.0
+// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.1.5
 // Full 4-Wing RPG Sanctuary: Exclusive Tools | Floor-500 Mythic Forge | 100% Instant Buyback | Safe AI Chat & Lore Codex
 (function (global) {
   "use strict";
@@ -17,9 +17,13 @@
       scope: "🗼 داخل البرج",
       desc: "خروج فوري آمن من أي طابق مع حفظ 100% من غنائمك المعلّقة عند الخطر."
     },
+    tool_bomb_defuser: {
+      scope: "🗼 داخل البرج",
+      desc: "يكشف القنابل الموقوتة للزعماء ويُبطلها فوراً، ويزيل حجاب الظلام عن المكعبات المخفية."
+    },
     tool_bomb_detector: {
       scope: "🗼 داخل البرج",
-      desc: "يكشف القنابل والفخاخ المخفية داخل رقعة البرج قبل انفجارها."
+      desc: "يكشف القنابل الموقوتة للزعماء ويُبطلها فوراً، ويزيل حجاب الظلام عن المكعبات المخفية."
     },
     tool_chrono_vial: {
       scope: "🗼 داخل البرج",

@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.1.4 (Full Extraction Stability + Clean Combat HUD + Safe Retreat Fix)
+// Moaath Arena — Extraction Tower UI v2.1.5 (Board Vanish Fix + tower_roots_venom Mapping + Clean Extraction)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -42,6 +42,26 @@
         { id: "crystal_freeze", icon: "❄️", tagAr: "التجميد", nameAr: "التجميد الكريستالي", descAr: "يجمّد 3 إلى 5 مكعبات عشوائية بطبقة جليدية تمنع تحريكها حتى تُكسر بمطابقة مجاورة." },
         { id: "tempest_shuffle", icon: "🔀", tagAr: "تغيير أماكن المكعبات", nameAr: "دوامة العاصفة المبعثرة", descAr: "تغيّر أماكن المكعبات في عمودين عشوائيين لإرباك خطط الكومبو المتتالي." },
         { id: "storm_drain", icon: "⚡", tagAr: "استنزاف المهارة", nameAr: "صاعقة استنزاف الطاقة", descAr: "تسحب جزءاً من شحن مهارتك الخاصة عند كل حركة ضعيفة." }
+      ]
+    },
+    tower_roots_venom: {
+      id: "boss_supreme_miasma",
+      tower_id: "tower_roots_venom",
+      nameAr: "مياسما — ملكة الجذور والسموم",
+      titleAr: "الحارس المطلق لبرج الجذور والسموم",
+      threatTier: "SUPREME",
+      threatLabelAr: "🌿 زعيم مطلق عنصري",
+      element: "poison",
+      accentColor: "#22c55e",
+      mythicWeaponId: "wpn_mythic_plague",
+      mythicWeaponAr: "منجل الجذور الأزلية السامّة",
+      portrait: "./assets/tower_match/boss_6_shadow.png",
+      introQuoteAr: "جذوري تلتف حول نصلك... وكل ثانية تأخير تُذيب متانتك!",
+      counterTipAr: "احتفظ بـ «زيت الصيانة الميداني» لترميم المتانة داخل القتال، وواصل الكومبو ×2 لمنع تجدّد صحتها.",
+      abilities: [
+        { id: "toxic_decay", icon: "🧪", tagAr: "تآكل المتانة", nameAr: "السم التراكمي الآكل", descAr: "يستنزف متانة سلاحك ويقلّص نقاط الهجمة إذا مرّت 4 ثوانٍ دون مطابقة." },
+        { id: "root_entangle", icon: "🌿", tagAr: "تقييد المكعبات", nameAr: "التفاف الجذور الشائكة", descAr: "يقيّد مكعبات الزوايا بجذور سامة لا تنفك إلا بمطابقة رباعية أو تفجير خاص." },
+        { id: "bio_regen", icon: "🩸", tagAr: "تجدد الصحة", nameAr: "التجدد الحيوي السام", descAr: "يستعيد الزعيم 8% من صحته إذا مرت حركتان متتاليتان دون تحقيق كومبو ×2 فأعلى." }
       ]
     },
     tower_plague_roots: {
@@ -138,7 +158,8 @@
   const TOWER_THEME_MAP = {
     tower_flame_ash:    { label: "🔥 النار والأرض",      border: "#f97316", bg: "linear-gradient(135deg, rgba(154,52,18,0.45), rgba(15,23,42,0.96))", summit: "نصل البركان الخارق" },
     tower_frost_storm:  { label: "❄️ الجليد والبرق",     border: "#38bdf8", bg: "linear-gradient(135deg, rgba(3,105,161,0.45), rgba(15,23,42,0.96))", summit: "قلب الصقيع الأسطوري" },
-    tower_plague_roots: { label: "🌿 الطبيعة والسم",     border: "#22c55e", bg: "linear-gradient(135deg, rgba(21,128,61,0.45), rgba(15,23,42,0.96))", summit: "جذر العالم الخارق" },
+    tower_roots_venom:  { label: "🌿 الطبيعة والسم",     border: "#22c55e", bg: "linear-gradient(135deg, rgba(21,128,61,0.45), rgba(15,23,42,0.96))", summit: "منجل الجذور الأزلية السامّة" },
+    tower_plague_roots: { label: "🌿 الطبيعة والسم",     border: "#22c55e", bg: "linear-gradient(135deg, rgba(21,128,61,0.45), rgba(15,23,42,0.96))", summit: "منجل الجذور الأزلية السامّة" },
     tower_dawn_eclipse: { label: "☀️ الضوء والظلام",     border: "#eab308", bg: "linear-gradient(135deg, rgba(161,98,7,0.45), rgba(15,23,42,0.96))",  summit: "فجر السماء الأسطوري" },
     tower_four_legends: { label: "👑 الأساطير الأربعة",  border: "#ef4444", bg: "linear-gradient(135deg, rgba(153,27,27,0.55), rgba(15,23,42,0.96))", summit: "خزينة الأساطير التراكمية" }
   };
@@ -470,6 +491,8 @@
         this._savedArenaRecordObj = null;
       }
       document.querySelectorAll("#ma-extraction-hud").forEach((el) => el.remove());
+      document.querySelectorAll(".ma-stable-fever-slot").forEach((el) => el.classList.remove("ma-stable-fever-slot"));
+      document.querySelectorAll(".ma-ext-hidden").forEach((el) => el.classList.remove("ma-ext-hidden"));
       this._combatState = null;
     },
 
@@ -484,27 +507,22 @@
 
       overlay.querySelectorAll("div, span, p").forEach((el) => {
         if (el.closest && el.closest("#ma-extraction-hud")) return;
-        const txt = (el.textContent || "").trim();
-        if (!txt || txt.length > 90) return;
+        // Safety guard: NEVER touch the board container, canvas, or any layout wrapper!
+        if (el.id === "tmBoard" || el.classList.contains("tm-board-box")) return;
+        if (el.querySelector && el.querySelector("#tmBoard, .tm-board-box, canvas")) return;
 
-        // Instantly hide any Record-Breaker chase rows via CSS class (zero jump/flicker!)
+        const txt = (el.textContent || "").trim();
+        if (!txt || txt.length > 85) return;
+
+        // Hide ONLY leaf/pill Record-Breaker chase elements (never containers!)
         if (
           txt.includes("الرقم القياسي") ||
           txt.includes("القياسي:") ||
           txt.includes("999,999") ||
-          txt.includes("999999") ||
-          txt.includes("متبق")
+          txt.includes("999999")
         ) {
-          if (el.children && el.children.length <= 6 && !el.classList.contains("ma-ext-hidden")) {
+          if (el.children && el.children.length <= 3 && !el.classList.contains("ma-ext-hidden")) {
             el.classList.add("ma-ext-hidden");
-          }
-        }
-
-        // Stabilize Fever/Hype banner container height so toggling it NEVER jumps the board up/down!
-        if (txt.includes("حماس") || txt.includes("انفجار أقصى")) {
-          const holder = el.parentElement;
-          if (holder && holder !== overlay && !holder.classList.contains("ma-stable-fever-slot")) {
-            holder.classList.add("ma-stable-fever-slot");
           }
         }
       });

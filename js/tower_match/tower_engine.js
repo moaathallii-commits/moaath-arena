@@ -475,7 +475,7 @@
       if (this.status !== "playing") return { ok: false };
       const id = String(toolId || "");
       let label = "✨ تم تفعيل الأداة التكتيكية!";
-      if (id === "tool_bomb_detector") {
+      if (id === "tool_bomb_detector" || id === "tool_bomb_defuser") {
         const bombsCleared = typeof this.board.clearAllTickingBombs === "function" ? this.board.clearAllTickingBombs() : 0;
         const hiddenRevealed = typeof this.board.revealAllHiddenTiles === "function" ? this.board.revealAllHiddenTiles() : 0;
         label = `📡 كاشف القنابل: تم تفكيك ${bombsCleared} قنبلة وكشف ${hiddenRevealed} مكعب مخفي!`;
@@ -1617,5 +1617,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "4.4", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "4.5", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();
