@@ -1,11 +1,12 @@
-// Moaath Arena — 5 Towers & Extraction Client API v1.6.3
-// Uses isolated global MoaathForgeTowerClient so window.MoaathTowerEngine.TowerEngine stays 100% untouched!
+// Moaath Arena — 5 Towers & Extraction Client API v1.7.1
+// Uses isolated global MoaathForgeTowerClient (zero collision with window.MoaathTowerEngine.TowerEngine)
 (function (global) {
   "use strict";
 
   const ForgeTowerClient = {
     activeRun: null,
     lastReportedCheckpoint: 0,
+    _inFlightFloor: 0,
     poolsData: null,
 
     getTowers() {
@@ -37,24 +38,45 @@
       if (res && res.ok && res.run) {
         this.activeRun = res.run;
         this.lastReportedCheckpoint = Number(res.run.current_checkpoint || 0);
+        this._inFlightFloor = 0;
       }
       return res;
     },
 
     async reportCheckpoint(floor) {
       if (!this.activeRun) return null;
-      const f = Math.floor(Number(floor || 0));
-      if (f <= 0 || f % 5 !== 0 || f <= this.lastReportedCheckpoint) return null;
-      this.lastReportedCheckpoint = f;
-      const res = await global.MoaathForgeHub.apiPost("/api/tower/checkpoint", {
-        run_id: this.activeRun.run_id,
-        floor: f
-      }, { idempotent: true });
-      if (res && res.ok) {
-        this.activeRun.current_checkpoint = f;
-        this.activeRun.pending_loot = res.pending_loot || this.activeRun.pending_loot || [];
+      const target = Math.floor(Number(floor || 0));
+      if (target <= 0 || target % 5 !== 0) return null;
+      if (target <= this.lastReportedCheckpoint || this._inFlightFloor === target) return null;
+
+      this._inFlightFloor = target;
+      let lastRes = null;
+      try {
+        // Sequential catch-up: report every missing 5-floor step in exact order expected by server
+        let nextStep = this.lastReportedCheckpoint === 0
+          ? (this.activeRun.start_floor === 1 ? 5 : this.activeRun.start_floor + 5)
+          : this.lastReportedCheckpoint + 5;
+
+        while (nextStep <= target && this.activeRun) {
+          const res = await global.MoaathForgeHub.apiPost("/api/tower/checkpoint", {
+            run_id: this.activeRun.run_id,
+            floor: nextStep
+          }, { idempotent: true });
+          lastRes = res;
+          if (res && res.ok) {
+            // Only advance checkpoint AFTER server confirmation!
+            this.lastReportedCheckpoint = nextStep;
+            this.activeRun.current_checkpoint = nextStep;
+            this.activeRun.pending_loot = res.pending_loot || this.activeRun.pending_loot || [];
+            nextStep += 5;
+          } else {
+            break;
+          }
+        }
+      } finally {
+        this._inFlightFloor = 0;
       }
-      return res;
+      return lastRes;
     },
 
     async useTool(toolInstanceId) {

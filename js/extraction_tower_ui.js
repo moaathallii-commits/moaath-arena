@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v1.7.0 (Live In-Combat HUD + Tool Belt + Loot Preview + Accurate Extraction Report)
+// Moaath Arena — Extraction Tower UI v1.7.1 (Zero Supreme Guardian Interference + Real Floor-5 Loot + Non-Overlapping HUD)
 (function (global) {
   "use strict";
 
@@ -26,30 +26,41 @@
   const ExtractionTowerUI = {
     selectedWeaponId: "",
     selectedGateId: "bronze",
-    selectedStartFloor: 1,
     selectedToolIds: [],
     useFreeTicket: true,
     _combatState: null,
     _recordSanitizerTimer: null,
+    _retreatClickHandler: null,
 
     _removeCombatHud() {
       document.body.classList.remove("ma-in-extraction-mode");
       clearInterval(this._recordSanitizerTimer);
       this._recordSanitizerTimer = null;
+      if (this._retreatClickHandler) {
+        document.removeEventListener("click", this._retreatClickHandler, true);
+        this._retreatClickHandler = null;
+      }
       const hud = document.getElementById("ma-extraction-hud");
       if (hud) hud.remove();
       this._combatState = null;
     },
 
-    _hideFakeRecordLinesInDom() {
+    _sanitizeExtractionOverlayDom() {
       const overlay = document.getElementById("moaathTowerOverlay");
       if (!overlay) return;
       overlay.querySelectorAll("div, span, p").forEach((el) => {
         if (el.closest && el.closest("#ma-extraction-hud")) return;
-        if (el.children && el.children.length > 2) return;
         const txt = (el.textContent || "").trim();
-        if (txt.includes("9,999,999") || txt.includes("9999999") || txt.includes("9,999,9")) {
-          el.style.display = "none";
+        if (!txt || txt.length > 90) return;
+        if (
+          txt.includes("الرقم القياسي") ||
+          txt.includes("999,999") ||
+          txt.includes("999999") ||
+          (txt.startsWith("⚔️") && txt.includes("متبق"))
+        ) {
+          if (el.children && el.children.length <= 3) {
+            el.style.display = "none";
+          }
         }
       });
     },
@@ -65,10 +76,10 @@
         hud = document.createElement("div");
         hud.id = "ma-extraction-hud";
         hud.style.cssText = [
-          "position:fixed;left:8px;right:8px;bottom:8px;z-index:2150005;",
-          "background:rgba(8,14,28,0.94);border:1.5px solid #f59e0b;border-radius:14px;",
-          "padding:7px 10px;color:#f8fafc;direction:rtl;font-family:system-ui,sans-serif;",
-          "box-shadow:0 8px 26px rgba(0,0,0,0.8);backdrop-filter:blur(6px);"
+          "position:fixed;left:6px;right:6px;bottom:4px;z-index:2150005;",
+          "background:rgba(8,14,28,0.95);border:1.5px solid #f59e0b;border-radius:12px;",
+          "padding:5px 9px;color:#f8fafc;direction:rtl;font-family:system-ui,sans-serif;",
+          "box-shadow:0 6px 22px rgba(0,0,0,0.85);backdrop-filter:blur(6px);"
         ].join("");
         document.body.appendChild(hud);
       }
@@ -77,21 +88,21 @@
       const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const pendingVal = pending.reduce((sum, d) => sum + Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 10) * Number(d.qty || 1), 0);
       const curFl = Number(cs.currentFloor || client.activeRun.start_floor || 1);
-      const nextMilestone = Math.ceil(Math.max(1, curFl) / 5) * 5;
-      const floorsToNext = Math.max(0, nextMilestone - curFl);
+      const nextCheckpoint = Math.max(5, Math.ceil(curFl / 5) * 5);
+      const floorsLeft = Math.max(0, nextCheckpoint - curFl);
       const hasLoot = pending.length > 0;
 
-      const bannerHtml = !hasLoot
-        ? `<div style="font-size:10.5px;color:#fde047;font-weight:800;">🎯 الطابق ${curFl} • متبقي ${floorsToNext || 1} طوابق لأولى الغنائم (طابق ${nextMilestone}) — الانسحاب قبل طابق 5 يُنهي الجولة بدون غنائم</div>`
-        : `<div style="font-size:10.5px;color:#4ade80;font-weight:800;">✅ غنائم معلّقة: ${pending.length} عنصر (~${pendingVal} عملة) — انسحب بأمان لحفظها أو اصعد أعمق!</div>`;
+      const statusLine = hasLoot
+        ? `<div style="font-size:10px;color:#4ade80;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">✅ غنائم معلّقة: ${pending.length} عنصر (~${pendingVal} عملة) • انسحب بأمان لحفظها!</div>`
+        : `<div style="font-size:10px;color:#fde047;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🎯 طابق ${curFl} • اهزم زعيم الطابق ${nextCheckpoint} (${floorsLeft > 0 ? `بقي ${floorsLeft}` : "الآن!"}) للحصول على الغنائم</div>`;
 
       const toolsHtml = cs.tools && cs.tools.length ? `
-        <div style="display:flex;gap:5px;margin-top:6px;overflow-x:auto;">
+        <div style="display:flex;gap:4px;margin-top:4px;overflow-x:auto;">
           ${cs.tools.map((t) => {
             const left = Number(t.uses_remaining || 0);
             return `
-              <button type="button" class="ma-live-tool-btn" data-inst="${t.instance_id}" ${left <= 0 ? "disabled" : ""} style="flex:1;min-width:92px;display:flex;align-items:center;justify-content:center;gap:4px;padding:5px 7px;border-radius:8px;border:1px solid ${left > 0 ? "#38bdf8" : "#334155"};background:${left > 0 ? "#0f172a" : "#020617"};color:${left > 0 ? "#e0f2fe" : "#64748b"};font-size:10.5px;font-weight:800;cursor:pointer;">
-                <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:18px;height:18px;object-fit:contain;" />
+              <button type="button" class="ma-live-tool-btn" data-inst="${t.instance_id}" ${left <= 0 ? "disabled" : ""} style="flex:1;min-width:86px;display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 6px;border-radius:7px;border:1px solid ${left > 0 ? "#38bdf8" : "#334155"};background:${left > 0 ? "#0f172a" : "#020617"};color:${left > 0 ? "#e0f2fe" : "#64748b"};font-size:10px;font-weight:800;cursor:pointer;">
+                <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:16px;height:16px;object-fit:contain;" />
                 <span>${hub.getItemNameAr(t.template_id).split(" ")[0]} (${left})</span>
               </button>
             `;
@@ -100,14 +111,14 @@
       ` : "";
 
       hud.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-          <div style="display:flex;align-items:center;gap:6px;">
-            <img src="${hub.resolveAssetIcon(cs.weaponTemplateId)}" style="width:22px;height:22px;object-fit:contain;" />
-            <span style="font-size:11.5px;font-weight:900;color:#fbbf24;">${cs.towerName}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
+          <div style="display:flex;align-items:center;gap:5px;min-width:0;">
+            <img src="${hub.resolveAssetIcon(cs.weaponTemplateId)}" style="width:18px;height:18px;object-fit:contain;flex-shrink:0;" />
+            <span style="font-size:11px;font-weight:900;color:#fbbf24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cs.towerName}</span>
           </div>
-          <span style="font-size:11px;color:${cs.durability < 30 ? "#f87171" : "#86efac"};font-weight:800;">⚔️ ${cs.weaponName} (+${cs.weaponLvl}) • متانة ${cs.durability}%</span>
+          <span style="font-size:10.5px;color:${cs.durability < 30 ? "#f87171" : "#86efac"};font-weight:800;white-space:nowrap;">⚔️ +${cs.weaponLvl} • متانة ${cs.durability}%</span>
         </div>
-        ${bannerHtml}
+        ${statusLine}
         ${toolsHtml}
       `;
 
@@ -123,7 +134,6 @@
               cs.durability = Number(res.effect.new_durability);
               hub.showToast(`🔧 زيت الصيانة: ارتفعت متانة سلاحك إلى ${cs.durability}%!`);
             } else if (res.status === "extracted") {
-              // Instant Extract Key succeeded immediately on server!
               this._removeCombatHud();
               const ov = document.getElementById("moaathTowerOverlay");
               if (ov) ov.style.display = "none";
@@ -149,7 +159,7 @@
       });
     },
 
-    showExtractionSummaryModal({ extracted, towerName, highestFloor, loot = [], relicSaved = null, viaInstantKey = false, earlyExit = false }) {
+    showExtractionSummaryModal({ extracted, towerName, highestFloor, loot = [], relicSaved = null, viaInstantKey = false, earlyExit = false, timedOut = false }) {
       const hub = global.MoaathForgeHub;
       const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const totalVal = loot.reduce((s, d) => {
@@ -159,42 +169,55 @@
 
       const title = extracted
         ? (viaInstantKey ? "🗝️ استخراج فوري ناجح!" : "🏆 استخراج آمن ناجح!")
-        : (earlyExit ? "⚠️ خروج مبكر قبل محطة الغنائم" : "💀 سقطت داخل البرج");
+        : (earlyExit ? "⚠️ خروج مبكر قبل محطة الغنائم" : (timedOut ? "⏳ انتهى الوقت وسقطت في البرج" : "💀 سقطت داخل البرج"));
       const accent = extracted ? "#22c55e" : (earlyExit ? "#f59e0b" : "#ef4444");
 
-      const lootHtml = loot.length ? `
-        <div style="margin:10px 0;">
-          <div style="font-size:12px;font-weight:800;color:#fde047;margin-bottom:6px;">🎁 الغنائم المحفوظة في حقيبتك (${loot.length}):</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:6px;">
-            ${loot.map((d) => {
-              const isStd = d.quality !== "low_grade";
-              const refP = Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0);
-              return `
-                <div style="background:#0b1120;border:1px solid ${isStd ? "#f59e0b" : "#475569"};border-radius:9px;padding:7px;text-align:center;">
-                  <img src="${hub.resolveAssetIcon(d.item_id)}" style="width:44px;height:44px;object-fit:contain;" />
-                  <div style="font-size:11px;font-weight:800;color:#fff;">${hub.getItemNameAr(d.item_id)} ×${d.qty}</div>
-                  <div style="font-size:9.5px;color:${isStd ? "#86efac" : "#94a3b8"};">${isStd ? `✦ أصلي (${refP * d.qty} عملة)` : "⚒️ تذكرة (للتصنيع)"}</div>
-                </div>
-              `;
-            }).join("")}
+      let bodyHtml = "";
+      if (loot.length > 0) {
+        bodyHtml = `
+          <div style="margin:10px 0;">
+            <div style="font-size:12px;font-weight:800;color:#fde047;margin-bottom:6px;">🎁 الغنائم المحفوظة في حقيبتك (${loot.length}):</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:6px;">
+              ${loot.map((d) => {
+                const isStd = d.quality !== "low_grade";
+                const refP = Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0);
+                return `
+                  <div style="background:#0b1120;border:1px solid ${isStd ? "#f59e0b" : "#475569"};border-radius:9px;padding:7px;text-align:center;">
+                    <img src="${hub.resolveAssetIcon(d.item_id)}" style="width:44px;height:44px;object-fit:contain;" />
+                    <div style="font-size:11px;font-weight:800;color:#fff;">${hub.getItemNameAr(d.item_id)} ×${d.qty}</div>
+                    <div style="font-size:9.5px;color:${isStd ? "#86efac" : "#94a3b8"};">${isStd ? `✦ أصلي (${refP * d.qty} عملة)` : "⚒️ تذكرة (للتصنيع)"}</div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+            ${totalVal > 0 ? `<div style="margin-top:8px;padding:7px;border-radius:8px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">💰 إجمالي قيمة الغنائم الأصلية عند الحداد: ${totalVal.toLocaleString()} عملة</div>` : ""}
           </div>
-          ${totalVal > 0 ? `<div style="margin-top:8px;padding:7px;border-radius:8px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">💰 إجمالي قيمة الغنائم الأصلية عند الحداد: ${totalVal.toLocaleString()} عملة</div>` : ""}
-        </div>
-      ` : `
-        <div style="margin:10px 0;padding:10px;border-radius:10px;background:#0b1120;border:1px solid #334155;font-size:12px;color:#cbd5e1;line-height:1.6;">
-          ${earlyExit
-            ? `انسحبت عند <b>الطابق ${highestFloor}</b> قبل الوصول لأول زعيم (<b>الطابق 5</b>)، لذلك أُغلقت الجولة بدون غنائم. في المرة القادمة اهزم زعيم الطابق 5 ثم انسحب بأمان!`
-            : `أُغلقت الجولة عند <b>الطابق ${highestFloor}</b> واحترقت الغنائم غير المستخرجة.`}
-          ${relicSaved ? `<div style="margin-top:6px;color:#fde047;font-weight:800;">🛡️ أنقذت «تميمة الناجي» لك: ${hub.getItemNameAr(relicSaved.item_id)} ×${relicSaved.qty}!</div>` : ""}
-        </div>
-      `;
+        `;
+      } else if (extracted) {
+        bodyHtml = `
+          <div style="margin:10px 0;padding:10px;border-radius:10px;background:#0b1120;border:1px solid #22c55e66;font-size:12px;color:#cbd5e1;line-height:1.6;">
+            خرجت بأمان من <b>${towerName}</b> عند الطابق <b>${highestFloor}</b> دون أن تخسر أي غنائم إضافية.
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div style="margin:10px 0;padding:10px;border-radius:10px;background:#0b1120;border:1px solid #334155;font-size:12px;color:#cbd5e1;line-height:1.6;">
+            ${earlyExit
+              ? `انسحبت عند <b>الطابق ${highestFloor}</b> قبل هزيمة زعيم <b>الطابق 5</b>، لذلك أُغلقت الجولة بدون غنائم. اهزم زعيم الطابق 5 ثم اضغط «الانسحاب الآمن» لحفظ غنائمك!`
+              : (timedOut
+                ? `انتهى مؤقت المعركة عند <b>الطابق ${highestFloor}</b> قبل الانسحاب الآمن، فاحترقت الغنائم غير المستخرجة.`
+                : `أُغلقت الجولة عند <b>الطابق ${highestFloor}</b> واحترقت الغنائم غير المستخرجة.`)}
+            ${relicSaved ? `<div style="margin-top:6px;color:#fde047;font-weight:800;">🛡️ أنقذت «تميمة الناجي» لك: ${hub.getItemNameAr(relicSaved.item_id)} ×${relicSaved.qty}!</div>` : ""}
+          </div>
+        `;
+      }
 
       const card = hub.showModal(`
         <div style="text-align:center;margin-bottom:8px;">
           <div style="font-size:16px;font-weight:900;color:${accent};">${title}</div>
           <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${towerName} • أعلى طابق: ${highestFloor}</div>
         </div>
-        ${lootHtml}
+        ${bodyHtml}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
           <button type="button" id="ma-rep-go-towers" style="padding:10px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">🗼 العودة للأبراج</button>
           <button type="button" id="ma-rep-go-forge" style="padding:10px;border:none;border-radius:9px;background:#d97706;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">⚒️ ورشة الحدادة</button>
@@ -220,6 +243,11 @@
       hub.close();
       hub.closeModal();
 
+      // Explicitly disable classic Record-Breaker Supreme Guardian during Extraction runs
+      if (global.ArenaGuardian38 && typeof global.ArenaGuardian38.resetForSession === "function") {
+        global.ArenaGuardian38.resetForSession(null);
+      }
+
       const ownedWeapons = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {};
       const wpnInst = ownedWeapons[run.weapon_instance_id] || {};
       const ownedTools = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.tools) || {};
@@ -235,15 +263,25 @@
         weaponLvl: Number(wpnInst.upgrade_level || 0),
         durability: Number(wpnInst.durability ?? 100),
         currentFloor: Number(run.start_floor || 1),
+        userClickedRetreat: false,
         tools: equippedToolsObjs
       };
+
+      this._retreatClickHandler = (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+        if (!btn) return;
+        const txt = (btn.textContent || "").trim();
+        if (txt.includes("انسحاب") || txt.includes("الانسحاب الآمن")) {
+          if (this._combatState) this._combatState.userClickedRetreat = true;
+        }
+      };
+      document.addEventListener("click", this._retreatClickHandler, true);
 
       document.body.classList.add("ma-in-extraction-mode");
       this._renderCombatHud();
       clearInterval(this._recordSanitizerTimer);
-      this._recordSanitizerTimer = setInterval(() => this._hideFakeRecordLinesInDom(), 350);
+      this._recordSanitizerTimer = setInterval(() => this._sanitizeExtractionOverlayDom(), 250);
 
-      // Hook the core game's TowerEngine._emit once to record 5-floor checkpoints & track floor live
       const GameEngineClass = global.MoaathTowerEngine && global.MoaathTowerEngine.TowerEngine;
       if (GameEngineClass && !GameEngineClass.prototype.__forgeExtractionHooked) {
         GameEngineClass.prototype.__forgeExtractionHooked = true;
@@ -258,20 +296,23 @@
               ui._combatState.currentFloor = fl;
               ui._renderCombatHud();
             }
-            if (ev === "bossDecision" || ev === "floorCleared") {
-              if (fl >= 5 && fl % 5 === 0) {
-                fc.reportCheckpoint(fl).then((cpRes) => {
-                  if (cpRes && cpRes.ok) {
-                    if (cpRes.durability_lost) {
-                      ui._combatState.durability = Math.max(0, ui._combatState.durability - Number(cpRes.durability_lost));
-                    }
-                    ui._renderCombatHud();
-                    if (cpRes.new_drops && cpRes.new_drops.length) {
-                      hub.showToast(`🎁 طابق ${fl}: سقطت ${cpRes.new_drops.length} غنيمة معلّقة — انسحب بأمان لحفظها!`);
-                    }
+            const completedMilestone = ev === "bossDecision"
+              ? (fl >= 5 ? Math.floor(fl / 5) * 5 : 0)
+              : (fl > 5 ? Math.floor((fl - 1) / 5) * 5 : 0);
+
+            if (completedMilestone >= 5 && completedMilestone > fc.lastReportedCheckpoint) {
+              fc.reportCheckpoint(completedMilestone).then((cpRes) => {
+                if (cpRes && cpRes.ok) {
+                  if (cpRes.durability_lost && ui._combatState) {
+                    ui._combatState.durability = Math.max(0, ui._combatState.durability - Number(cpRes.durability_lost));
                   }
-                }).catch(() => {});
-              }
+                  ui._renderCombatHud();
+                  if (cpRes.new_drops && cpRes.new_drops.length) {
+                    const dropNames = cpRes.new_drops.map((d) => `${hub.getItemNameAr(d.item_id)} ×${d.qty}`).join(" • ");
+                    hub.showToast(`🎁 طابق ${completedMilestone}: ${dropNames} — اضغط «الانسحاب الآمن» لحفظها!`);
+                  }
+                }
+              }).catch(() => {});
             }
           }
           return out;
@@ -286,33 +327,39 @@
         seed: run.seed,
         sessionId: run.run_id,
         personaId,
-        opponentTargetScore: 0,
-        globalRecordScore: 0,
+        opponentTargetScore: 999999999,
+        globalRecordScore: 999999999,
+        supremeConfig: { enabled: false, hp: 0, triggerScore: 999999999 },
         onComplete: async (summary) => {
+          const clickedRetreat = Boolean(this._combatState && this._combatState.userClickedRetreat);
+          const trackedFloor = Number((this._combatState && this._combatState.currentFloor) || 1);
           this._removeCombatHud();
-          // Hide generic end modals immediately so only our accurate Extraction Report shows
+
           const ov = document.getElementById("moaathTowerOverlay");
           if (ov) ov.style.display = "none";
           const legacyRes = document.getElementById("resultOverlay");
           if (legacyRes) legacyRes.classList.add("hidden");
 
-          // If instant extract key already closed the run on server, skip duplicate settle
           if (!client.activeRun) {
             return { ok: true, won: true, message: "تم الاستخراج الفوري بنجاح!" };
           }
 
-          const highestFloor = Number((summary && summary.highestFloor) || 1);
-          const cleared = Number((summary && summary.floorsCleared) || 0);
+          const highestFloor = Math.max(Number((summary && summary.highestFloor) || 1), trackedFloor);
+          const floorsCleared = Number((summary && summary.floorsCleared) || 0);
           const reason = String((summary && summary.reason) || "").toLowerCase();
+          const timedOut = Boolean(
+            reason.includes("time") ||
+            (summary && summary.timeLeftSec !== undefined && Number(summary.timeLeftSec) <= 0 && !clickedRetreat)
+          );
+          const defeated = Boolean(reason.includes("defeat") || reason.includes("fail") || reason.includes("loss") || timedOut);
           const retreatedSafely = Boolean(
-            (summary && (summary.retreated || summary.safeRetreat)) ||
-            reason.includes("retreat") ||
-            reason.includes("extract") ||
-            (cleared >= 5 && !reason.includes("timeout") && !reason.includes("defeat") && !reason.includes("fail"))
+            !defeated &&
+            (clickedRetreat || (summary && (summary.retreated || summary.safeRetreat)) || reason.includes("retreat") || reason.includes("extract"))
           );
 
-          if (retreatedSafely && highestFloor >= 5 && client.lastReportedCheckpoint < 5) {
-            await client.reportCheckpoint(Math.floor(highestFloor / 5) * 5).catch(() => {});
+          const clearedMilestone = Math.floor(Math.max(floorsCleared, highestFloor - 1) / 5) * 5;
+          if (retreatedSafely && clearedMilestone >= 5 && client.lastReportedCheckpoint < clearedMilestone) {
+            await client.reportCheckpoint(clearedMilestone).catch(() => {});
           }
 
           let finalRes = null;
@@ -335,7 +382,8 @@
             highestFloor,
             loot: (finalRes && finalRes.extracted_loot) || [],
             relicSaved: (finalRes && finalRes.relic_saved_item) || null,
-            earlyExit: !isExtracted && retreatedSafely && highestFloor < 5
+            earlyExit: !isExtracted && retreatedSafely && clearedMilestone < 5,
+            timedOut: !isExtracted && timedOut
           });
 
           return { ok: true, won: isExtracted, message: isExtracted ? "استخراج ناجح" : "انتهت الجولة" };
