@@ -1,4 +1,5 @@
-// Moaath Arena — Legendary Blacksmith (SS+) Interactive Dialogue & Quick Prompts v1.6.3
+// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v1.9.0
+// Full 4-Wing RPG Sanctuary: Exclusive Tools | Floor-500 Mythic Forge | 100% Instant Buyback | Safe AI Chat & Lore Codex
 (function (global) {
   "use strict";
 
@@ -6,16 +7,118 @@
     "مرحباً أيها الحداد الأسطوري",
     "كيف أصل للطابق 500؟",
     "ما فائدة الأدوات الست؟",
-    "كيف أبيع الخامات الأصلية؟"
+    "ما الفرق بين الخامة الأصلية والتذكرة؟",
+    "كيف أستخدم حجر الحماية ومطرقة الصقل؟",
+    "كيف أبيع في السوق؟"
   ];
 
-  const BlacksmithVoiceKB = {
+  const TOOL_META_AR = {
+    tool_instant_extract: {
+      scope: "🗼 داخل البرج",
+      desc: "خروج فوري آمن من أي طابق مع حفظ 100% من غنائمك المعلّقة عند الخطر."
+    },
+    tool_bomb_detector: {
+      scope: "🗼 داخل البرج",
+      desc: "يكشف القنابل والفخاخ المخفية داخل رقعة البرج قبل انفجارها."
+    },
+    tool_chrono_vial: {
+      scope: "🗼 داخل البرج",
+      desc: "يجمّد مؤقت القتال مؤقتاً لتنفيذ كومبو متتابع وهزيمة الزعيم."
+    },
+    tool_field_oil: {
+      scope: "🗼 داخل البرج",
+      desc: "يرمّم +40% من متانة سلاحك ميدانياً أثناء الصعود دون مغادرة البرج."
+    },
+    tool_arcane_charge: {
+      scope: "🗼 داخل البرج",
+      desc: "يشحن طاقة كتاب المهارات السحري فوراً لإطلاق ضربة عنصرية قاضية."
+    },
+    tool_master_temper: {
+      scope: "⚒️ في السندان",
+      desc: "يرفع نسبة نجاح تطوير سلاحك في السندان بنسبة +15% إضافية مضمونة."
+    }
+  };
+
+  const MYTHIC_LORE_MAP = {
+    wpn_mythic_inferno: {
+      towerAr: "قمة الطابق 500 — برج اللهب والرماد",
+      elemLabel: "🔥 نار بركانية",
+      color: "#f97316",
+      perkAr: "ضرر حارق هائل يذيب دروع زعماء برج الأساطير الأربعة."
+    },
+    wpn_mythic_tempest: {
+      towerAr: "قمة الطابق 500 — برج الصقيع والعاصفة",
+      elemLabel: "❄️ صقيع وعاصفة",
+      color: "#38bdf8",
+      perkAr: "تجميد ممتد وصواعق متسلسلة تضاعف سرعة تصفية الطوابق."
+    },
+    wpn_mythic_plague: {
+      towerAr: "قمة الطابق 500 — برج الجذور والسموم",
+      elemLabel: "🌿 طبيعة وسموم",
+      color: "#22c55e",
+      perkAr: "سموم تراكمية تستنزف صحة الزعماء مع استعادة ذاتية للمتانة."
+    },
+    wpn_mythic_eclipse: {
+      towerAr: "قمة الطابق 500 — برج الفجر والكسوف",
+      elemLabel: "☀️ ضوء وظلام",
+      color: "#eab308",
+      perkAr: "توازن سماوي نادر يضاعف ضربات الكومبو ويحطم هالات الظلام."
+    }
+  };
+
+  const LORE_CODEX_CHAPTERS = [
+    {
+      id: "ch_towers",
+      title: "📜 الفصل 1: ميثاق الأبراج الأربعة العنصرية",
+      unlockFloor: 0,
+      text: "بُنيت الأبراج الأربعة فوق شقوق طاقة قديمة؛ كل 5 طوابق يقف حارس عنصري، وكل 25 إلى 50 طابقاً تُفتح محطة حفظ دائمة حتى الطابق 450، بينما تتربّع المخططات الخارقة فوق قمة الطابق 500."
+    },
+    {
+      id: "ch_four_legends",
+      title: "👑 الفصل 2: سر برج الأساطير الأربعة",
+      unlockFloor: 0,
+      text: "تُغذّى خزينة برج الأساطير الأربعة تلقائياً بنسبة 5% من رسوم كل الأبراج العنصرية! ولا يجرؤ على عبور بوابته إلا من صقل لديه الحداد الأسطوري أحد الأسلحة الخارقة الأربعة."
+    },
+    {
+      id: "ch_materials",
+      title: "💎 الفصل 3: قانون المعدن الأصيل وخامات التذاكر",
+      unlockFloor: 0,
+      text: "المعدن المستخرج من الدخول المدفوع يحمل نقاءً أصيلاً (Standard)، لذلك أشتريه منك فوراً بـ 100% من قيمته. أما خامات التذاكر المجانية فهي للتدريب والتصنيع في الورشة فقط، وتُستهلك تلقائياً قبل خاماتك الأصلية."
+    },
+    {
+      id: "ch_tools",
+      title: "🧰 الفصل 4: حِرفة الأدوات الست (+SS)",
+      unlockFloor: 0,
+      text: "ابتكرتُ هذه الأدوات الست عندما كنت مغامراً بتصنيف +SS؛ مفتاح الاستخراج الفوري أنقذني في الطابق 480، ومطرقة الصقل صنعت أعظم نصل +10 عرفته الساحة."
+    },
+    {
+      id: "ch_anvil",
+      title: "⚒️ الفصل 5: وصايا السندان وعدّاد الرحمة",
+      unlockFloor: 0,
+      text: "لا تخشَ طرق الحديد فوق +5! كل محاولة فاشلة تشحن عدّاد الرحمة (Pity) لترتفع فرصتك القادمة، ومع «حجر الحماية» يبقى مستوى سلاحك مصوناً لا يتراجع أبداً."
+    }
+  ];
+
+  const RARE_MAT_IDS = new Set(["mat_protect_stone", "mat_blueprint", "mat_energy_core"]);
+
+  const BlacksmithSanctuary = {
+    activeWing: "tools", // "tools" | "mythic" | "buyback" | "chat"
+    openCodexId: "",
+    sellQtys: {},
+    pendingRareConfirmId: "",
+    confirmBulkSell: false,
     messages: [
       {
         role: "npc",
-        text: "أهلاً بك عند سنداني يا مغامر! اسألني عن الأبراج الخمسة، أسلحة الأساطير، أدواتي الست، أو أسرار التطوير والبيع."
+        text: "أهلاً بك عند سنداني المشتعل يا مغامر! أنا الحداد الأسطوري (+SS)؛ اسألني عن الأبراج الخمسة، أدواتي الست، صقل الأسلحة الخارقة، أو بيع خاماتك الأصلية."
       }
     ],
+
+    setWing(wing) {
+      if (["tools", "mythic", "buyback", "chat"].includes(wing)) {
+        this.activeWing = wing;
+      }
+    },
 
     async ask(question) {
       const q = String(question || "").trim();
@@ -23,41 +126,438 @@
       return global.MoaathForgeHub.apiPost("/api/blacksmith/ask", { question: q });
     },
 
+    _computeDynamicGreeting(hub) {
+      const st = hub.playerState || {};
+      const inv = st.inventory || {};
+      const mats = inv.materials || {};
+      const weapons = Object.values(inv.weapons || {});
+      const liveMats = (hub.liveCatalog && hub.liveCatalog.materials) || {};
+
+      // Priority 1: Player holds a Floor-500 Mythic Blueprint!
+      const heldMythicBp = Object.keys(mats).find(
+        (id) => id.startsWith("bp_mythic_") && Number((mats[id] && mats[id].standard) || 0) > 0
+      );
+      if (heldMythicBp) {
+        return `🔥 أشمّ عبق قمة الطابق 500! أحضرتَ «${hub.getItemNameAr(heldMythicBp)}» يا بطل — افتح جناح «الأسلحة الخارقة» لأصقله لك الآن!`;
+      }
+
+      // Priority 2: Low durability weapon warning
+      const damagedWpn = weapons.find((w) => Number(w.durability ?? 100) < 40);
+      if (damagedWpn) {
+        return `⚠️ سلاحك «${hub.getItemNameAr(damagedWpn.template_id)}» متانته ${damagedWpn.durability}%! أصلحه في السندان أو تسلّح بـ «زيت الصيانة الميداني» قبل دخول البرج.`;
+      }
+
+      // Priority 3: Player holds sellable standard materials
+      let sellVal = 0;
+      Object.entries(mats).forEach(([mId, b]) => {
+        const std = Number((b && b.standard) || 0);
+        if (std > 0) sellVal += std * Number((liveMats[mId] && liveMats[mId].refPrice) || 0);
+      });
+      if (sellVal > 0) {
+        return `🪙 في حقيبتك خامات أصلية بقيمة ${sellVal.toLocaleString()} عملة! أشتريها منك فوراً بنسبة 100% في جناح «بيع للحداد».`;
+      }
+
+      // Default majestic greeting
+      return "⚒️ الجمر متّقد وسنداني جاهز! اختر أدواتي التكتيكية الست، تفقّد الأسلحة الخارقة، أو اسألني عمّا يخطر ببالك.";
+    },
+
+    _renderToolsWing(hub) {
+      const live = hub.liveCatalog || {};
+      const tools = live.limited_tools
+        ? Object.values(live.limited_tools)
+        : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.LIMITED_TOOLS) || {});
+      const myTools = Object.values((hub.playerState && hub.playerState.inventory && hub.playerState.inventory.tools) || {});
+
+      const chargesByTemplate = {};
+      myTools.forEach((t) => {
+        const rem = Number(t.uses_remaining || 0);
+        if (rem > 0) chargesByTemplate[t.template_id] = (chargesByTemplate[t.template_id] || 0) + rem;
+      });
+
+      return `
+        <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:9px;line-height:1.5;">
+          أدوات حصرية من صُنع الحداد الأسطوري (+SS) — محدودة الشحنات وتُحدث فرقاً حاسماً في الأبراج والسندان.
+        </div>
+        <div class="ma-hub-grid">
+          ${tools.map((t) => {
+            const id = t.id;
+            const name = t.ar || t.nameAr || id;
+            const meta = TOOL_META_AR[id] || { scope: "🗼 داخل البرج", desc: t.descAr || "أداة تكتيكية نادرة." };
+            const icon = hub.resolveAssetIcon(id);
+            const uses = t.maxUses || t.maxStack || 3;
+            const price = hub.getBlacksmithPrice(t);
+            const ownedCharges = chargesByTemplate[id] || 0;
+            return `
+              <div class="ma-hub-item" style="border-color:${ownedCharges > 0 ? "#22c55e88" : "#f59e0b55"};">
+                <div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                    <span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:#1e293b;color:#7dd3fc;">${meta.scope}</span>
+                    ${ownedCharges > 0 ? `<span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:rgba(34,197,94,0.18);color:#86efac;font-weight:800;">لديك: ${ownedCharges}</span>` : ""}
+                  </div>
+                  <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                  <div style="font-size:12px;font-weight:900;color:#fff;">${name}</div>
+                  <div style="font-size:10px;color:#94a3b8;margin:4px 0;line-height:1.45;">${meta.desc}</div>
+                  <div style="font-size:11px;color:#fde047;font-weight:800;">شحنات: ${uses} • 🪙 ${price.toLocaleString()} عملة</div>
+                </div>
+                <button type="button" class="ma-bs-buy-btn" data-item="${id}" style="width:100%;margin-top:7px;padding:7px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">شراء (${price.toLocaleString()} عملة)</button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    },
+
+    _renderMythicWing(hub) {
+      const live = hub.liveCatalog || {};
+      const allWeapons = Object.values((live && live.weapons) || {});
+      const mythics = allWeapons.filter((w) => w && (w.category === "mythic_four_legends" || w.rarity === "mythic" || w.craftedBy === "npc_legendary_blacksmith"));
+      const myMats = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.materials) || {};
+      const releases = (live.catalog_releases && live.catalog_releases.items) || {};
+      const isSandbox = Boolean(hub.playerState && hub.playerState.is_sandbox);
+
+      if (!mythics.length) {
+        return `<div style="padding:14px;text-align:center;color:#94a3b8;font-size:12.5px;">جاري تحميل مخططات الأسلحة الخارقة الأربعة من الخادم...</div>`;
+      }
+
+      return `
+        <div style="padding:9px 11px;border-radius:10px;background:rgba(126,34,206,0.18);border:1px solid #a855f788;font-size:11.5px;color:#e9d5ff;margin-bottom:10px;line-height:1.55;">
+          👑 <b>أسلحة الأساطير الأربعة الخارقة (Mythic):</b> تُصقل حصرياً هنا بعد إحضار مخطط قمة الطابق 500، وهي المفتاح الوحيد لدخول <b>«برج الأساطير الأربعة»</b> وخزينته التراكمية!
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${mythics.map((w) => {
+            const lore = MYTHIC_LORE_MAP[w.id] || { towerAr: "قمة الطابق 500", elemLabel: "👑 خارق", color: "#a855f7", perkAr: "سلاح أسطوري حصري لبرج الأساطير الأربعة." };
+            const recipe = w.blacksmithRecipe || {};
+            const bpId = Object.keys(recipe).find((k) => k.startsWith("bp_mythic_")) || "";
+            const bpHave = bpId ? Number((myMats[bpId] && myMats[bpId].standard) || 0) : 0;
+            const hasBp = !bpId || bpHave >= 1;
+            const price = hub.getBlacksmithPrice(w);
+            const itemRel = releases[w.id];
+            const isSeasonLocked = itemRel && itemRel.status && itemRel.status !== "available" && !isSandbox;
+
+            return `
+              <div style="background:linear-gradient(145deg, rgba(30,27,75,0.85), rgba(11,17,32,0.96));border:1.5px solid ${hasBp ? "#fde047" : lore.color};border-radius:14px;padding:11px;">
+                <div style="display:flex;gap:11px;align-items:center;">
+                  <div style="width:74px;height:74px;flex-shrink:0;border-radius:12px;background:radial-gradient(circle, ${lore.color}33, #060a16 72%);border:1px solid ${lore.color}88;display:flex;align-items:center;justify-content:center;">
+                    <img src="${hub.resolveAssetIcon(w.id)}" alt="${w.ar}" style="width:62px;height:62px;object-fit:contain;" onerror="this.src='assets/forge/wpn_mythic_inferno.webp'" />
+                  </div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                      <strong style="color:#fde047;font-size:13.5px;">${w.ar || w.id}</strong>
+                      <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:#0b1120;border:1px solid ${lore.color};color:#fff;">${lore.elemLabel}</span>
+                    </div>
+                    <div style="font-size:10.5px;color:#cbd5e1;margin:4px 0;line-height:1.45;">${lore.perkAr}</div>
+                    <div style="font-size:10.5px;color:#94a3b8;">المصدر: <b style="color:#e2e8f0;">${lore.towerAr}</b></div>
+                  </div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:9px;padding:7px 9px;border-radius:9px;background:#0b1120;border:1px solid #1e293b;font-size:11px;">
+                  <span style="color:${hasBp ? "#4ade80" : "#fca5a5"};font-weight:800;">
+                    ${bpId ? `📜 ${hub.getItemNameAr(bpId)}: ${bpHave}/1 ${hasBp ? "✓" : "🔒"}` : "📜 جاهز للصياغة"}
+                  </span>
+                  <span style="color:#fde047;font-weight:900;">🪙 ${price.toLocaleString()} عملة</span>
+                </div>
+
+                ${isSeasonLocked
+                  ? `<div style="margin-top:8px;padding:8px;border-radius:8px;background:#0b1120;border:1px dashed #64748b;color:#94a3b8;text-align:center;font-size:11.5px;font-weight:700;">🔒 يُفتح مع موسمه القادم</div>`
+                  : `<button type="button" class="ma-bs-buy-btn" data-item="${w.id}" style="width:100%;margin-top:8px;padding:9px;border:none;border-radius:9px;background:${hasBp ? "linear-gradient(135deg,#f59e0b,#d97706)" : "#334155"};color:${hasBp ? "#0f172a" : "#cbd5e1"};font-weight:900;font-size:12.5px;cursor:pointer;">
+                      ${hasBp ? `⚒️ اصقل ${w.ar} الآن (${price.toLocaleString()} عملة)` : `🔒 أحضر مخطط الطابق 500 أولاً (${price.toLocaleString()} عملة)`}
+                    </button>`}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    },
+
+    _renderBuybackWing(hub) {
+      const liveMats = (hub.liveCatalog && hub.liveCatalog.materials) || {};
+      const allMats = Object.values(liveMats);
+      const myMats = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.materials) || {};
+      const isSandbox = Boolean(hub.playerState && hub.playerState.is_sandbox);
+
+      const standardItems = [];
+      const lowGradeItems = [];
+      let totalSellableVal = 0;
+      let safeBulkVal = 0;
+      const safeBulkList = [];
+
+      allMats.forEach((m) => {
+        const b = myMats[m.id] || {};
+        const stdQty = Math.max(0, Number(b.standard || 0));
+        const lowQty = Math.max(0, Number(b.low_grade || 0));
+        const refP = Number(m.refPrice || 0);
+        if (stdQty > 0 && refP > 0 && !m.id.startsWith("bp_mythic_")) {
+          totalSellableVal += stdQty * refP;
+          standardItems.push({ meta: m, qty: stdQty, refP, isRare: RARE_MAT_IDS.has(m.id) });
+          if (!RARE_MAT_IDS.has(m.id)) {
+            safeBulkVal += stdQty * refP;
+            safeBulkList.push({ item_id: m.id, qty: stdQty });
+          }
+        }
+        if (lowQty > 0) {
+          lowGradeItems.push({ meta: m, qty: lowQty });
+        }
+      });
+
+      const sandboxWarn = isSandbox
+        ? `<div style="padding:8px;border-radius:9px;background:rgba(217,119,6,0.2);border:1px solid #f59e0b;color:#fde047;font-size:11.5px;margin-bottom:10px;">🧪 ملاحظة: حساب التجربة المعزول (Sandbox) لا يمكنه البيع النقدي للحداد لحماية اقتصاد اللعبة.</div>`
+        : "";
+
+      const bulkBarHtml = safeBulkList.length > 0 ? `
+        <div style="background:rgba(22,163,74,0.14);border:1px solid #22c55e88;border-radius:11px;padding:10px;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:800;color:#86efac;">💰 إجمالي قيمة خاماتك الأصلية: ${totalSellableVal.toLocaleString()} عملة</span>
+          </div>
+          ${this.confirmBulkSell
+            ? `<div style="display:flex;gap:6px;">
+                 <button type="button" id="ma-bs-bulk-yes" style="flex:1;padding:8px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:900;font-size:12px;cursor:pointer;">✓ تأكيد بيع الكل الآمن (+${safeBulkVal.toLocaleString()} عملة)</button>
+                 <button type="button" id="ma-bs-bulk-no" style="padding:8px 12px;border:1px solid #64748b;border-radius:8px;background:transparent;color:#cbd5e1;font-size:12px;cursor:pointer;">إلغاء</button>
+               </div>`
+            : `<button type="button" id="ma-bs-bulk-ask" style="width:100%;padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#059669,#16a34a);color:#fff;font-weight:900;font-size:12px;cursor:pointer;">⚡ بيع كل الخامات الشائعة فوراً (+${safeBulkVal.toLocaleString()} عملة — يستثني الأحجار والمخططات)</button>`}
+        </div>
+      ` : "";
+
+      const stdHtml = standardItems.length ? `
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
+          ${standardItems.map(({ meta, qty, refP, isRare }) => {
+            const chosen = Math.max(1, Math.min(qty, Number(this.sellQtys[meta.id] || 1)));
+            const payout = chosen * refP;
+            const awaitingConfirm = this.pendingRareConfirmId === meta.id;
+            return `
+              <div style="background:#0b1120;border:1px solid ${isRare ? "#a855f7" : "#f59e0b66"};border-radius:11px;padding:9px;">
+                <div style="display:flex;align-items:center;gap:9px;margin-bottom:7px;">
+                  <img src="${hub.resolveAssetIcon(meta.id)}" style="width:44px;height:44px;object-fit:contain;flex-shrink:0;" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong style="font-size:12.5px;color:#fff;">${meta.ar || meta.id}</strong>
+                      <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,0.16);color:#86efac;">✦ أصلي: ${qty}</span>
+                    </div>
+                    <div style="font-size:11px;color:#fbbf24;margin-top:2px;">سعر الشراء 100%: <b>${refP} عملة</b> للقطعة ${isRare ? "• <span style='color:#d8b4fe;'>عنصر نادر</span>" : ""}</div>
+                  </div>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <button type="button" class="ma-bs-qty-btn" data-id="${meta.id}" data-q="1" style="padding:5px 8px;border-radius:6px;border:1px solid ${chosen === 1 ? "#facc15" : "#334155"};background:#131c31;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">1</button>
+                  ${qty >= 5 ? `<button type="button" class="ma-bs-qty-btn" data-id="${meta.id}" data-q="5" style="padding:5px 8px;border-radius:6px;border:1px solid ${chosen === 5 ? "#facc15" : "#334155"};background:#131c31;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">5</button>` : ""}
+                  ${qty > 1 ? `<button type="button" class="ma-bs-qty-btn" data-id="${meta.id}" data-q="${qty}" style="padding:5px 8px;border-radius:6px;border:1px solid ${chosen === qty ? "#facc15" : "#334155"};background:#131c31;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">الكل (${qty})</button>` : ""}
+                  <button type="button" class="ma-bs-sell-one" data-id="${meta.id}" data-qty="${chosen}" data-rare="${isRare ? "1" : "0"}" style="flex:1;padding:6px 10px;border:none;border-radius:7px;background:${awaitingConfirm ? "#dc2626" : "#059669"};color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">
+                    ${awaitingConfirm ? `⚠️ اضغط مجدداً لتأكيد بيع ${chosen} (+${payout})` : `بيع ${chosen} (+${payout.toLocaleString()} عملة)`}
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : `
+        <div style="padding:14px;border-radius:11px;background:#0b1120;border:1px dashed #475569;text-align:center;color:#94a3b8;font-size:12px;line-height:1.65;margin-bottom:12px;">
+          لا تملك خامات أصلية قابلة للبيع حالياً.<br/>
+          ادخل الأبراج بالدخول المدفوع واستخرج غنائمك عند الطابق 5 فأعلى لتبيعها هنا فوراً بـ <b style="color:#fde047;">100% من قيمتها</b>!
+        </div>
+      `;
+
+      const lowHtml = lowGradeItems.length ? `
+        <div style="background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:11px;padding:10px;">
+          <div style="font-size:12px;font-weight:800;color:#94a3b8;margin-bottom:4px;">⚒️ خامات التذاكر المجانية والتفكيك (للتصنيع فقط — لا يشتريها الحداد)</div>
+          <div style="font-size:10.5px;color:#64748b;margin-bottom:7px;">«معدن التذاكر المجانية ضعيف لا يليق بسنداني للشراء النقدي، لكنه يُستهلك أولاً تلقائياً عند تصنيع وتطوير أسلحتك في الورشة!»</div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${lowGradeItems.map(({ meta, qty }) => `
+              <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:8px;background:#020617;border:1px solid #1e293b;font-size:10.5px;color:#94a3b8;">
+                <img src="${hub.resolveAssetIcon(meta.id)}" style="width:16px;height:16px;object-fit:contain;opacity:0.75;" />
+                ${meta.ar || meta.id} ×${qty}
+              </span>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      return `${sandboxWarn}${bulkBarHtml}${stdHtml}${lowHtml}`;
+    },
+
+    _renderChatAndCodexWing() {
+      return `
+        <div id="maBlacksmithChat" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:9px;padding:9px;background:rgba(2,6,23,0.72);border-radius:11px;border:1px solid #1e293b;">
+          ${this.messages.map((m) => `
+            <div style="align-self:${m.role === "user" ? "flex-start" : "flex-end"};max-width:88%;padding:8px 11px;border-radius:11px;font-size:12px;line-height:1.6;background:${m.role === "user" ? "#1d4ed8" : "#1e293b"};border:1px solid ${m.role === "user" ? "#60a5fa" : "#f59e0b66"};color:#f8fafc;">
+              ${m.text}
+            </div>
+          `).join("")}
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px;">
+          ${QUICK_PROMPTS.map((q) => `
+            <button type="button" class="ma-bs-chip" data-q="${q}" style="padding:4px 9px;border-radius:999px;border:1px solid #f59e0b88;background:#0b1120;color:#fde047;font-size:10.5px;font-weight:700;cursor:pointer;">${q}</button>
+          `).join("")}
+        </div>
+
+        <div style="display:flex;gap:7px;margin-bottom:14px;">
+          <input id="maBlacksmithInput" type="text" placeholder="اسأل الحداد الأسطوري..." style="flex:1;padding:9px 10px;border-radius:9px;border:1px solid #334155;background:#0b1120;color:#fff;font-size:12.5px;" />
+          <button type="button" id="maBlacksmithSend" style="padding:9px 16px;border:none;border-radius:9px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;cursor:pointer;">اسأل</button>
+        </div>
+
+        <div style="border-top:1px solid #334155;padding-top:10px;">
+          <div style="font-size:13px;font-weight:900;color:#fbbf24;margin-bottom:7px;">📚 مخطوطات ومذكّرات الحداد الأسطوري</div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            ${LORE_CODEX_CHAPTERS.map((ch) => {
+              const isOpen = this.openCodexId === ch.id;
+              return `
+                <div style="background:#0b1120;border:1px solid ${isOpen ? "#f59e0b" : "#1e293b"};border-radius:10px;overflow:hidden;">
+                  <button type="button" class="ma-codex-toggle" data-cid="${ch.id}" style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:none;background:transparent;color:#fde047;font-size:12px;font-weight:800;cursor:pointer;text-align:right;">
+                    <span>${ch.title}</span>
+                    <span>${isOpen ? "▾" : "◂"}</span>
+                  </button>
+                  ${isOpen ? `<div style="padding:0 10px 9px;font-size:11.5px;color:#cbd5e1;line-height:1.65;">${ch.text}</div>` : ""}
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    },
+
     mount(containerId) {
       const host = document.getElementById(containerId);
-      if (!host) return;
+      const hub = global.MoaathForgeHub;
+      if (!host || !hub) return;
+
+      const greeting = this._computeDynamicGreeting(hub);
+      let wingBodyHtml = "";
+      if (this.activeWing === "tools") wingBodyHtml = this._renderToolsWing(hub);
+      else if (this.activeWing === "mythic") wingBodyHtml = this._renderMythicWing(hub);
+      else if (this.activeWing === "buyback") wingBodyHtml = this._renderBuybackWing(hub);
+      else wingBodyHtml = this._renderChatAndCodexWing();
 
       host.innerHTML = `
-        <div class="ma-panel" dir="rtl" style="background:linear-gradient(160deg, rgba(120,53,15,0.28), #0f172a 55%);border:1.5px solid #f59e0b;border-radius:14px;padding:12px;color:#f8fafc;">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-            <img src="assets/forge/npc_legendary_blacksmith.webp" alt="الحداد الأسطوري" style="width:62px;height:62px;object-fit:contain;border-radius:12px;background:#0b1120;border:1.5px solid #f59e0b;padding:3px;" />
-            <div>
-              <div style="font-weight:900;color:#fbbf24;font-size:15px;">الحداد الأسطوري (+SS)</div>
-              <div style="font-size:12px;color:#cbd5e1;">مغامر أسطوري سابق • يشتري خاماتك الأصلية بـ 100% من قيمتها</div>
+        <div class="ma-panel" dir="rtl">
+          <!-- Cinematic Legendary Blacksmith Hero -->
+          <div style="background:radial-gradient(circle at 85% 20%, rgba(245,158,11,0.34), rgba(15,23,42,0.96) 65%);border:1.5px solid #f59e0b;border-radius:15px;padding:12px;margin-bottom:10px;box-shadow:0 8px 24px rgba(0,0,0,0.45);">
+            <div style="display:flex;align-items:center;gap:11px;">
+              <div style="width:72px;height:72px;flex-shrink:0;border-radius:14px;background:radial-gradient(circle, rgba(251,146,60,0.35), #060a16 75%);border:2px solid #fbbf24;display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(245,158,11,0.35);">
+                <img src="assets/forge/npc_legendary_blacksmith.webp" alt="الحداد الأسطوري" style="width:64px;height:64px;object-fit:contain;" />
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="color:#fde047;font-size:15px;">الحداد الأسطوري</strong>
+                  <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-weight:900;">تصنيف +SS</span>
+                </div>
+                <div style="margin-top:5px;padding:6px 9px;border-radius:9px;background:rgba(2,6,23,0.72);border:1px solid #f59e0b44;font-size:11.5px;color:#fef3c7;line-height:1.5;">
+                  «${greeting}»
+                </div>
+              </div>
             </div>
           </div>
 
-          <div id="maBlacksmithChat" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;padding:8px;background:rgba(2,6,23,0.65);border-radius:10px;border:1px solid #1e293b;">
-            ${this.messages.map((m) => `
-              <div style="align-self:${m.role === "user" ? "flex-start" : "flex-end"};max-width:88%;padding:8px 11px;border-radius:10px;font-size:12.5px;line-height:1.6;background:${m.role === "user" ? "#1d4ed8" : "#1e293b"};border:1px solid ${m.role === "user" ? "#60a5fa" : "#f59e0b55"};color:#f8fafc;">
-                ${m.text}
-              </div>
+          <!-- 4 Sanctuary Wings Navigation -->
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px;">
+            ${[
+              ["tools", "🧰 الأدوات الـ 6"],
+              ["mythic", "👑 الخارقة (4)"],
+              ["buyback", "💰 بيع 100%"],
+              ["chat", "💬 الحوار"]
+            ].map(([k, lbl]) => `
+              <button type="button" class="ma-bs-wing-btn" data-wing="${k}" style="padding:8px 4px;border-radius:10px;border:1.5px solid ${this.activeWing === k ? "#fde047" : "#334155"};background:${this.activeWing === k ? "linear-gradient(135deg,#d97706,#92400e)" : "#0b1120"};color:${this.activeWing === k ? "#fff" : "#cbd5e1"};font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">${lbl}</button>
             `).join("")}
           </div>
 
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
-            ${QUICK_PROMPTS.map((q) => `
-              <button type="button" class="ma-bs-chip" data-q="${q}" style="padding:5px 9px;border-radius:999px;border:1px solid #f59e0b88;background:#0b1120;color:#fde047;font-size:11px;font-weight:700;cursor:pointer;">${q}</button>
-            `).join("")}
-          </div>
-
-          <div style="display:flex;gap:8px;">
-            <input id="maBlacksmithInput" type="text" placeholder="اكتب سؤالك للحداد الأسطوري..." style="flex:1;padding:10px;border-radius:9px;border:1px solid #334155;background:#0b1120;color:#fff;font-size:13px;" />
-            <button type="button" id="maBlacksmithSend" style="padding:10px 16px;border:none;border-radius:9px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;cursor:pointer;">اسأل</button>
+          <!-- Active Wing Body -->
+          <div class="ma-hub-card" style="margin-bottom:0;">
+            ${wingBodyHtml}
           </div>
         </div>
       `;
 
+      // Wing switching
+      host.querySelectorAll(".ma-bs-wing-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.activeWing = btn.getAttribute("data-wing");
+          this.pendingRareConfirmId = "";
+          this.confirmBulkSell = false;
+          this.mount(containerId);
+        });
+      });
+
+      // Buying Exclusive Tools OR Mythic Weapons
+      host.querySelectorAll(".ma-bs-buy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const itemId = btn.getAttribute("data-item");
+          btn.disabled = true;
+          if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playAnvilHit();
+          const res = await hub.apiPost("/api/blacksmith/buy-item", { item_id: itemId }, { idempotent: true });
+          if (global.MoaathForgeVfxSfx) {
+            res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
+          }
+          hub.showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "تمت الصياغة والشراء بنجاح!" : "تعذّر إتمام الشراء."), !(res && res.ok));
+          if (res && res.ok) {
+            await hub.syncLiveData();
+          }
+          this.mount(containerId);
+        });
+      });
+
+      // Buyback quantity selection & single sell
+      host.querySelectorAll(".ma-bs-qty-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-id");
+          this.sellQtys[id] = Number(btn.getAttribute("data-q") || 1);
+          this.pendingRareConfirmId = "";
+          this.mount(containerId);
+        });
+      });
+
+      host.querySelectorAll(".ma-bs-sell-one").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-id");
+          const qty = Number(btn.getAttribute("data-qty") || 1);
+          const isRare = btn.getAttribute("data-rare") === "1";
+          if (isRare && this.pendingRareConfirmId !== id) {
+            this.pendingRareConfirmId = id;
+            this.mount(containerId);
+            return;
+          }
+          this.pendingRareConfirmId = "";
+          btn.disabled = true;
+          const res = await hub.apiPost("/api/blacksmith/sell-materials", { item_id: id, qty, quality: "standard" }, { idempotent: true });
+          if (global.MoaathForgeVfxSfx) {
+            res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
+          }
+          hub.showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "تم البيع للحداد الأسطوري!" : "تعذّر البيع."), !(res && res.ok));
+          if (res && res.ok) {
+            delete this.sellQtys[id];
+            await hub.syncLiveData();
+          }
+          this.mount(containerId);
+        });
+      });
+
+      // Bulk Safe Sell All
+      const bAsk = host.querySelector("#ma-bs-bulk-ask");
+      if (bAsk) bAsk.addEventListener("click", () => { this.confirmBulkSell = true; this.mount(containerId); });
+      const bNo = host.querySelector("#ma-bs-bulk-no");
+      if (bNo) bNo.addEventListener("click", () => { this.confirmBulkSell = false; this.mount(containerId); });
+      const bYes = host.querySelector("#ma-bs-bulk-yes");
+      if (bYes) {
+        bYes.addEventListener("click", async () => {
+          bYes.disabled = true;
+          this.confirmBulkSell = false;
+          const liveMats = (hub.liveCatalog && hub.liveCatalog.materials) || {};
+          const myMats = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.materials) || {};
+          const items = [];
+          Object.values(liveMats).forEach((m) => {
+            const stdQty = Math.max(0, Number((myMats[m.id] && myMats[m.id].standard) || 0));
+            if (stdQty > 0 && !RARE_MAT_IDS.has(m.id) && !m.id.startsWith("bp_mythic_")) {
+              items.push({ item_id: m.id, qty: stdQty });
+            }
+          });
+          const res = await hub.apiPost("/api/blacksmith/sell-batch", { items }, { idempotent: true });
+          if (global.MoaathForgeVfxSfx) {
+            res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
+          }
+          hub.showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "تم البيع السريع بنجاح!" : "تعذّر البيع السريع."), !(res && res.ok));
+          if (res && res.ok) await hub.syncLiveData();
+          this.mount(containerId);
+        });
+      }
+
+      // Chat & Codex bindings
       const chatBox = host.querySelector("#maBlacksmithChat");
       if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
 
@@ -74,17 +574,24 @@
         this.mount(containerId);
       };
 
-      const btn = host.querySelector("#maBlacksmithSend");
+      const sendBtn = host.querySelector("#maBlacksmithSend");
       const inp = host.querySelector("#maBlacksmithInput");
-      if (btn && inp) {
-        btn.addEventListener("click", () => sendQuestion(inp.value));
+      if (sendBtn && inp) {
+        sendBtn.addEventListener("click", () => sendQuestion(inp.value));
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") sendQuestion(inp.value); });
       }
       host.querySelectorAll(".ma-bs-chip").forEach((chip) => {
         chip.addEventListener("click", () => sendQuestion(chip.getAttribute("data-q")));
       });
+      host.querySelectorAll(".ma-codex-toggle").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cid = btn.getAttribute("data-cid");
+          this.openCodexId = this.openCodexId === cid ? "" : cid;
+          this.mount(containerId);
+        });
+      });
     }
   };
 
-  global.MoaathBlacksmithKB = BlacksmithVoiceKB;
+  global.MoaathBlacksmithKB = BlacksmithSanctuary;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -45,7 +45,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=111";
+      s.src = src + "?v=113";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -177,8 +177,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "1.7.2",
-    build: 111,
+    version: "1.9.0",
+    build: 113,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -187,6 +187,100 @@
     liveCatalog: null,
     playerState: null,
     _idTokenProvider: null,
+
+    pushStatus: "unknown", // "granted" | "prompt" | "denied" | "web"
+    fcmToken: localStorage.getItem("moaath_fcm_token") || "",
+    _pendingPushTab: null,
+
+    async syncFcmTokenNow(tokenStr) {
+      const tok = String(tokenStr || this.fcmToken || "").trim();
+      if (!tok || tok.length < 20) return false;
+      this.fcmToken = tok;
+      try { localStorage.setItem("moaath_fcm_token", tok); } catch (_) {}
+      try {
+        const res = await this.apiPost("/api/push/register", {
+          fcmToken: tok,
+          platform: "android",
+          appVersion: this.version,
+          buildCode: this.build,
+          phone: (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.phone) || "",
+          deviceId: localStorage.getItem("arena_device_fp") || ""
+        });
+        if (res && res.ok) {
+          this.pushStatus = "granted";
+          this._refreshHeaderStatus();
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    },
+
+    async initFcmPush(forcePrompt = false) {
+      const cap = global.Capacitor;
+      const PushPlugin = cap && cap.Plugins && cap.Plugins.PushNotifications;
+      if (!PushPlugin) {
+        this.pushStatus = "web";
+        return;
+      }
+      try {
+        if (typeof PushPlugin.createChannel === "function") {
+          await PushPlugin.createChannel({
+            id: "moaath_arena_alerts",
+            name: "تنبيهات عالم تحديات معاذ",
+            description: "إشعارات وعاء الـ 6 ساعات ومبيعات السوق والأبراج",
+            importance: 5,
+            visibility: 1,
+            sound: "default",
+            vibration: true
+          }).catch(() => {});
+        }
+
+        let perm = await PushPlugin.checkPermissions();
+        const state = perm && perm.receive;
+        if (state === "prompt" || state === "prompt-with-rationale" || (forcePrompt && state !== "granted")) {
+          perm = await PushPlugin.requestPermissions();
+        }
+        const finalState = (perm && perm.receive) || "denied";
+        this.pushStatus = finalState;
+        this._refreshHeaderStatus();
+        if (finalState !== "granted") {
+          if (forcePrompt) showToast("يرجى السماح بالإشعارات من إعدادات الهاتف لتصلك تنبيهات الأبراج والسوق.", true);
+          return;
+        }
+
+        if (!this._pushListenersBound) {
+          this._pushListenersBound = true;
+          PushPlugin.addListener("registration", (tok) => {
+            if (tok && tok.value) this.syncFcmTokenNow(tok.value);
+          });
+          PushPlugin.addListener("registrationError", (err) => {
+            console.warn("FCM registrationError:", err);
+          });
+          PushPlugin.addListener("pushNotificationReceived", (notif) => {
+            const msg = [notif && notif.title, notif && notif.body].filter(Boolean).join(" — ");
+            if (msg) showToast("🔔 " + msg);
+          });
+          PushPlugin.addListener("pushNotificationActionPerformed", (action) => {
+            const data = (action && action.notification && action.notification.data) || {};
+            const target = String(data.openTab || data.route || "").trim();
+            if (!target) return;
+            if (target === "forge" || target === "towers" || target === "market" || target === "blacksmith" || target === "tools") {
+              if (this.ready) this.open(target);
+              else this._pendingPushTab = target;
+            } else if (global.ArenaApp && typeof global.ArenaApp.switchTab === "function") {
+              global.ArenaApp.switchTab(target);
+            }
+          });
+        }
+
+        await PushPlugin.register();
+        if (this.fcmToken) {
+          await this.syncFcmTokenNow(this.fcmToken);
+        }
+      } catch (e) {
+        console.warn("initFcmPush error:", e);
+      }
+    },
 
     setTokenProvider(fn) {
       this._idTokenProvider = fn;
@@ -236,6 +330,13 @@
       }
       const fallback = global.FORGE_CATALOG && global.FORGE_CATALOG.getItem && global.FORGE_CATALOG.getItem(itemId);
       return (fallback && (fallback.nameAr || fallback.ar)) || itemId;
+    },
+
+    getBlacksmithPrice(item) {
+      if (!item) return 0;
+      const bp = this.liveCatalog && this.liveCatalog.blacksmith_prices && this.liveCatalog.blacksmith_prices[item.id];
+      if (bp && Number.isFinite(Number(bp.sellPrice))) return Number(bp.sellPrice);
+      return this.calcBlacksmithPrice(item);
     },
 
     calcBlacksmithPrice(item) {
@@ -312,6 +413,10 @@
           const mainBal = Number((stateRes.wallet && stateRes.wallet.withdrawable_balance) || 0);
           const coinsEl = document.getElementById("coinsDisplay");
           if (coinsEl) coinsEl.textContent = Math.floor(mainBal);
+          if (this.fcmToken && !this._fcmSyncedOnce) {
+            this._fcmSyncedOnce = true;
+            this.syncFcmTokenNow(this.fcmToken).catch(() => {});
+          }
           if (global.MoaathForgeTowerClient && !global.MoaathForgeTowerClient.activeRun && stateRes.active_run) {
             global.MoaathForgeTowerClient.activeRun = stateRes.active_run;
             global.MoaathForgeTowerClient.lastReportedCheckpoint = Number(stateRes.active_run.current_checkpoint || 0);
@@ -340,8 +445,17 @@
             <span style="color:#cbd5e1;">⚔️ أسلحة: ${wpnCount}</span>
             <span style="color:#86efac;">🎫 تذاكر: ${tk.remaining}/${tk.max}</span>
           </div>
-          ${showUid ? `<button type="button" id="ma-copy-uid-btn" style="padding:3px 8px;border-radius:6px;border:1px solid #38bdf8;background:#0b1120;color:#7dd3fc;font-size:11px;cursor:pointer;">UID: ${st.uid} 📋</button>` : ""}
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${this.pushStatus === "granted"
+              ? `<span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#86efac;">🔔 الإشعارات مفعّلة</span>`
+              : (this.pushStatus !== "web"
+                ? `<button type="button" id="ma-enable-push-btn" style="padding:3px 8px;border-radius:999px;border:1px solid #f59e0b;background:#0b1120;color:#fde047;font-size:10.5px;font-weight:700;cursor:pointer;">🔔 تفعيل الإشعارات</button>`
+                : "")}
+            ${showUid ? `<button type="button" id="ma-copy-uid-btn" style="padding:3px 8px;border-radius:6px;border:1px solid #38bdf8;background:#0b1120;color:#7dd3fc;font-size:11px;cursor:pointer;">UID: ${st.uid} 📋</button>` : ""}
+          </div>
         `;
+        const pushBtn = document.getElementById("ma-enable-push-btn");
+        if (pushBtn) pushBtn.onclick = () => this.initFcmPush(true);
         const copyBtn = document.getElementById("ma-copy-uid-btn");
         if (copyBtn) {
           copyBtn.onclick = () => {
@@ -355,9 +469,12 @@
       }
     },
 
-    async open(tabName) {
+    async open(tabName, subWing = null) {
       if (!this.mounted) this.mount();
       if (tabName) this.activeTab = tabName;
+      if (tabName === "blacksmith" && subWing && global.MoaathBlacksmithKB && typeof global.MoaathBlacksmithKB.setWing === "function") {
+        global.MoaathBlacksmithKB.setWing(subWing);
+      }
       const modal = document.getElementById("ma-forge-modal");
       if (modal) {
         modal.classList.add("open");
@@ -407,7 +524,7 @@
           <div class="ma-hub-tabs" id="ma-hub-tabs">
             <button type="button" class="ma-hub-tab active" data-tab="forge">⚒️ ورشة الحدادة</button>
             <button type="button" class="ma-hub-tab" data-tab="towers">🗼 الأبراج الخمسة</button>
-            <button type="button" class="ma-hub-tab" data-tab="tools">🧰 الحقيبة والأدوات</button>
+            <button type="button" class="ma-hub-tab" data-tab="tools">🎒 حقيبتي</button>
             <button type="button" class="ma-hub-tab" data-tab="market">🏪 السوق</button>
             <button type="button" class="ma-hub-tab" data-tab="blacksmith">🧙‍♂️ الحداد الأسطوري</button>
           </div>
@@ -507,7 +624,7 @@
                 const desc = t.descAr || t.descriptionAr || TOOL_DESC_FALLBACK[id] || "أداة تكتيكية نادرة محدودة الاستخدام.";
                 const icon = this.resolveAssetIcon(id);
                 const uses = t.maxUses || t.maxStack || 3;
-                const price = this.calcBlacksmithPrice(t);
+                const price = this.getBlacksmithPrice(t);
                 const scopeTag = t.usableIn === "forge_upgrade" ? "⚒️ للسندان" : "🗼 للبرج";
                 return `
                   <div class="ma-hub-item">
@@ -679,6 +796,12 @@
       }
       this.ready = true;
       this.mount();
+      this.initFcmPush(false).catch(() => {});
+      if (this._pendingPushTab) {
+        const pt = this._pendingPushTab;
+        this._pendingPushTab = null;
+        setTimeout(() => this.open(pt), 350);
+      }
       global.dispatchEvent(new CustomEvent("moaath:forge:ready", {
         detail: { version: this.version, build: this.build, workerUrl: this.workerUrl }
       }));

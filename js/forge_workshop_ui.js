@@ -1,4 +1,4 @@
-// Moaath Arena — Forge Workshop UI v1.7.0 (Dedicated Anvil Modal + Pity Meter + Dismantle + Forge Queue)
+// Moaath Arena — Forge Workshop UI v1.9.0 (Dedicated Anvil Modal + Pity Meter + Dismantle + Forge Queue)
 (function (global) {
   "use strict";
 
@@ -442,9 +442,11 @@
       host.querySelectorAll(".ma-craft-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
           if (btn.getAttribute("data-exclusive") === "1") {
-            hub.activeTab = "tools";
-            hub.renderTab("tools");
-            hub.showToast("أسلحة الأساطير الأربعة تُصقل حصرياً عند الحداد الأسطوري (+SS) بعد إحضار مخطط الطابق 500.");
+            if (global.MoaathBlacksmithKB && typeof global.MoaathBlacksmithKB.setWing === "function") {
+              global.MoaathBlacksmithKB.setWing("mythic");
+            }
+            hub.activeTab = "blacksmith";
+            hub.renderTab("blacksmith");
             return;
           }
           const res = await this.craft(btn.getAttribute("data-craft"));
