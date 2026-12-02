@@ -1,4 +1,4 @@
-// Moaath Arena — Forge Workshop UI v1.6.1 (Exact Worker Payload Alignment)
+// Moaath Arena — Forge Workshop UI v1.6.2 (Exact Icon Alias Resolution + Live Server State)
 (function (global) {
   "use strict";
 
@@ -45,7 +45,7 @@
             ${ownedWeapons.map((ow) => {
               const tpl = (live && live.weapons && live.weapons[ow.template_id]) || (global.FORGE_CATALOG && global.FORGE_CATALOG.WEAPONS[ow.template_id]) || {};
               const name = tpl.ar || tpl.nameAr || ow.template_id;
-              const icon = tpl.icon || hub.resolveAssetIcon(ow.template_id);
+              const icon = hub.resolveAssetIcon(ow.template_id);
               return `
                 <div style="background:#0b1120;border:1px solid #22c55e;border-radius:10px;padding:8px;text-align:center;">
                   <img src="${icon}" alt="${name}" style="width:56px;height:56px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
@@ -69,7 +69,7 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;">
             ${catalogWeapons.map((w) => {
               const name = w.ar || w.nameAr || w.id;
-              const icon = w.icon || hub.resolveAssetIcon(w.id);
+              const icon = hub.resolveAssetIcon(w.id);
               const cost = w.craftGold !== undefined ? `${w.craftGold} عملة` : (w.basePower ? `قوة ${w.basePower}` : "");
               const isExclusive = w.playerCraftable === false;
               return `
