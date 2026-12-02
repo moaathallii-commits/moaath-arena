@@ -45,7 +45,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=113";
+      s.src = src + "?v=115";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -143,6 +143,10 @@
         100% { transform: scale(1); filter: brightness(1); }
       }
       .ma-anvil-hit { animation: maAnvilPulse 0.42s ease-out; }
+      @keyframes maOmegaPulse {
+        0%, 100% { box-shadow: 0 0 18px rgba(239,68,68,0.45), inset 0 0 16px rgba(147,51,234,0.28); }
+        50% { box-shadow: 0 0 34px rgba(239,68,68,0.85), inset 0 0 26px rgba(220,38,38,0.45); }
+      }
 
       /* Extraction Mode: hide 9,999,999 record chase overlays & legacy end modals */
       body.ma-in-extraction-mode #tmPhase10Hud,
@@ -156,6 +160,33 @@
       body.ma-in-extraction-mode #moaathTowerOverlay {
         padding-bottom: 58px !important;
         box-sizing: border-box !important;
+      }
+      body.ma-in-extraction-mode .ma-ext-hidden {
+        display: none !important;
+      }
+      /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
+      .ma-stable-fever-slot {
+        min-height: 28px !important;
+        box-sizing: border-box !important;
+      }
+      /* Neutralize violent screen-shake classes across Tower gameplay for rock-solid smoothness */
+      .tm11-shaking,
+      .juice20-shake-soft,
+      .juice20-shake-hard,
+      .vfx81-shake-sm,
+      .vfx81-shake-md,
+      .vfx81-shake-lg,
+      .tm-shake,
+      .tm-shaking,
+      .screen-shake,
+      .board-shake,
+      #moaathTowerOverlay.tm11-shaking,
+      #moaathTowerOverlay .tm11-shaking,
+      #moaathTowerOverlay .juice20-shake-soft,
+      #moaathTowerOverlay .juice20-shake-hard,
+      #moaathTowerOverlay [class*="shake"] {
+        animation: none !important;
+        transform: none !important;
       }
     `;
     document.head.appendChild(style);
@@ -177,8 +208,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "1.9.0",
-    build: 113,
+    version: "2.0.1",
+    build: 115,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -687,101 +718,11 @@
           });
         });
       } else if (tab === "market") {
-        const liveMats = (this.liveCatalog && this.liveCatalog.materials) || {};
-        const myMats = (this.playerState && this.playerState.inventory && this.playerState.inventory.materials) || {};
-        const myUid = (this.playerState && this.playerState.uid) || "";
-        const sellableMats = Object.entries(myMats).filter(([, b]) => Number((b && b.standard) || 0) > 0);
-
-        content.innerHTML = `
-          <div class="ma-hub-card">
-            <h3 style="margin:0 0 8px;color:#fbbf24;font-size:14px;">📤 اعرض خاماتك الأصلية للبيع في السوق</h3>
-            ${sellableMats.length ? `
-              <div style="display:grid;grid-template-columns:1fr 90px;gap:6px;margin-bottom:6px;">
-                <select id="ma-sell-item-sel" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1120;color:#fff;font-size:12px;">
-                  ${sellableMats.map(([mId, b]) => {
-                    const m = liveMats[mId] || {};
-                    return `<option value="${mId}">${m.ar || mId} (متوفر: ${b.standard} • مرجعي: ${m.refPrice || 10})</option>`;
-                  }).join("")}
-                </select>
-                <input id="ma-sell-price-inp" type="number" min="1" value="15" placeholder="السعر" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1120;color:#fff;font-size:12px;" />
-              </div>
-              <button type="button" id="ma-list-market-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:#d97706;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">عرض قطعة واحدة للبيع (رسوم إدراج 2%)</button>
-            ` : `<div style="font-size:12px;color:#94a3b8;line-height:1.6;">لا تملك خامات أصلية قابلة للبيع حالياً — استخرج خامات من الدخول المدفوع للأبراج لعرضها هنا أو بيعها للحداد!</div>`}
-          </div>
-
-          <div class="ma-hub-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <h3 style="margin:0;color:#38bdf8;font-size:15px;">🏪 عروض سوق اللاعبين المباشر</h3>
-              <button type="button" id="ma-market-refresh" style="padding:6px 12px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">🔄 تحديث</button>
-            </div>
-            <div id="ma-market-list" style="font-size:13px;color:#cbd5e1;">جاري جلب عروض السوق...</div>
-          </div>
-        `;
-
-        const listBtn = document.getElementById("ma-list-market-btn");
-        if (listBtn) {
-          listBtn.addEventListener("click", async () => {
-            const itemId = document.getElementById("ma-sell-item-sel").value;
-            const price = Number(document.getElementById("ma-sell-price-inp").value || 0);
-            const res = await global.MoaathMarketplaceUI.createListing({
-              item_kind: "material",
-              item_id: itemId,
-              qty: 1,
-              price
-            });
-            showToast((res && res.messageAr) || (res && res.ok ? "تم إدراج العرض في السوق بنجاح!" : "تعذّر إدراج العرض."), !(res && res.ok));
-            if (res && res.ok) { await this.syncLiveData(); this.renderTab("market"); }
-          });
+        if (global.MoaathMarketplaceUI && typeof global.MoaathMarketplaceUI.mount === "function") {
+          global.MoaathMarketplaceUI.mount("ma-hub-content");
+        } else {
+          content.textContent = "جاري تحميل سوق اللاعبين...";
         }
-
-        const loadMarket = async () => {
-          const box = document.getElementById("ma-market-list");
-          if (!box || !global.MoaathMarketplaceUI) return;
-          try {
-            const data = await global.MoaathMarketplaceUI.listMarket();
-            const list = (data && data.listings) || [];
-            if (!list.length) {
-              box.textContent = (data && data.messageAr) || "لا توجد عروض نشطة في السوق حالياً — كن أول من يعرض خاماته أو أسلحته!";
-              return;
-            }
-            box.innerHTML = list.map((item) => {
-              const isMine = myUid && item.seller_uid === myUid;
-              return `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px;margin-bottom:7px;background:#0b1120;border:1px solid ${isMine ? "#f59e0b" : "#334155"};border-radius:10px;">
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    <img src="${this.resolveAssetIcon(item.item_id)}" style="width:38px;height:38px;object-fit:contain;" onerror="this.src='assets/forge/mat_scrap.webp'" />
-                    <div>
-                      <div style="font-weight:800;font-size:12px;color:#fff;">${this.getItemNameAr(item.item_id)} ×${item.qty || 1}</div>
-                      <div style="font-size:11px;color:#fde047;">🪙 ${item.price || 0} عملة ${isMine ? "• عرضك" : ""}</div>
-                    </div>
-                  </div>
-                  ${isMine
-                    ? `<button type="button" data-cancel="${item.listing_id}" class="ma-cancel-btn" style="padding:6px 10px;border:none;border-radius:7px;background:#dc2626;color:#fff;font-weight:800;font-size:11px;cursor:pointer;">إلغاء</button>`
-                    : `<button type="button" data-buy="${item.listing_id}" class="ma-buy-btn" style="padding:6px 12px;border:none;border-radius:7px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">شراء</button>`}
-                </div>
-              `;
-            }).join("");
-            box.querySelectorAll(".ma-buy-btn").forEach((buyBtn) => {
-              buyBtn.addEventListener("click", async () => {
-                const res = await global.MoaathMarketplaceUI.buyListing(buyBtn.getAttribute("data-buy"));
-                showToast((res && res.messageAr) || (res && res.ok ? "تم الشراء بنجاح!" : "تعذّر الشراء."), !(res && res.ok));
-                if (res && res.ok) { await this.syncLiveData(); loadMarket(); }
-              });
-            });
-            box.querySelectorAll(".ma-cancel-btn").forEach((cBtn) => {
-              cBtn.addEventListener("click", async () => {
-                const res = await global.MoaathMarketplaceUI.cancelListing(cBtn.getAttribute("data-cancel"));
-                showToast((res && res.messageAr) || (res && res.ok ? "تم إلغاء العرض واسترجاع العنصر!" : "تعذّر الإلغاء."), !(res && res.ok));
-                if (res && res.ok) { await this.syncLiveData(); this.renderTab("market"); }
-              });
-            });
-          } catch (e) {
-            box.textContent = "تعذّر جلب عروض السوق حالياً.";
-          }
-        };
-        const btn = document.getElementById("ma-market-refresh");
-        if (btn) btn.addEventListener("click", loadMarket);
-        loadMarket();
       } else if (tab === "blacksmith") {
         if (global.MoaathBlacksmithKB) global.MoaathBlacksmithKB.mount("ma-hub-content");
       }
