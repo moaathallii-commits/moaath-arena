@@ -1,4 +1,4 @@
-// Moaath Arena — Master Integration Hub v1.6.1 (Dual-Auth + Live Catalog Sync + Zero FAB Overlap)
+// Moaath Arena — Master Integration Hub v1.6.2 (Direct RTDB Auth + Full 37 Pro Icon Mapping)
 (function (global) {
   "use strict";
 
@@ -15,11 +15,29 @@
     "js/admin_forge_liveops.js"
   ];
 
+  // Exact mapping from server forge_catalog.js IDs -> 37 transparent pro WebP files in assets/forge/
+  const ICON_ALIAS_MAP = {
+    wpn_brass_hourglass: "assets/forge/wpn_copper_watch.webp",
+    wpn_combo_spark: "assets/forge/wpn_spark_sword.webp",
+    wpn_silver_harvester: "assets/forge/wpn_hunter_dagger.webp",
+    wpn_crimson_staff: "assets/forge/wpn_tome_scepter.webp",
+    wpn_abyssal_cleaver: "assets/forge/wpn_guardian_axe.webp",
+    wpn_chrono_frost: "assets/forge/wpn_chrono_blade.webp",
+    wpn_phantom_relic: "assets/forge/wpn_survivor_amulet.webp",
+    wpn_mythic_tempest: "assets/forge/wpn_mythic_glacier.webp",
+    wpn_mythic_plague: "assets/forge/wpn_mythic_worldtree.webp",
+    wpn_mythic_eclipse: "assets/forge/wpn_mythic_celestial.webp",
+    bp_mythic_inferno: "assets/forge/mat_blueprint.webp",
+    bp_mythic_tempest: "assets/forge/mat_blueprint.webp",
+    bp_mythic_plague: "assets/forge/mat_blueprint.webp",
+    bp_mythic_eclipse: "assets/forge/mat_blueprint.webp"
+  };
+
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=106";
+      s.src = src + "?v=107";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -114,8 +132,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "1.6.1",
-    build: 106,
+    version: "1.6.2",
+    build: 107,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -131,9 +149,11 @@
 
     showToast,
 
-    resolveAssetIcon(itemId, fallbackPrefix = "") {
+    resolveAssetIcon(itemId) {
       const clean = String(itemId || "").replace(/[^a-zA-Z0-9_-]/g, "");
       if (!clean) return "assets/forge/mat_scrap.webp";
+      if (ICON_ALIAS_MAP[clean]) return ICON_ALIAS_MAP[clean];
+      if (clean.startsWith("bp_")) return "assets/forge/mat_blueprint.webp";
       return `assets/forge/${clean}.webp`;
     },
 
@@ -154,8 +174,12 @@
           token = localStorage.getItem("arena_device_token") || "";
         }
         if (token) headers["Authorization"] = `Bearer ${token}`;
+
         const devId = localStorage.getItem("arena_device_fp") || "";
         if (devId) headers["X-Device-Id"] = devId;
+
+        const phone = (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.phone) || "";
+        if (phone) headers["X-Player-Phone"] = String(phone);
       } catch (_) {}
       return headers;
     },
@@ -256,7 +280,6 @@
         document.body.appendChild(root);
       }
 
-      // Only show floating FAB if the inline Home Quick Bar (#v105ForgeQuickBar) does NOT exist
       const hasInlineBar = Boolean(document.getElementById("v105ForgeQuickBar"));
       if (!hasInlineBar && !document.getElementById("ma-forge-fab")) {
         const fab = document.createElement("button");
@@ -352,7 +375,7 @@
               ${tools.map((t) => {
                 const id = t.id;
                 const name = t.ar || t.nameAr || id;
-                const icon = t.icon || this.resolveAssetIcon(id);
+                const icon = this.resolveAssetIcon(id);
                 const uses = t.maxUses || t.maxStack || 3;
                 return `
                   <div class="ma-hub-item">
@@ -371,7 +394,7 @@
               ${mats.map((m) => {
                 const id = m.id;
                 const name = m.ar || m.nameAr || id;
-                const icon = m.icon || this.resolveAssetIcon(id);
+                const icon = this.resolveAssetIcon(id);
                 const invBucket = myMats[id] || { standard: 0, low_grade: 0 };
                 const stdQty = Number(invBucket.standard || 0);
                 const lowQty = Number(invBucket.low_grade || 0);
