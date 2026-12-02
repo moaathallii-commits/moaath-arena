@@ -1,0 +1,53 @@
+name: Deploy Main + Beta (/beta/) Preview
+
+on:
+  push:
+    branches: [ main, test ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-anvil-towers"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main branch (Production /)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      - name: Checkout test branch (Instant Beta /beta/)
+        uses: actions/checkout@v4
+        with:
+          ref: test
+          path: beta-src
+
+      - name: Assemble / and /beta/ cleanly
+        run: |
+          rm -rf site/beta site/.git beta-src/.git
+          mkdir -p site/beta
+          cp -r beta-src/. site/beta/
+          touch site/.nojekyll
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
