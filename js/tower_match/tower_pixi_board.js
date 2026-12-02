@@ -322,15 +322,23 @@
     if (slot.burnedSp) {
       slot.burnedSp.visible = Boolean(cell.burned > 0);
       if (slot.burnedSp.visible) {
-        slot.burnedSp.width = cellW;
-        slot.burnedSp.height = cellW;
+        slot.burnedSp.width = cellW * 1.04;
+        slot.burnedSp.height = cellW * 1.04;
+        slot.burnedSp.tint = 0xff5722;
+        slot.burnedSp.alpha = 0.85;
       }
     }
     if (slot.veilSp) {
-      slot.veilSp.visible = Boolean(cell.hiddenTile > 0);
-      if (slot.veilSp.visible) {
-        slot.veilSp.width = cellW;
-        slot.veilSp.height = cellW;
+      const isHidden = Boolean(cell.hiddenTile > 0);
+      slot.veilSp.visible = isHidden;
+      if (isHidden) {
+        slot.veilSp.width = cellW * 1.02;
+        slot.veilSp.height = cellW * 1.02;
+        slot.veilSp.tint = 0x1e1b4b;
+        slot.veilSp.alpha = 0.96;
+        slot.main.alpha = 0.12;
+      } else {
+        slot.main.alpha = 1.0;
       }
     }
 
@@ -840,8 +848,37 @@
     else if (isActive) setPaused(false);
   });
 
+
+  function playBossAbilityFx(kind, coords = []) {
+    if (!isActive || !slotMatrix.length) return;
+    const { cellW, gap } = currentMetrics;
+    const step = cellW + gap;
+    const texByKind = {
+      freeze: "ice_2",
+      burn: "burned_fx",
+      hide: "shadow_veil",
+      shuffle: "glow_soft",
+      drain: "lock"
+    };
+    const texKey = texByKind[kind] || "glow_soft";
+    const list = Array.isArray(coords) && coords.length ? coords : [];
+    list.forEach(({ r, c }) => {
+      const slot = slotMatrix[r] && slotMatrix[r][c];
+      if (slot) {
+        slot.sx = 1.22;
+        slot.sy = 0.82;
+        slot.vsx = 0;
+        slot.vsy = 0;
+      }
+      const cx = c * step + cellW * 0.5;
+      const cy = r * step + cellW * 0.5;
+      spawnPopBurst(texKey, cx, cy, cellW * 1.15);
+    });
+  }
+
   window.TowerPixiBoard99 = {
-    version: '2.1',
+    version: '2.2',
+    playBossAbilityFx,
     isEnabled: () => isActive,
     setLiveBoardGetter: (fn) => { liveBoardGetter = typeof fn === 'function' ? fn : null; },
     getRuntime: () => ({
