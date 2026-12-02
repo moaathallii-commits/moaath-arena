@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة إدارة عالم تحديات معاذ — LiveOps & Pool Control v1.7.0</title>
+  <title>لوحة إدارة عالم تحديات معاذ — LiveOps & Pool Control v1.9.0</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 16px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0b1120; color: #f8fafc; }
@@ -28,7 +28,7 @@
 <body>
   <div class="wrap">
     <h1>لوحة إدارة الحدادة والأبراج — moaath-arena</h1>
-    <div class="badge">Build #109 • v1.7.0 • Phase 2 Ready • فرع test</div>
+    <div class="badge">Build #113 • v1.9.0 • Legendary Blacksmith Pro + FCM • فرع test</div>
 
     <div class="card">
       <h2>1. الاتصال بالخادم والمصادقة الإدارية</h2>
@@ -73,7 +73,46 @@
     </div>
 
     <div class="card">
-      <h2>4. سجل الاستجابات (Live JSON Output)</h2>
+      <h2>4. مركز إشعارات الخلفية (FCM — يعمل حتى والتطبيق مغلق)</h2>
+      <label>عنوان الإشعار:</label>
+      <input id="pushTitle" type="text" value="🔥 تجدّد وعاء غنائم الأبراج!" placeholder="عنوان الإشعار" />
+      <label>نص الإشعار:</label>
+      <input id="pushBody" type="text" value="تم شحن وعاء الـ 6 ساعات بـ 100 عملة — ادخل برج اللهب والرماد الآن!" placeholder="نص الإشعار" />
+      <label>القسم الذي يُفتح تلقائياً عند ضغط اللاعب على الإشعار:</label>
+      <select id="pushOpenTab">
+        <option value="towers">🗼 الأبراج الخمسة</option>
+        <option value="forge">⚒️ ورشة الحدادة</option>
+        <option value="market">🏪 سوق اللاعبين</option>
+        <option value="blacksmith">🧙‍♂️ الحداد الأسطوري</option>
+        <option value="home">🏠 الشاشة الرئيسية</option>
+      </select>
+      <label>معرّف لاعب محدد للاختبار الفردي (اتركه فارغاً عند الإرسال الجماعي):</label>
+      <input id="pushTargetUid" type="text" placeholder="مثال: arena_09111111111" dir="ltr" />
+      <div class="row">
+        <button onclick="runGlobalAction('push_stats')">📊 فحص الأجهزة المسجّلة (FCM)</button>
+        <button class="ok" onclick="sendFcmPush(false)">📤 إرسال اختبار لحساب محدد</button>
+        <button class="warn" onclick="sendFcmPush(true)">📣 إرسال جماعي لجميع اللاعبين</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. إدارة ذكاء ومعرفة الحداد الأسطوري (+SS)</h2>
+      <div class="row" style="margin-top:0;margin-bottom:10px;">
+        <button onclick="loadBlacksmithKb()">📥 جلب الأسئلة المعلّقة وبنك المعرفة</button>
+      </div>
+      <div id="bsQueueBox" style="margin-bottom:10px;font-size:12px;color:#cbd5e1;"></div>
+      <label>إضافة / اعتماد قاعدة معرفة جديدة (كلمات مفتاحية مفصولة بفاصلة):</label>
+      <input id="kbKeywords" type="text" placeholder="مثال: بركان, نصل البركان, طابق 500" />
+      <label>الإجابة المعتمدة بلسان الحداد الأسطوري:</label>
+      <input id="kbAnswer" type="text" placeholder="اكتب الرد العربي المعتمد هنا..." />
+      <input id="kbLinkedQid" type="hidden" value="" />
+      <div class="row">
+        <button class="ok" onclick="approveBlacksmithKb()">✅ اعتماد ونشر الإجابة في بنك المعرفة</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>6. سجل الاستجابات (Live JSON Output)</h2>
       <pre id="output">جاهز للاختبار...</pre>
       <div id="assetPreview" class="grid-icons"></div>
     </div>
@@ -114,6 +153,102 @@
         logOut(await window.MoaathAdminLiveOps.runSandboxAction(
           secret,
           { action },
+          document.getElementById("workerUrl").value
+        ));
+      } catch (err) { logOut({ ok: false, error: err.message }); }
+    }
+
+    async function loadBlacksmithKb() {
+      const secret = document.getElementById("adminSecret").value.trim();
+      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
+      logOut("جاري جلب أسئلة ومعرفة الحداد الأسطوري...");
+      try {
+        const res = await window.MoaathAdminLiveOps.runSandboxAction(
+          secret,
+          { action: "blacksmith_kb_list" },
+          document.getElementById("workerUrl").value
+        );
+        logOut(res);
+        const box = document.getElementById("bsQueueBox");
+        if (!box || !res || !res.details) return;
+        const qs = res.details.unanswered_questions || [];
+        const kb = res.details.lore_kb || [];
+        window.__bsQueueMap = {};
+        qs.forEach((q) => { if (q && q.q_id) window.__bsQueueMap[q.q_id] = q; });
+        const escHtml = (s) => String(s || "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+        box.innerHTML =
+          `<div style="color:#fde047;font-weight:700;margin-bottom:6px;">أسئلة اللاعبين المعلّقة (${qs.length}) | القواعد المعتمدة (${kb.length}):</div>` +
+          (qs.length ? qs.slice(0, 10).map((q) => `
+            <div style="background:#0b1120;border:1px solid #334155;border-radius:8px;padding:8px;margin-bottom:6px;">
+              <div style="font-weight:700;color:#fff;">❓ ${escHtml(q.question)}</div>
+              ${q.suggested_answer ? `<div style="color:#94a3b8;font-size:11px;margin:4px 0;">مقترح AI: ${escHtml(q.suggested_answer)}</div>` : ""}
+              <div class="row" style="margin-top:6px;">
+                <button class="ok" style="min-width:90px;padding:6px;" onclick="fillKbFromQueue('${escHtml(q.q_id)}')">تعديل واعتماد</button>
+                <button class="danger" style="min-width:80px;padding:6px;" onclick="deleteKbItem('${escHtml(q.q_id)}', '')">حذف</button>
+              </div>
+            </div>
+          `).join("") : `<div style="color:#94a3b8;">لا توجد أسئلة معلّقة حالياً.</div>`);
+      } catch (err) { logOut({ ok: false, error: err.message }); }
+    }
+
+    function fillKbFromQueue(qId) {
+      const q = (window.__bsQueueMap && window.__bsQueueMap[qId]) || {};
+      document.getElementById("kbLinkedQid").value = qId || "";
+      document.getElementById("kbKeywords").value = String(q.question || "").split(/\s+/).filter((w) => w.length > 2).slice(0, 4).join("، ");
+      document.getElementById("kbAnswer").value = q.suggested_answer || "";
+      document.getElementById("kbAnswer").focus();
+    }
+
+    async function approveBlacksmithKb() {
+      const secret = document.getElementById("adminSecret").value.trim();
+      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
+      const keywords = document.getElementById("kbKeywords").value.trim();
+      const answer_ar = document.getElementById("kbAnswer").value.trim();
+      const q_id = document.getElementById("kbLinkedQid").value.trim();
+      if (!keywords || !answer_ar) return logOut("تنبيه: أدخل الكلمات المفتاحية والإجابة المعتمدة.");
+      try {
+        const res = await window.MoaathAdminLiveOps.runSandboxAction(
+          secret,
+          { action: "blacksmith_kb_approve", q_id, keywords, answer_ar },
+          document.getElementById("workerUrl").value
+        );
+        logOut(res);
+        if (res && res.ok) {
+          document.getElementById("kbLinkedQid").value = "";
+          document.getElementById("kbKeywords").value = "";
+          document.getElementById("kbAnswer").value = "";
+          loadBlacksmithKb();
+        }
+      } catch (err) { logOut({ ok: false, error: err.message }); }
+    }
+
+    async function deleteKbItem(q_id, kb_id) {
+      const secret = document.getElementById("adminSecret").value.trim();
+      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
+      try {
+        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
+          secret,
+          { action: "blacksmith_kb_delete", q_id, kb_id },
+          document.getElementById("workerUrl").value
+        ));
+        loadBlacksmithKb();
+      } catch (err) { logOut({ ok: false, error: err.message }); }
+    }
+
+    async function sendFcmPush(broadcast) {
+      const secret = document.getElementById("adminSecret").value.trim();
+      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
+      const title = document.getElementById("pushTitle").value.trim();
+      const body = document.getElementById("pushBody").value.trim();
+      const open_tab = document.getElementById("pushOpenTab").value;
+      const target_uid = document.getElementById("pushTargetUid").value.trim() || document.getElementById("sandboxUid").value.trim();
+      if (!body) return logOut("تنبيه: أدخل نص الإشعار أولاً.");
+      if (!broadcast && !target_uid) return logOut("تنبيه: أدخل معرّف اللاعب (مثل arena_09111111111) للاختبار الفردي أو اختر الإرسال الجماعي.");
+      logOut(broadcast ? "جاري إرسال إشعار FCM جماعي لجميع الأجهزة..." : "جاري إرسال إشعار FCM تجريبي إلى " + target_uid + "...");
+      try {
+        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
+          secret,
+          { action: "send_push", broadcast, target_uid, title, body, open_tab },
           document.getElementById("workerUrl").value
         ));
       } catch (err) { logOut({ ok: false, error: err.message }); }
