@@ -45,7 +45,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=118";
+      s.src = src + "?v=120";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -161,7 +161,10 @@
         padding-bottom: 58px !important;
         box-sizing: border-box !important;
       }
-      body:not(.ma-in-extraction-mode) #ma-extraction-hud {
+      body:not(.ma-in-extraction-mode) #ma-extraction-hud,
+      #moaathTowerOverlay.hidden #ma-extraction-hud,
+      #moaathTowerOverlay[style*="display: none"] #ma-extraction-hud,
+      #moaathTowerOverlay[style*="display:none"] #ma-extraction-hud {
         display: none !important;
       }
       body.ma-in-extraction-mode .ma-ext-hidden {
@@ -169,8 +172,14 @@
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
       .ma-stable-fever-slot {
-        min-height: 28px !important;
+        min-height: 30px !important;
+        max-height: 30px !important;
+        overflow: hidden !important;
         box-sizing: border-box !important;
+      }
+      body.ma-in-extraction-mode [id*="fever"],
+      body.ma-in-extraction-mode [class*="fever"] {
+        transition: opacity 0.15s ease !important;
       }
       /* Neutralize violent screen-shake classes across Tower gameplay for rock-solid smoothness */
       .tm11-shaking,
@@ -211,8 +220,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.1.2",
-    build: 118,
+    version: "2.1.4",
+    build: 120,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -521,6 +530,9 @@
     close() {
       const modal = document.getElementById("ma-forge-modal");
       if (modal) modal.classList.remove("open");
+      if (global.ArenaApp && typeof global.ArenaApp.syncProfile === "function") {
+        global.ArenaApp.syncProfile().catch(() => {});
+      }
     },
 
     mount(rootId = "moaath-forge-hub-root") {
@@ -614,9 +626,6 @@
         if (global.MoaathExtractionTowerUI) global.MoaathExtractionTowerUI.mount("ma-hub-content");
       } else if (tab === "tools") {
         const live = this.liveCatalog;
-        const tools = live && live.limited_tools
-          ? Object.values(live.limited_tools)
-          : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.LIMITED_TOOLS) || {});
         const mats = live && live.materials
           ? Object.values(live.materials)
           : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.MATERIALS) || {});
@@ -632,7 +641,7 @@
 
         const ownedToolsHtml = myTools.length ? `
           <div class="ma-hub-card" style="border-color:#22c55e;">
-            <h3 style="margin:0 0 8px;color:#4ade80;font-size:14px;">🎒 أدواتك المملوكة الجاهزة (${myTools.length})</h3>
+            <h3 style="margin:0 0 8px;color:#4ade80;font-size:14px;">🎒 أدواتك التكتيكية المملوكة (${myTools.length})</h3>
             <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
               ${myTools.map((mt) => `
                 <div style="flex:0 0 auto;background:#0b1120;border:1px solid #22c55e66;border-radius:10px;padding:7px 10px;display:flex;align-items:center;gap:7px;">
@@ -645,40 +654,21 @@
               `).join("")}
             </div>
           </div>
-        ` : "";
+        ` : `
+          <div class="ma-hub-card" style="border-color:#334155;">
+            <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">🎒 لا تملك أدوات تكتيكية مفعّلة في حقيبتك حالياً.</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <button type="button" id="ma-inv-go-bs-tools" style="padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">🧰 متجر أدوات الحداد</button>
+              <button type="button" id="ma-inv-go-bs-sell" style="padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">💰 بيع الخامات (100%)</button>
+            </div>
+          </div>
+        `;
 
         content.innerHTML = `
           ${ownedToolsHtml}
           <div class="ma-hub-card">
-            <h3 style="margin:0 0 10px;color:#fbbf24;font-size:15px;">🧰 متجر أدوات الحداد الأسطوري (+SS)</h3>
-            <div class="ma-hub-grid">
-              ${tools.map((t) => {
-                const id = t.id;
-                const name = t.ar || t.nameAr || id;
-                const desc = t.descAr || t.descriptionAr || TOOL_DESC_FALLBACK[id] || "أداة تكتيكية نادرة محدودة الاستخدام.";
-                const icon = this.resolveAssetIcon(id);
-                const uses = t.maxUses || t.maxStack || 3;
-                const price = this.getBlacksmithPrice(t);
-                const scopeTag = t.usableIn === "forge_upgrade" ? "⚒️ للسندان" : "🗼 للبرج";
-                return `
-                  <div class="ma-hub-item">
-                    <div>
-                      <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
-                      <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
-                      <div style="font-size:9.5px;color:#7dd3fc;margin-top:2px;">${scopeTag} • شحنات: ${uses}</div>
-                      <div style="font-size:10px;color:#94a3b8;margin:4px 0;line-height:1.45;">${desc}</div>
-                      <div style="font-size:11px;color:#fbbf24;font-weight:800;">🪙 ${price} عملة</div>
-                    </div>
-                    <button type="button" class="ma-buy-tool-btn" data-tool="${id}" style="width:100%;margin-top:7px;padding:6px;border:none;border-radius:7px;background:#d97706;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">شراء (${price} عملة)</button>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </div>
-
-          <div class="ma-hub-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-              <h3 style="margin:0;color:#38bdf8;font-size:15px;">💎 حقيبة الخامات وقيمتها عند الحداد</h3>
+              <h3 style="margin:0;color:#38bdf8;font-size:15px;">💎 حقيبة الخامات والمخططات</h3>
               <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;font-weight:800;">قيمة القابل للبيع: ${totalSellableValue.toLocaleString()} عملة</span>
             </div>
             <div class="ma-hub-grid">
@@ -695,7 +685,7 @@
                     <div>
                       <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
                       <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
-                      <div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر المرجعي: ${refP} عملة</div>
+                      <div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر عند الحداد: ${refP} عملة</div>
                       <div style="font-size:10px;color:#86efac;">✦ أصلي (قابل للبيع): ${stdQty}</div>
                       <div style="font-size:10px;color:#94a3b8;">⚒️ تذكرة (للتصنيع): ${lowQty}</div>
                     </div>
@@ -706,13 +696,10 @@
             </div>
           </div>
         `;
-        content.querySelectorAll(".ma-buy-tool-btn").forEach((btn) => {
-          btn.addEventListener("click", async () => {
-            const res = await this.apiPost("/api/blacksmith/buy-item", { item_id: btn.getAttribute("data-tool") }, { idempotent: true });
-            showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "تم الشراء من الحداد الأسطوري بنجاح!" : "تعذّر الشراء."), !(res && res.ok));
-            if (res && res.ok) { await this.syncLiveData(); this.renderTab("tools"); }
-          });
-        });
+        const goTools = content.querySelector("#ma-inv-go-bs-tools");
+        if (goTools) goTools.addEventListener("click", () => this.open("blacksmith", "tools"));
+        const goSell = content.querySelector("#ma-inv-go-bs-sell");
+        if (goSell) goSell.addEventListener("click", () => this.open("blacksmith", "buyback"));
         content.querySelectorAll(".ma-sell-mat-btn").forEach((btn) => {
           btn.addEventListener("click", async () => {
             const res = await this.apiPost("/api/blacksmith/sell-materials", { item_id: btn.getAttribute("data-mat"), qty: 1, quality: "standard" }, { idempotent: true });
@@ -740,6 +727,20 @@
       }
       this.ready = true;
       this.mount();
+      setInterval(() => {
+        const hud = document.getElementById("ma-extraction-hud");
+        if (!hud) return;
+        const ov = document.getElementById("moaathTowerOverlay");
+        const ovVisible = Boolean(
+          ov &&
+          !ov.classList.contains("hidden") &&
+          ov.style.display !== "none" &&
+          ov.getBoundingClientRect().width > 120
+        );
+        if (!ovVisible || !global.__MOAATH_EXTRACTION_ACTIVE__) {
+          hud.remove();
+        }
+      }, 400);
       this.initFcmPush(false).catch(() => {});
       if (this._pendingPushTab) {
         const pt = this._pendingPushTab;

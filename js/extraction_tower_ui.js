@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.1.2 (Strict Overlay Visibility Guard + Complete Tower Match Engine)
+// Moaath Arena — Extraction Tower UI v2.1.4 (Full Extraction Stability + Clean Combat HUD + Safe Retreat Fix)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -374,13 +374,21 @@
           proto._emit = function (ev, payload) {
             global.__ACTIVE_TOWER_ENGINE_INSTANCE__ = this;
             if (global.__MOAATH_EXTRACTION_ACTIVE__) {
-              if (ev === "ceilingGuardian" || ev === "supremeGuardian") {
+              if (
+                ev === "ceilingGuardian" ||
+                ev === "supremeGuardian" ||
+                ev === "supremeAwaken" ||
+                ev === "supremeRageTriggered" ||
+                ev === "supremeRageHazard" ||
+                ev === "supremeDefeated"
+              ) {
                 return;
               }
-              // Keep record thresholds unreachable without touching regular boss HP/damage
-              if (this.opponentTargetScore !== undefined) this.opponentTargetScore = 999999999;
-              if (this.globalRecordScore !== undefined) this.globalRecordScore = 999999999;
+              // Zero out classic Record-Breaker thresholds cleanly so 999,999,999 never renders
+              if (this.opponentTargetScore !== undefined) this.opponentTargetScore = 0;
+              if (this.globalRecordScore !== undefined) this.globalRecordScore = 0;
               if (this.nemesisBoss) this.nemesisBoss = null;
+              if (this.supremePhase > 0) this.supremePhase = 0;
               if (this.ceilingGuardianActive) this.ceilingGuardianActive = false;
               if (this.supremeGuardianActive) this.supremeGuardianActive = false;
               if (this.supremeActive) this.supremeActive = false;
@@ -400,7 +408,7 @@
               }
             }
             if (global.__MOAATH_EXTRACTION_ACTIVE__ && ui && ui._combatState && (fc && fc.activeRun || ui._combatState.isBossTest)) {
-              const fl = Number((payload && payload.floor) || this.floor || ui._combatState.currentFloor || 1);
+              const fl = Number((payload && (payload.defeatedFloor || payload.newFloor || payload.floor)) || this.floor || ui._combatState.currentFloor || 1);
               if (fl !== ui._combatState.currentFloor) {
                 ui._combatState.currentFloor = fl;
                 ui._renderCombatHud();
@@ -461,8 +469,7 @@
         global.ArenaApp.profile.records.tower_match = this._savedArenaRecordObj;
         this._savedArenaRecordObj = null;
       }
-      const hud = document.getElementById("ma-extraction-hud");
-      if (hud) hud.remove();
+      document.querySelectorAll("#ma-extraction-hud").forEach((el) => el.remove());
       this._combatState = null;
     },
 
@@ -480,14 +487,15 @@
         const txt = (el.textContent || "").trim();
         if (!txt || txt.length > 90) return;
 
-        // Instantly hide Record-Breaker chase rows via CSS class (zero 250ms jump/flicker!)
+        // Instantly hide any Record-Breaker chase rows via CSS class (zero jump/flicker!)
         if (
           txt.includes("الرقم القياسي") ||
+          txt.includes("القياسي:") ||
           txt.includes("999,999") ||
           txt.includes("999999") ||
-          (txt.startsWith("⚔️") && txt.includes("متبق"))
+          txt.includes("متبق")
         ) {
-          if (el.children && el.children.length <= 3 && !el.classList.contains("ma-ext-hidden")) {
+          if (el.children && el.children.length <= 6 && !el.classList.contains("ma-ext-hidden")) {
             el.classList.add("ma-ext-hidden");
           }
         }
@@ -502,7 +510,7 @@
       });
 
       // Remove any stray Record-Breaker Supreme Guardian overlays if injected externally
-      document.querySelectorAll("#supremeGuardianOverlay38, #supremeGuardianHud38").forEach((el) => el.remove());
+      document.querySelectorAll("#supremeGuardianOverlay38, #supremeGuardianHud38, #tm103SupremeModal, #tm103RageCutscene").forEach((el) => el.remove());
     },
 
     _startInstantOverlaySanitizer() {
@@ -545,17 +553,20 @@
         return;
       }
 
+      const hostOv = document.getElementById("moaathTowerOverlay");
+      if (!hostOv) return;
       let hud = document.getElementById("ma-extraction-hud");
       if (!hud) {
         hud = document.createElement("div");
         hud.id = "ma-extraction-hud";
         hud.style.cssText = [
-          "position:fixed;left:6px;right:6px;bottom:4px;z-index:2150005;",
-          "background:rgba(8,14,28,0.95);border:1.5px solid #f59e0b;border-radius:12px;",
+          "position:fixed;left:6px;right:6px;bottom:6px;z-index:2150005;",
+          "background:rgba(8,14,28,0.96);border:1.5px solid #f59e0b;border-radius:12px;",
           "padding:5px 9px;color:#f8fafc;direction:rtl;font-family:system-ui,sans-serif;",
           "box-shadow:0 6px 22px rgba(0,0,0,0.85);backdrop-filter:blur(6px);"
         ].join("");
-        const hostOv = document.getElementById("moaathTowerOverlay") || document.body;
+        hostOv.appendChild(hud);
+      } else if (hud.parentNode !== hostOv) {
         hostOv.appendChild(hud);
       }
 
@@ -791,7 +802,7 @@
         if (global.ArenaApp.profile && global.ArenaApp.profile.records && global.ArenaApp.profile.records.tower_match) {
           this._savedArenaRecordObj = global.ArenaApp.profile.records.tower_match;
           global.ArenaApp.profile.records.tower_match = Object.assign({}, this._savedArenaRecordObj, {
-            currentRecord: 999999999,
+            currentRecord: 0,
             holderPhone: ""
           });
         }
@@ -821,6 +832,7 @@
         currentFloor: Number(run.start_floor || 1),
         highestDefeatedBossFloor: Number(run.current_checkpoint || 0),
         userClickedRetreat: false,
+        _launching: true,
         tools: equippedToolsObjs
       };
 
@@ -835,19 +847,8 @@
       document.addEventListener("click", this._retreatClickHandler, true);
 
       document.body.classList.add("ma-in-extraction-mode");
-      this._renderCombatHud();
-      this._startInstantOverlaySanitizer();
-
       const personaId = (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.activeCharacterId) || "buddy";
 
-      if (this._combatState) this._combatState._launching = true;
-      setTimeout(() => {
-        if (this._combatState) {
-          this._combatState._launching = false;
-          if (!this._isTowerOverlayOpen()) this._removeCombatHud();
-          else this._renderCombatHud();
-        }
-      }, 650);
       global.MoaathTowerUI.launch({
         mode: "record",
         arenaMode: "extraction",
@@ -857,13 +858,14 @@
         startFloor: Number(run.start_floor || 1),
         towerBossProfile: activeBossProfile,
         nemesisBoss: null,
-        opponentTargetScore: 999999999,
-        globalRecordScore: 999999999,
-        supremeConfig: { enabled: false, active: false, hp: 0, triggerScore: 999999999 },
+        opponentTargetScore: 0,
+        globalRecordScore: 0,
+        supremeConfig: { enabled: false, active: false, hp: 0, triggerScore: 0 },
         onComplete: async (summary) => {
           const clickedRetreat = Boolean(this._combatState && this._combatState.userClickedRetreat);
           const trackedFloor = Number((this._combatState && this._combatState.currentFloor) || 1);
           const defeatedBossFl = Number((this._combatState && this._combatState.highestDefeatedBossFloor) || 0);
+          const wasBossTest = Boolean(this._combatState && this._combatState.isBossTest);
           this._removeCombatHud();
 
           const ov = document.getElementById("moaathTowerOverlay");
@@ -871,40 +873,50 @@
           const legacyRes = document.getElementById("resultOverlay");
           if (legacyRes) legacyRes.classList.add("hidden");
 
-          if (!client.activeRun) {
+          if (wasBossTest || !client.activeRun) {
             hub.open("towers");
-            hub.showToast("🧪 انتهت جولة اختبار الزعيم المطلق!");
+            hub.showToast(wasBossTest ? "🧪 انتهت جولة اختبار الزعيم المطلق!" : "✅ تم إنهاء الجولة.");
             return { ok: true, won: true, message: "انتهى اختبار الزعيم المطلق" };
           }
 
           hub.showToast("⏳ جاري تأمين واستخراج غنائمك من الخادم...");
 
-          const highestFloor = Math.max(Number((summary && summary.highestFloor) || 1), trackedFloor);
+          const highestFloor = Math.max(Number((summary && summary.highestFloor) || 1), trackedFloor, defeatedBossFl);
           const floorsCleared = Number((summary && summary.floorsCleared) || 0);
           const bossesDefeated = Number((summary && summary.bossesDefeated) || 0);
-          const reason = String((summary && summary.reason) || "").toLowerCase();
+          // Read summary.endReason (emitted by TowerEngine) AND summary.reason
+          const reason = String((summary && (summary.endReason || summary.reason)) || "").toLowerCase();
+          const isExplicitRetreat = Boolean(
+            reason.includes("retreat") ||
+            reason.includes("extract") ||
+            clickedRetreat ||
+            (summary && (summary.retreated || summary.safeRetreat))
+          );
           const timedOut = Boolean(
-            reason.includes("time") ||
-            (summary && summary.timeLeftSec !== undefined && Number(summary.timeLeftSec) <= 0 && !clickedRetreat)
+            !isExplicitRetreat &&
+            (reason.includes("time") || (summary && summary.timeLeftSec !== undefined && Number(summary.timeLeftSec) <= 0))
           );
-          const defeated = Boolean(reason.includes("defeat") || reason.includes("fail") || reason.includes("loss") || timedOut);
-          const retreatedSafely = Boolean(
-            !defeated &&
-            (clickedRetreat || (summary && (summary.retreated || summary.safeRetreat)) || reason.includes("retreat") || reason.includes("extract"))
-          );
+          const defeated = Boolean(!isExplicitRetreat && (reason.includes("defeat") || reason.includes("fail") || reason.includes("loss") || timedOut));
+          const retreatedSafely = Boolean(!defeated && isExplicitRetreat);
 
           // Wait for any in-flight checkpoint call from Floor 5/10/... FIRST!
           await client.waitPendingCheckpoints();
 
-          // Determine highest 5-floor milestone cleared (including retreating directly on Floor 5 Boss modal!)
+          // Determine highest 5-floor milestone cleared
           const clearedMilestone = Math.max(
             Math.floor(Math.max(floorsCleared, highestFloor - 1) / 5) * 5,
             defeatedBossFl,
             bossesDefeated * 5
           );
 
+          let cpRes = null;
           if (retreatedSafely && clearedMilestone >= 5 && client.lastReportedCheckpoint < clearedMilestone) {
-            await client.reportCheckpoint(clearedMilestone).catch(() => {});
+            cpRes = await client.reportCheckpoint(clearedMilestone).catch(() => null);
+            // Retry once after a brief pause if server speed guard or transient network error blocked first attempt
+            if (cpRes && !cpRes.ok && client.lastReportedCheckpoint < clearedMilestone) {
+              await new Promise((r) => setTimeout(r, 1500));
+              cpRes = await client.reportCheckpoint(clearedMilestone).catch(() => null);
+            }
           }
 
           let finalRes = null;
@@ -912,6 +924,9 @@
             finalRes = await client.extractRun();
           } else {
             finalRes = await client.failRun();
+            if (retreatedSafely && clearedMilestone >= 5 && cpRes && cpRes.messageAr) {
+              hub.showToast(`⚠️ تعذّر تأكيد الطابق ${clearedMilestone}: ${cpRes.messageAr}`, true);
+            }
           }
 
           await hub.syncLiveData();
@@ -934,6 +949,26 @@
           return { ok: true, won: isExtracted, message: isExtracted ? "استخراج ناجح" : "انتهت الجولة" };
         }
       });
+
+      // Render HUD immediately AFTER MoaathTowerUI.launch() mounts #moaathTowerOverlay
+      this._renderCombatHud();
+      this._startInstantOverlaySanitizer();
+      setTimeout(() => {
+        if (this._combatState) {
+          this._renderCombatHud();
+          this._sanitizeExtractionOverlayDom();
+        }
+      }, 180);
+      setTimeout(() => {
+        if (this._combatState) {
+          this._combatState._launching = false;
+          if (!this._isTowerOverlayOpen()) this._removeCombatHud();
+          else {
+            this._renderCombatHud();
+            this._sanitizeExtractionOverlayDom();
+          }
+        }
+      }, 700);
     },
 
     mount(containerId) {
