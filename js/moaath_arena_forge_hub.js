@@ -1,4 +1,4 @@
-// Moaath Arena — Master Integration Hub v1.6.2 (Direct RTDB Auth + Full 37 Pro Icon Mapping)
+// Moaath Arena — Master Integration Hub v1.6.3 (Unified Wallet + Safe Toast + Rich Tools & Market Sell)
 (function (global) {
   "use strict";
 
@@ -15,7 +15,6 @@
     "js/admin_forge_liveops.js"
   ];
 
-  // Exact mapping from server forge_catalog.js IDs -> 37 transparent pro WebP files in assets/forge/
   const ICON_ALIAS_MAP = {
     wpn_brass_hourglass: "assets/forge/wpn_copper_watch.webp",
     wpn_combo_spark: "assets/forge/wpn_spark_sword.webp",
@@ -33,11 +32,20 @@
     bp_mythic_eclipse: "assets/forge/mat_blueprint.webp"
   };
 
+  const TOOL_DESC_FALLBACK = {
+    tool_instant_extract: "خروج فوري آمن بجميع غنائمك من أي طابق عند الخطر.",
+    tool_bomb_detector: "يكشف قنابل البرج والفخاخ المخفية قبل انفجارها.",
+    tool_chrono_vial: "يجمّد مؤقت القتال مؤقتاً لتنفيذ كومبو قاتل.",
+    tool_field_oil: "يُصلح +40% من متانة سلاحك ميدانياً داخل البرج.",
+    tool_arcane_charge: "يشحن طاقة كتاب المهارات السحري فوراً.",
+    tool_master_temper: "يرفع نسبة نجاح تطوير السلاح في السندان بنسبة +15%."
+  };
+
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=107";
+      s.src = src + "?v=108";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -76,12 +84,12 @@
         background: #1e293b; color: #f8fafc; font-weight: 700; cursor: pointer;
       }
       .ma-hub-tabs {
-        display: flex; gap: 6px; overflow-x: auto; padding: 10px 12px;
+        display: flex; gap: 6px; overflow-x: auto; padding: 9px 12px;
         background: #0b1120; border-bottom: 1px solid #1e293b;
       }
       .ma-hub-tab {
         flex: 0 0 auto; padding: 8px 12px; border-radius: 10px; border: 1px solid #334155;
-        background: #131c31; color: #cbd5e1; font-size: 13px; font-weight: 700; cursor: pointer;
+        background: #131c31; color: #cbd5e1; font-size: 12.5px; font-weight: 700; cursor: pointer;
       }
       .ma-hub-tab.active {
         background: linear-gradient(135deg, #d97706, #b45309); border-color: #fbbf24; color: #fff;
@@ -97,20 +105,20 @@
         padding: 12px; margin-bottom: 12px;
       }
       .ma-hub-grid {
-        display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px;
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 9px;
       }
       .ma-hub-item {
         background: #0b1120; border: 1px solid #334155; border-radius: 10px;
-        padding: 8px; text-align: center;
+        padding: 9px; text-align: center; display: flex; flex-direction: column; justify-content: space-between;
       }
       .ma-hub-item img {
-        width: 64px; height: 64px; object-fit: contain; display: block; margin: 0 auto 6px;
+        width: 60px; height: 60px; object-fit: contain; display: block; margin: 0 auto 6px;
       }
       .ma-hub-toast {
-        position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 100000;
-        padding: 10px 16px; border-radius: 10px; background: #0f172a; border: 1.5px solid #38bdf8;
-        color: #f8fafc; font-size: 13px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.65);
-        display: none; direction: rtl; max-width: 92vw; text-align: center;
+        position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 100001;
+        padding: 10px 16px; border-radius: 12px; background: rgba(15, 23, 42, 0.97); border: 1.5px solid #38bdf8;
+        color: #f8fafc; font-size: 13px; font-weight: 700; box-shadow: 0 10px 28px rgba(0,0,0,0.75);
+        display: none; direction: rtl; max-width: 90vw; text-align: center;
       }
     `;
     document.head.appendChild(style);
@@ -132,8 +140,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "1.6.2",
-    build: 107,
+    version: "1.6.3",
+    build: 108,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -157,22 +165,31 @@
       return `assets/forge/${clean}.webp`;
     },
 
+    calcBlacksmithPrice(item) {
+      if (!item) return 0;
+      const live = this.liveCatalog;
+      const mats = (live && live.materials) || {};
+      const markup = (live && live.catalog_releases && live.catalog_releases.blacksmith && live.catalog_releases.blacksmith.sell_markup) || 1.20;
+      const recipe = item.blacksmithRecipe || item.recipe || {};
+      let base = Number(item.baseGoldCost || item.craftGold || 0);
+      Object.entries(recipe).forEach(([mId, q]) => {
+        const m = mats[mId];
+        base += Number((m && m.refPrice) || 10) * Number(q || 0);
+      });
+      if (base <= 0) base = Number(item.refPrice || 50);
+      return Math.ceil(base * markup);
+    },
+
     async _getAuthHeaders(extra = {}) {
       const headers = Object.assign({ "Content-Type": "application/json" }, extra);
       try {
         let token = "";
-        if (typeof this._idTokenProvider === "function") {
-          token = (await this._idTokenProvider()) || "";
-        }
+        if (typeof this._idTokenProvider === "function") token = (await this._idTokenProvider()) || "";
         if (!token && global.firebase && global.firebase.auth && global.firebase.auth().currentUser) {
           token = await global.firebase.auth().currentUser.getIdToken();
         }
-        if (!token && global.ArenaApp && global.ArenaApp.token) {
-          token = global.ArenaApp.token;
-        }
-        if (!token) {
-          token = localStorage.getItem("arena_device_token") || "";
-        }
+        if (!token && global.ArenaApp && global.ArenaApp.token) token = global.ArenaApp.token;
+        if (!token) token = localStorage.getItem("arena_device_token") || "";
         if (token) headers["Authorization"] = `Bearer ${token}`;
 
         const devId = localStorage.getItem("arena_device_fp") || "";
@@ -217,7 +234,12 @@
           this.apiPost("/api/player/state", {}).catch(() => null)
         ]);
         if (catRes && catRes.ok) this.liveCatalog = catRes;
-        if (stateRes && stateRes.ok) this.playerState = stateRes;
+        if (stateRes && stateRes.ok) {
+          this.playerState = stateRes;
+          const mainBal = Number((stateRes.wallet && stateRes.wallet.withdrawable_balance) || 0);
+          const coinsEl = document.getElementById("coinsDisplay");
+          if (coinsEl) coinsEl.textContent = Math.floor(mainBal);
+        }
       } catch (_) {}
       this._refreshHeaderStatus();
     },
@@ -231,13 +253,17 @@
         const mainBal = Number(w.withdrawable_balance || 0);
         const bonusBal = Number(w.bonus_balance || 0);
         const wpnCount = Object.keys((st.inventory && st.inventory.weapons) || {}).length;
+        const tk = st.daily_tickets || { remaining: 2, max: 2 };
+        const showUid = Boolean(st.is_admin || st.is_sandbox);
         badge.style.color = "#4ade80";
         badge.innerHTML = `
-          <div>
-            <span>✓ متصل (${st.is_sandbox ? "حساب تجربة معزول" : "حساب لاعب"})</span>
-            <span style="color:#fbbf24;margin-right:8px;">الرصيد: ${mainBal} | تجربة: ${bonusBal} | أسلحة: ${wpnCount}</span>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+            <span style="color:#fde047;font-weight:900;">🪙 ${mainBal.toLocaleString()} عملة</span>
+            ${bonusBal > 0 ? `<span style="color:#38bdf8;">🧪 تجربة: ${bonusBal.toLocaleString()}</span>` : ""}
+            <span style="color:#cbd5e1;">⚔️ أسلحة: ${wpnCount}</span>
+            <span style="color:#86efac;">🎫 تذاكر: ${tk.remaining}/${tk.max}</span>
           </div>
-          <button type="button" id="ma-copy-uid-btn" style="padding:3px 8px;border-radius:6px;border:1px solid #38bdf8;background:#0b1120;color:#7dd3fc;font-size:11px;cursor:pointer;">UID: ${st.uid} 📋</button>
+          ${showUid ? `<button type="button" id="ma-copy-uid-btn" style="padding:3px 8px;border-radius:6px;border:1px solid #38bdf8;background:#0b1120;color:#7dd3fc;font-size:11px;cursor:pointer;">UID: ${st.uid} 📋</button>` : ""}
         `;
         const copyBtn = document.getElementById("ma-copy-uid-btn");
         if (copyBtn) {
@@ -297,19 +323,19 @@
           <div class="ma-hub-header">
             <div class="ma-hub-title">
               <img src="assets/forge/npc_legendary_blacksmith.webp" alt="" style="width:28px;height:28px;object-fit:contain;" onerror="this.style.display='none'" />
-              <span>ورشة الحدادة والأبراج الخمسة • v${this.version}</span>
+              <span>قلعة الحدادة والأبراج الخمسة • v${this.version}</span>
             </div>
             <button type="button" class="ma-hub-close" id="ma-hub-close-btn">إغلاق ✕</button>
           </div>
           <div class="ma-hub-tabs" id="ma-hub-tabs">
             <button type="button" class="ma-hub-tab active" data-tab="forge">⚒️ ورشة الحدادة</button>
             <button type="button" class="ma-hub-tab" data-tab="towers">🗼 الأبراج الخمسة</button>
-            <button type="button" class="ma-hub-tab" data-tab="tools">🧰 الأدوات والخامات</button>
+            <button type="button" class="ma-hub-tab" data-tab="tools">🧰 الحقيبة والأدوات</button>
             <button type="button" class="ma-hub-tab" data-tab="market">🏪 السوق</button>
             <button type="button" class="ma-hub-tab" data-tab="blacksmith">🧙‍♂️ الحداد الأسطوري</button>
           </div>
           <div class="ma-hub-body">
-            <div class="ma-hub-status" id="ma-hub-status">جاري مزامنة حسابك مع خادم الحدادة...</div>
+            <div class="ma-hub-status" id="ma-hub-status">جاري مزامنة رصيدك ومخزونك...</div>
             <div id="ma-hub-content"></div>
           </div>
         `;
@@ -335,7 +361,7 @@
 
       global.addEventListener("moaath:tower:result", async (ev) => {
         const d = ev.detail || {};
-        showToast(d.messageAr || (d.ok ? "بدأت الجولة داخل البرج بنجاح!" : "تعذّر دخول البرج."), !d.ok);
+        showToast(d.messageAr || (d.ok ? "تم تحديث حالة البرج بنجاح!" : "تعذّر دخول البرج."), !d.ok);
         if (d.ok) {
           await this.syncLiveData();
           this.renderTab(this.activeTab);
@@ -368,42 +394,62 @@
           : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.MATERIALS) || {});
         const myMats = (this.playerState && this.playerState.inventory && this.playerState.inventory.materials) || {};
 
+        let totalSellableValue = 0;
+        mats.forEach((m) => {
+          const b = myMats[m.id] || {};
+          totalSellableValue += Number(b.standard || 0) * Number(m.refPrice || 0);
+        });
+
         content.innerHTML = `
           <div class="ma-hub-card">
-            <h3 style="margin:0 0 10px;color:#fbbf24;font-size:15px;">أدوات الحداد الأسطوري (+SS)</h3>
+            <h3 style="margin:0 0 10px;color:#fbbf24;font-size:15px;">🧰 متجر أدوات الحداد الأسطوري (+SS)</h3>
             <div class="ma-hub-grid">
               ${tools.map((t) => {
                 const id = t.id;
                 const name = t.ar || t.nameAr || id;
+                const desc = t.descAr || t.descriptionAr || TOOL_DESC_FALLBACK[id] || "أداة تكتيكية نادرة محدودة الاستخدام.";
                 const icon = this.resolveAssetIcon(id);
                 const uses = t.maxUses || t.maxStack || 3;
+                const price = this.calcBlacksmithPrice(t);
                 return `
                   <div class="ma-hub-item">
-                    <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
-                    <div style="font-size:12px;font-weight:700;">${name}</div>
-                    <div style="font-size:11px;color:#fbbf24;">شحنات: ${uses}</div>
-                    <button type="button" class="ma-buy-tool-btn" data-tool="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#d97706;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">شراء من الحداد</button>
+                    <div>
+                      <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                      <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
+                      <div style="font-size:10px;color:#94a3b8;margin:4px 0;line-height:1.45;">${desc}</div>
+                      <div style="font-size:11px;color:#fbbf24;font-weight:700;">شحنات: ${uses} • 🪙 ${price} عملة</div>
+                    </div>
+                    <button type="button" class="ma-buy-tool-btn" data-tool="${id}" style="width:100%;margin-top:7px;padding:6px;border:none;border-radius:7px;background:#d97706;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">شراء (${price} عملة)</button>
                   </div>
                 `;
               }).join("")}
             </div>
           </div>
+
           <div class="ma-hub-card">
-            <h3 style="margin:0 0 10px;color:#38bdf8;font-size:15px;">خامات الحدادة والمخزون</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
+              <h3 style="margin:0;color:#38bdf8;font-size:15px;">💎 حقيبة الخامات وقيمتها عند الحداد</h3>
+              <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;font-weight:800;">قيمة القابل للبيع: ${totalSellableValue.toLocaleString()} عملة</span>
+            </div>
             <div class="ma-hub-grid">
               ${mats.map((m) => {
                 const id = m.id;
                 const name = m.ar || m.nameAr || id;
                 const icon = this.resolveAssetIcon(id);
+                const refP = Number(m.refPrice || 0);
                 const invBucket = myMats[id] || { standard: 0, low_grade: 0 };
                 const stdQty = Number(invBucket.standard || 0);
                 const lowQty = Number(invBucket.low_grade || 0);
                 return `
-                  <div class="ma-hub-item">
-                    <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
-                    <div style="font-size:12px;font-weight:700;">${name}</div>
-                    <div style="font-size:10px;color:#94a3b8;">أصلي: ${stdQty} | تذكرة: ${lowQty}</div>
-                    ${stdQty > 0 ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:5px;padding:4px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10px;font-weight:700;cursor:pointer;">بيع 1 للحداد</button>` : ""}
+                  <div class="ma-hub-item" style="border-color:${stdQty > 0 ? "#f59e0b88" : "#334155"};">
+                    <div>
+                      <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                      <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
+                      <div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر المرجعي: ${refP} عملة</div>
+                      <div style="font-size:10px;color:#86efac;">✦ أصلي (قابل للبيع): ${stdQty}</div>
+                      <div style="font-size:10px;color:#94a3b8;">⚒️ تذكرة (للتصنيع): ${lowQty}</div>
+                    </div>
+                    ${stdQty > 0 ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">بيع 1 للحداد (+${refP})</button>` : ""}
                   </div>
                 `;
               }).join("")}
@@ -425,15 +471,52 @@
           });
         });
       } else if (tab === "market") {
+        const liveMats = (this.liveCatalog && this.liveCatalog.materials) || {};
+        const myMats = (this.playerState && this.playerState.inventory && this.playerState.inventory.materials) || {};
+        const sellableMats = Object.entries(myMats).filter(([, b]) => Number((b && b.standard) || 0) > 0);
+
         content.innerHTML = `
           <div class="ma-hub-card">
+            <h3 style="margin:0 0 8px;color:#fbbf24;font-size:14px;">📤 اعرض خاماتك الأصلية للبيع في السوق</h3>
+            ${sellableMats.length ? `
+              <div style="display:grid;grid-template-columns:1fr 90px;gap:6px;margin-bottom:6px;">
+                <select id="ma-sell-item-sel" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1120;color:#fff;font-size:12px;">
+                  ${sellableMats.map(([mId, b]) => {
+                    const m = liveMats[mId] || {};
+                    return `<option value="${mId}">${m.ar || mId} (متوفر: ${b.standard} • مرجعي: ${m.refPrice || 10})</option>`;
+                  }).join("")}
+                </select>
+                <input id="ma-sell-price-inp" type="number" min="1" value="15" placeholder="السعر" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1120;color:#fff;font-size:12px;" />
+              </div>
+              <button type="button" id="ma-list-market-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:#d97706;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">عرض قطعة واحدة للبيع (رسوم إدراج 2%)</button>
+            ` : `<div style="font-size:12px;color:#94a3b8;">لا تملك خامات أصلية قابلة للبيع حالياً — استخرج خامات من الدخول المدفوع للأبراج لعرضها هنا أو بيعها للحداد!</div>`}
+          </div>
+
+          <div class="ma-hub-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <h3 style="margin:0;color:#38bdf8;font-size:15px;">سوق اللاعبين المباشر</h3>
-              <button type="button" id="ma-market-refresh" style="padding:6px 12px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">تحديث السوق</button>
+              <h3 style="margin:0;color:#38bdf8;font-size:15px;">🏪 عروض سوق اللاعبين المباشر</h3>
+              <button type="button" id="ma-market-refresh" style="padding:6px 12px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">🔄 تحديث</button>
             </div>
             <div id="ma-market-list" style="font-size:13px;color:#cbd5e1;">جاري جلب عروض السوق...</div>
           </div>
         `;
+
+        const listBtn = document.getElementById("ma-list-market-btn");
+        if (listBtn) {
+          listBtn.addEventListener("click", async () => {
+            const itemId = document.getElementById("ma-sell-item-sel").value;
+            const price = Number(document.getElementById("ma-sell-price-inp").value || 0);
+            const res = await global.MoaathMarketplaceUI.createListing({
+              item_kind: "material",
+              item_id: itemId,
+              qty: 1,
+              price
+            });
+            showToast((res && res.messageAr) || (res && res.ok ? "تم إدراج العرض في السوق بنجاح!" : "تعذّر إدراج العرض."), !(res && res.ok));
+            if (res && res.ok) { await this.syncLiveData(); this.renderTab("market"); }
+          });
+        }
+
         const loadMarket = async () => {
           const box = document.getElementById("ma-market-list");
           if (!box || !global.MoaathMarketplaceUI) return;
@@ -441,13 +524,19 @@
             const data = await global.MoaathMarketplaceUI.listMarket();
             const list = (data && data.listings) || [];
             if (!list.length) {
-              box.textContent = (data && data.messageAr) || "لا توجد عروض نشطة في السوق حالياً.";
+              box.textContent = (data && data.messageAr) || "لا توجد عروض نشطة في السوق حالياً — كن أول من يعرض خاماته أو أسلحته!";
               return;
             }
             box.innerHTML = list.map((item) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;margin-bottom:6px;background:#0b1120;border:1px solid #334155;border-radius:8px;">
-                <span>${item.item_id || "عنصر"} ×${item.qty || 1} — السعر: ${item.price || 0}</span>
-                <button type="button" data-buy="${item.listing_id}" class="ma-buy-btn" style="padding:5px 10px;border:none;border-radius:6px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">شراء</button>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;margin-bottom:6px;background:#0b1120;border:1px solid #334155;border-radius:9px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <img src="${this.resolveAssetIcon(item.item_id)}" style="width:36px;height:36px;object-fit:contain;" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                  <div>
+                    <div style="font-weight:800;font-size:12px;color:#fff;">${(liveMats[item.item_id] && liveMats[item.item_id].ar) || item.item_id} ×${item.qty || 1}</div>
+                    <div style="font-size:11px;color:#fde047;">🪙 ${item.price || 0} عملة</div>
+                  </div>
+                </div>
+                <button type="button" data-buy="${item.listing_id}" class="ma-buy-btn" style="padding:6px 12px;border:none;border-radius:7px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">شراء</button>
               </div>
             `).join("");
             box.querySelectorAll(".ma-buy-btn").forEach((buyBtn) => {
