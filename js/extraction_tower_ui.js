@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v1.7.1 (Zero Supreme Guardian Interference + Real Floor-5 Loot + Non-Overlapping HUD)
+// Moaath Arena — Extraction Tower UI v1.7.2 (Supreme Guardian Blocked in Extraction + Race-Free Safe Extract)
 (function (global) {
   "use strict";
 
@@ -31,14 +31,122 @@
     _combatState: null,
     _recordSanitizerTimer: null,
     _retreatClickHandler: null,
+    _guardianGuardInstalled: false,
+    _savedWeeklyRivals: null,
+    _savedArenaRecordObj: null,
+
+    _installSupremeGuardianShieldOnce() {
+      if (this._guardianGuardInstalled) return;
+      this._guardianGuardInstalled = true;
+
+      // 1) Guard ArenaGuardian38 (index.html v38 overlay)
+      if (global.ArenaGuardian38 && typeof global.ArenaGuardian38.awakenIfReached === "function" && !global.ArenaGuardian38.__extractionGuarded) {
+        global.ArenaGuardian38.__extractionGuarded = true;
+        const origAwaken = global.ArenaGuardian38.awakenIfReached.bind(global.ArenaGuardian38);
+        global.ArenaGuardian38.awakenIfReached = function (...args) {
+          if (global.__MOAATH_EXTRACTION_ACTIVE__) return;
+          return origAwaken(...args);
+        };
+      }
+
+      // 2) Guard ALL Supreme / Ceiling Guardian methods & events on TowerEngine.prototype
+      const GameEngineClass = global.MoaathTowerEngine && global.MoaathTowerEngine.TowerEngine;
+      if (GameEngineClass && GameEngineClass.prototype) {
+        const proto = GameEngineClass.prototype;
+
+        // Neutralize any prototype method related to Supreme / Ceiling Guardian ONLY while extraction is active
+        Object.getOwnPropertyNames(proto).forEach((propName) => {
+          if (propName === "constructor" || propName === "_emit") return;
+          if (!/supreme|ceiling|guardian/i.test(propName)) return;
+          const fn = proto[propName];
+          if (typeof fn !== "function" || fn.__extractionGuarded) return;
+          const wrapped = function (...args) {
+            if (global.__MOAATH_EXTRACTION_ACTIVE__) return false;
+            return fn.apply(this, args);
+          };
+          wrapped.__extractionGuarded = true;
+          proto[propName] = wrapped;
+        });
+
+        // Wrap _emit once to BOTH suppress supreme/ceiling events AND track extraction milestones
+        if (!proto.__forgeExtractionHookedV172) {
+          proto.__forgeExtractionHookedV172 = true;
+          const origEmit = proto._emit;
+          proto._emit = function (ev, payload) {
+            if (global.__MOAATH_EXTRACTION_ACTIVE__) {
+              // Block Supreme / Ceiling Guardian events from ever pausing or spawning in Extraction Towers
+              if (/supreme|ceiling|guardian/i.test(String(ev || ""))) {
+                return;
+              }
+              // Keep record thresholds unreachable on the live engine instance
+              if (this.opponentTargetScore !== undefined) this.opponentTargetScore = 999999999;
+              if (this.globalRecordScore !== undefined) this.globalRecordScore = 999999999;
+              if (this.targetScore !== undefined) this.targetScore = 999999999;
+              if (this.nemesisBoss) this.nemesisBoss = null;
+              if (this.supremeConfig) this.supremeConfig = { enabled: false, active: false, triggerScore: 999999999, hp: 0 };
+            }
+
+            const out = origEmit.apply(this, arguments);
+
+            const fc = global.MoaathForgeTowerClient;
+            const ui = global.MoaathExtractionTowerUI;
+            if (global.__MOAATH_EXTRACTION_ACTIVE__ && fc && fc.activeRun && ui && ui._combatState) {
+              const fl = Number((payload && payload.floor) || this.floor || ui._combatState.currentFloor || 1);
+              if (fl !== ui._combatState.currentFloor) {
+                ui._combatState.currentFloor = fl;
+                ui._renderCombatHud();
+              }
+
+              // Track defeated 5-floor bosses accurately (both on bossDecision and on advancing past 5, 10, 15...)
+              let completedMilestone = 0;
+              if (ev === "bossDecision" && fl >= 5) {
+                completedMilestone = Math.floor(fl / 5) * 5;
+              } else if (fl > 5) {
+                completedMilestone = Math.floor((fl - 1) / 5) * 5;
+              }
+
+              if (completedMilestone > ui._combatState.highestDefeatedBossFloor) {
+                ui._combatState.highestDefeatedBossFloor = completedMilestone;
+              }
+
+              if (completedMilestone >= 5 && completedMilestone > fc.lastReportedCheckpoint) {
+                fc.reportCheckpoint(completedMilestone).then((cpRes) => {
+                  if (cpRes && cpRes.ok && !cpRes.already_reported) {
+                    if (cpRes.durability_lost && ui._combatState) {
+                      ui._combatState.durability = Math.max(0, ui._combatState.durability - Number(cpRes.durability_lost));
+                    }
+                    if (ui._combatState) ui._renderCombatHud();
+                    if (cpRes.new_drops && cpRes.new_drops.length && global.__MOAATH_EXTRACTION_ACTIVE__) {
+                      const dropNames = cpRes.new_drops.map((d) => `${global.MoaathForgeHub.getItemNameAr(d.item_id)} ×${d.qty}`).join(" • ");
+                      global.MoaathForgeHub.showToast(`🎁 طابق ${completedMilestone}: ${dropNames} — اضغط «الانسحاب الآمن» لحفظها!`);
+                    }
+                  }
+                }).catch(() => {});
+              }
+            }
+            return out;
+          };
+        }
+      }
+    },
 
     _removeCombatHud() {
+      global.__MOAATH_EXTRACTION_ACTIVE__ = false;
       document.body.classList.remove("ma-in-extraction-mode");
       clearInterval(this._recordSanitizerTimer);
       this._recordSanitizerTimer = null;
       if (this._retreatClickHandler) {
         document.removeEventListener("click", this._retreatClickHandler, true);
         this._retreatClickHandler = null;
+      }
+      // Restore temporarily masked record/weekly globals cleanly
+      if (this._savedWeeklyRivals !== null) {
+        global.__WEEKLY_RIVALS_90__ = this._savedWeeklyRivals;
+        this._savedWeeklyRivals = null;
+      }
+      if (this._savedArenaRecordObj !== null && global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.records) {
+        global.ArenaApp.profile.records.tower_match = this._savedArenaRecordObj;
+        this._savedArenaRecordObj = null;
       }
       const hud = document.getElementById("ma-extraction-hud");
       if (hud) hud.remove();
@@ -62,6 +170,11 @@
             el.style.display = "none";
           }
         }
+      });
+
+      // Fallback DOM guard: if any external module ever renders a Supreme Guardian modal in Extraction Mode, remove it immediately
+      document.querySelectorAll("#supremeGuardianOverlay38, #supremeGuardianHud38, [id*='supremeModal'], [id*='SupremeModal']").forEach((el) => {
+        el.remove();
       });
     },
 
@@ -91,10 +204,13 @@
       const nextCheckpoint = Math.max(5, Math.ceil(curFl / 5) * 5);
       const floorsLeft = Math.max(0, nextCheckpoint - curFl);
       const hasLoot = pending.length > 0;
+      const bossBeaten = Number(cs.highestDefeatedBossFloor || 0) >= 5;
 
       const statusLine = hasLoot
-        ? `<div style="font-size:10px;color:#4ade80;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">✅ غنائم معلّقة: ${pending.length} عنصر (~${pendingVal} عملة) • انسحب بأمان لحفظها!</div>`
-        : `<div style="font-size:10px;color:#fde047;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🎯 طابق ${curFl} • اهزم زعيم الطابق ${nextCheckpoint} (${floorsLeft > 0 ? `بقي ${floorsLeft}` : "الآن!"}) للحصول على الغنائم</div>`;
+        ? `<div style="font-size:10px;color:#4ade80;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">✅ غنائم معلّقة: ${pending.length} عنصر (~${pendingVal} عملة) • اضغط «انسحاب» لحفظها!</div>`
+        : bossBeaten
+          ? `<div style="font-size:10px;color:#38bdf8;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">⏳ جاري تأمين غنائم الطابق ${cs.highestDefeatedBossFloor}... يمكنك الانسحاب بأمان أو الصعود!</div>`
+          : `<div style="font-size:10px;color:#fde047;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🎯 طابق ${curFl} • اهزم زعيم الطابق ${nextCheckpoint} (${floorsLeft > 0 ? `بقي ${floorsLeft}` : "الآن!"}) للحصول على الغنائم</div>`;
 
       const toolsHtml = cs.tools && cs.tools.length ? `
         <div style="display:flex;gap:4px;margin-top:4px;overflow-x:auto;">
@@ -196,7 +312,7 @@
       } else if (extracted) {
         bodyHtml = `
           <div style="margin:10px 0;padding:10px;border-radius:10px;background:#0b1120;border:1px solid #22c55e66;font-size:12px;color:#cbd5e1;line-height:1.6;">
-            خرجت بأمان من <b>${towerName}</b> عند الطابق <b>${highestFloor}</b> دون أن تخسر أي غنائم إضافية.
+            خرجت بأمان من <b>${towerName}</b> عند الطابق <b>${highestFloor}</b>.
           </div>
         `;
       } else {
@@ -243,9 +359,26 @@
       hub.close();
       hub.closeModal();
 
-      // Explicitly disable classic Record-Breaker Supreme Guardian during Extraction runs
+      // Activate Extraction Mode Shield BEFORE launching TowerUI so Supreme Guardian CANNOT trigger!
+      global.__MOAATH_EXTRACTION_ACTIVE__ = true;
+      this._installSupremeGuardianShieldOnce();
+
       if (global.ArenaGuardian38 && typeof global.ArenaGuardian38.resetForSession === "function") {
         global.ArenaGuardian38.resetForSession(null);
+      }
+
+      // Temporarily isolate Extraction run from Weekly Rivals ("Alaa") & Record-Breaker threshold ("50")
+      this._savedWeeklyRivals = Array.isArray(global.__WEEKLY_RIVALS_90__) ? global.__WEEKLY_RIVALS_90__.slice() : [];
+      global.__WEEKLY_RIVALS_90__ = [];
+      if (global.ArenaApp) {
+        global.ArenaApp._activeArenaMode85 = "extraction";
+        if (global.ArenaApp.profile && global.ArenaApp.profile.records && global.ArenaApp.profile.records.tower_match) {
+          this._savedArenaRecordObj = global.ArenaApp.profile.records.tower_match;
+          global.ArenaApp.profile.records.tower_match = Object.assign({}, this._savedArenaRecordObj, {
+            currentRecord: 999999999,
+            holderPhone: ""
+          });
+        }
       }
 
       const ownedWeapons = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {};
@@ -263,6 +396,7 @@
         weaponLvl: Number(wpnInst.upgrade_level || 0),
         durability: Number(wpnInst.durability ?? 100),
         currentFloor: Number(run.start_floor || 1),
+        highestDefeatedBossFloor: Number(run.current_checkpoint || 0),
         userClickedRetreat: false,
         tools: equippedToolsObjs
       };
@@ -282,43 +416,6 @@
       clearInterval(this._recordSanitizerTimer);
       this._recordSanitizerTimer = setInterval(() => this._sanitizeExtractionOverlayDom(), 250);
 
-      const GameEngineClass = global.MoaathTowerEngine && global.MoaathTowerEngine.TowerEngine;
-      if (GameEngineClass && !GameEngineClass.prototype.__forgeExtractionHooked) {
-        GameEngineClass.prototype.__forgeExtractionHooked = true;
-        const origEmit = GameEngineClass.prototype._emit;
-        GameEngineClass.prototype._emit = function (ev, payload) {
-          const out = origEmit.apply(this, arguments);
-          const fc = global.MoaathForgeTowerClient;
-          const ui = global.MoaathExtractionTowerUI;
-          if (fc && fc.activeRun && ui && ui._combatState) {
-            const fl = Number((payload && payload.floor) || this.floor || ui._combatState.currentFloor || 1);
-            if (fl !== ui._combatState.currentFloor) {
-              ui._combatState.currentFloor = fl;
-              ui._renderCombatHud();
-            }
-            const completedMilestone = ev === "bossDecision"
-              ? (fl >= 5 ? Math.floor(fl / 5) * 5 : 0)
-              : (fl > 5 ? Math.floor((fl - 1) / 5) * 5 : 0);
-
-            if (completedMilestone >= 5 && completedMilestone > fc.lastReportedCheckpoint) {
-              fc.reportCheckpoint(completedMilestone).then((cpRes) => {
-                if (cpRes && cpRes.ok) {
-                  if (cpRes.durability_lost && ui._combatState) {
-                    ui._combatState.durability = Math.max(0, ui._combatState.durability - Number(cpRes.durability_lost));
-                  }
-                  ui._renderCombatHud();
-                  if (cpRes.new_drops && cpRes.new_drops.length) {
-                    const dropNames = cpRes.new_drops.map((d) => `${hub.getItemNameAr(d.item_id)} ×${d.qty}`).join(" • ");
-                    hub.showToast(`🎁 طابق ${completedMilestone}: ${dropNames} — اضغط «الانسحاب الآمن» لحفظها!`);
-                  }
-                }
-              }).catch(() => {});
-            }
-          }
-          return out;
-        };
-      }
-
       const personaId = (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.activeCharacterId) || "buddy";
 
       global.MoaathTowerUI.launch({
@@ -327,12 +424,14 @@
         seed: run.seed,
         sessionId: run.run_id,
         personaId,
+        nemesisBoss: null,
         opponentTargetScore: 999999999,
         globalRecordScore: 999999999,
-        supremeConfig: { enabled: false, hp: 0, triggerScore: 999999999 },
+        supremeConfig: { enabled: false, active: false, hp: 0, triggerScore: 999999999 },
         onComplete: async (summary) => {
           const clickedRetreat = Boolean(this._combatState && this._combatState.userClickedRetreat);
           const trackedFloor = Number((this._combatState && this._combatState.currentFloor) || 1);
+          const defeatedBossFl = Number((this._combatState && this._combatState.highestDefeatedBossFloor) || 0);
           this._removeCombatHud();
 
           const ov = document.getElementById("moaathTowerOverlay");
@@ -344,8 +443,11 @@
             return { ok: true, won: true, message: "تم الاستخراج الفوري بنجاح!" };
           }
 
+          hub.showToast("⏳ جاري تأمين واستخراج غنائمك من الخادم...");
+
           const highestFloor = Math.max(Number((summary && summary.highestFloor) || 1), trackedFloor);
           const floorsCleared = Number((summary && summary.floorsCleared) || 0);
+          const bossesDefeated = Number((summary && summary.bossesDefeated) || 0);
           const reason = String((summary && summary.reason) || "").toLowerCase();
           const timedOut = Boolean(
             reason.includes("time") ||
@@ -357,7 +459,16 @@
             (clickedRetreat || (summary && (summary.retreated || summary.safeRetreat)) || reason.includes("retreat") || reason.includes("extract"))
           );
 
-          const clearedMilestone = Math.floor(Math.max(floorsCleared, highestFloor - 1) / 5) * 5;
+          // Wait for any in-flight checkpoint call from Floor 5/10/... FIRST!
+          await client.waitPendingCheckpoints();
+
+          // Determine highest 5-floor milestone cleared (including retreating directly on Floor 5 Boss modal!)
+          const clearedMilestone = Math.max(
+            Math.floor(Math.max(floorsCleared, highestFloor - 1) / 5) * 5,
+            defeatedBossFl,
+            bossesDefeated * 5
+          );
+
           if (retreatedSafely && clearedMilestone >= 5 && client.lastReportedCheckpoint < clearedMilestone) {
             await client.reportCheckpoint(clearedMilestone).catch(() => {});
           }
