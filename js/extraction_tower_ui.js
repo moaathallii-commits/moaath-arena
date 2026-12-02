@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.1.0 (Live Supreme Boss Board Mechanics + 1-Click Boss Test Arena)
+// Moaath Arena — Extraction Tower UI v2.1.2 (Strict Overlay Visibility Guard + Complete Tower Match Engine)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -468,7 +468,12 @@
 
     _sanitizeExtractionOverlayDom() {
       const overlay = document.getElementById("moaathTowerOverlay");
-      if (!overlay) return;
+      if (!overlay || !this._isTowerOverlayOpen()) {
+        if (this._combatState && !this._combatState._launching) {
+          this._removeCombatHud();
+        }
+        return;
+      }
 
       overlay.querySelectorAll("div, span, p").forEach((el) => {
         if (el.closest && el.closest("#ma-extraction-hud")) return;
@@ -520,11 +525,25 @@
       this._recordSanitizerTimer = setInterval(() => this._sanitizeExtractionOverlayDom(), 1000);
     },
 
+    _isTowerOverlayOpen() {
+      const ov = document.getElementById("moaathTowerOverlay");
+      if (!ov) return false;
+      if (ov.classList.contains("hidden")) return false;
+      const cs = window.getComputedStyle(ov);
+      if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity || 1) <= 0.05) return false;
+      const rect = ov.getBoundingClientRect();
+      return rect.width > 120 && rect.height > 160;
+    },
+
     _renderCombatHud() {
       const cs = this._combatState;
       const hub = global.MoaathForgeHub;
       const client = global.MoaathForgeTowerClient;
-      if (!cs || !hub || !client || !client.activeRun) return;
+      if (!cs || !hub || !global.__MOAATH_EXTRACTION_ACTIVE__ || (!this._isTowerOverlayOpen() && !cs._launching)) {
+        const stray = document.getElementById("ma-extraction-hud");
+        if (stray) stray.remove();
+        return;
+      }
 
       let hud = document.getElementById("ma-extraction-hud");
       if (!hud) {
@@ -536,13 +555,14 @@
           "padding:5px 9px;color:#f8fafc;direction:rtl;font-family:system-ui,sans-serif;",
           "box-shadow:0 6px 22px rgba(0,0,0,0.85);backdrop-filter:blur(6px);"
         ].join("");
-        document.body.appendChild(hud);
+        const hostOv = document.getElementById("moaathTowerOverlay") || document.body;
+        hostOv.appendChild(hud);
       }
 
-      const pending = (client.activeRun.pending_loot || []);
+      const pending = (client && client.activeRun && client.activeRun.pending_loot) || [];
       const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const pendingVal = pending.reduce((sum, d) => sum + Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 10) * Number(d.qty || 1), 0);
-      const curFl = Number(cs.currentFloor || client.activeRun.start_floor || 1);
+      const curFl = Number(cs.currentFloor || (client && client.activeRun && client.activeRun.start_floor) || 1);
       const nextCheckpoint = Math.max(5, Math.ceil(curFl / 5) * 5);
       const floorsLeft = Math.max(0, nextCheckpoint - curFl);
       const hasLoot = pending.length > 0;
@@ -739,8 +759,16 @@
     launchExtractionGameplay(run, towerMeta, launchOpts = {}) {
       const hub = global.MoaathForgeHub;
       const client = global.MoaathForgeTowerClient;
-      if (!global.MoaathTowerUI || typeof global.MoaathTowerUI.launch !== "function") {
-        hub.showToast("بدأت الجولة على الخادم، لكن محرك البرج غير محمّل في الصفحة.", true);
+      if (
+        !global.MoaathTowerUI ||
+        typeof global.MoaathTowerUI.launch !== "function" ||
+        !global.MoaathTowerEngine ||
+        !global.MoaathTowerEngine.TowerEngine ||
+        !global.MoaathTowerBoard ||
+        !global.MoaathTowerBoard.TowerBoard
+      ) {
+        this._removeCombatHud();
+        hub.showToast("⚠️ ملفات محرك البرج غير محدثة في مجلد js/tower_match/ — تأكد من رفع tower_board.js و tower_engine.js داخل js/tower_match/", true);
         return;
       }
 
@@ -812,6 +840,14 @@
 
       const personaId = (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.activeCharacterId) || "buddy";
 
+      if (this._combatState) this._combatState._launching = true;
+      setTimeout(() => {
+        if (this._combatState) {
+          this._combatState._launching = false;
+          if (!this._isTowerOverlayOpen()) this._removeCombatHud();
+          else this._renderCombatHud();
+        }
+      }, 650);
       global.MoaathTowerUI.launch({
         mode: "record",
         arenaMode: "extraction",

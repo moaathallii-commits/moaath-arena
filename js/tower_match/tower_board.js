@@ -1052,8 +1052,6 @@
       clearedCount += Number((extra.totals && extra.totals.clearedCount) || 0);
       return { clearedCount, label, vfxKind, affectedCells, center: { r: midR, c: midC }, boardAfter: extra.boardAfter };
     }
-  }
-
 
     // ========================================================================
     // v4.2: قدرات الزعماء المطلقين الخمسة الفعلية داخل الرقعة
@@ -1212,6 +1210,7 @@
       }
       return changed;
     }
+  }
 
   window.MoaathTowerBoard = { version: "4.2", createSeededRNG, TowerBoard };
 })();

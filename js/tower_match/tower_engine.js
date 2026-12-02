@@ -345,7 +345,7 @@
         };
       }
       return baseTheme;
-    },
+    }
 
     _triggerTowerSupremeBossAbility(customAbilityId = null) {
       const bp = this.towerBossProfile;
@@ -469,7 +469,7 @@
         state: this.getPublicState()
       });
       return true;
-    },
+    }
 
     activateExtractionTool(toolId) {
       if (this.status !== "playing") return { ok: false };
@@ -492,7 +492,7 @@
       const snap = this.board.getSnapshot();
       this._emit("extractionToolActivated", { toolId: id, label, boardAfter: snap, state: this.getPublicState() });
       return { ok: true, label, boardAfter: snap };
-    },
+    }
 
     _checkFinisherState() {
       if (this.guardianHp <= 0 || this._finisherExecutedThisFloor) {
