@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.0.1 (Boss HP Fix + Zero-Shake Smooth Board)
+// Moaath Arena — Extraction Tower UI v2.1.0 (Live Supreme Boss Board Mechanics + 1-Click Boss Test Arena)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -220,7 +220,10 @@
           ` : ""}
 
           ${previewOnly
-            ? `<button type="button" id="ma-boss-ok-btn" style="width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,${accent},#1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">حسناً — فهمت قدراته ✓</button>`
+            ? `<div style="display:flex;flex-direction:column;gap:7px;">
+                 <button type="button" id="ma-boss-test-now-btn" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,${isFinal ? "#dc2626,#7f1d1d" : accent + ",#b45309"});color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 5px 16px ${accent}55;">🧪 اختبر مواجهة هذا الزعيم فوراً (طابق 5 مجاناً)</button>
+                 <button type="button" id="ma-boss-ok-btn" style="width:100%;padding:8px;border:1px solid #475569;border-radius:9px;background:#1e293b;color:#cbd5e1;font-weight:700;font-size:12px;cursor:pointer;">إغلاق</button>
+               </div>`
             : `<button type="button" id="ma-boss-fight-btn" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,${isFinal ? "#dc2626,#7f1d1d" : accent + ",#b45309"});color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;box-shadow:0 6px 18px ${accent}55;">⚔️ بدء المواجهة الآن!</button>`}
         </div>
       `);
@@ -232,6 +235,13 @@
       card.querySelector("#ma-boss-close-x").addEventListener("click", closeFn);
       const okBtn = card.querySelector("#ma-boss-ok-btn");
       if (okBtn) okBtn.addEventListener("click", () => hub.closeModal());
+      const testBtn = card.querySelector("#ma-boss-test-now-btn");
+      if (testBtn) {
+        testBtn.addEventListener("click", () => {
+          hub.closeModal();
+          this.startBossTestBattle(boss.tower_id || "tower_flame_ash");
+        });
+      }
       const fightBtn = card.querySelector("#ma-boss-fight-btn");
       if (fightBtn) fightBtn.addEventListener("click", closeFn);
     },
@@ -362,6 +372,7 @@
           proto.__forgeExtractionHookedV201 = true;
           const origEmit = proto._emit;
           proto._emit = function (ev, payload) {
+            global.__ACTIVE_TOWER_ENGINE_INSTANCE__ = this;
             if (global.__MOAATH_EXTRACTION_ACTIVE__) {
               if (ev === "ceilingGuardian" || ev === "supremeGuardian") {
                 return;
@@ -379,7 +390,16 @@
 
             const fc = global.MoaathForgeTowerClient;
             const ui = global.MoaathExtractionTowerUI;
-            if (global.__MOAATH_EXTRACTION_ACTIVE__ && fc && fc.activeRun && ui && ui._combatState) {
+            if (global.__MOAATH_EXTRACTION_ACTIVE__ && ev === "towerBossAbility" && payload) {
+              if (ui && ui._combatState) {
+                ui._combatState.lastAbilityLabel = payload.label || "";
+                ui._renderCombatHud();
+              }
+              if (global.MoaathForgeHub && payload.label) {
+                global.MoaathForgeHub.showToast(payload.label);
+              }
+            }
+            if (global.__MOAATH_EXTRACTION_ACTIVE__ && ui && ui._combatState && (fc && fc.activeRun || ui._combatState.isBossTest)) {
               const fl = Number((payload && payload.floor) || this.floor || ui._combatState.currentFloor || 1);
               if (fl !== ui._combatState.currentFloor) {
                 ui._combatState.currentFloor = fl;
@@ -420,6 +440,8 @@
 
     _removeCombatHud() {
       global.__MOAATH_EXTRACTION_ACTIVE__ = false;
+      global.__ACTIVE_TOWER_BOSS_PROFILE__ = null;
+      global.__ACTIVE_EXTRACTION_START_FLOOR__ = 1;
       document.body.classList.remove("ma-in-extraction-mode");
       clearInterval(this._recordSanitizerTimer);
       this._recordSanitizerTimer = null;
@@ -528,9 +550,11 @@
 
       const boss = cs.supremeBoss;
       const onBossFloor = curFl % 5 === 0 || (boss && boss.threatTier === "OMEGA_FINAL");
-      const bossAbilityLine = (boss && onBossFloor && Array.isArray(boss.abilities))
-        ? `<div style="font-size:9.5px;color:${boss.threatTier === "OMEGA_FINAL" ? "#fca5a5" : "#fdba74"};font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">⚠️ ${boss.nameAr.split("—")[0].trim()}: ${boss.abilities.map((a) => `${a.icon} ${a.tagAr}`).join(" • ")}</div>`
-        : "";
+      const bossAbilityLine = cs.lastAbilityLabel
+        ? `<div style="font-size:9.5px;color:#fca5a5;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${cs.lastAbilityLabel}</div>`
+        : (boss && onBossFloor && Array.isArray(boss.abilities))
+          ? `<div style="font-size:9.5px;color:${boss.threatTier === "OMEGA_FINAL" ? "#fca5a5" : "#fdba74"};font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">⚠️ ${boss.nameAr.split("—")[0].trim()}: ${boss.abilities.map((a) => `${a.icon} ${a.tagAr}`).join(" • ")}</div>`
+          : "";
       const statusLine = hasLoot
         ? `<div style="font-size:10px;color:#4ade80;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">✅ غنائم معلّقة: ${pending.length} عنصر (~${pendingVal} عملة) • اضغط «انسحاب» لحفظها!</div>${bossAbilityLine}`
         : bossBeaten
@@ -589,7 +613,15 @@
               });
               return;
             } else {
-              hub.showToast("✨ تم تفعيل الأداة التكتيكية بنجاح!");
+              const liveEng = global.__ACTIVE_TOWER_ENGINE_INSTANCE__;
+              let fxRes = null;
+              if (usedObj && liveEng && typeof liveEng.activateExtractionTool === "function") {
+                fxRes = liveEng.activateExtractionTool(usedObj.template_id);
+                if (fxRes && fxRes.boardAfter && global.TowerPixiBoard99 && typeof global.TowerPixiBoard99.syncSnapshot === "function") {
+                  global.TowerPixiBoard99.syncSnapshot(fxRes.boardAfter, { animateNewFromTop: false });
+                }
+              }
+              hub.showToast((fxRes && fxRes.label) || "✨ تم تفعيل الأداة التكتيكية بنجاح!");
             }
             this._renderCombatHud();
           } else {
@@ -673,7 +705,38 @@
       });
     },
 
-    launchExtractionGameplay(run, towerMeta) {
+    startBossTestBattle(towerId) {
+      const hub = global.MoaathForgeHub;
+      const boss = this.getSupremeBossForTower(towerId);
+      const towers = (global.MoaathForgeTowerClient && global.MoaathForgeTowerClient.getTowers()) || [];
+      const tMeta = towers.find((x) => x.id === towerId) || { id: towerId, ar: boss.titleAr || "ساحة اختبار الزعيم" };
+
+      const ownedWeapons = Object.values((hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {});
+      const chosenWpn = ownedWeapons.find((w) => w.instance_id === this.selectedWeaponId) || ownedWeapons[0] || {
+        instance_id: "test_wpn",
+        template_id: boss.mythicWeaponId && boss.mythicWeaponId !== "all_four_mythics" ? boss.mythicWeaponId : "wpn_iron_blade",
+        upgrade_level: 7,
+        durability: 100
+      };
+
+      const syntheticRun = {
+        run_id: `boss_test_${Date.now()}`,
+        tower_id: towerId,
+        gate_id: "gold",
+        weapon_instance_id: chosenWpn.instance_id,
+        weapon_template_id: chosenWpn.template_id,
+        equipped_tools: [],
+        seed: Math.floor(100000 + Math.random() * 899999),
+        start_floor: 5,
+        current_checkpoint: 0,
+        loot_quality: "low_grade",
+        is_boss_test_sandbox: true
+      };
+
+      this.launchExtractionGameplay(syntheticRun, tMeta, { isBossTest: true });
+    },
+
+    launchExtractionGameplay(run, towerMeta, launchOpts = {}) {
       const hub = global.MoaathForgeHub;
       const client = global.MoaathForgeTowerClient;
       if (!global.MoaathTowerUI || typeof global.MoaathTowerUI.launch !== "function") {
@@ -714,9 +777,15 @@
         .filter((t) => t && Number(t.uses_remaining || 0) > 0)
         .map((t) => Object.assign({}, t));
 
+      const activeBossProfile = this.getSupremeBossForTower(run.tower_id);
+      global.__ACTIVE_TOWER_BOSS_PROFILE__ = activeBossProfile;
+      global.__ACTIVE_EXTRACTION_START_FLOOR__ = Number(run.start_floor || 1);
+
       this._combatState = {
         towerName: (towerMeta && towerMeta.ar) || run.tower_id,
-        supremeBoss: this.getSupremeBossForTower(run.tower_id),
+        supremeBoss: activeBossProfile,
+        isBossTest: Boolean(launchOpts && launchOpts.isBossTest || run.is_boss_test_sandbox),
+        lastAbilityLabel: "",
         weaponTemplateId: run.weapon_template_id,
         weaponName: hub.getItemNameAr(run.weapon_template_id),
         weaponLvl: Number(wpnInst.upgrade_level || 0),
@@ -749,6 +818,8 @@
         seed: run.seed,
         sessionId: run.run_id,
         personaId,
+        startFloor: Number(run.start_floor || 1),
+        towerBossProfile: activeBossProfile,
         nemesisBoss: null,
         opponentTargetScore: 999999999,
         globalRecordScore: 999999999,
@@ -765,7 +836,9 @@
           if (legacyRes) legacyRes.classList.add("hidden");
 
           if (!client.activeRun) {
-            return { ok: true, won: true, message: "تم الاستخراج الفوري بنجاح!" };
+            hub.open("towers");
+            hub.showToast("🧪 انتهت جولة اختبار الزعيم المطلق!");
+            return { ok: true, won: true, message: "انتهى اختبار الزعيم المطلق" };
           }
 
           hub.showToast("⏳ جاري تأمين واستخراج غنائمك من الخادم...");

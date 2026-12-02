@@ -45,7 +45,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=115";
+      s.src = src + "?v=116";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -208,8 +208,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.0.1",
-    build: 115,
+    version: "2.1.0",
+    build: 116,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
