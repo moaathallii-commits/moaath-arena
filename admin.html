@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة إدارة عالم تحديات معاذ — LiveOps & Sandbox v1.6.1</title>
+  <title>لوحة إدارة عالم تحديات معاذ — LiveOps & Pool Control v1.7.0</title>
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; padding: 16px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0b1120; color: #f8fafc; }
@@ -13,7 +13,7 @@
     .card { background: #131c31; border: 1px solid #24324d; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
     .card h2 { font-size: 15px; margin: 0 0 10px; color: #fbbf24; }
     label { display: block; font-size: 13px; color: #cbd5e1; margin: 8px 0 4px; }
-    input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0b1120; color: #f8fafc; font-size: 14px; }
+    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0b1120; color: #f8fafc; font-size: 14px; }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     button { flex: 1; min-width: 145px; padding: 10px 12px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; color: #fff; background: #2563eb; }
     button.warn { background: #d97706; }
@@ -28,7 +28,7 @@
 <body>
   <div class="wrap">
     <h1>لوحة إدارة الحدادة والأبراج — moaath-arena</h1>
-    <div class="badge">Build #106 • v1.6.1 • Dual-Auth Ready • فرع test</div>
+    <div class="badge">Build #109 • v1.7.0 • Phase 2 Ready • فرع test</div>
 
     <div class="card">
       <h2>1. الاتصال بالخادم والمصادقة الإدارية</h2>
@@ -43,20 +43,37 @@
     </div>
 
     <div class="card">
-      <h2>2. مختبر حساب التجربة المعزول (Sandbox)</h2>
-      <label>معرّف حساب التجربة (انسخه من شريط الحدادة داخل التطبيق — مثال: arena_0965461504):</label>
+      <h2>2. التحكم العام بوعاء مكافآت الـ 6 ساعات (Pool Seed Control)</h2>
+      <label>قيمة المكافأة الافتراضية لكل دورة 6 ساعات (عملة — الافتراضي 100 عملة، اجعلها 0 لإلغاء البذرة الافتراضية):</label>
+      <input id="poolSeedAmount" type="number" min="0" value="100" dir="ltr" />
+      <label>نطاق التطبيق:</label>
+      <select id="poolTowerScope">
+        <option value="all">جميع الأبراج العنصرية الأربعة</option>
+        <option value="tower_flame_ash">برج اللهب والرماد فقط</option>
+        <option value="tower_frost_storm">برج الصقيع والعاصفة فقط</option>
+        <option value="tower_plague_roots">برج الجذور والسموم فقط</option>
+        <option value="tower_dawn_eclipse">برج الفجر والكسوف فقط</option>
+      </select>
+      <div class="row">
+        <button class="ok" onclick="applyPoolSeed(true)">💾 حفظ وتطبيق فوراً على الـ 6 ساعات الحالية</button>
+        <button class="warn" onclick="runGlobalAction('rotate_pool')">🔄 فحص وتدوير الدورة الآن</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. مختبر حساب التجربة المعزول (Sandbox)</h2>
+      <label>معرّف حساب التجربة (مثال: arena_09111111111):</label>
       <input id="sandboxUid" type="text" placeholder="arena_09xxxxxxxx" dir="ltr" />
       <div class="row">
         <button class="ok" onclick="runSandbox('grant_full_kit', { upgrade_level: 7, god_roll: true })">منح الحقيبة الكاملة (24 سلاح + 6 أدوات + 10,000 تجربة)</button>
         <button onclick="runSandbox('grant_test_bonus', { amount: 5000 })">+5,000 رصيد تجربة</button>
         <button onclick="runSandbox('unlock_checkpoints', { tower_id: 'all' })">فتح محطات 25..450</button>
-        <button class="warn" onclick="runSandbox('rotate_pool')">فحص وتدوير صندوق الـ 6 ساعات</button>
         <button class="danger" onclick="runSandbox('reset_sandbox')">تصفير حساب التجربة</button>
       </div>
     </div>
 
     <div class="card">
-      <h2>3. سجل الاستجابات (Live JSON Output)</h2>
+      <h2>4. سجل الاستجابات (Live JSON Output)</h2>
       <pre id="output">جاهز للاختبار...</pre>
       <div id="assetPreview" class="grid-icons"></div>
     </div>
@@ -74,11 +91,39 @@
       catch (err) { logOut({ ok: false, error: err.message }); }
     }
 
+    async function applyPoolSeed(applyNow) {
+      const secret = document.getElementById("adminSecret").value.trim();
+      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
+      const amount = Number(document.getElementById("poolSeedAmount").value || 0);
+      const towerId = document.getElementById("poolTowerScope").value;
+      logOut("جاري ضبط وعاء الـ 6 ساعات على " + amount + " عملة...");
+      try {
+        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
+          secret,
+          { action: "set_pool_seed", amount, tower_id: towerId, apply_now: applyNow },
+          document.getElementById("workerUrl").value
+        ));
+      } catch (err) { logOut({ ok: false, error: err.message }); }
+    }
+
+    async function runGlobalAction(action) {
+      const secret = document.getElementById("adminSecret").value.trim();
+      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
+      logOut("جاري تنفيذ " + action + " ...");
+      try {
+        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
+          secret,
+          { action },
+          document.getElementById("workerUrl").value
+        ));
+      } catch (err) { logOut({ ok: false, error: err.message }); }
+    }
+
     async function runSandbox(action, extra = {}) {
       const secret = document.getElementById("adminSecret").value.trim();
       const targetUid = document.getElementById("sandboxUid").value.trim();
       if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
-      if (!targetUid) return logOut("تنبيه: أدخل معرّف اللاعب (مثل arena_0965461504).");
+      if (!targetUid) return logOut("تنبيه: أدخل معرّف اللاعب (مثل arena_09111111111).");
       logOut("جاري تنفيذ أمر المختبر: " + action + " ...");
       try {
         logOut(await window.MoaathAdminLiveOps.runSandboxAction(
