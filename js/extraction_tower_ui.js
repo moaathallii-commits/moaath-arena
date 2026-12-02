@@ -1,19 +1,19 @@
-// Moaath Arena — Extraction Tower UI v1.6.3 (Real Gameplay Launch + 6h Pools + Dark RPG Controls)
+// Moaath Arena — Extraction Tower UI v1.7.0 (Live In-Combat HUD + Tool Belt + Loot Preview + Accurate Extraction Report)
 (function (global) {
   "use strict";
 
   const TOWER_THEME_MAP = {
-    tower_flame_ash:    { label: "🔥 النار والأرض",      border: "#f97316", bg: "linear-gradient(135deg, rgba(154,52,18,0.45), rgba(15,23,42,0.96))" },
-    tower_frost_storm:  { label: "❄️ الجليد والبرق",     border: "#38bdf8", bg: "linear-gradient(135deg, rgba(3,105,161,0.45), rgba(15,23,42,0.96))" },
-    tower_plague_roots: { label: "🌿 الطبيعة والسم",     border: "#22c55e", bg: "linear-gradient(135deg, rgba(21,128,61,0.45), rgba(15,23,42,0.96))" },
-    tower_dawn_eclipse: { label: "☀️ الضوء والظلام",     border: "#eab308", bg: "linear-gradient(135deg, rgba(161,98,7,0.45), rgba(15,23,42,0.96))" },
-    tower_four_legends: { label: "👑 الأساطير الأربعة",  border: "#ef4444", bg: "linear-gradient(135deg, rgba(153,27,27,0.55), rgba(15,23,42,0.96))" }
+    tower_flame_ash:    { label: "🔥 النار والأرض",      border: "#f97316", bg: "linear-gradient(135deg, rgba(154,52,18,0.45), rgba(15,23,42,0.96))", summit: "نصل البركان الخارق" },
+    tower_frost_storm:  { label: "❄️ الجليد والبرق",     border: "#38bdf8", bg: "linear-gradient(135deg, rgba(3,105,161,0.45), rgba(15,23,42,0.96))", summit: "قلب الصقيع الأسطوري" },
+    tower_plague_roots: { label: "🌿 الطبيعة والسم",     border: "#22c55e", bg: "linear-gradient(135deg, rgba(21,128,61,0.45), rgba(15,23,42,0.96))", summit: "جذر العالم الخارق" },
+    tower_dawn_eclipse: { label: "☀️ الضوء والظلام",     border: "#eab308", bg: "linear-gradient(135deg, rgba(161,98,7,0.45), rgba(15,23,42,0.96))",  summit: "فجر السماء الأسطوري" },
+    tower_four_legends: { label: "👑 الأساطير الأربعة",  border: "#ef4444", bg: "linear-gradient(135deg, rgba(153,27,27,0.55), rgba(15,23,42,0.96))", summit: "خزينة الأساطير التراكمية" }
   };
 
   const GATE_OPTIONS = [
-    { id: "bronze", name: "البرونزية", range: "+0 إلى +3", fee: "مجانية / 25", color: "#cd7f32" },
-    { id: "silver", name: "الفضية",    range: "+4 إلى +6", fee: "75 عملة",     color: "#cbd5e1" },
-    { id: "gold",   name: "الذهبية",   range: "+7 إلى +10", fee: "200 عملة",   color: "#facc15" }
+    { id: "bronze", name: "البرونزية", range: "+0 إلى +3", fee: "مجانية / 25", color: "#cd7f32", drops: ["mat_scrap", "mat_steel", "mat_boss_shard"] },
+    { id: "silver", name: "الفضية",    range: "+4 إلى +6", fee: "75 عملة",     color: "#cbd5e1", drops: ["mat_steel", "mat_boss_shard", "mat_energy_core", "mat_protect_stone"] },
+    { id: "gold",   name: "الذهبية",   range: "+7 إلى +10", fee: "200 عملة",   color: "#facc15", drops: ["mat_boss_shard", "mat_energy_core", "mat_protect_stone", "mat_blueprint"] }
   ];
 
   function formatCountdown(endsAt) {
@@ -26,7 +26,188 @@
   const ExtractionTowerUI = {
     selectedWeaponId: "",
     selectedGateId: "bronze",
+    selectedStartFloor: 1,
+    selectedToolIds: [],
     useFreeTicket: true,
+    _combatState: null,
+    _recordSanitizerTimer: null,
+
+    _removeCombatHud() {
+      document.body.classList.remove("ma-in-extraction-mode");
+      clearInterval(this._recordSanitizerTimer);
+      this._recordSanitizerTimer = null;
+      const hud = document.getElementById("ma-extraction-hud");
+      if (hud) hud.remove();
+      this._combatState = null;
+    },
+
+    _hideFakeRecordLinesInDom() {
+      const overlay = document.getElementById("moaathTowerOverlay");
+      if (!overlay) return;
+      overlay.querySelectorAll("div, span, p").forEach((el) => {
+        if (el.closest && el.closest("#ma-extraction-hud")) return;
+        if (el.children && el.children.length > 2) return;
+        const txt = (el.textContent || "").trim();
+        if (txt.includes("9,999,999") || txt.includes("9999999") || txt.includes("9,999,9")) {
+          el.style.display = "none";
+        }
+      });
+    },
+
+    _renderCombatHud() {
+      const cs = this._combatState;
+      const hub = global.MoaathForgeHub;
+      const client = global.MoaathForgeTowerClient;
+      if (!cs || !hub || !client || !client.activeRun) return;
+
+      let hud = document.getElementById("ma-extraction-hud");
+      if (!hud) {
+        hud = document.createElement("div");
+        hud.id = "ma-extraction-hud";
+        hud.style.cssText = [
+          "position:fixed;left:8px;right:8px;bottom:8px;z-index:2150005;",
+          "background:rgba(8,14,28,0.94);border:1.5px solid #f59e0b;border-radius:14px;",
+          "padding:7px 10px;color:#f8fafc;direction:rtl;font-family:system-ui,sans-serif;",
+          "box-shadow:0 8px 26px rgba(0,0,0,0.8);backdrop-filter:blur(6px);"
+        ].join("");
+        document.body.appendChild(hud);
+      }
+
+      const pending = (client.activeRun.pending_loot || []);
+      const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
+      const pendingVal = pending.reduce((sum, d) => sum + Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 10) * Number(d.qty || 1), 0);
+      const curFl = Number(cs.currentFloor || client.activeRun.start_floor || 1);
+      const nextMilestone = Math.ceil(Math.max(1, curFl) / 5) * 5;
+      const floorsToNext = Math.max(0, nextMilestone - curFl);
+      const hasLoot = pending.length > 0;
+
+      const bannerHtml = !hasLoot
+        ? `<div style="font-size:10.5px;color:#fde047;font-weight:800;">🎯 الطابق ${curFl} • متبقي ${floorsToNext || 1} طوابق لأولى الغنائم (طابق ${nextMilestone}) — الانسحاب قبل طابق 5 يُنهي الجولة بدون غنائم</div>`
+        : `<div style="font-size:10.5px;color:#4ade80;font-weight:800;">✅ غنائم معلّقة: ${pending.length} عنصر (~${pendingVal} عملة) — انسحب بأمان لحفظها أو اصعد أعمق!</div>`;
+
+      const toolsHtml = cs.tools && cs.tools.length ? `
+        <div style="display:flex;gap:5px;margin-top:6px;overflow-x:auto;">
+          ${cs.tools.map((t) => {
+            const left = Number(t.uses_remaining || 0);
+            return `
+              <button type="button" class="ma-live-tool-btn" data-inst="${t.instance_id}" ${left <= 0 ? "disabled" : ""} style="flex:1;min-width:92px;display:flex;align-items:center;justify-content:center;gap:4px;padding:5px 7px;border-radius:8px;border:1px solid ${left > 0 ? "#38bdf8" : "#334155"};background:${left > 0 ? "#0f172a" : "#020617"};color:${left > 0 ? "#e0f2fe" : "#64748b"};font-size:10.5px;font-weight:800;cursor:pointer;">
+                <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:18px;height:18px;object-fit:contain;" />
+                <span>${hub.getItemNameAr(t.template_id).split(" ")[0]} (${left})</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      ` : "";
+
+      hud.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <img src="${hub.resolveAssetIcon(cs.weaponTemplateId)}" style="width:22px;height:22px;object-fit:contain;" />
+            <span style="font-size:11.5px;font-weight:900;color:#fbbf24;">${cs.towerName}</span>
+          </div>
+          <span style="font-size:11px;color:${cs.durability < 30 ? "#f87171" : "#86efac"};font-weight:800;">⚔️ ${cs.weaponName} (+${cs.weaponLvl}) • متانة ${cs.durability}%</span>
+        </div>
+        ${bannerHtml}
+        ${toolsHtml}
+      `;
+
+      hud.querySelectorAll(".ma-live-tool-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const tInst = btn.getAttribute("data-inst");
+          btn.disabled = true;
+          const res = await client.useTool(tInst);
+          if (res && res.ok) {
+            const usedObj = cs.tools.find((x) => x.instance_id === tInst);
+            if (usedObj) usedObj.uses_remaining = Math.max(0, Number(usedObj.uses_remaining || 1) - 1);
+            if (res.effect && res.effect.new_durability !== undefined) {
+              cs.durability = Number(res.effect.new_durability);
+              hub.showToast(`🔧 زيت الصيانة: ارتفعت متانة سلاحك إلى ${cs.durability}%!`);
+            } else if (res.status === "extracted") {
+              // Instant Extract Key succeeded immediately on server!
+              this._removeCombatHud();
+              const ov = document.getElementById("moaathTowerOverlay");
+              if (ov) ov.style.display = "none";
+              await hub.syncLiveData();
+              hub.open("towers");
+              this.showExtractionSummaryModal({
+                extracted: true,
+                towerName: cs.towerName,
+                highestFloor: curFl,
+                loot: res.extracted_loot || [],
+                viaInstantKey: true
+              });
+              return;
+            } else {
+              hub.showToast("✨ تم تفعيل الأداة التكتيكية بنجاح!");
+            }
+            this._renderCombatHud();
+          } else {
+            hub.showToast((res && res.messageAr) || "تعذّر تفعيل الأداة.", true);
+            this._renderCombatHud();
+          }
+        });
+      });
+    },
+
+    showExtractionSummaryModal({ extracted, towerName, highestFloor, loot = [], relicSaved = null, viaInstantKey = false, earlyExit = false }) {
+      const hub = global.MoaathForgeHub;
+      const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
+      const totalVal = loot.reduce((s, d) => {
+        if (d.quality === "low_grade") return s;
+        return s + Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0) * Number(d.qty || 1);
+      }, 0);
+
+      const title = extracted
+        ? (viaInstantKey ? "🗝️ استخراج فوري ناجح!" : "🏆 استخراج آمن ناجح!")
+        : (earlyExit ? "⚠️ خروج مبكر قبل محطة الغنائم" : "💀 سقطت داخل البرج");
+      const accent = extracted ? "#22c55e" : (earlyExit ? "#f59e0b" : "#ef4444");
+
+      const lootHtml = loot.length ? `
+        <div style="margin:10px 0;">
+          <div style="font-size:12px;font-weight:800;color:#fde047;margin-bottom:6px;">🎁 الغنائم المحفوظة في حقيبتك (${loot.length}):</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:6px;">
+            ${loot.map((d) => {
+              const isStd = d.quality !== "low_grade";
+              const refP = Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0);
+              return `
+                <div style="background:#0b1120;border:1px solid ${isStd ? "#f59e0b" : "#475569"};border-radius:9px;padding:7px;text-align:center;">
+                  <img src="${hub.resolveAssetIcon(d.item_id)}" style="width:44px;height:44px;object-fit:contain;" />
+                  <div style="font-size:11px;font-weight:800;color:#fff;">${hub.getItemNameAr(d.item_id)} ×${d.qty}</div>
+                  <div style="font-size:9.5px;color:${isStd ? "#86efac" : "#94a3b8"};">${isStd ? `✦ أصلي (${refP * d.qty} عملة)` : "⚒️ تذكرة (للتصنيع)"}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          ${totalVal > 0 ? `<div style="margin-top:8px;padding:7px;border-radius:8px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">💰 إجمالي قيمة الغنائم الأصلية عند الحداد: ${totalVal.toLocaleString()} عملة</div>` : ""}
+        </div>
+      ` : `
+        <div style="margin:10px 0;padding:10px;border-radius:10px;background:#0b1120;border:1px solid #334155;font-size:12px;color:#cbd5e1;line-height:1.6;">
+          ${earlyExit
+            ? `انسحبت عند <b>الطابق ${highestFloor}</b> قبل الوصول لأول زعيم (<b>الطابق 5</b>)، لذلك أُغلقت الجولة بدون غنائم. في المرة القادمة اهزم زعيم الطابق 5 ثم انسحب بأمان!`
+            : `أُغلقت الجولة عند <b>الطابق ${highestFloor}</b> واحترقت الغنائم غير المستخرجة.`}
+          ${relicSaved ? `<div style="margin-top:6px;color:#fde047;font-weight:800;">🛡️ أنقذت «تميمة الناجي» لك: ${hub.getItemNameAr(relicSaved.item_id)} ×${relicSaved.qty}!</div>` : ""}
+        </div>
+      `;
+
+      const card = hub.showModal(`
+        <div style="text-align:center;margin-bottom:8px;">
+          <div style="font-size:16px;font-weight:900;color:${accent};">${title}</div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${towerName} • أعلى طابق: ${highestFloor}</div>
+        </div>
+        ${lootHtml}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+          <button type="button" id="ma-rep-go-towers" style="padding:10px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">🗼 العودة للأبراج</button>
+          <button type="button" id="ma-rep-go-forge" style="padding:10px;border:none;border-radius:9px;background:#d97706;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">⚒️ ورشة الحدادة</button>
+        </div>
+      `);
+
+      card.querySelector("#ma-rep-go-towers").addEventListener("click", () => hub.closeModal());
+      card.querySelector("#ma-rep-go-forge").addEventListener("click", () => {
+        hub.closeModal();
+        hub.activeTab = "forge";
+        hub.renderTab("forge");
+      });
+    },
 
     launchExtractionGameplay(run, towerMeta) {
       const hub = global.MoaathForgeHub;
@@ -36,10 +217,33 @@
         return;
       }
 
-      // Close Forge overlay so the player enters the real Tower gameplay immediately!
       hub.close();
+      hub.closeModal();
 
-      // Hook the core game's TowerEngine._emit once to record 5-floor checkpoints live
+      const ownedWeapons = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {};
+      const wpnInst = ownedWeapons[run.weapon_instance_id] || {};
+      const ownedTools = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.tools) || {};
+      const equippedToolsObjs = (run.equipped_tools || [])
+        .map((id) => ownedTools[id])
+        .filter((t) => t && Number(t.uses_remaining || 0) > 0)
+        .map((t) => Object.assign({}, t));
+
+      this._combatState = {
+        towerName: (towerMeta && towerMeta.ar) || run.tower_id,
+        weaponTemplateId: run.weapon_template_id,
+        weaponName: hub.getItemNameAr(run.weapon_template_id),
+        weaponLvl: Number(wpnInst.upgrade_level || 0),
+        durability: Number(wpnInst.durability ?? 100),
+        currentFloor: Number(run.start_floor || 1),
+        tools: equippedToolsObjs
+      };
+
+      document.body.classList.add("ma-in-extraction-mode");
+      this._renderCombatHud();
+      clearInterval(this._recordSanitizerTimer);
+      this._recordSanitizerTimer = setInterval(() => this._hideFakeRecordLinesInDom(), 350);
+
+      // Hook the core game's TowerEngine._emit once to record 5-floor checkpoints & track floor live
       const GameEngineClass = global.MoaathTowerEngine && global.MoaathTowerEngine.TowerEngine;
       if (GameEngineClass && !GameEngineClass.prototype.__forgeExtractionHooked) {
         GameEngineClass.prototype.__forgeExtractionHooked = true;
@@ -47,14 +251,27 @@
         GameEngineClass.prototype._emit = function (ev, payload) {
           const out = origEmit.apply(this, arguments);
           const fc = global.MoaathForgeTowerClient;
-          if ((ev === "bossDecision" || ev === "floorCleared") && fc && fc.activeRun) {
-            const fl = Number((payload && payload.floor) || this.floor || 0);
-            if (fl >= 5 && fl % 5 === 0) {
-              fc.reportCheckpoint(fl).then((cpRes) => {
-                if (cpRes && cpRes.ok && cpRes.new_drops && cpRes.new_drops.length && global.ArenaApp && global.ArenaApp.toast) {
-                  global.ArenaApp.toast(`🎁 طابق ${fl}: سقطت ${cpRes.new_drops.length} غنيمة معلّقة — انسحب بأمان لحفظها!`);
-                }
-              }).catch(() => {});
+          const ui = global.MoaathExtractionTowerUI;
+          if (fc && fc.activeRun && ui && ui._combatState) {
+            const fl = Number((payload && payload.floor) || this.floor || ui._combatState.currentFloor || 1);
+            if (fl !== ui._combatState.currentFloor) {
+              ui._combatState.currentFloor = fl;
+              ui._renderCombatHud();
+            }
+            if (ev === "bossDecision" || ev === "floorCleared") {
+              if (fl >= 5 && fl % 5 === 0) {
+                fc.reportCheckpoint(fl).then((cpRes) => {
+                  if (cpRes && cpRes.ok) {
+                    if (cpRes.durability_lost) {
+                      ui._combatState.durability = Math.max(0, ui._combatState.durability - Number(cpRes.durability_lost));
+                    }
+                    ui._renderCombatHud();
+                    if (cpRes.new_drops && cpRes.new_drops.length) {
+                      hub.showToast(`🎁 طابق ${fl}: سقطت ${cpRes.new_drops.length} غنيمة معلّقة — انسحب بأمان لحفظها!`);
+                    }
+                  }
+                }).catch(() => {});
+              }
             }
           }
           return out;
@@ -69,9 +286,21 @@
         seed: run.seed,
         sessionId: run.run_id,
         personaId,
-        opponentTargetScore: 9999999,
-        globalRecordScore: 9999999,
+        opponentTargetScore: 0,
+        globalRecordScore: 0,
         onComplete: async (summary) => {
+          this._removeCombatHud();
+          // Hide generic end modals immediately so only our accurate Extraction Report shows
+          const ov = document.getElementById("moaathTowerOverlay");
+          if (ov) ov.style.display = "none";
+          const legacyRes = document.getElementById("resultOverlay");
+          if (legacyRes) legacyRes.classList.add("hidden");
+
+          // If instant extract key already closed the run on server, skip duplicate settle
+          if (!client.activeRun) {
+            return { ok: true, won: true, message: "تم الاستخراج الفوري بنجاح!" };
+          }
+
           const highestFloor = Number((summary && summary.highestFloor) || 1);
           const cleared = Number((summary && summary.floorsCleared) || 0);
           const reason = String((summary && summary.reason) || "").toLowerCase();
@@ -98,16 +327,18 @@
             global.ArenaApp.syncProfile().catch(() => {});
           }
 
-          const extracted = (finalRes && finalRes.extracted_loot) || [];
-          const msg = (finalRes && finalRes.status === "extracted")
-            ? `✅ استخراج آمن من ${(towerMeta && towerMeta.ar) || "البرج"}! تم حفظ ${extracted.length} غنيمة في حقيبتك.`
-            : (finalRes && finalRes.relic_saved_item)
-              ? `🛡️ سقطت في البرج لكن «تميمة الناجي» أنقذت لك غنيمة نادرة!`
-              : `انتهت جولة ${(towerMeta && towerMeta.ar) || "البرج"} عند الطابق ${highestFloor}.`;
-
+          const isExtracted = Boolean(finalRes && finalRes.status === "extracted");
           hub.open("towers");
-          hub.showToast(msg, !(finalRes && finalRes.status === "extracted"));
-          return { ok: true, won: Boolean(finalRes && finalRes.status === "extracted"), message: msg };
+          this.showExtractionSummaryModal({
+            extracted: isExtracted,
+            towerName: (towerMeta && towerMeta.ar) || "البرج",
+            highestFloor,
+            loot: (finalRes && finalRes.extracted_loot) || [],
+            relicSaved: (finalRes && finalRes.relic_saved_item) || null,
+            earlyExit: !isExtracted && retreatedSafely && highestFloor < 5
+          });
+
+          return { ok: true, won: isExtracted, message: isExtracted ? "استخراج ناجح" : "انتهت الجولة" };
         }
       });
     },
@@ -120,7 +351,13 @@
 
       const towers = client.getTowers();
       const ownedWeapons = Object.values((hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {});
+      const ownedTools = Object.values((hub.playerState && hub.playerState.inventory && hub.playerState.inventory.tools) || {})
+        .filter((t) => {
+          const meta = hub.liveCatalog && hub.liveCatalog.limited_tools && hub.liveCatalog.limited_tools[t.template_id];
+          return Number(t.uses_remaining || 0) > 0 && (!meta || meta.usableIn === "tower_run");
+        });
       const liveWeapons = (hub.liveCatalog && hub.liveCatalog.weapons) || {};
+      const liveMats = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const releases = (hub.liveCatalog && hub.liveCatalog.catalog_releases && hub.liveCatalog.catalog_releases.towers) || {};
       const isSandbox = Boolean(hub.playerState && hub.playerState.is_sandbox);
       const tickets = (hub.playerState && hub.playerState.daily_tickets) || { used: 0, max: 2, remaining: 2 };
@@ -131,9 +368,18 @@
       if (!this.selectedWeaponId && ownedWeapons.length) {
         this.selectedWeaponId = ownedWeapons[0].instance_id;
       }
-      if (tickets.remaining <= 0) {
-        this.useFreeTicket = false;
-      }
+      if (tickets.remaining <= 0) this.useFreeTicket = false;
+      this.selectedToolIds = this.selectedToolIds.filter((id) => ownedTools.some((t) => t.instance_id === id));
+
+      const activeGateObj = GATE_OPTIONS.find((g) => g.id === this.selectedGateId) || GATE_OPTIONS[0];
+      const lootPreviewChips = activeGateObj.drops.map((mId) => {
+        const m = liveMats[mId] || {};
+        return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;background:rgba(2,6,23,0.75);border:1px solid #334155;font-size:10.5px;color:#e2e8f0;">
+          <img src="${hub.resolveAssetIcon(mId)}" style="width:18px;height:18px;object-fit:contain;" />
+          <span>${m.ar || mId}</span>
+          <b style="color:#fde047;">🪙${m.refPrice || 0}</b>
+        </span>`;
+      }).join("");
 
       const activeRunHtml = activeRun ? `
         <div class="ma-hub-card" style="border-color:#22c55e;background:rgba(20,83,45,0.28);">
@@ -143,6 +389,23 @@
             <button type="button" id="ma-resume-btn" style="flex:1;padding:8px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">▶️ متابعة اللعب</button>
             <button type="button" id="ma-extract-btn" style="flex:1;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">🛡️ استخراج</button>
             <button type="button" id="ma-fail-btn" style="padding:8px 10px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إنهاء</button>
+          </div>
+        </div>
+      ` : "";
+
+      const toolsBeltHtml = ownedTools.length ? `
+        <div style="margin-top:8px;">
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">3. حزام الأدوات التكتيكية للقتال (اختر حتى 3 أدوات):</div>
+          <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;">
+            ${ownedTools.map((t) => {
+              const sel = this.selectedToolIds.includes(t.instance_id);
+              return `
+                <button type="button" class="ma-tool-pick" data-inst="${t.instance_id}" style="flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:9px;border:1.5px solid ${sel ? "#38bdf8" : "#334155"};background:${sel ? "rgba(56,189,248,0.16)" : "#0b1120"};color:#fff;font-size:11px;cursor:pointer;">
+                  <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:20px;height:20px;object-fit:contain;" />
+                  <span>${hub.getItemNameAr(t.template_id)} (${t.uses_remaining})</span>
+                </button>
+              `;
+            }).join("")}
           </div>
         </div>
       ` : "";
@@ -189,35 +452,53 @@
 
           <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:${tickets.remaining > 0 ? "#fde047" : "#64748b"};cursor:pointer;background:#0b1120;padding:7px 9px;border-radius:8px;border:1px solid #1e293b;">
             <input type="checkbox" id="ma-free-ticket-chk" ${this.useFreeTicket && tickets.remaining > 0 ? "checked" : ""} ${tickets.remaining <= 0 ? "disabled" : ""} style="width:auto;" />
-            <span>استخدام تذكرة يومية مجانية (تمنح خامات تدريب للتصنيع فقط — الدخول المدفوع يمنح خامات أصلية قابلة للبيع)</span>
+            <span>استخدام تذكرة يومية مجانية (خامات تدريب للتصنيع — الدخول المدفوع يمنح خامات أصلية قابلة للبيع)</span>
           </label>
+
+          ${toolsBeltHtml}
         </div>
 
         <div class="ma-panel" dir="rtl">
           <h3 style="margin:0 0 10px;color:#38bdf8;font-size:15px;">🗼 الأبراج الخمسة — نظام الاستخراج (حتى الطابق 500)</h3>
-          <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;flex-direction:column;gap:11px;">
             ${towers.map((t) => {
-              const theme = TOWER_THEME_MAP[t.id] || { label: "⚡ برج عنصري", border: "#38bdf8", bg: "#0f172a" };
+              const theme = TOWER_THEME_MAP[t.id] || { label: "⚡ برج عنصري", border: "#38bdf8", bg: "#0f172a", summit: "مخطط خارق" };
               const name = t.ar || t.nameAr || t.id;
               const liveStatus = (releases[t.id] && releases[t.id].status) || t.defaultStatus || "available";
               const isLocked = liveStatus !== "available" && !isSandbox;
               const isFour = t.type === "four_legends";
               const poolInfo = pools[t.id];
+              const activePoolAmt = poolInfo ? Number(poolInfo.remaining_loot_pool || 0) : 100;
               const poolBadge = isFour
                 ? `👑 خزينة الأساطير: ${Number(fourTreasury.pool_amount || 0).toLocaleString()} عملة`
                 : poolInfo
-                  ? `💎 وعاء 6 ساعات: ${Number(poolInfo.remaining_loot_pool || 0).toLocaleString()} عملة • ⏳ ${formatCountdown(poolInfo.window_ends_at)}`
-                  : "💎 وعاء الغنائم يتجدّد كل 6 ساعات";
+                  ? `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">${activePoolAmt.toLocaleString()} عملة</b> • ⏳ ${formatCountdown(poolInfo.window_ends_at)}`
+                  : `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">100 عملة</b>`;
+
+              const cpMap = (hub.playerState && hub.playerState.checkpoints && hub.playerState.checkpoints[t.id]) || {};
+              const unlockedCps = Object.keys(cpMap).map(Number).filter((n) => n > 0).sort((a, b) => a - b);
+
               return `
-                <div style="background:${theme.bg};border:1.5px solid ${isLocked ? "#334155" : theme.border};border-radius:14px;padding:12px;opacity:${isLocked ? "0.72" : "1"};">
+                <div style="background:${theme.bg};border:1.5px solid ${isLocked ? "#334155" : theme.border};border-radius:15px;padding:12px;opacity:${isLocked ? "0.75" : "1"};">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <div style="font-weight:900;color:#f8fafc;font-size:14px;">${name}</div>
-                    <span style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid ${theme.border};color:#f8fafc;">${theme.label}</span>
+                    <div style="font-weight:900;color:#f8fafc;font-size:14.5px;">${name}</div>
+                    <span style="font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid ${theme.border};color:#f8fafc;">${theme.label}</span>
                   </div>
-                  <div style="font-size:11px;color:#cbd5e1;margin:6px 0;">${poolBadge}</div>
+                  <div style="font-size:11.5px;color:#e2e8f0;margin:6px 0;">${poolBadge}</div>
+
+                  <div style="margin:7px 0;">
+                    <div style="font-size:10px;color:#94a3b8;margin-bottom:4px;">🎁 الغنائم المتوقعة (${activeGateObj.name}) وقيمتها عند الحداد:</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:4px;">${lootPreviewChips}</div>
+                    <div style="font-size:10px;color:#c084fc;margin-top:5px;">👑 جائزة قمة الطابق 500: <b>${theme.summit}</b></div>
+                  </div>
+
+                  ${unlockedCps.length && !isLocked ? `
+                    <div style="font-size:10.5px;color:#86efac;margin:5px 0;">🚩 محطات حفظ مفتوحة: طابق ${unlockedCps.join(" • ")}</div>
+                  ` : ""}
+
                   ${isLocked
                     ? `<div style="padding:8px;border-radius:8px;background:rgba(15,23,42,0.85);border:1px dashed #64748b;color:#94a3b8;font-size:12px;font-weight:700;text-align:center;">🔒 يُفتح في الموسم القادم</div>`
-                    : `<button type="button" data-tower="${t.id}" class="ma-tower-start-btn" style="width:100%;margin-top:4px;padding:9px;border:none;border-radius:9px;background:linear-gradient(135deg, ${theme.border}, #1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">⚔️ دخول ${name} واللعب الآن</button>`}
+                    : `<button type="button" data-tower="${t.id}" class="ma-tower-start-btn" style="width:100%;margin-top:6px;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg, ${theme.border}, #1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.4);">⚔️ دخول ${name} واللعب الآن</button>`}
                 </div>
               `;
             }).join("")}
@@ -235,6 +516,19 @@
         b.addEventListener("click", () => {
           this.selectedGateId = b.getAttribute("data-gate");
           if (this.selectedGateId !== "bronze") this.useFreeTicket = false;
+          this.mount(containerId);
+        });
+      });
+      host.querySelectorAll(".ma-tool-pick").forEach((b) => {
+        b.addEventListener("click", () => {
+          const id = b.getAttribute("data-inst");
+          if (this.selectedToolIds.includes(id)) {
+            this.selectedToolIds = this.selectedToolIds.filter((x) => x !== id);
+          } else if (this.selectedToolIds.length < 3) {
+            this.selectedToolIds.push(id);
+          } else {
+            hub.showToast("يمكنك تجهيز 3 أدوات كحد أقصى في الجولة الواحدة.", true);
+          }
           this.mount(containerId);
         });
       });
@@ -280,7 +574,8 @@
             gateId: this.selectedGateId,
             weaponInstanceId: this.selectedWeaponId,
             startFloor: 1,
-            useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze"
+            useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
+            equippedTools: this.selectedToolIds
           });
           if (global.MoaathForgeVfxSfx) {
             res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();

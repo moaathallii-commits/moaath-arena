@@ -1,4 +1,4 @@
-// Moaath Arena — Master Integration Hub v1.6.3 (Unified Wallet + Safe Toast + Rich Tools & Market Sell)
+// Moaath Arena — Master Integration Hub v1.7.0 (Phase 2 Pro UX + Sub-Modal + Bottom Toast + Full Market)
 (function (global) {
   "use strict";
 
@@ -45,7 +45,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=108";
+      s.src = src + "?v=109";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -70,55 +70,88 @@
       #ma-forge-fab img { width: 24px; height: 24px; object-fit: contain; }
       #ma-forge-modal {
         position: fixed; inset: 0; z-index: 99999; display: none; flex-direction: column;
-        background: rgba(6, 10, 22, 0.98); color: #f8fafc;
-        font-family: system-ui, -apple-system, "Segoe UI", sans-serif; direction: rtl;
+        background: radial-gradient(circle at top, #131f3a 0%, #060a16 62%);
+        color: #f8fafc; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; direction: rtl;
       }
       #ma-forge-modal.open { display: flex; }
       .ma-hub-header {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 12px 14px; background: #0f172a; border-bottom: 1px solid #334155;
+        padding: 12px 14px; background: rgba(15, 23, 42, 0.96);
+        border-bottom: 1px solid rgba(245, 158, 11, 0.35);
       }
-      .ma-hub-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; color: #fbbf24; }
+      .ma-hub-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 900; color: #fbbf24; }
       .ma-hub-close {
         padding: 6px 12px; border-radius: 8px; border: 1px solid #475569;
         background: #1e293b; color: #f8fafc; font-weight: 700; cursor: pointer;
       }
       .ma-hub-tabs {
         display: flex; gap: 6px; overflow-x: auto; padding: 9px 12px;
-        background: #0b1120; border-bottom: 1px solid #1e293b;
+        background: rgba(11, 17, 32, 0.96); border-bottom: 1px solid #1e293b;
       }
       .ma-hub-tab {
         flex: 0 0 auto; padding: 8px 12px; border-radius: 10px; border: 1px solid #334155;
         background: #131c31; color: #cbd5e1; font-size: 12.5px; font-weight: 700; cursor: pointer;
       }
       .ma-hub-tab.active {
-        background: linear-gradient(135deg, #d97706, #b45309); border-color: #fbbf24; color: #fff;
+        background: linear-gradient(135deg, #f59e0b, #b45309); border-color: #fde047; color: #fff;
+        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28);
       }
-      .ma-hub-body { flex: 1; overflow-y: auto; padding: 12px; }
+      .ma-hub-body { flex: 1; overflow-y: auto; padding: 12px 12px 76px; }
       .ma-hub-status {
-        margin-bottom: 10px; padding: 9px 12px; border-radius: 10px;
-        background: #131c31; border: 1px solid #24324d; font-size: 12px; color: #7dd3fc;
+        margin-bottom: 10px; padding: 9px 12px; border-radius: 11px;
+        background: linear-gradient(135deg, #131c31, #0b1120);
+        border: 1px solid rgba(245, 158, 11, 0.32); font-size: 12px; color: #7dd3fc;
         display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
       }
       .ma-hub-card {
-        background: #131c31; border: 1px solid #24324d; border-radius: 12px;
-        padding: 12px; margin-bottom: 12px;
+        background: rgba(19, 28, 49, 0.92); border: 1px solid #24324d; border-radius: 14px;
+        padding: 12px; margin-bottom: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.3);
       }
       .ma-hub-grid {
-        display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 9px;
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 9px;
       }
       .ma-hub-item {
-        background: #0b1120; border: 1px solid #334155; border-radius: 10px;
+        background: #0b1120; border: 1px solid #334155; border-radius: 11px;
         padding: 9px; text-align: center; display: flex; flex-direction: column; justify-content: space-between;
       }
       .ma-hub-item img {
         width: 60px; height: 60px; object-fit: contain; display: block; margin: 0 auto 6px;
       }
+      /* Bottom-docked Toast: never overlaps header, close button, or tab bar */
       .ma-hub-toast {
-        position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 100001;
-        padding: 10px 16px; border-radius: 12px; background: rgba(15, 23, 42, 0.97); border: 1.5px solid #38bdf8;
-        color: #f8fafc; font-size: 13px; font-weight: 700; box-shadow: 0 10px 28px rgba(0,0,0,0.75);
-        display: none; direction: rtl; max-width: 90vw; text-align: center;
+        position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100020;
+        padding: 10px 16px; border-radius: 12px; background: rgba(10, 16, 32, 0.98); border: 1.5px solid #38bdf8;
+        color: #f8fafc; font-size: 12.5px; font-weight: 800; box-shadow: 0 10px 30px rgba(0,0,0,0.85);
+        display: none; direction: rtl; max-width: 92vw; text-align: center; line-height: 1.5;
+      }
+      /* Dedicated RPG Sub-Modal (Anvil, Extraction Report, Dismantle) */
+      #ma-sub-modal {
+        position: fixed; inset: 0; z-index: 100010; display: none; align-items: center; justify-content: center;
+        padding: 14px; background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(5px); direction: rtl;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+      #ma-sub-modal.open { display: flex; }
+      .ma-sub-card {
+        width: 100%; max-width: 440px; max-height: 88vh; overflow-y: auto;
+        background: linear-gradient(160deg, #131f3a, #080e1d);
+        border: 1.5px solid #f59e0b; border-radius: 18px; padding: 15px; color: #f8fafc;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.8), 0 0 24px rgba(245, 158, 11, 0.22);
+      }
+      @keyframes maAnvilPulse {
+        0% { transform: scale(1); filter: brightness(1); }
+        35% { transform: scale(1.12); filter: brightness(1.45) drop-shadow(0 0 18px #facc15); }
+        100% { transform: scale(1); filter: brightness(1); }
+      }
+      .ma-anvil-hit { animation: maAnvilPulse 0.42s ease-out; }
+
+      /* Extraction Mode: hide 9,999,999 record chase overlays & legacy end modals */
+      body.ma-in-extraction-mode #tmPhase10Hud,
+      body.ma-in-extraction-mode #tm10Chase,
+      body.ma-in-extraction-mode #resultOverlay,
+      body.ma-in-extraction-mode #tmEndModal,
+      body.ma-in-extraction-mode [id*="recordChase"],
+      body.ma-in-extraction-mode [class*="record-bar"] {
+        display: none !important;
       }
     `;
     document.head.appendChild(style);
@@ -140,8 +173,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "1.6.3",
-    build: 108,
+    version: "1.7.0",
+    build: 109,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -157,12 +190,48 @@
 
     showToast,
 
+    showModal(innerHtml) {
+      injectStyles();
+      let wrap = document.getElementById("ma-sub-modal");
+      if (!wrap) {
+        wrap = document.createElement("div");
+        wrap.id = "ma-sub-modal";
+        wrap.addEventListener("click", (e) => {
+          if (e.target === wrap) this.closeModal();
+        });
+        document.body.appendChild(wrap);
+      }
+      wrap.innerHTML = `<div class="ma-sub-card">${innerHtml}</div>`;
+      wrap.classList.add("open");
+      return wrap.querySelector(".ma-sub-card");
+    },
+
+    closeModal() {
+      const wrap = document.getElementById("ma-sub-modal");
+      if (wrap) {
+        wrap.classList.remove("open");
+        wrap.innerHTML = "";
+      }
+    },
+
     resolveAssetIcon(itemId) {
       const clean = String(itemId || "").replace(/[^a-zA-Z0-9_-]/g, "");
       if (!clean) return "assets/forge/mat_scrap.webp";
       if (ICON_ALIAS_MAP[clean]) return ICON_ALIAS_MAP[clean];
       if (clean.startsWith("bp_")) return "assets/forge/mat_blueprint.webp";
       return `assets/forge/${clean}.webp`;
+    },
+
+    getItemNameAr(itemId) {
+      const live = this.liveCatalog;
+      if (live) {
+        const found = (live.materials && live.materials[itemId]) ||
+          (live.weapons && live.weapons[itemId]) ||
+          (live.limited_tools && live.limited_tools[itemId]);
+        if (found && (found.ar || found.nameAr)) return found.ar || found.nameAr;
+      }
+      const fallback = global.FORGE_CATALOG && global.FORGE_CATALOG.getItem && global.FORGE_CATALOG.getItem(itemId);
+      return (fallback && (fallback.nameAr || fallback.ar)) || itemId;
     },
 
     calcBlacksmithPrice(item) {
@@ -239,6 +308,10 @@
           const mainBal = Number((stateRes.wallet && stateRes.wallet.withdrawable_balance) || 0);
           const coinsEl = document.getElementById("coinsDisplay");
           if (coinsEl) coinsEl.textContent = Math.floor(mainBal);
+          if (global.MoaathForgeTowerClient && !global.MoaathForgeTowerClient.activeRun && stateRes.active_run) {
+            global.MoaathForgeTowerClient.activeRun = stateRes.active_run;
+            global.MoaathForgeTowerClient.lastReportedCheckpoint = Number(stateRes.active_run.current_checkpoint || 0);
+          }
         }
       } catch (_) {}
       this._refreshHeaderStatus();
@@ -393,6 +466,8 @@
           ? Object.values(live.materials)
           : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.MATERIALS) || {});
         const myMats = (this.playerState && this.playerState.inventory && this.playerState.inventory.materials) || {};
+        const myTools = Object.values((this.playerState && this.playerState.inventory && this.playerState.inventory.tools) || {})
+          .filter((t) => Number(t.uses_remaining || 0) > 0);
 
         let totalSellableValue = 0;
         mats.forEach((m) => {
@@ -400,7 +475,25 @@
           totalSellableValue += Number(b.standard || 0) * Number(m.refPrice || 0);
         });
 
+        const ownedToolsHtml = myTools.length ? `
+          <div class="ma-hub-card" style="border-color:#22c55e;">
+            <h3 style="margin:0 0 8px;color:#4ade80;font-size:14px;">🎒 أدواتك المملوكة الجاهزة (${myTools.length})</h3>
+            <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
+              ${myTools.map((mt) => `
+                <div style="flex:0 0 auto;background:#0b1120;border:1px solid #22c55e66;border-radius:10px;padding:7px 10px;display:flex;align-items:center;gap:7px;">
+                  <img src="${this.resolveAssetIcon(mt.template_id)}" style="width:30px;height:30px;object-fit:contain;" />
+                  <div>
+                    <div style="font-size:11px;font-weight:800;color:#fff;">${this.getItemNameAr(mt.template_id)}</div>
+                    <div style="font-size:10px;color:#fde047;">شحنات متبقية: ${mt.uses_remaining}/${mt.max_uses}</div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : "";
+
         content.innerHTML = `
+          ${ownedToolsHtml}
           <div class="ma-hub-card">
             <h3 style="margin:0 0 10px;color:#fbbf24;font-size:15px;">🧰 متجر أدوات الحداد الأسطوري (+SS)</h3>
             <div class="ma-hub-grid">
@@ -411,13 +504,15 @@
                 const icon = this.resolveAssetIcon(id);
                 const uses = t.maxUses || t.maxStack || 3;
                 const price = this.calcBlacksmithPrice(t);
+                const scopeTag = t.usableIn === "forge_upgrade" ? "⚒️ للسندان" : "🗼 للبرج";
                 return `
                   <div class="ma-hub-item">
                     <div>
                       <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
                       <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
+                      <div style="font-size:9.5px;color:#7dd3fc;margin-top:2px;">${scopeTag} • شحنات: ${uses}</div>
                       <div style="font-size:10px;color:#94a3b8;margin:4px 0;line-height:1.45;">${desc}</div>
-                      <div style="font-size:11px;color:#fbbf24;font-weight:700;">شحنات: ${uses} • 🪙 ${price} عملة</div>
+                      <div style="font-size:11px;color:#fbbf24;font-weight:800;">🪙 ${price} عملة</div>
                     </div>
                     <button type="button" class="ma-buy-tool-btn" data-tool="${id}" style="width:100%;margin-top:7px;padding:6px;border:none;border-radius:7px;background:#d97706;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">شراء (${price} عملة)</button>
                   </div>
@@ -473,6 +568,7 @@
       } else if (tab === "market") {
         const liveMats = (this.liveCatalog && this.liveCatalog.materials) || {};
         const myMats = (this.playerState && this.playerState.inventory && this.playerState.inventory.materials) || {};
+        const myUid = (this.playerState && this.playerState.uid) || "";
         const sellableMats = Object.entries(myMats).filter(([, b]) => Number((b && b.standard) || 0) > 0);
 
         content.innerHTML = `
@@ -489,7 +585,7 @@
                 <input id="ma-sell-price-inp" type="number" min="1" value="15" placeholder="السعر" style="padding:8px;border-radius:8px;border:1px solid #334155;background:#0b1120;color:#fff;font-size:12px;" />
               </div>
               <button type="button" id="ma-list-market-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:#d97706;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">عرض قطعة واحدة للبيع (رسوم إدراج 2%)</button>
-            ` : `<div style="font-size:12px;color:#94a3b8;">لا تملك خامات أصلية قابلة للبيع حالياً — استخرج خامات من الدخول المدفوع للأبراج لعرضها هنا أو بيعها للحداد!</div>`}
+            ` : `<div style="font-size:12px;color:#94a3b8;line-height:1.6;">لا تملك خامات أصلية قابلة للبيع حالياً — استخرج خامات من الدخول المدفوع للأبراج لعرضها هنا أو بيعها للحداد!</div>`}
           </div>
 
           <div class="ma-hub-card">
@@ -527,23 +623,35 @@
               box.textContent = (data && data.messageAr) || "لا توجد عروض نشطة في السوق حالياً — كن أول من يعرض خاماته أو أسلحته!";
               return;
             }
-            box.innerHTML = list.map((item) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;margin-bottom:6px;background:#0b1120;border:1px solid #334155;border-radius:9px;">
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <img src="${this.resolveAssetIcon(item.item_id)}" style="width:36px;height:36px;object-fit:contain;" onerror="this.src='assets/forge/mat_scrap.webp'" />
-                  <div>
-                    <div style="font-weight:800;font-size:12px;color:#fff;">${(liveMats[item.item_id] && liveMats[item.item_id].ar) || item.item_id} ×${item.qty || 1}</div>
-                    <div style="font-size:11px;color:#fde047;">🪙 ${item.price || 0} عملة</div>
+            box.innerHTML = list.map((item) => {
+              const isMine = myUid && item.seller_uid === myUid;
+              return `
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px;margin-bottom:7px;background:#0b1120;border:1px solid ${isMine ? "#f59e0b" : "#334155"};border-radius:10px;">
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <img src="${this.resolveAssetIcon(item.item_id)}" style="width:38px;height:38px;object-fit:contain;" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                    <div>
+                      <div style="font-weight:800;font-size:12px;color:#fff;">${this.getItemNameAr(item.item_id)} ×${item.qty || 1}</div>
+                      <div style="font-size:11px;color:#fde047;">🪙 ${item.price || 0} عملة ${isMine ? "• عرضك" : ""}</div>
+                    </div>
                   </div>
+                  ${isMine
+                    ? `<button type="button" data-cancel="${item.listing_id}" class="ma-cancel-btn" style="padding:6px 10px;border:none;border-radius:7px;background:#dc2626;color:#fff;font-weight:800;font-size:11px;cursor:pointer;">إلغاء</button>`
+                    : `<button type="button" data-buy="${item.listing_id}" class="ma-buy-btn" style="padding:6px 12px;border:none;border-radius:7px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">شراء</button>`}
                 </div>
-                <button type="button" data-buy="${item.listing_id}" class="ma-buy-btn" style="padding:6px 12px;border:none;border-radius:7px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">شراء</button>
-              </div>
-            `).join("");
+              `;
+            }).join("");
             box.querySelectorAll(".ma-buy-btn").forEach((buyBtn) => {
               buyBtn.addEventListener("click", async () => {
                 const res = await global.MoaathMarketplaceUI.buyListing(buyBtn.getAttribute("data-buy"));
                 showToast((res && res.messageAr) || (res && res.ok ? "تم الشراء بنجاح!" : "تعذّر الشراء."), !(res && res.ok));
                 if (res && res.ok) { await this.syncLiveData(); loadMarket(); }
+              });
+            });
+            box.querySelectorAll(".ma-cancel-btn").forEach((cBtn) => {
+              cBtn.addEventListener("click", async () => {
+                const res = await global.MoaathMarketplaceUI.cancelListing(cBtn.getAttribute("data-cancel"));
+                showToast((res && res.messageAr) || (res && res.ok ? "تم إلغاء العرض واسترجاع العنصر!" : "تعذّر الإلغاء."), !(res && res.ok));
+                if (res && res.ok) { await this.syncLiveData(); this.renderTab("market"); }
               });
             });
           } catch (e) {
