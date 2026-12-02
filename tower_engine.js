@@ -1,0 +1,1616 @@
+/**
+ * ============================================================================
+ * محرك البرج والوقت السريع v3.0 Ultra — «برج التحدي اللانهائي»
+ * المسار: js/tower_match/tower_engine.js
+ * إضافات v3.0:
+ * - إيقاف مؤقت تلقائي عند الخروج لتطبيق آخر (واتساب) لحماية وقت اللاعب ومنع الحظر
+ * - عداد تحذير هجمة الزعيم (12ث) + مقاطعة الهجمة وإذهال الزعيم (STUN ×1.5)
+ * - مستويات الحماس المتصاعدة (×1.5 حماس ذهبي → ×2.0 انفجار أقصى Overdrive)
+ * - الضربات الحرجة (CRIT!) + صندوق الغنيمة الخاطف (5 ثوانٍ)
+ * - معدّلات الطوابق العشوائية + مهمة سريعة داخل الطابق + بركات Roguelike بعد كل زعيم
+ * - طور النخبة الصعب (Hardcore Endless) يبدأ من الطابق 10 بمضاعف ×1.5
+ * ============================================================================
+ */
+(function () {
+  const QUESTS_KEY = "moaath_tower_daily_quests_v1";
+
+  const PERSONA_SKILLS = {
+    // === 9 شخصيات أساسية (متوازنة 100% تنافسياً) ===
+    buddy:     { id: "buddy",     name: "بندق الودود",     tier: "standard", archetype: "time",   quote: "يا سلام عليك! كفو!",       skillName: "دفعة ترحيبية",  skillType: "hint_and_time",   passive: { startTimeBonus: 2 },                  skillPower: { addSec: 3.5, directDmg: 30, showHint: true } },
+    lolo:      { id: "lolo",      name: "لولو النشيطة",    tier: "standard", archetype: "attack", quote: "سرعة البرق! كمّل!",       skillName: "ومضة السرعة",   skillType: "convert_and_dmg", passive: { scoreMult: 1.06 },                    skillPower: { convertTo: "bolt", count: 4, directDmg: 35 } },
+    noor:      { id: "noor",      name: "نور الهادئة",     tier: "standard", archetype: "time",   quote: "هدوء وتركيز.. ضربة رائعة!",skillName: "سكينة الزمن",   skillType: "freeze_time",     passive: { clockBonusSec: 0.35 },                skillPower: { freezeSec: 5, addSec: 2 } },
+    chef:      { id: "chef",      name: "الشيف الماهر",    tier: "standard", archetype: "attack", quote: "وصفة نارية على أصولها!",  skillName: "وصفة الهجوم",   skillType: "convert_and_dmg", passive: { swordDmgMult: 1.08 },                 skillPower: { convertTo: "sword", count: 4, directDmg: 35 } },
+    pastry:    { id: "pastry",    name: "ليث الخيميائي",  tier: "standard", archetype: "logic",  quote: "أحلى كومبو في الساحة!",   skillName: "مكافأة الضيافة",skillType: "coin_burst",      passive: { coinScoreMult: 1.08 },                skillPower: { bonusScore: 180, addSec: 2 } },
+    athlete:   { id: "athlete",   name: "البطل الرياضي",   tier: "standard", archetype: "attack", quote: "قوة ولياقة! لا تتوقف!",   skillName: "ضربة الاندفاع", skillType: "blast_row",       passive: { comboDmgMult: 1.10 },                 skillPower: { directDmg: 50 } },
+    sheikh:    { id: "sheikh",    name: "شيخ الشباب",      tier: "standard", archetype: "attack", quote: "فزعة الأبطال! أبدعت!",    skillName: "فزعة الساحة",   skillType: "blast_row",       passive: { skillChargeMult: 1.10 },              skillPower: { directDmg: 45, addSec: 1.5 } },
+    saver:     { id: "saver",     name: "خبير التوفير",    tier: "standard", archetype: "logic",  quote: "صفقة رابحة 100%!",        skillName: "صفقة ذكية",     skillType: "coin_burst",      passive: { safeRetainBonus: 0.08 },              skillPower: { bonusScore: 200, directDmg: 20 } },
+    homemaker: { id: "homemaker", name: "طارق قائد الميدان",    tier: "standard", archetype: "logic",  quote: "ترتيب ونظام ولا أروع!",   skillName: "ترتيب اللوحة",  skillType: "convert_and_dmg", passive: { bossDmgMult: 1.10 },                  skillPower: { convertTo: "emerald", count: 4, directDmg: 35 } },
+
+    // === 9 شخصيات VIP (نفس السقف التنافسي العادل تماماً — تميّزها في XP والـ Cashback والهيبة) ===
+    coach_sakhr:    { id: "coach_sakhr",    name: "كابتن صخر",    tier: "vip", archetype: "attack", quote: "حطّم البرج بقوة الصخر!",     skillName: "زلزال الصخر",    skillType: "blast_row",       passive: { swordDmgMult: 1.08 },    skillPower: { directDmg: 52 } },
+    grand_chef:     { id: "grand_chef",     name: "الشيف الذهبي", tier: "vip", archetype: "attack", quote: "وليمة انتصار ذهبية!",         skillName: "الوليمة الذهبية", skillType: "convert_and_dmg", passive: { scoreMult: 1.06 },       skillPower: { convertTo: "sword", count: 4, directDmg: 35 } },
+    princess_layla: { id: "princess_layla", name: "الأميرة ليلى", tier: "vip", archetype: "time",   quote: "أداء ملكي لا يُضاهى!",        skillName: "هالة الملوك",    skillType: "freeze_time",     passive: { clockBonusSec: 0.35 },   skillPower: { freezeSec: 5, addSec: 2 } },
+    butler_farid:   { id: "butler_farid",   name: "السيد فريد",   tier: "vip", archetype: "logic",  quote: "خزينة الذهب تمتليء يا سيدي!", skillName: "خزينة الذهب",    skillType: "coin_burst",      passive: { coinScoreMult: 1.08 },   skillPower: { bonusScore: 200, addSec: 1.5 } },
+    friend_fadi:    { id: "friend_fadi",    name: "فادي الفرفوش", tier: "vip", archetype: "attack", quote: "يا عيني على الفرفشة والكومبو!",skillName: "فرفشة الكومبو", skillType: "convert_and_dmg", passive: { skillChargeMult: 1.10 }, skillPower: { convertTo: "bolt", count: 4, directDmg: 35 } },
+    anime_zain:     { id: "anime_zain",     name: "كابتن زين",    tier: "vip", archetype: "attack", quote: "عاصفة النصر لا تُقهر!",       skillName: "عاصفة النصر",    skillType: "blast_row",       passive: { comboDmgMult: 1.10 },    skillPower: { directDmg: 52 } },
+    anime_ryu:      { id: "anime_ryu",      name: "المحقق ريو",   tier: "vip", archetype: "logic",  quote: "كل حركة محسوبة بدقة!",        skillName: "بصيرة المحقق",   skillType: "hint_and_time",   passive: { bossDmgMult: 1.10 },     skillPower: { addSec: 3.5, directDmg: 30, showHint: true } },
+    anime_ritaj:    { id: "anime_ritaj",    name: "ريتاج",        tier: "vip", archetype: "logic",  quote: "انفجار بهجة ونقاط!",          skillName: "انفجار البهجة",  skillType: "blast_row",       passive: { scoreMult: 1.06 },       skillPower: { directDmg: 45, bonusScore: 100 } },
+    friend_saad:    { id: "friend_saad",    name: "الصديق سعد",   tier: "vip", archetype: "time",   quote: "ثبات وإتقان.. أحسنت!",        skillName: "بركة الثبات",    skillType: "freeze_time",     passive: { startTimeBonus: 2 },     skillPower: { freezeSec: 5, addSec: 2 } }
+  };
+
+  const FLOOR_MODIFIERS = [
+    { id: "sword_storm", label: "⚔️ سيوف ×1.5", swordMult: 1.5 },
+    { id: "time_surge", label: "⏱️ ساعات ×2", clockMult: 2.0 },
+    { id: "coin_rain", label: "🪙 عملات ×1.5", coinMult: 1.5 }
+  ];
+
+  const ROGUELIKE_PERKS = [
+    { id: "perk_sword", img: "./assets/tower_match/perks/perk_sword.png", title: "حد السيف (+20% ضرر)", desc: "يرفع ضرر جميع السيوف حتى نهاية الجولة." },
+    { id: "perk_clock", img: "./assets/tower_match/perks/perk_clock.png", title: "نبض الزمن (+1.2ث/ساعة)", desc: "كل مطابقة ساعة تمنح وقتاً إضافياً." },
+    { id: "perk_skill", img: "./assets/tower_match/perks/perk_skill.png", title: "شحن فائق (+25% مهارة)", desc: "تشحن مهارة شخصيتك بشكل أسرع." }
+  ];
+
+  const BOSS_WEAKNESSES_87 = [
+    { type: "sword",   icon: "⚔️", label: "ضعف: السيوف +35%" },
+    { type: "bolt",    icon: "⚡", label: "ضعف: البرق +35%" },
+    { type: "emerald", icon: "💎", label: "ضعف: الزمرد +35%" },
+    { type: "star",    icon: "⭐", label: "ضعف: النجوم +35%" }
+  ];
+
+  const SPECIAL_COMBO_META_87 = {
+    prism_double:   { dmgMult: 2.2, scoreBonus: 130, label: "🌈 انفجار الطيف المزدوج! (مسح شامل)" },
+    prism_mega:     { dmgMult: 1.9, scoreBonus: 100, label: "✨ عاصفة الطيف الخارقة!" },
+    mega_cross_3x3: { dmgMult: 1.7, scoreBonus: 85,  label: "💥 مدفع + قنبلة (3×3 صفوف وأعمدة)!" },
+    mega_nuke_5x5:  { dmgMult: 1.6, scoreBonus: 75,  label: "💣 انفجار القنبلتين 5×5!" },
+    cross_laser:    { dmgMult: 1.4, scoreBonus: 55,  label: "⚡ تقاطع الليزر المزدوج!" }
+  };
+
+  const SYNERGY_DEFS_88 = {
+    perk_sword: {
+      id: "synergy_sword",
+      title: "⚔️ تآزر السيوف الذهبي",
+      desc: "+25% ضرر سيوف إضافي + ضربات حرجة CRIT عند 3 سيوف!"
+    },
+    perk_clock: {
+      id: "synergy_clock",
+      title: "⏳ تآزر الزمن الذهبي",
+      desc: "+0.8ث لكل ساعة + تجميد وقت تلقائي 3ث في بداية كل طابق!"
+    },
+    perk_skill: {
+      id: "synergy_skill",
+      title: "🌟 تآزر المهارة الذهبي",
+      desc: "بداية كل طابق بشحن 35% + زيادة ضرر المهارة ×1.35!"
+    }
+  };
+
+  function getTodayKey() { return new Date().toISOString().slice(0, 10); }
+
+  function loadDailyQuests() {
+    const today = getTodayKey();
+    try {
+      const saved = JSON.parse(localStorage.getItem(QUESTS_KEY) || "null");
+      if (saved && saved.day === today && Array.isArray(saved.quests)) return saved;
+    } catch (_) {}
+    const fresh = {
+      day: today,
+      quests: [
+        { id: "q_boss", title: "اهزم زعيماً واحداً في البرج", target: 1, progress: 0, rewardXp: 25, done: false },
+        { id: "q_spec", title: "فجّر 3 قطع خارقة (قنبلة/مدفع)", target: 3, progress: 0, rewardXp: 20, done: false },
+        { id: "q_combo", title: "حقق كومبو ×3 أو أعلى", target: 1, progress: 0, rewardXp: 15, done: false }
+      ]
+    };
+    try { localStorage.setItem(QUESTS_KEY, JSON.stringify(fresh)); } catch (_) {}
+    return fresh;
+  }
+
+  function updateDailyQuests(delta) {
+    const data = loadDailyQuests();
+    const newlyCompleted = [];
+    data.quests.forEach((q) => {
+      if (q.done) return;
+      if (q.id === "q_boss" && delta.bosses) q.progress += delta.bosses;
+      if (q.id === "q_spec" && delta.specials) q.progress += delta.specials;
+      if (q.id === "q_combo" && delta.maxCombo >= 3) q.progress = Math.max(q.progress, 1);
+      if (q.progress >= q.target) { q.progress = q.target; q.done = true; newlyCompleted.push(q); }
+    });
+    try { localStorage.setItem(QUESTS_KEY, JSON.stringify(data)); } catch (_) {}
+    return { data, newlyCompleted };
+  }
+
+  class TowerEngine {
+    constructor(config = {}) {
+      if (!window.MoaathTowerBoard) throw new Error("MoaathTowerBoard is required.");
+      this.mode = config.mode || "record";
+      this.nemesisBoss = config.nemesisBoss || null; // 'record' | 'pvp' | 'practice' | 'daily_boss' | 'hardcore'
+      this.seed = config.seed || (this.mode === "daily_boss" ? `daily_${getTodayKey()}` : `tower_${Date.now()}`);
+      this.sessionId = config.sessionId || null;
+      this.personaId = PERSONA_SKILLS[config.personaId] ? config.personaId : "buddy";
+      this.persona = PERSONA_SKILLS[this.personaId];
+      this.activeItem = config.activeItem || null;
+      this.equippedSkillId = String(config.equippedSkillId || "").trim();
+      this.equippedSkillName = String(config.equippedSkillName || "").trim();
+      this.opponentTargetScore = Number(config.opponentTargetScore || 0);
+      this.globalRecordScore = Math.max(0, Number(config.globalRecordScore || config.opponentTargetScore || 0));
+      this.arenaMode = String(config.arenaMode || config.mode || "record");
+      this.isBalancedPvp = this.mode === "pvp";
+      this.dynamicBoostPct = this.isBalancedPvp ? 0 : Math.max(0, Number(config.dynamicBoostPct || 0));
+      this.dynamicBoostMult = 1 + (this.dynamicBoostPct / 100);
+      this.globalScoreBoostPct = Math.max(0, Math.min(300, Number(config.scoreBoostPct || 0)));
+      this.globalScoreBoostMult = 1 + (this.globalScoreBoostPct / 100);
+      const scfg = (config.supremeConfig && typeof config.supremeConfig === "object") ? config.supremeConfig : {};
+      this.supremeConfig = {
+        baseHp: Math.max(200, Math.min(50000, Math.round(Number(scfg.baseHp || 900)))),
+        phase1RatePct: Math.max(1, Math.min(100, Number(scfg.phase1RatePct ?? 20))),
+        rageTriggerPct: Math.max(5, Math.min(60, Number(scfg.rageTriggerPct ?? 10))),
+        phase2RatePct: Math.max(1, Math.min(50, Number(scfg.phase2RatePct ?? 1))),
+        rageHazardSec: Math.max(1.0, Math.min(10.0, Number(scfg.rageHazardSec ?? 2.0)))
+      };
+      this.supremeRageThresholdHp = Math.max(1, Math.round(this.supremeConfig.baseHp * (this.supremeConfig.rageTriggerPct / 100)));
+      this.supremeVictory = false;
+      this.ceilingGuardianSpawned = false;
+      this.ceilingGuardianActive = false;
+      this.supremePhase = 0; // 0 = عادي | 1 = الحارس المطلق (20%) | 2 = ضربة الغضب (1% + قدرة كل 2ث)
+      this.supremeAwaitingStart = false;
+      this.supremeGuardianInfo = null;
+      this._supremeScoreFrac = 0;
+      this._supremeElapsedSec = 0;
+      this._supremeRageHazardTimer = 2.0;
+      this._cinematicTimer = null;
+
+      this.towerBossProfile = config.towerBossProfile || window.__ACTIVE_TOWER_BOSS_PROFILE__ || null;
+      this.customStartFloor = Math.max(1, parseInt(config.startFloor || window.__ACTIVE_EXTRACTION_START_FLOOR__ || 1, 10) || 1);
+      this._towerBossAbilityIdx = 0;
+      this._towerBossMoveCounter = 0;
+      this._finisherExecutedThisFloor = false;
+
+      this.board = new window.MoaathTowerBoard.TowerBoard({
+        rows: config.rows || 8, cols: config.cols || 6, seed: this.seed
+      });
+
+      this.listeners = {};
+      this._timerId = null;
+      this._lastTickMs = 0;
+      this.resetState();
+    }
+
+    on(eventName, cb) {
+      if (!this.listeners[eventName]) this.listeners[eventName] = [];
+      this.listeners[eventName].push(cb);
+      return () => { this.listeners[eventName] = (this.listeners[eventName] || []).filter((fn) => fn !== cb); };
+    }
+
+    _emit(eventName, payload) {
+      (this.listeners[eventName] || []).forEach((fn) => { try { fn(payload); } catch (_) {} });
+    }
+
+    _effPassive(key, fallback = 1) {
+      const raw = this.persona?.passive?.[key];
+      if (raw === undefined) return fallback;
+      if (!this.isBalancedPvp) return raw;
+      return fallback === 1 ? 1 + (raw - 1) * 0.5 : raw * 0.5;
+    }
+
+    resetState() {
+      this.stopTimer();
+      this.status = "idle"; // idle | playing | paused | boss_decision | ended
+      this.floor = this.mode === "hardcore" ? 10 : (this.customStartFloor || 1);
+      this.isBossFloor = (this.floor % 5 === 0) || Boolean(this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL");
+      this._towerBossAbilityIdx = 0;
+      this._towerBossMoveCounter = 0;
+      this._finisherExecutedThisFloor = false;
+      this.bossTheme = this._resolveActiveFloorTheme(this.floor);
+
+      this.maxTimeSec = 50;
+      const startBonus = this._effPassive("startTimeBonus", 0);
+      const itemTimeBonus = (this.activeItem === "fuel_boost" || this.activeItem === "tower_time10") ? 10 : 0;
+      this.timeLeftSec = Math.min(this.maxTimeSec, 35 + startBonus + itemTimeBonus);
+      this.freezeLeftSec = 0;
+
+      // الحماس المتصاعد (0=عادي، 1=حماس ذهبي ×1.5، 2=انفجار أقصى ×2.0)
+      this.feverTier = 0;
+      this.feverLeftSec = 0;
+      this._recentMatchTimes = [];
+
+      // عداد تحذير هجمة الزعيم
+      this.bossAttackMaxSec = 12;
+      this.bossAttackCooldownSec = 12;
+
+      // صندوق الغنيمة الخاطف (يظهر لمدة 5 ثوانٍ)
+      this.flashChestLeftSec = 0;
+      this._chestSpawnCooldown = 14;
+
+      // معدّل الطابق والمهمة السريعة داخل الطابق وبركات Roguelike
+      this.floorModifier = null;
+      this.miniObjective = this._makeMiniObjective(this.floor);
+      this.perks = { swordBonus: 0, clockBonus: 0, skillBonus: 0 };
+      this.perkCounts = { perk_sword: 0, perk_clock: 0, perk_skill: 0 };
+      this.activeSynergies = { sword: false, clock: false, skill: false };
+      this.bookSkillUsed = false;
+      this.matchStats = {
+        tilesByType: { sword: 0, clock: 0, coin: 0, star: 0, emerald: 0, bolt: 0 },
+        dmgFromSwords: 0,
+        dmgFromSkills: 0,
+        dmgFromSpecials: 0,
+        dmgTotal: 0,
+        timeFromClocks: 0,
+        timeFromCombos: 0,
+        timeFromFloors: 0,
+        timeFromFinishers: 0,
+        goldenCollected: 0,
+        chestsOpened: 0,
+        finishersUsed: 0,
+        bombsDefused: 0
+      };
+
+      this.emergencyShufflesLeft = 1;
+      this.pendingOverkillDmg = 0;
+      this._finisherExecutedThisFloor = false;
+      this._towerBossMoveCounter = 0;
+      this.finisherReady = false;
+      this.bossTheme = this._resolveActiveFloorTheme(this.floor);
+      this.isBossFloor = (this.floor % 5 === 0) || Boolean(this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL");
+      this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
+      this.graceActive = false;
+      this._graceElapsedSec = 0;
+      this._graceMaxSec = 2.6;
+      this.isCascadePlaying = false;
+      this.guardianMaxHp = this._calcFloorHp(this.floor);
+      this.guardianHp = this.guardianMaxHp;
+
+      this.score = 0;
+      this.bankedSafeScore = 0;
+      this.riskMultiplier = this.mode === "hardcore" ? 1.5 : 1.0;
+
+      this.skillCharge = (this.activeItem === "tower_skill50") ? 50 : 0;
+      this.maxCombo = 0;
+      this.totalMoves = 0;
+      this.floorsCleared = 0;
+      this.bossesDefeated = 0;
+      this.ceilingGuardianSpawned = false;
+      this.ceilingGuardianActive = false;
+      this.supremePhase = 0;
+      this.supremeAwaitingStart = false;
+      this.supremeGuardianInfo = null;
+      this._supremeScoreFrac = 0;
+      this._supremeElapsedSec = 0;
+      this._supremeRageHazardTimer = 2.0;
+      if (this._cinematicTimer) { clearTimeout(this._cinematicTimer); this._cinematicTimer = null; }
+      this.specialsDetonated = 0;
+      this.supremeDefeatedCount = 0;
+      this.supremeVictory = false;
+      this.elapsedMs = 0;
+      this.endReason = null;
+
+      if (this.activeItem === "tower_bomb" || this.activeItem === "shield_1") {
+        this.board.spawnStartingSpecial("bomb_3x3");
+      } else if (this.activeItem === "tower_row") {
+        this.board.spawnStartingSpecial("row_blast");
+      } else if (this.activeItem === "tower_wildcard") {
+        this.board.spawnStartingSpecial("prism_core");
+      }
+      if (this.mode === "hardcore") {
+        this.board.applyIceObstacles(3, 2);
+      }
+    }
+
+    _makeMiniObjective(floorNum) {
+      const types = [
+        { type: "sword", label: "طابق 4 سيوف ⚔️", target: 4 },
+        { type: "emerald", label: "طابق 4 زمردات 💎", target: 4 },
+        { type: "coin", label: "طابق 4 عملات 🪙", target: 4 }
+      ];
+      const pick = types[(floorNum - 1) % types.length];
+      return { ...pick, progress: 0, done: false };
+    }
+
+    _pickBossWeakness(floorNum, theme) {
+      const idx = Math.max(0, (Number((theme && theme.tier) || Math.ceil(floorNum / 5)) - 1)) % BOSS_WEAKNESSES_87.length;
+      return { ...BOSS_WEAKNESSES_87[idx] };
+    }
+
+    setCascadePlaying(flag) {
+      this.isCascadePlaying = Boolean(flag);
+      if (!this.isCascadePlaying && this.graceActive && this.status === "playing") {
+        this.graceActive = false;
+        this._graceElapsedSec = 0;
+        if (this.timeLeftSec > 0) {
+          this._emit("graceSurvived", { timeLeftSec: this.timeLeftSec, state: this.getPublicState() });
+        } else {
+          this._finishGame("timeout");
+        }
+      }
+    }
+
+    _resolveActiveFloorTheme(floorNum) {
+      const baseTheme = window.MoaathTowerAssets
+        ? window.MoaathTowerAssets.getBossForFloor(floorNum, floorNum >= 10 && this.mode === "record" ? this.nemesisBoss : null)
+        : { tier: 1, name: "حارس البوابة البرونزية", accent: "#f59e0b", bgTop: "#1c1917", bgBot: "#451a03" };
+
+      const bp = this.towerBossProfile;
+      const isBossFl = (floorNum % 5 === 0) || Boolean(bp && bp.threatTier === "OMEGA_FINAL");
+      if (bp && isBossFl) {
+        const isOmega = bp.threatTier === "OMEGA_FINAL";
+        const abSummary = Array.isArray(bp.abilities) ? bp.abilities.map((a) => `${a.icon} ${a.tagAr}`).join(" • ") : "";
+        return {
+          ...baseTheme,
+          tier: isOmega ? 99 : Math.max(5, Number(baseTheme.tier || 5)),
+          name: bp.nameAr || baseTheme.name,
+          accent: bp.accentColor || baseTheme.accent,
+          bgTop: isOmega ? "#2a0612" : "#1c1226",
+          bgBot: "#070b17",
+          src: bp.portrait || baseTheme.src,
+          isTowerSupremeBoss: true,
+          isOmegaBoss: isOmega,
+          ability: abSummary
+        };
+      }
+      return baseTheme;
+    }
+
+    _triggerTowerSupremeBossAbility(customAbilityId = null) {
+      const bp = this.towerBossProfile;
+      if (!bp || !Array.isArray(bp.abilities) || !bp.abilities.length) return false;
+
+      const idx = this._towerBossAbilityIdx % bp.abilities.length;
+      this._towerBossAbilityIdx++;
+      const ab = customAbilityId
+        ? (bp.abilities.find((x) => x.id === customAbilityId) || bp.abilities[idx])
+        : bp.abilities[idx];
+
+      let fxKind = "shuffle";
+      let affected = [];
+      let label = `${ab.icon || "⚡"} ${bp.nameAr.split("—")[0].trim()}: ${ab.nameAr}!`;
+
+      if (ab.id === "row_scorch") {
+        fxKind = "burn";
+        const res = this.board.bossAbilityBurnRow();
+        affected = res.affected;
+        label = `🔥 ${ab.nameAr}: إحراق صف كامل + جمر موقوت!`;
+      } else if (ab.id === "ember_bombs") {
+        fxKind = "burn";
+        const p1 = this.board.spawnTickingBomb(3);
+        const p2 = this.board.spawnTickingBomb(4);
+        if (p1) affected.push(p1);
+        if (p2) affected.push(p2);
+        label = `💣 ${ab.nameAr}: زرع قنابل جمرية موقوتة على الرقعة!`;
+      } else if (ab.id === "molten_armor") {
+        fxKind = "burn";
+        affected = this.board.applyBossLocks(2);
+        label = `🛡️ ${ab.nameAr}: تحصين الرماد وقفل قطعتين!`;
+      } else if (ab.id === "crystal_freeze") {
+        fxKind = "freeze";
+        const res = this.board.bossAbilityFreezeTiles(4, 1);
+        affected = res.affected;
+        label = `❄️ ${ab.nameAr}: تجميد ${affected.length} مكعبات بالجليد!`;
+      } else if (ab.id === "tempest_shuffle") {
+        fxKind = "shuffle";
+        const res = this.board.bossAbilitySwapColumnsOrCells("columns");
+        affected = res.affected;
+        label = `🔀 ${ab.nameAr}: العاصفة بدّلت أماكن عمودين في الرقعة!`;
+      } else if (ab.id === "storm_drain") {
+        fxKind = "drain";
+        this.skillCharge = Math.max(0, this.skillCharge - 18);
+        affected = this.board.applyBossLocks(1);
+        label = `⚡ ${ab.nameAr}: سحب 18% من شحن مهارتك!`;
+      } else if (ab.id === "toxic_decay") {
+        fxKind = "burn";
+        const res = this.board.bossAbilityBurnRow();
+        affected = res.affected;
+        label = `🧪 ${ab.nameAr}: تآكل سام يحرق صفاً من الرقعة!`;
+      } else if (ab.id === "root_entangle") {
+        fxKind = "freeze";
+        const res = this.board.bossAbilityFreezeTiles(3, 2);
+        affected = res.affected;
+        label = `🌿 ${ab.nameAr}: الجذور الشائكة قيّدت وجمّدت مكعبات الرقعة!`;
+      } else if (ab.id === "bio_regen") {
+        fxKind = "drain";
+        const heal = Math.max(12, Math.round(this.guardianMaxHp * 0.08));
+        this.guardianHp = Math.min(this.guardianMaxHp, this.guardianHp + heal);
+        label = `🩸 ${ab.nameAr}: استعاد الزعيم +${heal} نقطة صحة!`;
+      } else if (ab.id === "eclipse_veil") {
+        fxKind = "hide";
+        const res = this.board.bossAbilityHideColors(6, 3);
+        affected = res.affected;
+        label = `🌑 ${ab.nameAr}: حجاب الكسوف أخفى ألوان ${affected.length} مكعبات!`;
+      } else if (ab.id === "orbital_swap") {
+        fxKind = "shuffle";
+        const res = this.board.bossAbilitySwapColumnsOrCells("diagonal");
+        affected = res.affected;
+        label = `🔀 ${ab.nameAr}: انقلاب قطري غيّر أماكن المكعبات!`;
+      } else if (ab.id === "solar_flare") {
+        fxKind = "hide";
+        const hRes = this.board.bossAbilityHideColors(3, 2);
+        const sRes = this.board.bossAbilitySwapColumnsOrCells("columns");
+        affected = [...hRes.affected, ...sRes.affected];
+        label = `☀️ ${ab.nameAr}: توهج أعمى الرؤية وبدّل الأعمدة!`;
+      } else if (ab.id === "reality_shuffle") {
+        fxKind = "shuffle";
+        const res = this.board.bossAbilitySwapColumnsOrCells("full_shuffle");
+        affected = res.affected;
+        label = `🌀 ${ab.nameAr}: تشويه كوني أعاد خلط الرقعة بالكامل!`;
+      } else if (ab.id === "frostburn_lock") {
+        fxKind = "freeze";
+        const fRes = this.board.bossAbilityFreezeTiles(4, 1);
+        const bRes = this.board.bossAbilityBurnRow();
+        affected = [...fRes.affected, ...bRes.affected];
+        label = `❄️🔥 ${ab.nameAr}: تجميد 4 مكعبات وإحراق صف كامل معاً!`;
+      } else if (ab.id === "eclipse_time_eater") {
+        fxKind = "hide";
+        const hRes = this.board.bossAbilityHideColors(6, 3);
+        affected = hRes.affected;
+        this.timeLeftSec = Math.max(1, this.timeLeftSec - 2.0);
+        label = `🌑⏳ ${ab.nameAr}: إخفاء ألوان 6 مكعبات والتهام ثانيتين من الوقت!`;
+      } else if (ab.id === "abyssal_corrosion") {
+        fxKind = "drain";
+        const heal = Math.max(15, Math.round(this.guardianMaxHp * 0.08));
+        this.guardianHp = Math.min(this.guardianMaxHp, this.guardianHp + heal);
+        const fRes = this.board.bossAbilityFreezeTiles(2, 2);
+        affected = fRes.affected;
+        label = `☠️ ${ab.nameAr}: تجدّد +${heal} صحة وتجميد مزدوج!`;
+      }
+
+      const snap = this.board.getSnapshot();
+      if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.playBossAbilityFx === "function") {
+        window.TowerPixiBoard99.playBossAbilityFx(fxKind, affected);
+      }
+      this._emit("towerBossAbility", {
+        boss: bp,
+        ability: ab,
+        fxKind,
+        label,
+        affectedCells: affected,
+        boardAfter: snap,
+        state: this.getPublicState()
+      });
+      this._emit("bossAttack", {
+        tier: this.bossTheme?.tier || 5,
+        label,
+        boardAfter: snap,
+        state: this.getPublicState()
+      });
+      return true;
+    }
+
+    activateExtractionTool(toolId) {
+      if (this.status !== "playing") return { ok: false };
+      const id = String(toolId || "");
+      let label = "✨ تم تفعيل الأداة التكتيكية!";
+      if (id === "tool_bomb_detector") {
+        const bombsCleared = typeof this.board.clearAllTickingBombs === "function" ? this.board.clearAllTickingBombs() : 0;
+        const hiddenRevealed = typeof this.board.revealAllHiddenTiles === "function" ? this.board.revealAllHiddenTiles() : 0;
+        label = `📡 كاشف القنابل: تم تفكيك ${bombsCleared} قنبلة وكشف ${hiddenRevealed} مكعب مخفي!`;
+      } else if (id === "tool_chrono_vial") {
+        this.freezeLeftSec = Math.max(this.freezeLeftSec, 6.0);
+        this.bossAttackCooldownSec = Math.min(this.bossAttackMaxSec, this.bossAttackCooldownSec + 4.0);
+        label = "⏳ قارورة الزمن: تجميد الوقت وهجمات الزعيم لمدة 6 ثوانٍ!";
+      } else if (id === "tool_arcane_charge") {
+        this.skillCharge = 100;
+        this.bookSkillUsed = false;
+        this._emit("skillReady", { persona: this.persona });
+        label = "🔮 الشحنة السحرية: امتلأت طاقة مهارتك بالكامل (100%)!";
+      }
+      const snap = this.board.getSnapshot();
+      this._emit("extractionToolActivated", { toolId: id, label, boardAfter: snap, state: this.getPublicState() });
+      return { ok: true, label, boardAfter: snap };
+    }
+
+    _checkFinisherState() {
+      if (this.guardianHp <= 0 || this._finisherExecutedThisFloor) {
+        this.finisherReady = false;
+        return;
+      }
+      // v104: تعطيل الضربة القاضية الفورية ضد الحارس المطلق لمنع تجاوز بوابة الغضب (10%) أو تخطي طور 1%
+      const canFinish = Boolean(
+        this.status === "playing" &&
+        this.isBossFloor &&
+        this.supremePhase === 0 &&
+        !this._finisherExecutedThisFloor &&
+        this.guardianHp > 0 &&
+        this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.25)
+      );
+      if (canFinish && !this.finisherReady) {
+        this.finisherReady = true;
+        this._emit("finisherReady", {
+          bossName: this.bossTheme?.name || "الزعيم",
+          hpLeft: this.guardianHp,
+          state: this.getPublicState()
+        });
+      } else if (!canFinish && this.finisherReady) {
+        this.finisherReady = false;
+      }
+    }
+
+    executeFinisher() {
+      if (this.status !== "playing" || !this.finisherReady || this.guardianHp <= 0 || this._finisherExecutedThisFloor) {
+        return { ok: false };
+      }
+      this._finisherExecutedThisFloor = true;
+      this.finisherReady = false;
+      const prevHp = this.guardianHp;
+      const rawFinDmg = prevHp + Math.max(40, Math.round(this.guardianMaxHp * 0.12));
+      const finisherDmg = this.supremePhase > 0 ? Math.max(1, Math.round(rawFinDmg * this.getSupremeRate())) : rawFinDmg;
+      const excess = Math.max(0, finisherDmg - prevHp);
+      if (excess > 0) this.pendingOverkillDmg += Math.round(excess * 0.30);
+
+      this.guardianHp = this.supremePhase > 0 ? Math.max(0, prevHp - finisherDmg) : 0;
+      const addedSec = this.ceilingGuardianActive ? 0 : 3.0;
+      if (addedSec > 0) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
+      const bonusScore = this._scaleSupremeScore(Math.max(10, Math.round((150 * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
+      this.score += bonusScore;
+
+      this.board.clearAllTickingBombs();
+      if (typeof this.board.clearSupremeHazards === "function") this.board.clearSupremeHazards();
+      if (this.matchStats) {
+        this.matchStats.finishersUsed++;
+        this.matchStats.dmgTotal += finisherDmg;
+        this.matchStats.dmgFromSkills += finisherDmg;
+        this.matchStats.timeFromFinishers += addedSec;
+      }
+      const payload = {
+        damage: finisherDmg,
+        addedSec,
+        bonusScore,
+        bossName: this.bossTheme?.name || "زعيم البرج",
+        state: this.getPublicState()
+      };
+      this._emit("finisherExecuted", { ...payload, personaId: this.personaId, persona: this.persona });
+
+      // تجميد العداد 1.55 ثانية للاستمتاع بالضربة القاضية ثم إتمام هزيمة الزعيم بشكل حتمي 100%
+      this.stopTimer();
+      this.status = "cinematic_pause";
+      if (this._cinematicTimer) clearTimeout(this._cinematicTimer);
+      this._cinematicTimer = setTimeout(() => {
+        this._cinematicTimer = null;
+        if (this.status === "ended" || this.status === "boss_decision") return;
+        this.status = "playing";
+        if (this.guardianHp <= 0 && !this.supremeAwaitingStart) {
+          this._onFloorDefeated();
+        }
+        if (this.status === "playing") {
+          this._startTimer();
+        }
+      }, 1550);
+      return { ok: true, ...payload };
+    }
+
+    // v104: مضاعفات الحارس المطلق القابلة للتعديل من الإدارة (افتراضياً: 20% مرحلة 1 | 1% مرحلة الغضب)
+    getSupremeRate() {
+      if (this.supremePhase === 2) return Math.max(0.01, (this.supremeConfig?.phase2RatePct ?? 1) / 100);
+      if (this.supremePhase === 1) return Math.max(0.01, (this.supremeConfig?.phase1RatePct ?? 20) / 100);
+      return 1.0;
+    }
+
+    // v104: درع بوابة المرحلة الصارم (Phase-Gate HP Clamp) — يمنع أي ضربة عند 101 HP من إنهاء الحارس وتخطي طور الغضب!
+    _applyDamageToGuardian(dmg) {
+      const d = Math.max(0, Math.round(Number(dmg || 0)));
+      const prevHp = this.guardianHp;
+      if (d <= 0) return { prevHp, phaseGateClamped: false, supremeKilled: false, excess: 0 };
+
+      if (this.supremePhase === 1) {
+        const gateHp = Math.max(1, this.supremeRageThresholdHp || Math.round(this.guardianMaxHp * 0.10));
+        if (this.guardianHp - d <= gateHp) {
+          this.guardianHp = gateHp;
+          this.finisherReady = false;
+          this._emit("supremePhaseGateBlocked", {
+            clampedHp: gateHp,
+            rageTriggerPct: this.supremeConfig?.rageTriggerPct ?? 10,
+            blockedDmg: Math.max(0, d - Math.max(0, prevHp - gateHp)),
+            state: this.getPublicState()
+          });
+          this._triggerSupremeRage();
+          return { prevHp, phaseGateClamped: true, supremeKilled: false, excess: 0 };
+        }
+        this.guardianHp = Math.max(gateHp, this.guardianHp - d);
+        return { prevHp, phaseGateClamped: false, supremeKilled: false, excess: 0 };
+      }
+
+      this.guardianHp = Math.max(0, this.guardianHp - d);
+      if (this.supremePhase === 2 && this.guardianHp <= 0) {
+        this._completeSupremeVictory();
+        return { prevHp, phaseGateClamped: false, supremeKilled: true, excess: 0 };
+      }
+      return { prevHp, phaseGateClamped: false, supremeKilled: false, excess: Math.max(0, d - prevHp) };
+    }
+
+    _completeSupremeVictory() {
+      if (this.supremeVictory) return;
+      this.supremeVictory = true;
+      this.supremeDefeatedCount = Number(this.supremeDefeatedCount || 0) + 1;
+      this.bankedSafeScore = Math.max(this.bankedSafeScore, this.score);
+      this.finisherReady = false;
+      this.board.clearAllTickingBombs();
+      if (typeof this.board.clearSupremeHazards === "function") this.board.clearSupremeHazards();
+      this.stopTimer();
+      this.status = "cinematic_pause";
+      this._emit("supremeDefeated", {
+        score: this.score,
+        info: this.supremeGuardianInfo,
+        rewards: {
+          title: "👑 قاهر الحارس المطلق",
+          frameId: "frame_supreme_slayer",
+          frameName: "إطار قاهر الحارس المطلق",
+          badgeId: "badge_supreme_slayer",
+          badgeName: "شعار قاهر الحارس المطلق"
+        },
+        state: this.getPublicState()
+      });
+      if (this._cinematicTimer) clearTimeout(this._cinematicTimer);
+      this._cinematicTimer = setTimeout(() => {
+        this._cinematicTimer = null;
+        if (this.status === "cinematic_pause") {
+          this._finishGame("supreme_victory");
+        }
+      }, 2400);
+    }
+
+    _scaleSupremeScore(rawPoints) {
+      const rate = this.getSupremeRate();
+      if (rate >= 1) return Math.max(1, Math.round(rawPoints));
+      const exact = rawPoints * rate + this._supremeScoreFrac;
+      const whole = Math.floor(exact);
+      this._supremeScoreFrac = exact - whole;
+      return whole;
+    }
+
+    _resolveSupremeInfo() {
+      const gData = (window.ArenaGuardian38 && window.ArenaGuardian38.data) || null;
+      const charId = String((gData && gData.characterId) || "butler_farid");
+      const holderName = String((gData && gData.name) || "حامل الرقم القياسي");
+      const elemByChar = {
+        coach_sakhr:    { elem: "fire",      color: "#f97316", skillName: "حرق اللهب البركاني",   badge: "🔥 إحراق مكعبات" },
+        grand_chef:     { elem: "fire",      color: "#ef4444", skillName: "جحيم الأفران الملكي",  badge: "🔥 إحراق مكعبات" },
+        chef:           { elem: "fire",      color: "#fb923c", skillName: "لهب الفرن القرمزي",    badge: "🔥 إحراق مكعبات" },
+        princess_layla: { elem: "frost",     color: "#22d3ee", skillName: "تجميد الكريستال",      badge: "❄️ تجميد مكعبات" },
+        anime_ritaj:    { elem: "frost",     color: "#38bdf8", skillName: "عاصفة الكريستال",      badge: "❄️ تجميد مكعبات" },
+        noor:           { elem: "frost",     color: "#7dd3fc", skillName: "تجميد النور الصافي",   badge: "❄️ تجميد مكعبات" },
+        butler_farid:   { elem: "shadow",    color: "#9333ea", skillName: "عباءة الظلام",         badge: "🌑 إخفاء مكعبات" },
+        anime_ryu:      { elem: "shadow",    color: "#a855f7", skillName: "ضباب الساموراي",       badge: "🌑 إخفاء مكعبات" },
+        homemaker:      { elem: "shadow",    color: "#c084fc", skillName: "ستار الظلال",          badge: "🌑 إخفاء مكعبات" },
+        anime_zain:     { elem: "lightning", color: "#facc15", skillName: "صاعقة استنزاف الطاقة", badge: "⚡ صعق واستنزاف" },
+        friend_fadi:    { elem: "lightning", color: "#3b82f6", skillName: "عاصفة البرق المزدوج",  badge: "⚡ صعق واستنزاف" },
+        lolo:           { elem: "lightning", color: "#38bdf8", skillName: "إعصار الصواعق",        badge: "⚡ صعق واستنزاف" },
+        athlete:        { elem: "lightning", color: "#22c55e", skillName: "شرارة الاندفاع",       badge: "⚡ صعق واستنزاف" },
+        friend_saad:    { elem: "cosmic",    color: "#c084fc", skillName: "عاصفة العرش الكونية",  badge: "🌌 صدع كوني" },
+        buddy:          { elem: "cosmic",    color: "#f59e0b", skillName: "صدع الفجر الكوني",     badge: "🌌 صدع كوني" },
+        sheikh:         { elem: "cosmic",    color: "#d4af37", skillName: "ختم الحكمة الكوني",    badge: "🌌 صدع كوني" },
+        pastry:         { elem: "cosmic",    color: "#ec4899", skillName: "تحويل الخيمياء",       badge: "🌌 صدع كوني" },
+        saver:          { elem: "cosmic",    color: "#14b8a6", skillName: "قفل الخزائن الكوني",   badge: "🌌 صدع كوني" }
+      };
+      const meta = elemByChar[charId] || elemByChar.butler_farid;
+      const target = Math.max(0, Number((gData && gData.targetScore) || this.opponentTargetScore || 0));
+      return {
+        charId,
+        holderName,
+        elem: meta.elem,
+        color: meta.color,
+        badge: meta.badge,
+        skillName: meta.skillName,
+        isVip: Boolean(gData && gData.isVip),
+        target
+      };
+    }
+
+    _awakenSupremeGuardian(targetScore) {
+      if (this.supremePhase > 0) return;
+      const info = this._resolveSupremeInfo();
+      info.target = targetScore;
+      this.supremeGuardianInfo = info;
+      this.supremePhase = 1;
+      this.supremeAwaitingStart = true;
+      this.ceilingGuardianSpawned = true;
+      this.ceilingGuardianActive = true;
+      this.isBossFloor = true;
+      this._supremeScoreFrac = 0;
+      this._supremeElapsedSec = 0;
+      this._supremeRageHazardTimer = 2.0;
+
+      // v104: حفظ كامل النقاط المكسورة دون أي خصم لاحق وتفعيل صحة وبوابة الغضب من إعدادات الإدارة
+      this.bankedSafeScore = Math.max(this.bankedSafeScore, this.score);
+      const scfg = this.supremeConfig || { baseHp: 900, phase1RatePct: 20, rageTriggerPct: 10, phase2RatePct: 1, rageHazardSec: 2.0 };
+      this.guardianMaxHp = Math.max(200, Math.round(Number(scfg.baseHp || 900)));
+      this.guardianHp = this.guardianMaxHp;
+      this.supremeRageThresholdHp = Math.max(1, Math.round(this.guardianMaxHp * (Number(scfg.rageTriggerPct || 10) / 100)));
+      this._supremeRageHazardTimer = Number(scfg.rageHazardSec || 2.0);
+      this.bossAttackMaxSec = 7.0;
+      this.bossAttackCooldownSec = 6.0;
+      this.finisherReady = false;
+      info.supremeConfig = { ...scfg, thresholdHp: this.supremeRageThresholdHp };
+      this.bossTheme = {
+        tier: 99,
+        name: "👑 الحارس المطلق",
+        accent: info.color,
+        bgTop: "#24041c",
+        bgBot: "#080312",
+        src: `./assets/guardians/${info.charId}_evil.jpg?v=48`,
+        isNemesis: true,
+        isSupreme: true,
+        ability: `قوة الضربات والنقاط ${scfg.phase1RatePct}% • غضب عند ${scfg.rageTriggerPct}% HP`
+      };
+
+      // v103: إيقاف المباراة والعدّاد تماماً حتى يضغط اللاعب زر بدء المواجهة!
+      this.stopTimer();
+      this.status = "paused";
+      this._emit("supremeAwaken", { info, hp: this.guardianMaxHp, state: this.getPublicState() });
+      this._emit("ceilingGuardian", { name: this.bossTheme.name, hp: this.guardianMaxHp, info, awaitingClick: true });
+    }
+
+    beginSupremeBattle() {
+      if (!this.supremeAwaitingStart) return false;
+      this.supremeAwaitingStart = false;
+      if (this.status === "paused") {
+        this.status = "playing";
+        this._startTimer();
+      }
+      this._emit("supremeBattleStarted", { info: this.supremeGuardianInfo, state: this.getPublicState() });
+      return true;
+    }
+
+    _triggerSupremeRage() {
+      if (this.supremePhase !== 1) return;
+      this.supremePhase = 2;
+      this._supremeScoreFrac = 0;
+      const scfg = this.supremeConfig || { phase2RatePct: 1, rageHazardSec: 2.0 };
+      this._supremeRageHazardTimer = Number(scfg.rageHazardSec || 2.0);
+      const info = this.supremeGuardianInfo || this._resolveSupremeInfo();
+      info.supremeConfig = { ...scfg, thresholdHp: this.supremeRageThresholdHp };
+      this.bossTheme = {
+        ...(this.bossTheme || {}),
+        name: "🔥 غضب الحارس المطلق",
+        ability: `الضرر والنقاط ${scfg.phase2RatePct}% • ${info.skillName} كل ${scfg.rageHazardSec}ث`
+      };
+      this.stopTimer();
+      this.status = "cinematic_pause";
+      this._emit("supremeRageTriggered", { info, state: this.getPublicState() });
+
+      if (this._cinematicTimer) clearTimeout(this._cinematicTimer);
+      this._cinematicTimer = setTimeout(() => {
+        this._cinematicTimer = null;
+        if (this.status === "cinematic_pause") {
+          this.status = "playing";
+          this._startTimer();
+          this._emit("state", this.getPublicState());
+        }
+      }, 2100);
+    }
+
+    _calcFloorHp(floorNum) {
+      const isBoss = floorNum % 5 === 0;
+      const base = 90 + (floorNum - 1) * 28 + Math.floor(Math.pow(floorNum, 1.35) * 6);
+      const nemesisMult = (isBoss && this.bossTheme && this.bossTheme.isNemesis) ? 1.45 : 1;
+      return isBoss ? Math.round(base * 1.65 * nemesisMult) : base;
+    }
+
+    start() {
+      this.resetState();
+      this.status = "playing";
+      this._startTimer();
+      this._emit("state", this.getPublicState());
+      if (this.towerBossProfile && this.isBossFloor) {
+        setTimeout(() => {
+          if (this.status === "playing" && this.guardianHp > 0) {
+            this._triggerTowerSupremeBossAbility();
+          }
+        }, 550);
+      }
+      return this.getPublicState();
+    }
+
+    pause() {
+      if (this.status !== "playing") return false;
+      this.status = "paused";
+      this.stopTimer();
+      this._emit("paused", this.getPublicState());
+      return true;
+    }
+
+    resume() {
+      if (this.status !== "paused") return false;
+      this.status = "playing";
+      this._startTimer();
+      this._emit("resumed", this.getPublicState());
+      return true;
+    }
+
+    _startTimer() {
+      this.stopTimer();
+      this._lastTickMs = Date.now();
+      this._timerId = setInterval(() => this._tick(), 100);
+    }
+
+    stopTimer() {
+      if (this._timerId !== null) { clearInterval(this._timerId); this._timerId = null; }
+    }
+
+    _tick() {
+      if (this.status !== "playing") return;
+      const now = Date.now();
+      const dtSec = Math.min(0.5, Math.max(0.02, (now - this._lastTickMs) / 1000));
+      this._lastTickMs = now;
+      this.elapsedMs += Math.round(dtSec * 1000);
+
+      if (this.feverLeftSec > 0) {
+        this.feverLeftSec = Math.max(0, this.feverLeftSec - dtSec);
+        if (this.feverLeftSec === 0) this.feverTier = 0;
+      }
+
+      // صندوق الغنيمة الخاطف
+      if (this.flashChestLeftSec > 0) {
+        this.flashChestLeftSec = Math.max(0, this.flashChestLeftSec - dtSec);
+        if (this.flashChestLeftSec === 0) {
+          if (this.board.clearFlashChest()) {
+            this._emit("chestExpired", { boardAfter: this.board.getSnapshot() });
+          }
+        }
+      } else {
+        this._chestSpawnCooldown -= dtSec;
+        if (this._chestSpawnCooldown <= 0) {
+          this._chestSpawnCooldown = 18;
+          if (this.board.spawnFlashChest()) {
+            this.flashChestLeftSec = 5.0;
+            this._emit("chestSpawned", { boardAfter: this.board.getSnapshot(), durationSec: 5 });
+          }
+        }
+      }
+
+      if (this.freezeLeftSec > 0) {
+        this.freezeLeftSec = Math.max(0, this.freezeLeftSec - dtSec);
+      } else {
+        const drainRate = 1 + Math.min(0.45, (this.floor - 1) * 0.02);
+        this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate);
+      }
+
+      // v104: طور الغضب ينطلق بدقة عند بوابة الـ HP (10%) وتعمل قدرة العنصر كل rageHazardSec ثانية
+      if (this.supremePhase === 2 && this.status === "playing") {
+        this._supremeRageHazardTimer -= dtSec;
+        if (this._supremeRageHazardTimer <= 0) {
+          this._supremeRageHazardTimer = Number((this.supremeConfig && this.supremeConfig.rageHazardSec) || 2.0);
+          const elem = (this.supremeGuardianInfo && this.supremeGuardianInfo.elem) || "shadow";
+          if (typeof this.board.applySupremeRageHazard === "function") {
+            const hz = this.board.applySupremeRageHazard(elem);
+            if (hz.drainSkill > 0) this.skillCharge = Math.max(0, this.skillCharge - hz.drainSkill);
+            this._emit("supremeRageHazard", {
+              elem,
+              info: this.supremeGuardianInfo,
+              affected: hz.affected,
+              boardAfter: hz.boardAfter,
+              state: this.getPublicState()
+            });
+          }
+        }
+      }
+
+      // عداد تحذير وهجمة الزعيم
+      if (this.isBossFloor && this.supremePhase < 2 && this.freezeLeftSec <= 0) {
+        this.bossAttackCooldownSec = Math.max(0, this.bossAttackCooldownSec - dtSec);
+        if (this.bossAttackCooldownSec <= 0) {
+          this.bossAttackCooldownSec = this.bossAttackMaxSec;
+          this._triggerBossMechanic();
+        }
+      }
+
+      // Phase 23: Synchronized heartbeat warning strictly when time is truly critical (<= 8s) and not frozen
+      if (this.freezeLeftSec <= 0 && this.timeLeftSec <= 8.0 && this.timeLeftSec > 0) {
+        this._emit("timeWarning", { timeLeftSec: this.timeLeftSec });
+      }
+
+      // v87: نظام «الفرصة الأخيرة» — انتظار اكتمال سلسلة الكومبو الجارية قبل إنهاء الوقت
+      if (this.timeLeftSec > 0 && this.graceActive) {
+        this.graceActive = false;
+        this._graceElapsedSec = 0;
+        this._emit("graceSurvived", { timeLeftSec: this.timeLeftSec, state: this.getPublicState() });
+      }
+
+      if (this.timeLeftSec <= 0) {
+        const uiAnim = Boolean(this.isCascadePlaying || (window.MoaathTowerUI && typeof window.MoaathTowerUI.isAnimatingNow === "function" && window.MoaathTowerUI.isAnimatingNow()));
+        if (uiAnim && this._graceElapsedSec < this._graceMaxSec) {
+          if (!this.graceActive) {
+            this.graceActive = true;
+            this._emit("lastSecondGraceStart", { maxGraceSec: this._graceMaxSec });
+          }
+          this._graceElapsedSec += dtSec;
+          this._emit("tick", {
+            timeLeftSec: 0,
+            maxTimeSec: this.maxTimeSec,
+            freezeLeftSec: this.freezeLeftSec,
+            feverLeftSec: this.feverLeftSec,
+            feverTier: this.feverTier,
+            bossAttackCooldownSec: this.bossAttackCooldownSec,
+            bossAttackMaxSec: this.bossAttackMaxSec,
+            isBossFloor: this.isBossFloor,
+            graceActive: true
+          });
+          return;
+        }
+        this.graceActive = false;
+        this._finishGame("timeout");
+        return;
+      }
+
+      this._emit("tick", {
+        timeLeftSec: this.timeLeftSec,
+        maxTimeSec: this.maxTimeSec,
+        freezeLeftSec: this.freezeLeftSec,
+        feverLeftSec: this.feverLeftSec,
+        feverTier: this.feverTier,
+        bossAttackCooldownSec: this.bossAttackCooldownSec,
+        bossAttackMaxSec: this.bossAttackMaxSec,
+        isBossFloor: this.isBossFloor,
+        graceActive: false
+      });
+    }
+
+    _triggerBossMechanic() {
+      if (this.towerBossProfile && this.isBossFloor) {
+        this._triggerTowerSupremeBossAbility();
+        return;
+      }
+      const tier = this.bossTheme?.tier || 1;
+      let label = "";
+      if (tier === 1) { this.board.applyBossLocks(2); label = "🔒 حارس البوابة أقفل قطعتين!"; }
+      else if (tier === 2 || tier === 7) { this.board.bossSwapRandomPair(); if (typeof this.board.resolvePendingMatches === "function") this.board.resolvePendingMatches(); label = "🔀 تبديل رقمي فاجأ اللوحة!"; }
+      else if (tier === 5) { this.board.applyBossLocks(2); label = "❄️ صقيع الزعيم الجليدي جمّد قطعتين!"; }
+      else if (tier === 6) { this.board.applyBossLocks(2); label = "🌑 زعيم الظل ألقى ظلامه على قطعتين!"; }
+      else if (tier === 8) { this.board.applyBossLocks(2); label = "🔥 لهب العنقاء النارية اشتعل في اللوحة!"; }
+      else if (tier === 9) { this.bossAttackCooldownSec = Math.max(4, this.bossAttackCooldownSec - 3); label = "⏳ حارس الزمن سرّع عدّاد الهجمة!"; }
+      else if (tier === 99) {
+        const nemCharId = (this.nemesisBoss && this.nemesisBoss.holderCharacterId) || "buddy";
+        const nemArch = (PERSONA_SKILLS[nemCharId] && PERSONA_SKILLS[nemCharId].archetype) || "attack";
+        if (nemArch === "time") {
+          this.timeLeftSec = Math.max(1, this.timeLeftSec - 2.5);
+          label = "⏳ ظل البطل الشرير استنزف 2.5 ثانية من وقتك!";
+        } else if (nemArch === "logic") {
+          this.board.applyIceObstacles(2, 2);
+          this.board.bossSwapRandomPair();
+          label = "❄️ ظل البطل الشرير جمّد قطعتين وشوّش اللوحة!";
+        } else {
+          this.board.applyBossLocks(3);
+          label = "⚡ صاعقة ظل البطل الشرير أقفلت 3 قطع!";
+        }
+      }
+      else if (tier === 3) { this.timeLeftSec = Math.max(1, this.timeLeftSec - 2.0); label = "🐉 تنين الزمرد استنزف ثانيتين!"; }
+      else { this.board.applyIceObstacles(2, 2); label = "❄️ سيد البرج جمّد قطعتين!"; }
+      // v87: زرع قنبلة موقوتة (4 حركات) من الزعماء المتقدمين
+      if (this.floor >= 5) {
+        const planted = this.board.spawnTickingBomb(4);
+        if (planted) label += " + 💣 قنبلة موقوتة (4 حركات)!";
+      }
+      this._emit("bossAttack", { tier, label, boardAfter: this.board.getSnapshot(), state: this.getPublicState() });
+    }
+
+    _checkFeverActivation() {
+      const now = Date.now();
+      this._recentMatchTimes.push(now);
+      this._recentMatchTimes = this._recentMatchTimes.filter((t) => now - t <= 4200);
+      if (this._recentMatchTimes.length >= 3) {
+        this._recentMatchTimes = [];
+        if (this.feverTier === 0) {
+          this.feverTier = 1;
+          this.feverLeftSec = 6.0;
+          this._emit("feverStart", { tier: 1, mult: 1.5 });
+        } else if (this.feverTier === 1) {
+          this.feverTier = 2;
+          this.feverLeftSec = 6.0;
+          this._emit("feverStart", { tier: 2, mult: 2.0 });
+        } else {
+          this.feverLeftSec = Math.min(7.0, this.feverLeftSec + 2.0);
+        }
+      }
+    }
+
+    _applyMoveResult(res) {
+      this.totalMoves++;
+      const t = res.totals;
+      if (t.maxCombo > this.maxCombo) this.maxCombo = t.maxCombo;
+      this.specialsDetonated += t.specialsTriggered || 0;
+      this._checkFeverActivation();
+
+      const feverMult = this.feverTier === 2 ? 2.0 : (this.feverTier === 1 ? 1.5 : 1.0);
+      const comboMult = 1 + (Math.max(1, t.maxCombo) - 1) * 0.35;
+      const passiveComboMult = t.maxCombo >= 2 ? this._effPassive("comboDmgMult", 1) : 1;
+      const swordMult = (this._effPassive("swordDmgMult", 1) + this.perks.swordBonus) * (this.floorModifier?.swordMult || 1);
+      const bossMult = this.isBossFloor ? this._effPassive("bossDmgMult", 1) : 1;
+      const scoreMult = this._effPassive("scoreMult", 1);
+      const coinMult = this._effPassive("coinScoreMult", 1) * (this.floorModifier?.coinMult || 1);
+      const chargeMult = this._effPassive("skillChargeMult", 1) + this.perks.skillBonus;
+      const clockExtra = this._effPassive("clockBonusSec", 0) + this.perks.clockBonus;
+      const clockModMult = this.floorModifier?.clockMult || 1;
+
+      const byType = t.clearedByType;
+      const critNeed = this.activeSynergies.sword ? 3 : 4;
+      const isCrit = byType.sword >= critNeed;
+
+      // مقاطعة هجمة الزعيم (Boss Stun / Counter-Break)
+      let bossStunned = false;
+      if (this.isBossFloor && this.bossAttackCooldownSec <= 4.0 && (t.maxCombo >= 3 || t.specialsTriggered > 0)) {
+        bossStunned = true;
+        this.bossAttackCooldownSec = this.bossAttackMaxSec;
+      }
+
+      // v87: نقاط ضعف الزعماء (+35%) + دمج القطع الخارقة + عكس القنابل الموقوتة
+      const spComboMeta = t.specialComboType ? SPECIAL_COMBO_META_87[t.specialComboType] : null;
+      const spComboMult = spComboMeta ? spComboMeta.dmgMult : 1.0;
+
+      if (this.isBossFloor && !this.bossWeakness) {
+        this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
+      }
+      const weakType = (this.isBossFloor && this.bossWeakness) ? this.bossWeakness.type : null;
+      const weaknessHit = Boolean(weakType && (byType[weakType] || 0) > 0);
+      const weaknessMult = weaknessHit ? 1.35 : 1.0;
+
+      const bombsDefused = Number(t.bombsDefused || 0);
+      const bombReflectDmg = bombsDefused > 0 ? bombsDefused * (110 + this.floor * 8) : 0;
+
+      const rawDmg =
+        byType.sword * 14 * swordMult * (isCrit ? 1.4 : 1) +
+        byType.bolt * 12 +
+        byType.emerald * (this.isBossFloor ? 16 : 10) +
+        byType.coin * 4 + byType.star * 5 + byType.clock * 4 +
+        t.specialsTriggered * 30 + t.locksBroken * 15 + (t.iceBroken || 0) * 14 +
+        bombReflectDmg;
+
+      const baseFinalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * bossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
+      const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * this.getSupremeRate())) : baseFinalDmg;
+
+      let addedSec = 0;
+      if (byType.clock > 0) addedSec += byType.clock * (0.9 + clockExtra) * clockModMult;
+      if (t.maxCombo >= 3) addedSec += 1.2;
+      if (t.chestsOpened > 0) {
+        this.flashChestLeftSec = 0;
+        addedSec += 3.0 * t.chestsOpened;
+      }
+
+      // المهمة السريعة داخل الطابق
+      let miniObjCompleted = false;
+      if (this.miniObjective && !this.miniObjective.done) {
+        const gain = byType[this.miniObjective.type] || 0;
+        if (gain > 0) {
+          this.miniObjective.progress = Math.min(this.miniObjective.target, this.miniObjective.progress + gain);
+          if (this.miniObjective.progress >= this.miniObjective.target) {
+            this.miniObjective.done = true;
+            miniObjCompleted = true;
+            addedSec += 4.0;
+            this.skillCharge = 100;
+          }
+        }
+      }
+
+      if (addedSec > 0 && !this.ceilingGuardianActive) {
+        this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
+      }
+
+      if (bombsDefused > 0 && !this.ceilingGuardianActive) {
+        const bombSec = 1.5 * bombsDefused;
+        addedSec += bombSec;
+        this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + bombSec);
+      }
+
+      const goldenBonus = (t.goldenCollected || 0) * 180 + (t.chestsOpened || 0) * 250 + (spComboMeta ? spComboMeta.scoreBonus : 0) + bombsDefused * 120;
+      const rawScore =
+        t.clearedCount * 10 + byType.coin * 24 * coinMult +
+        t.specialsTriggered * 60 + t.locksBroken * 35 + (t.iceBroken || 0) * 25 + goldenBonus;
+
+      // احتساب النقاط المتوازن مع تطبيق نسبة الحارس المطلق (20% ثم 1% بعد ضربة الغضب)
+      const baseGainedScore = Math.max(1, Math.round((rawScore * comboMult * scoreMult * this.riskMultiplier * feverMult * this.dynamicBoostMult * this.globalScoreBoostMult) / 12));
+      const gainedScore = this._scaleSupremeScore(baseGainedScore);
+      this.score += gainedScore;
+
+      if (this.matchStats) {
+        Object.keys(byType).forEach((k) => {
+          if (this.matchStats.tilesByType[k] !== undefined) this.matchStats.tilesByType[k] += Number(byType[k] || 0);
+        });
+        const swordShare = byType.sword * 14 * swordMult * (isCrit ? 1.4 : 1);
+        const specShare = t.specialsTriggered * 30 + bombReflectDmg;
+        const rawTotalSafe = Math.max(1, rawDmg);
+        if (true) {
+          this.matchStats.dmgTotal += finalDmg;
+          this.matchStats.dmgFromSwords += Math.round(finalDmg * (swordShare / rawTotalSafe));
+          this.matchStats.dmgFromSpecials += Math.round(finalDmg * (specShare / rawTotalSafe));
+        }
+        if (byType.clock > 0) this.matchStats.timeFromClocks += Number((byType.clock * (0.9 + clockExtra) * clockModMult).toFixed(2));
+        if (t.maxCombo >= 3) this.matchStats.timeFromCombos += 1.2;
+        this.matchStats.goldenCollected += Number(t.goldenCollected || 0);
+        this.matchStats.chestsOpened += Number(t.chestsOpened || 0);
+        this.matchStats.bombsDefused += bombsDefused;
+      }
+
+      // v104: استيقاظ الحارس المطلق فور كسر الرقم القياسي + عدم خصم ضرر حركة الاستيقاظ من صحته
+      const supTarget = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
+      let justAwakenedSupreme = false;
+      if (this.mode !== "pvp" && this.mode !== "practice" && supTarget > 0 && this.supremePhase === 0 && this.score > supTarget) {
+        this._awakenSupremeGuardian(supTarget);
+        justAwakenedSupreme = true;
+      }
+
+      const prevReady = this.skillCharge >= 100;
+      const chargeGain = (byType.star * 14 + t.clearedCount * 2.2) * chargeMult;
+      this.skillCharge = Math.min(100, Math.round(this.skillCharge + chargeGain));
+      if (!prevReady && this.skillCharge >= 100) this._emit("skillReady", { persona: this.persona });
+
+      const wasFinisherReady = this.finisherReady;
+      let finisherKill = false;
+      let overkillCarry = 0;
+      if (!justAwakenedSupreme) {
+        const dmgRes = this._applyDamageToGuardian(finalDmg);
+        if (dmgRes.supremeKilled) {
+          // هُزم الحارس المطلق في المرحلة الثانية — انتهت الجولة بنصر أسطوري!
+        } else if (!dmgRes.phaseGateClamped && this.guardianHp <= 0) {
+          if (dmgRes.excess > 0) {
+            overkillCarry = Math.max(1, Math.round(dmgRes.excess * 0.30));
+            this.pendingOverkillDmg += overkillCarry;
+          }
+          if (wasFinisherReady) {
+            finisherKill = true;
+            this.finisherReady = false;
+            if (this.matchStats) this.matchStats.finishersUsed++;
+            if (!this.ceilingGuardianActive) {
+              addedSec += 3.0;
+              this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + 3.0);
+              if (this.matchStats) this.matchStats.timeFromFinishers += 3.0;
+            }
+          }
+          this.board.clearAllTickingBombs();
+        } else if (!dmgRes.phaseGateClamped) {
+          this._checkFinisherState();
+        }
+      }
+
+      // v87: تقليص عدّاد القنابل الموقوتة الباقية على الرقعة بعد الحركة (إن لم يُهزم الطابق)
+      let bombsExploded = 0;
+      let boardSnapshotFinal = res.boardAfter;
+      if (this.guardianHp > 0 && typeof this.board.tickDownBombs === "function") {
+        const bTick = this.board.tickDownBombs();
+        if (bTick.explodedCount > 0) {
+          bombsExploded = bTick.explodedCount;
+          const lostSec = 3.0 * bombsExploded;
+          this.timeLeftSec = Math.max(0, this.timeLeftSec - lostSec);
+          boardSnapshotFinal = this.board.getSnapshot();
+          this._emit("tickingBombExploded", {
+            count: bombsExploded,
+            lostSec,
+            coords: bTick.explodedCoords,
+            boardAfter: boardSnapshotFinal,
+            state: this.getPublicState()
+          });
+        } else {
+          boardSnapshotFinal = this.board.getSnapshot();
+        }
+      }
+
+      if (this.mode !== "practice") {
+        const qRes = updateDailyQuests({ specials: t.specialsTriggered || 0, maxCombo: t.maxCombo });
+        if (qRes.newlyCompleted.length) this._emit("questDone", qRes.newlyCompleted);
+      }
+
+      const payload = {
+        swap: res.swap, steps: res.steps, totals: t, damage: finalDmg,
+        addedSec: Number(addedSec.toFixed(1)), gainedScore, isCrit, bossStunned,
+        weaknessHit, weaknessLabel: weaknessHit && this.bossWeakness ? this.bossWeakness.label : "",
+        specialComboType: t.specialComboType || null,
+        specialComboLabel: spComboMeta ? spComboMeta.label : "",
+        bombsDefused, bombReflectDmg, bombsExploded,
+        finisherKill, overkillCarry,
+        miniObjCompleted, wildcardSpawned: !!res.wildcardSpawned,
+        goldenCollected: t.goldenCollected || 0, chestsOpened: t.chestsOpened || 0,
+        feverTier: this.feverTier, reshuffled: res.reshuffled,
+        boardAfter: boardSnapshotFinal, state: this.getPublicState()
+      };
+      this._emit("move", payload);
+
+      if (typeof this.board.tickDownHazards === "function") {
+        if (this.board.tickDownHazards()) {
+          boardSnapshotFinal = this.board.getSnapshot();
+          payload.boardAfter = boardSnapshotFinal;
+        }
+      }
+
+      // Periodic real board ability trigger on every 3rd move during Tower Supreme Boss battles
+      if (this.guardianHp > 0 && this.towerBossProfile && this.isBossFloor) {
+        this._towerBossMoveCounter = (this._towerBossMoveCounter || 0) + 1;
+        const cadence = this.towerBossProfile.threatTier === "OMEGA_FINAL" ? 2 : 3;
+        if (this._towerBossMoveCounter % cadence === 0) {
+          this._triggerTowerSupremeBossAbility();
+        }
+      }
+
+      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status !== "boss_decision" && this.status !== "ended") {
+        this.status = "playing";
+        this._onFloorDefeated();
+      }
+      return { ...res, effects: { damage: finalDmg, addedSec, gainedScore } };
+    }
+
+    performSwap(r1, c1, r2, c2) {
+      if (this.status !== "playing") return { valid: false, reason: "not_playing" };
+      const res = this.board.trySwap(r1, c1, r2, c2);
+      if (!res.valid) { this._emit("invalidSwap", { r1, c1, r2, c2, reason: res.reason }); return res; }
+      return this._applyMoveResult(res);
+    }
+
+    triggerSpecialTile(r, c) {
+      if (this.status !== "playing") return { valid: false, reason: "not_playing" };
+      const res = this.board.detonateSpecial(r, c);
+      if (!res.valid) return res;
+      return this._applyMoveResult(res);
+    }
+
+    useEmergencyShuffle() {
+      if (this.status !== "playing" || this.emergencyShufflesLeft <= 0) return { ok: false };
+      this.emergencyShufflesLeft--;
+      const snap = this.board.shuffleBoard();
+      this._emit("shuffled", { boardAfter: snap, state: this.getPublicState() });
+      return { ok: true, boardAfter: snap };
+    }
+
+    activateSkill() {
+      if (this.status !== "playing" || this.skillCharge < 100) return { ok: false };
+      this.skillCharge = 0;
+      const p = this.persona, sp = p.skillPower || {};
+      let boardUpdate = null, hint = null, blastRow = null, convertedCells = [];
+      let directDmg = sp.directDmg || 0, addedSec = sp.addSec || 0, bonusScore = sp.bonusScore || 0;
+
+      if (p.skillType === "blast_row") {
+        const res = this.board.skillBlastRow();
+        boardUpdate = res.boardAfter;
+        blastRow = typeof res.row === "number" ? res.row : Math.floor(this.board.rows / 2);
+        directDmg += (res.step.cleared.length || 6) * 8;
+        if (res.extraTotals && res.extraTotals.clearedCount > 0) {
+          directDmg += res.extraTotals.clearedCount * 10;
+          bonusScore += res.extraTotals.clearedCount * 18;
+        }
+      } else if (p.skillType === "convert_and_dmg") {
+        const res = this.board.skillConvertRandomTiles(sp.convertTo || "sword", sp.count || 4);
+        boardUpdate = res.boardAfter;
+        convertedCells = Array.isArray(res.converted) ? res.converted : [];
+        if (res.extraTotals && res.extraTotals.clearedCount > 0) {
+          directDmg += res.extraTotals.clearedCount * 12;
+          bonusScore += res.extraTotals.clearedCount * 22;
+        }
+      } else if (p.skillType === "freeze_time") {
+        this.freezeLeftSec = Math.max(this.freezeLeftSec, sp.freezeSec || 5);
+      } else if (p.skillType === "hint_and_time") {
+        hint = this.board.findBestHint();
+      }
+
+      if (addedSec > 0 && !this.ceilingGuardianActive) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
+      if (bonusScore > 0) this.score += this._scaleSupremeScore(Math.max(1, Math.round((bonusScore * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
+      if (directDmg > 0 && this.activeSynergies.skill) {
+        directDmg = Math.round(directDmg * 1.35);
+      }
+      if (directDmg > 0 && this.isBossFloor && this.bossWeakness && this.bossWeakness.type === "star") {
+        directDmg = Math.round(directDmg * 1.35);
+      }
+      if (directDmg > 0 && this.supremePhase > 0) {
+        directDmg = Math.max(1, Math.round(directDmg * this.getSupremeRate()));
+      }
+      const supTargetSk = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
+      let justAwakenedSk = false;
+      if (this.mode !== "pvp" && this.mode !== "practice" && supTargetSk > 0 && this.supremePhase === 0 && this.score > supTargetSk) {
+        this._awakenSupremeGuardian(supTargetSk);
+        justAwakenedSk = true;
+      }
+      if (directDmg > 0 && this.matchStats) {
+        this.matchStats.dmgTotal += directDmg;
+        this.matchStats.dmgFromSkills += directDmg;
+      }
+      if (directDmg > 0 && !justAwakenedSk) {
+        const skRes = this._applyDamageToGuardian(directDmg);
+        if (!skRes.supremeKilled && !skRes.phaseGateClamped) {
+          if (this.guardianHp <= 0) {
+            if (skRes.excess > 0) this.pendingOverkillDmg += Math.round(skRes.excess * 0.30);
+            this.board.clearAllTickingBombs();
+          } else {
+            this._checkFinisherState();
+          }
+        }
+      }
+
+      const payload = {
+        persona: p, directDmg, addedSec, bonusScore, freezeSec: sp.freezeSec || 0, hint,
+        blastRow, convertedCells,
+        boardAfter: boardUpdate || this.board.getSnapshot(), state: this.getPublicState()
+      };
+      this._emit("skillUsed", payload);
+      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status === "playing") this._onFloorDefeated();
+      return { ok: true, ...payload };
+    }
+
+    // v92: تفعيل مهارة «كتاب المهارات السحري» المجهّزة (مرة واحدة تكتيكية في الجولة — صفر تضخيم نقاط)
+    activateBookSkill() {
+      if (this.status !== "playing" || !this.equippedSkillId || this.bookSkillUsed) return { ok: false };
+      this.bookSkillUsed = true;
+      const skId = this.equippedSkillId.toLowerCase();
+      const fx = typeof this.board.bookSkillTacticalEffect === "function"
+        ? this.board.bookSkillTacticalEffect(skId)
+        : { clearedCount: 6, label: "📖 تفعيل مهارة الكتاب السحري!", boardAfter: this.board.getSnapshot() };
+
+      let directDmg = 65 + Math.min(110, Number(fx.clearedCount || 0) * 10);
+      if (this.supremePhase > 0) directDmg = Math.max(1, Math.round(directDmg * this.getSupremeRate()));
+      if (this.isBossFloor && this.bossWeakness && this.bossWeakness.type === "star") {
+        directDmg = Math.round(directDmg * 1.35);
+      }
+      if (skId.includes("ice") || skId.includes("frost")) {
+        this.freezeLeftSec = Math.max(this.freezeLeftSec, 4.0);
+      }
+      if (this.matchStats) {
+        this.matchStats.dmgTotal += directDmg;
+        this.matchStats.dmgFromSkills += directDmg;
+      }
+      const bkRes = this._applyDamageToGuardian(directDmg);
+      if (!bkRes.supremeKilled && !bkRes.phaseGateClamped) {
+        if (this.guardianHp <= 0) {
+          if (bkRes.excess > 0) this.pendingOverkillDmg += Math.max(1, Math.round(bkRes.excess * 0.30));
+          this.board.clearAllTickingBombs();
+        } else {
+          this._checkFinisherState();
+        }
+      }
+
+      const payload = {
+        skillId: this.equippedSkillId,
+        skillName: this.equippedSkillName || fx.label,
+        label: fx.label,
+        vfxKind: fx.vfxKind || "cross",
+        affectedCells: Array.isArray(fx.affectedCells) ? fx.affectedCells : [],
+        center: fx.center || { r: Math.floor(this.board.rows / 2), c: Math.floor(this.board.cols / 2) },
+        directDmg,
+        boardAfter: fx.boardAfter,
+        state: this.getPublicState()
+      };
+      this._emit("bookSkillUsed", payload);
+      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && this.status === "playing") this._onFloorDefeated();
+      return { ok: true, ...payload };
+    }
+
+    _onFloorDefeated() {
+      const wasBoss = this.isBossFloor;
+      this.floorsCleared++;
+      this.score += this._scaleSupremeScore(Math.max(5, Math.round(((wasBoss ? 250 : 80) * this.floor * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
+
+      const supTargetFl = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
+      if (this.mode !== "pvp" && this.mode !== "practice" && supTargetFl > 0 && this.supremePhase === 0 && this.score > supTargetFl) {
+        this._awakenSupremeGuardian(supTargetFl);
+        return;
+      }
+
+      if (wasBoss) {
+        this.bossesDefeated++;
+        if (this.mode !== "practice") {
+          const qRes = updateDailyQuests({ bosses: 1 });
+          if (qRes.newlyCompleted.length) this._emit("questDone", qRes.newlyCompleted);
+        }
+        this.bankedSafeScore = this.score;
+        this.status = "boss_decision";
+        this.stopTimer();
+        this._emit("bossDecision", {
+          defeatedFloor: this.floor,
+          bossName: this.bossTheme?.name || "زعيم البرج",
+          safeScore: this.bankedSafeScore,
+          nextMultiplier: Number((this.riskMultiplier + 0.25).toFixed(2)),
+          perks: ROGUELIKE_PERKS.map((pk) => {
+            const cnt = Number((this.perkCounts && this.perkCounts[pk.id]) || 0);
+            const syn = SYNERGY_DEFS_88[pk.id];
+            return {
+              ...pk,
+              stackCount: cnt,
+              willTriggerSynergy: cnt === 1,
+              synergyTitle: syn ? syn.title : "",
+              synergyDesc: syn ? syn.desc : ""
+            };
+          }),
+          state: this.getPublicState()
+        });
+        return;
+      }
+      this._advanceToNextFloor(false);
+    }
+
+    continueClimbing(selectedPerkId = null) {
+      if (this.status !== "boss_decision") return false;
+      if (selectedPerkId && this.perkCounts[selectedPerkId] !== undefined) {
+        this.perkCounts[selectedPerkId]++;
+      }
+      if (selectedPerkId === "perk_sword") this.perks.swordBonus += 0.20;
+      if (selectedPerkId === "perk_clock") this.perks.clockBonus += 1.2;
+      if (selectedPerkId === "perk_skill") this.perks.skillBonus += 0.25;
+
+      // v88: تفعيل «تآزر البركات الذهبي» تلقائياً عند اختيار بركتين من نفس النوع!
+      let unlockedSynergy = null;
+      if (selectedPerkId === "perk_sword" && this.perkCounts.perk_sword === 2 && !this.activeSynergies.sword) {
+        this.activeSynergies.sword = true;
+        this.perks.swordBonus += 0.25;
+        unlockedSynergy = SYNERGY_DEFS_88.perk_sword;
+      } else if (selectedPerkId === "perk_clock" && this.perkCounts.perk_clock === 2 && !this.activeSynergies.clock) {
+        this.activeSynergies.clock = true;
+        this.perks.clockBonus += 0.8;
+        unlockedSynergy = SYNERGY_DEFS_88.perk_clock;
+      } else if (selectedPerkId === "perk_skill" && this.perkCounts.perk_skill === 2 && !this.activeSynergies.skill) {
+        this.activeSynergies.skill = true;
+        this.perks.skillBonus += 0.20;
+        unlockedSynergy = SYNERGY_DEFS_88.perk_skill;
+      }
+      if (unlockedSynergy) {
+        this._emit("synergyUnlocked", { synergy: unlockedSynergy, state: this.getPublicState() });
+      }
+
+      this.riskMultiplier = Number((this.riskMultiplier + 0.25).toFixed(2));
+      this.status = "playing";
+      this._startTimer();
+
+      this._advanceToNextFloor(true);
+      return true;
+    }
+
+    retreatSafely() {
+      if (this.status !== "boss_decision" && this.status !== "playing" && this.status !== "paused" && this.status !== "cinematic_pause") return false;
+      this._finishGame("safe_retreat");
+      return true;
+    }
+
+    _advanceToNextFloor(afterBoss) {
+      this.floor++;
+      this.isBossFloor = this.floor % 5 === 0;
+      this.bossAttackCooldownSec = this.bossAttackMaxSec;
+      this.bossTheme = window.MoaathTowerAssets
+        ? window.MoaathTowerAssets.getBossForFloor(this.floor, this.floor >= 10 && this.mode === 'record' ? this.nemesisBoss : null)
+        : { tier: 1, name: "حارس البرج", accent: "#f59e0b", bgTop: "#1c1917", bgBot: "#451a03" };
+
+      // معدّل الطابق كل طابقين
+      this.floorModifier = this.floor % 2 === 0
+        ? FLOOR_MODIFIERS[(Math.floor(this.floor / 2) - 1) % FLOOR_MODIFIERS.length]
+        : null;
+      this.miniObjective = this._makeMiniObjective(this.floor);
+
+      // Phase 21: Progressive pacing so early floors stay clean and welcoming
+      if (this.floor >= 7 && this.floor % 4 === 3) this.board.applyFloorMask("corners");
+      else if (this.floor >= 9 && this.floor % 4 === 1 && !this.isBossFloor) this.board.applyFloorMask("center");
+      else this.board.applyFloorMask("none");
+
+      this.finisherReady = false;
+      this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
+      this.guardianMaxHp = this._calcFloorHp(this.floor);
+      this.guardianHp = this.guardianMaxHp;
+
+      // v87.1: تطبيق 30% من الضرر الفائض كضربة افتتاحية ضد حارس الطابق التالي (بحد أقصى 45% من صحته)
+      let overkillDmg = 0;
+      if (this.pendingOverkillDmg > 0) {
+        const cap = Math.floor(this.guardianMaxHp * 0.45);
+        overkillDmg = Math.min(cap, this.pendingOverkillDmg);
+        this.pendingOverkillDmg = 0;
+        if (overkillDmg > 0) {
+          this.guardianHp = Math.max(1, this.guardianHp - overkillDmg);
+        }
+      }
+
+      const timeRefill = afterBoss ? 18 : (this.floor <= 3 ? 11 : 9);
+      this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + timeRefill);
+      if (this.matchStats) this.matchStats.timeFromFloors += timeRefill;
+      if (this.activeSynergies.clock) {
+        this.freezeLeftSec = Math.max(this.freezeLeftSec, 3.0);
+      }
+      if (this.activeSynergies.skill) {
+        this.skillCharge = Math.min(100, Math.max(this.skillCharge, 35));
+      }
+
+      if (this.floor >= 4 && this.floor % 3 === 0) this.board.spawnGoldenProductTile();
+      if (this.floor >= 11 && !this.isBossFloor) {
+        this.board.applyIceObstacles(Math.min(4, 1 + Math.floor((this.floor - 11) / 3)), 2);
+      }
+
+      let bossLocks = [];
+      let tickingBombsPlanted = 0;
+      this.board.clearAllTickingBombs();
+      if (this.isBossFloor) {
+        const lockCount = this.floor <= 5 ? 1 : Math.min(4, 2 + Math.floor(this.floor / 6));
+        bossLocks = this.board.applyBossLocks(lockCount);
+        if (this.floor >= 10) this.board.spawnChainBarrel();
+        // v87: زرع قنبلة موقوتة للزعيم عند الدخول للطابق 5+ (وقنبلتين في طوابق 15+)
+        const bCnt = this.floor >= 15 ? 2 : 1;
+        for (let bi = 0; bi < bCnt; bi++) {
+          if (this.board.spawnTickingBomb(4)) tickingBombsPlanted++;
+        }
+      }
+
+      // v100 fix: فحص تصفية نهائي بعد توزيع الجليد والأقفال والصخور لمنع بقاء 3+ أحجار متطابقة جامدة في الطابق 12+
+      if (this.board.findMatchGroups().length > 0) {
+        this.board.resolvePendingMatches();
+      }
+      if (!this.board.hasValidMoves()) {
+        this.board.shuffleBoard();
+      }
+
+      this._emit("floorCleared", {
+        newFloor: this.floor, isBossFloor: this.isBossFloor, bossTheme: this.bossTheme,
+        bossWeakness: this.bossWeakness, overkillDmg, tickingBombsPlanted,
+        timeRefill, bossLocks, floorModifier: this.floorModifier,
+        boardAfter: this.board.getSnapshot(), state: this.getPublicState()
+      });
+      if (this.towerBossProfile && this.isBossFloor) {
+        setTimeout(() => {
+          if (this.status === "playing" && this.guardianHp > 0) {
+            this._triggerTowerSupremeBossAbility();
+          }
+        }, 450);
+      }
+    }
+
+    _finishGame(reason) {
+      this.stopTimer();
+      this.status = "ended";
+      this.endReason = reason;
+      let finalScore = this.score;
+      // v104: بمجرد إيقاظ الحارس المطلق أو هزيمته تُحفظ 100% من نقاط اللاعب بلا أي خصم 25%!
+      if (reason === "timeout" && this.supremePhase === 0 && !this.supremeVictory && this.bankedSafeScore > 0 && this.score > this.bankedSafeScore) {
+        const retainRatio = Math.min(0.95, 0.75 + this._effPassive("safeRetainBonus", 0));
+        finalScore = Math.round(this.bankedSafeScore + (this.score - this.bankedSafeScore) * retainRatio);
+      }
+      this.score = finalScore;
+      const summary = this.getSubmissionPayload();
+      this._emit("gameOver", summary);
+      return summary;
+    }
+
+    getPublicState() {
+      return {
+        status: this.status, mode: this.mode, floor: this.floor, isBossFloor: this.isBossFloor,
+        bossTheme: this.bossTheme, guardianHp: this.guardianHp, guardianMaxHp: this.guardianMaxHp,
+        timeLeftSec: Number(this.timeLeftSec.toFixed(1)), maxTimeSec: this.maxTimeSec,
+        freezeLeftSec: Number(this.freezeLeftSec.toFixed(1)), feverLeftSec: Number(this.feverLeftSec.toFixed(1)),
+        feverTier: this.feverTier, bossAttackCooldownSec: Number(this.bossAttackCooldownSec.toFixed(1)),
+        bossAttackMaxSec: this.bossAttackMaxSec, floorModifier: this.floorModifier,
+        miniObjective: this.miniObjective, score: this.score, bankedSafeScore: this.bankedSafeScore,
+        riskMultiplier: this.riskMultiplier, skillCharge: this.skillCharge, persona: this.persona,
+        maxCombo: this.maxCombo, totalMoves: this.totalMoves, floorsCleared: this.floorsCleared,
+        bossesDefeated: this.bossesDefeated, emergencyShufflesLeft: this.emergencyShufflesLeft,
+        activeItem: this.activeItem, opponentTargetScore: this.opponentTargetScore,
+        bossWeakness: this.bossWeakness, finisherReady: this.finisherReady,
+        graceActive: this.graceActive, pendingOverkillDmg: this.pendingOverkillDmg,
+        activeSynergies: { ...this.activeSynergies }, perkCounts: { ...this.perkCounts },
+        equippedSkillId: this.equippedSkillId,
+        equippedSkillName: this.equippedSkillName,
+        bookSkillUsed: this.bookSkillUsed,
+        globalRecordScore: this.globalRecordScore,
+        supremePhase: this.supremePhase,
+        supremeAwaitingStart: this.supremeAwaitingStart,
+        supremeRatePct: Math.round(this.getSupremeRate() * 100),
+        supremeGuardianInfo: this.supremeGuardianInfo,
+        supremeConfig: this.supremeConfig,
+        supremeRageThresholdHp: this.supremeRageThresholdHp,
+        supremeVictory: this.supremeVictory,
+        globalScoreBoostPct: this.globalScoreBoostPct
+      };
+    }
+
+    getSubmissionPayload() {
+      const syms = [];
+      if (this.activeSynergies.sword) syms.push(SYNERGY_DEFS_88.perk_sword.title);
+      if (this.activeSynergies.clock) syms.push(SYNERGY_DEFS_88.perk_clock.title);
+      if (this.activeSynergies.skill) syms.push(SYNERGY_DEFS_88.perk_skill.title);
+      return {
+        gameId: "tower_match", sessionId: this.sessionId, mode: this.mode, seed: this.seed,
+        personaId: this.personaId, score: this.score, floorsCleared: this.floorsCleared,
+        highestFloor: this.floor, bossesDefeated: this.bossesDefeated, totalMoves: this.totalMoves,
+        maxCombo: this.maxCombo, specialsDetonated: this.specialsDetonated || 0, supremeDefeatedCount: this.supremeDefeatedCount || 0, supremeVictory: Boolean(this.supremeVictory), bombsDefused: Number(this.matchStats?.bombsDefused || 0), durationMs: this.elapsedMs, endReason: this.endReason,
+        breakdown: {
+          tilesByType: { ...(this.matchStats?.tilesByType || {}) },
+          dmgFromSwords: Number(this.matchStats?.dmgFromSwords || 0),
+          dmgFromSkills: Number(this.matchStats?.dmgFromSkills || 0),
+          dmgFromSpecials: Number(this.matchStats?.dmgFromSpecials || 0),
+          dmgTotal: Number(this.matchStats?.dmgTotal || 0),
+          timeFromClocks: Number((this.matchStats?.timeFromClocks || 0).toFixed(1)),
+          timeFromCombos: Number((this.matchStats?.timeFromCombos || 0).toFixed(1)),
+          timeFromFloors: Number((this.matchStats?.timeFromFloors || 0).toFixed(1)),
+          timeFromFinishers: Number((this.matchStats?.timeFromFinishers || 0).toFixed(1)),
+          goldenCollected: Number(this.matchStats?.goldenCollected || 0),
+          chestsOpened: Number(this.matchStats?.chestsOpened || 0),
+          finishersUsed: Number(this.matchStats?.finishersUsed || 0),
+          bombsDefused: Number(this.matchStats?.bombsDefused || 0),
+          activeSynergies: syms
+        }
+      };
+    }
+
+    destroy() { this.stopTimer(); this.listeners = {}; }
+  }
+
+  window.MoaathTowerEngine = { version: "4.3", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+})();
