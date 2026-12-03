@@ -1792,7 +1792,7 @@
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=125"></script>
+  <script src="./js/tower_match/tower_ui.js?v=128"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -8462,11 +8462,11 @@ ${shareUrl}`;
   <script src="./js/arena_competitive_pro.js?v=91"></script>
   <script>
     // v1.6.0 (Build #105) Version Metadata — prevents legacy #96 (v1.0.0) false update prompt
-    window.MOAATH_ARENA_VERSION = { versionName: '2.4.1', versionCode: 127, build: 127, catalogVersion: '2.4.1' };
-    window.ARENA_APP_VERSION_NAME = '2.4.1';
-    window.ARENA_APP_VERSION_CODE = 127;
-    window.APP_VERSION_NAME = '2.4.1';
-    window.APP_VERSION_CODE = 127;
+    window.MOAATH_ARENA_VERSION = { versionName: '2.4.2', versionCode: 128, build: 128, catalogVersion: '2.4.2' };
+    window.ARENA_APP_VERSION_NAME = '2.4.2';
+    window.ARENA_APP_VERSION_CODE = 128;
+    window.APP_VERSION_NAME = '2.4.2';
+    window.APP_VERSION_CODE = 128;
   </script>
   <script src="./js/arena_apk_updater.js?v=105"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
@@ -8949,11 +8949,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=127" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=128" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 127;
+  const CURRENT_BUILD_CODE = 128;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9180,9 +9180,13 @@ function openSkillBookFallback58(tab) {
     border-top: 1px solid rgba(255,255,255,0.1);
     text-align: right;
   }
-  .tm-combat-banner941 {
+  .tm-combat-banner941,
+  #moaathTowerOverlay .tm-combat-banner941,
+  #moaathTowerOverlay [class*="combat-banner"],
+  #moaathTowerOverlay [id*="combatBanner"] {
     top: 52px !important;
     bottom: auto !important;
+    z-index: 24 !important;
     pointer-events: none !important;
   }
   .wk231-wager-box {
@@ -9221,6 +9225,15 @@ function openSkillBookFallback58(tab) {
           if (xpEl) xpEl.textContent = fmt(this.profile.xp);
           const refEarn = document.getElementById('refEarnedSpan');
           if (refEarn) refEarn.textContent = `${fmt(this.profile.referralStats && this.profile.referralStats.totalEarnedPts)} عملة`;
+          if (Array.isArray(this.profile.shopCatalog) && Array.isArray(window.ARENA_SHOP_ITEMS)) {
+            const catMap = {};
+            this.profile.shopCatalog.forEach((sc) => { if (sc && sc.id) catMap[sc.id] = sc; });
+            window.ARENA_SHOP_ITEMS.forEach((it) => {
+              const liveIt = catMap[it.id];
+              if (liveIt && typeof liveIt.price === 'number') it.price = liveIt.price;
+              if (liveIt && typeof liveIt.reqXp === 'number') it.reqXp = liveIt.reqXp;
+            });
+          }
         }
         return res;
       };
@@ -9640,6 +9653,17 @@ function openSkillBookFallback58(tab) {
       };
     }
   }
+
+  setInterval(() => {
+    const ov = document.getElementById('moaathTowerOverlay');
+    if (!ov || ov.style.display === 'none') return;
+    ['tmScorePill', 'tmTimerLabel', 'tmHpText', 'tmBossAtkTxt94', 'tmSkillTxt'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && /[٠-٩]/.test(el.textContent || '')) {
+        el.textContent = el.textContent.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+      }
+    });
+  }, 450);
 
   hookV231();
   window.addEventListener('DOMContentLoaded', () => setTimeout(hookV231, 400));
