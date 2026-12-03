@@ -8,12 +8,14 @@
     "js/local_cache_manager.js",
     "js/forge_vfx_sfx.js",
     "js/tower_weapon_engine.js",
+    "js/tower_ascent_map.js",
     "js/extraction_tower_ui.js",
     "js/blacksmith_voice_engine.js",
     "js/blacksmith_3d_stage.js",
     "js/blacksmith_voice_kb.js",
     "js/forge_workshop_ui.js",
     "js/marketplace_ui.js",
+    "js/anvil_valley_hub_25d.js",
     "js/admin_forge_liveops.js"
   ];
 
@@ -48,7 +50,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=125";
+      s.src = src + "?v=126";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -174,7 +176,7 @@
         display: none !important;
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
-      /* v2.3.2: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
+      /* v2.4.0: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
       body.ma-in-extraction-mode #tmOverkillBanner941,
       body.ma-in-extraction-mode [id*="OverkillBanner"],
       body.ma-in-extraction-mode [id*="CombatBanner"],
@@ -230,8 +232,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.3.2",
-    build: 125,
+    version: "2.4.0",
+    build: 126,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -542,7 +544,7 @@
         try { window.history.pushState({ maForgeOpen: true }, ""); } catch (_) {}
       }
       modal.classList.add("open");
-        // v2.3.2: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
+        // v2.4.0: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
         if (global.ArenaApp && global.ArenaApp.profile && typeof global.ArenaApp.profile.points === "number") {
           if (this.playerState && typeof this.playerState === "object") {
             this.playerState.arena_points = Number(global.ArenaApp.profile.points);
@@ -765,7 +767,7 @@
       this.ready = true;
       this.mount();
 
-      // v2.3.2: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
+      // v2.4.0: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
       const applyBranding = () => {
         try {
           if (document.title && (document.title.includes("معاذ") || document.title.includes("Moaath"))) {
@@ -797,7 +799,7 @@
       setTimeout(applyBranding, 900);
       setTimeout(applyBranding, 2600);
 
-      // v2.3.2: Clean Hardware Back Button handling when Forge Modal is open
+      // v2.4.0: Clean Hardware Back Button handling when Forge Modal is open
       window.addEventListener("popstate", (ev) => {
         const subModal = document.getElementById("ma-sub-modal");
         const forgeModal = document.getElementById("ma-forge-modal");

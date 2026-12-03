@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.3.1 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
+// Moaath Arena — Extraction Tower UI v2.4.0 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -241,6 +241,7 @@
   const ExtractionTowerUI = {
     selectedWeaponId: "",
     selectedGateId: "bronze",
+    towerViewMode: "ascent",
     selectedToolIds: [],
     useFreeTicket: true,
     _combatState: null,
@@ -1430,8 +1431,15 @@
         </div>
 
         <div class="ma-panel" dir="rtl">
-          <h3 style="margin:0 0 10px;color:#38bdf8;font-size:15px;">🗼 الأبراج الخمسة — نظام الاستخراج (حتى الطابق 500)</h3>
-          <div style="display:flex;flex-direction:column;gap:11px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:9px;flex-wrap:wrap;">
+            <h3 style="margin:0;color:#38bdf8;font-size:14.5px;">🗼 الأبراج الخمسة (حتى ط500)</h3>
+            <div style="display:inline-flex;background:#0b1120;border:1px solid #334155;border-radius:999px;padding:2px;gap:2px;">
+              <button type="button" class="ma-tview-btn" data-vmode="ascent" style="border:none;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:800;cursor:pointer;background:${this.towerViewMode === "ascent" ? "#f59e0b" : "transparent"};color:${this.towerViewMode === "ascent" ? "#0b1120" : "#94a3b8"};">🗺️ خريطة الصعود</button>
+              <button type="button" class="ma-tview-btn" data-vmode="cards" style="border:none;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:800;cursor:pointer;background:${this.towerViewMode === "cards" ? "#f59e0b" : "transparent"};color:${this.towerViewMode === "cards" ? "#0b1120" : "#94a3b8"};">📋 بطاقات</button>
+            </div>
+          </div>
+          <div id="ma-ascent-map-host" style="display:${this.towerViewMode === "ascent" ? "block" : "none"};"></div>
+          <div id="ma-tower-cards-host" style="display:${this.towerViewMode === "cards" ? "flex" : "none"};flex-direction:column;gap:11px;">
             ${towers.map((t) => {
               const theme = TOWER_THEME_MAP[t.id] || { label: "⚡ برج عنصري", border: "#38bdf8", bg: "#0f172a", summit: "مخطط خارق" };
               const name = t.ar || t.nameAr || t.id;
@@ -1587,6 +1595,69 @@
           }
         });
       });
+
+      host.querySelectorAll(".ma-tview-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          this.towerViewMode = b.getAttribute("data-vmode") || "ascent";
+          this.mount(containerId);
+        });
+      });
+
+      const ascentHost = host.querySelector("#ma-ascent-map-host");
+      if (ascentHost && this.towerViewMode === "ascent" && global.MoaathTowerAscentMap) {
+        global.MoaathTowerAscentMap.renderInto(ascentHost, {
+          hub, client, towers, releases, isSandbox, pools, fourTreasury,
+          activeRun, liveMats, gateOptions: GATE_OPTIONS,
+          selectedGateId: this.selectedGateId,
+          useFreeTicket: this.useFreeTicket,
+          tickets,
+          getSupremeBossForTower: (tid) => this.getSupremeBossForTower(tid),
+          formatCountdown,
+          onSelectGate: (gId) => {
+            this.selectedGateId = gId;
+            if (gId !== "bronze") this.useFreeTicket = false;
+            this.mount(containerId);
+          },
+          onResumeRun: (tMeta) => {
+            if (activeRun) this.launchExtractionGameplay(activeRun, tMeta);
+          },
+          onOpenBossRoadmap: (tid) => this.showTowerBossRoadmapModal(tid),
+          onStartTower: async (tMeta, btnEl) => {
+            const towerId = tMeta.id;
+            if (client.activeRun && !btnEl.getAttribute("data-confirmed-overwrite")) {
+              btnEl.setAttribute("data-confirmed-overwrite", "1");
+              btnEl.textContent = "⚠️ لديك جولة نشطة — اضغط مجدداً لبدء جولة جديدة";
+              hub.showToast("⚠️ لديك جولة نشطة! اضغط «متابعة اللعب» أو اضغط مجدداً لبدء جولة جديدة.", true);
+              return;
+            }
+            btnEl.removeAttribute("data-confirmed-overwrite");
+            btnEl.disabled = true;
+            btnEl.textContent = "⏳ جاري فتح بوابة البرج...";
+            const res = await client.startRun({
+              towerId,
+              gateId: this.selectedGateId,
+              weaponInstanceId: this.selectedWeaponId,
+              startFloor: 1,
+              useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
+              equippedTools: this.selectedToolIds
+            });
+            if (global.MoaathForgeVfxSfx) {
+              res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
+            }
+            if (res && res.ok && res.run) {
+              await hub.syncLiveData();
+              this.launchExtractionGameplay(res.run, tMeta);
+            } else {
+              btnEl.disabled = false;
+              btnEl.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
+              global.dispatchEvent(new CustomEvent("moaath:tower:result", { detail: res }));
+            }
+          }
+        });
+      } else if (this.towerViewMode === "ascent" && !global.MoaathTowerAscentMap) {
+        const cardsHost = host.querySelector("#ma-tower-cards-host");
+        if (cardsHost) cardsHost.style.display = "flex";
+      }
 
       this._upgradeClassicGuardianEncounterOnce();
       host.querySelectorAll(".ma-boss-preview-btn").forEach((b) => {
