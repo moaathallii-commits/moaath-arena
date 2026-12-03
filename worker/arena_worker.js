@@ -703,7 +703,7 @@ export default {
           const testRes = await fetch(`${baseUrl}/arena_world/config.json?auth=${encodeURIComponent(env.FIREBASE_DB_SECRET.trim())}`);
           fbTest = testRes.ok ? 'connected_ok' : `firebase_http_${testRes.status}`;
         }
-        return jsonResponse({ ok: true, hasUrl, hasSecret, fbTest, version: '2.3.1', weekly_top3_transparent: true, anti_snipe_overtime: true, gameplay_referral_v2: true, skill_market_preserved: true });
+        return jsonResponse({ ok: true, hasUrl, hasSecret, fbTest, version: '2.3.2', weekly_top3_transparent: true, anti_snipe_overtime: true, gameplay_referral_v2: true, skill_market_preserved: true });
       }
 
       if (request.method !== 'POST') return jsonResponse({ code: 'ERR_METHOD', message: 'POST only' }, 405);
@@ -1758,12 +1758,6 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
     const wt = await ensureWeeklyTournament(env, session.gameId);
     const graceEndAt = Number(wt.endAt || 0) + WEEKLY_SETTLEMENT_GRACE_MS;
     if (wt && !wt.settled && now <= graceEndAt && (!session.weeklyCycleId || wt.cycleId === session.weeklyCycleId)) {
-      const playersMapForSnipe = (await fbGet(env, 'arena_world/players')) || {};
-      const beforeTop3 = buildWeeklyLeaderboard(wt.entries, playersMapForSnipe)
-        .filter((e) => e.qualified)
-        .slice(0, 3)
-        .map((e) => e.phone);
-
       const prevEntry = (wt.entries && wt.entries[player.phone]) || null;
       const prevTop3 = Array.isArray(prevEntry && prevEntry.top3Scores)
         ? prevEntry.top3Scores.map((n) => Number(n || 0))
@@ -1786,13 +1780,25 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
         qualified
       };
 
-      await fbPatch(env, `arena_world/weekly_tournaments/${session.gameId}/entries/${player.phone}`, updatedEntry);
-
-      // Transparent Anti-Snipe Overtime: if Top-3 changes during final 10 minutes, extend by +5m (max 3x = 15m)
+      // v2.3.2 Speed Fix: ONLY read full players map during the final 10-min anti-snipe window!
       let overtimeTriggered = false;
       const timeLeftMs = Number(wt.endAt || 0) - now;
       const extUsed = Number(wt.overtimeExtensions || 0);
-      if (qualified && timeLeftMs > 0 && timeLeftMs <= WEEKLY_ANTISNIPE_WINDOW_MS && extUsed < WEEKLY_ANTISNIPE_MAX_EXT) {
+      const inSnipeWindow = qualified && timeLeftMs > 0 && timeLeftMs <= WEEKLY_ANTISNIPE_WINDOW_MS && extUsed < WEEKLY_ANTISNIPE_MAX_EXT;
+      let playersMapForSnipe = null;
+      let beforeTop3 = [];
+      if (inSnipeWindow) {
+        playersMapForSnipe = (await fbGet(env, 'arena_world/players')) || {};
+        beforeTop3 = buildWeeklyLeaderboard(wt.entries, playersMapForSnipe)
+          .filter((e) => e.qualified)
+          .slice(0, 3)
+          .map((e) => e.phone);
+      }
+
+      await fbPatch(env, `arena_world/weekly_tournaments/${session.gameId}/entries/${player.phone}`, updatedEntry);
+
+      // Transparent Anti-Snipe Overtime: if Top-3 changes during final 10 minutes, extend by +5m (max 3x = 15m)
+      if (inSnipeWindow) {
         const nextEntriesMap = Object.assign({}, wt.entries || {}, { [player.phone]: updatedEntry });
         const afterTop3 = buildWeeklyLeaderboard(nextEntriesMap, playersMapForSnipe)
           .filter((e) => e.qualified)
@@ -2123,16 +2129,19 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   player.totalRoundsPlayed = nextRounds;
   player.achStats = achStats;
   player.weeklyMilestones = wkMs;
-  await fbPatch(env, `arena_world/players/${player.phone}`, playerPatch90);
-  await releasePendingReferralIfEligible(env, player);
   let streakUpdate = null;
+  const postSubmitTasks = [
+    fbPatch(env, `arena_world/players/${player.phone}`, playerPatch90),
+    releasePendingReferralIfEligible(env, player)
+  ];
   if (session.gameId === 'tower_match') {
     const prevBestRec = Number((((player.games && player.games.tower_match) || {}).personalBestRecord) || 0);
     const updTower = { lastAttempt: { mode: session.mode, score, won, at: now } };
     if (session.mode === 'record' && score > prevBestRec) updTower.personalBestRecord = score;
-    await fbPatch(env, `arena_world/players/${player.phone}/games/tower_match`, updTower);
-    streakUpdate = await runAutomaticTowerStreakForPlayer(env, player);
+    postSubmitTasks.push(fbPatch(env, `arena_world/players/${player.phone}/games/tower_match`, updTower));
+    postSubmitTasks.push(runAutomaticTowerStreakForPlayer(env, player).then((r) => { streakUpdate = r; }));
   }
+  await Promise.all(postSubmitTasks);
   const isPvpWinForEvent = (session.mode === 'pvp_join' && won) ? 1 : 0;
   const brokeRecForEvent = (session.mode === 'record' && won) ? 1 : 0;
   // v91: رصد الأنماط المشبوهة وإرسالها للوحة مراجعة مكافحة الغش في الإدارة دون تجميد ظالم
@@ -4873,7 +4882,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v2.3.1 (v104+Shield)',
+      workerVersion: 'v2.3.2 (Fast+Shield)',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
