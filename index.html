@@ -8462,11 +8462,11 @@ ${shareUrl}`;
   <script src="./js/arena_competitive_pro.js?v=91"></script>
   <script>
     // v1.6.0 (Build #105) Version Metadata — prevents legacy #96 (v1.0.0) false update prompt
-    window.MOAATH_ARENA_VERSION = { versionName: '2.3.2', versionCode: 125, build: 125, catalogVersion: '2.3.2' };
-    window.ARENA_APP_VERSION_NAME = '2.3.2';
-    window.ARENA_APP_VERSION_CODE = 125;
-    window.APP_VERSION_NAME = '2.3.2';
-    window.APP_VERSION_CODE = 125;
+    window.MOAATH_ARENA_VERSION = { versionName: '2.4.1', versionCode: 127, build: 127, catalogVersion: '2.4.1' };
+    window.ARENA_APP_VERSION_NAME = '2.4.1';
+    window.ARENA_APP_VERSION_CODE = 127;
+    window.APP_VERSION_NAME = '2.4.1';
+    window.APP_VERSION_CODE = 127;
   </script>
   <script src="./js/arena_apk_updater.js?v=105"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
@@ -8710,7 +8710,7 @@ function openSkillBookFallback58(tab) {
               <div style="font-size:1.15rem;">${medal}</div>
               <img class="glb-av68" src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" alt="" />
               <div class="glb-name68">${r.displayName}</div>
-              <div class="glb-score68">${Number(r.bestScore || 0).toLocaleString()} نقطة</div>
+              <div class="glb-score68">${Number(r.bestScore || 0).toLocaleString("en-US")} نقطة</div>
               <div class="glb-prize68">🪙 ${r.prizePts} عملة</div>
             </div>
           `;
@@ -8724,7 +8724,7 @@ function openSkillBookFallback58(tab) {
               <span><b>${r.displayName}</b></span>
             </div>
             <div style="text-align:left;">
-              <b style="color:#7dd3fc;">${Number(r.bestScore || 0).toLocaleString()}</b> • <b style="color:#4ade80;">${r.prizePts} عملة</b>
+              <b style="color:#7dd3fc;">${Number(r.bestScore || 0).toLocaleString("en-US")}</b> • <b style="color:#4ade80;">${r.prizePts} عملة</b>
             </div>
           </div>
         `).join('');
@@ -8949,11 +8949,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=125" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=127" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 125;
+  const CURRENT_BUILD_CODE = 127;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
