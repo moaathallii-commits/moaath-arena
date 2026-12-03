@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.4.0 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
+// Moaath Arena — Extraction Tower UI v2.4.1 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -1616,7 +1616,10 @@
           onSelectGate: (gId) => {
             this.selectedGateId = gId;
             if (gId !== "bronze") this.useFreeTicket = false;
+            const bodyEl = document.querySelector("#ma-forge-modal .ma-hub-body");
+            const savedOuterScroll = bodyEl ? bodyEl.scrollTop : 0;
             this.mount(containerId);
+            if (bodyEl) requestAnimationFrame(() => { bodyEl.scrollTop = savedOuterScroll; });
           },
           onResumeRun: (tMeta) => {
             if (activeRun) this.launchExtractionGameplay(activeRun, tMeta);

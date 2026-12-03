@@ -1,4 +1,4 @@
-// Anvil Towers (أبراج السندان) — Forge Workshop UI v2.3.1
+// Anvil Towers (أبراج السندان) — Forge Workshop UI v2.4.1
 // Dedicated Anvil Modal + Pity Meter + Soulbound Economy Guard + Operational Daily Contract Vouchers
 (function (global) {
   "use strict";
@@ -339,14 +339,45 @@
       const host = document.getElementById(containerId);
       const hub = global.MoaathForgeHub;
       if (!host || !hub) return;
+      try {
+        this._mountSafe(host, hub, containerId);
+      } catch (err) {
+        host.innerHTML = `<div class="ma-hub-card" style="text-align:center;border-color:#f59e0b;">
+          <div style="font-size:1.8rem;margin-bottom:6px;">⚒️</div>
+          <div style="color:#fde047;font-weight:900;margin-bottom:6px;">جاري تهيئة ورشة الحدادة...</div>
+          <button type="button" onclick="window.MoaathForgeHub && window.MoaathForgeHub.open('forge')" style="padding:8px 16px;border:none;border-radius:9px;background:#f59e0b;color:#0b1120;font-weight:900;cursor:pointer;">🔄 إعادة التحميل</button>
+        </div>`;
+      }
+    },
 
-      const live = hub.liveCatalog;
-      const allWeapons = (live && live.weapons)
+    _mountSafe(host, hub, containerId) {
+      const live = (hub && hub.liveCatalog) || null;
+      const rawWeapons = (live && live.weapons && Object.keys(live.weapons).length)
         ? Object.values(live.weapons)
         : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.WEAPONS) || {});
-      const liveMats = (live && live.materials) || {};
-      const ownedWeapons = Object.values((hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {});
-      const forgeQueue = (hub.playerState && hub.playerState.forge_queue) || [];
+      const allWeapons = rawWeapons.filter((w) => w && typeof w === "object");
+      const liveMats = (live && live.materials) || (global.FORGE_CATALOG && global.FORGE_CATALOG.MATERIALS) || {};
+      const invObj = (hub.playerState && hub.playerState.inventory) || {};
+      const ownedWeapons = Object.values(invObj.weapons || {}).filter((w) => w && typeof w === "object");
+      const rawQueue = hub.playerState && hub.playerState.forge_queue;
+      const forgeQueue = Array.isArray(rawQueue) ? rawQueue : Object.values(rawQueue || {}).filter((j) => j && !j.claimed);
+
+      if (!allWeapons.length && !ownedWeapons.length) {
+        host.innerHTML = `<div class="ma-hub-card" style="text-align:center;border-color:#f59e0b;padding:22px 14px;">
+          <div style="font-size:2rem;margin-bottom:6px;">🔥</div>
+          <div style="color:#fde047;font-weight:900;font-size:14px;">جاري جلب مخططات وأسلحة الورشة...</div>
+          <div style="color:#94a3b8;font-size:11.5px;margin-top:4px;">ثوانٍ وتفتح أبواب السندان</div>
+        </div>`;
+        if (!this._retryScheduled) {
+          this._retryScheduled = true;
+          setTimeout(async () => {
+            this._retryScheduled = false;
+            try { await hub.syncLiveData(); } catch (_) {}
+            if (hub.activeTab === "forge") this.mount(containerId);
+          }, 800);
+        }
+        return;
+      }
 
       const canCraftNow = (w) => {
         if (w.playerCraftable === false || !w.recipe) return false;

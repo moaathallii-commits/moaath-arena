@@ -50,7 +50,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=126";
+      s.src = src + "?v=127";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -176,7 +176,7 @@
         display: none !important;
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
-      /* v2.4.0: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
+      /* v2.4.1: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
       body.ma-in-extraction-mode #tmOverkillBanner941,
       body.ma-in-extraction-mode [id*="OverkillBanner"],
       body.ma-in-extraction-mode [id*="CombatBanner"],
@@ -232,8 +232,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.4.0",
-    build: 126,
+    version: "2.4.1",
+    build: 127,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -532,6 +532,17 @@
       }
     },
 
+    async openTower(towerId) {
+      if (towerId && global.MoaathTowerAscentMap) {
+        global.MoaathTowerAscentMap.selectedTowerId = towerId;
+        global.MoaathTowerAscentMap._savedScrollTop = null;
+      }
+      if (global.MoaathExtractionTowerUI) {
+        global.MoaathExtractionTowerUI.towerViewMode = "ascent";
+      }
+      return this.open("towers");
+    },
+
     async open(tabName, subWing = null) {
       if (!this.mounted) this.mount();
       if (tabName) this.activeTab = tabName;
@@ -544,7 +555,7 @@
         try { window.history.pushState({ maForgeOpen: true }, ""); } catch (_) {}
       }
       modal.classList.add("open");
-        // v2.4.0: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
+        // v2.4.1: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
         if (global.ArenaApp && global.ArenaApp.profile && typeof global.ArenaApp.profile.points === "number") {
           if (this.playerState && typeof this.playerState === "object") {
             this.playerState.arena_points = Number(global.ArenaApp.profile.points);
@@ -562,6 +573,7 @@
       if (modal) modal.classList.remove("open");
       if (global.MoaathBlacksmith3D && typeof global.MoaathBlacksmith3D.destroy === "function") global.MoaathBlacksmith3D.destroy();
       if (global.MoaathBlacksmithVoice && typeof global.MoaathBlacksmithVoice.stop === "function") global.MoaathBlacksmithVoice.stop();
+      if (global.MoaathTowerAscentMap && typeof global.MoaathTowerAscentMap.stopWeather === "function") global.MoaathTowerAscentMap.stopWeather();
       if (global.ArenaApp && typeof global.ArenaApp.syncProfile === "function") {
         global.ArenaApp.syncProfile().catch(() => {});
       }
@@ -656,8 +668,18 @@
       }
       content.innerHTML = "";
 
+      if (tab !== "towers" && global.MoaathTowerAscentMap && typeof global.MoaathTowerAscentMap.stopWeather === "function") {
+        global.MoaathTowerAscentMap.stopWeather();
+      }
       if (tab === "forge") {
-        if (global.MoaathForgeWorkshopUI) global.MoaathForgeWorkshopUI.mount("ma-hub-content");
+        if (global.MoaathForgeWorkshopUI) {
+          global.MoaathForgeWorkshopUI.mount("ma-hub-content");
+        } else {
+          content.innerHTML = `<div class="ma-hub-card" style="text-align:center;color:#fde047;">🔥 جاري تحميل ورشة الحدادة...</div>`;
+          loadScript("js/forge_workshop_ui.js").then(() => {
+            if (this.activeTab === "forge" && global.MoaathForgeWorkshopUI) global.MoaathForgeWorkshopUI.mount("ma-hub-content");
+          }).catch(() => {});
+        }
       } else if (tab === "towers") {
         if (global.MoaathExtractionTowerUI) global.MoaathExtractionTowerUI.mount("ma-hub-content");
       } else if (tab === "tools") {
@@ -767,7 +789,7 @@
       this.ready = true;
       this.mount();
 
-      // v2.4.0: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
+      // v2.4.1: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
       const applyBranding = () => {
         try {
           if (document.title && (document.title.includes("معاذ") || document.title.includes("Moaath"))) {
@@ -799,7 +821,7 @@
       setTimeout(applyBranding, 900);
       setTimeout(applyBranding, 2600);
 
-      // v2.4.0: Clean Hardware Back Button handling when Forge Modal is open
+      // v2.4.1: Clean Hardware Back Button handling when Forge Modal is open
       window.addEventListener("popstate", (ev) => {
         const subModal = document.getElementById("ma-sub-modal");
         const forgeModal = document.getElementById("ma-forge-modal");
