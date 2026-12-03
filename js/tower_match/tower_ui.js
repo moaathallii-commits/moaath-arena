@@ -51,12 +51,9 @@
     floorClear() { [440, 554, 659, 880].forEach((f, i) => setTimeout(() => this.tone(f, 0.13, "sine", 0.15), i * 65)); this.haptic(35); },
     heartbeat() { this.tone(110, 0.08, "sine", 0.14, 70); setTimeout(() => this.tone(95, 0.08, "sine", 0.11, 60), 140); },
     gameOver() { [392, 349, 311, 261].forEach((f, i) => setTimeout(() => this.tone(f, 0.16, "triangle", 0.13), i * 100)); },
-    startBeat(fast = false) {
+    startBeat() {
+      // v2.3.2: Disabled continuous electronic beep loop for crisp, fatigue-free audio
       this.stopBeat();
-      const ms = fast ? 380 : 620;
-      this.beatTimer = setInterval(() => {
-        if (!this.muted) this.tone(fast ? 150 : 120, 0.04, "triangle", 0.045, 80);
-      }, ms);
     },
     stopBeat() { if (this.beatTimer) { clearInterval(this.beatTimer); this.beatTimer = null; } }
   };
@@ -558,7 +555,7 @@
           <div class="tm-arena-row">
             <div class="tm-fighter">
               <img id="tmHeroImg" class="tm-avatar" src="./assets/chars/buddy.jpg" alt="بطل">
-              <div id="tmHeroName" class="tm-fighter-name">بندق الودود</div>
+              <div id="tmHeroName" class="tm-fighter-name">بندق - مقاتل الفجر</div>
             </div>
             <div class="tm-center-col">
               <div id="tmBossTitle" style="font-size:10.5px; font-weight:900; color:#facc15; text-align:center;">حارس الطابق</div>
@@ -600,7 +597,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Build v104 • HD</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Build v125 (v2.3.2) • HD</div>
         </div>
       </div>
 
@@ -673,7 +670,7 @@
         const bi = document.getElementById("tmBuildInfo1002");
         if (bi) {
           const isGpu = Boolean(window.TowerPixiBoard99 && window.TowerPixiBoard99.isEnabled());
-          bi.textContent = isGpu ? "Build v104 • HD • PixiJS WebGL GPU ✅" : "Build v104 • HD • DOM Mode";
+          bi.textContent = isGpu ? "Build v125 (v2.3.2) • HD • PixiJS WebGL GPU ✅" : "Build v125 (v2.3.2) • HD • DOM Mode";
         }
         document.getElementById("tmPauseModal").style.display = "flex";
       }
@@ -1056,7 +1053,7 @@
     document.getElementById("tmFloorPill").textContent = st.isBossFloor ? `👑 زعيم ط${st.floor}` : `🏰 الطابق ${st.floor}`;
     const prevShownScore = parseInt(String(document.getElementById("tmScorePill").textContent || "0").replace(/[^0-9]/g, ""), 10) || 0;
     const safeDisplayScore = Math.max(prevShownScore, Number(st.score || 0));
-    document.getElementById("tmScorePill").textContent = `🪙 ${safeDisplayScore.toLocaleString()}`;
+    document.getElementById("tmScorePill").textContent = `🪙 ${safeDisplayScore.toLocaleString("en-US")}`;
     document.getElementById("tmMultPill").textContent = `×${st.riskMultiplier.toFixed(2)}`;
     renderMiniMap(st.floor);
 
@@ -1127,19 +1124,25 @@
       if (recVal103 > 0) {
         const stEl = document.getElementById("tmGhostStatus");
         if (stEl && !stEl.textContent.includes("👑")) {
-          stEl.textContent += ` • 👑 ${recVal103.toLocaleString()}`;
+          stEl.textContent += ` • 👑 ${recVal103.toLocaleString("en-US")}`;
         }
       }
+    } else if (st.arenaMode === "weekly" || (window.ArenaApp && window.ArenaApp._activeArenaMode85 === "weekly")) {
+      ghostBar.style.display = "flex";
+      const lbl = document.getElementById("tmGhostLabel85");
+      if (lbl) lbl.textContent = "🏆 البطولة الأسبوعية (أفضل 3 جولات):";
+      document.getElementById("tmGhostTarget").textContent = `${Number(st.score || 0).toLocaleString("en-US")} نقطة`;
+      document.getElementById("tmGhostStatus").textContent = "⚖️ صعوبة عادلة للجميع";
     } else {
       ghostBar.style.display = "flex";
       const lbl = document.getElementById("tmGhostLabel85");
       if (lbl) lbl.textContent = st.supremePhase === 2 ? `🔥 غضب المطلق (${st.supremeRatePct || 1}%) • 👑 القياسي:` : (st.supremePhase === 1 ? `👑 الحارس المطلق (${st.supremeRatePct || 20}%) • القياسي:` : "👑 الرقم القياسي:");
-      document.getElementById("tmGhostTarget").textContent = recVal103 > 0 ? recVal103.toLocaleString() : "—";
+      document.getElementById("tmGhostTarget").textContent = recVal103 > 0 ? recVal103.toLocaleString("en-US") : "—";
       if (recVal103 > 0) {
         const diff = st.score - recVal103;
-        document.getElementById("tmGhostStatus").textContent = diff >= 0 ? `🔥 كسرته +${diff.toLocaleString()}` : `⚔️ متبقٍ ${Math.abs(diff).toLocaleString()}`;
+        document.getElementById("tmGhostStatus").textContent = diff >= 0 ? `🔥 كسرته +${diff.toLocaleString("en-US")}` : `⚔️ متبقٍ ${Math.abs(diff).toLocaleString("en-US")}`;
       } else {
-        document.getElementById("tmGhostStatus").textContent = `🪙 ${st.score.toLocaleString()}`;
+        document.getElementById("tmGhostStatus").textContent = `🪙 ${st.score.toLocaleString("en-US")}`;
       }
     }
 
@@ -1473,7 +1476,7 @@
       SFX.special(); triggerShockwave();
       spawnFloatText(`📖 -${bk.directDmg} ⚔️`, "#c084fc");
       if (window.ArenaVfxPro81) window.ArenaVfxPro81.orbToBoss();
-      if (window.ArenaVoice && engine) window.ArenaVoice.speak(engine.personaId, "start");
+      /* v2.3.2: Crisp SFX only — prevents voice cut-off spam mid-battle */
       renderBoard(bk.boardAfter, true); updateHUD(bk.state);
     });
     engine.on("tickingBombExploded", (tb) => {
@@ -1606,7 +1609,7 @@
       SFX.special(); triggerShockwave();
       if (sk.hint) hintPair = sk.hint;
       spawnFloatText(`⚡ ${sk.persona.skillName}!`, "#c084fc");
-      if (window.ArenaVoice && engine) window.ArenaVoice.speak(engine.personaId, "start");
+      /* v2.3.2: Crisp SFX only — prevents voice cut-off spam mid-battle */
       renderBoard(sk.boardAfter, true); updateHUD(sk.state);
     });
     engine.on("floorCleared", (fc) => {
@@ -1625,6 +1628,7 @@
       clearTimeout(idleHintTimer);
       SFX.stopBeat();
       SFX.floorClear();
+      document.querySelectorAll(".tm-combat-banner941, .tm-boss-banner-float").forEach((el) => { el.style.display = "none"; });
 
       // v101: نافذة قرار الزعيم مع 3 بطاقات بركات بصرية مرسومة فنياً (من أصل 9 — بدون أي تأثير على التوازن)
       const subEl = document.getElementById("tmBossModalSub");
@@ -1640,7 +1644,7 @@
         cmp.innerHTML = `
           <div class="tm80-cmp-box safe">
             <div class="tm80-cmp-lbl">🛡️ نقاطك المضمونة الآن</div>
-            <div class="tm80-cmp-val" style="color:#4ade80;">${bd.safeScore.toLocaleString()}</div>
+            <div class="tm80-cmp-val" style="color:#4ade80;">${bd.safeScore.toLocaleString("en-US")}</div>
           </div>
           <div class="tm80-cmp-box risk">
             <div class="tm80-cmp-lbl">🚀 المضاعف عند المتابعة</div>
@@ -1683,12 +1687,13 @@
       clearTimeout(idleHintTimer);
       SFX.stopBeat();
       SFX.gameOver();
+      document.querySelectorAll(".tm-combat-banner941, .tm-boss-banner-float").forEach((el) => { el.style.display = "none"; });
       document.getElementById("tmEndTitle").textContent = summary.mode === "practice"
         ? "🎓 انتهت جولة التدريب!"
         : (summary.mode === "daily_boss"
           ? "📅 انتهى التحدي اليومي!"
           : (summary.endReason === "guardian_execution" ? "👑⚡ حارس العرش ثبّت رقمك القياسي!" : (summary.endReason === "safe_retreat" ? "🛡️ انسحاب آمن ناجح!" : "⏱️ انتهى الوقت!")));
-      document.getElementById("tmEndScore").textContent = summary.score.toLocaleString();
+      document.getElementById("tmEndScore").textContent = summary.score.toLocaleString("en-US");
       document.getElementById("tmEndFloor").textContent = `ط${summary.highestFloor}`;
       document.getElementById("tmEndBosses").textContent = summary.bossesDefeated;
       document.getElementById("tmEndCombo").textContent = `×${Math.max(1, summary.maxCombo)}`;
@@ -1696,7 +1701,7 @@
 
       document.getElementById("tmShareWaBtn").onclick = () => {
         const shareTxt = encodeURIComponent(
-          `🏰 وصلت للطابق ${summary.highestFloor} في «برج التحدي اللانهائي» بعالم تحديات معاذ!\n🪙 النقاط: ${summary.score.toLocaleString()} | 👑 زعماء: ${summary.bossesDefeated} | 🔥 أعلى كومبو: ×${Math.max(1, summary.maxCombo)}\nهل تستطيع كسر رقمي؟`
+          `🏰 وصلت للطابق ${summary.highestFloor} في «برج التحدي اللانهائي» في أبراج السندان!\n🪙 النقاط: ${summary.score.toLocaleString("en-US")} | 👑 زعماء: ${summary.bossesDefeated} | 🔥 أعلى كومبو: ×${Math.max(1, summary.maxCombo)}\nهل تستطيع كسر رقمي؟`
         );
         window.open(`https://wa.me/?text=${shareTxt}`, "_blank");
       };
@@ -1705,12 +1710,17 @@
       const cbRef = onCompleteCb;
       let submitPromise93 = null;
 
-      // v93: اعتماد النتيجة تلقائياً فور ظهور نافذة النهاية (دمج نافذتي النهاية ومنع التداخل تماماً)
+      const finBtnEl = document.getElementById("tmFinishCloseBtn");
+      // v2.3.2: اعتماد النتيجة تلقائياً وتزامن حالة زر العودة بدقة دون تناقض
       if (!isPracOrDaily93 && cbRef) {
         if (submitBanner) {
           submitBanner.style.display = "block";
           submitBanner.classList.remove("is-ok93");
           submitBanner.textContent = "⏳ جاري اعتماد نتيجتك وتحديث الترتيب...";
+        }
+        if (finBtnEl) {
+          finBtnEl.textContent = "⏳ جاري حفظ النتيجة...";
+          finBtnEl.disabled = true;
         }
         summary._inlineEndScreen93 = true;
         submitPromise93 = Promise.resolve(cbRef(summary))
@@ -1721,10 +1731,18 @@
                 ? `✅ ${res.message}`
                 : "✅ تم اعتماد نتيجتك وتحديث الترتيب بنجاح!";
             }
+            if (finBtnEl) {
+              finBtnEl.disabled = false;
+              finBtnEl.textContent = "✅ العودة للوبي (تم الاعتماد)";
+            }
             return res;
           })
           .catch(() => {
             if (submitBanner) submitBanner.textContent = "⚠️ تعذر تأكيد الاتصال — ستُحدَّث النتيجة عند العودة.";
+            if (finBtnEl) {
+              finBtnEl.disabled = false;
+              finBtnEl.textContent = "✅ العودة للوبي";
+            }
             return null;
           });
       } else if (submitBanner) {
@@ -1763,7 +1781,10 @@
       }
       const finBtn = document.getElementById("tmFinishCloseBtn");
       if (finBtn) {
-        finBtn.textContent = isPracOrDaily93 ? "✅ العودة للوبي" : "✅ العودة للوبي (تم الاعتماد)";
+        if (isPracOrDaily93 || !cbRef) {
+          finBtn.disabled = false;
+          finBtn.textContent = "✅ العودة للوبي";
+        }
         finBtn.onclick = async () => {
           if (submitPromise93) {
             finBtn.disabled = true;
@@ -1812,5 +1833,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "5.4", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "5.5", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
