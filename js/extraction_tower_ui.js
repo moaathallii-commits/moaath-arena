@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.4.1 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
+// Moaath Arena — Extraction Tower UI v2.4.2 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -1026,7 +1026,11 @@
         </div>
       `);
 
-      card.querySelector("#ma-rep-go-towers").addEventListener("click", () => hub.closeModal());
+      card.querySelector("#ma-rep-go-towers").addEventListener("click", () => {
+        hub.closeModal();
+        hub.activeTab = "towers";
+        hub.renderTab("towers");
+      });
       card.querySelector("#ma-rep-go-forge").addEventListener("click", () => {
         hub.closeModal();
         hub.activeTab = "forge";
@@ -1367,7 +1371,7 @@
               const sel = this.selectedToolIds.includes(t.instance_id);
               return `
                 <button type="button" class="ma-tool-pick" data-inst="${t.instance_id}" style="flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:9px;border:1.5px solid ${sel ? "#38bdf8" : "#334155"};background:${sel ? "rgba(56,189,248,0.16)" : "#0b1120"};color:#fff;font-size:11px;cursor:pointer;">
-                  <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:20px;height:20px;object-fit:contain;" />
+                  <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:20px;height:20px;object-fit:contain;border-radius:4px;" onerror="this.onerror=null;this.src=window.MoaathForgeHub.resolveAssetFallback('${t.template_id}');" />
                   <span>${hub.getItemNameAr(t.template_id)} (${t.uses_remaining})</span>
                 </button>
               `;
@@ -1449,7 +1453,7 @@
               const poolInfo = pools[t.id];
               const activePoolAmt = poolInfo ? Number(poolInfo.remaining_loot_pool || 0) : 100;
               const poolBadge = isFour
-                ? `👑 خزينة الأساطير: ${Number(fourTreasury.pool_amount || 0).toLocaleString("en-US")} عملة`
+                ? `👑 خزينة الأساطير: ${Math.floor(Number(fourTreasury.pool_amount || 0)).toLocaleString("en-US")} عملة`
                 : poolInfo
                   ? `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">${activePoolAmt.toLocaleString("en-US")} عملة</b> • ⏳ ${formatCountdown(poolInfo.window_ends_at)}`
                   : `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">100 عملة</b>`;
@@ -1586,6 +1590,8 @@
             res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
           }
           if (res && res.ok && res.run) {
+            btn.disabled = false;
+            btn.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
             await hub.syncLiveData();
             this.launchExtractionGameplay(res.run, tMeta);
           } else {
@@ -1648,6 +1654,8 @@
               res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
             }
             if (res && res.ok && res.run) {
+              btnEl.disabled = false;
+              btnEl.textContent = `⚔️ ابدأ الصعود الآن`;
               await hub.syncLiveData();
               this.launchExtractionGameplay(res.run, tMeta);
             } else {

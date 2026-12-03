@@ -19,6 +19,17 @@
     "js/admin_forge_liveops.js"
   ];
 
+  const _svgUri = (s) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+  const TOOL_SVG_FALLBACKS = {
+    tool_instant_extract: _svgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1328"/><circle cx="24" cy="24" r="11" fill="none" stroke="#facc15" stroke-width="4"/><circle cx="24" cy="24" r="5" fill="#38bdf8"/><path d="M32 32 L52 52 M44 44 L50 38 M48 48 L54 42" stroke="#fde047" stroke-width="4" stroke-linecap="round"/></svg>'),
+    tool_bomb_defuser:    _svgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1328"/><circle cx="30" cy="30" r="15" fill="#0f293a" stroke="#38bdf8" stroke-width="3.5"/><circle cx="30" cy="30" r="7" fill="#22c55e"/><path d="M41 41 L54 54" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/><path d="M30 11 L30 17 M30 43 L30 49 M11 30 L17 30 M43 30 L49 30" stroke="#7dd3fc" stroke-width="2.5" stroke-linecap="round"/></svg>'),
+    tool_bomb_detector:   _svgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1328"/><circle cx="30" cy="30" r="15" fill="#0f293a" stroke="#38bdf8" stroke-width="3.5"/><circle cx="30" cy="30" r="7" fill="#22c55e"/><path d="M41 41 L54 54" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/></svg>'),
+    tool_chrono_vial:     _svgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1328"/><rect x="20" y="10" width="24" height="5" rx="2" fill="#facc15"/><rect x="20" y="49" width="24" height="5" rx="2" fill="#facc15"/><path d="M23 15 L41 15 L33 32 L41 49 L23 49 L31 32 Z" fill="#0ea5e9" fill-opacity="0.38" stroke="#7dd3fc" stroke-width="2.5"/><polygon points="27,47 37,47 32,37" fill="#38bdf8"/></svg>'),
+    tool_field_oil:       _svgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1328"/><rect x="26" y="10" width="12" height="7" rx="2" fill="#cbd5e1"/><path d="M26 17 L38 17 L48 34 A16 16 0 1 1 16 34 Z" fill="#f59e0b" fill-opacity="0.82" stroke="#fef08a" stroke-width="2.5"/><circle cx="28" cy="40" r="4" fill="#fef08a" opacity="0.7"/></svg>'),
+    tool_arcane_charge:   _svgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1328"/><polygon points="36,8 16,35 30,35 24,56 48,28 34,28" fill="#c084fc" stroke="#fef08a" stroke-width="2.5" stroke-linejoin="round"/></svg>'),
+    tool_master_temper:   _svgUri('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b1328"/><rect x="29" y="24" width="7" height="30" rx="3" fill="#b45309"/><rect x="16" y="12" width="32" height="16" rx="4" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/><path d="M46 10 L54 18 M12 10 L18 16" stroke="#fde047" stroke-width="2.5" stroke-linecap="round"/></svg>')
+  };
+
   const ICON_ALIAS_MAP = {
     wpn_brass_hourglass: "assets/forge/wpn_copper_watch.webp",
     wpn_combo_spark: "assets/forge/wpn_spark_sword.webp",
@@ -33,7 +44,13 @@
     bp_mythic_inferno: "assets/forge/mat_blueprint.webp",
     bp_mythic_tempest: "assets/forge/mat_blueprint.webp",
     bp_mythic_plague: "assets/forge/mat_blueprint.webp",
-    bp_mythic_eclipse: "assets/forge/mat_blueprint.webp"
+    bp_mythic_eclipse: "assets/forge/mat_blueprint.webp",
+    tool_instant_extract: "assets/forge/tool_instant_extract.jpg",
+    tool_bomb_defuser: "assets/forge/tool_bomb_defuser.jpg",
+    tool_bomb_detector: "assets/forge/tool_bomb_defuser.jpg",
+    tool_chrono_vial: "assets/forge/tool_chrono_vial.jpg",
+    tool_field_oil: "assets/forge/tool_field_oil.jpg",
+    tool_master_temper: "assets/forge/tool_master_temper.jpg"
   };
 
   const TOOL_DESC_FALLBACK = {
@@ -50,7 +67,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=127";
+      s.src = src + "?v=128";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -176,7 +193,7 @@
         display: none !important;
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
-      /* v2.4.1: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
+      /* v2.4.2: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
       body.ma-in-extraction-mode #tmOverkillBanner941,
       body.ma-in-extraction-mode [id*="OverkillBanner"],
       body.ma-in-extraction-mode [id*="CombatBanner"],
@@ -232,8 +249,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.4.1",
-    build: 127,
+    version: "2.4.2",
+    build: 128,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -371,8 +388,16 @@
       const clean = String(itemId || "").replace(/[^a-zA-Z0-9_-]/g, "");
       if (!clean) return "assets/forge/mat_scrap.webp";
       if (ICON_ALIAS_MAP[clean]) return ICON_ALIAS_MAP[clean];
+      if (TOOL_SVG_FALLBACKS[clean]) return TOOL_SVG_FALLBACKS[clean];
       if (clean.startsWith("bp_")) return "assets/forge/mat_blueprint.webp";
       return `assets/forge/${clean}.webp`;
+    },
+
+    resolveAssetFallback(itemId) {
+      const clean = String(itemId || "").replace(/[^a-zA-Z0-9_-]/g, "");
+      if (TOOL_SVG_FALLBACKS[clean]) return TOOL_SVG_FALLBACKS[clean];
+      if (clean.startsWith("wpn_")) return "assets/forge/wpn_iron_blade.webp";
+      return "assets/forge/mat_scrap.webp";
     },
 
     getItemNameAr(itemId) {
@@ -555,7 +580,7 @@
         try { window.history.pushState({ maForgeOpen: true }, ""); } catch (_) {}
       }
       modal.classList.add("open");
-        // v2.4.1: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
+        // v2.4.2: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
         if (global.ArenaApp && global.ArenaApp.profile && typeof global.ArenaApp.profile.points === "number") {
           if (this.playerState && typeof this.playerState === "object") {
             this.playerState.arena_points = Number(global.ArenaApp.profile.points);
@@ -704,7 +729,7 @@
             <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
               ${myTools.map((mt) => `
                 <div style="flex:0 0 auto;background:#0b1120;border:1px solid #22c55e66;border-radius:10px;padding:7px 10px;display:flex;align-items:center;gap:7px;">
-                  <img src="${this.resolveAssetIcon(mt.template_id)}" style="width:30px;height:30px;object-fit:contain;" />
+                  <img src="${this.resolveAssetIcon(mt.template_id)}" style="width:30px;height:30px;object-fit:contain;border-radius:6px;" onerror="this.onerror=null;this.src=window.MoaathForgeHub.resolveAssetFallback('${mt.template_id}');" />
                   <div>
                     <div style="font-size:11px;font-weight:800;color:#fff;">${this.getItemNameAr(mt.template_id)}</div>
                     <div style="font-size:10px;color:#fde047;">شحنات متبقية: ${mt.uses_remaining}/${mt.max_uses}</div>
@@ -789,7 +814,7 @@
       this.ready = true;
       this.mount();
 
-      // v2.4.1: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
+      // v2.4.2: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
       const applyBranding = () => {
         try {
           if (document.title && (document.title.includes("معاذ") || document.title.includes("Moaath"))) {
@@ -821,7 +846,7 @@
       setTimeout(applyBranding, 900);
       setTimeout(applyBranding, 2600);
 
-      // v2.4.1: Clean Hardware Back Button handling when Forge Modal is open
+      // v2.4.2: Clean Hardware Back Button handling when Forge Modal is open
       window.addEventListener("popstate", (ev) => {
         const subModal = document.getElementById("ma-sub-modal");
         const forgeModal = document.getElementById("ma-forge-modal");

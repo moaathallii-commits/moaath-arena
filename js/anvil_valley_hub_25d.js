@@ -1,4 +1,4 @@
-// Anvil Towers — Living 2.5D "Anvil Valley" Hub v2.4.1 (AAA Visuals + Smart Drop-Value Motivator)
+// Anvil Towers — Living 2.5D "Anvil Valley" Hub v2.4.2 (AAA Visuals + Smart Drop-Value Motivator)
 // Zero-WebGL 60fps GPU Parallax + Inertial Drag + 5-Tower Smart Loot Values + 5th-Tower Aspiration Bar
 (function (global) {
   "use strict";
@@ -418,11 +418,88 @@
       }
       .av25d-orb-btn:active .av25d-orb-circle { transform: scale(0.92); }
 
-      /* Clean Living-World Mode: hide redundant classic cards & duplicate Book strip */
+      /* v2.4.2 Ultra-Clean Living-World Mode: removes 4 stacked top bars so Valley shines unobstructed! */
+      body.av25d-active #workspaceBar,
+      body.av25d-active #tab-home .companion-bar,
+      body.av25d-active #tab-home #nextMilestoneBar13,
+      body.av25d-active #tab-home #dailyQuestsBox13,
       body.av25d-active #tab-home .hero-game-card.tower,
       body.av25d-active #tab-home #v105ForgeQuickBar,
       body.av25d-active #tab-home #v94QuickStrip {
         display: none !important;
+      }
+      .av25d-hero-chip242 {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        z-index: 10;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px 3px 5px;
+        border-radius: 999px;
+        background: rgba(7, 12, 24, 0.82);
+        border: 1px solid rgba(250, 204, 21, 0.55);
+        backdrop-filter: blur(5px);
+        cursor: pointer;
+      }
+      .av25d-hero-chip242 img {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1.5px solid #fde047;
+      }
+      .av25d-rune-pin {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        z-index: 7;
+        border: none;
+        background: transparent;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        cursor: pointer;
+        transition: transform 0.14s ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .av25d-rune-pin:active { transform: translate(-50%, -50%) scale(0.9); }
+      .av25d-rune-pin.is-selected { transform: translate(-50%, -50%) scale(1.16); z-index: 9; }
+      .av25d-rune-orb {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        background: radial-gradient(circle at 35% 30%, rgba(28, 39, 66, 0.94), rgba(6, 10, 22, 0.94));
+        border: 2px solid var(--pin-c, #facc15);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.75), 0 0 14px var(--pin-glow, rgba(250,204,21,0.5));
+      }
+      .av25d-rune-pin.is-featured .av25d-rune-orb {
+        width: 40px;
+        height: 40px;
+        font-size: 1.2rem;
+        border-width: 2.5px;
+      }
+      .av25d-rune-val {
+        margin-top: 2px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: rgba(6, 10, 22, 0.86);
+        border: 1px solid var(--pin-c, #facc15);
+        color: #fde047;
+        font-size: 0.56rem;
+        font-weight: 900;
+        direction: ltr;
+        white-space: nowrap;
+      }
+      .av25d-ltr-num {
+        direction: ltr;
+        unicode-bidi: isolate;
+        display: inline-block;
       }
       body.lite-fx .av25d-embers { display: none !important; }
     `;
@@ -469,7 +546,9 @@
       return {
         minVal: estMin,
         maxVal: estMax,
-        label: meta.tier === 5 ? `👑 ${fmt(estMin)}–${fmt(estMax)}+ 🪙` : `🪙 ${fmt(estMin)}–${fmt(estMax)}`
+        label: meta.tier === 5
+          ? `👑 <span class="av25d-ltr-num">${fmt(estMin)}–${fmt(estMax)}+</span> 🪙`
+          : `🪙 <span class="av25d-ltr-num">${fmt(estMin)}–${fmt(estMax)}</span>`
       };
     },
 
@@ -537,28 +616,28 @@
         const isLocked = status !== "available" && !isSandbox;
         const lootInfo = this._computeTowerLootRange(tid, hub);
         const sel = this.selectedTowerId === tid;
-        const poolObj = pools[tid];
-        const extraTag = tid === "tower_four_legends" && Number(fourTreasury.pool_amount || 0) > 0
-          ? `👑 خزينة ${fmt(fourTreasury.pool_amount)} 🪙`
-          : (poolObj && !isLocked ? `${lootInfo.label}` : `${isLocked ? "🔒 " : ""}${lootInfo.label}`);
+        const tFourAmt = Math.floor(Number(fourTreasury.pool_amount || 0));
+        const compactTag = tid === "tower_four_legends"
+          ? (tFourAmt > 0 ? `👑 ${fmt(tFourAmt)}` : "👑 500")
+          : `${isLocked ? "🔒" : ""}${fmt(lootInfo.maxVal)}🪙`;
 
         return `
-          <button type="button" class="av25d-glass-pin ${meta.featured ? "is-featured" : ""} ${sel ? "is-selected" : ""}"
-            data-tower-pin="${tid}" data-depth="${meta.depth}"
-            style="left:${meta.xPct}%;top:${meta.yPct}%;--pin-c:${meta.accent};--pin-glow:${meta.accent}55;">
-            <span class="av25d-gp-title">${meta.icon} ${meta.shortAr}</span>
-            <span class="av25d-gp-val ${isLocked ? "av25d-gp-locked" : ""}">${extraTag}</span>
+          <button type="button" class="av25d-rune-pin ${meta.featured ? "is-featured" : ""} ${sel ? "is-selected" : ""}"
+            data-tower-pin="${tid}" data-depth="${meta.depth}" title="${meta.shortAr}"
+            style="left:${meta.xPct}%;top:${meta.yPct}%;--pin-c:${meta.accent};--pin-glow:${meta.accent}66;">
+            <span class="av25d-rune-orb">${meta.icon}</span>
+            <span class="av25d-rune-val" style="${isLocked ? "opacity:0.75;color:#cbd5e1;" : ""}">${compactTag}</span>
           </button>
         `;
       }).join("");
 
       const fgPinsHtml = FOREGROUND_PINS.map((fp) => {
-        const bTxt = fp.badgeFn ? fp.badgeFn(hub) : "";
+        const shortLbl = fp.id === "forge_home" ? "السندان" : (fp.id === "market_pvp" ? "السوق" : "الأسبوعية");
         return `
-          <button type="button" class="av25d-glass-pin" data-fg-pin="${fp.id}" data-depth="${fp.depth}"
-            style="left:${fp.xPct}%;top:${fp.yPct}%;--pin-c:${fp.accent};--pin-glow:${fp.accent}44;">
-            <span class="av25d-gp-title">${fp.icon} ${fp.label}</span>
-            ${bTxt ? `<span class="av25d-gp-val">${bTxt}</span>` : ""}
+          <button type="button" class="av25d-rune-pin" data-fg-pin="${fp.id}" data-depth="${fp.depth}" title="${fp.label}"
+            style="left:${fp.xPct}%;top:${fp.yPct}%;--pin-c:${fp.accent};--pin-glow:${fp.accent}55;">
+            <span class="av25d-rune-orb">${fp.icon}</span>
+            <span class="av25d-rune-val" style="direction:rtl;color:#f8fafc;">${shortLbl}</span>
           </button>
         `;
       }).join("");
@@ -610,10 +689,17 @@
       root.innerHTML = `
         ${headerBar}
         <div class="av25d-viewport" id="av25d-viewport">
+          ${(() => {
+            const p = (global.ArenaApp && global.ArenaApp.profile) || {};
+            const cid = p.activeCharacterId || "buddy";
+            const avUrl = (global.ArenaVoice && global.ArenaVoice.getCharImgUrl) ? global.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.jpg`;
+            const xpVal = fmt(p.xp || 0);
+            return `<div class="av25d-hero-chip242" id="av25d-hero-chip-btn" title="ملف المحارب"><img src="${avUrl}" onerror="this.src='./assets/chars/buddy.jpg'" alt="" /><span style="font-size:0.65rem;font-weight:900;color:#fde047;">XP ${xpVal}</span></div>`;
+          })()}
           <button type="button" class="av25d-pan-arrow left" id="av25d-pan-left" aria-label="يسار">‹</button>
           <button type="button" class="av25d-pan-arrow right" id="av25d-pan-right" aria-label="يمين">›</button>
           <div class="av25d-world-canvas" id="av25d-world">
-            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=127" alt="وادي السندان" />
+            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=128" alt="وادي السندان" />
             ${towerPinsHtml}
             ${fgPinsHtml}
           </div>
@@ -682,8 +768,8 @@
       const img = document.getElementById("av25d-bg-img");
       if (!img) return;
       const cands = [
-        "./assets/maps/anvil_valley_25d.webp?v=127",
-        "./assets/maps/anvil_valley_25d.jpg?v=127",
+        "./assets/maps/anvil_valley_25d.webp?v=128",
+        "./assets/maps/anvil_valley_25d.jpg?v=128",
         "./assets/maps/anvil_valley_25d.png"
       ];
       let idx = 0;
@@ -703,7 +789,7 @@
       world.style.transform = `translate3d(${tx}px, 0, 0)`;
 
       const centerOffset = (this.panPct - 50) / 50;
-      world.querySelectorAll(".av25d-glass-pin").forEach((pin) => {
+      world.querySelectorAll(".av25d-rune-pin, .av25d-glass-pin").forEach((pin) => {
         const d = parseFloat(pin.getAttribute("data-depth") || "1");
         const extraX = Math.round(centerOffset * (1 - d) * 28);
         pin.style.marginLeft = `${extraX}px`;
@@ -844,6 +930,8 @@
         });
       });
 
+      const heroChip = root.querySelector("#av25d-hero-chip-btn");
+      if (heroChip) heroChip.addEventListener("click", (e) => { e.stopPropagation(); if (global.ArenaApp && global.ArenaApp.switchTab) global.ArenaApp.switchTab("profile"); });
       const enterBtn = root.querySelector("#av25d-enter-sel-tower");
       if (enterBtn) enterBtn.addEventListener("click", () => this._openTowerWithZoom(this.selectedTowerId));
 

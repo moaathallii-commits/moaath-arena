@@ -1,4 +1,4 @@
-// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.3.2
+// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.4.2
 // Full 4-Wing RPG Sanctuary: Exclusive Tools | Floor-500 Mythic Forge | 100% Instant Buyback | Safe AI Chat & Lore Codex
 (function (global) {
   "use strict";
@@ -106,7 +106,10 @@
   const RARE_MAT_IDS = new Set(["mat_protect_stone", "mat_blueprint", "mat_energy_core"]);
 
   const BlacksmithSanctuary = {
-    activeWing: "tools", // "tools" | "mythic" | "buyback" | "chat"
+    activeWing: "commission", // "commission" | "tools" | "mythic" | "buyback" | "chat"
+    commissionFilter: "all",
+    commissionTower: "tower_flame_ash",
+    commissionStdOnly: false,
     openCodexId: "",
     sellQtys: {},
     pendingRareConfirmId: "",
@@ -119,7 +122,7 @@
     ],
 
     setWing(wing) {
-      if (["tools", "mythic", "buyback", "chat"].includes(wing)) {
+      if (["commission", "tools", "mythic", "buyback", "chat"].includes(wing)) {
         this.activeWing = wing;
       }
     },
@@ -171,6 +174,114 @@
       return "⚒️ الجمر متّقد وسنداني جاهز! اختر أدواتي التكتيكية الست، تفقّد الأسلحة الخارقة، أو اسألني عمّا يخطر ببالك.";
     },
 
+    _renderCommissionWing(hub) {
+      const live = (hub && hub.liveCatalog) || {};
+      const allWeapons = Object.values(
+        (live.weapons && Object.keys(live.weapons).length ? live.weapons : (global.FORGE_CATALOG && global.FORGE_CATALOG.WEAPONS)) || {}
+      ).filter((w) => w && typeof w === "object" && w.playerCraftable !== false);
+      const liveMats = live.materials || (global.FORGE_CATALOG && global.FORGE_CATALOG.MATERIALS) || {};
+      const myMats = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.materials) || {};
+      const rawQ = hub.playerState && hub.playerState.forge_queue;
+      const forgeQueue = Array.isArray(rawQ) ? rawQ : Object.values(rawQ || {}).filter((j) => j && !j.claimed);
+
+      const getQty = (mId) => {
+        const b = myMats[mId] || {};
+        return this.commissionStdOnly ? Number(b.standard || 0) : (Number(b.standard || 0) + Number(b.low_grade || 0));
+      };
+      const canCraft = (w) => {
+        if (!w || !w.recipe) return false;
+        return Object.entries(w.recipe).every(([mId, need]) => getQty(mId) >= Number(need || 0));
+      };
+
+      const towerAdvice = {
+        tower_flame_ash:    { label: "🔥 اللهب",    tip: "لبرج اللهب والرماد: أنصحك بسلاح جليدي أو فولاذي متين لكسر درع الرماد!" },
+        tower_frost_storm:  { label: "❄️ الصقيع",   tip: "لبرج الصقيع والعاصفة: السلاح الناري يذيب التجميد ويضاعف ضررك!" },
+        tower_roots_venom:  { label: "🌿 السموم",   tip: "لبرج الجذور والسموم: سلاح بمتانة عالية وضرر سريع لإيقاف تجدد الزعيم!" },
+        tower_dawn_eclipse: { label: "🌑 الكسوف",   tip: "لبرج الكسوف والفجر: اصنع سلاحاً ملحمياً أو أسطورياً (+7 فأعلى)!" },
+        tower_four_legends: { label: "👑 الأساطير", tip: "لبرج الأساطير الأربعة: اصقل سلاحاً خارقاً (+SS) من جناح «الخارقة (4)»!" }
+      };
+      const curAdv = towerAdvice[this.commissionTower] || towerAdvice.tower_flame_ash;
+
+      const filtered = allWeapons.filter((w) => {
+        if (this.commissionFilter === "ready") return canCraft(w);
+        if (this.commissionFilter === "basic") return !w.element || w.element === "none";
+        if (this.commissionFilter === "elemental") return w.element && w.element !== "none";
+        return true;
+      });
+
+      const queueHtml = forgeQueue.length ? `
+        <div style="background:rgba(245,158,11,0.14);border:1px solid #f59e0b;border-radius:10px;padding:8px;margin-bottom:9px;">
+          <div style="font-size:11.5px;font-weight:900;color:#fde047;margin-bottom:5px;">🔥 قيد الصهر على سندان غورون (${forgeQueue.length})</div>
+          ${forgeQueue.map((j) => {
+            const rem = Math.max(0, Math.ceil((Number(j.finish_at || 0) - Date.now()) / 1000));
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:#0b1120;border:1px solid #334155;border-radius:8px;padding:6px 8px;margin-bottom:4px;">
+                <span style="font-size:11px;font-weight:800;color:#fff;">${hub.getItemNameAr(j.weapon_id)}</span>
+                ${rem <= 0
+                  ? `<button type="button" class="ma-bs-claim-wpn" data-job="${j.job_id}" style="padding:4px 10px;border:none;border-radius:7px;background:#22c55e;color:#052e16;font-size:10.5px;font-weight:900;cursor:pointer;">استلام ✓</button>`
+                  : `<span style="font-size:10px;color:#fbbf24;">⏳ ${rem}ث</span>`}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : "";
+
+      return `
+        <div style="background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(15,23,42,0.94));border:1px solid #f59e0b88;border-radius:11px;padding:9px;margin-bottom:9px;">
+          <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:5px;">⚒️ اطلب من غورون صناعة سلاح لك</div>
+          <div style="display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;margin-bottom:5px;">
+            ${Object.entries(towerAdvice).map(([tid, meta]) => `
+              <button type="button" class="ma-bs-comm-tower" data-ct="${tid}" style="flex:0 0 auto;padding:4px 8px;border-radius:999px;border:1px solid ${this.commissionTower === tid ? "#fde047" : "#334155"};background:${this.commissionTower === tid ? "rgba(250,204,21,0.2)" : "#0b1120"};color:${this.commissionTower === tid ? "#fde047" : "#cbd5e1"};font-size:10px;font-weight:800;cursor:pointer;">${meta.label}</button>
+            `).join("")}
+          </div>
+          <div style="font-size:10.5px;color:#e2e8f0;line-height:1.45;">🧙‍♂️ «${curAdv.tip}»</div>
+        </div>
+
+        ${queueHtml}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px;">
+          <div style="display:flex;gap:5px;overflow-x:auto;">
+            ${[["all","الكل"],["ready","جاهز ✓"],["basic","أساسية"],["elemental","عنصرية"]].map(([k, lbl]) => `
+              <button type="button" class="ma-bs-comm-flt" data-cf="${k}" style="padding:4px 9px;border-radius:999px;border:1px solid ${this.commissionFilter === k ? "#38bdf8" : "#334155"};background:${this.commissionFilter === k ? "rgba(56,189,248,0.18)" : "#0b1120"};color:${this.commissionFilter === k ? "#7dd3fc" : "#cbd5e1"};font-size:10.5px;font-weight:800;cursor:pointer;">${lbl}</button>
+            `).join("")}
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;color:${this.commissionStdOnly ? "#86efac" : "#94a3b8"};cursor:pointer;">
+            <input type="checkbox" id="ma-bs-comm-std" ${this.commissionStdOnly ? "checked" : ""} style="width:auto;" />
+            <span>✦ خامات أصلية فقط</span>
+          </label>
+        </div>
+
+        <div class="ma-hub-grid">
+          ${filtered.length ? filtered.map((w) => {
+            const name = w.ar || w.nameAr || w.id;
+            const icon = hub.resolveAssetIcon(w.id);
+            const fb = hub.resolveAssetFallback(w.id);
+            const ready = canCraft(w);
+            const goldCost = Number(w.craftGold || 0);
+            const recHtml = Object.entries(w.recipe || {}).slice(0, 3).map(([mId, need]) => {
+              const have = getQty(mId);
+              const mn = (liveMats[mId] && liveMats[mId].ar) || mId.replace("mat_", "");
+              const ok = have >= need;
+              return `<span style="display:inline-block;margin:1px;padding:1px 5px;border-radius:5px;font-size:9px;background:#020617;border:1px solid ${ok ? "#22c55e66" : "#ef444466"};color:${ok ? "#86efac" : "#fca5a5"};">${mn}: ${have}/${need}</span>`;
+            }).join("");
+            return `
+              <div class="ma-hub-item" style="border-color:${ready ? "#22c55e" : "#334155"};">
+                <div>
+                  <img src="${icon}" alt="${name}" onerror="this.onerror=null;this.src='${fb}';" />
+                  <div style="font-size:11.5px;font-weight:900;color:#fff;">${name}</div>
+                  <div style="font-size:10px;color:#fde047;margin:2px 0;">🪙 ${goldCost.toLocaleString("en-US")} عملة</div>
+                  <div style="margin:4px 0;line-height:1.35;">${recHtml}</div>
+                </div>
+                <button type="button" class="ma-bs-comm-craft" data-wid="${w.id}" style="width:100%;margin-top:6px;padding:7px 4px;border:none;border-radius:8px;background:${ready ? "linear-gradient(135deg,#22c55e,#15803d)" : "linear-gradient(135deg,#d97706,#92400e)"};color:#fff;font-size:11px;font-weight:900;cursor:pointer;">
+                  ${ready ? "🔥 اصنع لي هذا السلاح" : "⚒️ طلب الصياغة"}
+                </button>
+              </div>
+            `;
+          }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:16px;color:#94a3b8;font-size:11.5px;">لا توجد أسلحة مطابقة لهذا الفلتر — اصعد برج اللهب لجمع الخامات أولاً!</div>`}
+        </div>
+      `;
+    },
+
     _renderToolsWing(hub) {
       const live = hub.liveCatalog || {};
       const tools = live.limited_tools
@@ -204,7 +315,7 @@
                     <span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:#1e293b;color:#7dd3fc;">${meta.scope}</span>
                     ${ownedCharges > 0 ? `<span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:rgba(34,197,94,0.18);color:#86efac;font-weight:800;">لديك: ${ownedCharges}</span>` : ""}
                   </div>
-                  <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
+                  <img src="${icon}" alt="${name}" style="width:60px;height:60px;object-fit:contain;border-radius:10px;background:#070c18;padding:3px;" onerror="this.onerror=null;this.src=window.MoaathForgeHub.resolveAssetFallback('${id}');" />
                   <div style="font-size:12px;font-weight:900;color:#fff;">${name}</div>
                   <div style="font-size:10px;color:#94a3b8;margin:4px 0;line-height:1.45;">${meta.desc}</div>
                   <div style="font-size:11px;color:#fde047;font-weight:800;">شحنات: ${uses} • 🪙 ${price.toLocaleString("en-US")} عملة</div>
@@ -431,7 +542,8 @@
 
       const greeting = this._computeDynamicGreeting(hub);
       let wingBodyHtml = "";
-      if (this.activeWing === "tools") wingBodyHtml = this._renderToolsWing(hub);
+      if (this.activeWing === "commission") wingBodyHtml = this._renderCommissionWing(hub);
+      else if (this.activeWing === "tools") wingBodyHtml = this._renderToolsWing(hub);
       else if (this.activeWing === "mythic") wingBodyHtml = this._renderMythicWing(hub);
       else if (this.activeWing === "buyback") wingBodyHtml = this._renderBuybackWing(hub);
       else wingBodyHtml = this._renderChatAndCodexWing();
@@ -521,15 +633,16 @@
             `;
           })()}
 
-          <!-- 4 Sanctuary Wings Navigation -->
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px;">
+          <!-- 5 Sanctuary Wings Navigation -->
+          <div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;">
             ${[
-              ["tools", "🧰 الأدوات الـ 6"],
+              ["commission", "⚒️ اصنع لي سلاحاً"],
+              ["tools", "🧰 الأدوات"],
               ["mythic", "👑 الخارقة (4)"],
               ["buyback", "💰 بيع 100%"],
               ["chat", "💬 الحوار"]
             ].map(([k, lbl]) => `
-              <button type="button" class="ma-bs-wing-btn" data-wing="${k}" style="padding:8px 4px;border-radius:10px;border:1.5px solid ${this.activeWing === k ? "#fde047" : "#334155"};background:${this.activeWing === k ? "linear-gradient(135deg,#d97706,#92400e)" : "#0b1120"};color:${this.activeWing === k ? "#fff" : "#cbd5e1"};font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">${lbl}</button>
+              <button type="button" class="ma-bs-wing-btn" data-wing="${k}" style="flex:0 0 auto;padding:8px 10px;border-radius:10px;border:1.5px solid ${this.activeWing === k ? "#fde047" : "#334155"};background:${this.activeWing === k ? "linear-gradient(135deg,#d97706,#92400e)" : "#0b1120"};color:${this.activeWing === k ? "#fff" : "#cbd5e1"};font-size:11px;font-weight:900;cursor:pointer;white-space:nowrap;">${lbl}</button>
             `).join("")}
           </div>
 
@@ -575,7 +688,7 @@
             }
           }
         });
-        // v2.3.2: Live welcoming greeting on first tab entry (cooldown 60s so it never spams)
+        // v2.4.2: Live welcoming greeting on first tab entry (cooldown 60s so it never spams)
         const nowGreet = Date.now();
         if (ve && !ve.prefs.muted && !ve.isSpeaking && (nowGreet - (this._lastAutoGreetAt || 0)) > 60000) {
           this._lastAutoGreetAt = nowGreet;
