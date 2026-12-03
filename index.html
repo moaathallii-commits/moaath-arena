@@ -1787,12 +1787,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=124"></script>
+  <script src="./js/tower_match/tower_engine.js?v=125"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=104"></script>
+  <script src="./js/tower_match/tower_ui.js?v=125"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2584,14 +2584,8 @@
           window.__WEEKLY_RIVALS_90__ = (arenaMode === 'weekly' && this.weeklyData && this.weeklyData.tower_match && Array.isArray(this.weeklyData.tower_match.top7))
             ? this.weeklyData.tower_match.top7.slice() : [];
           if (arenaMode === 'weekly') {
-            const wkTop = this.weeklyData && this.weeklyData.tower_match && Array.isArray(this.weeklyData.tower_match.top7)
-              ? this.weeklyData.tower_match.top7[0] : null;
-            targetScore85 = Number(
-              (session && session.supremeGuardian && session.supremeGuardian.source === 'weekly' && session.supremeGuardian.targetScore) ||
-              (session && session.playMode === 'weekly' && session.targetScore) ||
-              (wkTop && wkTop.bestScore) ||
-              500
-            );
+            // v2.3.2: Fair Flat Difficulty in Weekly Mode — NO Supreme Guardian & NO moving score cap!
+            targetScore85 = 0;
           } else if (arenaMode === 'record') {
             targetScore85 = Number(
               (session && session.supremeGuardian && session.supremeGuardian.source === 'record' && session.supremeGuardian.targetScore) ||
@@ -2601,7 +2595,7 @@
             );
           }
           if (window.ArenaGuardian38 && typeof window.ArenaGuardian38.resetForSession === 'function') {
-            window.ArenaGuardian38.resetForSession(session, arenaMode, targetScore85);
+            window.ArenaGuardian38.resetForSession(arenaMode === 'weekly' ? null : session, arenaMode, targetScore85);
           }
           window.MoaathTowerUI.launch({
             mode: towerMode,
@@ -8468,11 +8462,11 @@ ${shareUrl}`;
   <script src="./js/arena_competitive_pro.js?v=91"></script>
   <script>
     // v1.6.0 (Build #105) Version Metadata — prevents legacy #96 (v1.0.0) false update prompt
-    window.MOAATH_ARENA_VERSION = { versionName: '2.3.1', versionCode: 124, build: 124, catalogVersion: '2.3.1' };
-    window.ARENA_APP_VERSION_NAME = '2.3.1';
-    window.ARENA_APP_VERSION_CODE = 124;
-    window.APP_VERSION_NAME = '2.3.1';
-    window.APP_VERSION_CODE = 124;
+    window.MOAATH_ARENA_VERSION = { versionName: '2.3.2', versionCode: 125, build: 125, catalogVersion: '2.3.2' };
+    window.ARENA_APP_VERSION_NAME = '2.3.2';
+    window.ARENA_APP_VERSION_CODE = 125;
+    window.APP_VERSION_NAME = '2.3.2';
+    window.APP_VERSION_CODE = 125;
   </script>
   <script src="./js/arena_apk_updater.js?v=105"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
@@ -8955,11 +8949,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=124" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=125" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 124;
+  const CURRENT_BUILD_CODE = 125;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9185,6 +9179,11 @@ function openSkillBookFallback58(tab) {
     padding-top: 10px;
     border-top: 1px solid rgba(255,255,255,0.1);
     text-align: right;
+  }
+  .tm-combat-banner941 {
+    top: 52px !important;
+    bottom: auto !important;
+    pointer-events: none !important;
   }
   .wk231-wager-box {
     background: rgba(15,23,42,0.92);
@@ -9496,22 +9495,136 @@ function openSkillBookFallback58(tab) {
       };
     }
 
-    // 5) Resilient PvP List Guard: NEVER leave permanent empty skel-card boxes if network fails or times out!
-    const origLoadPvp = typeof app.loadPvpList === 'function' ? app.loadPvpList.bind(app) : null;
-    if (origLoadPvp) {
-      app.loadPvpList = async function(...args) {
-        try {
-          await origLoadPvp(...args);
-        } catch (_) {}
-        const box = document.getElementById('pvpListContainer');
-        if (box && box.querySelector('.skel-card')) {
-          box.innerHTML = `
-            <div style="text-align:center;padding:16px;color:#94a3b8;font-size:0.8rem;">
-              لا توجد تحديات PvP مفتوحة حالياً — كن أول من ينشئ تحدياً بالأعلى!
-              <div style="margin-top:8px;"><button type="button" class="btn btn-outline btn-sm" style="width:auto;padding:5px 14px;" onclick="ArenaApp.loadPvpList()">🔄 إعادة التحديث</button></div>
+    // 5) v2.3.2 Instant 0ms PvP Cache + Single Clean Unified Renderer (eliminates empty skel-card forever!)
+    app._pvpCache232 = null;
+    app.refreshPvpBadge = async function() {
+      try {
+        const res = await this.api('/pvp/list');
+        if (res && Array.isArray(res.matches)) {
+          this._pvpCache232 = res.matches;
+          const b = document.getElementById('pvpCountBadge');
+          if (b) {
+            b.textContent = fmt(res.matches.length);
+            b.classList.toggle('hidden', res.matches.length === 0);
+          }
+        }
+      } catch (_) {}
+    };
+
+    app._renderPvpCards232 = function(matches) {
+      const box = document.getElementById('pvpListContainer');
+      if (!box) return;
+      const curF = this.pvpStakeFilter || 'all';
+      const filterHtml = `
+        <div class="filter-row" style="margin-bottom:8px;">
+          <button type="button" class="filter-pill ${curF === 'all' ? 'active' : ''}" onclick="ArenaApp.setPvpStakeFilter('all')">الكل</button>
+          <button type="button" class="filter-pill ${curF === 'low' ? 'active' : ''}" onclick="ArenaApp.setPvpStakeFilter('low')">≤ 50</button>
+          <button type="button" class="filter-pill ${curF === 'mid' ? 'active' : ''}" onclick="ArenaApp.setPvpStakeFilter('mid')">50–200</button>
+          <button type="button" class="filter-pill ${curF === 'high' ? 'active' : ''}" onclick="ArenaApp.setPvpStakeFilter('high')">+200</button>
+        </div>
+      `;
+      if (!Array.isArray(matches) || matches.length === 0) {
+        box.innerHTML = filterHtml + '<div style="text-align:center; padding:14px; color:#94a3b8;">لا توجد تحديات دائمة مفتوحة حالياً — كن أول «مطلوب للعدالة» وانشر تحديك!</div>';
+        return;
+      }
+      const filtered = matches.filter((m) => {
+        const s = Number(m.stakePts || 0);
+        if (curF === 'low') return s <= 50;
+        if (curF === 'mid') return s > 50 && s <= 200;
+        if (curF === 'high') return s > 200;
+        return true;
+      });
+      const allPres = [...((this.profile && this.profile.pvpDefenseCatalog) || []), ...((this.profile && this.profile.pvpStreakCatalog) || [])];
+      box.innerHTML = filterHtml + `
+        <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#fde047; font-weight:900; margin-bottom:8px;">
+          <span>🎯 مطلوبون للعدالة (${fmt(filtered.length)})</span>
+          <span style="color:#4ade80;">🟢 الساحة نشطة الآن</span>
+        </div>
+        ${filtered.length === 0 ? '<div style="text-align:center;color:#94a3b8;padding:10px;">لا توجد تحديات ضمن هذا النطاق المالي.</div>' : filtered.map((m) => {
+          const stakeN = Number(m.stakePts || 0);
+          const bountyN = Number(m.bountyPts || 0);
+          const winReward = Math.floor(stakeN * 2 * 0.80) + bountyN;
+          const isHot = bountyN > 0 || Number(m.defensesCount || 0) >= 3;
+          const avUrl = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(m.creatorCharId || 'buddy') : './assets/chars/buddy.jpg';
+          const presObj = m.creatorPrestigeId ? allPres.find((x) => x.id === m.creatorPrestigeId) : null;
+          const presImg = presObj && presObj.file ? `<img src="${presObj.file}" class="prestige-mini-ico fx-pr-${presObj.rarity || 'rare'}" title="${presObj.name}" onerror="this.style.display='none'" />` : '';
+          const safeName = String(m.creatorName || '').replace(/'/g, '');
+          let actionHtml = '';
+          if (m.isMine) {
+            actionHtml = m.inBattle
+              ? `<div class="in-battle-pill" style="margin-top:8px;">⚔️ في منافسة حالياً</div>`
+              : `<button class="btn btn-outline btn-sm" style="border-color:#f43f5e;color:#fda4af;margin-top:8px;" onclick="ArenaApp.confirmCancelPvp('${m.matchId}', ${stakeN})">🚫 إلغاء التحدي (استرداد 50% = ${fmt(Math.floor(stakeN * 0.5))} عملة)</button>`;
+          } else if (m.inBattle) {
+            actionHtml = `<div class="in-battle-pill" style="margin-top:8px;">⚔️ في منافسة حالياً — انتظر انتهاء الجولة</div>`;
+          } else {
+            actionHtml = `
+              <div style="display:flex; gap:6px; margin-top:8px;">
+                <button class="btn btn-gold btn-sm" style="flex:1; margin:0;" onclick="ArenaApp._pvpActiveOpponent={ name:'${safeName}', charId:'${m.creatorCharId || 'buddy'}', stakePts:${stakeN} }; ArenaApp.startFlow('${m.gameId}', 'pvp_join', ${stakeN}, '${m.matchId}')">⚔️ اقبل (${fmt(stakeN)} ← اربح ${fmt(winReward)})</button>
+                <button class="btn btn-outline btn-sm" style="width:auto; margin:0; padding:6px 10px;" title="إرسال استفزاز" onclick="ArenaApp.sendQuickPvpTaunt('${m.creatorPhone || ''}')">😏</button>
+              </div>`;
+          }
+          return `
+            <div class="bounty-card ${isHot ? 'hot' : ''}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <div style="display:flex; align-items:center; gap:8px; cursor:pointer;" onclick="ArenaApp.openOpponentProfile('${safeName}','${m.creatorCharId || 'buddy'}',${Number(m.defensesCount || 0)},${bountyN})">
+                  <img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/buddy.jpg'" />
+                  <div>
+                    <strong style="color:#fff; font-size:0.9rem;">${presImg}${m.creatorName} ${m.isMine ? '<small style="color:#4ade80;">(تحديك)</small>' : ''}</strong>
+                    <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${fmt(stakeN)} عملة</b></div>
+                  </div>
+                </div>
+                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                  <span class="skull-pill">💀 ${fmt(m.defensesCount || 0)} ضحايا</span>
+                  ${bountyN > 0 ? `<span class="bounty-pill">🎯 صيد +${fmt(bountyN)}</span>` : ''}
+                </div>
+              </div>
+              ${actionHtml}
             </div>
           `;
+        }).join('')}
+      `;
+    };
+
+    app.loadPvpList = async function() {
+      const box = document.getElementById('pvpListContainer');
+      if (!box) return;
+      if (Array.isArray(this._pvpCache232)) {
+        this._renderPvpCards232(this._pvpCache232);
+      } else {
+        box.innerHTML = '<div style="text-align:center;padding:12px;color:#7dd3fc;font-size:0.8rem;">⏳ جاري تحميل تحديات الساحة...</div>';
+      }
+      try {
+        const res = await Promise.race([
+          this.api('/pvp/list'),
+          new Promise((resolve) => setTimeout(() => resolve(null), 4500))
+        ]);
+        if (res && Array.isArray(res.matches)) {
+          this._pvpCache232 = res.matches;
+          this._renderPvpCards232(res.matches);
+          const b = document.getElementById('pvpCountBadge');
+          if (b) {
+            b.textContent = fmt(res.matches.length);
+            b.classList.toggle('hidden', res.matches.length === 0);
+          }
+        } else if (!Array.isArray(this._pvpCache232)) {
+          this._renderPvpCards232([]);
         }
+      } catch (_) {
+        if (!Array.isArray(this._pvpCache232)) this._renderPvpCards232([]);
+      }
+    };
+
+    // 6) v2.3.2 Voice Anti-Spam Guard (25s cooldown per cue to stop repeated cut-off clips)
+    if (window.ArenaVoice && typeof window.ArenaVoice.speak === 'function' && !window.ArenaVoice.__v232Guarded) {
+      window.ArenaVoice.__v232Guarded = true;
+      const origSpeak = window.ArenaVoice.speak.bind(window.ArenaVoice);
+      const lastCueAt = {};
+      window.ArenaVoice.speak = function(characterId, cue = 'welcome', customText = '') {
+        const k = `${characterId || 'buddy'}__${cue || 'welcome'}`;
+        const nowTs = Date.now();
+        if (cue === 'start' && (nowTs - (lastCueAt[k] || 0)) < 25000) return Promise.resolve();
+        lastCueAt[k] = nowTs;
+        return origSpeak(characterId, cue, customText);
       };
     }
 
