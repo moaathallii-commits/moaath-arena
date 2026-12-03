@@ -1,4 +1,5 @@
-// Moaath Arena — Forge Workshop UI v1.9.0 (Dedicated Anvil Modal + Pity Meter + Dismantle + Forge Queue)
+// Anvil Towers (أبراج السندان) — Forge Workshop UI v2.2.0
+// Dedicated Anvil Modal + Pity Meter + Soulbound Economy Guard + Operational Daily Contract Vouchers
 (function (global) {
   "use strict";
 
@@ -9,10 +10,14 @@
 
   const ForgeWorkshopUI = {
     filterCat: "all",
-    _anvilState: { instId: null, useProtect: false, useTemper: false, lastResultHtml: "", confirmDismantle: false },
+    craftStandardOnly: false,
+    _anvilState: { instId: null, useProtect: false, useTemper: false, useLuckVoucher: false, lastResultHtml: "", confirmDismantle: false },
 
-    async craft(weaponId) {
-      const res = await global.MoaathForgeHub.apiPost("/api/forge/craft", { weapon_id: weaponId }, { idempotent: true });
+    async craft(weaponId, useStandardOnly = false) {
+      const res = await global.MoaathForgeHub.apiPost("/api/forge/craft", {
+        weapon_id: weaponId,
+        use_standard_only: Boolean(useStandardOnly)
+      }, { idempotent: true });
       if (global.MoaathForgeVfxSfx) {
         global.MoaathForgeVfxSfx.playAnvilHit();
         setTimeout(() => {
@@ -26,18 +31,20 @@
       return global.MoaathForgeHub.apiPost("/api/forge/claim", { job_id: jobId }, { idempotent: true });
     },
 
-    async upgrade(weaponInstanceId, useProtectStone = false, masterTemperToolId = null) {
+    async upgrade(weaponInstanceId, useProtectStone = false, masterTemperToolId = null, useLuckVoucher = false) {
       const payload = {
         weapon_instance_id: weaponInstanceId,
-        use_protect_stone: Boolean(useProtectStone)
+        use_protect_stone: Boolean(useProtectStone),
+        use_luck_voucher: Boolean(useLuckVoucher)
       };
       if (masterTemperToolId) payload.master_temper_tool_id = masterTemperToolId;
       return global.MoaathForgeHub.apiPost("/api/forge/upgrade", payload, { idempotent: true });
     },
 
-    async repair(weaponInstanceId) {
+    async repair(weaponInstanceId, useRepairVoucher = false) {
       return global.MoaathForgeHub.apiPost("/api/forge/repair", {
-        weapon_instance_id: weaponInstanceId
+        weapon_instance_id: weaponInstanceId,
+        use_repair_voucher: Boolean(useRepairVoucher)
       }, { idempotent: true });
     },
 
@@ -47,10 +54,11 @@
       }, { idempotent: true });
     },
 
-    _getMatQty(id) {
+    _getMatQty(id, standardOnly = false) {
       const hub = global.MoaathForgeHub;
       const myMats = (hub && hub.playerState && hub.playerState.inventory && hub.playerState.inventory.materials) || {};
       const b = myMats[id] || {};
+      if (standardOnly) return Number(b.standard || 0);
       return Number(b.standard || 0) + Number(b.low_grade || 0);
     },
 
@@ -64,7 +72,7 @@
       }
 
       if (this._anvilState.instId !== instId) {
-        this._anvilState = { instId, useProtect: false, useTemper: false, lastResultHtml: "", confirmDismantle: false };
+        this._anvilState = { instId, useProtect: false, useTemper: false, useLuckVoucher: false, lastResultHtml: "", confirmDismantle: false };
       }
 
       const live = hub.liveCatalog || {};
@@ -79,19 +87,24 @@
       const durCol = dur >= 60 ? "#22c55e" : (dur >= 30 ? "#f59e0b" : "#ef4444");
       const pity = Number(ow.pity_stacks || 0);
       const nextRule = upTable[lvl + 1];
+      const isSoulbound = Boolean(ow.soulbound || ow.starter_grant || ow.is_test_item);
 
       const protectQty = this._getMatQty("mat_protect_stone");
+      const vouchers = (hub.playerState && hub.playerState.vouchers) || { free_repair: 0, luck_boost_10: 0 };
+      const freeRepairVouchers = Math.max(0, Number(vouchers.free_repair || 0));
+      const luckVouchers = Math.max(0, Number(vouchers.luck_boost_10 || 0));
       const myTools = Object.values((hub.playerState && hub.playerState.inventory && hub.playerState.inventory.tools) || {});
       const temperTool = myTools.find((t) => t && t.template_id === "tool_master_temper" && Number(t.uses_remaining || 0) > 0) || null;
       if (protectQty <= 0) this._anvilState.useProtect = false;
       if (!temperTool) this._anvilState.useTemper = false;
+      if (luckVouchers <= 0) this._anvilState.useLuckVoucher = false;
 
-      // Upgrade section
       let upgradeHtml = `<div style="padding:10px;border-radius:10px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;text-align:center;font-weight:800;">👑 وصل هذا السلاح إلى أقصى تطوير (+10)!</div>`;
       if (nextRule) {
         const pityBonus = pity * Number(nextRule.pityGain || 0);
         const temperBonus = this._anvilState.useTemper ? 15 : 0;
-        const effectiveChance = Math.min(100, Number(nextRule.baseSuccess || 0) + pityBonus + temperBonus);
+        const voucherBonus = this._anvilState.useLuckVoucher ? 10 : 0;
+        const effectiveChance = Math.min(100, Number(nextRule.baseSuccess || 0) + pityBonus + temperBonus + voucherBonus);
         const reqMats = Object.assign({}, nextRule.mats || {});
         if (this._anvilState.useProtect) reqMats.mat_protect_stone = 1;
 
@@ -123,7 +136,7 @@
 
             <div style="margin-bottom:8px;line-height:1.5;">${matChips}</div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:9px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px;">
               <label style="display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:8px;background:#131c31;border:1px solid ${this._anvilState.useProtect ? "#facc15" : "#334155"};font-size:11px;color:${protectQty > 0 ? "#fde047" : "#64748b"};cursor:pointer;">
                 <input type="checkbox" id="ma-anvil-protect" ${this._anvilState.useProtect ? "checked" : ""} ${protectQty <= 0 ? "disabled" : ""} style="width:auto;" />
                 <span>🛡️ حجر حماية (${protectQty})</span>
@@ -134,6 +147,14 @@
               </label>
             </div>
 
+            <label style="display:flex;align-items:center;justify-content:space-between;padding:6px 9px;border-radius:8px;background:#131c31;border:1px solid ${this._anvilState.useLuckVoucher ? "#22c55e" : "#334155"};font-size:11px;color:${luckVouchers > 0 ? "#86efac" : "#64748b"};margin-bottom:9px;cursor:pointer;">
+              <span style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="ma-anvil-luck-voucher" ${this._anvilState.useLuckVoucher ? "checked" : ""} ${luckVouchers <= 0 ? "disabled" : ""} style="width:auto;" />
+                🎟️ قسيمة حظ التطوير (+10% من العقد اليومي)
+              </span>
+              <b>متاح: ${luckVouchers}</b>
+            </label>
+
             ${nextRule.failDrop > 0 && !this._anvilState.useProtect ? `<div style="font-size:10.5px;color:#fca5a5;margin-bottom:7px;">⚠️ تحذير: الفشل بدون حجر الحماية يُنقص التطوير بمقدار -${nextRule.failDrop}.</div>` : ""}
 
             <button type="button" id="ma-anvil-upgrade-btn" style="width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13.5px;cursor:pointer;">⚒️ اطرق السندان الآن (${nextRule.costGold} عملة)</button>
@@ -141,7 +162,6 @@
         `;
       }
 
-      // Repair section
       const missingDur = Math.max(0, 100 - dur);
       const scrapNeeded = missingDur > 0 ? Math.max(2, Math.ceil(missingDur / 10)) : 0;
       const goldFee = missingDur > 0 ? Math.max(20, Math.ceil(missingDur * 1.5)) : 0;
@@ -155,12 +175,14 @@
             <div style="width:${dur}%;height:100%;background:${durCol};"></div>
           </div>
           ${missingDur > 0
-            ? `<button type="button" id="ma-anvil-repair-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">إصلاح كامل إلى 100% (خردة: ${this._getMatQty("mat_scrap")}/${scrapNeeded} • 🪙 ${goldFee} عملة)</button>`
+            ? `<div style="display:flex;flex-direction:column;gap:6px;">
+                 ${freeRepairVouchers > 0 ? `<button type="button" id="ma-anvil-repair-voucher-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;font-size:12px;cursor:pointer;">🎟️ إصلاح مجاني 100% بقسيمة الصيانة (المتاح: ${freeRepairVouchers})</button>` : ""}
+                 <button type="button" id="ma-anvil-repair-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">إصلاح كامل إلى 100% (خردة: ${this._getMatQty("mat_scrap")}/${scrapNeeded} • 🪙 ${goldFee} عملة)</button>
+               </div>`
             : `<div style="font-size:11px;color:#86efac;text-align:center;">المتانة مكتملة 100% — السلاح جاهز للقتال ✓</div>`}
         </div>
       `;
 
-      // Dismantle section
       const canDismantle = tpl.rarity !== "mythic" && tpl.recipe && Object.keys(tpl.recipe).length > 0;
       const ratio = Math.min(Number((rarityMeta[tpl.rarity] && rarityMeta[tpl.rarity].dismantleRatio) || 0.30), 0.40);
       const dismantleReturns = [];
@@ -200,7 +222,7 @@
         <div style="text-align:center;padding:10px;background:radial-gradient(circle, rgba(245,158,11,0.18), rgba(11,17,32,0.95) 70%);border:1px solid #f59e0b55;border-radius:14px;margin-bottom:10px;">
           <img id="ma-anvil-wpn-img" src="${icon}" alt="${name}" style="width:86px;height:86px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
           <div style="font-size:14px;font-weight:900;color:#fff;margin-top:4px;">${name} <span style="color:#fde047;">+${lvl}</span></div>
-          <div style="font-size:11px;color:#94a3b8;">الندرة: ${RARITY_AR[ow.rarity] || ow.rarity || "عادي"}</div>
+          <div style="font-size:11px;color:#94a3b8;">الندرة: ${RARITY_AR[ow.rarity] || ow.rarity || "عادي"} • ${isSoulbound ? `<span style="color:#fca5a5;">🔒 مرتبط بالحساب</span>` : `<span style="color:#4ade80;">✦ قابل للتداول بالسوق</span>`}</div>
           ${substatsHtml}
         </div>
 
@@ -216,6 +238,8 @@
       if (pChk) pChk.addEventListener("change", () => { this._anvilState.useProtect = Boolean(pChk.checked); this.openAnvilModal(instId); });
       const tChk = card.querySelector("#ma-anvil-temper");
       if (tChk) tChk.addEventListener("change", () => { this._anvilState.useTemper = Boolean(tChk.checked); this.openAnvilModal(instId); });
+      const lChk = card.querySelector("#ma-anvil-luck-voucher");
+      if (lChk) lChk.addEventListener("change", () => { this._anvilState.useLuckVoucher = Boolean(lChk.checked); this.openAnvilModal(instId); });
 
       const upBtn = card.querySelector("#ma-anvil-upgrade-btn");
       if (upBtn) {
@@ -229,7 +253,8 @@
           const res = await this.upgrade(
             instId,
             this._anvilState.useProtect,
-            this._anvilState.useTemper && temperTool ? temperTool.instance_id : null
+            this._anvilState.useTemper && temperTool ? temperTool.instance_id : null,
+            this._anvilState.useLuckVoucher
           );
 
           if (res && res.ok) {
@@ -251,11 +276,29 @@
         });
       }
 
+      const repVBtn = card.querySelector("#ma-anvil-repair-voucher-btn");
+      if (repVBtn) {
+        repVBtn.addEventListener("click", async () => {
+          repVBtn.disabled = true;
+          const res = await this.repair(instId, true);
+          if (res && res.ok) {
+            if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playSuccess();
+            this._anvilState.lastResultHtml = `<div style="padding:8px;border-radius:9px;background:rgba(2,132,199,0.22);border:1px solid #38bdf8;color:#bae6fd;font-size:12px;font-weight:800;text-align:center;">🎟️ تم إصلاح السلاح مجاناً إلى 100% بقسيمة الصيانة!</div>`;
+            await hub.syncLiveData();
+            hub.renderTab("forge");
+            this.openAnvilModal(instId);
+          } else {
+            this._anvilState.lastResultHtml = `<div style="padding:8px;border-radius:9px;background:rgba(220,38,38,0.22);border:1px solid #ef4444;color:#fca5a5;font-size:12px;font-weight:800;text-align:center;">${(res && res.messageAr) || "تعذّر استخدام القسيمة."}</div>`;
+            this.openAnvilModal(instId);
+          }
+        });
+      }
+
       const repBtn = card.querySelector("#ma-anvil-repair-btn");
       if (repBtn) {
         repBtn.addEventListener("click", async () => {
           repBtn.disabled = true;
-          const res = await this.repair(instId);
+          const res = await this.repair(instId, false);
           if (res && res.ok) {
             if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playSuccess();
             this._anvilState.lastResultHtml = `<div style="padding:8px;border-radius:9px;background:rgba(22,163,74,0.22);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">🔧 تم إصلاح السلاح بالكامل إلى 100%!</div>`;
@@ -307,7 +350,7 @@
 
       const canCraftNow = (w) => {
         if (w.playerCraftable === false || !w.recipe) return false;
-        return Object.entries(w.recipe).every(([mId, need]) => this._getMatQty(mId) >= Number(need || 0));
+        return Object.entries(w.recipe).every(([mId, need]) => this._getMatQty(mId, this.craftStandardOnly) >= Number(need || 0));
       };
 
       const filteredWeapons = allWeapons.filter((w) => {
@@ -319,14 +362,14 @@
       });
 
       const queueHtml = forgeQueue.length ? `
-        <div class="ma-hub-card" style="border-color:#f59e0b;background:rgba(120,53,15,0.22);">
-          <h3 style="margin:0 0 8px;color:#fde047;font-size:14px;">🔥 طابور الفرن قيد التصنيع (${forgeQueue.length})</h3>
+        <div class="ma-hub-card" style="border-color:#f59e0b;">
+          <h3 style="margin:0 0 8px;color:#fbbf24;font-size:14px;">🔥 أسلحة قيد الصهر في الفرن (${forgeQueue.length})</h3>
           ${forgeQueue.map((j) => {
             const remSec = Math.max(0, Math.ceil((Number(j.finish_at || 0) - Date.now()) / 1000));
-            const ready = remSec === 0;
+            const ready = remSec <= 0;
             return `
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px;background:#0b1120;border:1px solid #334155;border-radius:9px;margin-bottom:5px;">
-                <div style="display:flex;align-items:center;gap:7px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;background:#0b1120;border:1px solid #334155;border-radius:9px;margin-bottom:6px;">
+                <div style="display:flex;align-items:center;gap:8px;">
                   <img src="${hub.resolveAssetIcon(j.weapon_id)}" style="width:32px;height:32px;object-fit:contain;" />
                   <div>
                     <div style="font-size:12px;font-weight:800;color:#fff;">${hub.getItemNameAr(j.weapon_id)}</div>
@@ -356,10 +399,12 @@
               const lvl = Number(ow.upgrade_level || 0);
               const dur = Number(ow.durability ?? 100);
               const durCol = dur >= 60 ? "#22c55e" : (dur >= 30 ? "#f59e0b" : "#ef4444");
+              const isSb = Boolean(ow.soulbound || ow.starter_grant || ow.is_test_item);
               return `
                 <div class="ma-open-anvil" data-inst="${ow.instance_id}" style="background:#0b1120;border:1.5px solid ${dur < 30 ? "#ef4444" : "#22c55e"};border-radius:11px;padding:9px;text-align:center;cursor:pointer;">
                   <img src="${icon}" alt="${name}" style="width:58px;height:58px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
                   <div style="font-size:12px;font-weight:800;color:#fff;margin-top:4px;">${name} <span style="color:#fde047;">+${lvl}</span></div>
+                  <div style="font-size:9.5px;color:${isSb ? "#fca5a5" : "#86efac"};margin-top:2px;">${isSb ? "🔒 مرتبط بالحساب" : "✦ قابل للتداول"}</div>
                   <div style="width:100%;height:5px;background:#1e293b;border-radius:999px;overflow:hidden;margin:5px 0 3px;">
                     <div style="width:${dur}%;height:100%;background:${durCol};"></div>
                   </div>
@@ -376,8 +421,12 @@
         ${queueHtml}
         ${ownedHtml}
         <div class="ma-panel" dir="rtl">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
             <h3 style="margin:0;color:#fbbf24;font-size:15px;">⚒️ مخططات ورشة الحدادة (${filteredWeapons.length})</h3>
+            <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;background:#0b1120;border:1px solid ${this.craftStandardOnly ? "#22c55e" : "#475569"};font-size:10.5px;color:${this.craftStandardOnly ? "#86efac" : "#cbd5e1"};cursor:pointer;">
+              <input type="checkbox" id="ma-craft-std-only" ${this.craftStandardOnly ? "checked" : ""} style="width:auto;" />
+              <span>${this.craftStandardOnly ? "✦ خامات أصلية فقط (قابل للبيع بالسوق)" : "🔒 السماح بخامات التذاكر (مرتبط بالحساب)"}</span>
+            </label>
           </div>
           <div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;">
             ${[
@@ -397,7 +446,7 @@
               const isExclusive = w.playerCraftable === false;
               const recipe = w.recipe || w.blacksmithRecipe || {};
               const recipeChips = Object.entries(recipe).slice(0, 3).map(([mId, need]) => {
-                const have = this._getMatQty(mId);
+                const have = this._getMatQty(mId, this.craftStandardOnly);
                 const mName = (liveMats[mId] && liveMats[mId].ar) || mId.replace("mat_", "");
                 const ok = have >= need;
                 return `<span style="display:inline-block;margin:2px;padding:1px 5px;border-radius:5px;font-size:9.5px;background:#020617;border:1px solid ${ok ? "#22c55e66" : "#ef444466"};color:${ok ? "#86efac" : "#fca5a5"};">${mName}: ${have}/${need}</span>`;
@@ -420,6 +469,9 @@
           </div>
         </div>
       `;
+
+      const stdChk = host.querySelector("#ma-craft-std-only");
+      if (stdChk) stdChk.addEventListener("change", () => { this.craftStandardOnly = Boolean(stdChk.checked); this.mount(containerId); });
 
       host.querySelectorAll(".ma-claim-job-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
@@ -449,7 +501,7 @@
             hub.renderTab("blacksmith");
             return;
           }
-          const res = await this.craft(btn.getAttribute("data-craft"));
+          const res = await this.craft(btn.getAttribute("data-craft"), this.craftStandardOnly);
           global.dispatchEvent(new CustomEvent("moaath:forge:craft", { detail: res }));
         });
       });

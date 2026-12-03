@@ -1,4 +1,4 @@
-// Moaath Arena — P2P Marketplace Pro UI v2.1.4
+// Moaath Arena — P2P Marketplace Pro UI v2.2.0
 // Advanced Filters, Side-by-Side Weapon Comparison Cards, Price Slider Bounds, Live Ticker & Escrow Notices
 (function (global) {
   "use strict";
@@ -435,7 +435,7 @@
       const st = hub.playerState || {};
       const elig = st.seller_eligibility || { eligible: false, level: 1, min_level: 15, age_days: 0, min_age_days: 7 };
       const isSandbox = Boolean(st.is_sandbox);
-      const ownedWeapons = Object.values((st.inventory && st.inventory.weapons) || {}).filter((w) => w && !w.locked_in_market && !w.is_test_item);
+      const ownedWeapons = Object.values((st.inventory && st.inventory.weapons) || {}).filter((w) => w && !w.locked_in_market && !w.is_test_item && !w.soulbound && !w.starter_grant);
       const myMats = (st.inventory && st.inventory.materials) || {};
       const liveMats = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const sellableMats = Object.entries(myMats)
@@ -510,7 +510,7 @@
                 `;
               }).join("")}
             </div>
-          ` : `<div style="padding:10px;color:#94a3b8;font-size:12px;text-align:center;">لا توجد أسلحة حقيقية غير معروضة في حقيبتك حالياً.</div>`)
+          ` : `<div style="padding:10px;color:#94a3b8;font-size:12px;text-align:center;">لا توجد أسلحة قابلة للتداول حالياً — فقط الأسلحة المصنوعة 100% من خامات أصلية (بدون خامات التذاكر المجانية) يمكن عرضها في السوق لحماية الاقتصاد.</div>`)
         : (sellableMats.length ? `
             <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;">
               ${sellableMats.map((m) => {

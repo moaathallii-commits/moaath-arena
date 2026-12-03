@@ -1,4 +1,4 @@
-// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.1.5
+// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.2.0
 // Full 4-Wing RPG Sanctuary: Exclusive Tools | Floor-500 Mythic Forge | 100% Instant Buyback | Safe AI Chat & Lore Codex
 (function (global) {
   "use strict";
@@ -450,6 +450,29 @@
             </div>
           </div>
 
+          <!-- Blacksmith Daily Contract (Zero-Inflation Operational Vouchers) -->
+          ${(() => {
+            const dc = (hub.playerState && hub.playerState.daily_contract) || { progress: 0, target: 1, claimed: false };
+            const v = (hub.playerState && hub.playerState.vouchers) || { free_repair: 0, luck_boost_10: 0 };
+            const done = Number(dc.progress || 0) >= Number(dc.target || 1);
+            return `
+              <div style="background:#0b1120;border:1.5px solid ${dc.claimed ? "#334155" : (done ? "#22c55e" : "#38bdf866")};border-radius:12px;padding:9px 10px;margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <strong style="font-size:12px;color:#7dd3fc;">📜 العقد اليومي للحداد (قسائم تشغيلية)</strong>
+                  <span style="font-size:10px;color:#fde047;">🎟️ صيانة: ${v.free_repair || 0} • 🍀 حظ +10%: ${v.luck_boost_10 || 0}</span>
+                </div>
+                <div style="font-size:11px;color:#cbd5e1;margin:4px 0 6px;">
+                  المهمة: اهزم زعيم طابق 5+ مرة واحدة اليوم (${Math.min(dc.progress || 0, dc.target || 1)}/${dc.target || 1}) ← المكافأة: <b>قسيمة صيانة مجانية + قسيمة حظ تطوير +10%</b> (مرتبطة بالحساب).
+                </div>
+                ${dc.claimed
+                  ? `<div style="font-size:11px;color:#4ade80;font-weight:800;">✅ تم استلام قسائم العقد اليومي — عُد غداً لعقد جديد!</div>`
+                  : done
+                    ? `<button type="button" id="ma-bs-claim-contract-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#059669,#16a34a);color:#fff;font-weight:900;font-size:12px;cursor:pointer;">🎁 استلم قسائم العقد اليومي الآن!</button>`
+                    : `<div style="font-size:10.5px;color:#94a3b8;">⏳ ادخل أي برج واهزم زعيم الطابق 5 لتفعيل زر الاستلام.</div>`}
+              </div>
+            `;
+          })()}
+
           <!-- 4 Sanctuary Wings Navigation -->
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:10px;">
             ${[
@@ -468,6 +491,22 @@
           </div>
         </div>
       `;
+
+      // Claim Daily Contract Operational Vouchers
+      const claimCBtn = host.querySelector("#ma-bs-claim-contract-btn");
+      if (claimCBtn) {
+        claimCBtn.addEventListener("click", async () => {
+          claimCBtn.disabled = true;
+          claimCBtn.textContent = "⏳ جاري تسليم القسائم...";
+          const res = await hub.apiPost("/api/blacksmith/claim-contract", {}, { idempotent: true });
+          if (global.MoaathForgeVfxSfx) {
+            res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
+          }
+          hub.showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "🎟️ تم استلام قسائم العقد اليومي!" : "تعذّر الاستلام."), !(res && res.ok));
+          await hub.syncLiveData();
+          this.mount(containerId);
+        });
+      }
 
       // Wing switching
       host.querySelectorAll(".ma-bs-wing-btn").forEach((btn) => {

@@ -157,8 +157,10 @@
       this._supremeRageHazardTimer = 2.0;
       this._cinematicTimer = null;
 
+      this.towerId = config.towerId || window.__ACTIVE_EXTRACTION_TOWER_ID__ || "tower_flame_ash";
       this.towerBossProfile = config.towerBossProfile || window.__ACTIVE_TOWER_BOSS_PROFILE__ || null;
       this.customStartFloor = Math.max(1, parseInt(config.startFloor || window.__ACTIVE_EXTRACTION_START_FLOOR__ || 1, 10) || 1);
+      this._bossBriefingActive = false;
       this._towerBossAbilityIdx = 0;
       this._towerBossMoveCounter = 0;
       this._finisherExecutedThisFloor = false;
@@ -194,7 +196,7 @@
       this.stopTimer();
       this.status = "idle"; // idle | playing | paused | boss_decision | ended
       this.floor = this.mode === "hardcore" ? 10 : (this.customStartFloor || 1);
-      this.isBossFloor = (this.floor % 5 === 0) || Boolean(this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL");
+      this.isBossFloor = (this.floor % 5 === 0);
       this._towerBossAbilityIdx = 0;
       this._towerBossMoveCounter = 0;
       this._finisherExecutedThisFloor = false;
@@ -248,7 +250,7 @@
       this._towerBossMoveCounter = 0;
       this.finisherReady = false;
       this.bossTheme = this._resolveActiveFloorTheme(this.floor);
-      this.isBossFloor = (this.floor % 5 === 0) || Boolean(this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL");
+      this.isBossFloor = (this.floor % 5 === 0);
       this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
       this.graceActive = false;
       this._graceElapsedSec = 0;
@@ -321,30 +323,79 @@
       }
     }
 
+    _getActiveFloorBossProfile(floorNum) {
+      if (!this.isExtractionMode()) return null;
+      const ui = window.MoaathExtractionTowerUI;
+      if (ui && typeof ui.getBossForFloor === "function") {
+        return ui.getBossForFloor(this.towerId, floorNum);
+      }
+      if (floorNum === 500 && this.towerBossProfile) return this.towerBossProfile;
+      return null;
+    }
+
     _resolveActiveFloorTheme(floorNum) {
       const baseTheme = window.MoaathTowerAssets
         ? window.MoaathTowerAssets.getBossForFloor(floorNum, floorNum >= 10 && this.mode === "record" ? this.nemesisBoss : null)
         : { tier: 1, name: "حارس البوابة البرونزية", accent: "#f59e0b", bgTop: "#1c1917", bgBot: "#451a03" };
 
-      const bp = this.towerBossProfile;
-      const isBossFl = (floorNum % 5 === 0) || Boolean(bp && bp.threatTier === "OMEGA_FINAL");
-      if (bp && isBossFl) {
-        const isOmega = bp.threatTier === "OMEGA_FINAL";
-        const abSummary = Array.isArray(bp.abilities) ? bp.abilities.map((a) => `${a.icon} ${a.tagAr}`).join(" • ") : "";
-        return {
-          ...baseTheme,
-          tier: isOmega ? 99 : Math.max(5, Number(baseTheme.tier || 5)),
-          name: bp.nameAr || baseTheme.name,
-          accent: bp.accentColor || baseTheme.accent,
-          bgTop: isOmega ? "#2a0612" : "#1c1226",
-          bgBot: "#070b17",
-          src: bp.portrait || baseTheme.src,
-          isTowerSupremeBoss: true,
-          isOmegaBoss: isOmega,
-          ability: abSummary
-        };
+      if (this.isExtractionMode() && floorNum % 5 === 0) {
+        const bp = this._getActiveFloorBossProfile(floorNum);
+        if (bp) {
+          this.towerBossProfile = bp;
+          const isFinal500 = bp.bossCategory === "SUMMIT_500" || bp.threatTier === "OMEGA_FINAL";
+          const isCentury = bp.bossCategory === "CENTURY";
+          const abSummary = Array.isArray(bp.abilities) ? bp.abilities.map((a) => `${a.icon} ${a.tagAr}`).join(" • ") : "";
+          return {
+            ...baseTheme,
+            tier: isFinal500 ? 99 : (isCentury ? 12 : Math.max(2, Number(baseTheme.tier || 2))),
+            name: bp.nameAr || baseTheme.name,
+            accent: bp.accentColor || baseTheme.accent,
+            bgTop: isFinal500 ? "#2a0612" : (isCentury ? "#1c1030" : "#1c1220"),
+            bgBot: "#070b17",
+            src: bp.portrait || baseTheme.src,
+            isTowerSupremeBoss: isFinal500 || isCentury,
+            isOmegaBoss: bp.threatTier === "OMEGA_FINAL",
+            bossCategory: bp.bossCategory || "GATE_GUARDIAN",
+            ability: abSummary
+          };
+        }
       }
+      this.towerBossProfile = null;
       return baseTheme;
+    }
+
+    resumeFromBossBriefing() {
+      if (!this._bossBriefingActive) return false;
+      this._bossBriefingActive = false;
+      if (this.status === "paused") {
+        this.status = "playing";
+        this._startTimer();
+      }
+      setTimeout(() => {
+        if (this.status === "playing" && this.guardianHp > 0 && this.towerBossProfile && this.isBossFloor) {
+          this._triggerTowerSupremeBossAbility();
+        }
+      }, 900);
+      return true;
+    }
+
+    _maybeShowMajorBossBriefing(floorNum) {
+      if (!this.isExtractionMode() || !this.isBossFloor) return false;
+      const bp = this.towerBossProfile;
+      if (!bp) return false;
+      const isMajor = bp.bossCategory === "MILESTONE" || bp.bossCategory === "CENTURY" || bp.bossCategory === "SUMMIT_500";
+      if (!isMajor) return false;
+
+      this._bossBriefingActive = true;
+      this.stopTimer();
+      this.status = "paused";
+      this._emit("towerMajorBossEncounter", {
+        floor: floorNum,
+        towerId: this.towerId,
+        boss: bp,
+        state: this.getPublicState()
+      });
+      return true;
     }
 
     _triggerTowerSupremeBossAbility(customAbilityId = null) {
@@ -791,11 +842,13 @@
       this._startTimer();
       this._emit("state", this.getPublicState());
       if (this.towerBossProfile && this.isBossFloor) {
-        setTimeout(() => {
-          if (this.status === "playing" && this.guardianHp > 0) {
-            this._triggerTowerSupremeBossAbility();
-          }
-        }, 550);
+        if (!this._maybeShowMajorBossBriefing(this.floor)) {
+          setTimeout(() => {
+            if (this.status === "playing" && this.guardianHp > 0) {
+              this._triggerTowerSupremeBossAbility();
+            }
+          }, 1450);
+        }
       }
       return this.getPublicState();
     }
@@ -946,6 +999,7 @@
 
     _triggerBossMechanic() {
       if (this.towerBossProfile && this.isBossFloor) {
+        this.bossAttackCooldownSec = this.bossAttackMaxSec;
         this._triggerTowerSupremeBossAbility();
         return;
       }
@@ -1530,11 +1584,13 @@
         boardAfter: this.board.getSnapshot(), state: this.getPublicState()
       });
       if (this.towerBossProfile && this.isBossFloor) {
-        setTimeout(() => {
-          if (this.status === "playing" && this.guardianHp > 0) {
-            this._triggerTowerSupremeBossAbility();
-          }
-        }, 450);
+        if (!this._maybeShowMajorBossBriefing(this.floor)) {
+          setTimeout(() => {
+            if (this.status === "playing" && this.guardianHp > 0) {
+              this._triggerTowerSupremeBossAbility();
+            }
+          }, 1450);
+        }
       }
     }
 
@@ -1617,5 +1673,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "4.5", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "4.6", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();

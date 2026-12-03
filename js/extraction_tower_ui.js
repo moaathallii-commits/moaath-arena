@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.1.5 (Board Vanish Fix + tower_roots_venom Mapping + Clean Extraction)
+// Moaath Arena — Extraction Tower UI v2.2.0 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -177,6 +177,67 @@
     return `${h}س ${m}د`;
   }
 
+
+  const ABILITY_META_MAP = {
+    row_scorch:         { id: "row_scorch",         icon: "🔥",  tagAr: "حرق الصفوف",         nameAr: "موجة الصهارة الحارقة",      descAr: "تحرق صفاً كاملاً من المكعبات وتزيد استهلاك متانة السلاح إذا تباطأت في المطابقة." },
+    ember_bombs:        { id: "ember_bombs",        icon: "💣",  tagAr: "قنابل موقوتة",       nameAr: "قنابل الجمر المشتعل",       descAr: "تزرع قنابل جمرية على الرقعة تنفجر بعد 3 حركات وتقتطع من مؤقت المعركة." },
+    molten_armor:       { id: "molten_armor",       icon: "🛡️",  tagAr: "درع مصهور",          nameAr: "درع الرماد الكثيف",         descAr: "يقفل مكعبات الرقعة ويحصّن الزعيم ضد الضربات العادية الضعيفة." },
+    crystal_freeze:     { id: "crystal_freeze",     icon: "❄️",  tagAr: "التجميد",            nameAr: "التجميد الكريستالي",        descAr: "يجمّد 3 إلى 4 مكعبات عشوائية بطبقة جليدية تمنع تحريكها حتى تُكسر بمطابقة مجاورة." },
+    tempest_shuffle:    { id: "tempest_shuffle",    icon: "🔀",  tagAr: "تغيير أماكن المكعبات", nameAr: "دوامة العاصفة المبعثرة",   descAr: "تبدّل أماكن المكعبات في عمودين عشوائيين لإرباك خطط الكومبو المتتالي." },
+    storm_drain:        { id: "storm_drain",        icon: "⚡",  tagAr: "استنزاف المهارة",    nameAr: "صاعقة استنزاف الطاقة",      descAr: "تسحب 18% من شحن مهارتك الخاصة وتقفل مكعباً على الرقعة." },
+    toxic_decay:        { id: "toxic_decay",        icon: "🧪",  tagAr: "تآكل وحرق",          nameAr: "السم التراكمي الآكل",       descAr: "يحرق صفاً من الرقعة ويضغط على متانة سلاحك أثناء المعركة." },
+    root_entangle:      { id: "root_entangle",      icon: "🌿",  tagAr: "تقييد وتجميد",       nameAr: "التفاف الجذور الشائكة",     descAr: "يقيّد مكعبات الرقعة بطبقتين من العوائق لا تنفك إلا بمطابقات متتالية." },
+    bio_regen:          { id: "bio_regen",          icon: "🩸",  tagAr: "تجدد الصحة",         nameAr: "التجدد الحيوي السام",       descAr: "يستعيد الزعيم 8% من صحته عند إطلاق الهجمة ما لم تسقطه سريعاً." },
+    eclipse_veil:       { id: "eclipse_veil",       icon: "🌑",  tagAr: "إخفاء الألوان",      nameAr: "حجاب الكسوف المظلم",        descAr: "يغطّي 6 مكعبات بظلال داكنة تخفي ألوانها تماماً لـ 3 حركات." },
+    orbital_swap:       { id: "orbital_swap",       icon: "🔀",  tagAr: "تبديل قطري",         nameAr: "انقلاب المدار القطبي",      descAr: "يعكس أماكن المكعبات قطرياً عبر الرقعة لإعادة تشكيل المسارات." },
+    solar_flare:        { id: "solar_flare",        icon: "☀️",  tagAr: "توهج وبعثرة",        nameAr: "انفجار التوهج السماوي",     descAr: "يخفي ألوان مكعبات ويبدّل الأعمدة في لحظة واحدة." },
+    reality_shuffle:    { id: "reality_shuffle",    icon: "🌀",  tagAr: "خلط الرقعة كاملة",   nameAr: "تشويه الواقع الكوني",       descAr: "يعيد خلط مكعبات الرقعة بالكامل بشكل مفاجئ لتدمير خططك." },
+    frostburn_lock:     { id: "frostburn_lock",     icon: "❄️🔥", tagAr: "التجميد والحرق معاً", nameAr: "جحيم الصقيع المزدوج",      descAr: "يجمّد 4 مكعبات ويحرق صفاً كاملاً في الوقت ذاته." },
+    eclipse_time_eater: { id: "eclipse_time_eater", icon: "🌑⏳", tagAr: "إخفاء وأكل الزمن",   nameAr: "كسوف العدم الملتهم للوقت",  descAr: "يخفي ألوان 6 مكعبات ويقتطع ثانيتين من مؤقت المعركة." },
+    abyssal_corrosion:  { id: "abyssal_corrosion",  icon: "☠️",  tagAr: "تجدّد وتجميد مزدوج", nameAr: "لعنة الفناء الأزلي",        descAr: "يستعيد 8% من صحته ويجمّد مكعبين بطبقتي جليد." }
+  };
+
+  const LOCAL_CENTURY_HIERARCHY = {
+    tower_flame_ash: {
+      100: { id: "c100_caligor", floor: 100, nameAr: "كاليغور — حارس الجمر الموقوت", titleAr: "حارس المئوية الأولى (ط100)", accentColor: "#fb923c", portrait: "./assets/tower_match/boss_2_golem.png", abilities: ["ember_bombs"], counterTipAr: "فكّك القنابل الجمرية سريعاً أو استخدم أداة «كاشف ومُبطل القنابل»." },
+      200: { id: "c200_vulcanus", floor: 200, nameAr: "فولكانوس — سادن الصهارة", titleAr: "حارس المئوية الثانية (ط200)", accentColor: "#f97316", portrait: "./assets/tower_match/boss_4_titan.png", abilities: ["row_scorch"], counterTipAr: "احمل «زيت الصيانة الميداني» لتحافظ على متانة سلاحك أمام موجات الصهارة." },
+      300: { id: "c300_ashen", floor: 300, nameAr: "أشين — قائد درع الرماد", titleAr: "حارس المئوية الثالثة (ط300)", accentColor: "#ea580c", portrait: "./assets/tower_match/boss_3_dragon.png", abilities: ["row_scorch", "molten_armor"], counterTipAr: "اعتمد على كومبو ×3 لتحطيم درع الرماد وإزالة الأقفال." },
+      400: { id: "c400_solvar", floor: 400, nameAr: "سولفار — نذير البركان", titleAr: "حارس المئوية الرابعة (ط400)", accentColor: "#dc2626", portrait: "./assets/tower_match/boss_8_phoenix.png", abilities: ["row_scorch", "ember_bombs", "tempest_shuffle"], counterTipAr: "الاختبار الأخير قبل إغناروس — جهّز سلاحاً مطوّراً (+7) وأدواتك الثلاث." }
+    },
+    tower_frost_storm: {
+      100: { id: "c100_glacius", floor: 100, nameAr: "غلاسيوس — سادن الصقيع", titleAr: "حارس المئوية الأولى (ط100)", accentColor: "#38bdf8", portrait: "./assets/tower_match/boss_5_frost.png", abilities: ["crystal_freeze"], counterTipAr: "طابق المكعبات المجاورة للجليد لتكسيره فوراً." },
+      200: { id: "c200_zephyra", floor: 200, nameAr: "زيفير — مبعثر العاصفة", titleAr: "حارس المئوية الثانية (ط200)", accentColor: "#0ea5e9", portrait: "./assets/tower_match/boss_2_golem.png", abilities: ["tempest_shuffle"], counterTipAr: "انتبه لتبديل الأعمدة واستثمر القطع الخاصة فور ظهورها." },
+      300: { id: "c300_voltar", floor: 300, nameAr: "فولتار — سارق الصواعق", titleAr: "حارس المئوية الثالثة (ط300)", accentColor: "#2563eb", portrait: "./assets/tower_match/boss_4_titan.png", abilities: ["crystal_freeze", "storm_drain"], counterTipAr: "احمل «الشحنة السحرية» لتعويض استنزاف طاقة مهارتك." },
+      400: { id: "c400_boreas", floor: 400, nameAr: "بورياس — عاصفة القطب", titleAr: "حارس المئوية الرابعة (ط400)", accentColor: "#1d4ed8", portrait: "./assets/tower_match/boss_5_frost.png", abilities: ["crystal_freeze", "tempest_shuffle", "storm_drain"], counterTipAr: "استعمل «قارورة تجميد الزمن» لوقف عاصفة القطب 6 ثوانٍ." }
+    },
+    tower_roots_venom: {
+      100: { id: "c100_thorn", floor: 100, nameAr: "ثورن — حارس الأشواك", titleAr: "حارس المئوية الأولى (ط100)", accentColor: "#4ade80", portrait: "./assets/tower_match/boss_3_dragon.png", abilities: ["root_entangle"], counterTipAr: "اصنع قنابل 3×3 لتفكيك الجذور المقيدة دفعة واحدة." },
+      200: { id: "c200_venomax", floor: 200, nameAr: "فينوماكس — نافث التآكل", titleAr: "حارس المئوية الثانية (ط200)", accentColor: "#22c55e", portrait: "./assets/tower_match/boss_6_shadow.png", abilities: ["toxic_decay"], counterTipAr: "لا تبطئ المطابقات أمام السم التراكمي واحتفظ بزيت الصيانة." },
+      300: { id: "c300_sylva", floor: 300, nameAr: "سيلفا — أم الجذور الحية", titleAr: "حارس المئوية الثالثة (ط300)", accentColor: "#16a34a", portrait: "./assets/tower_match/boss_6_shadow.png", abilities: ["root_entangle", "bio_regen"], counterTipAr: "اضغط بكومبو متواصل حتى لا تستعيد صحتها الحيوية." },
+      400: { id: "c400_blight", floor: 400, nameAr: "بلايت — آفة الغابة العظمى", titleAr: "حارس المئوية الرابعة (ط400)", accentColor: "#15803d", portrait: "./assets/tower_match/boss_6_shadow.png", abilities: ["toxic_decay", "root_entangle", "bio_regen"], counterTipAr: "امزج الضربات الحرجة بالسيوف مع أدوات الصيانة والزمن." }
+    },
+    tower_dawn_eclipse: {
+      100: { id: "c100_umbra", floor: 100, nameAr: "أومبرا — ظل الغسق", titleAr: "حارس المئوية الأولى (ط100)", accentColor: "#facc15", portrait: "./assets/tower_match/boss_9_chrono.png", abilities: ["eclipse_veil"], counterTipAr: "أداة «كاشف القنابل» تزيل حجاب الظلام عن المكعبات المخفية فوراً!" },
+      200: { id: "c200_orbis", floor: 200, nameAr: "أوربيس — قالب المدارات", titleAr: "حارس المئوية الثانية (ط200)", accentColor: "#eab308", portrait: "./assets/tower_match/boss_7_cyber.png", abilities: ["orbital_swap"], counterTipAr: "راقب الانقلاب القطري للرقعة واقتنص الكومبو الفوري." },
+      300: { id: "c300_helios", floor: 300, nameAr: "هيليوس المنطفئ — وهج الكسوف", titleAr: "حارس المئوية الثالثة (ط300)", accentColor: "#ca8a04", portrait: "./assets/tower_match/boss_9_chrono.png", abilities: ["eclipse_veil", "solar_flare"], counterTipAr: "استعمل الشحنة السحرية لكسر هالته المعمية." },
+      400: { id: "c400_astron", floor: 400, nameAr: "أسترون — سادن الأفق المظلم", titleAr: "حارس المئوية الرابعة (ط400)", accentColor: "#a16207", portrait: "./assets/tower_match/boss_9_chrono.png", abilities: ["eclipse_veil", "orbital_swap", "solar_flare"], counterTipAr: "الاختبار النهائي قبل سولاريس المظلم عند الطابق 500." }
+    },
+    tower_four_legends: {
+      100: { id: "c100_echo_flame", floor: 100, nameAr: "صدى اللهب الأزلي", titleAr: "حارس المئوية الأولى (ط100)", accentColor: "#f97316", portrait: "./assets/tower_match/boss_8_phoenix.png", abilities: ["row_scorch", "ember_bombs"], counterTipAr: "صدى إغناروس — تفكيك القنابل الجمرية أولوية قصوى." },
+      200: { id: "c200_echo_frost", floor: 200, nameAr: "صدى الصقيع الأزلي", titleAr: "حارس المئوية الثانية (ط200)", accentColor: "#38bdf8", portrait: "./assets/tower_match/boss_5_frost.png", abilities: ["crystal_freeze", "tempest_shuffle"], counterTipAr: "صدى فريغور — جهّز قارورة الزمن لكسر التجميد والعاصفة." },
+      300: { id: "c300_echo_venom", floor: 300, nameAr: "صدى السموم الأزلية", titleAr: "حارس المئوية الثالثة (ط300)", accentColor: "#22c55e", portrait: "./assets/tower_match/boss_6_shadow.png", abilities: ["toxic_decay", "root_entangle", "bio_regen"], counterTipAr: "صدى مياسما — حافظ على المتانة والكومبو المتواصل." },
+      400: { id: "c400_echo_eclipse", floor: 400, nameAr: "صدى الكسوف الأزلي", titleAr: "حارس المئوية الرابعة (ط400)", accentColor: "#eab308", portrait: "./assets/tower_match/boss_9_chrono.png", abilities: ["eclipse_veil", "orbital_swap", "solar_flare"], counterTipAr: "صدى سولاريس — آخر عقبة قبل الطاغية أوبليفيون في الطابق 500!" }
+    }
+  };
+  LOCAL_CENTURY_HIERARCHY.tower_plague_roots = LOCAL_CENTURY_HIERARCHY.tower_roots_venom;
+
+  const GATE_GUARDIAN_ROTATION = [
+    { nameAr: "حارس البوابة المدرّع",  portrait: "./assets/tower_match/boss_1_gate.png",   accentColor: "#f59e0b", abKey: "molten_armor" },
+    { nameAr: "سادن الجمر الموقوت",    portrait: "./assets/tower_match/boss_2_golem.png",  accentColor: "#fb923c", abKey: "ember_bombs" },
+    { nameAr: "كاشف الظلال السريع",    portrait: "./assets/tower_match/boss_6_shadow.png", accentColor: "#a855f7", abKey: "eclipse_veil" },
+    { nameAr: "صيّاد الصقيع الخاطف",   portrait: "./assets/tower_match/boss_5_frost.png",  accentColor: "#38bdf8", abKey: "crystal_freeze" }
+  ];
+
   const ExtractionTowerUI = {
     selectedWeaponId: "",
     selectedGateId: "bronze",
@@ -189,12 +250,178 @@
     _savedWeeklyRivals: null,
     _savedArenaRecordObj: null,
 
+    getBossForFloor(towerId, floorNum) {
+      const fl = Math.max(1, Math.floor(Number(floorNum || 1)));
+      const tid = towerId || "tower_flame_ash";
+      const finalBoss = this.getSupremeBossForTower(tid);
+
+      if (fl >= 500) {
+        return Object.assign({}, finalBoss, {
+          floor: 500,
+          bossCategory: "SUMMIT_500",
+          threatLabelAr: finalBoss.threatTier === "OMEGA_FINAL" ? "☠️ الزعيم النهائي المرعب (ط500)" : "👑 الحارس المطلق النهائي (ط500)"
+        });
+      }
+
+      if ([100, 200, 300, 400].includes(fl)) {
+        const liveH = global.MoaathForgeHub && global.MoaathForgeHub.liveCatalog && global.MoaathForgeHub.liveCatalog.tower_boss_hierarchy;
+        const raw = (liveH && liveH[tid] && liveH[tid].centuries && liveH[tid].centuries[fl])
+          || (LOCAL_CENTURY_HIERARCHY[tid] && LOCAL_CENTURY_HIERARCHY[tid][fl])
+          || LOCAL_CENTURY_HIERARCHY.tower_flame_ash[fl];
+        const abs = (raw.abilities || []).map((aid) => ABILITY_META_MAP[aid] || { id: aid, icon: "⚡", tagAr: aid, nameAr: aid, descAr: "" });
+        return Object.assign({}, raw, {
+          tower_id: tid,
+          floor: fl,
+          bossCategory: "CENTURY",
+          threatTier: "CENTURY",
+          threatLabelAr: `🏅 حارس المئوية (طابق ${fl})`,
+          abilities: abs
+        });
+      }
+
+      if ([25, 50, 75, 150, 250, 350, 450].includes(fl)) {
+        const baseAbs = Array.isArray(finalBoss.abilities) ? finalBoss.abilities.slice(0, 2) : [];
+        return {
+          id: `milestone_${tid}_${fl}`,
+          tower_id: tid,
+          floor: fl,
+          bossCategory: "MILESTONE",
+          threatTier: "MILESTONE",
+          threatLabelAr: `⚔️ قائد محطة الحفظ (طابق ${fl})`,
+          nameAr: `قائد محطة الطابق ${fl} — ${finalBoss.nameAr.split("—")[0].trim()}`,
+          titleAr: `حارس بوابة الحفظ الدائمة (ط${fl})`,
+          accentColor: finalBoss.accentColor || "#f59e0b",
+          portrait: finalBoss.portrait || "./assets/tower_match/boss_4_titan.png",
+          introQuoteAr: `اهزمني لتفتح محطة الحفظ الدائمة عند الطابق ${fl}!`,
+          counterTipAr: "هزيمة قائد المحطة تفتح لك بوابة دائمة للبدء من هذا الطابق في جولاتك القادمة.",
+          abilities: baseAbs
+        };
+      }
+
+      if (fl % 5 === 0) {
+        const gIdx = (Math.floor(fl / 5) - 1) % GATE_GUARDIAN_ROTATION.length;
+        const g = GATE_GUARDIAN_ROTATION[Math.max(0, gIdx)];
+        const ab = ABILITY_META_MAP[g.abKey] || ABILITY_META_MAP.molten_armor;
+        return {
+          id: `gate_${tid}_${fl}`,
+          tower_id: tid,
+          floor: fl,
+          bossCategory: "GATE_GUARDIAN",
+          threatTier: "GATE",
+          threatLabelAr: `🛡️ زعيم البوابة (طابق ${fl})`,
+          nameAr: `${g.nameAr} (ط${fl})`,
+          titleAr: `حارس طابق الاستخراج ${fl}`,
+          accentColor: g.accentColor,
+          portrait: g.portrait,
+          abilities: [ab]
+        };
+      }
+
+      return null;
+    },
+
+    showTowerBossRoadmapModal(towerId) {
+      const hub = global.MoaathForgeHub;
+      if (!hub) return;
+      const tid = towerId || "tower_flame_ash";
+      const st = hub.playerState || {};
+      const clears = (st.century_clears && st.century_clears[tid]) || {};
+      const canTestAny = Boolean(st.is_admin || st.is_sandbox);
+      const floors = [100, 200, 300, 400, 500];
+      const finalBoss = this.getSupremeBossForTower(tid);
+
+      const cardsHtml = floors.map((fl) => {
+        const b = this.getBossForFloor(tid, fl);
+        const isFinal = fl === 500;
+        const beaten = Boolean(clears[fl]);
+        const abTags = (b.abilities || []).map((a) => `<span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:${b.accentColor}22;border:1px solid ${b.accentColor}66;color:#fde047;">${a.icon} ${a.tagAr}</span>`).join(" ");
+        return `
+          <div style="background:${isFinal ? "linear-gradient(145deg,rgba(153,27,27,0.34),#0b1120)" : "#0b1120"};border:1.5px solid ${isFinal ? "#ef4444" : b.accentColor + "88"};border-radius:12px;padding:9px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:9px;">
+              <img src="${b.portrait}" onerror="this.src='./game_tower.png'" style="width:48px;height:48px;border-radius:10px;object-fit:cover;border:1.5px solid ${b.accentColor};flex-shrink:0;" />
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+                  <strong style="font-size:12px;color:#fff;">${isFinal ? "👑" : "🏅"} طابق ${fl}: ${b.nameAr}</strong>
+                  ${beaten ? `<span style="font-size:9.5px;color:#4ade80;font-weight:900;">✅ مهزوم</span>` : ""}
+                </div>
+                <div style="font-size:10px;color:${isFinal ? "#fca5a5" : "#94a3b8"};margin-top:2px;">
+                  ${isFinal ? `جائزة القمة: مخطط «${finalBoss.mythicWeaponAr || "السلاح الخارق"}» + قاعة الأساطير` : `مكافأة أول هزيمة: بوابة دائمة + ${fl % 200 === 0 ? "قسيمة حظ تطوير +10%" : "قسيمة صيانة مجانية"}`}
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">${abTags}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:7px;">
+              <button type="button" class="ma-rm-inspect" data-fl="${fl}" style="flex:1;padding:6px;border-radius:8px;border:1px solid ${b.accentColor};background:rgba(15,23,42,0.9);color:#fff;font-size:11px;font-weight:800;cursor:pointer;">👁️ تفاصيل القدرات</button>
+              ${canTestAny ? `<button type="button" class="ma-rm-test" data-fl="${fl}" style="padding:6px 10px;border:none;border-radius:8px;background:linear-gradient(135deg,${isFinal ? "#dc2626,#7f1d1d" : b.accentColor + ",#b45309"});color:#fff;font-size:11px;font-weight:900;cursor:pointer;">🧪 اختبر ط${fl}</button>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const card = hub.showModal(`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;">
+          <strong style="color:#fde047;font-size:14.5px;">🗺️ خريطة زعماء البرج (ط100 ← ط500)</strong>
+          <button type="button" id="ma-rm-close" style="padding:4px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+        </div>
+        <div style="font-size:11px;color:#cbd5e1;margin-bottom:9px;line-height:1.5;background:#0b1120;padding:7px 9px;border-radius:9px;border:1px solid #334155;">
+          🛡️ كل <b>5 طوابق</b> زعيم بوابة للاستخراج • كل <b>25/50 طابق</b> قائد محطة حفظ • كل <b>100 طابق</b> حارس مئوية بقدرات خاصة • وفي <b>الطابق 500 حصراً</b> الحارس المطلق النهائي!
+        </div>
+        ${cardsHtml}
+      `);
+
+      card.querySelector("#ma-rm-close").addEventListener("click", () => hub.closeModal());
+      card.querySelectorAll(".ma-rm-inspect").forEach((b) => {
+        b.addEventListener("click", () => {
+          const fl = Number(b.getAttribute("data-fl"));
+          const boss = this.getBossForFloor(tid, fl);
+          this.showSupremeBossEncounterModal(boss, { previewOnly: true, allowTestBtn: canTestAny });
+        });
+      });
+      card.querySelectorAll(".ma-rm-test").forEach((b) => {
+        b.addEventListener("click", () => {
+          const fl = Number(b.getAttribute("data-fl"));
+          hub.closeModal();
+          this.startBossTestBattle(tid, fl);
+        });
+      });
+    },
+
+    _showExtractionLoader(msg = "🛡️ جاري فتح بوابة الاستخراج وتأمين الغنائم...") {
+      let el = document.getElementById("ma-extract-loader");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "ma-extract-loader";
+        el.style.cssText = "position:fixed;inset:0;z-index:2200000;background:radial-gradient(circle,rgba(15,23,42,0.94),rgba(2,6,23,0.99));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fde047;direction:rtl;font-family:system-ui,sans-serif;text-align:center;padding:20px;";
+        document.body.appendChild(el);
+      }
+      el.innerHTML = `
+        <img src="assets/branding/anvil_towers_icon.webp" onerror="this.style.display='none'" style="width:74px;height:74px;border-radius:16px;box-shadow:0 0 24px rgba(245,158,11,0.55);" />
+        <div style="font-size:15px;font-weight:900;">${msg}</div>
+        <div style="font-size:11.5px;color:#94a3b8;">يرجى الانتظار لحظة واحدة لتوثيق غنائمك في الخادم...</div>
+      `;
+    },
+
+    _hideExtractionLoader() {
+      const el = document.getElementById("ma-extract-loader");
+      if (el) el.remove();
+    },
+
+    _syncBossCardDom(boss) {
+      if (!boss) return;
+      const ov = document.getElementById("moaathTowerOverlay");
+      if (!ov) return;
+      const nameEl = ov.querySelector("#tmBossName, .tm-boss-name, [id*='bossName']");
+      if (nameEl && boss.nameAr) nameEl.textContent = boss.nameAr;
+      const imgEl = ov.querySelector("#tmBossImg, .tm-boss-img, [id*='bossImg']");
+      if (imgEl && boss.portrait) imgEl.src = boss.portrait;
+    },
+
     getSupremeBossForTower(towerId) {
       const live = global.MoaathForgeHub && global.MoaathForgeHub.liveCatalog && global.MoaathForgeHub.liveCatalog.tower_supreme_bosses;
       return (live && live[towerId]) || LOCAL_SUPREME_BOSSES[towerId] || LOCAL_SUPREME_BOSSES.tower_flame_ash;
     },
 
-    showSupremeBossEncounterModal(boss, { previewOnly = false, onStartBattle = null } = {}) {
+    showSupremeBossEncounterModal(boss, { previewOnly = false, allowTestBtn = false, onStartBattle = null } = {}) {
       const hub = global.MoaathForgeHub;
       if (!hub || !boss) {
         if (onStartBattle) onStartBattle();
@@ -242,8 +469,8 @@
 
           ${previewOnly
             ? `<div style="display:flex;flex-direction:column;gap:7px;">
-                 <button type="button" id="ma-boss-test-now-btn" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,${isFinal ? "#dc2626,#7f1d1d" : accent + ",#b45309"});color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 5px 16px ${accent}55;">🧪 اختبر مواجهة هذا الزعيم فوراً (طابق 5 مجاناً)</button>
-                 <button type="button" id="ma-boss-ok-btn" style="width:100%;padding:8px;border:1px solid #475569;border-radius:9px;background:#1e293b;color:#cbd5e1;font-weight:700;font-size:12px;cursor:pointer;">إغلاق</button>
+                 ${allowTestBtn ? `<button type="button" id="ma-boss-test-now-btn" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,${isFinal ? "#dc2626,#7f1d1d" : accent + ",#b45309"});color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 5px 16px ${accent}55;">🧪 اختبر مواجهة هذا الزعيم فوراً (طابق ${boss.floor || 500})</button>` : ""}
+                 <button type="button" id="ma-boss-ok-btn" style="width:100%;padding:8px;border:1px solid #475569;border-radius:9px;background:#1e293b;color:#cbd5e1;font-weight:700;font-size:12px;cursor:pointer;">حسناً — فهمت قدراته ✓</button>
                </div>`
             : `<button type="button" id="ma-boss-fight-btn" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,${isFinal ? "#dc2626,#7f1d1d" : accent + ",#b45309"});color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;box-shadow:0 6px 18px ${accent}55;">⚔️ بدء المواجهة الآن!</button>`}
         </div>
@@ -260,7 +487,7 @@
       if (testBtn) {
         testBtn.addEventListener("click", () => {
           hub.closeModal();
-          this.startBossTestBattle(boss.tower_id || "tower_flame_ash");
+          this.startBossTestBattle(boss.tower_id || "tower_flame_ash", Number(boss.floor || 500));
         });
       }
       const fightBtn = card.querySelector("#ma-boss-fight-btn");
@@ -419,6 +646,29 @@
 
             const fc = global.MoaathForgeTowerClient;
             const ui = global.MoaathExtractionTowerUI;
+            if (global.__MOAATH_EXTRACTION_ACTIVE__ && ev === "towerMajorBossEncounter" && payload && payload.boss && ui) {
+              const engRef = this;
+              ui._syncBossCardDom(payload.boss);
+              if (ui._combatState) {
+                ui._combatState.activeFloorBoss = payload.boss;
+                ui._combatState.lastAbilityLabel = "";
+                ui._renderCombatHud();
+              }
+              ui.showSupremeBossEncounterModal(payload.boss, {
+                previewOnly: false,
+                onStartBattle: () => {
+                  if (engRef && typeof engRef.resumeFromBossBriefing === "function") {
+                    engRef.resumeFromBossBriefing();
+                  }
+                }
+              });
+            }
+            if (global.__MOAATH_EXTRACTION_ACTIVE__ && (ev === "floorCleared" || ev === "state") && this.towerBossProfile && ui) {
+              setTimeout(() => ui._syncBossCardDom(this.towerBossProfile), 120);
+            }
+            if (global.__MOAATH_EXTRACTION_ACTIVE__ && ev === "bossDecision" && ui && ui._combatState) {
+              setTimeout(() => ui._enhanceBossDecisionModal(), 140);
+            }
             if (global.__MOAATH_EXTRACTION_ACTIVE__ && ev === "towerBossAbility" && payload) {
               if (ui && ui._combatState) {
                 ui._combatState.lastAbilityLabel = payload.label || "";
@@ -496,6 +746,24 @@
       this._combatState = null;
     },
 
+    _enhanceBossDecisionModal() {
+      const client = global.MoaathForgeTowerClient;
+      const hub = global.MoaathForgeHub;
+      if (!client || !hub || !global.__MOAATH_EXTRACTION_ACTIVE__) return;
+      const pending = (client.activeRun && client.activeRun.pending_loot) || [];
+      const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
+      const val = pending.reduce((s, d) => s + (d.quality === "low_grade" ? 0 : Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0) * Number(d.qty || 1)), 0);
+
+      document.querySelectorAll("button").forEach((b) => {
+        const t = (b.textContent || "").trim();
+        if (t.includes("الانسحاب الآمن وحفظ") || t.includes("انسحاب آمن")) {
+          b.textContent = pending.length
+            ? `🚁 انسحاب آمن وحفظ غنائمك (${pending.length} عنصر • ${val} عملة)`
+            : "🚁 انسحاب آمن وحفظ غنائم الطابق 5 الآن";
+        }
+      });
+    },
+
     _sanitizeExtractionOverlayDom() {
       const overlay = document.getElementById("moaathTowerOverlay");
       if (!overlay || !this._isTowerOverlayOpen()) {
@@ -529,6 +797,17 @@
 
       // Remove any stray Record-Breaker Supreme Guardian overlays if injected externally
       document.querySelectorAll("#supremeGuardianOverlay38, #supremeGuardianHud38, #tm103SupremeModal, #tm103RageCutscene").forEach((el) => el.remove());
+
+      if (this._combatState && Number(this._combatState.highestDefeatedBossFloor || 0) < 5) {
+        document.querySelectorAll("p, div").forEach((el) => {
+          if (el.children && el.children.length > 1) return;
+          const t = (el.textContent || "").trim();
+          if (t.includes("هل تريد الانسحاب الآن وحفظ النقاط الحالية بأمان")) {
+            el.textContent = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن سيُنهي الجولة مبكراً بدون غنائم!";
+            el.style.color = "#fca5a5";
+          }
+        });
+      }
     },
 
     _startInstantOverlaySanitizer() {
@@ -754,9 +1033,10 @@
       });
     },
 
-    startBossTestBattle(towerId) {
+    startBossTestBattle(towerId, testFloor = 100) {
       const hub = global.MoaathForgeHub;
-      const boss = this.getSupremeBossForTower(towerId);
+      const fl = Math.max(5, Number(testFloor || 100));
+      const boss = this.getBossForFloor(towerId, fl) || this.getSupremeBossForTower(towerId);
       const towers = (global.MoaathForgeTowerClient && global.MoaathForgeTowerClient.getTowers()) || [];
       const tMeta = towers.find((x) => x.id === towerId) || { id: towerId, ar: boss.titleAr || "ساحة اختبار الزعيم" };
 
@@ -776,7 +1056,7 @@
         weapon_template_id: chosenWpn.template_id,
         equipped_tools: [],
         seed: Math.floor(100000 + Math.random() * 899999),
-        start_floor: 5,
+        start_floor: fl,
         current_checkpoint: 0,
         loot_quality: "low_grade",
         is_boss_test_sandbox: true
@@ -834,9 +1114,11 @@
         .filter((t) => t && Number(t.uses_remaining || 0) > 0)
         .map((t) => Object.assign({}, t));
 
-      const activeBossProfile = this.getSupremeBossForTower(run.tower_id);
+      const startFl = Number(run.start_floor || 1);
+      const activeBossProfile = this.getBossForFloor(run.tower_id, startFl);
+      global.__ACTIVE_EXTRACTION_TOWER_ID__ = run.tower_id;
       global.__ACTIVE_TOWER_BOSS_PROFILE__ = activeBossProfile;
-      global.__ACTIVE_EXTRACTION_START_FLOOR__ = Number(run.start_floor || 1);
+      global.__ACTIVE_EXTRACTION_START_FLOOR__ = startFl;
 
       this._combatState = {
         towerName: (towerMeta && towerMeta.ar) || run.tower_id,
@@ -873,7 +1155,8 @@
         seed: run.seed,
         sessionId: run.run_id,
         personaId,
-        startFloor: Number(run.start_floor || 1),
+        towerId: run.tower_id,
+        startFloor: startFl,
         towerBossProfile: activeBossProfile,
         nemesisBoss: null,
         opponentTargetScore: 0,
@@ -897,7 +1180,7 @@
             return { ok: true, won: true, message: "انتهى اختبار الزعيم المطلق" };
           }
 
-          hub.showToast("⏳ جاري تأمين واستخراج غنائمك من الخادم...");
+          this._showExtractionLoader("🛡️ جاري فتح بوابة الاستخراج وتأمين غنائمك...");
 
           const highestFloor = Math.max(Number((summary && summary.highestFloor) || 1), trackedFloor, defeatedBossFl);
           const floorsCleared = Number((summary && summary.floorsCleared) || 0);
@@ -953,6 +1236,7 @@
           }
 
           const isExtracted = Boolean(finalRes && finalRes.status === "extracted");
+          this._hideExtractionLoader();
           hub.open("towers");
           this.showExtractionSummaryModal({
             extracted: isExtracted,
@@ -1146,7 +1430,7 @@
                           <div style="font-size:11px;font-weight:900;color:${sb.threatTier === "OMEGA_FINAL" ? "#fca5a5" : "#fde047"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${sb.threatTier === "OMEGA_FINAL" ? "☠️" : "👑"} ${sb.nameAr}</div>
                           <div style="font-size:9.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${abTags}</div>
                         </div>
-                        <button type="button" class="ma-boss-preview-btn" data-tid="${t.id}" style="flex-shrink:0;padding:5px 8px;border-radius:8px;border:1px solid ${sb.accentColor};background:rgba(15,23,42,0.92);color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">👁️ القدرات</button>
+                        <button type="button" class="ma-boss-preview-btn" data-tid="${t.id}" style="flex-shrink:0;padding:5px 8px;border-radius:8px;border:1px solid ${sb.accentColor};background:rgba(15,23,42,0.92);color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">🗺️ الزعماء (100–500)</button>
                       </div>
                     `;
                   })()}
@@ -1226,6 +1510,19 @@
         btn.addEventListener("click", async () => {
           const towerId = btn.getAttribute("data-tower");
           const tMeta = towers.find((x) => x.id === towerId);
+          if (client.activeRun && !btn.getAttribute("data-confirmed-overwrite")) {
+            btn.setAttribute("data-confirmed-overwrite", "1");
+            btn.textContent = "⚠️ لديك جولة نشطة — اضغط مجدداً لبدء جولة جديدة";
+            hub.showToast("⚠️ لديك جولة نشطة بالأعلى! اضغط «متابعة اللعب» مجاناً أو اضغط دخول مجدداً لإلغائها.", true);
+            setTimeout(() => {
+              if (btn.isConnected) {
+                btn.removeAttribute("data-confirmed-overwrite");
+                btn.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
+              }
+            }, 4500);
+            return;
+          }
+          btn.removeAttribute("data-confirmed-overwrite");
           btn.disabled = true;
           btn.textContent = "⏳ جاري فتح بوابة البرج...";
           const res = await client.startRun({
@@ -1241,11 +1538,7 @@
           }
           if (res && res.ok && res.run) {
             await hub.syncLiveData();
-            const towerBoss = this.getSupremeBossForTower(towerId);
-            this.showSupremeBossEncounterModal(towerBoss, {
-              previewOnly: false,
-              onStartBattle: () => this.launchExtractionGameplay(res.run, tMeta)
-            });
+            this.launchExtractionGameplay(res.run, tMeta);
           } else {
             btn.disabled = false;
             btn.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
@@ -1257,8 +1550,7 @@
       this._upgradeClassicGuardianEncounterOnce();
       host.querySelectorAll(".ma-boss-preview-btn").forEach((b) => {
         b.addEventListener("click", () => {
-          const boss = this.getSupremeBossForTower(b.getAttribute("data-tid"));
-          this.showSupremeBossEncounterModal(boss, { previewOnly: true });
+          this.showTowerBossRoadmapModal(b.getAttribute("data-tid"));
         });
       });
 

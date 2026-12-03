@@ -46,7 +46,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=121";
+      s.src = src + "?v=122";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -172,7 +172,15 @@
         display: none !important;
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
-      /* v2.1.5: removed max-height clipping slot so board container stays 100% visible */
+      /* v2.2.0: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
+      body.ma-in-extraction-mode #tmOverkillBanner941,
+      body.ma-in-extraction-mode [id*="OverkillBanner"],
+      body.ma-in-extraction-mode [id*="CombatBanner"],
+      body.ma-in-extraction-mode .tm-combat-banner941 {
+        top: 6px !important;
+        bottom: auto !important;
+        pointer-events: none !important;
+      }
       body.ma-in-extraction-mode [id*="fever"],
       body.ma-in-extraction-mode [class*="fever"] {
         transition: opacity 0.15s ease !important;
@@ -216,8 +224,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.1.5",
-    build: 121,
+    version: "2.2.0",
+    build: 122,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -516,7 +524,10 @@
       }
       const modal = document.getElementById("ma-forge-modal");
       if (modal) {
-        modal.classList.add("open");
+        if (!modal.classList.contains("open")) {
+        try { window.history.pushState({ maForgeOpen: true }, ""); } catch (_) {}
+      }
+      modal.classList.add("open");
         this.renderTab(this.activeTab);
         await this.syncLiveData();
         this.renderTab(this.activeTab);
@@ -559,7 +570,7 @@
           <div class="ma-hub-header">
             <div class="ma-hub-title">
               <img src="assets/forge/npc_legendary_blacksmith.webp" alt="" style="width:28px;height:28px;object-fit:contain;" onerror="this.style.display='none'" />
-              <span>قلعة الحدادة والأبراج الخمسة • v${this.version}</span>
+              <span>أبراج السندان — Anvil Towers • v${this.version}</span>
             </div>
             <button type="button" class="ma-hub-close" id="ma-hub-close-btn">إغلاق ✕</button>
           </div>
@@ -723,6 +734,47 @@
       }
       this.ready = true;
       this.mount();
+
+      // v2.2.0: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
+      const applyBranding = () => {
+        try {
+          if (document.title && (document.title.includes("معاذ") || document.title.includes("Moaath"))) {
+            document.title = "أبراج السندان — Anvil Towers";
+          }
+          document.querySelectorAll("h1, h2, h3, strong, span, div, a, button").forEach((el) => {
+            if (el.children && el.children.length > 0) return;
+            const txt = (el.textContent || "").trim();
+            if (!txt) return;
+            if (txt.includes("عالم تحديات معاذ")) {
+              el.textContent = txt.replace(/عالم تحديات معاذ/g, "أبراج السندان");
+            } else if (txt === "عالم معاذ") {
+              el.textContent = "أبراج السندان";
+            }
+          });
+          let fav = document.querySelector("link[rel*='icon']");
+          if (fav && !String(fav.href || "").includes("anvil_towers_icon")) {
+            fav.href = "./assets/branding/anvil_towers_icon_192.png";
+          }
+        } catch (_) {}
+      };
+      applyBranding();
+      setTimeout(applyBranding, 900);
+      setTimeout(applyBranding, 2600);
+
+      // v2.2.0: Clean Hardware Back Button handling when Forge Modal is open
+      window.addEventListener("popstate", (ev) => {
+        const subModal = document.getElementById("ma-sub-modal");
+        const forgeModal = document.getElementById("ma-forge-modal");
+        if (subModal && subModal.classList.contains("open")) {
+          this.closeModal();
+          if (ev && typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+          return;
+        }
+        if (forgeModal && forgeModal.classList.contains("open")) {
+          this.close();
+          if (ev && typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+        }
+      }, true);
       setInterval(() => {
         const hud = document.getElementById("ma-extraction-hud");
         if (!hud) return;
