@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>عالم تحديات معاذ | Moaath Arena</title>
+  <title>أبراج السندان | Anvil Towers</title>
+  <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
+  <link rel="apple-touch-icon" href="./assets/branding/anvil_towers_icon_512.png" />
   <link rel="manifest" href="./manifest.json" />
   <meta name="theme-color" content="#070c18" />
   <style>
@@ -1154,7 +1156,7 @@
   <div id="offlineBanner" class="offline-banner hidden">أنت بدون إنترنت حالياً — النقاط مجمدة حتى عودة الاتصال.</div>
 
   <header>
-    <div class="brand">🏆 عالم تحديات معاذ</div>
+    <div class="brand" style="display:flex;align-items:center;gap:6px;"><img src="./assets/branding/anvil_towers_icon.webp" alt="" style="width:24px;height:24px;border-radius:6px;border:1px solid #f59e0b;" onerror="this.style.display='none'" /><span>أبراج السندان</span></div>
     <div class="wallet-wrap">
       <div class="wallet-badge" onclick="ArenaApp.openTopupVault()" style="cursor:pointer;">
         <img src="./assets/ui/coin_moaath.png" class="coin-ico-sm" alt="" onerror="this.style.display='none'" />
@@ -1183,8 +1185,8 @@
   <main>
     <!-- ================= 1. شاشة تسجيل الدخول الأول المستقبلية ================= -->
     <section id="loginScreen" class="login-hero">
-      <div class="login-emblem">🏆</div>
-      <h2 style="color:#fde047; font-size:1.25rem; font-weight:900;">بوابة عالم تحديات معاذ</h2>
+      <div class="login-emblem" style="padding:0;overflow:hidden;border:2px solid #fde047;"><img src="./assets/branding/anvil_towers_icon.webp" alt="أبراج السندان" style="width:100%;height:100%;object-fit:cover;" onerror="this.remove();this.parentElement.textContent='⚒️';" /></div>
+      <h2 style="color:#fde047; font-size:1.25rem; font-weight:900;">أبراج السندان — Anvil Towers</h2>
       <p style="color:var(--silver); font-size:0.84rem; margin-top:4px;">تنافس أسبوعياً، تصدّر المنصة الملكية، واسحب أرباحك مباشرة عبر شام كاش!</p>
       <div id="loginLivePrize" class="login-prize-pill">🔥 الجوائز الأسبوعية المتاحة الآن: جاري التحديث...</div>
 
@@ -1233,8 +1235,8 @@
     <!-- ================= 1.5 البوابة الرئيسية المعزولة (Arena Hub) ================= -->
     <section id="arenaHubScreen" class="hidden" style="padding:12px;">
       <div class="hub-card" style="text-align:center; padding:12px;">
-        <div style="font-size:0.78rem; color:#94a3b8;">محفظة عالم التحديات (1 عملة = 1 ل.س)</div>
-        <div style="font-size:1.35rem; font-weight:900; color:#4ade80; margin:4px 0;"><span id="hubCoinsVal">0</span> عملة معاذ</div>
+        <div style="font-size:0.78rem; color:#94a3b8;">محفظة أبراج السندان (1 عملة = 1 ل.س)</div>
+        <div style="font-size:1.35rem; font-weight:900; color:#4ade80; margin:4px 0;"><span id="hubCoinsVal">0</span> عملة السندان</div>
         <div style="display:flex; justify-content:center; gap:8px; margin-top:8px;">
           <button class="btn btn-gold btn-sm" style="margin:0; width:auto; padding:8px 14px;" onclick="ArenaApp.openTopupVault()">💳 شحن الرصيد</button>
           <button class="btn btn-blue btn-sm" style="margin:0; width:auto; padding:8px 14px;" onclick="ArenaApp.openWithdrawVault()">💸 سحب الأرباح</button>
@@ -1311,6 +1313,18 @@
           <button type="button" class="v94-q-pill" onclick="ArenaApp.switchTab('streak')">🔥 مسار 360</button>
           <button type="button" class="v94-q-pill evt94" onclick="ArenaApp.switchTab('events')">🎪 الأحداث</button>
           <button id="v94QuickBookBtn" type="button" class="v94-q-pill book94" onclick="if(window.SkillBook50){window.SkillBook50.open('book');}else if(typeof openSkillBookFallback58==='function'){openSkillBookFallback58('book');}">📖 كتاب المهارات</button>
+        </div>
+
+        <!-- 4. بوابة ورشة الحدادة والأبراج الخمسة الجديدة (v1.6.0 Build #105) -->
+        <div id="v105ForgeQuickBar" style="display:grid; grid-template-columns:1.15fr 1fr; gap:7px; margin:0 0 10px;">
+          <button type="button" onclick="(window.MoaathForgeHub && typeof window.MoaathForgeHub.open==='function') ? window.MoaathForgeHub.open('forge') : (ArenaApp && ArenaApp.toast && ArenaApp.toast('⚠️ ارفع ملف js/moaath_arena_forge_hub.js المحدّث لفتح الورشة!'))" style="display:flex; align-items:center; justify-content:center; gap:7px; padding:10px 8px; border-radius:14px; border:1.5px solid #f59e0b; background:linear-gradient(135deg, rgba(180,83,9,0.9), rgba(15,23,42,0.96)); color:#fef3c7; font-size:0.78rem; font-weight:900; cursor:pointer; box-shadow:0 5px 16px rgba(245,158,11,0.28);">
+            <img src="./assets/forge/wpn_mythic_inferno.webp" alt="" style="width:24px;height:24px;object-fit:contain;" onerror="this.style.display='none'" />
+            <span>⚒️ ورشة الحدادة (+SS)</span>
+          </button>
+          <button type="button" onclick="(window.MoaathForgeHub && typeof window.MoaathForgeHub.open==='function') ? window.MoaathForgeHub.open('towers') : (ArenaApp && ArenaApp.toast && ArenaApp.toast('⚠️ ارفع ملف js/moaath_arena_forge_hub.js المحدّث لفتح الأبراج!'))" style="display:flex; align-items:center; justify-content:center; gap:7px; padding:10px 8px; border-radius:14px; border:1.5px solid #38bdf8; background:linear-gradient(135deg, rgba(3,105,161,0.88), rgba(15,23,42,0.96)); color:#e0f2fe; font-size:0.78rem; font-weight:900; cursor:pointer; box-shadow:0 5px 16px rgba(56,189,248,0.24);">
+            <img src="./assets/forge/npc_legendary_blacksmith.webp" alt="" style="width:24px;height:24px;object-fit:contain;" onerror="this.style.display='none'" />
+            <span>🗼 الأبراج الخمسة</span>
+          </button>
         </div>
 
         <!-- منصة الصدارة الملكية البارزة -->
@@ -1474,14 +1488,14 @@
 
 
         <div class="card" id="referralCardBox" style="border-color:rgba(56,189,248,0.45)!important;">
-          <h3>🎁 كود الإحالة الخاص بك (اربح 5% من شحن أصدقائك!)</h3>
+          <h3>🎁 كود الإحالة الخاص بك (اربح 2.5% من اللعب الفعلي!)</h3>
           <p style="font-size:0.76rem; color:#cbd5e1; line-height:1.5; margin-bottom:8px;">
-            أعطِ هذا الكود لأصدقائك لكتابته عند إنشاء حساب جديد؛ عند شحنهم الفعلي ولعبهم في الساحة يُضاف <b>5%</b> تلقائياً لرصيدك!
+            أعطِ هذا الكود لأصدقائك عند التسجيل؛ مع كل إنفاق فعلي لهم داخل الجولات والمتجر تحصل تلقائياً على <b>2.5%</b> من هامش المنصة (صفر تضخم، حماية 100%).
           </p>
           <div id="myRefLinkBox" style="background:#070c18; border:1.5px dashed #38bdf8; border-radius:12px; padding:10px; font-family:monospace; font-size:1.15rem; letter-spacing:2px; font-weight:900; color:#fde047; text-align:center; margin-bottom:8px;">—</div>
           <div class="stat-row" style="margin-bottom:8px;">
             <span>👥 المدعوون: <b id="refCountSpan" style="color:#fff;">0</b></span>
-            <span>🪙 أرباحك (5%): <b id="refEarnedSpan" style="color:#4ade80;">0 عملة</b></span>
+            <span>🪙 أرباح اللعب (2.5%): <b id="refEarnedSpan" style="color:#4ade80;">0 عملة</b></span>
           </div>
           <button type="button" class="btn btn-gold btn-sm" style="margin:0;" onclick="ArenaApp.copyRefLink()">📋 نسخ كود الإحالة</button>
         </div>
@@ -1773,31 +1787,31 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=104"></script>
+  <script src="./js/tower_match/tower_engine.js?v=125"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=104"></script>
+  <script src="./js/tower_match/tower_ui.js?v=125"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
     const FALLBACK_FRAMES = [
-      { id: 'frame_01_steel', level: 1, name: 'إطار المبتدئ الفولاذي', file: './assets/frames/frame_01_steel.png', rarity: 'common', anim: 'anim-pulse-soft', price: 15, reqXp: 50 },
-      { id: 'frame_02_bronze', level: 2, name: 'إطار البرونز العتيق', file: './assets/frames/frame_02_bronze.png', rarity: 'common', anim: 'anim-pulse-soft', price: 25, reqXp: 150 },
-      { id: 'frame_03_silver', level: 3, name: 'إطار الفضة اللامعة', file: './assets/frames/frame_03_silver.png', rarity: 'common', anim: 'anim-shine', price: 35, reqXp: 300 },
-      { id: 'frame_04_neon_blue', level: 4, name: 'إطار النيون السماوي', file: './assets/frames/frame_04_neon_blue.png', rarity: 'rare', anim: 'anim-neon', price: 40, reqXp: 0 },
-      { id: 'frame_05_emerald', level: 5, name: 'إطار الزمرد الحيوي', file: './assets/frames/frame_05_emerald.png', rarity: 'rare', anim: 'anim-shine', price: 50, reqXp: 500 },
-      { id: 'frame_06_flame', level: 6, name: 'إطار اللهب البركاني', file: './assets/frames/frame_06_flame.png', rarity: 'rare', anim: 'anim-flame', price: 60, reqXp: 0 },
-      { id: 'frame_07_frost', level: 7, name: 'إطار الجليد الكريستالي', file: './assets/frames/frame_07_frost.png', rarity: 'rare', anim: 'anim-neon', price: 75, reqXp: 750 },
-      { id: 'frame_08_lightning', level: 8, name: 'إطار الصاعقة الذهبية', file: './assets/frames/frame_08_lightning.png', rarity: 'epic', anim: 'anim-electric', price: 90, reqXp: 0 },
-      { id: 'frame_09_amethyst', level: 9, name: 'إطار الأرجوان الغامض', file: './assets/frames/frame_09_amethyst.png', rarity: 'epic', anim: 'anim-aura', price: 110, reqXp: 1100 },
-      { id: 'frame_10_gold_crown', level: 10, name: 'إطار التاج الذهبي', file: './assets/frames/frame_10_gold_crown.png', rarity: 'epic', anim: 'anim-royal', price: 130, reqXp: 1500 },
-      { id: 'frame_11_cyber_diamond', level: 11, name: 'إطار سايبر الماسي', file: './assets/frames/frame_11_cyber_diamond.png', rarity: 'legendary', anim: 'anim-neon', price: 140, reqXp: 0 },
-      { id: 'frame_12_phoenix', level: 12, name: 'إطار أجنحة العنقاء', file: './assets/frames/frame_12_phoenix.png', rarity: 'legendary', anim: 'anim-flame', price: 180, reqXp: 2200 },
-      { id: 'frame_13_dragon', level: 13, name: 'إطار التنين الأسطوري', file: './assets/frames/frame_13_dragon.png', rarity: 'legendary', anim: 'anim-aura', price: 200, reqXp: 0 },
-      { id: 'frame_14_galaxy', level: 14, name: 'إطار المجرة الكونية', file: './assets/frames/frame_14_galaxy.png', rarity: 'mythic', anim: 'anim-galaxy', price: 260, reqXp: 3500 },
-      { id: 'frame_15_emperor', level: 15, name: 'إطار إمبراطور عالم معاذ', file: './assets/frames/frame_15_emperor.png', rarity: 'mythic', anim: 'anim-emperor', price: 350, reqXp: 5000 }
+      { id: 'frame_01_steel', level: 1, name: 'إطار المبتدئ الفولاذي', file: './assets/frames/frame_01_steel.png', rarity: 'common', anim: 'anim-pulse-soft', price: 15, reqXp: 500 },
+      { id: 'frame_02_bronze', level: 2, name: 'إطار البرونز العتيق', file: './assets/frames/frame_02_bronze.png', rarity: 'common', anim: 'anim-pulse-soft', price: 20, reqXp: 1200 },
+      { id: 'frame_03_silver', level: 3, name: 'إطار الفضة اللامعة', file: './assets/frames/frame_03_silver.png', rarity: 'common', anim: 'anim-shine', price: 25, reqXp: 2200 },
+      { id: 'frame_04_neon_blue', level: 4, name: 'إطار النيون السماوي', file: './assets/frames/frame_04_neon_blue.png', rarity: 'rare', anim: 'anim-neon', price: 30, reqXp: 0 },
+      { id: 'frame_05_emerald', level: 5, name: 'إطار الزمرد الحيوي', file: './assets/frames/frame_05_emerald.png', rarity: 'rare', anim: 'anim-shine', price: 35, reqXp: 3800 },
+      { id: 'frame_06_flame', level: 6, name: 'إطار اللهب البركاني', file: './assets/frames/frame_06_flame.png', rarity: 'rare', anim: 'anim-flame', price: 45, reqXp: 0 },
+      { id: 'frame_07_frost', level: 7, name: 'إطار الجليد الكريستالي', file: './assets/frames/frame_07_frost.png', rarity: 'rare', anim: 'anim-neon', price: 50, reqXp: 5500 },
+      { id: 'frame_08_lightning', level: 8, name: 'إطار الصاعقة الذهبية', file: './assets/frames/frame_08_lightning.png', rarity: 'epic', anim: 'anim-electric', price: 60, reqXp: 0 },
+      { id: 'frame_09_amethyst', level: 9, name: 'إطار الأرجوان الغامض', file: './assets/frames/frame_09_amethyst.png', rarity: 'epic', anim: 'anim-aura', price: 70, reqXp: 8000 },
+      { id: 'frame_10_gold_crown', level: 10, name: 'إطار التاج الذهبي', file: './assets/frames/frame_10_gold_crown.png', rarity: 'epic', anim: 'anim-royal', price: 85, reqXp: 0 },
+      { id: 'frame_11_cyber_diamond', level: 11, name: 'إطار سايبر الماسي', file: './assets/frames/frame_11_cyber_diamond.png', rarity: 'legendary', anim: 'anim-neon', price: 95, reqXp: 0 },
+      { id: 'frame_12_phoenix', level: 12, name: 'إطار أجنحة العنقاء', file: './assets/frames/frame_12_phoenix.png', rarity: 'legendary', anim: 'anim-flame', price: 110, reqXp: 11000 },
+      { id: 'frame_13_dragon', level: 13, name: 'إطار التنين الأسطوري', file: './assets/frames/frame_13_dragon.png', rarity: 'legendary', anim: 'anim-aura', price: 125, reqXp: 0 },
+      { id: 'frame_14_galaxy', level: 14, name: 'إطار المجرة الكونية', file: './assets/frames/frame_14_galaxy.png', rarity: 'mythic', anim: 'anim-galaxy', price: 140, reqXp: 15000 },
+      { id: 'frame_15_emperor', level: 15, name: 'إطار إمبراطور أبراج السندان', file: './assets/frames/frame_15_emperor.png', rarity: 'mythic', anim: 'anim-emperor', price: 150, reqXp: 0 }
     ];
     let deferredInstallPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -1919,7 +1933,7 @@
           if (pill && data && data.ok) {
             const pool = Number(data.totalWeeklyPool || 0);
             pill.textContent = pool > 0
-              ? `🔥 الجوائز الأسبوعية الحية الآن: ${pool.toLocaleString()} عملة معاذ!`
+              ? `🔥 الجوائز الأسبوعية الحية الآن: ${pool.toLocaleString()} عملة السندان!`
               : '🔥 البطولة الأسبوعية مفتوحة الآن — شارك وتصدّر المنصة!';
             return;
           }
@@ -2027,7 +2041,7 @@
         const badgeEl = document.getElementById('noticeBadge68');
         const titleEl = document.getElementById('noticeTitle68');
         if (badgeEl) badgeEl.textContent = isLocked ? '🛠️ قيد الصيانة' : '✨ إشعار لطيف';
-        if (titleEl) titleEl.textContent = isLocked ? 'الخدمة قيد الصيانة حالياً' : 'إشعار عالم التحديات';
+        if (titleEl) titleEl.textContent = isLocked ? 'الخدمة قيد الصيانة حالياً' : 'إشعار أبراج السندان';
         const codeBox = document.getElementById('errorCodeBox');
         if (codeBox) { codeBox.textContent = ''; codeBox.classList.add('hidden'); }
         const msgEl = document.getElementById('errorMsg');
@@ -2377,8 +2391,10 @@
               actionHtml = `<button class="btn btn-gold btn-sm" style="flex:1;" onclick="ArenaApp.executeBuy('${f.id}')">🎉 فتح مجاناً (XP)</button>`;
             } else if (f.price > 0) {
               actionHtml = `<button class="btn btn-gold btn-sm" style="flex:1;" onclick="ArenaApp.openFrameBuyConfirm('${f.id}')">🪙 شراء (${f.price} عملة)</button>`;
+            } else if (f.exclusivePrize || f.id === 'frame_supreme_slayer') {
+              actionHtml = `<button class="btn btn-outline btn-sm" style="flex:1;color:#fde047;border-color:rgba(250,204,21,0.45);" disabled>${f.unlockLabel || '👑 يُفتح حصراً بهزيمة الحارس المطلق'}</button>`;
             } else {
-              actionHtml = `<button class="btn btn-outline btn-sm" style="flex:1;" disabled>🔒 يتطلب ${f.reqXp} XP</button>`;
+              actionHtml = `<button class="btn btn-outline btn-sm" style="flex:1;" disabled>🔒 يتطلب ${Number(f.reqXp || 0).toLocaleString('en-US')} XP</button>`;
             }
 
             return `
@@ -2390,7 +2406,7 @@
                 </div>
                 <div style="flex:1;">
                   <strong style="color:var(--gold-light); font-size:0.9rem;">${f.name}</strong>
-                  ${f.reqXp > 0 ? `<div class="xp-bar-bg"><div class="xp-bar-fill" style="width:${pct}%"></div></div><div style="font-size:0.7rem; color:var(--silver);">${owned ? '✅ مملوك' : (xpReady ? '🎉 مؤهل للفتح المجاني بالـ XP!' : `فتح مجاني عند ${f.reqXp} XP (لديك ${xp})`)}</div>` : `<div style="font-size:0.72rem; color:#7dd3fc; margin:4px 0;">إطار حصري يُقتنى بعملات معاذ</div>`}
+                  ${f.reqXp > 0 ? `<div class="xp-bar-bg"><div class="xp-bar-fill" style="width:${pct}%"></div></div><div style="font-size:0.7rem; color:var(--silver);">${owned ? '✅ مملوك' : (xpReady ? '🎉 مؤهل للفتح المجاني بالـ XP!' : `فتح مجاني عند ${f.reqXp} XP (لديك ${xp})`)}</div>` : `<div style="font-size:0.72rem; color:#7dd3fc; margin:4px 0;">إطار حصري يُقتنى بعملات السندان</div>`}
                   <div style="display:flex; gap:6px; margin-top:4px;">
                     <button class="btn btn-outline btn-sm" style="width:auto;" onclick="ArenaApp.previewFrame('${f.id}')">👁️</button>
                     ${actionHtml}
@@ -2568,14 +2584,8 @@
           window.__WEEKLY_RIVALS_90__ = (arenaMode === 'weekly' && this.weeklyData && this.weeklyData.tower_match && Array.isArray(this.weeklyData.tower_match.top7))
             ? this.weeklyData.tower_match.top7.slice() : [];
           if (arenaMode === 'weekly') {
-            const wkTop = this.weeklyData && this.weeklyData.tower_match && Array.isArray(this.weeklyData.tower_match.top7)
-              ? this.weeklyData.tower_match.top7[0] : null;
-            targetScore85 = Number(
-              (session && session.supremeGuardian && session.supremeGuardian.source === 'weekly' && session.supremeGuardian.targetScore) ||
-              (session && session.playMode === 'weekly' && session.targetScore) ||
-              (wkTop && wkTop.bestScore) ||
-              500
-            );
+            // v2.3.2: Fair Flat Difficulty in Weekly Mode — NO Supreme Guardian & NO moving score cap!
+            targetScore85 = 0;
           } else if (arenaMode === 'record') {
             targetScore85 = Number(
               (session && session.supremeGuardian && session.supremeGuardian.source === 'record' && session.supremeGuardian.targetScore) ||
@@ -2585,7 +2595,7 @@
             );
           }
           if (window.ArenaGuardian38 && typeof window.ArenaGuardian38.resetForSession === 'function') {
-            window.ArenaGuardian38.resetForSession(session, arenaMode, targetScore85);
+            window.ArenaGuardian38.resetForSession(arenaMode === 'weekly' ? null : session, arenaMode, targetScore85);
           }
           window.MoaathTowerUI.launch({
             mode: towerMode,
@@ -8450,7 +8460,15 @@ ${shareUrl}`;
   <script src="./js/tower_modes_pro.js?v=92"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
-  <script src="./js/arena_apk_updater.js?v=96"></script>
+  <script>
+    // v1.6.0 (Build #105) Version Metadata — prevents legacy #96 (v1.0.0) false update prompt
+    window.MOAATH_ARENA_VERSION = { versionName: '2.4.1', versionCode: 127, build: 127, catalogVersion: '2.4.1' };
+    window.ARENA_APP_VERSION_NAME = '2.4.1';
+    window.ARENA_APP_VERSION_CODE = 127;
+    window.APP_VERSION_NAME = '2.4.1';
+    window.APP_VERSION_CODE = 127;
+  </script>
+  <script src="./js/arena_apk_updater.js?v=105"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
   <script src="./js/tower_visuals_lvl2.js?v=103"></script>
   <script src="./js/tower_finishers_pro.js?v=104"></script>
@@ -8503,7 +8521,7 @@ ${shareUrl}`;
   wrap.id = 'politeNoticeModal54';
   wrap.innerHTML = `
     <div class="pn-card54">
-      <div class="pn-badge54" id="pnBadge54">إشعار عالم التحديات</div>
+      <div class="pn-badge54" id="pnBadge54">إشعار أبراج السندان</div>
       <div class="pn-title54" id="pnTitle54">تنبيه لطيف</div>
       <div class="pn-msg54" id="pnMsg54"></div>
       <button type="button" class="pn-btn54" id="pnOkBtn54">حسناً</button>
@@ -8692,7 +8710,7 @@ function openSkillBookFallback58(tab) {
               <div style="font-size:1.15rem;">${medal}</div>
               <img class="glb-av68" src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" alt="" />
               <div class="glb-name68">${r.displayName}</div>
-              <div class="glb-score68">${Number(r.bestScore || 0).toLocaleString()} نقطة</div>
+              <div class="glb-score68">${Number(r.bestScore || 0).toLocaleString("en-US")} نقطة</div>
               <div class="glb-prize68">🪙 ${r.prizePts} عملة</div>
             </div>
           `;
@@ -8706,7 +8724,7 @@ function openSkillBookFallback58(tab) {
               <span><b>${r.displayName}</b></span>
             </div>
             <div style="text-align:left;">
-              <b style="color:#7dd3fc;">${Number(r.bestScore || 0).toLocaleString()}</b> • <b style="color:#4ade80;">${r.prizePts} عملة</b>
+              <b style="color:#7dd3fc;">${Number(r.bestScore || 0).toLocaleString("en-US")}</b> • <b style="color:#4ade80;">${r.prizePts} عملة</b>
             </div>
           </div>
         `).join('');
@@ -8906,6 +8924,725 @@ function openSkillBookFallback58(tab) {
   }
 
   hookV69();
+})();
+</script>
+
+
+<!-- =========================================================================
+     تحديث v1.6.0 (Build #105): دمج الحدادة والأبراج + إصلاح نافذة #96 + جسر إشعارات FCM المغلق
+     ========================================================================= -->
+<style id="v105ForgeAndPushStyles">
+  /* وضع الزر العائم للحدادة فوق الشريط السفلي جهة اليمين لمنع أي تداخل مع زر واتساب أو شريط التنقل */
+  #ma-forge-fab {
+    bottom: 84px !important;
+    right: 12px !important;
+    left: auto !important;
+    padding: 8px 13px !important;
+    font-size: 0.76rem !important;
+    z-index: 625 !important;
+  }
+  /* إخفاء الزر العائم أثناء اللعب النشط داخل ساحة البرج */
+  body.tm-playing-smooth78 #ma-forge-fab,
+  body.in-tower-play942 #ma-forge-fab {
+    display: none !important;
+  }
+</style>
+
+<div id="moaath-forge-hub-root"></div>
+<script src="./js/moaath_arena_forge_hub.js?v=127" defer></script>
+
+<script>
+(function initMoaathV105PatchAndPushBridge() {
+  const CURRENT_BUILD_CODE = 127;
+  const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
+
+  // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
+  // مع الإبقاء على عمل نافذة التحديث تلقائياً لأي إصدار مستقبلي حقيقي أعلى من #105 (مثل #106+)
+  function suppressStaleUpdateModal105() {
+    try {
+      const nodes = document.querySelectorAll('div, section');
+      for (const el of nodes) {
+        if (!el || el.id === 'lobbyScreen' || el.id === 'loginScreen') continue;
+        const st = window.getComputedStyle(el);
+        if (st.position !== 'fixed') continue;
+        const txt = (el.textContent || '').trim();
+        if (!txt || txt.length > 900) continue;
+        if (txt.includes('تحديث جديد لتطبيق عالم تحديات معاذ') && txt.includes('إصدارك الحالي')) {
+          const availMatch = txt.match(/#(\d+)/);
+          const availCode = availMatch ? parseInt(availMatch[1], 10) : 0;
+          const isStaleLegacy = txt.includes('#96') || (availCode > 0 && availCode <= CURRENT_BUILD_CODE);
+          if (isStaleLegacy) {
+            el.style.display = 'none';
+            el.setAttribute('data-v105-suppressed', '1');
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  const mo105 = new MutationObserver(() => suppressStaleUpdateModal105());
+  mo105.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(suppressStaleUpdateModal105, 300);
+  setTimeout(suppressStaleUpdateModal105, 1200);
+  setTimeout(suppressStaleUpdateModal105, 3000);
+
+  // 2) تمرير هوية اللاعب للحدادة والأبراج تلقائياً فور جاهزية MoaathForgeHub
+  function wireForgeAuth105() {
+    const hub = window.MoaathForgeHub;
+    if (!hub) return;
+    if (typeof hub.setTokenProvider === 'function') {
+      hub.setTokenProvider(async () => {
+        if (window.firebase && window.firebase.auth && window.firebase.auth().currentUser) {
+          return window.firebase.auth().currentUser.getIdToken();
+        }
+        return (window.ArenaApp && window.ArenaApp.token) || localStorage.getItem('arena_device_token') || '';
+      });
+    }
+  }
+  window.addEventListener('moaath:forge:ready', wireForgeAuth105);
+  setTimeout(wireForgeAuth105, 1500);
+
+  // 3) جسر الإشعارات الأصلي (FCM عبر Capacitor PushNotifications) للعمل حتى والتطبيق مغلق بالكامل
+  const PushBridge105 = {
+    initialized: false,
+    fcmToken: localStorage.getItem('moaath_fcm_token') || '',
+
+    async syncTokenToServer(fcmToken) {
+      if (!fcmToken) return;
+      this.fcmToken = fcmToken;
+      try { localStorage.setItem('moaath_fcm_token', fcmToken); } catch (_) {}
+      const authTok = (window.ArenaApp && window.ArenaApp.token) || localStorage.getItem('arena_device_token') || '';
+      const deviceId = localStorage.getItem('arena_device_fp') || '';
+      const phone = (window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.phone) || '';
+      if (!authTok && !deviceId) return;
+      try {
+        await fetch(`${FORGE_WORKER_URL}/api/push/register`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': authTok ? `Bearer ${authTok}` : '',
+            'X-Device-Id': deviceId
+          },
+          body: JSON.stringify({
+            fcmToken,
+            platform: 'android',
+            appVersion: '1.6.0',
+            buildCode: CURRENT_BUILD_CODE,
+            phone,
+            deviceId
+          })
+        });
+      } catch (_) {}
+    },
+
+    async init() {
+      if (this.initialized) return;
+      const cap = window.Capacitor;
+      const PushPlugin = cap && cap.Plugins && cap.Plugins.PushNotifications;
+      if (!PushPlugin) return; // يعمل تلقائياً عند تضمين @capacitor/push-notifications و google-services.json
+      this.initialized = true;
+
+      try {
+        // إنشاء قناة إشعارات عالية الأولوية على أندرويد لتظهر بالصوت والتنبيه حتى والشاشة مقفلة
+        if (typeof PushPlugin.createChannel === 'function') {
+          await PushPlugin.createChannel({
+            id: 'moaath_arena_alerts',
+            name: 'تنبيهات أبراج السندان',
+            description: 'إشعارات الحدادة والأبراج وصندوق الـ 6 ساعات وتحديات PvP',
+            importance: 5,
+            visibility: 1,
+            sound: 'default',
+            vibration: true
+          }).catch(() => {});
+        }
+
+        let perm = await PushPlugin.checkPermissions();
+        if (perm && perm.receive === 'prompt') {
+          perm = await PushPlugin.requestPermissions();
+        }
+        if (!perm || perm.receive !== 'granted') return;
+
+        PushPlugin.addListener('registration', (tok) => {
+          if (tok && tok.value) this.syncTokenToServer(tok.value);
+        });
+
+        PushPlugin.addListener('pushNotificationReceived', (notif) => {
+          if (window.ArenaApp && typeof window.ArenaApp.toast === 'function') {
+            const msg = [notif.title, notif.body].filter(Boolean).join(': ');
+            if (msg) window.ArenaApp.toast('🔔 ' + msg);
+          }
+        });
+
+        PushPlugin.addListener('pushNotificationActionPerformed', (action) => {
+          const data = (action && action.notification && action.notification.data) || {};
+          const target = data.openTab || data.route || '';
+          if ((target === 'forge' || target === 'towers' || target === 'market' || target === 'blacksmith') && window.MoaathForgeHub) {
+            window.MoaathForgeHub.open(target);
+          } else if (target && window.ArenaApp && typeof window.ArenaApp.switchTab === 'function') {
+            window.ArenaApp.switchTab(target);
+          }
+        });
+
+        await PushPlugin.register();
+      } catch (_) {}
+    }
+  };
+
+  window.MoaathPushBridge105 = PushBridge105;
+
+  // تفعيل الجسر بعد تحميل التطبيق وإعادة مزامنة رمز FCM بعد تسجيل الدخول
+  window.addEventListener('DOMContentLoaded', () => setTimeout(() => PushBridge105.init(), 1200));
+  if (document.readyState !== 'loading') setTimeout(() => PushBridge105.init(), 1200);
+
+  const waitSync105 = setInterval(() => {
+    if (window.ArenaApp && typeof window.ArenaApp.syncProfile === 'function' && !window.ArenaApp.__v105PushHooked) {
+      window.ArenaApp.__v105PushHooked = true;
+      const origSync105 = window.ArenaApp.syncProfile.bind(window.ArenaApp);
+      window.ArenaApp.syncProfile = async function(...args) {
+        const res = await origSync105(...args);
+        if (PushBridge105.fcmToken) PushBridge105.syncTokenToServer(PushBridge105.fcmToken);
+        return res;
+      };
+      clearInterval(waitSync105);
+    }
+  }, 600);
+})();
+</script>
+
+<!-- =========================================================================
+     تحديث v2.3.1 («أبراج السندان — Anvil Towers»):
+     - البطولة الأسبوعية الشفافة (مجموع أفضل 3 جولات + تأهل 3 جولات + رسم 5 عملات + وقت إضافي شفاف + أرشيف الفائزين)
+     - المحفظة (رصيد المتجر غير القابل للسحب + شريط شرط التدوير ×1)
+     - منع تعلّق مستطيلات تحميل PvP ومنع رسالة قفل الأسبوعية أثناء التحديث الخلفي
+     ========================================================================= -->
+<style id="v231AnvilUiStyles">
+  .wk231-rules-bar {
+    background: linear-gradient(135deg, rgba(14,165,233,0.14), rgba(15,23,42,0.92));
+    border: 1px solid rgba(56,189,248,0.42);
+    border-radius: 13px;
+    padding: 9px 10px;
+    margin: 8px 0 10px;
+    font-size: 0.74rem;
+    color: #e0f2fe;
+    line-height: 1.55;
+    text-align: right;
+  }
+  .wk231-overtime-pill {
+    background: linear-gradient(90deg, rgba(245,158,11,0.25), rgba(239,68,68,0.22));
+    border: 1.5px solid #f59e0b;
+    border-radius: 11px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
+    font-size: 0.75rem;
+    font-weight: 900;
+    color: #fde047;
+    text-align: center;
+  }
+  .wk231-settling-banner {
+    background: linear-gradient(135deg, rgba(30,41,59,0.95), rgba(15,23,42,0.98));
+    border: 1.5px solid #38bdf8;
+    border-radius: 13px;
+    padding: 12px;
+    margin: 8px 0;
+    text-align: center;
+    color: #bae6fd;
+    font-size: 0.82rem;
+    font-weight: 800;
+    line-height: 1.55;
+  }
+  .wk231-runs-chip {
+    display: inline-block;
+    font-size: 0.64rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    margin-top: 3px;
+    font-weight: 800;
+  }
+  .wk231-runs-chip.ok {
+    background: rgba(34,197,94,0.18);
+    border: 1px solid rgba(34,197,94,0.55);
+    color: #86efac;
+  }
+  .wk231-runs-chip.wait {
+    background: rgba(245,158,11,0.16);
+    border: 1px solid rgba(245,158,11,0.5);
+    color: #fde047;
+  }
+  .wk231-top3-mini {
+    font-size: 0.64rem;
+    color: #94a3b8;
+    margin-top: 2px;
+    direction: ltr;
+  }
+  .wk231-archive-box {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    text-align: right;
+  }
+  .tm-combat-banner941 {
+    top: 52px !important;
+    bottom: auto !important;
+    pointer-events: none !important;
+  }
+  .wk231-wager-box {
+    background: rgba(15,23,42,0.92);
+    border: 1px solid rgba(250,204,21,0.38);
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-size: 0.74rem;
+    color: #fef08a;
+    line-height: 1.5;
+  }
+</style>
+
+<script id="v231AnvilTowersUpgrade">
+(function initAnvilTowersV231() {
+  const fmt = (n) => Number(n || 0).toLocaleString('en-US');
+
+  function hookV231() {
+    const app = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
+    if (!app) { setTimeout(hookV231, 200); return; }
+    if (app.__v231Patched) return;
+    app.__v231Patched = true;
+
+    // 1) Keep Western digits on header wallet + fix silent background weekly refresh (no popup over rewards!)
+    const origSync = typeof app.syncProfile === 'function' ? app.syncProfile.bind(app) : null;
+    if (origSync) {
+      app.syncProfile = async function(...args) {
+        const res = await origSync(...args);
+        if (this.profile) {
+          const cEl = document.getElementById('coinsDisplay');
+          if (cEl) cEl.textContent = fmt(this.profile.points);
+          const hubEl = document.getElementById('hubCoinsVal');
+          if (hubEl) hubEl.textContent = fmt(this.profile.points);
+          const xpEl = document.getElementById('xpDisplay');
+          if (xpEl) xpEl.textContent = fmt(this.profile.xp);
+          const refEarn = document.getElementById('refEarnedSpan');
+          if (refEarn) refEarn.textContent = `${fmt(this.profile.referralStats && this.profile.referralStats.totalEarnedPts)} عملة`;
+        }
+        return res;
+      };
+    }
+
+    // Prevent background /weekly/status from triggering lock error modal over prize notifications
+    app.loadWeeklyStatus = async function(explicitUserOpen = false) {
+      const lm = (this.profile && ((this.profile.economy && this.profile.economy.lockedModes) || (this.profile.config && this.profile.config.lockedModes))) || {};
+      if (lm.weekly && !explicitUserOpen) {
+        return null;
+      }
+      if (!navigator.onLine) return null;
+      try {
+        const resp = await fetch(`${WORKER_URL}/weekly/status`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${this.token || ''}`,
+            'X-Device-Id': localStorage.getItem('arena_device_fp') || ''
+          },
+          body: '{}'
+        });
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data || !data.tournaments) {
+          if (explicitUserOpen && data && data.message) {
+            this.showError(data.code || 'ERR_WEEKLY', data.message);
+          }
+          return null;
+        }
+        this.weeklyData = data.tournaments;
+        this.weeklyArchive = Array.isArray(data.weeklyArchive) ? data.weeklyArchive : [];
+        if (typeof this.renderRoyalPodium === 'function') this.renderRoyalPodium();
+        if (typeof this.renderWeekly === 'function') this.renderWeekly();
+
+        const w = this.weeklyData[this.podiumGame || 'tower_match'];
+        const strip = document.getElementById('liveCountdownStrip');
+        if (strip && w) {
+          if (w.status === 'settling') {
+            strip.textContent = w.statusMessageAr || '⏳ انتهى وقت الدخول — نجهّز الجوائز لتوزيعها بشفافية...';
+            strip.classList.remove('hidden');
+          } else if (w.status === 'active') {
+            const diff = Math.max(0, Number(w.endAt || 0) - Date.now());
+            const d = Math.floor(diff / 86400000), h = Math.floor((diff % 86400000) / 3600000);
+            const otTxt = Number(w.overtimeExtensions || 0) > 0 ? ` • ⚡ وقت إضافي #${w.overtimeExtensions}` : '';
+            strip.textContent = `⏳ ينتهي تحدي الأسبوع خلال: ${d}ي ${h}س • الوعاء: ${fmt(w.poolPts)} عملة${otTxt}`;
+            strip.classList.remove('hidden');
+          }
+        }
+        return data;
+      } catch (_) {
+        return null;
+      }
+    };
+
+    // 2) Full Transparent Top-3 Sum Weekly Tournament Renderer (replaces stale 40% & single-run display!)
+    app.renderWeekly = function() {
+      const box = document.getElementById('weeklyContainer');
+      if (!box || !this.weeklyData) return;
+      const gId = this.weeklyGame || 'tower_match';
+      const w = this.weeklyData[gId];
+      if (!w) return;
+
+      const fee = Number(w.entryFeePts || 5);
+      const minRuns = Number(w.minQualifyingRuns || 3);
+      const now = Date.now();
+      const diff = Math.max(0, Number(w.endAt || 0) - now);
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const isSettling = w.status === 'settling';
+      const isActive = w.status === 'active';
+      const timeStr = isActive
+        ? `ينتهي خلال: ${d}ي ${h}س ${m}د`
+        : (isSettling ? '⏳ جاري تجهيز الجوائز...' : 'البطولة مغلقة حالياً');
+
+      const top = Array.isArray(w.top7) ? w.top7 : [];
+      const getAv = (cid) => (window.ArenaVoice && window.ArenaVoice.getCharImgUrl)
+        ? window.ArenaVoice.getCharImgUrl(cid || 'buddy')
+        : `./assets/chars/${cid || 'buddy'}.jpg`;
+
+      const formatTop3Line = (r) => {
+        const arr = Array.isArray(r.top3Scores) ? r.top3Scores : [];
+        return arr.length ? arr.map((x) => fmt(x)).join(' + ') : fmt(r.bestScore);
+      };
+
+      const qualBadge = (r) => {
+        if (r.qualified) {
+          return `<span class="wk231-runs-chip ok">✓ مؤهّل (${Number(r.attempts || minRuns)} جولات)</span>`;
+        }
+        const rem = Math.max(1, Number(r.runsRemaining || (minRuns - Number(r.attempts || 0))));
+        return `<span class="wk231-runs-chip wait">⏳ متبقّي ${rem} للتأهل</span>`;
+      };
+
+      const slotHtml = (idx, cls, medal) => {
+        const r = top[idx];
+        if (!r) {
+          return `<div class="glb-slot68 ${cls}"><div style="font-size:1.1rem;">${medal}</div><div style="font-size:0.7rem;color:#64748b;padding:12px 0;">بانتظار البطل</div><div class="glb-prize68">🪙 ${fmt((w.rankPrizes && w.rankPrizes[idx]) || 0)}</div></div>`;
+        }
+        return `
+          <div class="glb-slot68 ${cls}">
+            <div style="font-size:1.12rem;">${medal}</div>
+            <img class="glb-av68" src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" alt="" />
+            <div class="glb-name68">${r.displayName}</div>
+            <div class="glb-score68">${fmt(r.bestScore)} نقطة</div>
+            <div class="wk231-top3-mini">[${formatTop3Line(r)}]</div>
+            ${qualBadge(r)}
+            <div class="glb-prize68">${r.qualified ? `🪙 ${fmt(r.prizePts)} عملة` : '🔒 غير متأهل بعد'}</div>
+          </div>
+        `;
+      };
+
+      const restRows = top.slice(3).map((r) => `
+        <div class="glb-row68 ${r.isMe ? 'me' : ''}">
+          <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+            <span style="font-weight:900;color:#fde047;min-width:24px;">#${r.rank}</span>
+            <img src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(250,204,21,0.4);flex-shrink:0;" alt="" />
+            <div style="min-width:0;">
+              <div style="font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.displayName}</div>
+              <div class="wk231-top3-mini">[${formatTop3Line(r)}] • ${r.qualified ? '✓ مؤهّل' : `⏳ متبقّي ${r.runsRemaining}`}</div>
+            </div>
+          </div>
+          <div style="text-align:left;flex-shrink:0;">
+            <b style="color:#7dd3fc;">${fmt(r.bestScore)}</b><br/>
+            <small style="color:${r.qualified ? '#4ade80' : '#94a3b8'};font-weight:800;">${r.qualified ? `🪙 ${fmt(r.prizePts)}` : 'بانتظار التأهل'}</small>
+          </div>
+        </div>
+      `).join('');
+
+      const myTop3Arr = Array.isArray(w.myTop3) ? w.myTop3 : [];
+      const myAtt = Number(w.myAttempts || 0);
+      const myRem = Math.max(0, minRuns - myAtt);
+      const myStatusHtml = myAtt > 0
+        ? `<div class="my-rank-bar" style="margin:8px 0;">
+             <div>
+               <div>🏅 مركزك: <b>#${w.myRank || '-'}</b> • مجموع أفضل 3: <b style="color:#fde047;">${fmt(w.myBest)}</b></div>
+               <div style="font-size:0.68rem;color:#94a3b8;">جولاتك: [${myTop3Arr.map((x) => fmt(x)).join(' + ')}] (${myAtt} محاولة)</div>
+             </div>
+             <span class="wk231-runs-chip ${w.myQualified ? 'ok' : 'wait'}">${w.myQualified ? '✓ مؤهّل للجوائز' : `⏳ متبقّي ${myRem}`}</span>
+           </div>`
+        : `<div class="my-rank-bar" style="margin:8px 0;"><span>لم تشارك بعد — أكمل <b>${minRuns} جولات</b> (${fee} عملة/جولة) للتأهل!</span></div>`;
+
+      const overtimeHtml = Number(w.overtimeExtensions || 0) > 0
+        ? `<div class="wk231-overtime-pill">⚡ وقت إضافي شفاف مفعّل (#${w.overtimeExtensions}/${w.maxOvertimeExtensions || 3}) — اشتعلت المنافسة على المراكز الثلاثة الأولى!</div>`
+        : '';
+
+      const actionAreaHtml = isSettling
+        ? `<div class="wk231-settling-banner">${w.statusMessageAr || '⏳ انتهى وقت الدخول — نجهّز الجوائز لتوزيعها بشفافية خلال دقائق...'}</div>`
+        : (isActive
+          ? `<button class="btn btn-gold" onclick="ArenaApp.startFlow('${w.gameId}', 'weekly', ${fee})">🔥 دخول جولة البطولة (${fmt(fee)} عملة)</button>`
+          : `<button class="btn btn-outline" disabled>البطولة مغلقة حالياً</button>`);
+
+      const archList = (Array.isArray(w.recentHistory) && w.recentHistory.length)
+        ? w.recentHistory
+        : (Array.isArray(this.weeklyArchive) ? this.weeklyArchive.filter((a) => !a.gameId || a.gameId === gId) : []);
+
+      const archiveHtml = archList.length ? `
+        <div class="wk231-archive-box">
+          <div style="font-size:0.78rem;font-weight:900;color:#cbd5e1;margin-bottom:6px;">📜 سجل البطولات السابقة (شفافية التوزيع)</div>
+          ${archList.slice(0, 3).map((h) => {
+            const top3W = h.top3 || (Array.isArray(h.winners) ? h.winners.slice(0, 3) : []);
+            const dtStr = h.settledAt ? new Date(h.settledAt).toLocaleDateString('en-GB') : '';
+            return `
+              <div style="background:rgba(7,12,24,0.72);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:8px;margin-bottom:6px;font-size:0.72rem;">
+                <div style="display:flex;justify-content:space-between;color:#94a3b8;margin-bottom:4px;">
+                  <span>دورة ${dtStr}</span>
+                  <span style="color:#4ade80;">الوعاء: 🪙 ${fmt(h.poolPts)}</span>
+                </div>
+                ${top3W.map((win) => `<div>${win.rank === 1 ? '👑' : (win.rank === 2 ? '🥈' : '🥉')} <b>${win.displayName}</b> — ${fmt(win.score)} نقطة (<b style="color:#fde047;">+${fmt(win.prize)}</b>)</div>`).join('')}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      ` : '';
+
+      box.innerHTML = `
+        <div style="text-align:right;">
+          <div class="stat-row">
+            <strong style="color:var(--gold-light);">🏆 ${w.title}</strong>
+            <span style="color:#7dd3fc; font-size:0.76rem; font-weight:800;">${timeStr}</span>
+          </div>
+          ${overtimeHtml}
+          <div class="wk231-rules-bar">
+            ⚖️ <b>نظام الشفافية الكاملة:</b> الترتيب بـ <b>مجموع أفضل ${minRuns} جولات</b> (الحد الأدنى للتأهل ${minRuns} جولات • نفس الصعوبة للجميع بدون سقف متحرك) • عند تغيّر المراكز #1–#3 في آخر 10 دقائق يُفتح <b>وقت إضافي شفاف +5 دقائق</b>.
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0; text-align:center;">
+            <div style="background:#070c18; border:1px solid rgba(212,175,55,0.35); border-radius:10px; padding:7px;"><div style="font-size:0.68rem; color:#94a3b8;">وعاء الجوائز (80%)</div><strong style="color:#facc15;">${fmt(w.poolPts)}</strong></div>
+            <div style="background:#070c18; border:1px solid rgba(34,197,94,0.35); border-radius:10px; padding:7px;"><div style="font-size:0.68rem; color:#94a3b8;">المركز #1</div><strong style="color:#4ade80;">${fmt((w.rankPrizes && w.rankPrizes[0]) || 0)}</strong></div>
+            <div style="background:#070c18; border:1px solid rgba(56,189,248,0.35); border-radius:10px; padding:7px;"><div style="font-size:0.68rem; color:#94a3b8;">رسم الجولة</div><strong style="color:#7dd3fc;">${fmt(fee)} عملة</strong></div>
+          </div>
+          ${actionAreaHtml}
+          ${myStatusHtml}
+          <div style="font-size:0.78rem;font-weight:900;color:#fde047;margin:10px 0 4px;display:flex;justify-content:space-between;align-items:center;">
+            <span>👑 منصة الأبطال (مجموع أفضل 3 جولات)</span>
+            <span style="font-size:0.66rem;color:#4ade80;">● شفافية 100%</span>
+          </div>
+          ${top.length ? `
+            <div class="glb-podium68">
+              ${slotHtml(1, 'silver', '🥈 #2')}
+              ${slotHtml(0, 'gold', '👑 #1')}
+              ${slotHtml(2, 'bronze', '🥉 #3')}
+            </div>
+            ${restRows}
+          ` : '<p style="font-size:0.8rem;color:var(--silver);padding:12px;text-align:center;">كن أول من يسجل 3 جولات هذا الأسبوع ويتصدر المنصة!</p>'}
+          ${archiveHtml}
+        </div>
+      `;
+    };
+
+    // Also update Home Royal Podium with Top-3 Sum clarity & Western digits
+    const origPodium = typeof app.renderRoyalPodium === 'function' ? app.renderRoyalPodium.bind(app) : null;
+    if (origPodium) {
+      app.renderRoyalPodium = function() {
+        origPodium();
+        const w = this.weeklyData && this.weeklyData[this.podiumGame || 'tower_match'];
+        if (!w) return;
+        const pBadge = document.getElementById('podiumPoolBadge');
+        if (pBadge) pBadge.textContent = `الوعاء: ${fmt(w.poolPts)} عملة • أفضل 3 جولات`;
+        const myBar = document.getElementById('podiumMyRank');
+        if (myBar && w.myAttempts > 0) {
+          const rem = Math.max(0, Number(w.minQualifyingRuns || 3) - Number(w.myAttempts || 0));
+          myBar.innerHTML = `<span>🏅 مركزك: <b>#${w.myRank || '-'}</b> (مجموع 3: <b>${fmt(w.myBest)}</b>)</span><span style="color:${w.myQualified ? '#4ade80' : '#fde047'};">${w.myQualified ? '✓ مؤهّل' : `⏳ متبقّي ${rem} للتأهل`}</span>`;
+        }
+      };
+    }
+
+    // 3) Update startWeeklyFlow default fee to 5 coins
+    app.startWeeklyFlow = function(gameId) {
+      const lm = (this.profile && ((this.profile.economy && this.profile.economy.lockedModes) || (this.profile.config && this.profile.config.lockedModes))) || {};
+      if (lm.weekly) {
+        this.showError('ERR_MODE_LOCKED', 'البطولة الأسبوعية مغلقة مؤقتاً من الإدارة.');
+        return;
+      }
+      const w = this.weeklyData && this.weeklyData[gameId];
+      if (w && w.status === 'settling') {
+        this.showError('ERR_WEEKLY_SETTLING', w.statusMessageAr || '⏳ انتهى وقت الدخول — نجهّز الجوائز لتوزيعها بشفافية خلال دقائق!');
+        return;
+      }
+      const fee = Number((w && w.entryFeePts) || (this.profile && this.profile.config && this.profile.config.weeklyEntryCostPts) || 5);
+      return this.startFlow(gameId, 'weekly', fee);
+    };
+
+    // 4) Show Bonus Shop Balance & 1x Deposit Wager Progress inside Withdraw Vault
+    const origOpenWithdraw = typeof app.openWithdrawVault === 'function' ? app.openWithdrawVault.bind(app) : null;
+    if (origOpenWithdraw) {
+      app.openWithdrawVault = function() {
+        origOpenWithdraw();
+        const p = this.profile || {};
+        const bonusPts = Math.max(0, Math.floor(Number(p.bonusPoints || 0)));
+        const reqWager = Math.max(0, Math.ceil(Number(p.requiredWagerPts || 0)));
+        const modal = document.getElementById('withdrawVaultModal');
+        const box = modal && modal.querySelector('.vault-modal-box');
+        if (!box) return;
+
+        let infoEl = document.getElementById('wvV231WagerInfo');
+        if (!infoEl) {
+          infoEl = document.createElement('div');
+          infoEl.id = 'wvV231WagerInfo';
+          infoEl.className = 'wk231-wager-box';
+          const balCard = box.querySelector('#wvBalCoins') && box.querySelector('#wvBalCoins').closest('div[style*="margin-bottom"]');
+          if (balCard && balCard.parentNode) balCard.parentNode.insertBefore(infoEl, balCard.nextSibling);
+          else box.insertBefore(infoEl, box.firstChild);
+        }
+        if (bonusPts > 0 || reqWager > 0) {
+          infoEl.classList.remove('hidden');
+          infoEl.innerHTML = [
+            bonusPts > 0 ? `🎁 <b>رصيد متجر غير قابل للسحب:</b> ${fmt(bonusPts)} عملة (يُستخدم تلقائياً في المتجر).` : '',
+            reqWager > 0 ? `🛡️ <b>شرط التدوير (×1 للرصيد المشحون):</b> متبقّي لعب بـ <b style="color:#fca5a5;">${fmt(reqWager)} عملة</b> قبل فتح السحب.` : '✅ <b>شرط التدوير مكتمل:</b> يمكنك السحب بحرية الآن.'
+          ].filter(Boolean).join('<br/>');
+        } else {
+          infoEl.classList.add('hidden');
+        }
+      };
+    }
+
+    // 5) v2.3.2 Instant 0ms PvP Cache + Single Clean Unified Renderer (eliminates empty skel-card forever!)
+    app._pvpCache232 = null;
+    app.refreshPvpBadge = async function() {
+      try {
+        const res = await this.api('/pvp/list');
+        if (res && Array.isArray(res.matches)) {
+          this._pvpCache232 = res.matches;
+          const b = document.getElementById('pvpCountBadge');
+          if (b) {
+            b.textContent = fmt(res.matches.length);
+            b.classList.toggle('hidden', res.matches.length === 0);
+          }
+        }
+      } catch (_) {}
+    };
+
+    app._renderPvpCards232 = function(matches) {
+      const box = document.getElementById('pvpListContainer');
+      if (!box) return;
+      const curF = this.pvpStakeFilter || 'all';
+      const filterHtml = `
+        <div class="filter-row" style="margin-bottom:8px;">
+          <button type="button" class="filter-pill ${curF === 'all' ? 'active' : ''}" onclick="ArenaApp.setPvpStakeFilter('all')">الكل</button>
+          <button type="button" class="filter-pill ${curF === 'low' ? 'active' : ''}" onclick="ArenaApp.setPvpStakeFilter('low')">≤ 50</button>
+          <button type="button" class="filter-pill ${curF === 'mid' ? 'active' : ''}" onclick="ArenaApp.setPvpStakeFilter('mid')">50–200</button>
+          <button type="button" class="filter-pill ${curF === 'high' ? 'active' : ''}" onclick="ArenaApp.setPvpStakeFilter('high')">+200</button>
+        </div>
+      `;
+      if (!Array.isArray(matches) || matches.length === 0) {
+        box.innerHTML = filterHtml + '<div style="text-align:center; padding:14px; color:#94a3b8;">لا توجد تحديات دائمة مفتوحة حالياً — كن أول «مطلوب للعدالة» وانشر تحديك!</div>';
+        return;
+      }
+      const filtered = matches.filter((m) => {
+        const s = Number(m.stakePts || 0);
+        if (curF === 'low') return s <= 50;
+        if (curF === 'mid') return s > 50 && s <= 200;
+        if (curF === 'high') return s > 200;
+        return true;
+      });
+      const allPres = [...((this.profile && this.profile.pvpDefenseCatalog) || []), ...((this.profile && this.profile.pvpStreakCatalog) || [])];
+      box.innerHTML = filterHtml + `
+        <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:#fde047; font-weight:900; margin-bottom:8px;">
+          <span>🎯 مطلوبون للعدالة (${fmt(filtered.length)})</span>
+          <span style="color:#4ade80;">🟢 الساحة نشطة الآن</span>
+        </div>
+        ${filtered.length === 0 ? '<div style="text-align:center;color:#94a3b8;padding:10px;">لا توجد تحديات ضمن هذا النطاق المالي.</div>' : filtered.map((m) => {
+          const stakeN = Number(m.stakePts || 0);
+          const bountyN = Number(m.bountyPts || 0);
+          const winReward = Math.floor(stakeN * 2 * 0.80) + bountyN;
+          const isHot = bountyN > 0 || Number(m.defensesCount || 0) >= 3;
+          const avUrl = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(m.creatorCharId || 'buddy') : './assets/chars/buddy.jpg';
+          const presObj = m.creatorPrestigeId ? allPres.find((x) => x.id === m.creatorPrestigeId) : null;
+          const presImg = presObj && presObj.file ? `<img src="${presObj.file}" class="prestige-mini-ico fx-pr-${presObj.rarity || 'rare'}" title="${presObj.name}" onerror="this.style.display='none'" />` : '';
+          const safeName = String(m.creatorName || '').replace(/'/g, '');
+          let actionHtml = '';
+          if (m.isMine) {
+            actionHtml = m.inBattle
+              ? `<div class="in-battle-pill" style="margin-top:8px;">⚔️ في منافسة حالياً</div>`
+              : `<button class="btn btn-outline btn-sm" style="border-color:#f43f5e;color:#fda4af;margin-top:8px;" onclick="ArenaApp.confirmCancelPvp('${m.matchId}', ${stakeN})">🚫 إلغاء التحدي (استرداد 50% = ${fmt(Math.floor(stakeN * 0.5))} عملة)</button>`;
+          } else if (m.inBattle) {
+            actionHtml = `<div class="in-battle-pill" style="margin-top:8px;">⚔️ في منافسة حالياً — انتظر انتهاء الجولة</div>`;
+          } else {
+            actionHtml = `
+              <div style="display:flex; gap:6px; margin-top:8px;">
+                <button class="btn btn-gold btn-sm" style="flex:1; margin:0;" onclick="ArenaApp._pvpActiveOpponent={ name:'${safeName}', charId:'${m.creatorCharId || 'buddy'}', stakePts:${stakeN} }; ArenaApp.startFlow('${m.gameId}', 'pvp_join', ${stakeN}, '${m.matchId}')">⚔️ اقبل (${fmt(stakeN)} ← اربح ${fmt(winReward)})</button>
+                <button class="btn btn-outline btn-sm" style="width:auto; margin:0; padding:6px 10px;" title="إرسال استفزاز" onclick="ArenaApp.sendQuickPvpTaunt('${m.creatorPhone || ''}')">😏</button>
+              </div>`;
+          }
+          return `
+            <div class="bounty-card ${isHot ? 'hot' : ''}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <div style="display:flex; align-items:center; gap:8px; cursor:pointer;" onclick="ArenaApp.openOpponentProfile('${safeName}','${m.creatorCharId || 'buddy'}',${Number(m.defensesCount || 0)},${bountyN})">
+                  <img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/buddy.jpg'" />
+                  <div>
+                    <strong style="color:#fff; font-size:0.9rem;">${presImg}${m.creatorName} ${m.isMine ? '<small style="color:#4ade80;">(تحديك)</small>' : ''}</strong>
+                    <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${fmt(stakeN)} عملة</b></div>
+                  </div>
+                </div>
+                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                  <span class="skull-pill">💀 ${fmt(m.defensesCount || 0)} ضحايا</span>
+                  ${bountyN > 0 ? `<span class="bounty-pill">🎯 صيد +${fmt(bountyN)}</span>` : ''}
+                </div>
+              </div>
+              ${actionHtml}
+            </div>
+          `;
+        }).join('')}
+      `;
+    };
+
+    app.loadPvpList = async function() {
+      const box = document.getElementById('pvpListContainer');
+      if (!box) return;
+      if (Array.isArray(this._pvpCache232)) {
+        this._renderPvpCards232(this._pvpCache232);
+      } else {
+        box.innerHTML = '<div style="text-align:center;padding:12px;color:#7dd3fc;font-size:0.8rem;">⏳ جاري تحميل تحديات الساحة...</div>';
+      }
+      try {
+        const res = await Promise.race([
+          this.api('/pvp/list'),
+          new Promise((resolve) => setTimeout(() => resolve(null), 4500))
+        ]);
+        if (res && Array.isArray(res.matches)) {
+          this._pvpCache232 = res.matches;
+          this._renderPvpCards232(res.matches);
+          const b = document.getElementById('pvpCountBadge');
+          if (b) {
+            b.textContent = fmt(res.matches.length);
+            b.classList.toggle('hidden', res.matches.length === 0);
+          }
+        } else if (!Array.isArray(this._pvpCache232)) {
+          this._renderPvpCards232([]);
+        }
+      } catch (_) {
+        if (!Array.isArray(this._pvpCache232)) this._renderPvpCards232([]);
+      }
+    };
+
+    // 6) v2.3.2 Voice Anti-Spam Guard (25s cooldown per cue to stop repeated cut-off clips)
+    if (window.ArenaVoice && typeof window.ArenaVoice.speak === 'function' && !window.ArenaVoice.__v232Guarded) {
+      window.ArenaVoice.__v232Guarded = true;
+      const origSpeak = window.ArenaVoice.speak.bind(window.ArenaVoice);
+      const lastCueAt = {};
+      window.ArenaVoice.speak = function(characterId, cue = 'welcome', customText = '') {
+        const k = `${characterId || 'buddy'}__${cue || 'welcome'}`;
+        const nowTs = Date.now();
+        if (cue === 'start' && (nowTs - (lastCueAt[k] || 0)) < 25000) return Promise.resolve();
+        lastCueAt[k] = nowTs;
+        return origSpeak(characterId, cue, customText);
+      };
+    }
+
+    // Also pass explicitUserOpen=true when clicking the Weekly tab directly
+    const origSwitch = typeof app.switchTab === 'function' ? app.switchTab.bind(app) : null;
+    if (origSwitch) {
+      app.switchTab = function(tab) {
+        const out = origSwitch(tab);
+        if (tab === 'weekly') {
+          this.loadWeeklyStatus(true);
+        }
+        return out;
+      };
+    }
+  }
+
+  hookV231();
+  window.addEventListener('DOMContentLoaded', () => setTimeout(hookV231, 400));
 })();
 </script>
 
