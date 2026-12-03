@@ -365,6 +365,91 @@
       @keyframes tmFloatUp { 0% { opacity: 1; transform: translate(-50%, -15%) scale(0.92); } 100% { opacity: 0; transform: translate(-50%, -135%) scale(1.12); } }
       @keyframes tmScreenShake { 0%,100% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-4px, 2px, 0); } 50% { transform: translate3d(4px, -2px, 0); } 75% { transform: translate3d(-2px, -1px, 0); } }
       @keyframes tmTowerClimb { 0% { transform: translate3d(0, 14px, 0); opacity: 0.45; } 100% { transform: translate3d(0, 0, 0); opacity: 1; } }
+      
+      /* v2.4.2: Majestic Pre-Boss Encounter Card (Pauses Battle Until Player Clicks Ready!) */
+      #tmBossIntroModal242 {
+        z-index: 32 !important;
+        background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.90), rgba(2, 6, 23, 0.97)) !important;
+      }
+      .tm-bi-card242 {
+        width: 100%;
+        max-width: 376px;
+        border-radius: 22px;
+        padding: 16px 14px;
+        background: linear-gradient(165deg, #1b1124 0%, #0d1528 55%, #070b15 100%);
+        border: 2px solid var(--bi-accent, #f97316);
+        box-shadow: 0 20px 55px rgba(0, 0, 0, 0.85), 0 0 38px var(--bi-glow, rgba(249, 115, 22, 0.35));
+        text-align: center;
+        animation: tmBiPop242 0.34s cubic-bezier(0.22, 1.25, 0.36, 1);
+      }
+      .tm-bi-portrait-wrap {
+        position: relative;
+        width: 112px;
+        height: 112px;
+        margin: 6px auto 10px;
+      }
+      .tm-bi-halo {
+        position: absolute;
+        inset: -7px;
+        border-radius: 50%;
+        background: conic-gradient(from 0deg, var(--bi-accent, #f97316), transparent 40%, #fde047, transparent 80%);
+        filter: blur(4px);
+        animation: tmBiSpin 4.2s linear infinite;
+      }
+      .tm-bi-portrait {
+        position: relative;
+        z-index: 2;
+        width: 112px;
+        height: 112px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 3px solid var(--bi-accent, #f97316);
+        background: #0b1120;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.8);
+      }
+      .tm-bi-abilities {
+        text-align: right;
+        background: rgba(2, 6, 23, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 13px;
+        padding: 9px 10px;
+        margin: 9px 0;
+        max-height: 155px;
+        overflow-y: auto;
+      }
+      .tm-bi-ab-row {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        padding: 5px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        font-size: 11px;
+        line-height: 1.45;
+      }
+      .tm-bi-ab-row:last-child { border-bottom: none; }
+      .tm-bi-start-btn {
+        width: 100%;
+        padding: 12px;
+        border: 1.5px solid #fef08a;
+        border-radius: 14px;
+        background: linear-gradient(135deg, var(--bi-accent, #f97316), #b91c1c);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 900;
+        cursor: pointer;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 18px var(--bi-glow, rgba(249, 115, 22, 0.45));
+        margin-top: 6px;
+      }
+      .tm-bi-start-btn:active { transform: scale(0.97); }
+      @keyframes tmBiPop242 {
+        0% { transform: scale(0.84) translateY(14px); opacity: 0; }
+        100% { transform: scale(1) translateY(0); opacity: 1; }
+      }
+      @keyframes tmBiSpin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+
       @keyframes tmShock { from { transform: scale(0.86); opacity: 0.9; } to { transform: scale(1.05); opacity: 0; } }
     `;
     document.head.appendChild(st);
@@ -500,6 +585,8 @@
 
   function triggerShockwave() {
     const wrap = document.querySelector(".tm-board-box");
+    _lastBossIntroFloor242 = -1;
+    const biM = document.getElementById("tmBossIntroModal242"); if (biM) biM.style.display = "none";
     const ov = document.getElementById("moaathTowerOverlay");
     if (ov) { ov.classList.add("is-shake-screen"); setTimeout(() => ov.classList.remove("is-shake-screen"), 230); }
     if (wrap) { const sw = document.createElement("div"); sw.className = "tm-shockwave"; wrap.appendChild(sw); setTimeout(() => sw.remove(), 350); }
@@ -597,7 +684,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Build v125 (v2.3.2) • HD</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Build v128 (v2.4.2) • HD</div>
         </div>
       </div>
 
@@ -627,6 +714,22 @@
           <div class="tm-modal-title">📋 مهام البرج اليومية</div>
           <div id="tmQuestsList" class="tm-modal-sub" style="text-align:right;"></div>
           <button type="button" class="tm-btn tm-btn-gold" onclick="document.getElementById('tmQuestsModal').style.display='none'">إغلاق</button>
+        </div>
+      </div>
+
+      
+      <div id="tmBossIntroModal242" class="tm-modal-backdrop">
+        <div class="tm-bi-card242" id="tmBiCard242">
+          <div id="tmBiBadge242" style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(249,115,22,0.2);border:1px solid #f97316;color:#fde047;font-size:10.5px;font-weight:900;margin-bottom:4px;">👑 مواجهة زعيم الطابق</div>
+          <div class="tm-bi-portrait-wrap">
+            <div class="tm-bi-halo"></div>
+            <img id="tmBiPortrait242" class="tm-bi-portrait" src="./assets/tower_match/boss_1_bronze.png" alt="زعيم" />
+          </div>
+          <div id="tmBiName242" style="font-size:16px;font-weight:900;color:#ffffff;">حارس الطابق</div>
+          <div id="tmBiSub242" style="font-size:11px;color:#fda4af;font-weight:800;margin-top:2px;">❤️ الصحة: 0 HP</div>
+          <div id="tmBiAbilities242" class="tm-bi-abilities"></div>
+          <div id="tmBiTip242" style="display:none;font-size:10.5px;color:#bae6fd;background:rgba(14,165,233,0.14);border:1px solid rgba(56,189,248,0.4);border-radius:10px;padding:6px 8px;margin-bottom:8px;text-align:right;line-height:1.45;"></div>
+          <button type="button" id="tmBiStartBtn242" class="tm-bi-start-btn">⚔️ ابدأ المواجهة الآن!</button>
         </div>
       </div>
 
@@ -670,7 +773,7 @@
         const bi = document.getElementById("tmBuildInfo1002");
         if (bi) {
           const isGpu = Boolean(window.TowerPixiBoard99 && window.TowerPixiBoard99.isEnabled());
-          bi.textContent = isGpu ? "Build v125 (v2.3.2) • HD • PixiJS WebGL GPU ✅" : "Build v125 (v2.3.2) • HD • DOM Mode";
+          bi.textContent = isGpu ? "Build v128 (v2.4.2) • HD • PixiJS WebGL GPU ✅" : "Build v128 (v2.4.2) • HD • DOM Mode";
         }
         document.getElementById("tmPauseModal").style.display = "flex";
       }
@@ -1069,7 +1172,7 @@
 
     const hpPct = Math.max(0, Math.min(100, (st.guardianHp / Math.max(1, st.guardianMaxHp)) * 100));
     document.getElementById("tmHpFill").style.width = `${hpPct}%`;
-    document.getElementById("tmHpText").textContent = `${st.guardianHp} / ${st.guardianMaxHp}`;
+    document.getElementById("tmHpText").textContent = toWesternDigits(`${st.guardianHp} / ${st.guardianMaxHp}`);
 
     document.getElementById("tmBossTitle").textContent = st.isBossFloor ? `👑 ${st.bossTheme?.name || "زعيم البرج"}` : `حارس الطابق ${st.floor}`;
     document.getElementById("tmBossTag").textContent = (st.bossTheme && st.bossTheme.tag)
@@ -1359,6 +1462,118 @@
     });
   }
 
+
+  function toWesternDigits(str) {
+    return String(str ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  }
+
+  let _lastBossIntroFloor242 = -1;
+  function showPreBossEncounterCard242(stateObj) {
+    if (!engine || !stateObj || !stateObj.isBossFloor) return false;
+    const fl = Number(stateObj.floor || 5);
+    if (_lastBossIntroFloor242 === fl) return false;
+    _lastBossIntroFloor242 = fl;
+
+    const modal = document.getElementById("tmBossIntroModal242");
+    if (!modal) return false;
+
+    if (engine.status === "playing" && typeof engine.pause === "function") {
+      engine.pause();
+    }
+    SFX.stopBeat();
+    clearTimeout(idleHintTimer);
+    if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setPaused === "function") {
+      window.TowerPixiBoard99.setPaused(true);
+    }
+    document.querySelectorAll(".tm-combat-banner941, .tm-boss-banner-float").forEach((el) => { el.style.display = "none"; });
+
+    const bt = stateObj.bossTheme || {};
+    const extProfile = (window.__MOAATH_EXTRACTION_ACTIVE__ && window.__ACTIVE_TOWER_BOSS_PROFILE__) || null;
+    const accent = (extProfile && extProfile.accentColor) || bt.accent || "#f97316";
+    const bossName = (extProfile && extProfile.nameAr) || bt.name || `زعيم الطابق ${fl}`;
+    const bossTitle = (extProfile && extProfile.titleAr) || bt.tag || `زعيم الطابق ${fl}`;
+    const portrait = (extProfile && extProfile.portrait) || bt.src || "./assets/tower_match/boss_1_bronze.png";
+    const maxHp = Number(stateObj.guardianMaxHp || stateObj.guardianHp || 100);
+
+    const card = document.getElementById("tmBiCard242");
+    if (card) {
+      card.style.setProperty("--bi-accent", accent);
+      card.style.setProperty("--bi-glow", accent + "66");
+    }
+    const badge = document.getElementById("tmBiBadge242");
+    if (badge) {
+      badge.textContent = fl >= 500
+        ? `☠️ المواجهة النهائية — الطابق ${fl}`
+        : `👑 مواجهة زعيم الطابق ${fl} • ${bossTitle}`;
+      badge.style.borderColor = accent;
+    }
+    const img = document.getElementById("tmBiPortrait242");
+    if (img) {
+      img.src = portrait;
+      img.onerror = () => { img.onerror = null; img.src = "./assets/tower_match/boss_1_bronze.png"; };
+    }
+    const nmEl = document.getElementById("tmBiName242");
+    if (nmEl) nmEl.textContent = bossName;
+    const subEl = document.getElementById("tmBiSub242");
+    if (subEl) subEl.textContent = `❤️ نقاط صحة الزعيم: ${maxHp.toLocaleString("en-US")} HP`;
+
+    const abBox = document.getElementById("tmBiAbilities242");
+    let abList = [];
+    if (extProfile && Array.isArray(extProfile.abilities) && extProfile.abilities.length) {
+      abList = extProfile.abilities.map((a) => ({
+        icon: a.icon || "⚡",
+        name: a.nameAr || a.tagAr || "قدرة خاصة",
+        desc: a.descAr || ""
+      }));
+    } else if (bt.ability) {
+      abList = [{ icon: "⚔️", name: "القدرة الخاصة للزعيم", desc: bt.ability }];
+    } else {
+      abList = [
+        { icon: "🔒", name: "قفل المكعبات", desc: "يقفل بعض مكعبات الرقعة لإبطاء الكومبو — اكسرها بمطابقة مجاورة." },
+        { icon: "💣", name: "هجمة الزعيم الموقوتة", desc: "اقطع هجمته بكومبو ×3 لإذهاله وإلحاق ضرر مضاعف!" }
+      ];
+    }
+
+    if (abBox) {
+      abBox.innerHTML = `<div style="font-size:10.5px;font-weight:900;color:#fde047;margin-bottom:4px;">⚡ قدرات الزعيم في هذه المواجهة:</div>` +
+        abList.map((a) => `
+          <div class="tm-bi-ab-row">
+            <span style="font-size:15px;flex-shrink:0;">${a.icon}</span>
+            <div>
+              <div style="font-weight:900;color:#fff;">${esc(a.name)}</div>
+              ${a.desc ? `<div style="color:#cbd5e1;font-size:10px;">${esc(a.desc)}</div>` : ""}
+            </div>
+          </div>
+        `).join("");
+    }
+
+    const tipEl = document.getElementById("tmBiTip242");
+    const tipText = (extProfile && extProfile.counterTipAr) || "💡 نصيحة التصدّي: احتفظ بالقنابل وكومبو ×3 لإذهال الزعيم ومقاطعة هجمته قبل اكتمال شريطها!";
+    if (tipEl) {
+      tipEl.style.display = "block";
+      tipEl.textContent = tipText;
+    }
+
+    modal.style.display = "flex";
+    SFX.floorClear();
+
+    const startBtn = document.getElementById("tmBiStartBtn242");
+    if (startBtn) {
+      startBtn.onclick = () => {
+        modal.style.display = "none";
+        SFX.special();
+        if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setPaused === "function") {
+          window.TowerPixiBoard99.setPaused(false);
+        }
+        if (engine && engine.status === "paused" && typeof engine.resume === "function") {
+          engine.resume();
+          resetIdleHintTimer();
+        }
+      };
+    }
+    return true;
+  }
+
   function closeUI() {
     clearTimeout(idleHintTimer);
     idleHintTimer = null;
@@ -1404,7 +1619,8 @@
         window.TowerPixiBoard99.setLiveBoardGetter(() => (engine && engine.board && !isAnimating && engine.status === "playing" ? engine.board.grid : null));
       }
     }
-    ["tmBossModal", "tmEndModal", "tmQuestsModal", "tmPauseModal", "tmRetreatConfirmModal85"].forEach((id) => {
+    _lastBossIntroFloor242 = -1;
+    ["tmBossIntroModal242", "tmBossModal", "tmEndModal", "tmQuestsModal", "tmPauseModal", "tmRetreatConfirmModal85"].forEach((id) => {
       const el = document.getElementById(id); if (el) el.style.display = "none";
     });
     const gLbl85 = document.getElementById("tmGhostLabel85");
@@ -1621,6 +1837,9 @@
       if (fc.isBossFloor) SFX.startBeat(true);
       spawnFloatText(`🏰 الطابق ${fc.newFloor} (+${fc.timeRefill}ث)`, "#4ade80");
       renderBoard(fc.boardAfter, true); updateHUD(fc.state);
+      if (fc.isBossFloor || (fc.state && fc.state.isBossFloor)) {
+        setTimeout(() => showPreBossEncounterCard242(fc.state || (engine && engine.getPublicState())), 160);
+      }
     });
 
     engine.on("bossDecision", (bd) => {
@@ -1801,7 +2020,11 @@
       refreshCachedMetrics(engine.board.cols);
       renderBoard(engine.board.getSnapshot(), false);
       updateHUD(initialState);
-      resetIdleHintTimer();
+      if (initialState && initialState.isBossFloor) {
+        setTimeout(() => showPreBossEncounterCard242(initialState), 120);
+      } else {
+        resetIdleHintTimer();
+      }
     };
 
     let seenTut = false;
@@ -1833,5 +2056,5 @@
     return false;
   }
 
-  window.MoaathTowerUI = { version: "5.5", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
+  window.MoaathTowerUI = { version: "5.6", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();
