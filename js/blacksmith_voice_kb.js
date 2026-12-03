@@ -1,4 +1,4 @@
-// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.3.1
+// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.3.2
 // Full 4-Wing RPG Sanctuary: Exclusive Tools | Floor-500 Mythic Forge | 100% Instant Buyback | Safe AI Chat & Lore Codex
 (function (global) {
   "use strict";
@@ -575,6 +575,17 @@
             }
           }
         });
+        // v2.3.2: Live welcoming greeting on first tab entry (cooldown 60s so it never spams)
+        const nowGreet = Date.now();
+        if (ve && !ve.prefs.muted && !ve.isSpeaking && (nowGreet - (this._lastAutoGreetAt || 0)) > 60000) {
+          this._lastAutoGreetAt = nowGreet;
+          setTimeout(() => {
+            if (st3d && st3d.active && ve && !ve.prefs.muted && !ve.isSpeaking) {
+              const affG = ve.getAffinityInfo(hub.playerState);
+              ve.playCategory(affG.greetCat || "tap_3d", { mood: "talking" });
+            }
+          }, 320);
+        }
       }
 
       const vSel = host.querySelector("#ma-bs-voice-select");

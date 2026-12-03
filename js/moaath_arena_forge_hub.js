@@ -48,7 +48,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=124";
+      s.src = src + "?v=125";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -174,15 +174,17 @@
         display: none !important;
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
-      /* v2.3.1: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
+      /* v2.3.2: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
       body.ma-in-extraction-mode #tmOverkillBanner941,
       body.ma-in-extraction-mode [id*="OverkillBanner"],
       body.ma-in-extraction-mode [id*="CombatBanner"],
+      .tm-combat-banner941,
       body.ma-in-extraction-mode .tm-combat-banner941,
       body.ma-in-extraction-mode [id*="overkill"],
       body.ma-in-extraction-mode [class*="overkill"] {
-        top: 54px !important;
+        top: 52px !important;
         bottom: auto !important;
+        z-index: 99992 !important;
         pointer-events: none !important;
       }
       body.ma-in-extraction-mode [id*="fever"],
@@ -228,8 +230,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.3.1",
-    build: 124,
+    version: "2.3.2",
+    build: 125,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -540,6 +542,13 @@
         try { window.history.pushState({ maForgeOpen: true }, ""); } catch (_) {}
       }
       modal.classList.add("open");
+        // v2.3.2: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
+        if (global.ArenaApp && global.ArenaApp.profile && typeof global.ArenaApp.profile.points === "number") {
+          if (this.playerState && typeof this.playerState === "object") {
+            this.playerState.arena_points = Number(global.ArenaApp.profile.points);
+          }
+          this.updateStatusBadge();
+        }
         this.renderTab(this.activeTab);
         await this.syncLiveData();
         this.renderTab(this.activeTab);
@@ -756,7 +765,7 @@
       this.ready = true;
       this.mount();
 
-      // v2.3.1: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
+      // v2.3.2: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
       const applyBranding = () => {
         try {
           if (document.title && (document.title.includes("معاذ") || document.title.includes("Moaath"))) {
@@ -788,7 +797,7 @@
       setTimeout(applyBranding, 900);
       setTimeout(applyBranding, 2600);
 
-      // v2.3.1: Clean Hardware Back Button handling when Forge Modal is open
+      // v2.3.2: Clean Hardware Back Button handling when Forge Modal is open
       window.addEventListener("popstate", (ev) => {
         const subModal = document.getElementById("ma-sub-modal");
         const forgeModal = document.getElementById("ma-forge-modal");
