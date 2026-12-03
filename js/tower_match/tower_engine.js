@@ -745,8 +745,12 @@
       return Boolean(this.arenaMode === "extraction" || window.__MOAATH_EXTRACTION_ACTIVE__);
     }
 
+    isWeeklyFairMode() {
+      return Boolean(this.mode === "weekly" || this.arenaMode === "weekly");
+    }
+
     _awakenSupremeGuardian(targetScore) {
-      if (this.isExtractionMode()) return;
+      if (this.isExtractionMode() || this.isWeeklyFairMode()) return;
       if (this.supremePhase > 0) return;
       const info = this._resolveSupremeInfo();
       info.target = targetScore;
@@ -941,8 +945,10 @@
       if (this.isBossFloor && this.supremePhase < 2 && this.freezeLeftSec <= 0) {
         this.bossAttackCooldownSec = Math.max(0, this.bossAttackCooldownSec - dtSec);
         if (this.bossAttackCooldownSec <= 0) {
-          this.bossAttackCooldownSec = this.bossAttackMaxSec;
-          this._triggerBossMechanic();
+          this.bossAttackCooldownSec = Math.max(6, Number(this.bossAttackMaxSec || 12));
+          try {
+            this._triggerBossMechanic();
+          } catch (_) {}
         }
       }
 
@@ -1175,7 +1181,7 @@
       // v104: استيقاظ الحارس المطلق فور كسر الرقم القياسي + عدم خصم ضرر حركة الاستيقاظ من صحته
       const supTarget = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
       let justAwakenedSupreme = false;
-      if (!this.isExtractionMode() && this.mode !== "pvp" && this.mode !== "practice" && supTarget > 0 && this.supremePhase === 0 && this.score > supTarget) {
+      if (!this.isExtractionMode() && !this.isWeeklyFairMode() && this.mode !== "pvp" && this.mode !== "practice" && supTarget > 0 && this.supremePhase === 0 && this.score > supTarget) {
         this._awakenSupremeGuardian(supTarget);
         justAwakenedSupreme = true;
       }
@@ -1343,7 +1349,7 @@
       }
       const supTargetSk = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
       let justAwakenedSk = false;
-      if (!this.isExtractionMode() && this.mode !== "pvp" && this.mode !== "practice" && supTargetSk > 0 && this.supremePhase === 0 && this.score > supTargetSk) {
+      if (!this.isExtractionMode() && !this.isWeeklyFairMode() && this.mode !== "pvp" && this.mode !== "practice" && supTargetSk > 0 && this.supremePhase === 0 && this.score > supTargetSk) {
         this._awakenSupremeGuardian(supTargetSk);
         justAwakenedSk = true;
       }
@@ -1426,7 +1432,7 @@
       this.score += this._scaleSupremeScore(Math.max(5, Math.round(((wasBoss ? 250 : 80) * this.floor * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
 
       const supTargetFl = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
-      if (!this.isExtractionMode() && this.mode !== "pvp" && this.mode !== "practice" && supTargetFl > 0 && this.supremePhase === 0 && this.score > supTargetFl) {
+      if (!this.isExtractionMode() && !this.isWeeklyFairMode() && this.mode !== "pvp" && this.mode !== "practice" && supTargetFl > 0 && this.supremePhase === 0 && this.score > supTargetFl) {
         this._awakenSupremeGuardian(supTargetFl);
         return;
       }
@@ -1509,9 +1515,7 @@
       this.floor++;
       this.isBossFloor = this.floor % 5 === 0;
       this.bossAttackCooldownSec = this.bossAttackMaxSec;
-      this.bossTheme = window.MoaathTowerAssets
-        ? window.MoaathTowerAssets.getBossForFloor(this.floor, this.floor >= 10 && this.mode === 'record' ? this.nemesisBoss : null)
-        : { tier: 1, name: "حارس البرج", accent: "#f59e0b", bgTop: "#1c1917", bgBot: "#451a03" };
+      this.bossTheme = this._resolveActiveFloorTheme(this.floor);
 
       // معدّل الطابق كل طابقين
       this.floorModifier = this.floor % 2 === 0
@@ -1673,5 +1677,5 @@
     destroy() { this.stopTimer(); this.listeners = {}; }
   }
 
-  window.MoaathTowerEngine = { version: "4.6", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
+  window.MoaathTowerEngine = { version: "4.7", PERSONA_SKILLS, loadDailyQuests, TowerEngine };
 })();
