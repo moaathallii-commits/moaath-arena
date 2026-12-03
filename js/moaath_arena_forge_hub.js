@@ -8,10 +8,14 @@
     "js/local_cache_manager.js",
     "js/forge_vfx_sfx.js",
     "js/tower_weapon_engine.js",
+    "js/tower_ascent_map.js",
     "js/extraction_tower_ui.js",
+    "js/blacksmith_voice_engine.js",
+    "js/blacksmith_3d_stage.js",
     "js/blacksmith_voice_kb.js",
     "js/forge_workshop_ui.js",
     "js/marketplace_ui.js",
+    "js/anvil_valley_hub_25d.js",
     "js/admin_forge_liveops.js"
   ];
 
@@ -34,7 +38,8 @@
 
   const TOOL_DESC_FALLBACK = {
     tool_instant_extract: "خروج فوري آمن بجميع غنائمك من أي طابق عند الخطر.",
-    tool_bomb_detector: "يكشف قنابل البرج والفخاخ المخفية قبل انفجارها.",
+    tool_bomb_defuser: "يكشف القنابل الموقوتة للزعماء ويُبطلها فوراً مع كشف المكعبات المخفية.",
+    tool_bomb_detector: "يكشف القنابل الموقوتة للزعماء ويُبطلها فوراً مع كشف المكعبات المخفية.",
     tool_chrono_vial: "يجمّد مؤقت القتال مؤقتاً لتنفيذ كومبو قاتل.",
     tool_field_oil: "يُصلح +40% من متانة سلاحك ميدانياً داخل البرج.",
     tool_arcane_charge: "يشحن طاقة كتاب المهارات السحري فوراً.",
@@ -45,7 +50,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=117";
+      s.src = src + "?v=127";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -161,16 +166,32 @@
         padding-bottom: 58px !important;
         box-sizing: border-box !important;
       }
-      body:not(.ma-in-extraction-mode) #ma-extraction-hud {
+      body:not(.ma-in-extraction-mode) #ma-extraction-hud,
+      #moaathTowerOverlay.hidden #ma-extraction-hud,
+      #moaathTowerOverlay[style*="display: none"] #ma-extraction-hud,
+      #moaathTowerOverlay[style*="display:none"] #ma-extraction-hud {
         display: none !important;
       }
       body.ma-in-extraction-mode .ma-ext-hidden {
         display: none !important;
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
-      .ma-stable-fever-slot {
-        min-height: 28px !important;
-        box-sizing: border-box !important;
+      /* v2.4.1: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
+      body.ma-in-extraction-mode #tmOverkillBanner941,
+      body.ma-in-extraction-mode [id*="OverkillBanner"],
+      body.ma-in-extraction-mode [id*="CombatBanner"],
+      .tm-combat-banner941,
+      body.ma-in-extraction-mode .tm-combat-banner941,
+      body.ma-in-extraction-mode [id*="overkill"],
+      body.ma-in-extraction-mode [class*="overkill"] {
+        top: 52px !important;
+        bottom: auto !important;
+        z-index: 99992 !important;
+        pointer-events: none !important;
+      }
+      body.ma-in-extraction-mode [id*="fever"],
+      body.ma-in-extraction-mode [class*="fever"] {
+        transition: opacity 0.15s ease !important;
       }
       /* Neutralize violent screen-shake classes across Tower gameplay for rock-solid smoothness */
       .tm11-shaking,
@@ -211,8 +232,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.1.1",
-    build: 117,
+    version: "2.4.1",
+    build: 127,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -474,8 +495,8 @@
         badge.style.color = "#4ade80";
         badge.innerHTML = `
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-            <span style="color:#fde047;font-weight:900;">🪙 ${mainBal.toLocaleString()} عملة</span>
-            ${bonusBal > 0 ? `<span style="color:#38bdf8;">🧪 تجربة: ${bonusBal.toLocaleString()}</span>` : ""}
+            <span style="color:#fde047;font-weight:900;">🪙 ${mainBal.toLocaleString("en-US")} عملة</span>
+            ${bonusBal > 0 ? `<span style="color:#38bdf8;">🧪 تجربة: ${bonusBal.toLocaleString("en-US")}</span>` : ""}
             <span style="color:#cbd5e1;">⚔️ أسلحة: ${wpnCount}</span>
             <span style="color:#86efac;">🎫 تذاكر: ${tk.remaining}/${tk.max}</span>
           </div>
@@ -497,10 +518,29 @@
             showToast(`تم نسخ معرّف الحدادة: ${st.uid}`);
           };
         }
+        const bsTab = document.querySelector('#ma-forge-modal .ma-hub-tab[data-tab="blacksmith"]');
+        if (bsTab) {
+          const dc = st.daily_contract || {};
+          const dcReady = !dc.claimed && Number(dc.progress || 0) >= Number(dc.target || 1);
+          bsTab.innerHTML = dcReady
+            ? `🧙‍♂️ الحداد الأسطوري <span style="display:inline-block;padding:0 5px;border-radius:999px;background:#22c55e;color:#052e16;font-size:9.5px;font-weight:900;">🎁</span>`
+            : `🧙‍♂️ الحداد الأسطوري`;
+        }
       } else {
         badge.style.color = "#fbbf24";
         badge.textContent = "متصل بخادم الحدادة ✓ — سجّل دخولك داخل اللعبة لتفعيل المحفظة والمخزون.";
       }
+    },
+
+    async openTower(towerId) {
+      if (towerId && global.MoaathTowerAscentMap) {
+        global.MoaathTowerAscentMap.selectedTowerId = towerId;
+        global.MoaathTowerAscentMap._savedScrollTop = null;
+      }
+      if (global.MoaathExtractionTowerUI) {
+        global.MoaathExtractionTowerUI.towerViewMode = "ascent";
+      }
+      return this.open("towers");
     },
 
     async open(tabName, subWing = null) {
@@ -511,7 +551,17 @@
       }
       const modal = document.getElementById("ma-forge-modal");
       if (modal) {
-        modal.classList.add("open");
+        if (!modal.classList.contains("open")) {
+        try { window.history.pushState({ maForgeOpen: true }, ""); } catch (_) {}
+      }
+      modal.classList.add("open");
+        // v2.4.1: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
+        if (global.ArenaApp && global.ArenaApp.profile && typeof global.ArenaApp.profile.points === "number") {
+          if (this.playerState && typeof this.playerState === "object") {
+            this.playerState.arena_points = Number(global.ArenaApp.profile.points);
+          }
+          this.updateStatusBadge();
+        }
         this.renderTab(this.activeTab);
         await this.syncLiveData();
         this.renderTab(this.activeTab);
@@ -521,6 +571,12 @@
     close() {
       const modal = document.getElementById("ma-forge-modal");
       if (modal) modal.classList.remove("open");
+      if (global.MoaathBlacksmith3D && typeof global.MoaathBlacksmith3D.destroy === "function") global.MoaathBlacksmith3D.destroy();
+      if (global.MoaathBlacksmithVoice && typeof global.MoaathBlacksmithVoice.stop === "function") global.MoaathBlacksmithVoice.stop();
+      if (global.MoaathTowerAscentMap && typeof global.MoaathTowerAscentMap.stopWeather === "function") global.MoaathTowerAscentMap.stopWeather();
+      if (global.ArenaApp && typeof global.ArenaApp.syncProfile === "function") {
+        global.ArenaApp.syncProfile().catch(() => {});
+      }
     },
 
     mount(rootId = "moaath-forge-hub-root") {
@@ -551,7 +607,7 @@
           <div class="ma-hub-header">
             <div class="ma-hub-title">
               <img src="assets/forge/npc_legendary_blacksmith.webp" alt="" style="width:28px;height:28px;object-fit:contain;" onerror="this.style.display='none'" />
-              <span>قلعة الحدادة والأبراج الخمسة • v${this.version}</span>
+              <span>أبراج السندان — Anvil Towers • v${this.version}</span>
             </div>
             <button type="button" class="ma-hub-close" id="ma-hub-close-btn">إغلاق ✕</button>
           </div>
@@ -606,17 +662,28 @@
       });
       const content = document.getElementById("ma-hub-content");
       if (!content) return;
+      if (tab !== "blacksmith") {
+        if (global.MoaathBlacksmith3D && typeof global.MoaathBlacksmith3D.destroy === "function") global.MoaathBlacksmith3D.destroy();
+        if (global.MoaathBlacksmithVoice && typeof global.MoaathBlacksmithVoice.stop === "function") global.MoaathBlacksmithVoice.stop();
+      }
       content.innerHTML = "";
 
+      if (tab !== "towers" && global.MoaathTowerAscentMap && typeof global.MoaathTowerAscentMap.stopWeather === "function") {
+        global.MoaathTowerAscentMap.stopWeather();
+      }
       if (tab === "forge") {
-        if (global.MoaathForgeWorkshopUI) global.MoaathForgeWorkshopUI.mount("ma-hub-content");
+        if (global.MoaathForgeWorkshopUI) {
+          global.MoaathForgeWorkshopUI.mount("ma-hub-content");
+        } else {
+          content.innerHTML = `<div class="ma-hub-card" style="text-align:center;color:#fde047;">🔥 جاري تحميل ورشة الحدادة...</div>`;
+          loadScript("js/forge_workshop_ui.js").then(() => {
+            if (this.activeTab === "forge" && global.MoaathForgeWorkshopUI) global.MoaathForgeWorkshopUI.mount("ma-hub-content");
+          }).catch(() => {});
+        }
       } else if (tab === "towers") {
         if (global.MoaathExtractionTowerUI) global.MoaathExtractionTowerUI.mount("ma-hub-content");
       } else if (tab === "tools") {
         const live = this.liveCatalog;
-        const tools = live && live.limited_tools
-          ? Object.values(live.limited_tools)
-          : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.LIMITED_TOOLS) || {});
         const mats = live && live.materials
           ? Object.values(live.materials)
           : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.MATERIALS) || {});
@@ -626,13 +693,14 @@
 
         let totalSellableValue = 0;
         mats.forEach((m) => {
+          if (!m || String(m.id || "").startsWith("bp_mythic_")) return;
           const b = myMats[m.id] || {};
           totalSellableValue += Number(b.standard || 0) * Number(m.refPrice || 0);
         });
 
         const ownedToolsHtml = myTools.length ? `
           <div class="ma-hub-card" style="border-color:#22c55e;">
-            <h3 style="margin:0 0 8px;color:#4ade80;font-size:14px;">🎒 أدواتك المملوكة الجاهزة (${myTools.length})</h3>
+            <h3 style="margin:0 0 8px;color:#4ade80;font-size:14px;">🎒 أدواتك التكتيكية المملوكة (${myTools.length})</h3>
             <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
               ${myTools.map((mt) => `
                 <div style="flex:0 0 auto;background:#0b1120;border:1px solid #22c55e66;border-radius:10px;padding:7px 10px;display:flex;align-items:center;gap:7px;">
@@ -645,41 +713,22 @@
               `).join("")}
             </div>
           </div>
-        ` : "";
+        ` : `
+          <div class="ma-hub-card" style="border-color:#334155;">
+            <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">🎒 لا تملك أدوات تكتيكية مفعّلة في حقيبتك حالياً.</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <button type="button" id="ma-inv-go-bs-tools" style="padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">🧰 متجر أدوات الحداد</button>
+              <button type="button" id="ma-inv-go-bs-sell" style="padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">💰 بيع الخامات (100%)</button>
+            </div>
+          </div>
+        `;
 
         content.innerHTML = `
           ${ownedToolsHtml}
           <div class="ma-hub-card">
-            <h3 style="margin:0 0 10px;color:#fbbf24;font-size:15px;">🧰 متجر أدوات الحداد الأسطوري (+SS)</h3>
-            <div class="ma-hub-grid">
-              ${tools.map((t) => {
-                const id = t.id;
-                const name = t.ar || t.nameAr || id;
-                const desc = t.descAr || t.descriptionAr || TOOL_DESC_FALLBACK[id] || "أداة تكتيكية نادرة محدودة الاستخدام.";
-                const icon = this.resolveAssetIcon(id);
-                const uses = t.maxUses || t.maxStack || 3;
-                const price = this.getBlacksmithPrice(t);
-                const scopeTag = t.usableIn === "forge_upgrade" ? "⚒️ للسندان" : "🗼 للبرج";
-                return `
-                  <div class="ma-hub-item">
-                    <div>
-                      <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
-                      <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
-                      <div style="font-size:9.5px;color:#7dd3fc;margin-top:2px;">${scopeTag} • شحنات: ${uses}</div>
-                      <div style="font-size:10px;color:#94a3b8;margin:4px 0;line-height:1.45;">${desc}</div>
-                      <div style="font-size:11px;color:#fbbf24;font-weight:800;">🪙 ${price} عملة</div>
-                    </div>
-                    <button type="button" class="ma-buy-tool-btn" data-tool="${id}" style="width:100%;margin-top:7px;padding:6px;border:none;border-radius:7px;background:#d97706;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">شراء (${price} عملة)</button>
-                  </div>
-                `;
-              }).join("")}
-            </div>
-          </div>
-
-          <div class="ma-hub-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-              <h3 style="margin:0;color:#38bdf8;font-size:15px;">💎 حقيبة الخامات وقيمتها عند الحداد</h3>
-              <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;font-weight:800;">قيمة القابل للبيع: ${totalSellableValue.toLocaleString()} عملة</span>
+              <h3 style="margin:0;color:#38bdf8;font-size:15px;">💎 حقيبة الخامات والمخططات</h3>
+              <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;font-weight:800;">قيمة القابل للبيع: ${totalSellableValue.toLocaleString("en-US")} عملة</span>
             </div>
             <div class="ma-hub-grid">
               ${mats.map((m) => {
@@ -695,24 +744,23 @@
                     <div>
                       <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
                       <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
-                      <div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر المرجعي: ${refP} عملة</div>
-                      <div style="font-size:10px;color:#86efac;">✦ أصلي (قابل للبيع): ${stdQty}</div>
+                      ${id.startsWith("bp_mythic_")
+                        ? `<div style="font-size:9.5px;color:#c084fc;margin:3px 0;">👑 لصياغة السلاح الخارق أو السوق فقط</div>`
+                        : `<div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر عند الحداد: ${refP} عملة</div>`}
+                      <div style="font-size:10px;color:#86efac;">✦ أصلي${id.startsWith("bp_mythic_") ? "" : " (قابل للبيع)"}: ${stdQty}</div>
                       <div style="font-size:10px;color:#94a3b8;">⚒️ تذكرة (للتصنيع): ${lowQty}</div>
                     </div>
-                    ${stdQty > 0 ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">بيع 1 للحداد (+${refP})</button>` : ""}
+                    ${stdQty > 0 && !id.startsWith("bp_mythic_") ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">بيع 1 للحداد (+${refP})</button>` : ""}
                   </div>
                 `;
               }).join("")}
             </div>
           </div>
         `;
-        content.querySelectorAll(".ma-buy-tool-btn").forEach((btn) => {
-          btn.addEventListener("click", async () => {
-            const res = await this.apiPost("/api/blacksmith/buy-item", { item_id: btn.getAttribute("data-tool") }, { idempotent: true });
-            showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "تم الشراء من الحداد الأسطوري بنجاح!" : "تعذّر الشراء."), !(res && res.ok));
-            if (res && res.ok) { await this.syncLiveData(); this.renderTab("tools"); }
-          });
-        });
+        const goTools = content.querySelector("#ma-inv-go-bs-tools");
+        if (goTools) goTools.addEventListener("click", () => this.open("blacksmith", "tools"));
+        const goSell = content.querySelector("#ma-inv-go-bs-sell");
+        if (goSell) goSell.addEventListener("click", () => this.open("blacksmith", "buyback"));
         content.querySelectorAll(".ma-sell-mat-btn").forEach((btn) => {
           btn.addEventListener("click", async () => {
             const res = await this.apiPost("/api/blacksmith/sell-materials", { item_id: btn.getAttribute("data-mat"), qty: 1, quality: "standard" }, { idempotent: true });
@@ -740,6 +788,67 @@
       }
       this.ready = true;
       this.mount();
+
+      // v2.4.1: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
+      const applyBranding = () => {
+        try {
+          if (document.title && (document.title.includes("معاذ") || document.title.includes("Moaath"))) {
+            document.title = "أبراج السندان — Anvil Towers";
+          }
+          document.querySelectorAll("h1, h2, h3, strong, span, div, a, button").forEach((el) => {
+            if (el.children && el.children.length > 0) return;
+            const txt = (el.textContent || "").trim();
+            if (!txt) return;
+            if (txt.includes("عالم تحديات معاذ")) {
+              el.textContent = txt.replace(/عالم تحديات معاذ/g, "أبراج السندان");
+            } else if (txt.includes("عالم التحديات")) {
+              el.textContent = txt.replace(/عالم التحديات/g, "أبراج السندان");
+            } else if (txt.includes("عالم معاذ")) {
+              el.textContent = txt.replace(/عالم معاذ/g, "أبراج السندان");
+            } else if (txt.includes("عملة معاذ")) {
+              el.textContent = txt.replace(/عملة معاذ/g, "عملة السندان");
+            } else if (txt.includes("999999") && txt.includes("XP")) {
+              el.textContent = "👑 يُفتح حصراً بهزيمة الحارس المطلق";
+            }
+          });
+          let fav = document.querySelector("link[rel*='icon']");
+          if (fav && !String(fav.href || "").includes("anvil_towers_icon")) {
+            fav.href = "./assets/branding/anvil_towers_icon_192.png";
+          }
+        } catch (_) {}
+      };
+      applyBranding();
+      setTimeout(applyBranding, 900);
+      setTimeout(applyBranding, 2600);
+
+      // v2.4.1: Clean Hardware Back Button handling when Forge Modal is open
+      window.addEventListener("popstate", (ev) => {
+        const subModal = document.getElementById("ma-sub-modal");
+        const forgeModal = document.getElementById("ma-forge-modal");
+        if (subModal && subModal.classList.contains("open")) {
+          this.closeModal();
+          if (ev && typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+          return;
+        }
+        if (forgeModal && forgeModal.classList.contains("open")) {
+          this.close();
+          if (ev && typeof ev.stopImmediatePropagation === "function") ev.stopImmediatePropagation();
+        }
+      }, true);
+      setInterval(() => {
+        const hud = document.getElementById("ma-extraction-hud");
+        if (!hud) return;
+        const ov = document.getElementById("moaathTowerOverlay");
+        const ovVisible = Boolean(
+          ov &&
+          !ov.classList.contains("hidden") &&
+          ov.style.display !== "none" &&
+          ov.getBoundingClientRect().width > 120
+        );
+        if (!ovVisible || !global.__MOAATH_EXTRACTION_ACTIVE__) {
+          hud.remove();
+        }
+      }, 400);
       this.initFcmPush(false).catch(() => {});
       if (this._pendingPushTab) {
         const pt = this._pendingPushTab;

@@ -1,0 +1,952 @@
+// Anvil Towers — Living 2.5D "Anvil Valley" Hub v2.4.1 (AAA Visuals + Smart Drop-Value Motivator)
+// Zero-WebGL 60fps GPU Parallax + Inertial Drag + 5-Tower Smart Loot Values + 5th-Tower Aspiration Bar
+(function (global) {
+  "use strict";
+
+  const VIEW_MODE_KEY = "anvil_valley_view_mode_v241";
+  const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+
+  const TOWER_DROP_TIERS = {
+    tower_flame_ash: {
+      tier: 1, icon: "🔥", shortAr: "اللهب والرماد", accent: "#f97316",
+      xPct: 16, yPct: 33, depth: 0.78,
+      valueRangeAr: "10–150 🪙", maxSingleAr: "150 🪙", recommendedWpn: "+0 إلى +3",
+      mats: ["mat_scrap", "mat_steel", "mat_boss_shard"],
+      summitTag: "نصل البركان الخارق",
+      defaultMin: 10, defaultMax: 150
+    },
+    tower_frost_storm: {
+      tier: 2, icon: "❄️", shortAr: "الصقيع والعاصفة", accent: "#38bdf8",
+      xPct: 33, yPct: 24, depth: 0.72,
+      valueRangeAr: "25–320 🪙", maxSingleAr: "320 🪙", recommendedWpn: "+4 إلى +6",
+      mats: ["mat_steel", "mat_boss_shard", "mat_energy_core"],
+      summitTag: "قلب الصقيع الأسطوري",
+      defaultMin: 25, defaultMax: 320
+    },
+    tower_four_legends: {
+      tier: 5, icon: "👑", shortAr: "برج الأساطير (ط500)", accent: "#facc15",
+      xPct: 50, yPct: 16, depth: 0.62, featured: true,
+      valueRangeAr: "250–1,200+ 🪙", maxSingleAr: "👑 خزينة", recommendedWpn: "+7 إلى +10",
+      mats: ["mat_energy_core", "mat_protect_stone", "mat_blueprint"],
+      summitTag: "خزينة الأساطير + أسلحة +SS",
+      defaultMin: 250, defaultMax: 1200
+    },
+    tower_roots_venom: {
+      tier: 3, icon: "🌿", shortAr: "الجذور والسموم", accent: "#22c55e",
+      xPct: 68, yPct: 24, depth: 0.72,
+      valueRangeAr: "55–480 🪙", maxSingleAr: "480 🪙", recommendedWpn: "+5 إلى +8",
+      mats: ["mat_boss_shard", "mat_energy_core", "mat_protect_stone"],
+      summitTag: "منجل الجذور السامّة",
+      defaultMin: 55, defaultMax: 480
+    },
+    tower_dawn_eclipse: {
+      tier: 4, icon: "🌑", shortAr: "الكسوف والفجر", accent: "#a855f7",
+      xPct: 84, yPct: 33, depth: 0.78,
+      valueRangeAr: "110–780 🪙", maxSingleAr: "780 🪙", recommendedWpn: "+7 إلى +9",
+      mats: ["mat_energy_core", "mat_protect_stone", "mat_blueprint"],
+      summitTag: "فجر السماء الأسطوري",
+      defaultMin: 110, defaultMax: 780
+    }
+  };
+
+  const FOREGROUND_PINS = [
+    {
+      id: "market_pvp",
+      label: "السوق & PvP",
+      icon: "🏪",
+      xPct: 19,
+      yPct: 72,
+      depth: 1.05,
+      accent: "#38bdf8",
+      badgeFn: () => {
+        const c = global.ArenaApp && Array.isArray(global.ArenaApp._pvpCache232) ? global.ArenaApp._pvpCache232.length : 0;
+        return c > 0 ? `⚔️ ${fmt(c)} PvP • 2%` : "تداول 2%";
+      },
+      action: () => global.MoaathForgeHub && global.MoaathForgeHub.open("market")
+    },
+    {
+      id: "forge_home",
+      label: "ورشة السندان (+SS)",
+      icon: "⚒️",
+      xPct: 50,
+      yPct: 68,
+      depth: 1.0,
+      accent: "#f97316",
+      badgeFn: (hub) => {
+        const dc = (hub && hub.playerState && hub.playerState.daily_contract) || {};
+        if (!dc.claimed && Number(dc.progress || 0) >= Number(dc.target || 1)) return "🎁 عقد الحداد جاهز!";
+        const wCnt = Object.keys((hub && hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {}).length;
+        return wCnt > 0 ? `⚔️ ${fmt(wCnt)} سلاح • 🧙‍♂️ 3D` : "اصنع سلاحك";
+      },
+      action: () => global.MoaathForgeHub && global.MoaathForgeHub.open("forge")
+    },
+    {
+      id: "weekly_record",
+      label: "منصة الأبطال",
+      icon: "🏆",
+      xPct: 82,
+      yPct: 69,
+      depth: 1.05,
+      accent: "#facc15",
+      badgeFn: () => {
+        const w = global.ArenaApp && global.ArenaApp.weeklyData && global.ArenaApp.weeklyData.tower_match;
+        return w ? `🪙 ${fmt(w.poolPts)} الوعاء` : "🏆 5 عملات";
+      },
+      action: () => global.ArenaApp && global.ArenaApp.switchTab && global.ArenaApp.switchTab("weekly")
+    }
+  ];
+
+  function playForgeChime(pitch = 540) {
+    try {
+      if (global.MythicFX && global.MythicFX.muted) return;
+      const AC = global.AudioContext || global.webkitAudioContext;
+      if (!AC) return;
+      if (!AnvilValleyHub._ac) AnvilValleyHub._ac = new AC();
+      const ctx = AnvilValleyHub._ac;
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(pitch, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 1.4, ctx.currentTime + 0.11);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.16);
+      if (navigator.vibrate) navigator.vibrate(12);
+    } catch (_) {}
+  }
+
+  function injectStyles() {
+    if (document.getElementById("av25d-styles")) return;
+    const st = document.createElement("style");
+    st.id = "av25d-styles";
+    st.textContent = `
+      #av25d-root {
+        margin: 0 0 10px;
+        width: 100%;
+        direction: rtl;
+        font-family: system-ui, -apple-system, Tahoma, sans-serif;
+      }
+      .av25d-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 7px;
+      }
+      .av25d-title-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.76rem;
+        font-weight: 900;
+        color: #fef08a;
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.96));
+        border: 1.5px solid rgba(250, 204, 21, 0.55);
+        border-radius: 999px;
+        padding: 4px 11px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      }
+      .av25d-live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #22c55e;
+        box-shadow: 0 0 8px #4ade80;
+        display: inline-block;
+      }
+      .av25d-mode-toggle {
+        display: inline-flex;
+        background: rgba(11, 17, 32, 0.95);
+        border: 1.5px solid rgba(250, 204, 21, 0.42);
+        border-radius: 999px;
+        padding: 2px;
+        gap: 2px;
+      }
+      .av25d-mode-btn {
+        border: none;
+        background: transparent;
+        color: #cbd5e1;
+        font-size: 0.68rem;
+        font-weight: 800;
+        padding: 4px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: background 0.18s, color 0.18s;
+      }
+      .av25d-mode-btn.active {
+        background: linear-gradient(135deg, #fde047, #d97706);
+        color: #1c1002;
+      }
+
+      /* 2.5D Panorama Viewport */
+      .av25d-viewport {
+        position: relative;
+        width: 100%;
+        height: 332px;
+        border-radius: 22px;
+        overflow: hidden;
+        border: 1.5px solid rgba(250, 204, 21, 0.58);
+        background: radial-gradient(ellipse at 50% 18%, #1d2b4e 0%, #0a1224 58%, #040710 100%);
+        box-shadow: 0 16px 38px rgba(0, 0, 0, 0.72), inset 0 0 28px rgba(245, 158, 11, 0.16);
+        touch-action: none;
+        cursor: grab;
+        user-select: none;
+        -webkit-user-select: none;
+        transform-origin: center center;
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease;
+      }
+      .av25d-viewport:active { cursor: grabbing; }
+      .av25d-viewport.is-zooming {
+        transform: scale(1.13);
+        filter: brightness(1.15);
+      }
+
+      .av25d-world-canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 158%;
+        height: 100%;
+        direction: ltr;
+        will-change: transform;
+      }
+      .av25d-bg-photo {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center 46%;
+        opacity: 0;
+        transition: opacity 0.4s ease;
+        pointer-events: none;
+        filter: saturate(1.14) contrast(1.06);
+      }
+      .av25d-bg-photo.loaded { opacity: 1; }
+
+      .av25d-vignette {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(180deg, rgba(5, 9, 20, 0.42) 0%, transparent 20%, transparent 74%, rgba(5, 9, 20, 0.72) 100%);
+        pointer-events: none;
+        z-index: 4;
+      }
+      .av25d-embers {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 5;
+      }
+
+      /* Side Quick-Pan Arrows */
+      .av25d-pan-arrow {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 10;
+        width: 28px;
+        height: 44px;
+        border-radius: 10px;
+        border: 1px solid rgba(250, 204, 21, 0.48);
+        background: rgba(7, 12, 24, 0.72);
+        color: #fde047;
+        font-size: 0.95rem;
+        font-weight: 900;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(4px);
+      }
+      .av25d-pan-arrow.left { left: 6px; }
+      .av25d-pan-arrow.right { right: 6px; }
+
+      /* Gilded Dark-Glass Landmark Pills (matching approved AAA mockup!) */
+      .av25d-glass-pin {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        z-index: 7;
+        direction: rtl;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 4px 8px;
+        border-radius: 11px;
+        background: rgba(8, 14, 28, 0.84);
+        backdrop-filter: blur(6px);
+        border: 1.5px solid var(--pin-c, #facc15);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72), 0 0 14px var(--pin-glow, rgba(250, 204, 21, 0.28));
+        cursor: pointer;
+        color: #f8fafc;
+        transition: transform 0.14s ease, box-shadow 0.18s ease;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .av25d-glass-pin:active { transform: translate(-50%, -50%) scale(0.93); }
+      .av25d-glass-pin.is-selected {
+        transform: translate(-50%, -50%) scale(1.09);
+        background: rgba(15, 23, 42, 0.96);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.85), 0 0 22px var(--pin-c, #facc15);
+        z-index: 8;
+      }
+      .av25d-glass-pin.is-featured {
+        border-width: 2px;
+        background: linear-gradient(145deg, rgba(48, 30, 8, 0.9), rgba(11, 17, 32, 0.92));
+      }
+      .av25d-gp-title {
+        font-size: 0.65rem;
+        font-weight: 900;
+        white-space: nowrap;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        color: #fff;
+      }
+      .av25d-gp-val {
+        font-size: 0.6rem;
+        font-weight: 900;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: rgba(250, 204, 21, 0.16);
+        border: 1px solid rgba(250, 204, 21, 0.5);
+        color: #fde047;
+        white-space: nowrap;
+      }
+      .av25d-gp-locked {
+        color: #94a3b8;
+        border-color: rgba(148, 163, 184, 0.45);
+        background: rgba(30, 41, 59, 0.65);
+      }
+
+      /* Smart Drop-Value Motivator Card (Below Valley) */
+      .av25d-loot-card {
+        margin-top: 8px;
+        border-radius: 18px;
+        padding: 10px 11px;
+        background: linear-gradient(155deg, rgba(18, 28, 52, 0.96), rgba(7, 12, 24, 0.98));
+        border: 1.5px solid var(--lc-c, rgba(250, 204, 21, 0.55));
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      }
+      .av25d-tier-ladder {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+        margin: 7px 0 8px;
+      }
+      .av25d-tier-step {
+        border-radius: 10px;
+        padding: 5px 3px;
+        text-align: center;
+        background: rgba(7, 12, 24, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        cursor: pointer;
+        transition: transform 0.12s, border-color 0.18s;
+      }
+      .av25d-tier-step.active {
+        border-color: var(--ts-c, #facc15);
+        background: rgba(30, 41, 59, 0.92);
+        box-shadow: 0 0 12px var(--ts-glow, rgba(250, 204, 21, 0.3));
+        transform: translateY(-2px);
+      }
+      .av25d-tier-step.is-fifth {
+        border-color: rgba(250, 204, 21, 0.6);
+        background: linear-gradient(180deg, rgba(120, 53, 15, 0.35), rgba(7, 12, 24, 0.92));
+      }
+      .av25d-mats-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin: 6px 0 8px;
+      }
+      .av25d-mat-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 7px;
+        border-radius: 9px;
+        background: rgba(2, 6, 23, 0.86);
+        border: 1px solid rgba(250, 204, 21, 0.28);
+        font-size: 0.67rem;
+        color: #e2e8f0;
+      }
+      .av25d-mat-pill img {
+        width: 17px;
+        height: 17px;
+        object-fit: contain;
+      }
+
+      /* 3 Gilded Circular Action Orbs (matching approved AAA mockup!) */
+      .av25d-orbs-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-top: 10px;
+        text-align: center;
+      }
+      .av25d-orb-btn {
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        color: #f8fafc;
+        font-size: 0.74rem;
+        font-weight: 900;
+        padding: 2px;
+      }
+      .av25d-orb-circle {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        background: radial-gradient(circle at 35% 30%, #243456, #090f1f);
+        border: 2.5px solid #d4af37;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65), inset 0 0 14px rgba(250, 204, 21, 0.25);
+        transition: transform 0.12s ease;
+      }
+      .av25d-orb-btn:active .av25d-orb-circle { transform: scale(0.92); }
+
+      /* Clean Living-World Mode: hide redundant classic cards & duplicate Book strip */
+      body.av25d-active #tab-home .hero-game-card.tower,
+      body.av25d-active #tab-home #v105ForgeQuickBar,
+      body.av25d-active #tab-home #v94QuickStrip {
+        display: none !important;
+      }
+      body.lite-fx .av25d-embers { display: none !important; }
+    `;
+    document.head.appendChild(st);
+  }
+
+  const AnvilValleyHub = {
+    version: "2.4.1",
+    mode: localStorage.getItem(VIEW_MODE_KEY) || "25d",
+    selectedTowerId: "tower_flame_ash",
+    panPct: 50,
+    _velX: 0,
+    _inertiaRaf: null,
+    _emberRaf: null,
+    _embers: [],
+    _ac: null,
+    _mounted: false,
+
+    getMode() {
+      return this.mode === "classic" ? "classic" : "25d";
+    },
+
+    setMode(m) {
+      this.mode = m === "classic" ? "classic" : "25d";
+      try { localStorage.setItem(VIEW_MODE_KEY, this.mode); } catch (_) {}
+      document.body.classList.toggle("av25d-active", this.mode === "25d");
+      this.render();
+    },
+
+    _computeTowerLootRange(tid, hub) {
+      const meta = TOWER_DROP_TIERS[tid] || TOWER_DROP_TIERS.tower_flame_ash;
+      const liveMats = (hub && hub.liveCatalog && hub.liveCatalog.materials) || {};
+      const prices = meta.mats
+        .map((mId) => Number((liveMats[mId] && liveMats[mId].refPrice) || 0))
+        .filter((p) => p > 0);
+      if (!prices.length) {
+        return { minVal: meta.defaultMin, maxVal: meta.defaultMax, label: meta.valueRangeAr };
+      }
+      const minP = Math.min(...prices);
+      const maxP = Math.max(...prices);
+      const tierMult = meta.tier === 5 ? 4.5 : (1 + (meta.tier - 1) * 0.55);
+      const estMin = Math.max(meta.defaultMin, Math.round(minP));
+      const estMax = Math.max(meta.defaultMax, Math.round(maxP * tierMult));
+      return {
+        minVal: estMin,
+        maxVal: estMax,
+        label: meta.tier === 5 ? `👑 ${fmt(estMin)}–${fmt(estMax)}+ 🪙` : `🪙 ${fmt(estMin)}–${fmt(estMax)}`
+      };
+    },
+
+    _getBestWeaponLevel() {
+      const hub = global.MoaathForgeHub;
+      const wpns = Object.values((hub && hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {});
+      if (!wpns.length) return 0;
+      return wpns.reduce((mx, w) => Math.max(mx, Number(w.upgrade_level || 0)), 0);
+    },
+
+    mount() {
+      injectStyles();
+      const tabHome = document.getElementById("tab-home");
+      if (!tabHome) return;
+      document.body.classList.toggle("av25d-active", this.getMode() === "25d");
+
+      let root = document.getElementById("av25d-root");
+      if (!root) {
+        root = document.createElement("div");
+        root.id = "av25d-root";
+        const compBar = tabHome.querySelector(".companion-bar");
+        if (compBar && compBar.nextSibling) {
+          tabHome.insertBefore(root, compBar.nextSibling);
+        } else {
+          tabHome.insertBefore(root, tabHome.firstChild);
+        }
+      }
+      this._mounted = true;
+      this.render();
+    },
+
+    render() {
+      const root = document.getElementById("av25d-root");
+      if (!root) return;
+      const is25d = this.getMode() === "25d";
+      const hub = global.MoaathForgeHub;
+      const client = global.MoaathForgeTowerClient;
+      const releases = (hub && hub.liveCatalog && hub.liveCatalog.catalog_releases && hub.liveCatalog.catalog_releases.towers) || {};
+      const isSandbox = Boolean(hub && hub.playerState && hub.playerState.is_sandbox);
+      const pools = (client && client.poolsData && client.poolsData.pools) || {};
+      const fourTreasury = (client && client.poolsData && client.poolsData.four_legends_treasury) || { pool_amount: 0 };
+      const liveMats = (hub && hub.liveCatalog && hub.liveCatalog.materials) || {};
+
+      const headerBar = `
+        <div class="av25d-topbar">
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ: 2.5D</span>
+          <div class="av25d-mode-toggle">
+            <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ 2.5D</button>
+            <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>
+          </div>
+        </div>
+      `;
+
+      if (!is25d) {
+        this.stopEmbers();
+        root.innerHTML = headerBar;
+        this._bindToggle(root);
+        return;
+      }
+
+      const towerOrder = ["tower_flame_ash", "tower_frost_storm", "tower_four_legends", "tower_roots_venom", "tower_dawn_eclipse"];
+      const towerPinsHtml = towerOrder.map((tid) => {
+        const meta = TOWER_DROP_TIERS[tid];
+        const status = (releases[tid] && releases[tid].status) || (tid === "tower_flame_ash" ? "available" : "coming_soon");
+        const isLocked = status !== "available" && !isSandbox;
+        const lootInfo = this._computeTowerLootRange(tid, hub);
+        const sel = this.selectedTowerId === tid;
+        const poolObj = pools[tid];
+        const extraTag = tid === "tower_four_legends" && Number(fourTreasury.pool_amount || 0) > 0
+          ? `👑 خزينة ${fmt(fourTreasury.pool_amount)} 🪙`
+          : (poolObj && !isLocked ? `${lootInfo.label}` : `${isLocked ? "🔒 " : ""}${lootInfo.label}`);
+
+        return `
+          <button type="button" class="av25d-glass-pin ${meta.featured ? "is-featured" : ""} ${sel ? "is-selected" : ""}"
+            data-tower-pin="${tid}" data-depth="${meta.depth}"
+            style="left:${meta.xPct}%;top:${meta.yPct}%;--pin-c:${meta.accent};--pin-glow:${meta.accent}55;">
+            <span class="av25d-gp-title">${meta.icon} ${meta.shortAr}</span>
+            <span class="av25d-gp-val ${isLocked ? "av25d-gp-locked" : ""}">${extraTag}</span>
+          </button>
+        `;
+      }).join("");
+
+      const fgPinsHtml = FOREGROUND_PINS.map((fp) => {
+        const bTxt = fp.badgeFn ? fp.badgeFn(hub) : "";
+        return `
+          <button type="button" class="av25d-glass-pin" data-fg-pin="${fp.id}" data-depth="${fp.depth}"
+            style="left:${fp.xPct}%;top:${fp.yPct}%;--pin-c:${fp.accent};--pin-glow:${fp.accent}44;">
+            <span class="av25d-gp-title">${fp.icon} ${fp.label}</span>
+            ${bTxt ? `<span class="av25d-gp-val">${bTxt}</span>` : ""}
+          </button>
+        `;
+      }).join("");
+
+      const selMeta = TOWER_DROP_TIERS[this.selectedTowerId] || TOWER_DROP_TIERS.tower_flame_ash;
+      const selStatus = (releases[this.selectedTowerId] && releases[this.selectedTowerId].status) || (this.selectedTowerId === "tower_flame_ash" ? "available" : "coming_soon");
+      const selLocked = selStatus !== "available" && !isSandbox;
+      const selLoot = this._computeTowerLootRange(this.selectedTowerId, hub);
+      const bestLvl = this._getBestWeaponLevel();
+      const fifthPct = Math.min(100, Math.round((bestLvl / 10) * 100));
+
+      const ladderSteps = ["tower_flame_ash", "tower_frost_storm", "tower_roots_venom", "tower_dawn_eclipse", "tower_four_legends"].map((tid) => {
+        const m = TOWER_DROP_TIERS[tid];
+        const lInfo = this._computeTowerLootRange(tid, hub);
+        const active = tid === this.selectedTowerId;
+        return `
+          <button type="button" class="av25d-tier-step ${active ? "active" : ""} ${m.tier === 5 ? "is-fifth" : ""}"
+            data-step-tid="${tid}" style="--ts-c:${m.accent};--ts-glow:${m.accent}55;">
+            <div style="font-size:0.86rem;line-height:1.1;">${m.icon}</div>
+            <div style="font-size:0.56rem;color:#cbd5e1;font-weight:800;margin-top:2px;">برج ${m.tier}</div>
+            <div style="font-size:0.58rem;color:#fde047;font-weight:900;margin-top:1px;">${m.maxSingleAr}</div>
+          </button>
+        `;
+      }).join("");
+
+      const matChipsHtml = selMeta.mats.map((mId) => {
+        const lm = liveMats[mId] || {};
+        const fallbackNames = {
+          mat_scrap: ["خردة معدنية", 10],
+          mat_steel: ["فولاذ مصهور", 25],
+          mat_boss_shard: ["شظية زعيم", 60],
+          mat_energy_core: ["نواة طاقة", 120],
+          mat_protect_stone: ["حجر حماية", 150],
+          mat_blueprint: ["مخطط أسطوري", 300]
+        };
+        const fb = fallbackNames[mId] || [mId, 20];
+        const mName = lm.ar || fb[0];
+        const mPrice = Number(lm.refPrice || fb[1]);
+        const iconSrc = hub && hub.resolveAssetIcon ? hub.resolveAssetIcon(mId) : "./assets/forge/mat_scrap.webp";
+        return `
+          <span class="av25d-mat-pill">
+            <img src="${iconSrc}" onerror="this.style.display='none'" alt="" />
+            <span>${mName}</span>
+            <b style="color:#4ade80;">🪙 ${fmt(mPrice)}</b>
+          </span>
+        `;
+      }).join("");
+
+      root.innerHTML = `
+        ${headerBar}
+        <div class="av25d-viewport" id="av25d-viewport">
+          <button type="button" class="av25d-pan-arrow left" id="av25d-pan-left" aria-label="يسار">‹</button>
+          <button type="button" class="av25d-pan-arrow right" id="av25d-pan-right" aria-label="يمين">›</button>
+          <div class="av25d-world-canvas" id="av25d-world">
+            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=127" alt="وادي السندان" />
+            ${towerPinsHtml}
+            ${fgPinsHtml}
+          </div>
+          <div class="av25d-vignette"></div>
+          <canvas class="av25d-embers" id="av25d-embers"></canvas>
+        </div>
+
+        <!-- Smart Drop-Value Motivator & 5th-Tower Progression Ladder -->
+        <div class="av25d-loot-card" style="--lc-c:${selMeta.accent};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <strong style="color:#fde047;font-size:0.78rem;">💎 سلّم قيمة الغنائم نحو البرج الخامس</strong>
+            <span style="font-size:0.65rem;color:#7dd3fc;font-weight:800;">جاهزيتك للبرج 5: <b>${fifthPct}%</b> (+${bestLvl}/+10)</span>
+          </div>
+          <div class="av25d-tier-ladder">${ladderSteps}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+            <div style="font-size:0.76rem;font-weight:900;color:#fff;">
+              ${selMeta.icon} ${selMeta.shortAr}
+              <span style="font-size:0.66rem;color:#94a3b8;font-weight:700;">(سلاح موصى: ${selMeta.recommendedWpn})</span>
+            </div>
+            <span style="font-size:0.72rem;font-weight:900;color:#4ade80;">${selLoot.label}</span>
+          </div>
+          <div class="av25d-mats-row">${matChipsHtml}</div>
+          <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:6px;">
+            <button type="button" id="av25d-enter-sel-tower" style="padding:9px;border:none;border-radius:11px;background:linear-gradient(135deg,${selMeta.accent},#1d4ed8);color:#fff;font-size:0.76rem;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.45);">
+              ${selLocked ? "🗺️ معاينة خريطة البرج" : `⚔️ اصعد ${selMeta.shortAr} الآن`}
+            </button>
+            <button type="button" id="av25d-go-blacksmith" style="padding:9px;border:1px solid #f59e0b;border-radius:11px;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.74rem;font-weight:900;cursor:pointer;">
+              🧙‍♂️ الحداد غورون 3D
+            </button>
+          </div>
+        </div>
+
+        <!-- 3 Gilded Circular Action Orbs (clean, zero duplication) -->
+        <div class="av25d-orbs-row">
+          <button type="button" class="av25d-orb-btn" id="av25d-orb-towers">
+            <div class="av25d-orb-circle">⚔️</div>
+            <span>صعود الأبراج</span>
+          </button>
+          <button type="button" class="av25d-orb-btn" id="av25d-orb-book">
+            <div class="av25d-orb-circle">📖</div>
+            <span>كتاب المهارات</span>
+          </button>
+          <button type="button" class="av25d-orb-btn" id="av25d-orb-streak">
+            <div class="av25d-orb-circle">🏆</div>
+            <span>مسار 360</span>
+          </button>
+        </div>
+      `;
+
+      this._bindToggle(root);
+      this._loadBackdrop();
+      this._bindInteractions(root);
+      this.startEmbers();
+    },
+
+    _bindToggle(root) {
+      root.querySelectorAll(".av25d-mode-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          playForgeChime(600);
+          this.setMode(btn.getAttribute("data-avm"));
+        });
+      });
+    },
+
+    _loadBackdrop() {
+      const img = document.getElementById("av25d-bg-img");
+      if (!img) return;
+      const cands = [
+        "./assets/maps/anvil_valley_25d.webp?v=127",
+        "./assets/maps/anvil_valley_25d.jpg?v=127",
+        "./assets/maps/anvil_valley_25d.png"
+      ];
+      let idx = 0;
+      img.onload = () => img.classList.add("loaded");
+      img.onerror = () => {
+        idx++;
+        if (idx < cands.length) img.src = cands[idx];
+      };
+    },
+
+    _applyPanTransform() {
+      const vp = document.getElementById("av25d-viewport");
+      const world = document.getElementById("av25d-world");
+      if (!vp || !world) return;
+      const maxShift = Math.max(0, world.offsetWidth - vp.offsetWidth);
+      const tx = -Math.round((this.panPct / 100) * maxShift);
+      world.style.transform = `translate3d(${tx}px, 0, 0)`;
+
+      const centerOffset = (this.panPct - 50) / 50;
+      world.querySelectorAll(".av25d-glass-pin").forEach((pin) => {
+        const d = parseFloat(pin.getAttribute("data-depth") || "1");
+        const extraX = Math.round(centerOffset * (1 - d) * 28);
+        pin.style.marginLeft = `${extraX}px`;
+      });
+    },
+
+    _smoothPanTo(targetPct) {
+      const target = Math.max(0, Math.min(100, targetPct));
+      if (this._inertiaRaf) cancelAnimationFrame(this._inertiaRaf);
+      const step = () => {
+        const diff = target - this.panPct;
+        if (Math.abs(diff) < 0.35) {
+          this.panPct = target;
+          this._applyPanTransform();
+          this._inertiaRaf = null;
+          return;
+        }
+        this.panPct += diff * 0.18;
+        this._applyPanTransform();
+        this._inertiaRaf = requestAnimationFrame(step);
+      };
+      this._inertiaRaf = requestAnimationFrame(step);
+    },
+
+    _openTowerWithZoom(tid) {
+      const vp = document.getElementById("av25d-viewport");
+      playForgeChime(480);
+      if (vp) vp.classList.add("is-zooming");
+      setTimeout(() => {
+        if (vp) vp.classList.remove("is-zooming");
+        if (global.MoaathForgeHub && typeof global.MoaathForgeHub.openTower === "function") {
+          global.MoaathForgeHub.openTower(tid);
+        } else if (global.MoaathForgeHub) {
+          if (global.MoaathTowerAscentMap) global.MoaathTowerAscentMap.selectedTowerId = tid;
+          global.MoaathForgeHub.open("towers");
+        }
+      }, 190);
+    },
+
+    _bindInteractions(root) {
+      const vp = root.querySelector("#av25d-viewport");
+      if (!vp) return;
+      requestAnimationFrame(() => this._applyPanTransform());
+
+      let dragging = false;
+      let startX = 0;
+      let lastX = 0;
+      let startPan = this.panPct;
+      let moved = false;
+
+      vp.addEventListener("pointerdown", (e) => {
+        if (e.target && e.target.closest(".av25d-pan-arrow")) return;
+        if (this._inertiaRaf) { cancelAnimationFrame(this._inertiaRaf); this._inertiaRaf = null; }
+        dragging = true;
+        moved = false;
+        startX = e.clientX;
+        lastX = e.clientX;
+        startPan = this.panPct;
+        this._velX = 0;
+      });
+      vp.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        const stepDx = e.clientX - lastX;
+        lastX = e.clientX;
+        if (Math.abs(dx) > 6) moved = true;
+        const sens = 100 / Math.max(160, vp.offsetWidth * 0.78);
+        this._velX = -stepDx * sens;
+        this.panPct = Math.max(0, Math.min(100, startPan - dx * sens));
+        this._applyPanTransform();
+      });
+      const endDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        if (Math.abs(this._velX) > 0.35) {
+          const glide = () => {
+            this._velX *= 0.90;
+            this.panPct = Math.max(0, Math.min(100, this.panPct + this._velX));
+            this._applyPanTransform();
+            if (Math.abs(this._velX) > 0.12 && this.panPct > 0 && this.panPct < 100) {
+              this._inertiaRaf = requestAnimationFrame(glide);
+            } else {
+              this._inertiaRaf = null;
+            }
+          };
+          this._inertiaRaf = requestAnimationFrame(glide);
+        }
+      };
+      vp.addEventListener("pointerup", endDrag);
+      vp.addEventListener("pointercancel", endDrag);
+      vp.addEventListener("pointerleave", endDrag);
+
+      const pLeft = root.querySelector("#av25d-pan-left");
+      const pRight = root.querySelector("#av25d-pan-right");
+      if (pLeft) pLeft.addEventListener("click", (e) => { e.stopPropagation(); playForgeChime(620); this._smoothPanTo(this.panPct - 35); });
+      if (pRight) pRight.addEventListener("click", (e) => { e.stopPropagation(); playForgeChime(620); this._smoothPanTo(this.panPct + 35); });
+
+      // Tower pins: 1st tap selects & highlights its Drop Value card, 2nd tap enters its Ascent Map!
+      root.querySelectorAll("[data-tower-pin]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          if (moved) { e.preventDefault(); return; }
+          const tid = btn.getAttribute("data-tower-pin");
+          if (this.selectedTowerId === tid) {
+            this._openTowerWithZoom(tid);
+          } else {
+            playForgeChime(580);
+            this.selectedTowerId = tid;
+            this.render();
+          }
+        });
+      });
+
+      // Tier ladder buttons below the valley
+      root.querySelectorAll("[data-step-tid]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tid = btn.getAttribute("data-step-tid");
+          const meta = TOWER_DROP_TIERS[tid];
+          playForgeChime(560);
+          this.selectedTowerId = tid;
+          if (meta) this.panPct = Math.max(0, Math.min(100, (meta.xPct - 15) * 1.4));
+          this.render();
+        });
+      });
+
+      // Foreground landmark pins
+      root.querySelectorAll("[data-fg-pin]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          if (moved) { e.preventDefault(); return; }
+          const fid = btn.getAttribute("data-fg-pin");
+          const fp = FOREGROUND_PINS.find((x) => x.id === fid);
+          if (!fp) return;
+          playForgeChime(540);
+          vp.classList.add("is-zooming");
+          setTimeout(() => {
+            vp.classList.remove("is-zooming");
+            try { fp.action(); } catch (_) {}
+          }, 190);
+        });
+      });
+
+      const enterBtn = root.querySelector("#av25d-enter-sel-tower");
+      if (enterBtn) enterBtn.addEventListener("click", () => this._openTowerWithZoom(this.selectedTowerId));
+
+      const bsBtn = root.querySelector("#av25d-go-blacksmith");
+      if (bsBtn) bsBtn.addEventListener("click", () => {
+        playForgeChime(500);
+        if (global.MoaathForgeHub) global.MoaathForgeHub.open("blacksmith");
+      });
+
+      const oTow = root.querySelector("#av25d-orb-towers");
+      if (oTow) oTow.addEventListener("click", () => this._openTowerWithZoom(this.selectedTowerId));
+
+      const oBook = root.querySelector("#av25d-orb-book");
+      if (oBook) oBook.addEventListener("click", () => {
+        playForgeChime(650);
+        if (global.SkillBook50) global.SkillBook50.open("book");
+        else if (typeof global.openSkillBookFallback58 === "function") global.openSkillBookFallback58("book");
+      });
+
+      const oStr = root.querySelector("#av25d-orb-streak");
+      if (oStr) oStr.addEventListener("click", () => {
+        playForgeChime(610);
+        if (global.ArenaApp && typeof global.ArenaApp.switchTab === "function") global.ArenaApp.switchTab("streak");
+      });
+    },
+
+    startEmbers() {
+      this.stopEmbers();
+      if (document.body.classList.contains("lite-fx")) return;
+      const cvs = document.getElementById("av25d-embers");
+      if (!cvs) return;
+      const w = cvs.width = cvs.offsetWidth || 360;
+      const h = cvs.height = cvs.offsetHeight || 332;
+      const ctx = cvs.getContext("2d");
+      this._embers = Array.from({ length: 22 }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vy: 0.35 + Math.random() * 0.7,
+        vx: (Math.random() - 0.5) * 0.3,
+        r: 1.2 + Math.random() * 2.0,
+        a: 0.4 + Math.random() * 0.5,
+        c: Math.random() > 0.32 ? "#fbbf24" : "#f97316"
+      }));
+      const tick = () => {
+        if (!document.getElementById("av25d-embers") || document.hidden || document.body.classList.contains("lite-fx")) {
+          this._emberRaf = null;
+          return;
+        }
+        ctx.clearRect(0, 0, w, h);
+        for (const p of this._embers) {
+          p.y -= p.vy;
+          p.x += p.vx + Math.sin(p.y * 0.025) * 0.22;
+          if (p.y < -6) { p.y = h + 6; p.x = Math.random() * w; }
+          ctx.globalAlpha = p.a;
+          ctx.fillStyle = p.c;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        this._emberRaf = requestAnimationFrame(tick);
+      };
+      this._emberRaf = requestAnimationFrame(tick);
+    },
+
+    stopEmbers() {
+      if (this._emberRaf) { cancelAnimationFrame(this._emberRaf); this._emberRaf = null; }
+      if (this._inertiaRaf) { cancelAnimationFrame(this._inertiaRaf); this._inertiaRaf = null; }
+    }
+  };
+
+  global.MoaathAnvilValley25D = AnvilValleyHub;
+
+  function hookValley() {
+    const app = global.ArenaApp;
+    if (app && !app.__av25dHooked) {
+      app.__av25dHooked = true;
+      const origSync = typeof app.syncProfile === "function" ? app.syncProfile.bind(app) : null;
+      if (origSync) {
+        app.syncProfile = async function (...args) {
+          const r = await origSync(...args);
+          setTimeout(() => AnvilValleyHub.mount(), 80);
+          return r;
+        };
+      }
+      const origSwitch = typeof app.switchTab === "function" ? app.switchTab.bind(app) : null;
+      if (origSwitch) {
+        app.switchTab = function (tab) {
+          const r = origSwitch(tab);
+          if (tab === "home") setTimeout(() => AnvilValleyHub.mount(), 60);
+          else AnvilValleyHub.stopEmbers();
+          return r;
+        };
+      }
+    }
+    if (document.getElementById("tab-home") && !document.getElementById("tab-home").classList.contains("hidden")) {
+      AnvilValleyHub.mount();
+    }
+  }
+
+  global.addEventListener("moaath:forge:synced", () => {
+    if (AnvilValleyHub._mounted) AnvilValleyHub.render();
+  });
+  setTimeout(hookValley, 450);
+  setTimeout(hookValley, 1600);
+})(window);
