@@ -1,4 +1,4 @@
-// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.2.0
+// Moaath Arena — Legendary Blacksmith (+SS) Sanctuary v2.3.0
 // Full 4-Wing RPG Sanctuary: Exclusive Tools | Floor-500 Mythic Forge | 100% Instant Buyback | Safe AI Chat & Lore Codex
 (function (global) {
   "use strict";
@@ -127,7 +127,13 @@
     async ask(question) {
       const q = String(question || "").trim();
       if (!q) return { ok: false, messageAr: "اكتب سؤالك للحداد الأسطوري أولاً." };
-      return global.MoaathForgeHub.apiPost("/api/blacksmith/ask", { question: q });
+      const history = this.messages.slice(-7, -1).map((m) => ({ role: m.role, text: m.text }));
+      if (global.MoaathBlacksmithVoice) global.MoaathBlacksmithVoice.bumpInteraction(1);
+      return global.MoaathForgeHub.apiPost("/api/blacksmith/ask", {
+        question: q,
+        history,
+        prefer_ai: true
+      });
     },
 
     _computeDynamicGreeting(hub) {
@@ -432,23 +438,65 @@
 
       host.innerHTML = `
         <div class="ma-panel" dir="rtl">
-          <!-- Cinematic Legendary Blacksmith Hero -->
-          <div style="background:radial-gradient(circle at 85% 20%, rgba(245,158,11,0.34), rgba(15,23,42,0.96) 65%);border:1.5px solid #f59e0b;border-radius:15px;padding:12px;margin-bottom:10px;box-shadow:0 8px 24px rgba(0,0,0,0.45);">
-            <div style="display:flex;align-items:center;gap:11px;">
-              <div style="width:72px;height:72px;flex-shrink:0;border-radius:14px;background:radial-gradient(circle, rgba(251,146,60,0.35), #060a16 75%);border:2px solid #fbbf24;display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(245,158,11,0.35);">
-                <img src="assets/forge/npc_legendary_blacksmith.webp" alt="الحداد الأسطوري" style="width:64px;height:64px;object-fit:contain;" />
-              </div>
-              <div style="flex:1;min-width:0;">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                  <strong style="color:#fde047;font-size:15px;">الحداد الأسطوري</strong>
-                  <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-weight:900;">تصنيف +SS</span>
+          <!-- Interactive Real-Time 3D Animated Legendary Blacksmith Stage & Gemini Voice Studio -->
+          ${(() => {
+            const ve = global.MoaathBlacksmithVoice;
+            const aff = ve ? ve.getAffinityInfo(hub.playerState) : { titleAr: "🛡️ مغامر", pct: 25 };
+            const curVoice = (ve && ve.prefs && ve.prefs.voice) || "Charon";
+            const isMuted = Boolean(ve && ve.prefs && ve.prefs.muted);
+            const totalClips = ve ? ve.getTotalLibraryCount() : 65;
+            const activeSub = (ve && ve.lastSpokenText) || greeting;
+            return `
+              <div style="background:linear-gradient(180deg,#120a1c,#070b17);border:1.5px solid #f59e0b;border-radius:16px;overflow:hidden;margin-bottom:10px;box-shadow:0 10px 28px rgba(0,0,0,0.6);">
+                <!-- Top Header Bar -->
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(15,23,42,0.88);border-bottom:1px solid #f59e0b44;gap:6px;flex-wrap:wrap;">
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <strong style="color:#fde047;font-size:14px;">🔥 غورون — الحداد الأسطوري</strong>
+                    <span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-weight:900;">3D • +SS</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;">
+                    <select id="ma-bs-voice-select" style="background:#0b1120;color:#fde047;border:1px solid #f59e0b66;border-radius:7px;padding:2px 6px;font-size:10px;font-weight:800;">
+                      <option value="Charon" ${curVoice === "Charon" ? "selected" : ""}>🎙️ Charon (خشن مهيب)</option>
+                      <option value="Orus" ${curVoice === "Orus" ? "selected" : ""}>🎙️ Orus (وقور حكيم)</option>
+                      <option value="Fenrir" ${curVoice === "Fenrir" ? "selected" : ""}>🎙️ Fenrir (محارب شرس)</option>
+                    </select>
+                    <button type="button" id="ma-bs-mute-btn" style="padding:3px 7px;border-radius:7px;border:1px solid ${isMuted ? "#ef4444" : "#22c55e"};background:${isMuted ? "rgba(239,68,68,0.18)" : "rgba(34,197,94,0.18)"};color:#fff;font-size:11px;cursor:pointer;">${isMuted ? "🔇" : "🔊"}</button>
+                  </div>
                 </div>
-                <div style="margin-top:5px;padding:6px 9px;border-radius:9px;background:rgba(2,6,23,0.72);border:1px solid #f59e0b44;font-size:11.5px;color:#fef3c7;line-height:1.5;">
-                  «${greeting}»
+
+                <!-- 3D WebGL Canvas Stage (Touch Orbit + Tap to Strike Anvil!) -->
+                <div style="position:relative;width:100%;height:225px;background:radial-gradient(circle at 50% 65%, rgba(234,88,12,0.28), #070912 75%);">
+                  <div id="ma-bs-3d-canvas-host" style="width:100%;height:100%;"></div>
+                  <div style="position:absolute;top:7px;left:8px;pointer-events:none;font-size:9.5px;padding:2px 7px;border-radius:999px;background:rgba(2,6,23,0.72);border:1px solid #f59e0b55;color:#cbd5e1;">
+                    👆 اسحب لتدوير 3D • اضغط للطرق
+                  </div>
+                  <div id="ma-bs-voice-status" style="position:absolute;top:7px;right:8px;pointer-events:none;font-size:9.5px;padding:2px 7px;border-radius:999px;background:rgba(2,6,23,0.78);border:1px solid #38bdf866;color:#7dd3fc;">
+                    🎙️ مكتبة جيميني (${totalClips} صوت)
+                  </div>
+                  <!-- Interactive 3D Action Pill Buttons -->
+                  <div style="position:absolute;bottom:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;pointer-events:auto;">
+                    <button type="button" id="ma-bs-3d-strike" style="padding:5px 10px;border:1px solid #f59e0b;border-radius:999px;background:rgba(15,23,42,0.86);color:#fde047;font-size:10.5px;font-weight:900;cursor:pointer;">🔨 اطرق السندان</button>
+                    <button type="button" id="ma-bs-3d-wisdom" style="padding:5px 10px;border:1px solid #38bdf8;border-radius:999px;background:rgba(15,23,42,0.86);color:#bae6fd;font-size:10.5px;font-weight:900;cursor:pointer;">🎙️ اسمع حكمة</button>
+                    <button type="button" id="ma-bs-3d-boss-tip" style="padding:5px 10px;border:1px solid #ef4444;border-radius:999px;background:rgba(15,23,42,0.86);color:#fca5a5;font-size:10.5px;font-weight:900;cursor:pointer;">☠️ سر الزعماء</button>
+                  </div>
+                </div>
+
+                <!-- Live Subtitle & Affinity Progress -->
+                <div style="padding:8px 10px;background:rgba(8,12,24,0.96);border-top:1px solid #f59e0b33;">
+                  <div id="ma-bs-live-subtitle" style="font-size:11.5px;color:#fef3c7;line-height:1.55;margin-bottom:6px;">
+                    «${activeSub}»
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#94a3b8;margin-bottom:3px;">
+                    <span>${aff.titleAr}</span>
+                    <span style="color:#fde047;">الألفة والاحترام: ${aff.pct}%</span>
+                  </div>
+                  <div style="width:100%;height:5px;background:#1e293b;border-radius:999px;overflow:hidden;">
+                    <div style="width:${aff.pct}%;height:100%;background:linear-gradient(90deg,#f59e0b,#ef4444);"></div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            `;
+          })()}
 
           <!-- Blacksmith Daily Contract (Zero-Inflation Operational Vouchers) -->
           ${(() => {
@@ -492,6 +540,81 @@
         </div>
       `;
 
+      // Mount Interactive 3D Blacksmith Stage & Wire Live Gemini Voice Controls
+      const stageHost = host.querySelector("#ma-bs-3d-canvas-host");
+      const subEl = host.querySelector("#ma-bs-live-subtitle");
+      const statusEl = host.querySelector("#ma-bs-voice-status");
+      const ve = global.MoaathBlacksmithVoice;
+      const st3d = global.MoaathBlacksmith3D;
+
+      if (this._unsubVoice) { try { this._unsubVoice(); } catch (_) {} this._unsubVoice = null; }
+      if (ve) {
+        this._unsubVoice = ve.onStateChange((vs) => {
+          if (subEl && vs.text) subEl.textContent = `«${vs.text}»`;
+          if (statusEl) {
+            if (vs.isLoading) {
+              statusEl.textContent = "⏳ جيميني يولّد الصوت...";
+              statusEl.style.color = "#fde047";
+            } else if (vs.isSpeaking) {
+              statusEl.textContent = `🔊 يتحدث (${vs.voice})...`;
+              statusEl.style.color = "#4ade80";
+            } else {
+              statusEl.textContent = `🎙️ مكتبة جيميني (${ve.getTotalLibraryCount()} صوت)`;
+              statusEl.style.color = "#7dd3fc";
+            }
+          }
+        });
+      }
+
+      if (stageHost && st3d) {
+        st3d.mount(stageHost, {
+          onTap: () => {
+            if (ve) {
+              ve.bumpInteraction(1);
+              ve.playCategory("tap_3d", { mood: "hammer" });
+            }
+          }
+        });
+      }
+
+      const vSel = host.querySelector("#ma-bs-voice-select");
+      if (vSel && ve) {
+        vSel.addEventListener("change", () => {
+          ve.setVoice(vSel.value);
+          ve.playCategory("tap_3d", { forceSpeak: true });
+        });
+      }
+      const mBtn = host.querySelector("#ma-bs-mute-btn");
+      if (mBtn && ve) {
+        mBtn.addEventListener("click", () => {
+          ve.setMuted(!ve.prefs.muted);
+          this.mount(containerId);
+        });
+      }
+      const strikeBtn = host.querySelector("#ma-bs-3d-strike");
+      if (strikeBtn) {
+        strikeBtn.addEventListener("click", () => {
+          if (st3d) st3d.triggerHammerStrike();
+          if (ve) { ve.bumpInteraction(1); ve.playCategory("craft_forge", { mood: "hammer" }); }
+        });
+      }
+      const wisBtn = host.querySelector("#ma-bs-3d-wisdom");
+      if (wisBtn) {
+        wisBtn.addEventListener("click", () => {
+          if (ve) {
+            ve.bumpInteraction(1);
+            const aff = ve.getAffinityInfo(hub.playerState);
+            ve.playCategory(aff.greetCat || "tap_3d");
+          }
+        });
+      }
+      const bossTipBtn = host.querySelector("#ma-bs-3d-boss-tip");
+      if (bossTipBtn) {
+        bossTipBtn.addEventListener("click", () => {
+          if (ve) { ve.bumpInteraction(1); ve.playCategory("boss_warnings", { mood: "stern" }); }
+        });
+      }
+
       // Claim Daily Contract Operational Vouchers
       const claimCBtn = host.querySelector("#ma-bs-claim-contract-btn");
       if (claimCBtn) {
@@ -503,6 +626,10 @@
             res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
           }
           hub.showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "🎟️ تم استلام قسائم العقد اليومي!" : "تعذّر الاستلام."), !(res && res.ok));
+          if (res && res.ok && global.MoaathBlacksmithVoice) {
+            global.MoaathBlacksmithVoice.bumpInteraction(3);
+            global.MoaathBlacksmithVoice.playCategory("daily_contract", { mood: "celebrate" });
+          }
           await hub.syncLiveData();
           this.mount(containerId);
         });
@@ -531,6 +658,10 @@
           hub.showToast((res && (res.quoteAr || res.messageAr)) || (res && res.ok ? "تمت الصياغة والشراء بنجاح!" : "تعذّر إتمام الشراء."), !(res && res.ok));
           if (res && res.ok) {
             await hub.syncLiveData();
+            if (global.MoaathBlacksmithVoice) {
+              global.MoaathBlacksmithVoice.bumpInteraction(3);
+              global.MoaathBlacksmithVoice.playCategory("mythic_500", { mood: "celebrate" });
+            }
           }
           this.mount(containerId);
         });
@@ -566,6 +697,10 @@
           if (res && res.ok) {
             delete this.sellQtys[id];
             await hub.syncLiveData();
+            if (global.MoaathBlacksmithVoice) {
+              global.MoaathBlacksmithVoice.bumpInteraction(2);
+              global.MoaathBlacksmithVoice.playCategory("buyback_gold", { mood: "celebrate" });
+            }
           }
           this.mount(containerId);
         });
@@ -613,8 +748,12 @@
         const res = await this.ask(q);
         this.messages.pop();
         const reply = (res && (res.answerAr || res.answer || res.messageAr)) || "لم يصل رد من الخادم حالياً.";
+        const replyMood = (res && res.mood) || "talking";
         this.messages.push({ role: "npc", text: reply });
         this.mount(containerId);
+        if (global.MoaathBlacksmithVoice) {
+          global.MoaathBlacksmithVoice.speak(reply, { clipId: (res && res.voiceKey) || "", mood: replyMood });
+        }
       };
 
       const sendBtn = host.querySelector("#maBlacksmithSend");
