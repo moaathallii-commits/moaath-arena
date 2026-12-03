@@ -1,4 +1,4 @@
-// Anvil Towers (أبراج السندان) — Forge Workshop UI v2.2.0
+// Anvil Towers (أبراج السندان) — Forge Workshop UI v2.3.1
 // Dedicated Anvil Modal + Pity Meter + Soulbound Economy Guard + Operational Daily Contract Vouchers
 (function (global) {
   "use strict";

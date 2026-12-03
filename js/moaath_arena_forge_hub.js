@@ -48,7 +48,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=123";
+      s.src = src + "?v=124";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -174,12 +174,14 @@
         display: none !important;
       }
       /* Prevent Fever/Hype banner from jumping the 8x8 board up & down */
-      /* v2.3.0: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
+      /* v2.3.1: keep overkill / floor-clear banners above board and NEVER covering bottom skill button */
       body.ma-in-extraction-mode #tmOverkillBanner941,
       body.ma-in-extraction-mode [id*="OverkillBanner"],
       body.ma-in-extraction-mode [id*="CombatBanner"],
-      body.ma-in-extraction-mode .tm-combat-banner941 {
-        top: 6px !important;
+      body.ma-in-extraction-mode .tm-combat-banner941,
+      body.ma-in-extraction-mode [id*="overkill"],
+      body.ma-in-extraction-mode [class*="overkill"] {
+        top: 54px !important;
         bottom: auto !important;
         pointer-events: none !important;
       }
@@ -226,8 +228,8 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.3.0",
-    build: 123,
+    version: "2.3.1",
+    build: 124,
     catalogVersion: "2.0.0",
     workerUrl: WORKER_URL,
     ready: false,
@@ -489,8 +491,8 @@
         badge.style.color = "#4ade80";
         badge.innerHTML = `
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-            <span style="color:#fde047;font-weight:900;">🪙 ${mainBal.toLocaleString()} عملة</span>
-            ${bonusBal > 0 ? `<span style="color:#38bdf8;">🧪 تجربة: ${bonusBal.toLocaleString()}</span>` : ""}
+            <span style="color:#fde047;font-weight:900;">🪙 ${mainBal.toLocaleString("en-US")} عملة</span>
+            ${bonusBal > 0 ? `<span style="color:#38bdf8;">🧪 تجربة: ${bonusBal.toLocaleString("en-US")}</span>` : ""}
             <span style="color:#cbd5e1;">⚔️ أسلحة: ${wpnCount}</span>
             <span style="color:#86efac;">🎫 تذاكر: ${tk.remaining}/${tk.max}</span>
           </div>
@@ -511,6 +513,14 @@
             if (navigator.clipboard) navigator.clipboard.writeText(st.uid).catch(() => {});
             showToast(`تم نسخ معرّف الحدادة: ${st.uid}`);
           };
+        }
+        const bsTab = document.querySelector('#ma-forge-modal .ma-hub-tab[data-tab="blacksmith"]');
+        if (bsTab) {
+          const dc = st.daily_contract || {};
+          const dcReady = !dc.claimed && Number(dc.progress || 0) >= Number(dc.target || 1);
+          bsTab.innerHTML = dcReady
+            ? `🧙‍♂️ الحداد الأسطوري <span style="display:inline-block;padding:0 5px;border-radius:999px;background:#22c55e;color:#052e16;font-size:9.5px;font-weight:900;">🎁</span>`
+            : `🧙‍♂️ الحداد الأسطوري`;
         }
       } else {
         badge.style.color = "#fbbf24";
@@ -650,6 +660,7 @@
 
         let totalSellableValue = 0;
         mats.forEach((m) => {
+          if (!m || String(m.id || "").startsWith("bp_mythic_")) return;
           const b = myMats[m.id] || {};
           totalSellableValue += Number(b.standard || 0) * Number(m.refPrice || 0);
         });
@@ -684,7 +695,7 @@
           <div class="ma-hub-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
               <h3 style="margin:0;color:#38bdf8;font-size:15px;">💎 حقيبة الخامات والمخططات</h3>
-              <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;font-weight:800;">قيمة القابل للبيع: ${totalSellableValue.toLocaleString()} عملة</span>
+              <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;font-weight:800;">قيمة القابل للبيع: ${totalSellableValue.toLocaleString("en-US")} عملة</span>
             </div>
             <div class="ma-hub-grid">
               ${mats.map((m) => {
@@ -700,11 +711,13 @@
                     <div>
                       <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
                       <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
-                      <div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر عند الحداد: ${refP} عملة</div>
-                      <div style="font-size:10px;color:#86efac;">✦ أصلي (قابل للبيع): ${stdQty}</div>
+                      ${id.startsWith("bp_mythic_")
+                        ? `<div style="font-size:9.5px;color:#c084fc;margin:3px 0;">👑 لصياغة السلاح الخارق أو السوق فقط</div>`
+                        : `<div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر عند الحداد: ${refP} عملة</div>`}
+                      <div style="font-size:10px;color:#86efac;">✦ أصلي${id.startsWith("bp_mythic_") ? "" : " (قابل للبيع)"}: ${stdQty}</div>
                       <div style="font-size:10px;color:#94a3b8;">⚒️ تذكرة (للتصنيع): ${lowQty}</div>
                     </div>
-                    ${stdQty > 0 ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">بيع 1 للحداد (+${refP})</button>` : ""}
+                    ${stdQty > 0 && !id.startsWith("bp_mythic_") ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">بيع 1 للحداد (+${refP})</button>` : ""}
                   </div>
                 `;
               }).join("")}
@@ -743,7 +756,7 @@
       this.ready = true;
       this.mount();
 
-      // v2.3.0: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
+      // v2.3.1: Seamless Runtime Rebrand -> "أبراج السندان — Anvil Towers"
       const applyBranding = () => {
         try {
           if (document.title && (document.title.includes("معاذ") || document.title.includes("Moaath"))) {
@@ -755,8 +768,14 @@
             if (!txt) return;
             if (txt.includes("عالم تحديات معاذ")) {
               el.textContent = txt.replace(/عالم تحديات معاذ/g, "أبراج السندان");
-            } else if (txt === "عالم معاذ") {
-              el.textContent = "أبراج السندان";
+            } else if (txt.includes("عالم التحديات")) {
+              el.textContent = txt.replace(/عالم التحديات/g, "أبراج السندان");
+            } else if (txt.includes("عالم معاذ")) {
+              el.textContent = txt.replace(/عالم معاذ/g, "أبراج السندان");
+            } else if (txt.includes("عملة معاذ")) {
+              el.textContent = txt.replace(/عملة معاذ/g, "عملة السندان");
+            } else if (txt.includes("999999") && txt.includes("XP")) {
+              el.textContent = "👑 يُفتح حصراً بهزيمة الحارس المطلق";
             }
           });
           let fav = document.querySelector("link[rel*='icon']");
@@ -769,7 +788,7 @@
       setTimeout(applyBranding, 900);
       setTimeout(applyBranding, 2600);
 
-      // v2.3.0: Clean Hardware Back Button handling when Forge Modal is open
+      // v2.3.1: Clean Hardware Back Button handling when Forge Modal is open
       window.addEventListener("popstate", (ev) => {
         const subModal = document.getElementById("ma-sub-modal");
         const forgeModal = document.getElementById("ma-forge-modal");

@@ -1,4 +1,4 @@
-// Moaath Arena — P2P Marketplace Pro UI v2.2.0
+// Moaath Arena — P2P Marketplace Pro UI v2.3.1
 // Advanced Filters, Side-by-Side Weapon Comparison Cards, Price Slider Bounds, Live Ticker & Escrow Notices
 (function (global) {
   "use strict";
@@ -129,15 +129,15 @@
         <div style="background:#0b1120;border:1px solid #1e293b;border-radius:11px;padding:10px;font-size:12px;margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
             <span style="color:#94a3b8;">رصيدك الحقيقي القابل للتداول:</span>
-            <b style="color:#fde047;">🪙 ${realBal.toLocaleString()} عملة</b>
+            <b style="color:#fde047;">🪙 ${realBal.toLocaleString("en-US")} عملة</b>
           </div>
           <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
             <span style="color:#94a3b8;">سعر الصفقة:</span>
-            <b style="color:#f87171;">- ${cost.toLocaleString()} عملة</b>
+            <b style="color:#f87171;">- ${cost.toLocaleString("en-US")} عملة</b>
           </div>
           <div style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid #1e293b;">
             <span style="color:#cbd5e1;">الرصيد المتبقي بعد الشراء:</span>
-            <b style="color:${canAfford ? "#4ade80" : "#ef4444"};">${canAfford ? after.toLocaleString() + " عملة" : "غير كافٍ"}</b>
+            <b style="color:${canAfford ? "#4ade80" : "#ef4444"};">${canAfford ? after.toLocaleString("en-US") + " عملة" : "غير كافٍ"}</b>
           </div>
         </div>
 
@@ -279,13 +279,13 @@
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:#0b1120;border:1px solid #f59e0b55;margin-bottom:10px;">
-          <span style="font-size:12px;color:#cbd5e1;">السعر في السوق: <b style="color:#fde047;font-size:13.5px;">🪙 ${Number(listing.price || 0).toLocaleString()} عملة</b></span>
+          <span style="font-size:12px;color:#cbd5e1;">السعر في السوق: <b style="color:#fde047;font-size:13.5px;">🪙 ${Number(listing.price || 0).toLocaleString("en-US")} عملة</b></span>
           ${this._getDealBadgeHtml(listing)}
         </div>
 
         ${isMine
           ? `<button type="button" id="ma-cmp-done" style="width:100%;padding:10px;border:none;border-radius:9px;background:#334155;color:#fff;font-weight:800;cursor:pointer;">هذا عرضك الخاص — إغلاق</button>`
-          : `<button type="button" id="ma-cmp-buy-now" style="width:100%;padding:10px;border:none;border-radius:9px;background:linear-gradient(135deg,#059669,#16a34a);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">🛒 شراء هذا السلاح الآن (${Number(listing.price || 0).toLocaleString()} عملة)</button>`}
+          : `<button type="button" id="ma-cmp-buy-now" style="width:100%;padding:10px;border:none;border-radius:9px;background:linear-gradient(135deg,#059669,#16a34a);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">🛒 شراء هذا السلاح الآن (${Number(listing.price || 0).toLocaleString("en-US")} عملة)</button>`}
       `);
 
       card.querySelector("#ma-cmp-close").addEventListener("click", () => hub.closeModal());
@@ -370,7 +370,7 @@
                   ${rMeta.label} ${isWpn ? `• ${ELEMENT_AR[item.element] || "محايد"} • ⚡ قوة ${power} • متانة ${dur}%` : "• خامة أصلية"}
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-                  <span style="font-size:12.5px;font-weight:900;color:#fde047;">🪙 ${Number(item.price || 0).toLocaleString()} عملة</span>
+                  <span style="font-size:12.5px;font-weight:900;color:#fde047;">🪙 ${Number(item.price || 0).toLocaleString("en-US")} عملة</span>
                   <span style="font-size:10px;color:#94a3b8;">${isMine ? "✨ عرضك" : `البائع: ${item.seller_name || "مغامر"}`}</span>
                 </div>
               </div>
@@ -382,7 +382,7 @@
               ${isWpn ? `<button type="button" class="ma-mkt-cmp-btn" data-lid="${item.listing_id}" style="flex:1;padding:7px;border:1px solid #38bdf8;border-radius:8px;background:rgba(56,189,248,0.14);color:#bae6fd;font-size:11.5px;font-weight:800;cursor:pointer;">⚖️ مقارنة بسلاحي</button>` : ""}
               ${isMine
                 ? `<button type="button" class="ma-mkt-cancel-btn" data-lid="${item.listing_id}" style="flex:1;padding:7px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">🚫 إلغاء العرض</button>`
-                : `<button type="button" class="ma-mkt-buy-btn" data-lid="${item.listing_id}" style="flex:1;padding:7px;border:none;border-radius:8px;background:linear-gradient(135deg,#059669,#16a34a);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">🛒 شراء (${Number(item.price || 0).toLocaleString()})</button>`}
+                : `<button type="button" class="ma-mkt-buy-btn" data-lid="${item.listing_id}" style="flex:1;padding:7px;border:none;border-radius:8px;background:linear-gradient(135deg,#059669,#16a34a);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">🛒 شراء (${Number(item.price || 0).toLocaleString("en-US")})</button>`}
             </div>
           </div>
         `;
@@ -548,20 +548,20 @@
             <div style="background:#0b1120;border:1px solid #1e293b;border-radius:10px;padding:10px;margin-top:8px;">
               <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;margin-bottom:5px;">
                 <span style="color:#cbd5e1;">السعر العادل (${this.sellDraft.kind === "material" ? "للقطعة" : "للسلاح"}):</span>
-                <b style="color:#fde047;">${unitPrice.toLocaleString()} عملة <small style="color:#94a3b8;">(${bounds.min} – ${bounds.max})</small></b>
+                <b style="color:#fde047;">${unitPrice.toLocaleString("en-US")} عملة <small style="color:#94a3b8;">(${bounds.min} – ${bounds.max})</small></b>
               </div>
               <input id="ma-sell-slider" type="range" min="${bounds.min}" max="${bounds.max}" value="${unitPrice}" style="width:100%;accent-color:#f59e0b;margin-bottom:6px;" />
 
               <div style="font-size:11px;color:#94a3b8;display:flex;flex-direction:column;gap:3px;border-top:1px solid #1e293b;padding-top:6px;">
                 <div style="display:flex;justify-content:space-between;"><span>رسوم الإدراج الفورية (2%):</span><b style="color:#fca5a5;">${listingFee} عملة</b></div>
                 <div style="display:flex;justify-content:space-between;"><span>ضريبة السوق عند البيع (8%):</span><b style="color:#fca5a5;">${saleTax} عملة</b></div>
-                <div style="display:flex;justify-content:space-between;color:#4ade80;font-size:12px;"><span>صافي الربح الذي سيصلك:</span><b>+${netProfit.toLocaleString()} عملة</b></div>
+                <div style="display:flex;justify-content:space-between;color:#4ade80;font-size:12px;"><span>صافي الربح الذي سيصلك:</span><b>+${netProfit.toLocaleString("en-US")} عملة</b></div>
               </div>
 
               ${totalGross >= 500 ? `<div style="margin-top:6px;font-size:10.5px;color:#7dd3fc;">🔒 الصفقات ≥ 500 عملة تُحفظ في الضمان الأمني (Escrow) لمدة 48 ساعة لحماية الطرفين.</div>` : ""}
 
               <button type="button" id="ma-sell-submit-btn" ${(!elig.eligible || isSandbox) ? "disabled" : ""} style="width:100%;margin-top:9px;padding:10px;border:none;border-radius:9px;background:${(elig.eligible && !isSandbox) ? "linear-gradient(135deg,#f59e0b,#d97706)" : "#334155"};color:${(elig.eligible && !isSandbox) ? "#0f172a" : "#94a3b8"};font-weight:900;font-size:13px;cursor:pointer;">
-                📤 نشر العرض في السوق الآن (${totalGross.toLocaleString()} عملة)
+                📤 نشر العرض في السوق الآن (${totalGross.toLocaleString("en-US")} عملة)
               </button>
             </div>
           ` : ""}
@@ -590,7 +590,7 @@
               <div style="font-size:12.5px;font-weight:800;color:#fff;">
                 ${hub.getItemNameAr(item.item_id)} ${item.item_kind === "weapon" ? `(+${Number(item.upgrade_level ?? (item.weapon_snapshot && item.weapon_snapshot.upgrade_level) ?? 0)})` : `×${item.qty || 1}`}
               </div>
-              <div style="font-size:11px;color:#fde047;">🪙 ${Number(item.price || 0).toLocaleString()} عملة</div>
+              <div style="font-size:11px;color:#fde047;">🪙 ${Number(item.price || 0).toLocaleString("en-US")} عملة</div>
             </div>
           </div>
           <button type="button" class="ma-mkt-cancel-btn" data-lid="${item.listing_id}" style="padding:7px 11px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">🚫 إلغاء واسترجاع</button>

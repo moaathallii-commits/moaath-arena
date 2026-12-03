@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.2.0 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
+// Moaath Arena — Extraction Tower UI v2.3.1 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -991,7 +991,7 @@
                 `;
               }).join("")}
             </div>
-            ${totalVal > 0 ? `<div style="margin-top:8px;padding:7px;border-radius:8px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">💰 إجمالي قيمة الغنائم الأصلية عند الحداد: ${totalVal.toLocaleString()} عملة</div>` : ""}
+            ${totalVal > 0 ? `<div style="margin-top:8px;padding:7px;border-radius:8px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">💰 إجمالي قيمة الغنائم الأصلية عند الحداد: ${totalVal.toLocaleString("en-US")} عملة</div>` : ""}
           </div>
         `;
       } else if (extracted) {
@@ -1136,19 +1136,46 @@
         tools: equippedToolsObjs
       };
 
+      const patchEarlyRetreatPrompt = () => {
+        if (!this._combatState || Number(this._combatState.highestDefeatedBossFloor || 0) >= 5) return;
+        document.querySelectorAll("p, div, span, button").forEach((el) => {
+          if (el.children && el.children.length > 1) return;
+          const t = (el.textContent || "").trim();
+          if (t.includes("هل تريد الانسحاب") && t.includes("النقاط")) {
+            el.textContent = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
+            el.style.color = "#fca5a5";
+          } else if (t.includes("نعم، انسحاب وحفظ النقاط")) {
+            el.textContent = "⚠️ نعم، إنهاء الجولة بدون غنائم";
+          }
+        });
+      };
+
       this._retreatClickHandler = (ev) => {
         const btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
         if (!btn) return;
         const txt = (btn.textContent || "").trim();
-        if (txt.includes("انسحاب") || txt.includes("الانسحاب الآمن")) {
+        if (txt.includes("انسحاب") || txt.includes("الانسحاب الآمن") || txt.includes("إنهاء الجولة بدون غنائم")) {
           if (this._combatState) this._combatState.userClickedRetreat = true;
+          setTimeout(patchEarlyRetreatPrompt, 25);
+          setTimeout(patchEarlyRetreatPrompt, 140);
         }
       };
       document.addEventListener("click", this._retreatClickHandler, true);
 
+      // Release 3D Blacksmith WebGL context cleanly before PixiJS board mounts (fixes blank board!)
+      let had3D = false;
+      if (global.MoaathBlacksmith3D && (global.MoaathBlacksmith3D.active || global.MoaathBlacksmith3D.renderer)) {
+        had3D = true;
+        try { global.MoaathBlacksmith3D.destroy(); } catch (_) {}
+      }
+      if (global.MoaathBlacksmithVoice && typeof global.MoaathBlacksmithVoice.stop === "function") {
+        try { global.MoaathBlacksmithVoice.stop(true); } catch (_) {}
+      }
+
       document.body.classList.add("ma-in-extraction-mode");
       const personaId = (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.activeCharacterId) || "buddy";
 
+      const startTowerUiNow = () => {
       global.MoaathTowerUI.launch({
         mode: "record",
         arenaMode: "extraction",
@@ -1270,7 +1297,14 @@
             this._sanitizeExtractionOverlayDom();
           }
         }
-      }, 700);
+      }, 750);
+      };
+
+      if (had3D) {
+        setTimeout(startTowerUiNow, 85);
+      } else {
+        startTowerUiNow();
+      }
     },
 
     mount(containerId) {
@@ -1294,6 +1328,7 @@
       const activeRun = client.activeRun;
       const pools = (client.poolsData && client.poolsData.pools) || {};
       const fourTreasury = (client.poolsData && client.poolsData.four_legends_treasury) || { pool_amount: 0 };
+      const stabReserve = (client.poolsData && client.poolsData.stabilization_reserve) || { balance: 0 };
 
       if (!this.selectedWeaponId && ownedWeapons.length) {
         this.selectedWeaponId = ownedWeapons[0].instance_id;
@@ -1341,6 +1376,12 @@
       ` : "";
 
       host.innerHTML = `
+        ${Number(stabReserve.balance || 0) > 0 ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.92);border:1px solid #38bdf866;margin-bottom:8px;font-size:11px;">
+            <span style="color:#7dd3fc;font-weight:800;">🛡️ احتياطي تثبيت الأبراج (من الحداد والسوق)</span>
+            <strong style="color:#fde047;">🪙 ${Math.floor(Number(stabReserve.balance || 0)).toLocaleString("en-US")} عملة</strong>
+          </div>
+        ` : ""}
         ${activeRunHtml}
         <div class="ma-hub-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
@@ -1400,9 +1441,9 @@
               const poolInfo = pools[t.id];
               const activePoolAmt = poolInfo ? Number(poolInfo.remaining_loot_pool || 0) : 100;
               const poolBadge = isFour
-                ? `👑 خزينة الأساطير: ${Number(fourTreasury.pool_amount || 0).toLocaleString()} عملة`
+                ? `👑 خزينة الأساطير: ${Number(fourTreasury.pool_amount || 0).toLocaleString("en-US")} عملة`
                 : poolInfo
-                  ? `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">${activePoolAmt.toLocaleString()} عملة</b> • ⏳ ${formatCountdown(poolInfo.window_ends_at)}`
+                  ? `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">${activePoolAmt.toLocaleString("en-US")} عملة</b> • ⏳ ${formatCountdown(poolInfo.window_ends_at)}`
                   : `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">100 عملة</b>`;
 
               const cpMap = (hub.playerState && hub.playerState.checkpoints && hub.playerState.checkpoints[t.id]) || {};

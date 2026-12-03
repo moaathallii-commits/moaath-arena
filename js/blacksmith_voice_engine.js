@@ -1,4 +1,4 @@
-// Anvil Towers (أبراج السندان) — Legendary Blacksmith Gemini Voice Engine & Massive Library v2.3.0
+// Anvil Towers (أبراج السندان) — Legendary Blacksmith Gemini Voice Engine & Massive Library v2.3.1
 // 65 Categorized Arabic Voice Lines + Gemini 2.5 Flash Native TTS + Permanent IndexedDB Audio Cache + Audio Amplitude Analyser for 3D Lip-Sync
 (function (global) {
   "use strict";
@@ -185,7 +185,7 @@
   }
 
   const VoiceEngine = {
-    version: "2.3.0",
+    version: "2.3.1",
     GEMINI_VOICES,
     VOICE_LIBRARY,
     prefs: loadPrefs(),
@@ -200,6 +200,8 @@
     _listeners: new Set(),
     _simSpeakTimer: null,
     _simAmp: 0,
+    _speakReqId: 0,
+    _abortCtrl: null,
 
     onStateChange(fn) {
       if (typeof fn === "function") this._listeners.add(fn);
@@ -301,7 +303,12 @@
       return this._simAmp;
     },
 
-    stop() {
+    stop(invalidatePending = true) {
+      if (invalidatePending) this._speakReqId++;
+      if (this._abortCtrl) {
+        try { this._abortCtrl.abort(); } catch (_) {}
+        this._abortCtrl = null;
+      }
       if (this.currentSource) {
         try { this.currentSource.stop(); } catch (_) {}
         try { this.currentSource.disconnect(); } catch (_) {}
@@ -320,12 +327,13 @@
       this._emitState();
     },
 
-    async _playArrayBuffer(arrayBuf, mood = "talking") {
+    async _playArrayBuffer(arrayBuf, mood = "talking", reqId = null) {
       const ctx = this._ensureAudioCtx();
       if (!ctx) return false;
       try {
         const audioBuf = await ctx.decodeAudioData(arrayBuf.slice(0));
-        this.stop();
+        if (reqId !== null && reqId !== this._speakReqId) return true;
+        this.stop(false);
         const src = ctx.createBufferSource();
         src.buffer = audioBuf;
         src.connect(this.analyser);
@@ -363,8 +371,9 @@
       return bytes.buffer;
     },
 
-    _speakWebSpeechFallback(text, mood = "talking") {
-      this.stop();
+    _speakWebSpeechFallback(text, mood = "talking", reqId = null) {
+      if (reqId !== null && reqId !== this._speakReqId) return;
+      this.stop(false);
       if (!global.speechSynthesis || typeof global.SpeechSynthesisUtterance === "undefined") {
         // Still show animated subtitle pulse for 2.2s
         this.isSpeaking = true;
@@ -409,6 +418,9 @@
     async speak(text, { clipId = "", mood = "talking", forceSpeak = false } = {}) {
       const cleanText = String(text || "").replace(/[*_\x60#<>]/g, "").trim();
       if (!cleanText) return;
+
+      this.stop(true);
+      const reqId = this._speakReqId;
       this.lastSpokenText = cleanText;
       this._emitState({ mood });
 
@@ -416,7 +428,9 @@
         if (global.MoaathBlacksmith3D && typeof global.MoaathBlacksmith3D.setMood === "function") {
           global.MoaathBlacksmith3D.setMood(mood === "epic" ? "talking" : mood);
           setTimeout(() => {
-            if (!this.isSpeaking && global.MoaathBlacksmith3D) global.MoaathBlacksmith3D.setMood("idle");
+            if (reqId === this._speakReqId && !this.isSpeaking && global.MoaathBlacksmith3D) {
+              global.MoaathBlacksmith3D.setMood("idle");
+            }
           }, 2200);
         }
         return;
@@ -425,21 +439,24 @@
       const voice = this.prefs.voice || "Charon";
       const cacheKey = `${voice}_${clipId || hashText(cleanText)}`;
 
-      // Tier 1: Check Pre-Baked Static Audio Asset (if batch-generated into assets/audio/blacksmith/)
+      // Tier 1: Pre-Baked Static Audio Asset (0ms offline playback)
       if (clipId && voice === "Charon") {
         try {
           const staticResp = await fetch(`assets/audio/blacksmith/${clipId}.wav`);
+          if (reqId !== this._speakReqId) return;
           if (staticResp.ok && (staticResp.headers.get("Content-Type") || "").includes("audio")) {
             const buf = await staticResp.arrayBuffer();
-            if (buf.byteLength > 1000 && await this._playArrayBuffer(buf, mood)) return;
+            if (reqId !== this._speakReqId) return;
+            if (buf.byteLength > 1000 && await this._playArrayBuffer(buf, mood, reqId)) return;
           }
         } catch (_) {}
       }
 
-      // Tier 2: Check Permanent IndexedDB Cache (0ms instant replay!)
+      // Tier 2: Permanent IndexedDB Cache (0ms instant replay!)
       const cachedBuf = await idbGet(cacheKey);
+      if (reqId !== this._speakReqId) return;
       if (cachedBuf && cachedBuf.byteLength > 1000) {
-        if (await this._playArrayBuffer(cachedBuf, mood)) return;
+        if (await this._playArrayBuffer(cachedBuf, mood, reqId)) return;
       }
 
       // Tier 3: Live Gemini 2.5 Flash Native TTS via Cloudflare Worker (/api/blacksmith/tts)
@@ -456,14 +473,17 @@
           if (res && res.ok && res.audio_base64) {
             const wavBuf = this._base64ToArrayBuffer(res.audio_base64);
             idbSet(cacheKey, wavBuf).catch(() => {});
-            if (await this._playArrayBuffer(wavBuf, mood)) return;
+            if (reqId !== this._speakReqId) return;
+            if (await this._playArrayBuffer(wavBuf, mood, reqId)) return;
           }
         } catch (_) {}
+        if (reqId !== this._speakReqId) return;
         this.isLoading = false;
       }
 
       // Tier 4: Instant Offline Web Speech Fallback (deep gruff pitch)
-      this._speakWebSpeechFallback(cleanText, mood);
+      if (reqId !== this._speakReqId) return;
+      this._speakWebSpeechFallback(cleanText, mood, reqId);
     },
 
     async playCategory(category, opts = {}) {

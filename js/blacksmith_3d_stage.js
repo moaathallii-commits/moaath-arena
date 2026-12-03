@@ -1,4 +1,4 @@
-// Anvil Towers (أبراج السندان) — Interactive Real-Time 3D Animated Legendary Blacksmith Stage v2.3.0
+// Anvil Towers (أبراج السندان) — Interactive Real-Time 3D Animated Legendary Blacksmith Stage v2.3.1
 // Powered by Three.js WebGL:
 // - Dual-Mode: Auto-loads custom rigged `assets/forge/blacksmith_3d.glb` if present,
 //   OR renders our Built-In Articulated 3D Armored Blacksmith («غورون») + 3D Steel Anvil +
@@ -40,7 +40,7 @@
   }
 
   const Blacksmith3DStage = {
-    version: "2.3.0",
+    version: "2.3.1",
     hostEl: null,
     renderer: null,
     scene: null,
@@ -475,9 +475,13 @@
         }
       };
 
-      canvas.addEventListener("pointerdown", (e) => onDown(e.clientX));
-      window.addEventListener("pointermove", (e) => onMove(e.clientX));
-      window.addEventListener("pointerup", onUp);
+      this._onPointerDown = (e) => onDown(e.clientX);
+      this._onPointerMove = (e) => onMove(e.clientX);
+      this._onPointerUp = onUp;
+      this._boundCanvas = canvas;
+      canvas.addEventListener("pointerdown", this._onPointerDown);
+      window.addEventListener("pointermove", this._onPointerMove);
+      window.addEventListener("pointerup", this._onPointerUp);
     },
 
     setMood(nextMood = "idle") {
@@ -653,8 +657,30 @@
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+      if (this._boundCanvas && this._onPointerDown) {
+        try { this._boundCanvas.removeEventListener("pointerdown", this._onPointerDown); } catch (_) {}
+      }
+      if (this._onPointerMove) {
+        try { window.removeEventListener("pointermove", this._onPointerMove); } catch (_) {}
+      }
+      if (this._onPointerUp) {
+        try { window.removeEventListener("pointerup", this._onPointerUp); } catch (_) {}
+      }
+      this._boundCanvas = null;
+      this._onPointerDown = null;
+      this._onPointerMove = null;
+      this._onPointerUp = null;
+
       if (this.renderer) {
-        try { this.renderer.dispose(); } catch (_) {}
+        try {
+          const dom = this.renderer.domElement;
+          this.renderer.renderLists && this.renderer.renderLists.dispose && this.renderer.renderLists.dispose();
+          this.renderer.dispose();
+          if (typeof this.renderer.forceContextLoss === "function") {
+            this.renderer.forceContextLoss();
+          }
+          if (dom && dom.parentNode) dom.parentNode.removeChild(dom);
+        } catch (_) {}
         this.renderer = null;
       }
       this.scene = null;
