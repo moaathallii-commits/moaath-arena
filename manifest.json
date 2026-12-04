@@ -1,7 +1,7 @@
 {
-  "name": "عالم تحديات معاذ — برج التحدي اللانهائي",
-  "short_name": "تحديات معاذ",
-  "description": "عالم المسابقات والتحديات المرتبط بمتجر معاذ — لعبة برج التحدي اللانهائي Match-3 وتحديات PvP",
+  "name": "أبراج السندان — Anvil Towers",
+  "short_name": "أبراج السندان",
+  "description": "أبراج السندان (Anvil Towers) — خمسة أبراج مستقلة حتى الطابق 500، ورشة الحدادة، غورون، والسوق الحر P2P.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -12,17 +12,28 @@
   "lang": "ar",
   "icons": [
     {
-      "src": "./assets/tower_match/boss_4_gold.png",
-      "sizes": "216x216",
+      "src": "./assets/branding/anvil_towers_icon_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/branding/anvil_towers_icon_512.png",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
     }
   ],
   "shortcuts": [
     {
-      "name": "برج التحدي اللانهائي",
-      "short_name": "برج التحدي",
-      "url": "./index.html#tower_match"
+      "name": "الأبراج الخمسة",
+      "short_name": "الأبراج",
+      "url": "./index.html#towers"
+    },
+    {
+      "name": "ورشة الحدادة",
+      "short_name": "الحدادة",
+      "url": "./index.html#forge"
     }
   ]
 }

@@ -2,5 +2,16 @@ name = "moaath-arena-worker"
 main = "worker/arena_worker.js"
 compatibility_date = "2026-01-01"
 
+# Hourly: auto-voice batch + Daily 00:00 UTC compressed DB Snapshot (.json.gz) to Telegram Admin Channel
 [triggers]
 crons = ["0 * * * *"]
+
+# Required Secrets in Cloudflare Dashboard (Settings -> Variables and Secrets):
+# - FIREBASE_DB_URL
+# - FIREBASE_DB_SECRET
+# - ADMIN_PASS
+# - INTER_WORKER_SECRET      (shared with moaath-arena-forge-worker for <1s kill-switch invalidation)
+# - FORGE_WORKER_URL         (e.g. https://moaath-arena-forge-worker.<subdomain>.workers.dev)
+# - TELEGRAM_BOT_TOKEN       (for Daily .json.gz DB Snapshot & Zero-Cost F2P Phone Verification)
+# - TELEGRAM_ADMIN_CHAT_ID   (private admin backup channel ID)
+# - GEMINI_API_KEY           (for character voices only — 0% AI in money)
