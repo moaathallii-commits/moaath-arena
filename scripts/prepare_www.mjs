@@ -1,22 +1,25 @@
 /**
- * Moaath Arena — Prepare Local Web Bundle (www/) for Capacitor Android APK
- * ينسخ جميع ملفات اللعبة والصور والأصوات إلى مجلد www/ مع استبعاد admin.html و worker/ لأمان كامل،
- * ويختم رقم الإصدار (APP_VERSION_CODE / APP_VERSION_NAME) تلقائياً داخل arena_apk_updater.js.
+ * Anvil Towers (أبراج السندان) — Prepare Local Web Bundle (www/) for Capacitor Android APK
+ * Version: 2.5.0 (Build #129)
+ * - Excludes admin.html, worker/, and obsolete files for security & lean APK size
+ * - Stamps APP_VERSION_CODE / APP_VERSION_NAME into arena_apk_updater.js
+ * - Bundles local PixiJS into www/js/lib/pixi.min.js for instant offline start
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'www');
-const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '96', 10) || 96);
-const VERSION_NAME = String(process.env.APP_VERSION_NAME || '1.0.0').trim();
+const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '129', 10) || 129);
+const VERSION_NAME = String(process.env.APP_VERSION_NAME || '2.5.0').trim();
 
 const EXCLUDE_DIRS = new Set([
   '.git', '.github', 'android', 'ios', 'node_modules', 'scripts', 'worker', 'www', '.vscode'
 ]);
 const EXCLUDE_FILES = new Set([
-  'admin.html', 'package.json', 'package-lock.json', 'capacitor.config.json',
-  'README.md', 'README.txt', '.gitignore', 'sw.js'
+  'admin.html', 'package.json', 'package-lock.json', 'capacitor.config.json', 'capacitor.config.ts',
+  'README.md', 'README.txt', 'README_DEPLOY.md', '.gitignore', 'sw.js',
+  'INDEX_HTML_SNIPPET.html', 'UPLOAD_PATHS.txt', 'database.rules.json', 'wrangler.toml'
 ]);
 const ALLOWED_EXTS = new Set([
   '.html', '.js', '.css', '.json', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.mp3', '.wav', '.ogg', '.woff2'
@@ -56,21 +59,24 @@ if (fs.existsSync(updaterPath)) {
   txt = txt.replace(/const APP_VERSION_CODE\s*=\s*\d+;/, `const APP_VERSION_CODE = ${VERSION_CODE};`);
   txt = txt.replace(/const APP_VERSION_NAME\s*=\s*'[^']*';/, `const APP_VERSION_NAME = '${VERSION_NAME}';`);
   fs.writeFileSync(updaterPath, txt, 'utf8');
+  console.log(`✅ Stamped arena_apk_updater.js -> v${VERSION_NAME} (#${VERSION_CODE})`);
 }
 
-// دمج مكتبة PixiJS محلياً داخل حزمة الـ APK (www/js/lib/pixi.min.js) للعمل الفوري بدون إنترنت
 const pixiSrc = path.join(ROOT, 'node_modules', 'pixi.js', 'dist', 'pixi.min.js');
 if (fs.existsSync(pixiSrc)) {
   const libDir = path.join(OUT_DIR, 'js', 'lib');
   fs.mkdirSync(libDir, { recursive: true });
   fs.copyFileSync(pixiSrc, path.join(libDir, 'pixi.min.js'));
   console.log('✅ Bundled local PixiJS WebGL engine into www/js/lib/pixi.min.js');
-} else {
-  console.warn('⚠️ node_modules/pixi.js/dist/pixi.min.js not found — will rely on runtime fallback');
 }
+
+const forgeAssetsDir = path.join(OUT_DIR, 'assets', 'forge');
+const webpCount = fs.existsSync(forgeAssetsDir)
+  ? fs.readdirSync(forgeAssetsDir).filter((f) => f.endsWith('.webp')).length
+  : 0;
+console.log(`✅ Forge WebP assets bundled in www/assets/forge/: ${webpCount}`);
 
 if (fs.existsSync(path.join(OUT_DIR, 'admin.html'))) {
   fs.unlinkSync(path.join(OUT_DIR, 'admin.html'));
 }
-
-console.log(`✅ Prepared www/ bundle cleanly for Moaath Arena v${VERSION_NAME} (#${VERSION_CODE})`);
+console.log(`✅ Prepared www/ bundle cleanly for Anvil Towers v${VERSION_NAME} (#${VERSION_CODE})`);
