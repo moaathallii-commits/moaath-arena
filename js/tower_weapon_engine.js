@@ -25,16 +25,48 @@
       }
     },
 
-    async startRun({ towerId, gateId = "bronze", weaponInstanceId, startFloor = 1, useFreeTicket = false, equippedTools = [] }) {
+    _heartbeatTimer: null,
+
+    startHeartbeatLoop(getSnapshotFn) {
+      this.stopHeartbeatLoop();
+      this._heartbeatTimer = setInterval(() => {
+        if (!this.activeRun || this.activeRun.is_boss_test_sandbox) return;
+        const snap = typeof getSnapshotFn === "function" ? (getSnapshotFn() || {}) : {};
+        this.sendHeartbeat(snap).catch(() => {});
+      }, 25000);
+    },
+
+    stopHeartbeatLoop() {
+      if (this._heartbeatTimer) {
+        clearInterval(this._heartbeatTimer);
+        this._heartbeatTimer = null;
+      }
+    },
+
+    async sendHeartbeat(snap = {}) {
+      if (!this.activeRun || !this.activeRun.run_id) return null;
+      return global.MoaathForgeHub.apiPost("/api/tower/heartbeat", {
+        run_id: this.activeRun.run_id,
+        floor: snap.floor,
+        bossHp: snap.bossHp,
+        timerSec: snap.timerSec,
+        blessings: snap.blessings
+      }, { idempotent: false });
+    },
+
+    async startRun({ towerId, gateId = "bronze", weaponInstanceId, startFloor = 1, useFreeTicket = false, useEmbersExplore = false, warpToolId = null, equippedTools = [] }) {
       const hub = global.MoaathForgeHub;
-      const res = await hub.apiPost("/api/tower/start", {
+      const payload = {
         tower_id: towerId,
         gate_id: gateId,
         weapon_instance_id: weaponInstanceId,
         start_floor: startFloor,
         use_free_ticket: useFreeTicket,
+        use_embers_explore: useEmbersExplore,
         equipped_tools: equippedTools
-      }, { idempotent: true });
+      };
+      if (warpToolId) payload.warp_tool_id = warpToolId;
+      const res = await hub.apiPost("/api/tower/start", payload, { idempotent: true });
       if (res && res.ok && res.run) {
         this.activeRun = res.run;
         this.lastReportedCheckpoint = Number(res.run.current_checkpoint || 0);
@@ -119,6 +151,7 @@
         run_id: runId
       }, { idempotent: true });
       if (res && res.ok) {
+        this.stopHeartbeatLoop();
         this.activeRun = null;
         this.lastReportedCheckpoint = 0;
       }
@@ -132,6 +165,7 @@
       const res = await global.MoaathForgeHub.apiPost("/api/tower/fail", {
         run_id: runId
       }, { idempotent: true });
+      this.stopHeartbeatLoop();
       this.activeRun = null;
       this.lastReportedCheckpoint = 0;
       return res;

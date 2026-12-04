@@ -177,7 +177,7 @@
 
       host.innerHTML = `
         <div class="ma-goron-stage-242" id="ma-goron-stage-inner">
-          <img class="ma-goron-art" id="ma-goron-art-img" src="./assets/forge/goron_blacksmith_stage.jpg?v=128" alt="غورون الحداد الأسطوري" />
+          <img class="ma-goron-art" id="ma-goron-art-img" src="./assets/forge/goron_blacksmith_stage.webp?v=129" alt="غورون الحداد الأسطوري" />
           <div class="ma-goron-furnace-glow"></div>
           <canvas class="ma-goron-sparks" id="ma-goron-sparks-cvs"></canvas>
           <div class="ma-goron-talk-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
@@ -193,9 +193,9 @@
       const img = host.querySelector("#ma-goron-art-img");
       if (img) {
         const cands = [
-          "./assets/forge/goron_blacksmith_stage.webp?v=128",
-          "./assets/forge/goron_blacksmith_stage.jpg?v=128",
-          "./assets/forge/goron_blacksmith_stage.png?v=128",
+          "./assets/forge/goron_blacksmith_stage.webp?v=129",
+          "./assets/forge/goron_blacksmith_stage.jpg?v=129",
+          "./assets/forge/goron_blacksmith_stage.png?v=129",
           "./assets/forge/npc_legendary_blacksmith.webp",
           GORON_SVG_FALLBACK
         ];

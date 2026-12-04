@@ -29,7 +29,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "fire",
       elementLabel: "🔥 نار",
-      price: 115,
+      price: 180,
       baseAtk: 138,
       maxDurability: 110,
       materials: { scrap_metal: 6, refined_steel: 2 },
@@ -47,7 +47,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "frost",
       elementLabel: "❄️ جليد",
-      price: 120,
+      price: 220,
       baseAtk: 142,
       maxDurability: 115,
       materials: { scrap_metal: 6, refined_steel: 2 },
@@ -65,7 +65,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "lightning",
       elementLabel: "⚡ برق",
-      price: 132,
+      price: 280,
       baseAtk: 148,
       maxDurability: 112,
       materials: { scrap_metal: 7, refined_steel: 2, boss_shard: 1 },
@@ -83,7 +83,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "poison",
       elementLabel: "🌿 سم",
-      price: 138,
+      price: 350,
       baseAtk: 152,
       maxDurability: 112,
       materials: { scrap_metal: 7, refined_steel: 2, boss_shard: 1 },
@@ -101,7 +101,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "shadow",
       elementLabel: "🌑 ظل",
-      price: 145,
+      price: 440,
       baseAtk: 156,
       maxDurability: 118,
       materials: { scrap_metal: 8, refined_steel: 3, boss_shard: 1 },
@@ -119,7 +119,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "light",
       elementLabel: "☀️ ضوء",
-      price: 150,
+      price: 540,
       baseAtk: 160,
       maxDurability: 120,
       materials: { scrap_metal: 8, refined_steel: 3, boss_shard: 1 },
@@ -137,7 +137,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "chrono",
       elementLabel: "⏳ زمن",
-      price: 156,
+      price: 660,
       baseAtk: 162,
       maxDurability: 125,
       materials: { scrap_metal: 8, refined_steel: 3, boss_shard: 1 },
@@ -155,7 +155,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "shadow",
       elementLabel: "🗡️ ظل",
-      price: 162,
+      price: 800,
       baseAtk: 168,
       maxDurability: 118,
       materials: { scrap_metal: 9, refined_steel: 3, boss_shard: 2 },
@@ -173,7 +173,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "earth",
       elementLabel: "🛡️ أرض",
-      price: 168,
+      price: 980,
       baseAtk: 165,
       maxDurability: 145,
       materials: { scrap_metal: 10, refined_steel: 4, boss_shard: 2 },
@@ -191,7 +191,7 @@
       exclusiveTo: "legendary_blacksmith",
       element: "fire",
       elementLabel: "🥊 نار",
-      price: 180,
+      price: 1200,
       baseAtk: 176,
       maxDurability: 122,
       materials: { scrap_metal: 10, refined_steel: 4, boss_shard: 2 },
@@ -397,33 +397,53 @@
     return w.icon || RARE_WEAPON_SVG[w.id];
   }
 
+  const MAT_CANON = {
+    scrap_metal: "mat_scrap",
+    refined_steel: "mat_steel",
+    boss_shard: "mat_boss_shard"
+  };
+
+  let _pureTradeableMode = false;
+
   function renderRareBlacksmithPanel(container) {
     if (!container) return;
     const hub = window.MoaathForgeHub;
-    const st = (hub && hub.state) || {};
-    const invMats = (st && st.materials) || {};
-    const embers = Number((window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.bonusPoints) || 0);
-    const coins = Number((window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.points) || 0);
+    const invMats = (hub && hub.playerState && hub.playerState.inventory && hub.playerState.inventory.materials) || {};
+    const embers = Number((window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.bonusPoints) || (hub && hub.playerState && hub.playerState.wallet && hub.playerState.wallet.bonus_balance) || 0);
+    const coins = Number((window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.points) || (hub && hub.playerState && hub.playerState.wallet && hub.playerState.wallet.withdrawable_balance) || 0);
 
     container.innerHTML = `
       <div style="background:linear-gradient(135deg,rgba(180,83,9,0.22),rgba(15,23,42,0.95));border:1.5px solid #f59e0b;border-radius:14px;padding:10px;margin-bottom:10px;font-size:0.78rem;color:#fef3c7;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <strong>💎 أسلحة غورون النادرة الحصرية (10 أسلحة)</strong>
-          <span style="color:#fb923c;font-weight:900;">🔥 جمر السندان: ${embers.toLocaleString("en-US")} • 🪙 ${coins.toLocaleString("en-US")}</span>
+          <span style="color:#fb923c;font-weight:900;display:inline-flex;align-items:center;gap:6px;">
+            <img src="./assets/ui/forge_embers.png" style="width:16px;height:16px;vertical-align:middle;" onerror="this.style.display='none'" /> ${Math.floor(embers).toLocaleString("en-US")}
+            • <img src="./assets/ui/anvil_ingot.png" style="width:16px;height:16px;vertical-align:middle;" onerror="this.style.display='none'" /> ${Math.floor(coins).toLocaleString("en-US")}
+          </span>
         </div>
-        <div style="font-size:0.72rem;color:#cbd5e1;margin-top:4px;">يُصرف رصيد <b>🔥 جمر السندان</b> أولاً تلقائياً عند التصنيع، ولكل سلاح قدرة تكتيكية ومؤثر بصري خاص في ساحة القتال!</div>
+        <div style="font-size:0.72rem;color:#cbd5e1;margin-top:4px;line-height:1.5;">
+          يُصرف <b>جمر السندان</b> أولاً تلقائياً (سلاح مرتبط بالحساب Soulbound)، أو فعّل خيار الصياغة النقية أدناه بالسبائك والخامات الأصلية لبيعه في السوق الحر P2P.
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;margin-top:7px;font-size:0.72rem;color:#86efac;cursor:pointer;">
+          <input type="checkbox" id="ma-rare-pure-chk" ${_pureTradeableMode ? "checked" : ""} style="width:auto;" />
+          <span>✦ صياغة نقية قابلة للتداول في السوق الحر (سبائك وخامات أصلية فقط)</span>
+        </label>
       </div>
       <div style="display:grid;grid-template-columns:1fr;gap:9px;">
         ${BLACKSMITH_RARE_WEAPONS_10.map((w) => {
           const matText = Object.entries(w.materials).map(([k, q]) => {
-            const have = Number((invMats[k] && (invMats[k].original || 0) + (invMats[k].low_grade || 0)) || invMats[k] || 0);
+            const cId = MAT_CANON[k] || k;
+            const bucket = invMats[cId] || invMats[k] || {};
+            const have = _pureTradeableMode
+              ? Number(bucket.standard || 0)
+              : (Number(bucket.standard || 0) + Number(bucket.low_grade || 0));
             const ok = have >= q;
-            const ar = k === "scrap_metal" ? "خردة" : (k === "refined_steel" ? "فولاذ" : "شظية زعيم");
+            const ar = cId === "mat_scrap" ? "خردة" : (cId === "mat_steel" ? "فولاذ" : "شظية زعيم");
             return `<span style="color:${ok ? "#4ade80" : "#fca5a5"};">${ar}: ${have}/${q}</span>`;
           }).join(" • ");
           return `
             <div style="background:rgba(15,23,42,0.92);border:1.5px solid ${w.vfxColor}88;border-radius:14px;padding:10px;display:flex;gap:10px;align-items:center;">
-              <img src="${getWeaponIconSrc(w)}" alt="${w.name}" onerror="this.onerror=null;this.src='${RARE_WEAPON_SVG[w.id]}';" style="width:58px;height:58px;border-radius:12px;border:1.5px solid ${w.vfxColor};object-fit:cover;flex-shrink:0;background:#070c18;" />
+              <img src="${getWeaponIconSrc(w)}?v=129" alt="${w.name}" onerror="this.onerror=null;this.src='${RARE_WEAPON_SVG[w.id]}';" style="width:62px;height:62px;border-radius:12px;border:1.5px solid ${w.vfxColor};object-fit:cover;flex-shrink:0;background:#070c18;" />
               <div style="flex:1;min-width:0;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
                   <strong style="color:#fde047;font-size:0.86rem;">${w.name}</strong>
@@ -432,7 +452,7 @@
                 <div style="font-size:0.72rem;color:#bae6fd;margin:3px 0;">✨ <b>${w.abilityName}:</b> ${w.abilityDesc}</div>
                 <div style="font-size:0.68rem;color:#fde68a;">مؤثر الساحة: ${w.vfxLabel} • ${matText}</div>
                 <button type="button" onclick="window.BlacksmithRareWeapons250.craft('${w.id}')" style="margin-top:6px;width:100%;padding:7px;border:none;border-radius:10px;font-weight:900;font-size:0.76rem;cursor:pointer;background:linear-gradient(135deg,#fde047,#f59e0b);color:#111827;">
-                  ⚒️ اطلب صناعته من غورون (${w.price.toLocaleString("en-US")} 🔥/🪙)
+                  ⚒️ اطلب صناعته من غورون (${w.price.toLocaleString("en-US")} ${_pureTradeableMode ? "سبيكة نقية" : "🔥 جمر / سبيكة"})
                 </button>
               </div>
             </div>
@@ -440,31 +460,48 @@
         }).join("")}
       </div>
     `;
+
+    const pureChk = container.querySelector("#ma-rare-pure-chk");
+    if (pureChk) {
+      pureChk.addEventListener("change", () => {
+        _pureTradeableMode = Boolean(pureChk.checked);
+        renderRareBlacksmithPanel(container);
+      });
+    }
   }
 
   async function craftRareWeapon(weaponId) {
     const def = WEAPON_MAP[weaponId];
     if (!def) return;
-    if (window.Blacksmith3DStage && typeof window.Blacksmith3DStage.strikeAnvil === "function") {
-      window.Blacksmith3DStage.strikeAnvil();
+    if (window.MoaathBlacksmith3D && typeof window.MoaathBlacksmith3D.triggerHammerStrike === "function") {
+      window.MoaathBlacksmith3D.triggerHammerStrike();
     }
     const hub = window.MoaathForgeHub;
-    if (!hub || typeof hub.api !== "function") {
+    if (!hub || typeof hub.apiPost !== "function") {
       if (window.ArenaApp) window.ArenaApp.toast("⚠️ يرجى تحديث اتصال الورشة أولاً.");
       return;
     }
-    const res = await hub.api("/api/blacksmith/craft-rare", {
+    const res = await hub.apiPost("/api/blacksmith/craft-rare", {
       weaponId,
-      idempotencyKey: `bsrare_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-    });
+      pure_tradeable_craft: _pureTradeableMode
+    }, { idempotent: true });
+
     if (res && res.ok) {
-      if (window.ArenaApp) {
-        window.ArenaApp.toast(`🔥 صاغ غورون «${def.name}» بنجاح! (صُرف ${res.embersUsed || 0} 🔥 + ${res.coinsUsed || 0} 🪙)`);
-        if (typeof window.ArenaApp.syncProfile === "function") window.ArenaApp.syncProfile();
+      if (window.MoaathForgeVfxSfx) window.MoaathForgeVfxSfx.playSuccess();
+      const sbNote = res.soulbound ? "🔒 مرتبط بالحساب" : "✦ قابل للتداول P2P";
+      const msg = `🔥 صاغ غورون «${def.name}» بنجاح! (صُرف ${res.embersUsed || 0} 🔥 + ${res.coinsUsed || 0} سبيكة • ${sbNote})`;
+      if (hub.showToast) hub.showToast(msg, false);
+      if (window.ArenaApp && typeof window.ArenaApp.syncProfile === "function") {
+        await window.ArenaApp.syncProfile();
       }
-      if (typeof hub.refreshState === "function") await hub.refreshState();
-    } else if (res && res.message && window.ArenaApp) {
-      window.ArenaApp.toast(res.message);
+      if (typeof hub.syncLiveData === "function") await hub.syncLiveData();
+      const host = document.getElementById("ma-bs-rare10-host");
+      if (host) renderRareBlacksmithPanel(host);
+    } else {
+      if (window.MoaathForgeVfxSfx) window.MoaathForgeVfxSfx.playFail();
+      const errMsg = (res && (res.messageAr || res.message)) || "تعذّر صياغة السلاح النادر.";
+      if (hub.showToast) hub.showToast(errMsg, true);
+      else if (window.ArenaApp) window.ArenaApp.toast(errMsg);
     }
   }
 

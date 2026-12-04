@@ -16,6 +16,8 @@
     "js/forge_workshop_ui.js",
     "js/marketplace_ui.js",
     "js/anvil_valley_hub_25d.js",
+    "js/blacksmith_rare_weapons_v250.js",
+    "js/forge_embers_wallet_v250.js",
     "js/admin_forge_liveops.js"
   ];
 
@@ -45,12 +47,40 @@
     bp_mythic_tempest: "assets/forge/mat_blueprint.webp",
     bp_mythic_plague: "assets/forge/mat_blueprint.webp",
     bp_mythic_eclipse: "assets/forge/mat_blueprint.webp",
-    tool_instant_extract: "assets/forge/tool_instant_extract.jpg",
-    tool_bomb_defuser: "assets/forge/tool_bomb_defuser.jpg",
-    tool_bomb_detector: "assets/forge/tool_bomb_defuser.jpg",
-    tool_chrono_vial: "assets/forge/tool_chrono_vial.jpg",
-    tool_field_oil: "assets/forge/tool_field_oil.jpg",
-    tool_master_temper: "assets/forge/tool_master_temper.jpg"
+    tool_instant_extract: "assets/forge/tool_instant_extract.webp",
+    tool_bomb_defuser: "assets/forge/tool_bomb_defuser.webp",
+    tool_bomb_detector: "assets/forge/tool_bomb_defuser.webp",
+    tool_chrono_vial: "assets/forge/tool_chrono_vial.webp",
+    tool_purify_bomb: "assets/forge/tool_purify_bomb.webp",
+    tool_fury_draught: "assets/forge/tool_fury_draught.webp",
+    tool_runic_aegis: "assets/forge/tool_runic_aegis.webp",
+    tool_safe_pouch: "assets/forge/tool_safe_pouch.webp",
+    tool_hunter_charm: "assets/forge/tool_hunter_charm.webp",
+    tool_warp_scroll: "assets/forge/tool_warp_scroll.webp",
+    tool_guild_elixir: "assets/forge/tool_guild_elixir.webp",
+    tool_field_oil: "assets/forge/tool_field_oil.webp",
+    tool_master_temper: "assets/forge/tool_master_temper.webp",
+    tool_protect_stone: "assets/forge/tool_protect_stone.webp",
+    mat_protect_stone: "assets/forge/tool_protect_stone.webp",
+    tool_celestial_elixir: "assets/forge/tool_celestial_elixir.webp",
+    mat_crude_oil: "assets/forge/mat_crude_oil.webp",
+    mat_volcanic_ash: "assets/forge/mat_volcanic_ash.webp",
+    mat_frost_shard: "assets/forge/mat_frost_shard.webp",
+    mat_storm_crystal: "assets/forge/mat_storm_crystal.webp",
+    mat_crimson_venom: "assets/forge/mat_crimson_venom.webp",
+    mat_eclipse_dust: "assets/forge/mat_eclipse_dust.webp",
+    mat_molten_obsidian: "assets/forge/mat_molten_obsidian.webp",
+    mat_chrono_gears: "assets/forge/mat_chrono_gears.webp",
+    mat_anvil_essence: "assets/forge/mat_anvil_essence.webp",
+    mat_guardian_heart: "assets/forge/mat_guardian_heart.webp",
+    mat_goron_blueprint: "assets/forge/mat_goron_blueprint.webp",
+    mat_mythic_blueprint: "assets/forge/mat_mythic_blueprint.webp",
+    mat_blank_rune: "assets/forge/mat_blank_rune.webp",
+    rune_crit: "assets/forge/rune_crit.webp",
+    rune_luck: "assets/forge/rune_luck.webp",
+    rune_durability: "assets/forge/rune_durability.webp",
+    rune_chrono: "assets/forge/rune_chrono.webp",
+    rune_pierce: "assets/forge/rune_pierce.webp"
   };
 
   const TOOL_DESC_FALLBACK = {
@@ -67,7 +97,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=128";
+      s.src = src + "?v=129";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));

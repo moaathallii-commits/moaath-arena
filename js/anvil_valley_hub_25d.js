@@ -8,44 +8,44 @@
 
   const TOWER_DROP_TIERS = {
     tower_flame_ash: {
-      tier: 1, icon: "🔥", shortAr: "اللهب والرماد", accent: "#f97316",
+      tier: 1, icon: "🔥", shortAr: "الرماد والحديد", accent: "#f97316",
       xPct: 16, yPct: 33, depth: 0.78,
-      valueRangeAr: "10–150 🪙", maxSingleAr: "150 🪙", recommendedWpn: "+0 إلى +3",
-      mats: ["mat_scrap", "mat_steel", "mat_boss_shard"],
-      summitTag: "نصل البركان الخارق",
-      defaultMin: 10, defaultMax: 150
+      valueRangeAr: "4–18 سبيكة (دخول: 5 / 3 مجاني)", maxSingleAr: "18 سبيكة", recommendedWpn: "+0 إلى +3",
+      mats: ["mat_scrap", "mat_steel", "mat_crude_oil"],
+      summitTag: "نصل الجحيم المتأجج",
+      defaultMin: 4, defaultMax: 18
     },
     tower_frost_storm: {
-      tier: 2, icon: "❄️", shortAr: "الصقيع والعاصفة", accent: "#38bdf8",
+      tier: 2, icon: "❄️", shortAr: "الصقيع الساكن", accent: "#38bdf8",
       xPct: 33, yPct: 24, depth: 0.72,
-      valueRangeAr: "25–320 🪙", maxSingleAr: "320 🪙", recommendedWpn: "+4 إلى +6",
-      mats: ["mat_steel", "mat_boss_shard", "mat_energy_core"],
-      summitTag: "قلب الصقيع الأسطوري",
-      defaultMin: 25, defaultMax: 320
+      valueRangeAr: "12–52 سبيكة (دخول: 15 / 20 🔥)", maxSingleAr: "52 سبيكة", recommendedWpn: "+3 إلى +6",
+      mats: ["mat_frost_shard", "mat_steel", "mat_energy_core"],
+      summitTag: "رمح الصقيع الأبدي",
+      defaultMin: 12, defaultMax: 52
     },
     tower_four_legends: {
-      tier: 5, icon: "👑", shortAr: "برج الأساطير (ط500)", accent: "#facc15",
+      tier: 5, icon: "👑", shortAr: "السندان المطلق (ط500)", accent: "#facc15",
       xPct: 50, yPct: 16, depth: 0.62, featured: true,
-      valueRangeAr: "250–1,200+ 🪙", maxSingleAr: "👑 خزينة", recommendedWpn: "+7 إلى +10",
-      mats: ["mat_energy_core", "mat_protect_stone", "mat_blueprint"],
-      summitTag: "خزينة الأساطير + أسلحة +SS",
-      defaultMin: 250, defaultMax: 1200
+      valueRangeAr: "180–950+ سبيكة (دخول: 250)", maxSingleAr: "👑 خزينة ط500", recommendedWpn: "+8 إلى +SS",
+      mats: ["mat_anvil_essence", "mat_guardian_heart", "mat_mythic_blueprint"],
+      summitTag: "خزينة الأساطير + مخطوطة ط500",
+      defaultMin: 180, defaultMax: 950
     },
     tower_roots_venom: {
-      tier: 3, icon: "🌿", shortAr: "الجذور والسموم", accent: "#22c55e",
+      tier: 3, icon: "⚡", shortAr: "العاصفة المسنّنة", accent: "#22c55e",
       xPct: 68, yPct: 24, depth: 0.72,
-      valueRangeAr: "55–480 🪙", maxSingleAr: "480 🪙", recommendedWpn: "+5 إلى +8",
-      mats: ["mat_boss_shard", "mat_energy_core", "mat_protect_stone"],
-      summitTag: "منجل الجذور السامّة",
-      defaultMin: 55, defaultMax: 480
+      valueRangeAr: "30–145 سبيكة (دخول: 40)", maxSingleAr: "145 سبيكة", recommendedWpn: "+5 إلى +8",
+      mats: ["mat_storm_crystal", "mat_chrono_gears", "mat_boss_shard"],
+      summitTag: "صولجان شجرة العالم",
+      defaultMin: 30, defaultMax: 145
     },
     tower_dawn_eclipse: {
-      tier: 4, icon: "🌑", shortAr: "الكسوف والفجر", accent: "#a855f7",
+      tier: 4, icon: "🌑", shortAr: "السموم والكسوف", accent: "#a855f7",
       xPct: 84, yPct: 33, depth: 0.78,
-      valueRangeAr: "110–780 🪙", maxSingleAr: "780 🪙", recommendedWpn: "+7 إلى +9",
-      mats: ["mat_energy_core", "mat_protect_stone", "mat_blueprint"],
-      summitTag: "فجر السماء الأسطوري",
-      defaultMin: 110, defaultMax: 780
+      valueRangeAr: "75–360 سبيكة (دخول: 100)", maxSingleAr: "360 سبيكة", recommendedWpn: "+7 إلى +10",
+      mats: ["mat_crimson_venom", "mat_eclipse_dust", "mat_molten_obsidian"],
+      summitTag: "سيف السماء المطلق",
+      defaultMin: 75, defaultMax: 360
     }
   };
 
@@ -699,7 +699,7 @@
           <button type="button" class="av25d-pan-arrow left" id="av25d-pan-left" aria-label="يسار">‹</button>
           <button type="button" class="av25d-pan-arrow right" id="av25d-pan-right" aria-label="يمين">›</button>
           <div class="av25d-world-canvas" id="av25d-world">
-            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=128" alt="وادي السندان" />
+            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=129" alt="وادي السندان" />
             ${towerPinsHtml}
             ${fgPinsHtml}
           </div>
@@ -727,7 +727,7 @@
               ${selLocked ? "🗺️ معاينة خريطة البرج" : `⚔️ اصعد ${selMeta.shortAr} الآن`}
             </button>
             <button type="button" id="av25d-go-blacksmith" style="padding:9px;border:1px solid #f59e0b;border-radius:11px;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.74rem;font-weight:900;cursor:pointer;">
-              🧙‍♂️ الحداد غورون 3D
+              ⚒️ مسرح غورون الحيّ
             </button>
           </div>
         </div>
@@ -768,8 +768,8 @@
       const img = document.getElementById("av25d-bg-img");
       if (!img) return;
       const cands = [
-        "./assets/maps/anvil_valley_25d.webp?v=128",
-        "./assets/maps/anvil_valley_25d.jpg?v=128",
+        "./assets/maps/anvil_valley_25d.webp?v=129",
+        "./assets/maps/anvil_valley_25d.jpg?v=129",
         "./assets/maps/anvil_valley_25d.png"
       ];
       let idx = 0;

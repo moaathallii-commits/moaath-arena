@@ -1,10 +1,13 @@
 /**
- * Anvil Towers v2.5.0 (Build #129)
- * Forge Embers (🔥) Wallet Badge + Voluntary +20% Conversion UI
+ * Anvil Towers v2.5.0 (Build #129 — Constitution v3.2 + Addendum v3.2.1)
+ * Forge Embers (جمر السندان) Header Badge + Voluntary +20% Conversion Card
  * Path: js/forge_embers_wallet_v250.js
  */
 (function () {
   "use strict";
+
+  const EMBERS_ICO = "./assets/ui/forge_embers.png";
+  const INGOT_ICO = "./assets/ui/anvil_ingot.png";
 
   function fmt(n) {
     return Math.floor(Number(n || 0)).toLocaleString("en-US");
@@ -17,41 +20,50 @@
     if (!pill) {
       pill = document.createElement("div");
       pill.id = "embersHeaderPill250";
-      pill.title = "جمر السندان — للشراء والتطوير ودخول الأبراج (غير قابل للسحب)";
-      pill.style.cssText = "display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;background:linear-gradient(135deg,rgba(249,115,22,0.22),rgba(15,23,42,0.92));border:1px solid #fb923c;color:#fed7aa;font-weight:900;font-size:0.8rem;cursor:pointer;";
+      pill.title = "جمر السندان — للتطوير والصياغة والمهارات (غير قابل للسحب)";
+      pill.style.cssText = "display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:linear-gradient(135deg,rgba(249,115,22,0.24),rgba(15,23,42,0.94));border:1px solid #fb923c;color:#fed7aa;font-weight:900;font-size:0.78rem;cursor:pointer;direction:ltr;";
       pill.onclick = () => openConvertEmbersModal();
       const firstBadge = wrap.querySelector(".wallet-badge");
       if (firstBadge && firstBadge.nextSibling) wrap.insertBefore(pill, firstBadge.nextSibling);
       else wrap.prepend(pill);
     }
     const embers = Number((window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.bonusPoints) || 0);
-    pill.textContent = `🔥 ${fmt(embers)}`;
+    pill.innerHTML = `<img src="${EMBERS_ICO}" alt="جمر" style="width:18px;height:18px;object-fit:contain;vertical-align:middle;" onerror="this.replaceWith(document.createTextNode('🔥'));" /><span>${fmt(embers)}</span>`;
   }
 
   function buildConvertCardHtml() {
     const p = (window.ArenaApp && window.ArenaApp.profile) || {};
     const coins = Number(p.points || 0);
     const embers = Number(p.bonusPoints || 0);
-    const reqWager = Number(p.requiredWagerPts || 0);
+    const reqWager = Math.max(0, Number(p.requiredWagerPts || 0));
+    const usdEq = (coins / 100).toFixed(2);
     return `
-      <div id="embersConvertCard250" class="card" style="border:1.5px solid rgba(249,115,22,0.6)!important;background:linear-gradient(155deg,rgba(124,45,18,0.34),rgba(11,17,32,0.96))!important;margin-bottom:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong style="color:#fdba74;font-size:0.9rem;">🔥 جمر السندان (رصيد اللعب والتطوير +20%)</strong>
-          <strong style="color:#fde047;font-size:0.95rem;">🔥 ${fmt(embers)}</strong>
+      <div id="embersConvertCard250" class="card" style="border:1.5px solid rgba(249,115,22,0.65)!important;background:linear-gradient(155deg,rgba(124,45,18,0.34),rgba(11,17,32,0.96))!important;margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;">
+          <strong style="color:#fdba74;font-size:0.88rem;display:inline-flex;align-items:center;gap:5px;">
+            <img src="${EMBERS_ICO}" alt="" style="width:20px;height:20px;object-fit:contain;" onerror="this.style.display='none'" />
+            جمر السندان (+20% تحويل طوعي)
+          </strong>
+          <strong style="color:#fde047;font-size:0.95rem;display:inline-flex;align-items:center;gap:4px;direction:ltr;">
+            <img src="${EMBERS_ICO}" alt="" style="width:18px;height:18px;object-fit:contain;" onerror="this.style.display='none'" />
+            ${fmt(embers)}
+          </strong>
         </div>
         <p style="font-size:0.74rem;color:#e2e8f0;line-height:1.55;margin-bottom:8px;">
-          أصل رهانك يعود <b>100% نقدياً</b> دائماً، وصافي أرباحك يُوزَّع <b>80% 🪙 نقدي + 20% 🔥 جمر</b>.<br/>
-          حوّل أي جزء من أرباحك اختيارياً إلى جمر السندان واحصل على <b style="color:#4ade80;">+20% قيمة مجانية فورية</b> لتصنيع أسلحة غورون ودخول الأبراج!
-          ${reqWager > 0 ? `<br/><span style="color:#7dd3fc;">متبقي من شرط التدوير ×1 قبل السحب: <b>${fmt(reqWager)}</b> (التحويل يخفضه فوراً)</span>` : ""}
+          رصيدك النقدي: <b style="color:#fde047;">${fmt(coins)} سبيكة</b> (≈ <b>$${usdEq}</b> • 100 سبيكة = $1.00).<br/>
+          أصل رهانك يعود <b>100% سبائك نقدية</b> دائماً، وصافي أرباحك يُوزَّع <b>80% سبائك + 20% جمر</b>.<br/>
+          حوّل اختيارياً أي مبلغ إلى جمر السندان واحصل على <b style="color:#4ade80;">+20% قيمة فورية مجانية</b> للورشة وصياغة أسلحة غورون وصناديق المهارات والاستفزازات!
+          ${reqWager > 0 ? `<br/><span style="color:#7dd3fc;">شرط التدوير (AML ×1) المتبقي قبل السحب: <b>${fmt(reqWager)}</b> (التحويل الطوعي يخفضه فوراً 1:1)</span>` : ""}
         </p>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;">
           ${[25, 50, 100, 250].map((v) => `
-            <button type="button" onclick="window.ForgeEmbers250.convert(${v})" ${coins < v ? "disabled" : ""} style="padding:7px 4px;border-radius:10px;border:1px solid #fb923c;background:${coins >= v ? "rgba(249,115,22,0.22)" : "rgba(51,65,85,0.35)"};color:${coins >= v ? "#fef08a" : "#94a3b8"};font-weight:900;font-size:0.72rem;cursor:${coins >= v ? "pointer" : "not-allowed"};">
-              ${v} 🪙<br/><span style="color:#4ade80;">← ${Math.floor(v * 1.2)} 🔥</span>
+            <button type="button" onclick="window.ForgeEmbers250.convert(${v})" ${coins < v ? "disabled" : ""} style="padding:7px 4px;border-radius:10px;border:1px solid #fb923c;background:${coins >= v ? "rgba(249,115,22,0.22)" : "rgba(51,65,85,0.35)"};color:${coins >= v ? "#fef08a" : "#94a3b8"};font-weight:900;font-size:0.72rem;cursor:${coins >= v ? "pointer" : "not-allowed"};direction:ltr;">
+              ${v} <img src="${INGOT_ICO}" style="width:12px;height:12px;vertical-align:middle;" onerror="this.style.display='none'" /><br/>
+              <span style="color:#4ade80;">+${Math.floor(v * 1.2)} 🔥</span>
             </button>
           `).join("")}
         </div>
-        <div style="font-size:0.68rem;color:#94a3b8;">🛡️ الجمر يُصرف أولاً تلقائياً في الورشة والأبراج والمتجر، ولا يُستخدم في السحب أو PvP أو السوق الحر.</div>
+        <div style="font-size:0.68rem;color:#94a3b8;">🛡️ الجمر يُصرف أولاً تلقائياً في الورشة، أسلحة غورون، الإطارات، صناديق المهارات والاستفزاز، واستكشاف البرج الثاني — وممنوع من السحب والأبراج النقدية والأسبوعية وPvP والسوق الحر.</div>
       </div>
     `;
   }
@@ -86,11 +98,13 @@
       idempotencyKey: `emb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     });
     if (res && res.ok) {
-      window.ArenaApp.toast(`🔥 تم تحويل ${fmt(amt)} 🪙 إلى +${fmt(res.embersAdded)} جمر سندان (+20% مكافأة)!`);
+      window.ArenaApp.toast(`🔥 تم تحويل ${fmt(amt)} سبيكة إلى +${fmt(res.embersAdded)} جمر سندان (+20% مكافأة)!`);
       if (typeof window.ArenaModal !== "undefined") window.ArenaModal.close();
       await window.ArenaApp.syncProfile();
       injectHeaderEmbersPill();
       injectWalletCard();
+    } else if (res && res.message && window.ArenaApp) {
+      window.ArenaApp.toast(res.message);
     }
   }
 
@@ -122,5 +136,6 @@
     refresh: () => { injectHeaderEmbersPill(); injectWalletCard(); }
   };
 
-  setTimeout(hookArenaApp, 400);
+  setTimeout(hookArenaApp, 350);
+  setTimeout(injectHeaderEmbersPill, 900);
 })();
