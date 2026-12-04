@@ -49,7 +49,12 @@ export function getEffectiveSkillConfig(config) {
     return { min: mn, max: mx };
   };
   return {
-    skillChestPrice: Math.max(1, Math.floor(Number(c.skillChestPrice !== undefined ? c.skillChestPrice : 35) || 35)),
+    skillChestPrice: Math.max(1, Math.floor(Number(c.skillChestPrice !== undefined ? c.skillChestPrice : 30) || 30)),
+    skillChestTiers: {
+      basic: 30,
+      epic: 80,
+      legendary: 180
+    },
     marketTaxRate: MARKET_TAX_RATE,
     skillMarketBounds: {
       common: norm('common'),
@@ -74,12 +79,25 @@ export function rollSkillFromChest() {
 export function createSkillMarketHandlers({ fbGet, fbPatch, jsonResponse, checkOrLockIdempotency }) {
   async function handleSkillChestOpen(env, player, body, config) {
     const sCfg = getEffectiveSkillConfig(config);
-    const price = sCfg.skillChestPrice;
-    const curPts = Number(player.points || 0);
-    if (curPts < price) {
-      return jsonResponse({ code: 'ERR_FUNDS', message: `رصيدك غير كافٍ لفتح صندوق المهارات (المطلوب ${price} عملة).` }, 400);
+    const tier = String((body && body.tier) || 'basic').toLowerCase();
+    const tierPrices = sCfg.skillChestTiers || { basic: 30, epic: 80, legendary: 180 };
+    const price = Number(tierPrices[tier] || sCfg.skillChestPrice || 30);
+    // Addendum v3.2.1: Skill chests spend 100% Forge Embers (bonusPoints) ONLY!
+    const curEmbers = Math.max(0, Number(player.bonusPoints || 0));
+    if (curEmbers < price) {
+      return jsonResponse({
+        code: 'ERR_EMBERS',
+        message: `صناديق المهارات تُفتح بجمر السندان 🔥 فقط (المطلوب ${price} 🔥 جمر — لديك ${curEmbers} 🔥). حوّل من محفظتك بزيادة +20%!`
+      }, 400);
     }
-    const rolled = rollSkillFromChest();
+    let rolled = rollSkillFromChest();
+    if (tier === 'epic' && rolled.rarity === 'common') {
+      const pool = SKILL_BOOK_CATALOG.filter((s) => s.rarity === 'rare' || s.rarity === 'epic');
+      rolled = pool[Math.floor(Math.random() * pool.length)] || rolled;
+    } else if (tier === 'legendary') {
+      const pool = SKILL_BOOK_CATALOG.filter((s) => s.rarity === 'epic' || s.rarity === 'legendary');
+      rolled = pool[Math.floor(Math.random() * pool.length)] || rolled;
+    }
     const skillPages = { ...(player.skillPages || {}) };
     const unlockedSkills = { ...(player.unlockedSkills || {}) };
     const nextCount = Math.max(0, Number(skillPages[rolled.id] || 0)) + 1;
@@ -89,23 +107,27 @@ export function createSkillMarketHandlers({ fbGet, fbPatch, jsonResponse, checkO
       unlockedSkills[rolled.id] = true;
       justUnlocked = true;
     }
-    const newPts = Math.max(0, curPts - price);
+    const newEmbers = Number(Math.max(0, curEmbers - price).toFixed(2));
+    player.bonusPoints = newEmbers;
     await fbPatch(env, `arena_world/players/${player.phone}`, {
-      points: newPts,
+      bonusPoints: newEmbers,
       skillPages,
       unlockedSkills
     });
     return jsonResponse({
       ok: true,
-      points: newPts,
+      points: Number(player.points || 0),
+      bonusPoints: newEmbers,
+      embersSpent: price,
+      tier,
       rolled,
       pageCount: nextCount,
       justUnlocked,
       skillPages,
       unlockedSkills,
       message: justUnlocked
-        ? `🎉 مبروك! اكتملت صفحات مهارة (${rolled.name}) وتم فتحها بنجاح!`
-        : `📖 حصلت على صفحة جديدة لمهارة (${rolled.name}) — لديك الآن ${nextCount}/10 صفحات.`
+        ? `🎉 مبروك! اكتملت صفحات مهارة (${rolled.name}) وتم فتحها بنجاح! (-${price} 🔥)`
+        : `📖 حصلت على صفحة جديدة لمهارة (${rolled.name}) — لديك الآن ${nextCount}/10 صفحات (-${price} 🔥).`
     });
   }
 
