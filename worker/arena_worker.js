@@ -9,25 +9,34 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ALLOWED_CASHOUT_TIERS = [100, 200, 500, 1000];
-const CASHOUT_AUDIT_DELAY_MS = 60 * 60 * 1000;
+const ARENA_VERSION = '2.5.0';
+const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
+const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
+const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
 const ROLLING_LEDGER_DAYS = 7;
 const ADMIN_PHONE = '0965461504';
-const WEEKLY_GAMES = ['tower_match', 'hill_drive', 'cyber_shooter'];
+// AML & Syria Limits (Constitution v3.2 Section 2.1)
+const AML_MIN_TOPUP_INGOTS = 25;         // $0.25
+const AML_MIN_CASHOUT_INGOTS = 100;      // $1.00
+const AML_DAILY_CASHOUT_STD = 2500;      // $25
+const AML_DAILY_CASHOUT_VIP = 5000;      // $50 (VIP / Anvil Pass)
+const AML_CASHOUT_COOLDOWN_STD_MS = 24 * 60 * 60 * 1000;
+const AML_CASHOUT_COOLDOWN_PASS_MS = 12 * 60 * 60 * 1000;
+const EMBERS_NET_PROFIT_SHARE = 0.20;    // 80% Cash / 20% Forge Embers on NET profit ONLY
+const EMBERS_VOLUNTARY_BONUS = 0.20;     // 1 Ingot -> 1.20 Embers
+const REFERRAL_GAMEPLAY_PCT = 0.025;     // 2.5% on actual gameplay spend ONLY (0% on deposits)
+const WEEKLY_MIN_QUALIFYING_RUNS = 3;    // Top-3 Sum
+const WEEKLY_DEFAULT_ENTRY_FEE = 15;     // $0.15
+const WEEKLY_GAMES = ['tower_match'];
 const WEEKLY_GAME_TITLES = {
-  tower_match: 'برج التحدي اللانهائي',
-  hill_drive: 'قيادة التلال 2D',
-  cyber_shooter: 'ميجا شوتر 2D'
+  tower_match: 'أبراج السندان — البطولة الأسبوعية'
 };
-// التوزيع العادل والمستدام (v2.3.1): 20% إدارة + 80% جوائز لأفضل 7 متأهلين (Top-3 Sum)
-const WEEKLY_ADMIN_PCT = 0.20;
-const WEEKLY_RANK_SPLITS = [0.34, 0.18, 0.12, 0.06, 0.045, 0.03, 0.025];
-const WEEKLY_DEFAULT_ENTRY_FEE = 5;
-const WEEKLY_MIN_QUALIFYING_RUNS = 3;
-const WEEKLY_ANTISNIPE_WINDOW_MS = 10 * 60 * 1000;
-const WEEKLY_ANTISNIPE_EXTEND_MS = 5 * 60 * 1000;
-const WEEKLY_ANTISNIPE_MAX_EXT = 3;
-const WEEKLY_SETTLEMENT_GRACE_MS = 10 * 60 * 1000;
+// Constitution v3.2 Section 2.3: 82% Players (Top 15% w/ Dynamic Normalization <=7) | 5% Stabilization | 3% Legends | 10% Platform
+const WEEKLY_ADMIN_PCT = 0.10;
+const WEEKLY_STABILIZATION_PCT = 0.05;
+const WEEKLY_LEGENDS_PCT = 0.03;
+const WEEKLY_PLAYERS_PCT = 0.82;
+const WEEKLY_RANK_SPLITS = [0.34, 0.18, 0.12, 0.06, 0.045, 0.04, 0.035]; // Sum = 0.82 (82%)
 
 // v104: الإطار والشعار الأسطوريان الحصريان لقاهر الحارس المطلق (SVG Data URI عالية التفاصيل بدون ملفات خارجية)
 const SUPREME_SLAYER_FRAME_SVG = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="35%" stop-color="#f97316"/><stop offset="68%" stop-color="#e11d48"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs><rect x="4" y="4" width="112" height="112" rx="26" fill="none" stroke="url(#sg)" stroke-width="7"/><rect x="10" y="10" width="100" height="100" rx="22" fill="none" stroke="#fef9c3" stroke-width="1.6" stroke-dasharray="6 4"/><polygon points="60,1 66,12 78,7 72,18 48,18 42,7 54,12" fill="#facc15" stroke="#7f1d1d" stroke-width="1.5"/><circle cx="14" cy="14" r="4" fill="#fef08a"/><circle cx="106" cy="14" r="4" fill="#fef08a"/><circle cx="14" cy="106" r="4" fill="#e879f9"/><circle cx="106" cy="106" r="4" fill="#e879f9"/></svg>');
@@ -35,15 +44,15 @@ const SUPREME_SLAYER_BADGE_SVG = 'data:image/svg+xml;charset=utf-8,' + encodeURI
 
 function getEffectiveEconomyRatios(config = {}) {
   const winnersCount = Math.max(1, Math.min(50, Math.floor(Number(config.weeklyWinnersCount || 7))));
-  let weeklyAdminPct = Math.max(0, Math.min(50, Number(config.weeklyAdminPct ?? 20)));
-  let weeklySeedPct = Math.max(0, Math.min(50, Number(config.weeklySeedPct ?? 0)));
+  let weeklyAdminPct = Math.max(0, Math.min(50, Number(config.weeklyAdminPct ?? 10)));
+  let weeklySeedPct = Math.max(0, Math.min(50, Number(config.weeklySeedPct ?? 8))); // 5% Stabilization + 3% Legends = 8%
   if (weeklyAdminPct + weeklySeedPct > 90) {
     weeklySeedPct = Math.max(0, 90 - weeklyAdminPct);
   }
-  const weeklyWinnersTotalPct = Number((100 - weeklyAdminPct - weeklySeedPct).toFixed(2));
+  const weeklyWinnersTotalPct = Number((100 - weeklyAdminPct - weeklySeedPct).toFixed(2)); // Default 82%
 
   let recordWinnerPct = Math.max(10, Math.min(95, Number(config.recordWinnerPct ?? 70)));
-  let recordAdminPct = Math.max(0, Math.min(60, Number(config.recordAdminPct ?? 20)));
+  let recordAdminPct = Math.max(0, Math.min(60, Number(config.recordAdminPct ?? 20))); // 15% Platform + 5% Stabilization
   let recordSeedPct = Math.max(0, Math.min(60, Number(config.recordSeedPct ?? 10)));
   const recSum = recordWinnerPct + recordAdminPct + recordSeedPct;
   if (recSum !== 100 && recSum > 0) {
@@ -92,17 +101,47 @@ function getEffectiveEconomyRatios(config = {}) {
   };
 }
 
-function computeDynamicWeeklyRankSplits(winnersCount, winnersTotalPct) {
-  const n = Math.max(1, Math.min(50, Math.floor(Number(winnersCount || 7))));
-  const wPct = Math.max(1, Number(winnersTotalPct || 85)) / 100;
-  const weights = [];
-  let sumW = 0;
-  for (let i = 1; i <= n; i++) {
-    const w = 1 / Math.pow(i, 0.85);
-    weights.push(w);
-    sumW += w;
+// Addendum v3.2.1: Dynamic Normalization for Weekly Tournament (always sums to exact 82% / winnersTotalPct)
+function computeDynamicWeeklyRankSplits(winnersCount, winnersTotalPct, totalParticipants = 0) {
+  const wPct = Math.max(1, Number(winnersTotalPct || 82)) / 100;
+  let effectiveN = Math.max(1, Math.min(50, Math.floor(Number(winnersCount || 7))));
+  if (totalParticipants > 0) {
+    // Top 15% of participants, minimum 1 winner, dynamically normalized when <= 7
+    const top15 = Math.max(1, Math.ceil(totalParticipants * 0.15));
+    effectiveN = Math.min(totalParticipants, Math.max(1, Math.min(50, top15)));
   }
-  return weights.map((w) => (w / sumW) * wPct);
+  // Exact normalized presets for small Alpha/Launch fields (<= 7 winners) guaranteeing exact sum = wPct
+  const SMALL_PRESETS = {
+    1: [1.0],
+    2: [0.62, 0.38],
+    3: [0.50, 0.30, 0.20],
+    4: [0.44, 0.26, 0.18, 0.12],
+    5: [0.40, 0.24, 0.16, 0.11, 0.09],
+    6: [0.38, 0.22, 0.15, 0.10, 0.08, 0.07],
+    7: [0.36, 0.21, 0.14, 0.09, 0.08, 0.065, 0.055]
+  };
+  if (SMALL_PRESETS[effectiveN]) {
+    return SMALL_PRESETS[effectiveN].map((share) => share * wPct);
+  }
+  // Large field (> 7 winners): Top 1 (20%), Top 2 (12%), Top 3 (8%), Ranks 4..10 (22%), Rest of Top 15% (38%)
+  const splits = new Array(effectiveN).fill(0);
+  splits[0] = 0.20 * wPct;
+  splits[1] = 0.12 * wPct;
+  splits[2] = 0.08 * wPct;
+  const midEnd = Math.min(effectiveN, 10);
+  const midCount = Math.max(1, midEnd - 3);
+  for (let i = 3; i < midEnd; i++) splits[i] = (0.22 / midCount) * wPct;
+  const restCount = effectiveN - midEnd;
+  if (restCount > 0) {
+    for (let i = midEnd; i < effectiveN; i++) splits[i] = (0.38 / restCount) * wPct;
+  } else {
+    // Redistribute 38% proportionally among ranks 1..effectiveN if effectiveN is 8..10
+    const curSum = splits.reduce((a, b) => a + b, 0);
+    if (curSum > 0) {
+      for (let i = 0; i < effectiveN; i++) splits[i] = (splits[i] / curSum) * wPct;
+    }
+  }
+  return splits;
 }
 
 
@@ -143,19 +182,19 @@ function getEffectiveCharPrices(config) {
 const skillMarket = createSkillMarketHandlers({ fbGet, fbPatch, jsonResponse, checkOrLockIdempotency });
 
 const SHOP_PRICES = {
-  shield_1: { price: 8, type: 'tactical', name: 'درع الحماية' },
-  fuel_boost: { price: 6, type: 'tactical', name: 'خزان وقود إضافي' },
-  double_xp: { price: 6, type: 'tactical', name: 'مضاعف XP' },
-  tower_bomb: { price: 5, type: 'tactical', name: 'قنبلة البرج (3×3)' },
-  tower_row: { price: 4, type: 'tactical', name: 'مدفع الصف الخارق' },
-  tower_wildcard: { price: 10, type: 'tactical', name: 'جوكر البداية' },
-  extra_hp: { price: 8, type: 'tactical', name: 'قلب إضافي (+1 HP)' },
-  fuel_magnet: { price: 6, type: 'tactical', name: 'مغناطيس الوقود' },
-  streak_shield: { price: 15, type: 'passive', name: 'حماية السلسلة' },
-  bundle_starter: { price: 25, type: 'bundle', name: 'باقة المنطلق', grants: { shield_1: 2, fuel_boost: 2, tower_bomb: 1 } },
-  arena_pass: { price: 22, type: 'pass', name: 'تذكرة الساحة (5 جولات)', grants: { arena_pass: 5 } },
-  frame_gold: { price: 0, reqXp: 2500, type: 'cosmetic', name: 'الإطار الملكي الذهبي' },
-  frame_cyber: { price: 0, reqXp: 6000, type: 'cosmetic', name: 'إطار سايبر الماسي' }
+  shield_1: { price: 25, type: 'tactical', name: 'درع الحماية' },
+  fuel_boost: { price: 20, type: 'tactical', name: 'خزان وقود إضافي' },
+  double_xp: { price: 15, type: 'tactical', name: 'مضاعف XP' },
+  tower_bomb: { price: 25, type: 'tactical', name: 'قنبلة البرج (3×3)' },
+  tower_row: { price: 20, type: 'tactical', name: 'مدفع الصف الخارق' },
+  tower_wildcard: { price: 35, type: 'tactical', name: 'جوكر البداية' },
+  extra_hp: { price: 25, type: 'tactical', name: 'قلب إضافي (+1 HP)' },
+  fuel_magnet: { price: 20, type: 'tactical', name: 'مغناطيس الوقود' },
+  streak_shield: { price: 30, type: 'passive', name: 'حماية السلسلة' },
+  bundle_starter: { price: 80, type: 'bundle', name: 'باقة المنطلق', grants: { shield_1: 2, fuel_boost: 2 } },
+  arena_pass: { price: 40, type: 'pass', name: 'تذكرة الساحة (5 جولات)', grants: { arena_pass: 5 } },
+  frame_gold: { price: 0, reqXp: 300, type: 'cosmetic', name: 'الإطار الملكي الذهبي' },
+  frame_cyber: { price: 0, reqXp: 800, type: 'cosmetic', name: 'إطار سايبر الماسي' }
 };
 
 
@@ -286,21 +325,21 @@ function checkModeLock(config, gameId, mode) {
 }
 
 const DEFAULT_FRAMES_CATALOG = [
-  { id: 'frame_01_steel', level: 1, name: 'إطار المبتدئ الفولاذي', file: './assets/frames/frame_01_steel.png', rarity: 'common', anim: 'anim-pulse-soft', price: 15, reqXp: 500 },
-  { id: 'frame_02_bronze', level: 2, name: 'إطار البرونز العتيق', file: './assets/frames/frame_02_bronze.png', rarity: 'common', anim: 'anim-pulse-soft', price: 20, reqXp: 1200 },
-  { id: 'frame_03_silver', level: 3, name: 'إطار الفضة اللامعة', file: './assets/frames/frame_03_silver.png', rarity: 'common', anim: 'anim-shine', price: 25, reqXp: 2200 },
-  { id: 'frame_04_neon_blue', level: 4, name: 'إطار النيون السماوي', file: './assets/frames/frame_04_neon_blue.png', rarity: 'rare', anim: 'anim-neon', price: 30, reqXp: 0 },
-  { id: 'frame_05_emerald', level: 5, name: 'إطار الزمرد الحيوي', file: './assets/frames/frame_05_emerald.png', rarity: 'rare', anim: 'anim-shine', price: 35, reqXp: 3800 },
-  { id: 'frame_06_flame', level: 6, name: 'إطار اللهب البركاني', file: './assets/frames/frame_06_flame.png', rarity: 'rare', anim: 'anim-flame', price: 45, reqXp: 0 },
-  { id: 'frame_07_frost', level: 7, name: 'إطار الجليد الكريستالي', file: './assets/frames/frame_07_frost.png', rarity: 'rare', anim: 'anim-neon', price: 50, reqXp: 5500 },
-  { id: 'frame_08_lightning', level: 8, name: 'إطار الصاعقة الذهبية', file: './assets/frames/frame_08_lightning.png', rarity: 'epic', anim: 'anim-electric', price: 60, reqXp: 0 },
-  { id: 'frame_09_amethyst', level: 9, name: 'إطار الأرجوان الغامض', file: './assets/frames/frame_09_amethyst.png', rarity: 'epic', anim: 'anim-aura', price: 70, reqXp: 8000 },
-  { id: 'frame_10_gold_crown', level: 10, name: 'إطار التاج الذهبي', file: './assets/frames/frame_10_gold_crown.png', rarity: 'epic', anim: 'anim-royal', price: 85, reqXp: 0 },
-  { id: 'frame_11_cyber_diamond', level: 11, name: 'إطار سايبر الماسي', file: './assets/frames/frame_11_cyber_diamond.png', rarity: 'legendary', anim: 'anim-neon', price: 95, reqXp: 0 },
-  { id: 'frame_12_phoenix', level: 12, name: 'إطار أجنحة العنقاء', file: './assets/frames/frame_12_phoenix.png', rarity: 'legendary', anim: 'anim-flame', price: 110, reqXp: 11000 },
-  { id: 'frame_13_dragon', level: 13, name: 'إطار التنين الأسطوري', file: './assets/frames/frame_13_dragon.png', rarity: 'legendary', anim: 'anim-aura', price: 125, reqXp: 0 },
-  { id: 'frame_14_galaxy', level: 14, name: 'إطار المجرة الكونية', file: './assets/frames/frame_14_galaxy.png', rarity: 'mythic', anim: 'anim-galaxy', price: 140, reqXp: 15000 },
-  { id: 'frame_15_emperor', level: 15, name: 'إطار إمبراطور أبراج السندان', file: './assets/frames/frame_15_emperor.png', rarity: 'mythic', anim: 'anim-emperor', price: 150, reqXp: 0 }
+  { id: 'frame_01_steel', level: 1, name: 'إطار المبتدئ الفولاذي', file: './assets/frames/frame_01_steel.png', rarity: 'common', anim: 'anim-pulse-soft', price: 15, reqXp: 250 },
+  { id: 'frame_02_bronze', level: 2, name: 'إطار البرونز العتيق', file: './assets/frames/frame_02_bronze.png', rarity: 'common', anim: 'anim-pulse-soft', price: 25, reqXp: 150 },
+  { id: 'frame_03_silver', level: 3, name: 'إطار الفضة اللامعة', file: './assets/frames/frame_03_silver.png', rarity: 'common', anim: 'anim-shine', price: 35, reqXp: 300 },
+  { id: 'frame_04_neon_blue', level: 4, name: 'إطار النيون السماوي', file: './assets/frames/frame_04_neon_blue.png', rarity: 'rare', anim: 'anim-neon', price: 40, reqXp: 0 },
+  { id: 'frame_05_emerald', level: 5, name: 'إطار الزمرد الحيوي', file: './assets/frames/frame_05_emerald.png', rarity: 'rare', anim: 'anim-shine', price: 50, reqXp: 500 },
+  { id: 'frame_06_flame', level: 6, name: 'إطار اللهب البركاني', file: './assets/frames/frame_06_flame.png', rarity: 'rare', anim: 'anim-flame', price: 60, reqXp: 0 },
+  { id: 'frame_07_frost', level: 7, name: 'إطار الجليد الكريستالي', file: './assets/frames/frame_07_frost.png', rarity: 'rare', anim: 'anim-neon', price: 75, reqXp: 750 },
+  { id: 'frame_08_lightning', level: 8, name: 'إطار الصاعقة الذهبية', file: './assets/frames/frame_08_lightning.png', rarity: 'epic', anim: 'anim-electric', price: 90, reqXp: 0 },
+  { id: 'frame_09_amethyst', level: 9, name: 'إطار الأرجوان الغامض', file: './assets/frames/frame_09_amethyst.png', rarity: 'epic', anim: 'anim-aura', price: 110, reqXp: 1100 },
+  { id: 'frame_10_gold_crown', level: 10, name: 'إطار التاج الذهبي', file: './assets/frames/frame_10_gold_crown.png', rarity: 'epic', anim: 'anim-royal', price: 130, reqXp: 1500 },
+  { id: 'frame_11_cyber_diamond', level: 11, name: 'إطار سايبر الماسي', file: './assets/frames/frame_11_cyber_diamond.png', rarity: 'legendary', anim: 'anim-neon', price: 140, reqXp: 0 },
+  { id: 'frame_12_phoenix', level: 12, name: 'إطار أجنحة العنقاء', file: './assets/frames/frame_12_phoenix.png', rarity: 'legendary', anim: 'anim-flame', price: 180, reqXp: 2200 },
+  { id: 'frame_13_dragon', level: 13, name: 'إطار التنين الأسطوري', file: './assets/frames/frame_13_dragon.png', rarity: 'legendary', anim: 'anim-aura', price: 200, reqXp: 0 },
+  { id: 'frame_14_galaxy', level: 14, name: 'إطار المجرة الكونية', file: './assets/frames/frame_14_galaxy.png', rarity: 'mythic', anim: 'anim-galaxy', price: 260, reqXp: 3500 },
+  { id: 'frame_15_emperor', level: 15, name: 'إطار إمبراطور السندان', file: './assets/frames/frame_15_emperor.png', rarity: 'mythic', anim: 'anim-emperor', price: 350, reqXp: 15000 }
 ];
 
 function getEffectiveFramesCatalog(config) {
@@ -314,6 +353,17 @@ function getEffectiveFramesCatalog(config) {
     };
   });
   list.push({
+    id: 'frame_founder',
+    level: 98,
+    name: '⚒️ إطار مؤسس السندان (Founder)',
+    file: './assets/frames/frame_founder.png',
+    rarity: 'mythic',
+    anim: 'anim-royal',
+    price: 0,
+    reqXp: 999999,
+    exclusivePrize: true
+  });
+  list.push({
     id: 'frame_supreme_slayer',
     level: 99,
     name: '👑 إطار قاهر الحارس المطلق (أسطوري)',
@@ -321,8 +371,7 @@ function getEffectiveFramesCatalog(config) {
     rarity: 'mythic',
     anim: 'anim-emperor',
     price: 0,
-    reqXp: 0,
-    unlockLabel: '👑 يُفتح حصراً بهزيمة الحارس المطلق',
+    reqXp: 999999,
     exclusivePrize: true
   });
   return list;
@@ -427,7 +476,7 @@ const TAUNT_RARITIES = {
 };
 
 const CRATE_BUNDLES = {
-  crate_basic:     { id: 'crate_basic',     name: 'صندوق الاستفزاز العادي',   price: 25,  rarity: 'common',    emoji: '📦', img: './assets/tower_match/crates/crate_basic.png' },
+  crate_basic:     { id: 'crate_basic',     name: 'صندوق الاستفزاز العادي',   price: 25,  currency: 'embers', rarity: 'common',    emoji: '📦', img: './assets/tower_match/crates/crate_basic.png' },
   crate_epic:      { id: 'crate_epic',      name: 'صندوق الاستفزاز الملحمي', price: 75,  rarity: 'epic',      emoji: '🎁', img: './assets/tower_match/crates/crate_epic.png' },
   crate_legendary: { id: 'crate_legendary', name: 'صندوق الاستفزاز الأسطوري',price: 160, rarity: 'legendary', emoji: '👑', img: './assets/tower_match/crates/crate_legendary.png' }
 };
@@ -573,71 +622,68 @@ async function resolveValidReferrer(env, refCode, newPhone, deviceId) {
   return refPhone;
 }
 
-// v2.3.1 Security Shield: 0% Referral on Deposits (closes Deposit+Withdraw farming!)
-// Adds 1x Gameplay Wager Requirement on all deposited coins.
+// Constitution v3.2 Section 2.1 & 2.3: 0% commission on deposits (+1x requiredWagerPts); 2.5% on actual gameplay spend ONLY!
 async function creditReferralFromApprovedTopup(env, player, addedCoins, sourceTxId) {
-  const amt = Math.max(0, Math.floor(Number(addedCoins || 0)));
-  if (!player || !player.phone || amt <= 0) return;
-  const nextReqWager = Number(player.requiredWagerPts || 0) + amt;
+  const added = Math.max(0, Number(addedCoins || 0));
+  if (added <= 0 || !player || !player.phone) return;
+  const curReqWager = Math.max(0, Number(player.requiredWagerPts || 0));
+  const nextReqWager = Number((curReqWager + added).toFixed(2));
+  const nextTopups = Number(player.totalApprovedTopups || 0) + 1;
+  // Auto-verify F2P phone upon first approved Sham Cash transaction (Addendum v3.2.1)
+  await fbPatch(env, `arena_world/players/${player.phone}`, {
+    requiredWagerPts: nextReqWager,
+    shamCashVerified: true,
+    phoneVerified: true,
+    totalApprovedTopups: nextTopups
+  });
   player.requiredWagerPts = nextReqWager;
-  await fbPatch(env, `arena_world/players/${player.phone}`, { requiredWagerPts: nextReqWager });
+  player.phoneVerified = true;
+  player.shamCashVerified = true;
 }
 
-// v2.3.1: 2.5% Referral Revenue Share strictly on ACTUAL GAMEPLAY SPEND (deducted from platform margin!)
-async function creditReferralFromGameplaySpend(env, player, spentPts, sourceTxId) {
-  const spent = Math.max(0, Number(spentPts || 0));
-  if (!player || !player.phone || spent <= 0) return;
-
-  // Reduce 1x deposit wager requirement on every real gameplay spend
-  if (Number(player.requiredWagerPts || 0) > 0) {
-    const nextWager = Math.max(0, Number(player.requiredWagerPts || 0) - spent);
-    player.requiredWagerPts = nextWager;
-    await fbPatch(env, `arena_world/players/${player.phone}`, { requiredWagerPts: nextWager });
-  }
-
-  const refPhone = player.referredBy ? String(player.referredBy) : '';
+async function creditGameplayReferral25(env, player, actualSpentIngots, sourceTxId) {
+  const spent = Math.max(0, Number(actualSpentIngots || 0));
+  if (spent <= 0 || !player || !player.referredBy) return;
+  const refPhone = String(player.referredBy || '');
   if (!refPhone || refPhone === String(player.phone)) return;
-
+  const bonus = Number((spent * REFERRAL_GAMEPLAY_PCT).toFixed(2));
+  if (bonus < 0.05) return;
   const referrer = await fbGet(env, `arena_world/players/${refPhone}`);
   if (!referrer || referrer.frozen) return;
-  // Block self-referral via matching device or ShamCash wallet ID
-  if (player.lastDeviceId && referrer.lastDeviceId && player.lastDeviceId === referrer.lastDeviceId) return;
-  if (player.lastShamCashId && referrer.lastShamCashId && player.lastShamCashId === referrer.lastShamCashId) return;
-
-  const acc = Number(player.refSpendAccPts || 0) + (spent * 0.025);
-  const payout = Math.floor(acc);
-  const remAcc = Number((acc - payout).toFixed(4));
-  player.refSpendAccPts = remAcc;
-  await fbPatch(env, `arena_world/players/${player.phone}`, { refSpendAccPts: remAcc });
-
-  if (payout < 1) return;
-
   const now = Date.now();
-  await updatePlayerBalance(env, referrer, payout, {
-    txId: `refplay_${sourceTxId}`, type: 'referral_gameplay_2_5pct', delta: payout, fromPhone: player.phone, at: now
+  await updatePlayerBalance(env, referrer, bonus, {
+    txId: `ref25_${sourceTxId}`, type: 'referral_gameplay_2_5pct', delta: bonus, fromPhone: player.phone, at: now
   });
   const stats = referrer.referralStats || {};
   await fbPatch(env, `arena_world/players/${refPhone}/referralStats`, {
-    totalEarnedPts: Number(stats.totalEarnedPts || 0) + payout,
+    totalEarnedPts: Number((Number(stats.totalEarnedPts || 0) + bonus).toFixed(2)),
     totalCount: Number(stats.totalCount || 0)
   });
   const admStats = (await fbGet(env, 'arena_world/admin_stats')) || {};
   await fbPatch(env, 'arena_world/admin_stats', {
-    referralPaidPts: Number(admStats.referralPaidPts || 0) + payout
-  });
-  await pushPlayerNotification(env, refPhone, {
-    kind: 'referral_bonus',
-    amountPts: payout,
-    contestName: 'عمولة إحالة اللعب الفعلي (2.5%)',
-    title: '🎁 عمولة إحالة من اللعب الفعلي (2.5%)!',
-    body: `حصلت على +${payout} عملة السندان من نشاط أصدقائك المدعوين داخل الجولات.`
+    referralPaidPts: Number((Number(admStats.referralPaidPts || 0) + bonus).toFixed(2))
   });
 }
 
 async function releasePendingReferralIfEligible(env, player) {
-  if (Number(player.pendingRefBonusPts || 0) > 0) {
-    await fbPatch(env, `arena_world/players/${player.phone}`, { pendingRefBonusPts: 0 });
-  }
+  const pending = Number(player.pendingRefBonusPts || 0);
+  if (pending <= 0 || !player.referredBy || player.referredBy === player.phone) return;
+  await fbPatch(env, `arena_world/players/${player.phone}`, { pendingRefBonusPts: 0 });
+  const referrer = await fbGet(env, `arena_world/players/${player.referredBy}`);
+  if (!referrer || referrer.frozen) return;
+  const now = Date.now();
+  await updatePlayerBalance(env, referrer, pending, {
+    txId: `ref5_rel_${now}`, type: 'referral_bonus_5pct', delta: pending, fromPhone: player.phone, at: now
+  });
+  const stats = referrer.referralStats || {};
+  await fbPatch(env, `arena_world/players/${player.referredBy}/referralStats`, {
+    totalEarnedPts: Number(stats.totalEarnedPts || 0) + pending,
+    totalCount: Number(stats.totalCount || 0)
+  });
+  const admStats = (await fbGet(env, 'arena_world/admin_stats')) || {};
+  await fbPatch(env, 'arena_world/admin_stats', {
+    referralPaidPts: Number(admStats.referralPaidPts || 0) + pending
+  });
 }
 
 
@@ -684,9 +730,581 @@ function getTodayDailyDeal() {
   return { dayStr, itemId, discountPct, expiresAt: tomorrow };
 }
 
+
+// ============================================================================
+// ANVIL TOWERS v2.5.0 CORE: FORGE EMBERS (80/20 + 20%), SURGICAL KILL-SWITCHES,
+// TELEGRAM .JSON.GZ SNAPSHOT, ALPHA GATE, FOUNDER GRANT, SOLVENCY & QUOTA RADAR
+// ============================================================================
+
+let _arenaKsCache = { data: null, fetchedAt: 0 };
+const ARENA_KS_TTL_MS = 5000;
+
+async function getArenaKillSwitches(env, forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && _arenaKsCache.data && (now - _arenaKsCache.fetchedAt) < ARENA_KS_TTL_MS) {
+    return _arenaKsCache.data;
+  }
+  const raw = (await fbGet(env, 'system/killSwitches').catch(() => null)) || {};
+  const data = Object.assign({
+    global_maintenance: false,
+    withdraw_paused: false,
+    market_paused: false,
+    forge_paused: false,
+    towers_paused: false,
+    tower_locks: {}
+  }, raw);
+  _arenaKsCache = { data, fetchedAt: now };
+  return data;
+}
+
+async function trackQuotaCounter(env, kind = 'worker_req') {
+  try {
+    const dayKey = new Date().toISOString().slice(0, 10);
+    const cur = Number((await fbGet(env, `system/quota_daily/${dayKey}/${kind}`)) || 0);
+    await fbPatch(env, `system/quota_daily/${dayKey}`, { [kind]: cur + 1, updatedAt: Date.now() });
+  } catch (_) {}
+}
+
+// 80/20 Net Profit Firewall: 100% principal cash + 80% cash / 20% Embers on net profit
+async function creditNetProfitWithEmbers(env, player, principalPaid, totalPayout, txId, typeLabel) {
+  const payout = Math.max(0, Number(totalPayout || 0));
+  const principal = Math.max(0, Math.min(payout, Number(principalPaid || 0)));
+  const netProfit = Math.max(0, Number((payout - principal).toFixed(2)));
+  const cashProfit = Number((netProfit * (1 - EMBERS_NET_PROFIT_SHARE)).toFixed(2));
+  const embersAdded = Number((netProfit - cashProfit).toFixed(2));
+  const cashAdded = Number((principal + cashProfit).toFixed(2));
+  const now = Date.now();
+
+  if (cashAdded > 0) {
+    await updatePlayerBalance(env, player, cashAdded, { txId, type: typeLabel, delta: cashAdded, at: now });
+  }
+  if (embersAdded > 0) {
+    const nextEmbers = Number((Number(player.bonusPoints || 0) + embersAdded).toFixed(2));
+    player.bonusPoints = nextEmbers;
+    await fbPatch(env, `arena_world/players/${player.phone}`, { bonusPoints: nextEmbers });
+    const dayKey = new Date().toISOString().slice(0, 10);
+    const prevMint = Number((await fbGet(env, `system/embers_daily/${dayKey}/minted`)) || 0);
+    await fbPatch(env, `system/embers_daily/${dayKey}`, { minted: Number((prevMint + embersAdded).toFixed(2)) }).catch(() => {});
+  }
+  return { cashAdded, embersAdded, principal, netProfit };
+}
+
+// Deduct Embers FIRST then Ingots (ONLY for allowed sinks like frames/cosmetics/shop — NEVER cash pools!)
+async function spendEmbersFirstOrIngots(env, player, cost, txId, typeLabel) {
+  const amt = Math.max(0, Number(cost || 0));
+  if (amt <= 0) return { ok: true, usedEmbers: 0, usedIngots: 0 };
+  const curEmbers = Math.max(0, Number(player.bonusPoints || 0));
+  const curIngots = Math.max(0, Number(player.points || 0));
+  if (curEmbers + curIngots < amt) return { ok: false, usedEmbers: 0, usedIngots: 0 };
+
+  const usedEmbers = Number(Math.min(curEmbers, amt).toFixed(2));
+  const usedIngots = Number((amt - usedEmbers).toFixed(2));
+  const now = Date.now();
+
+  if (usedEmbers > 0) {
+    const nextE = Number((curEmbers - usedEmbers).toFixed(2));
+    player.bonusPoints = nextE;
+    await fbPatch(env, `arena_world/players/${player.phone}`, { bonusPoints: nextE });
+    const dayKey = new Date().toISOString().slice(0, 10);
+    const prevBurn = Number((await fbGet(env, `system/embers_daily/${dayKey}/burned`)) || 0);
+    await fbPatch(env, `system/embers_daily/${dayKey}`, { burned: Number((prevBurn + usedEmbers).toFixed(2)) }).catch(() => {});
+  }
+  if (usedIngots > 0) {
+    await updatePlayerBalance(env, player, -usedIngots, { txId, type: typeLabel, delta: -usedIngots, at: now });
+  }
+  return { ok: true, usedEmbers, usedIngots };
+}
+
+// POST /wallet/convert-embers (+20% Voluntary Conversion, reduces requiredWagerPts 1:1)
+async function handleConvertEmbers(env, player, body) {
+  const idem = await checkOrLockIdempotency(env, body && body.idempotencyKey, 'conv_emb_' + player.phone);
+  if (!idem.ok) return jsonResponse({ code: 'ERR_DUP_CONV', message: 'تم تنفيذ عملية التحويل هذه مسبقاً.' }, 409);
+
+  const amt = Math.floor(Number((body && body.amountPts) || 0));
+  if (!amt || amt < 10 || amt > 100000) {
+    return jsonResponse({ code: 'ERR_AMT', message: 'أدنى مبلغ للتحويل الطوعي هو 10 سبائك.' }, 400);
+  }
+  const curPts = Number(player.points || 0);
+  if (curPts < amt) {
+    return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد السبائك النقدية غير كافٍ للتحويل.' }, 400);
+  }
+
+  const embersAdded = Math.floor(amt * (1 + EMBERS_VOLUNTARY_BONUS));
+  const now = Date.now();
+  const txId = `emb_${crypto.randomUUID().slice(0, 10)}`;
+  await updatePlayerBalance(env, player, -amt, { txId, type: 'voluntary_convert_embers_20pct', delta: -amt, at: now });
+
+  const nextEmbers = Number((Number(player.bonusPoints || 0) + embersAdded).toFixed(2));
+  const nextReqWager = Math.max(0, Number((Number(player.requiredWagerPts || 0) - amt).toFixed(2)));
+  player.bonusPoints = nextEmbers;
+  player.requiredWagerPts = nextReqWager;
+
+  await fbPatch(env, `arena_world/players/${player.phone}`, {
+    bonusPoints: nextEmbers,
+    requiredWagerPts: nextReqWager
+  });
+
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const prevConv = Number((await fbGet(env, `system/embers_daily/${dayKey}/converted_ingots`)) || 0);
+  await fbPatch(env, `system/embers_daily/${dayKey}`, {
+    converted_ingots: Number((prevConv + amt).toFixed(2))
+  }).catch(() => {});
+
+  return jsonResponse({
+    ok: true,
+    txId,
+    ingotsConverted: amt,
+    embersAdded,
+    points: player.points,
+    bonusPoints: nextEmbers,
+    requiredWagerPts: nextReqWager,
+    message: `🔥 تم تحويل ${amt} سبيكة إلى +${embersAdded} جمر سندان (+20% مكافأة فورية)!`
+  });
+}
+
+// Tab 1: Pulse, Solvency Gauge & Quota Monitor (POST /admin/solvency)
+async function handleAdminSolvency(env, config) {
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const [players, pendingCashouts, towerPools, reserve, fourLegends, launchSeed, embersDaily, quotaDaily, killSwitches] = await Promise.all([
+    fbGet(env, 'arena_world/players'),
+    fbGet(env, 'arena_world/pending_cashouts'),
+    fbGet(env, 'towers_public_pools'),
+    fbGet(env, 'tower_stabilization_reserve'),
+    fbGet(env, 'four_legends_treasury'),
+    fbGet(env, 'system/launch_seed'),
+    fbGet(env, `system/embers_daily/${dayKey}`),
+    fbGet(env, `system/quota_daily/${dayKey}`),
+    getArenaKillSwitches(env, true)
+  ]);
+
+  let totalPlayerIngots = 0;
+  let totalPlayerEmbers = 0;
+  let totalPlayers = 0;
+  let verifiedF2P = 0;
+  let foundersCount = 0;
+  for (const p of Object.values(players || {})) {
+    if (!p) continue;
+    totalPlayers++;
+    totalPlayerIngots += Math.max(0, Number(p.points || 0));
+    totalPlayerEmbers += Math.max(0, Number(p.bonusPoints || 0));
+    if (p.phoneVerified || p.telegramVerified || p.shamCashVerified) verifiedF2P++;
+    if (p.isFounder || (p.cosmetics && p.cosmetics.frame_founder)) foundersCount++;
+  }
+
+  let pendingCashoutsSum = 0;
+  for (const c of Object.values(pendingCashouts || {})) {
+    if (c && c.status === 'pending_audit') pendingCashoutsSum += Math.max(0, Number(c.pts || 0));
+  }
+
+  let towerPoolsSum = 0;
+  const poolsBreakdown = {};
+  for (const [tid, po] of Object.entries(towerPools || {})) {
+    const rem = Math.max(0, Number((po && po.remaining_loot_pool) || 0));
+    poolsBreakdown[tid] = rem;
+    towerPoolsSum += rem;
+  }
+  const reserveBal = Math.max(0, Number((reserve && reserve.balance) || 0));
+  const legendsBal = Math.max(0, Number((fourLegends && fourLegends.pool_amount) || 0));
+  const seedObj = Object.assign({ initialIngots: 10000, remainingIngots: 10000, spentIngots: 0, active: true, startedAt: Date.now(), realTreasuryCashIngots: 12000 }, launchSeed || {});
+  const seedLiability = Math.max(0, Number(seedObj.remainingIngots || 0));
+
+  const totalLiabilities = Number((totalPlayerIngots + pendingCashoutsSum + towerPoolsSum + reserveBal + legendsBal + seedLiability).toFixed(2));
+  const realTreasuryCash = Number((seedObj.realTreasuryCashIngots || 0));
+  const solvencyPct = totalLiabilities > 0 ? Number(((realTreasuryCash / totalLiabilities) * 100).toFixed(1)) : 100;
+  const solvencyStatus = solvencyPct >= 105 ? 'green' : (solvencyPct >= 100 ? 'yellow' : 'red');
+
+  return jsonResponse({
+    ok: true,
+    version: ARENA_VERSION,
+    solvency: {
+      status: solvencyStatus,
+      ratioPct: solvencyPct,
+      realTreasuryCashIngots: realTreasuryCash,
+      realTreasuryCashUsd: Number((realTreasuryCash / INGOTS_PER_USD).toFixed(2)),
+      totalLiabilitiesIngots: totalLiabilities,
+      totalLiabilitiesUsd: Number((totalLiabilities / INGOTS_PER_USD).toFixed(2)),
+      breakdown: {
+        playerIngots: Number(totalPlayerIngots.toFixed(2)),
+        pendingCashouts: Number(pendingCashoutsSum.toFixed(2)),
+        towerPools: Number(towerPoolsSum.toFixed(2)),
+        stabilizationReserve: Number(reserveBal.toFixed(2)),
+        fourLegendsTreasury: Number(legendsBal.toFixed(2)),
+        launchSeedRemaining: Number(seedLiability.toFixed(2))
+      }
+    },
+    poolsBreakdown,
+    embers: {
+      totalCirculating: Number(totalPlayerEmbers.toFixed(2)),
+      daily: embersDaily || { minted: 0, burned: 0, converted_ingots: 0 }
+    },
+    population: { totalPlayers, verifiedF2P, foundersCount },
+    launchSeed: seedObj,
+    quotaMonitor: Object.assign({ day: dayKey, worker_req: 0, gemini_tts: 0, firebase_writes: 0 }, quotaDaily || {}),
+    killSwitches
+  });
+}
+
+// Tab 2: Launch Seed Wallet ("قافلة السندان الافتتاحية" $75-$150) & Exchange Rate History
+async function handleAdminTreasurySeed(env, body) {
+  const cur = (await fbGet(env, 'system/launch_seed')) || {
+    initialIngots: 10000, remainingIngots: 10000, spentIngots: 0, active: true, startedAt: Date.now(), realTreasuryCashIngots: 12000
+  };
+  const updates = {};
+  if (body.realTreasuryCashIngots !== undefined) updates.realTreasuryCashIngots = Math.max(0, Number(body.realTreasuryCashIngots));
+  if (body.initialIngots !== undefined) updates.initialIngots = Math.max(0, Math.min(25000, Number(body.initialIngots)));
+  if (body.remainingIngots !== undefined) updates.remainingIngots = Math.max(0, Number(body.remainingIngots));
+  if (typeof body.active === 'boolean') updates.active = body.active;
+  if (body.usdToSypRate !== undefined) {
+    const rate = Math.max(100, Number(body.usdToSypRate));
+    await fbPatch(env, 'arena_world/config', { usdToSypRate: rate, coinToUsdRate: 0.01 });
+    await fbPatch(env, `system/fx_history/${Date.now()}`, { usdToSypRate: rate, ingotsPerUsd: INGOTS_PER_USD, at: Date.now() });
+  }
+  updates.updatedAt = Date.now();
+  await fbPatch(env, 'system/launch_seed', updates);
+  await appendAdminAuditLog(env, 'TREASURY_SEED_UPDATE', 'system/launch_seed', JSON.stringify(updates).slice(0, 180));
+  return jsonResponse({ ok: true, launchSeed: Object.assign(cur, updates), message: '✅ تم تحديث خزينة الملاءة وبذرة القافلة الافتتاحية وسعر الصرف.' });
+}
+
+// Tab 2: Disputes & Receipt Tickets
+async function handleAdminTicketsList(env) {
+  const raw = (await fbGet(env, 'arena_world/support_tickets')) || {};
+  const list = Object.entries(raw).map(([id, v]) => ({ id, ...v })).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+  return jsonResponse({ ok: true, tickets: list });
+}
+
+async function handleAdminTicketsResolve(env, body) {
+  const ticketId = String((body && body.ticketId) || '').trim();
+  const status = String((body && body.status) || 'resolved').trim();
+  const adminNote = String((body && body.adminNote) || '').trim().slice(0, 300);
+  if (!ticketId) return jsonResponse({ code: 'ERR_PARAM', message: 'معرّف التذكرة مطلوب.' }, 400);
+  await fbPatch(env, `arena_world/support_tickets/${ticketId}`, { status, adminNote, resolvedAt: Date.now() });
+  await appendAdminAuditLog(env, 'TICKET_RESOLVE', ticketId, `${status}: ${adminNote}`);
+  return jsonResponse({ ok: true, message: '✅ تم تحديث حالة التذكرة بنجاح.' });
+}
+
+// Tab 8: Surgical Kill-Switches (<1s sync with Forge Worker via INTER_WORKER_SECRET)
+async function handleAdminKillSwitches(env, body) {
+  const cur = await getArenaKillSwitches(env, true);
+  const next = Object.assign({}, cur);
+  for (const k of ['global_maintenance', 'withdraw_paused', 'market_paused', 'forge_paused', 'towers_paused']) {
+    if (typeof body[k] === 'boolean') next[k] = body[k];
+  }
+  if (body.tower_locks && typeof body.tower_locks === 'object') {
+    next.tower_locks = Object.assign({}, cur.tower_locks || {}, body.tower_locks);
+  }
+  next.updatedAt = Date.now();
+  await fbPatch(env, 'system/killSwitches', next);
+  _arenaKsCache = { data: next, fetchedAt: Date.now() };
+
+  // Instant invalidation push to moaath-arena-forge-worker (<1s response)
+  let forgeSynced = false;
+  const forgeUrl = String(env.FORGE_WORKER_URL || '').trim().replace(/\/+$/, '');
+  if (forgeUrl) {
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (env.INTER_WORKER_SECRET) headers['X-Inter-Worker-Secret'] = String(env.INTER_WORKER_SECRET).trim();
+      if (env.ADMIN_API_SECRET) headers['X-Admin-Secret'] = String(env.ADMIN_API_SECRET).trim();
+      const resp = await fetch(`${forgeUrl}/api/internal/invalidate-switches`, { method: 'POST', headers, body: '{}' });
+      forgeSynced = resp.ok;
+    } catch (_) {}
+  }
+
+  await appendAdminAuditLog(env, 'KILL_SWITCH_UPDATE', 'system/killSwitches', `forgeSynced=${forgeSynced} | ${JSON.stringify(next).slice(0, 140)}`);
+  return jsonResponse({ ok: true, killSwitches: next, forgeSynced, message: '⚡ تم تطبيق الأقفال الجراحية ومزامنة الخادمين فوراً.' });
+}
+
+// Tab 8: Alpha Gate (Invite-Only Closed Alpha 30-50 Testers)
+async function handleAdminAlphaGate(env, body) {
+  const updates = {};
+  if (typeof body.alphaGateEnabled === 'boolean') updates.alphaGateEnabled = body.alphaGateEnabled;
+  if (Array.isArray(body.inviteCodes)) {
+    updates.alphaInviteCodes = body.inviteCodes.map((c) => String(c || '').trim().toUpperCase()).filter((c) => c.length >= 4).slice(0, 200);
+  }
+  if (body.generateCount && Number(body.generateCount) > 0) {
+    const cnt = Math.min(50, Math.floor(Number(body.generateCount)));
+    const curCfg = (await fbGet(env, 'arena_world/config')) || {};
+    const existing = Array.isArray(curCfg.alphaInviteCodes) ? curCfg.alphaInviteCodes : [];
+    const generated = [];
+    for (let i = 0; i < cnt; i++) {
+      generated.push('ANVIL-' + crypto.randomUUID().slice(0, 6).toUpperCase());
+    }
+    updates.alphaInviteCodes = Array.from(new Set([...existing, ...generated]));
+  }
+  await fbPatch(env, 'arena_world/config', updates);
+  await appendAdminAuditLog(env, 'ALPHA_GATE_UPDATE', 'arena_world/config', `enabled=${updates.alphaGateEnabled} codes=${(updates.alphaInviteCodes || []).length}`);
+  return jsonResponse({ ok: true, ...updates, message: '🛡️ تم تحديث إعدادات بوابة الروّاد المغلقة (Alpha Gate).' });
+}
+
+// Tab 8: Grant Founder Title + Frame + 200 Welcome Embers
+async function handleAdminGrantFounder(env, body) {
+  const phone = String((body && body.phone) || '').replace(/[^0-9]/g, '');
+  const bonusEmbers = Math.max(0, Math.min(2000, Math.floor(Number((body && body.embers) ?? 200))));
+  if (!phone) return jsonResponse({ code: 'ERR_PHONE', message: 'رقم اللاعب مطلوب.' }, 400);
+  const player = await fbGet(env, `arena_world/players/${phone}`);
+  if (!player) return jsonResponse({ code: 'ERR_NO_PLAYER', message: 'اللاعب غير موجود.' }, 404);
+
+  const cos = { ...(player.cosmetics || {}), frame_founder: true };
+  const nextEmbers = Number((Number(player.bonusPoints || 0) + bonusEmbers).toFixed(2));
+  await fbPatch(env, `arena_world/players/${phone}`, {
+    isFounder: true,
+    cosmetics: cos,
+    activeFrame: 'frame_founder',
+    equippedTitle: '⚒️ مؤسس السندان (Founder)',
+    bonusPoints: nextEmbers
+  });
+  await pushPlayerNotification(env, phone, {
+    kind: 'founder_grant',
+    title: '⚒️ وسام مؤسس السندان (Founder)!',
+    body: `مبارك! مُنحت إطار ولقب «مؤسس السندان» الدائم + ${bonusEmbers} 🔥 جمر ترحيبي.`
+  });
+  await appendAdminAuditLog(env, 'FOUNDER_GRANT', phone, `Founder + ${bonusEmbers} Embers`);
+  return jsonResponse({ ok: true, phone, bonusPoints: nextEmbers, message: `⚒️ تم منح إطار ولقب مؤسس السندان + ${bonusEmbers} 🔥 للاعب ${phone}.` });
+}
+
+// Tab 8: Double-Confirmed Clean Alpha Reset (Addendum v3.2.1: Preserves testers as Founders + 200 Embers if requested)
+async function handleAdminAlphaCleanReset(env, body) {
+  const code1 = String((body && body.confirmCode) || '').trim();
+  const code2 = String((body && body.confirmPhrase) || '').trim();
+  if (code1 !== 'RESET_ALPHA_V250' || code2 !== 'CONFIRM_CLEAN_ALPHA') {
+    return jsonResponse({
+      code: 'ERR_DOUBLE_CONFIRM',
+      message: 'يتطلب التصفير النظيف تحققاً مزدوجاً: confirmCode=RESET_ALPHA_V250 و confirmPhrase=CONFIRM_CLEAN_ALPHA.'
+    }, 400);
+  }
+  const rewardPrevTesters = body.rewardFounders !== false;
+  const oldPlayers = rewardPrevTesters ? ((await fbGet(env, 'arena_world/players')) || {}) : {};
+  const now = Date.now();
+
+  await Promise.all([
+    fbDelete(env, 'arena_world/ledger'),
+    fbDelete(env, 'arena_world/sessions'),
+    fbDelete(env, 'arena_world/pvp_matches'),
+    fbDelete(env, 'arena_world/weekly_tournaments'),
+    fbDelete(env, 'arena_world/weekly_history'),
+    fbDelete(env, 'arena_world/pending_cashouts'),
+    fbDelete(env, 'arena_world/pending_topups'),
+    fbDelete(env, 'arena_world/notifications'),
+    fbDelete(env, 'arena_world/admin_alerts'),
+    fbDelete(env, 'arena_world/idem'),
+    fbDelete(env, 'extraction_runs'),
+    fbDelete(env, 'market_listings')
+  ]);
+
+  if (rewardPrevTesters && Object.keys(oldPlayers).length > 0) {
+    const cleanPlayers = {};
+    for (const [ph, p] of Object.entries(oldPlayers)) {
+      if (!p) continue;
+      cleanPlayers[ph] = {
+        phone: ph,
+        displayName: p.displayName || p.name || 'مؤسس',
+        name: p.name || p.displayName || 'مؤسس',
+        arenaPassHash: p.arenaPassHash || '',
+        activeCharacterId: 'buddy',
+        activeFrame: 'frame_founder',
+        equippedTitle: '⚒️ مؤسس السندان (Founder)',
+        isFounder: true,
+        points: 0,
+        bonusPoints: 200,
+        requiredWagerPts: 0,
+        verifiedCheckpointBalance: 0,
+        xp: 0,
+        wins: 0,
+        losses: 0,
+        winStreak: 0,
+        recordsBroken: 0,
+        totalRoundsPlayed: 0,
+        phoneVerified: Boolean(p.phoneVerified || p.telegramVerified || p.shamCashVerified),
+        lastDeviceId: p.lastDeviceId || '',
+        deviceToken: p.deviceToken || '',
+        inventory: {},
+        cosmetics: { frame_founder: true },
+        shopHistory: [],
+        frozen: false,
+        antiCheatFlags: 0,
+        createdAt: p.createdAt || now
+      };
+    }
+    await fbDelete(env, 'arena_world/players');
+    await fbPatch(env, 'arena_world/players', cleanPlayers);
+  } else {
+    await fbDelete(env, 'arena_world/players');
+  }
+
+  await fbPatch(env, 'arena_world/admin_stats', { totalRevenuePts: 0, referralPaidPts: 0, bySource: {}, resetAt: now });
+  await fbPatch(env, 'arena_world/config', {
+    minCashoutPts: AML_MIN_CASHOUT_INGOTS,
+    minTopupSYP: AML_MIN_TOPUP_INGOTS,
+    weeklyEntryCostPts: WEEKLY_DEFAULT_ENTRY_FEE,
+    weeklyAdminPct: 10,
+    weeklySeedPct: 8,
+    recordWinnerPct: 70,
+    recordAdminPct: 20,
+    recordSeedPct: 10,
+    pvpWinnerPct: 90,
+    alphaResetAt: now
+  });
+  await ensureWeeklyTournament(env, 'tower_match');
+  await appendAdminAuditLog(env, 'ALPHA_CLEAN_RESET', 'arena_world', `Clean Alpha v2.5.0 Reset (foundersPreserved=${rewardPrevTesters})`);
+  return jsonResponse({
+    ok: true,
+    foundersPreserved: rewardPrevTesters ? Object.keys(oldPlayers).length : 0,
+    message: '✅ تم التصفير النظيف لإطلاق الروّاد (Alpha v2.5.0) ومنح المختبرين إطار Founder + 200 🔥 جمر.'
+  });
+}
+
+// Compressed Gzip DB Snapshot (.json.gz) + Telegram Bot Daily Delivery (Zero R2 / Zero Bank Card!)
+async function buildCompressedSnapshotGz(env, config) {
+  const [players, pendingCashouts, pendingTopups, adminStats, records, towerPools, reserve, legends, launchSeed, killSwitches] = await Promise.all([
+    fbGet(env, 'arena_world/players'),
+    fbGet(env, 'arena_world/pending_cashouts'),
+    fbGet(env, 'arena_world/pending_topups'),
+    fbGet(env, 'arena_world/admin_stats'),
+    fbGet(env, 'arena_world/admin_records'),
+    fbGet(env, 'towers_public_pools'),
+    fbGet(env, 'tower_stabilization_reserve'),
+    fbGet(env, 'four_legends_treasury'),
+    fbGet(env, 'system/launch_seed'),
+    getArenaKillSwitches(env, true)
+  ]);
+
+  const sanitizedPlayers = {};
+  for (const [ph, p] of Object.entries(players || {})) {
+    if (!p) continue;
+    const { deviceToken, arenaPassHash, ...safeP } = p;
+    sanitizedPlayers[ph] = safeP;
+  }
+
+  const payload = {
+    project: 'Anvil Towers',
+    version: ARENA_VERSION,
+    exportedAt: new Date().toISOString(),
+    config: {
+      minCashoutPts: config.minCashoutPts || AML_MIN_CASHOUT_INGOTS,
+      usdToSypRate: config.usdToSypRate || 150,
+      ingotsPerUsd: INGOTS_PER_USD,
+      alphaGateEnabled: Boolean(config.alphaGateEnabled)
+    },
+    killSwitches,
+    launchSeed: launchSeed || {},
+    adminStats: adminStats || {},
+    towerPools: towerPools || {},
+    stabilizationReserve: reserve || {},
+    fourLegendsTreasury: legends || {},
+    records: records || {},
+    pendingTopups: pendingTopups || {},
+    pendingCashouts: pendingCashouts || {},
+    playersCount: Object.keys(sanitizedPlayers).length,
+    players: sanitizedPlayers
+  };
+
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+  const cs = new CompressionStream('gzip');
+  const writer = cs.writable.getWriter();
+  writer.write(jsonBytes);
+  writer.close();
+  const gzBuf = await new Response(cs.readable).arrayBuffer();
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  return {
+    filename: `anvil_towers_snapshot_${stamp}.json.gz`,
+    gzBytes: new Uint8Array(gzBuf),
+    rawBytesLen: jsonBytes.length,
+    playersCount: payload.playersCount
+  };
+}
+
+async function sendSnapshotToTelegram(env, snap, trigger = 'manual') {
+  const botToken = String(env.TELEGRAM_BOT_TOKEN || '').trim();
+  const chatId = String(env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
+  if (!botToken || !chatId) return { sent: false, reason: 'TELEGRAM_NOT_CONFIGURED' };
+
+  const fd = new FormData();
+  fd.append('chat_id', chatId);
+  fd.append('caption', `🛡️ نسخة احتياطية مضغوطة — أبراج السندان (${ARENA_VERSION})
+النوع: ${trigger}
+اللاعبون: ${snap.playersCount}
+الحجم المضغوط: ${(snap.gzBytes.length / 1024).toFixed(1)} KB`);
+  fd.append('document', new Blob([snap.gzBytes], { type: 'application/gzip' }), snap.filename);
+
+  const resp = await fetch(`https://api.telegram.org/bot${botToken}/sendDocument`, { method: 'POST', body: fd });
+  return { sent: resp.ok, status: resp.status };
+}
+
+async function handleAdminSnapshotGz(env, config, body) {
+  const snap = await buildCompressedSnapshotGz(env, config);
+  if (body && body.sendToTelegram) {
+    const tg = await sendSnapshotToTelegram(env, snap, 'admin_tab8');
+    await appendAdminAuditLog(env, 'SNAPSHOT_TELEGRAM', snap.filename, `sent=${tg.sent} size=${snap.gzBytes.length}`);
+    return jsonResponse({ ok: true, filename: snap.filename, compressedKb: Number((snap.gzBytes.length / 1024).toFixed(1)), telegram: tg });
+  }
+  // Direct binary .json.gz download to Admin phone
+  return new Response(snap.gzBytes, {
+    status: 200,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Session, X-Device-Id',
+      'Content-Type': 'application/gzip',
+      'Content-Disposition': `attachment; filename="${snap.filename}"`,
+      'Cache-Control': 'no-store'
+    }
+  });
+}
+
+// Telegram Bot Webhook for Zero-Cost F2P Phone Verification (Share Contact)
+async function handleTelegramWebhook(env, body) {
+  const msg = body && body.message;
+  if (!msg || !msg.chat) return jsonResponse({ ok: true, ignored: true });
+  const chatId = String(msg.chat.id);
+  const botToken = String(env.TELEGRAM_BOT_TOKEN || '').trim();
+
+  if (msg.contact && msg.contact.phone_number) {
+    const digits = String(msg.contact.phone_number).replace(/[^0-9]/g, '');
+    const local09 = digits.startsWith('963') ? ('0' + digits.slice(3)) : (digits.startsWith('0') ? digits : ('0' + digits));
+    const candidates = Array.from(new Set([digits, local09]));
+    let matchedPhone = null;
+    for (const c of candidates) {
+      const p = await fbGet(env, `arena_world/players/${c}`);
+      if (p && p.phone) { matchedPhone = c; break; }
+    }
+    if (matchedPhone) {
+      await fbPatch(env, `arena_world/players/${matchedPhone}`, {
+        phoneVerified: true,
+        telegramVerified: true,
+        telegramChatId: chatId,
+        telegramVerifiedAt: Date.now()
+      });
+      if (botToken) {
+        await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chatId, text: '✅ تم توثيق رقمك في «أبراج السندان» بنجاح! يمكنك الآن تداول مواد الاستكشاف بعد الطابق 10 في البرج الأول.' })
+        }).catch(() => {});
+      }
+      return jsonResponse({ ok: true, verified: matchedPhone });
+    }
+  }
+  return jsonResponse({ ok: true });
+}
+
+async function runDailyTelegramSnapshotIfDue(env) {
+  const now = new Date();
+  if (now.getUTCHours() !== 0) return; // Runs once daily during 00:00 UTC hour
+  const dayKey = now.toISOString().slice(0, 10);
+  const lastDay = await fbGet(env, 'system/last_tg_snapshot_day');
+  if (lastDay === dayKey) return;
+  const config = (await fbGet(env, 'arena_world/config')) || {};
+  const snap = await buildCompressedSnapshotGz(env, config);
+  const tg = await sendSnapshotToTelegram(env, snap, 'daily_cron_utc00');
+  if (tg.sent) {
+    await fbPatch(env, 'system', { last_tg_snapshot_day: dayKey });
+  }
+}
+
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runHourlyAutoVoiceBatch(env, false));
+    ctx.waitUntil(Promise.all([
+      runHourlyAutoVoiceBatch(env, false).catch(() => {}),
+      runDailyTelegramSnapshotIfDue(env).catch(() => {})
+    ]));
   },
   async fetch(request, env, ctx) {
     try {
@@ -703,7 +1321,7 @@ export default {
           const testRes = await fetch(`${baseUrl}/arena_world/config.json?auth=${encodeURIComponent(env.FIREBASE_DB_SECRET.trim())}`);
           fbTest = testRes.ok ? 'connected_ok' : `firebase_http_${testRes.status}`;
         }
-        return jsonResponse({ ok: true, hasUrl, hasSecret, fbTest, version: '2.3.2', weekly_top3_transparent: true, anti_snipe_overtime: true, gameplay_referral_v2: true, skill_market_preserved: true });
+        return jsonResponse({ ok: true, version: ARENA_VERSION, hasUrl, hasSecret, fbTest, embers_v250: true, aml_v250: true, surgical_switches: true, tg_gzip_backup: Boolean(env.TELEGRAM_BOT_TOKEN) });
       }
 
       if (request.method !== 'POST') return jsonResponse({ code: 'ERR_METHOD', message: 'POST only' }, 405);
@@ -720,6 +1338,11 @@ export default {
         ctx.waitUntil(runHourlyAutoVoiceBatch(env, false).catch(() => {}));
       }
       const config = (await fbGet(env, 'arena_world/config')) || {};
+
+      // Webhook بوت Telegram لتوثيق أرقام الـ F2P مجاناً
+      if (url.pathname === '/webhook/telegram') {
+        return await handleTelegramWebhook(env, body);
+      }
 
       // أ) نقاط نهاية الإدارة المستقلة (بدون أي ارتباط بالمتجر)
       if (url.pathname === '/admin/login') {
@@ -806,6 +1429,24 @@ export default {
             return await handleAdminSystemHealth(env, config);
           case '/admin/telemetry/resolve':
             return await handleAdminTelemetryResolve(env, body);
+          case '/admin/solvency':
+            return await handleAdminSolvency(env, config);
+          case '/admin/treasury/seed':
+            return await handleAdminTreasurySeed(env, body);
+          case '/admin/tickets/list':
+            return await handleAdminTicketsList(env);
+          case '/admin/tickets/resolve':
+            return await handleAdminTicketsResolve(env, body);
+          case '/admin/kill-switches':
+            return await handleAdminKillSwitches(env, body);
+          case '/admin/alpha-gate':
+            return await handleAdminAlphaGate(env, body);
+          case '/admin/founder/grant':
+            return await handleAdminGrantFounder(env, body);
+          case '/admin/backup/snapshot-gz':
+            return await handleAdminSnapshotGz(env, config, body);
+          case '/admin/alpha/clean-reset':
+            return await handleAdminAlphaCleanReset(env, body);
           case '/admin/game/reset-all':
             return await handleAdminResetAllGameData(env, body);
           default:
@@ -813,8 +1454,9 @@ export default {
         }
       }
 
-      if (config.killSwitch === true) {
-        return jsonResponse({ maintenance: true, message: 'قيد التطوير' }, 503);
+      const arenaKs = await getArenaKillSwitches(env);
+      if (config.killSwitch === true || arenaKs.global_maintenance === true) {
+        return jsonResponse({ maintenance: true, message: 'أبراج السندان في صيانة طارئة مؤقتة — نعود خلال لحظات.' }, 503);
       }
 
       // ب-0) نقطة معاينة عامة لشاشة الدخول الأول (الجوائز الأسبوعية الحية)
@@ -829,7 +1471,7 @@ export default {
       // تم عزل المنصة بالكامل عن أي جسر خارجي
 
 
-      // ج) نقاط نهاية تطبيق أبراج السندان (Arena PWA)
+      // ج) نقاط نهاية تطبيق عالم التحديات (Arena PWA)
       if (url.pathname === '/auth/bind') {
         return await handleBindDevice(env, body, config);
       }
@@ -889,6 +1531,8 @@ export default {
           return await handlePvpCreate(env, player, body, config);
         case '/pvp/join':
           return await handlePvpJoin(env, player, body, config);
+        case '/wallet/convert-embers':
+          return await handleConvertEmbers(env, player, body);
         case '/bridge/cashout':
           return await handleCashoutRequest(env, player, body, config);
         case '/bridge/shamcash-topup-request':
@@ -1006,12 +1650,13 @@ async function handleAdminDashboard(env, config) {
       cashoutRateSYP: Number(config.cashoutRateSYP || 1),
       usdToSypRate: Number(config.usdToSypRate || 150),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
-      weeklyEntryCostPts: Number(config.weeklyEntryCostPts || WEEKLY_DEFAULT_ENTRY_FEE),
+      weeklyEntryCostPts: Number(config.weeklyEntryCostPts || 10),
       ...getEffectiveEconomyRatios(config),
       guardianMaxOverPct: Math.min(100, Math.max(5, Math.floor(Number(config.guardianMaxOverPct || 15)))),
+      ...getEffectiveEconomyRatios(config),
       appRelease: (config && config.appRelease && typeof config.appRelease === 'object')
         ? config.appRelease
-        : { versionCode: 96, versionName: '1.0.0', apkUrl: '', changelog: 'الإصدار الرسمي الأول لتطبيق أبراج السندان.', forceUpdate: false },
+        : { versionCode: 96, versionName: '1.0.0', apkUrl: '', changelog: 'الإصدار الرسمي الأول لتطبيق عالم تحديات معاذ.', forceUpdate: false },
       dynamicBoostEnabled: config.dynamicBoostEnabled !== false,
       dynamicBoostStepPts: Number(config.dynamicBoostStepPts || 100),
       dynamicBoostPctPerStep: Number(config.dynamicBoostPctPerStep || 8),
@@ -1178,7 +1823,7 @@ async function handleAdminUpdateConfig(env, body) {
   }
   await fbPatch(env, 'arena_world/config', updates);
   await appendAdminAuditLog(env, 'CONFIG_UPDATE', 'config', 'تحديث إعدادات المنصة / الرسوم / القفل');
-  return jsonResponse({ ok: true, message: 'تم حفظ إعدادات أبراج السندان بنجاح.' });
+  return jsonResponse({ ok: true, message: 'تم حفظ إعدادات عالم التحديات بنجاح.' });
 }
 
 async function handleAdminResolveCashout(env, { txId, action }) {
@@ -1337,9 +1982,11 @@ async function handleProfile(env, player, config = {}, request = null) {
     activeFrame: player.activeFrame || '',
     unlockedVips,
     unlockedChars: (player && player.unlockedChars) || {},
-    points: player.points,
+    points: Number(player.points || 0),
     bonusPoints: Number(player.bonusPoints || 0),
-    requiredWagerPts: Number(player.requiredWagerPts || 0),
+    requiredWagerPts: Math.max(0, Number(player.requiredWagerPts || 0)),
+    phoneVerified: Boolean(player.phoneVerified || player.telegramVerified || player.shamCashVerified),
+    isFounder: Boolean(player.isFounder || (player.cosmetics && player.cosmetics.frame_founder)),
     xp: player.xp || 0,
     wins: player.wins || 0,
     losses: player.losses || 0,
@@ -1430,7 +2077,6 @@ async function handleBuyCharacter(env, player, { characterId }, config = {}) {
   const now = Date.now();
   const txId = `chr_${crypto.randomUUID().slice(0, 8)}`;
   await updatePlayerBalance(env, player, -price, { txId, type: `shop_buy_char_${characterId}`, delta: -price, at: now });
-  await creditReferralFromGameplaySpend(env, player, price, txId);
   await recordAdminRevenue(env, 'character_buy', price);
 
   unlockedChars[characterId] = true;
@@ -1473,26 +2119,23 @@ async function handleShopBuy(env, player, { itemId, idempotencyKey }, config = {
       await fbPatch(env, `arena_world/players/${player.phone}`, { activeFrame: itemId });
       return jsonResponse({ ok: true, message: `تم تفعيل ${frameItem.name}!` });
     }
-    if (frameItem.exclusivePrize) {
-      return jsonResponse({ code: 'ERR_EXCLUSIVE_FRAME', message: frameItem.unlockLabel || '👑 هذا الإطار حصري ويُفتح بهزيمة الحارس المطلق فقط.' }, 403);
-    }
     // 1) فتح مجاني بالـ XP إذا كان الإطار يدعم XP وحقق اللاعب الحد المطلوب
     if (frameItem.reqXp > 0 && (player.xp || 0) >= frameItem.reqXp) {
       cosmetics[itemId] = true;
       await fbPatch(env, `arena_world/players/${player.phone}`, { cosmetics, activeFrame: itemId });
       return jsonResponse({ ok: true, message: `🎉 تم فتح وتفعيل ${frameItem.name} مجاناً بفضل خبرتك (XP)!` });
     }
-    // 2) شراء بعملات السندان (أو فتح مبكر) إذا كان له سعر عملات
+    // 2) شراء بعملات معاذ (أو فتح مبكر) إذا كان له سعر عملات
     if (frameItem.price > 0) {
       let fPrice = frameItem.price;
       if (player.activeCharacterId === 'saver') fPrice = Math.max(1, Math.floor(fPrice * 0.95));
-      if (player.points < fPrice) {
-        const hintXp = frameItem.reqXp > 0 ? ` أو اجمع ${frameItem.reqXp} XP لفتحه مجاناً.` : '';
-        return jsonResponse({ code: 'ERR_FUNDS', message: `رصيدك لا يكفي (${fPrice} عملة)${hintXp}` }, 400);
-      }
       const now = Date.now();
       const txId = `frm_${crypto.randomUUID().slice(0, 8)}`;
-      await updatePlayerBalance(env, player, -fPrice, { txId, type: `shop_buy_${itemId}`, delta: -fPrice, at: now });
+      const spendRes = await spendEmbersFirstOrIngots(env, player, fPrice, txId, `shop_buy_${itemId}`);
+      if (!spendRes.ok) {
+        const hintXp = frameItem.reqXp > 0 ? ` أو اجمع ${frameItem.reqXp} XP لفتحه مجاناً.` : '';
+        return jsonResponse({ code: 'ERR_FUNDS', message: `رصيدك لا يكفي (${fPrice} 🔥/سبيكة)${hintXp}` }, 400);
+      }
       cosmetics[itemId] = true;
       const history = Array.isArray(player.shopHistory) ? player.shopHistory : [];
       history.unshift({ itemId, name: frameItem.name, price: fPrice, at: now });
@@ -1521,23 +2164,13 @@ async function handleShopBuy(env, player, { itemId, idempotencyKey }, config = {
   if (player.activeCharacterId === 'saver') {
     finalPrice = Math.max(1, Math.floor(finalPrice * 0.95));
   }
-  const bonusAvail = Math.max(0, Math.floor(Number(player.bonusPoints || 0)));
-  if ((Number(player.points || 0) + bonusAvail) < finalPrice) {
-    return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد عملات السندان غير كافٍ.' }, 400);
+  if (player.points < finalPrice) {
+    return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد عملات معاذ غير كافٍ.' }, 400);
   }
 
   const now = Date.now();
   const txId = `shop_${crypto.randomUUID().slice(0, 8)}`;
-  const useBonus = Math.min(bonusAvail, finalPrice);
-  const useReal = finalPrice - useBonus;
-  if (useBonus > 0) {
-    player.bonusPoints = bonusAvail - useBonus;
-    await fbPatch(env, `arena_world/players/${player.phone}`, { bonusPoints: player.bonusPoints });
-  }
-  if (useReal > 0) {
-    await updatePlayerBalance(env, player, -useReal, { txId, type: `shop_buy_${itemId}`, delta: -useReal, at: now });
-    await creditReferralFromGameplaySpend(env, player, useReal, txId);
-  }
+  await updatePlayerBalance(env, player, -finalPrice, { txId, type: `shop_buy_${itemId}`, delta: -finalPrice, at: now });
 
   const inv = player.inventory || {};
   if (item.grants) {
@@ -1576,19 +2209,12 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
 
   let weeklyCycleId = null;
   if (playMode === 'weekly') {
-    await settleWeeklyTournamentIfDue(env, gameId, false);
     const wt = await ensureWeeklyTournament(env, gameId);
     const nowTs = Date.now();
-    if (wt.settled || nowTs < wt.startAt) {
+    if (wt.settled || nowTs < wt.startAt || nowTs >= wt.endAt) {
       return jsonResponse({ code: 'ERR_WEEKLY_CLOSED', message: 'البطولة الأسبوعية لهذه اللعبة غير مفتوحة حالياً.' }, 400);
     }
-    if (nowTs >= Number(wt.endAt || 0)) {
-      return jsonResponse({
-        code: 'ERR_WEEKLY_SETTLING',
-        message: '⏳ انتهى وقت الدخول للبطولة الأسبوعية — نجهّز الجوائز لتوزيعها بشفافية خلال دقائق!'
-      }, 400);
-    }
-    cost = Math.max(1, Number(config.weeklyEntryCostPts || wt.entryFeePts || WEEKLY_DEFAULT_ENTRY_FEE));
+    cost = Math.max(1, Number(config.weeklyEntryCostPts || wt.entryFeePts || 10));
     weeklyCycleId = wt.cycleId;
   } else if (playMode === 'record') {
     const gFees = getEffectiveGameEntryFees(config);
@@ -1600,7 +2226,7 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     }
   }
 
-  if (cost < 0 || player.points < cost) return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد عملات السندان غير كافٍ.' }, 400);
+  if (cost < 0 || player.points < cost) return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد عملات معاذ غير كافٍ.' }, 400);
 
   let activeItem = null;
   if (useItem && SHOP_PRICES[useItem] && SHOP_PRICES[useItem].type === 'tactical') {
@@ -1621,7 +2247,11 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
 
   if (cost > 0) {
     await updatePlayerBalance(env, player, -cost, { txId: sessionId, type: `entry_${playMode}`, delta: -cost, at: now });
-    await creditReferralFromGameplaySpend(env, player, cost, sessionId);
+    // Reduce AML requiredWagerPts 1:1 on actual gameplay spend & credit 2.5% referral from platform margin
+    const nextWager = Math.max(0, Number((Number(player.requiredWagerPts || 0) - cost).toFixed(2)));
+    player.requiredWagerPts = nextWager;
+    await fbPatch(env, `arena_world/players/${player.phone}`, { requiredWagerPts: nextWager }).catch(() => {});
+    await creditGameplayReferral25(env, player, cost, sessionId).catch(() => {});
   }
 
   const ecoRatios = getEffectiveEconomyRatios(config);
@@ -1670,16 +2300,20 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     const recNow = await fbGet(env, `arena_world/admin_records/${gameId}`);
     dynamicBoostPct = computeDynamicBoostPct(config, 'record', Number((recNow && recNow.jackpotPts) || 100));
   } else if (playMode === 'weekly') {
-    // v2.3.1 Fair Flat Difficulty in Weekly Mode: zero moving +5%/+15% cap & zero late-join penalty!
-    dynamicBoostPct = 0;
+    const wtNow = await ensureWeeklyTournament(env, gameId);
+    dynamicBoostPct = computeDynamicBoostPct(config, 'weekly', Number((wtNow && wtNow.poolPts) || 0));
   }
   const recForG = playMode === 'record' ? await fbGet(env, `arena_world/admin_records/${gameId}`) : null;
-  const supremeGuardian = (playMode === 'record')
-    ? buildSupremeGuardianInfo(recForG, null, null, 'record')
+  const wkForG = playMode === 'weekly' ? (await getAllWeeklySummaries(env, player.phone))[gameId] : null;
+  const supremeGuardian = (playMode === 'record' || playMode === 'weekly')
+    ? buildSupremeGuardianInfo(recForG, wkForG, null, playMode)
     : null;
   const targetScore = supremeGuardian ? Number(supremeGuardian.targetScore || 0) : 0;
   const guardianMaxOverPct = Math.min(100, Math.max(5, Math.floor(Number(config.guardianMaxOverPct || 15))));
-  const guardianCeilingScore = (playMode === 'record' && targetScore > 0)
+  const hasRealPreviousTarget = playMode === 'record'
+    ? (targetScore > 0)
+    : Boolean(playMode === 'weekly' && wkForG && Array.isArray(wkForG.top7) && wkForG.top7[0] && Number(wkForG.top7[0].bestScore || 0) > 0);
+  const guardianCeilingScore = (hasRealPreviousTarget && targetScore > 0)
     ? Math.ceil(targetScore * (1 + guardianMaxOverPct / 100))
     : 0;
   if (supremeGuardian) {
@@ -1692,7 +2326,7 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     guardianCeilingScore,
     scoreBoostPct: effectiveScoreBoostPct
   });
-  return jsonResponse({ ok: true, sessionId, seed, playMode, targetScore, guardianMaxOverPct, guardianCeilingScore, disableMovingCap: playMode === 'weekly', scoreBoostPct: effectiveScoreBoostPct, supremeConfig: ecoRatios.supremeConfig, activeItem, characterId: lockedCharId, dynamicBoostPct, supremeGuardian, startedAt: now });
+  return jsonResponse({ ok: true, sessionId, seed, playMode, targetScore, guardianMaxOverPct, guardianCeilingScore, scoreBoostPct: effectiveScoreBoostPct, supremeConfig: ecoRatios.supremeConfig, activeItem, characterId: lockedCharId, dynamicBoostPct, supremeGuardian, startedAt: now });
 }
 
 
@@ -1738,10 +2372,12 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   const capPct90 = Math.min(100, Math.max(5, Math.floor(Number(session.guardianMaxOverPct || config.guardianMaxOverPct || 15))));
   let guardianCapped = false;
   let effectiveCeiling90 = Number(session.guardianCeilingScore || 0);
-  if (session.mode === 'record' && effectiveCeiling90 <= 0 && Number(session.targetScore || 0) >= 250) {
-    effectiveCeiling90 = Math.ceil(Number(session.targetScore) * (1 + capPct90 / 100));
+  if ((session.mode === 'record' || session.mode === 'weekly') && effectiveCeiling90 <= 0 && Number(session.targetScore || 0) >= 250) {
+    if (session.mode === 'record') {
+      effectiveCeiling90 = Math.ceil(Number(session.targetScore) * (1 + capPct90 / 100));
+    }
   }
-  if (session.mode === 'record' && effectiveCeiling90 > 0 && score > effectiveCeiling90) {
+  if ((session.mode === 'record' || session.mode === 'weekly') && effectiveCeiling90 > 0 && score > effectiveCeiling90) {
     score = effectiveCeiling90;
     guardianCapped = true;
   }
@@ -1756,90 +2392,22 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
 
   if (session.mode === 'weekly') {
     const wt = await ensureWeeklyTournament(env, session.gameId);
-    const graceEndAt = Number(wt.endAt || 0) + WEEKLY_SETTLEMENT_GRACE_MS;
-    if (wt && !wt.settled && now <= graceEndAt && (!session.weeklyCycleId || wt.cycleId === session.weeklyCycleId)) {
-      const prevEntry = (wt.entries && wt.entries[player.phone]) || null;
-      const prevTop3 = Array.isArray(prevEntry && prevEntry.top3Scores)
-        ? prevEntry.top3Scores.map((n) => Number(n || 0))
-        : (prevEntry && Number(prevEntry.bestScore || 0) > 0 ? [Number(prevEntry.bestScore)] : []);
-      const prevSum = prevTop3.reduce((s, x) => s + x, 0);
-      const nextTop3 = [...prevTop3, Number(score || 0)].sort((a, b) => b - a).slice(0, 3);
-      const nextSum = nextTop3.reduce((s, x) => s + x, 0);
+    if (wt && !wt.settled && (!session.weeklyCycleId || wt.cycleId === session.weeklyCycleId)) {
+      const prevEntry = await fbGet(env, `arena_world/weekly_tournaments/${session.gameId}/entries/${player.phone}`);
+      const prevBest = prevEntry ? Number(prevEntry.bestScore || 0) : -1;
       const attempts = (prevEntry ? Number(prevEntry.attempts || 0) : 0) + 1;
-      const qualified = attempts >= WEEKLY_MIN_QUALIFYING_RUNS;
-      const improvedSum = nextSum > prevSum;
-
-      const updatedEntry = {
+      const isNewBest = score > prevBest;
+      await fbPatch(env, `arena_world/weekly_tournaments/${session.gameId}/entries/${player.phone}`, {
         phone: player.phone,
         displayName: player.displayName,
-        top3Scores: nextTop3,
-        bestScore: nextSum,
-        singleBestScore: Math.max(Number((prevEntry && prevEntry.singleBestScore) || 0), Number(score || 0)),
-        achievedAt: improvedSum ? now : Number((prevEntry && prevEntry.achievedAt) || now),
-        attempts,
-        qualified
-      };
-
-      // v2.3.2 Speed Fix: ONLY read full players map during the final 10-min anti-snipe window!
-      let overtimeTriggered = false;
-      const timeLeftMs = Number(wt.endAt || 0) - now;
-      const extUsed = Number(wt.overtimeExtensions || 0);
-      const inSnipeWindow = qualified && timeLeftMs > 0 && timeLeftMs <= WEEKLY_ANTISNIPE_WINDOW_MS && extUsed < WEEKLY_ANTISNIPE_MAX_EXT;
-      let playersMapForSnipe = null;
-      let beforeTop3 = [];
-      if (inSnipeWindow) {
-        playersMapForSnipe = (await fbGet(env, 'arena_world/players')) || {};
-        beforeTop3 = buildWeeklyLeaderboard(wt.entries, playersMapForSnipe)
-          .filter((e) => e.qualified)
-          .slice(0, 3)
-          .map((e) => e.phone);
-      }
-
-      await fbPatch(env, `arena_world/weekly_tournaments/${session.gameId}/entries/${player.phone}`, updatedEntry);
-
-      // Transparent Anti-Snipe Overtime: if Top-3 changes during final 10 minutes, extend by +5m (max 3x = 15m)
-      if (inSnipeWindow) {
-        const nextEntriesMap = Object.assign({}, wt.entries || {}, { [player.phone]: updatedEntry });
-        const afterTop3 = buildWeeklyLeaderboard(nextEntriesMap, playersMapForSnipe)
-          .filter((e) => e.qualified)
-          .slice(0, 3)
-          .map((e) => e.phone);
-
-        const top3Changed = afterTop3.some((ph, i) => beforeTop3[i] !== ph);
-        if (top3Changed) {
-          overtimeTriggered = true;
-          const nextEndAt = Number(wt.endAt) + WEEKLY_ANTISNIPE_EXTEND_MS;
-          await fbPatch(env, `arena_world/weekly_tournaments/${session.gameId}`, {
-            endAt: nextEndAt,
-            overtimeExtensions: extUsed + 1
-          });
-          for (const oldPh of beforeTop3) {
-            if (oldPh && oldPh !== player.phone) {
-              const oldIdx = beforeTop3.indexOf(oldPh);
-              const newIdx = afterTop3.indexOf(oldPh);
-              if (newIdx === -1 || newIdx > oldIdx) {
-                await pushPlayerNotification(env, oldPh, {
-                  kind: 'weekly_overtime',
-                  title: '⚡ تم انتزاع مركزك في البطولة الأسبوعية!',
-                  body: `تقدّم ${player.displayName} بمجموع ${nextSum} نقطة! فُتح وقت إضافي شفاف (+5 دقائق) للرد الآن.`
-                });
-              }
-            }
-          }
-        }
-      }
-
-      won = improvedSum;
-      const remRuns = Math.max(0, WEEKLY_MIN_QUALIFYING_RUNS - attempts);
-      if (!qualified) {
-        outcomeMsg = `✅ تم تسجيل جولتك (${score}) — مجموعك الحالي: ${nextSum}. يتبقّى ${remRuns} ${remRuns === 1 ? 'جولة' : 'جولات'} للتأهل لجوائز المراكز السبعة!`;
-      } else if (overtimeTriggered) {
-        outcomeMsg = `🔥 اشتعلت المنافسة! مجموع أفضل 3 جولات لك أصبح (${nextSum}) وتمدّد وقت البطولة +5 دقائق إضافية شفافة!`;
-      } else if (improvedSum) {
-        outcomeMsg = `🏆 تقدّم رائع! مجموع أفضل 3 جولات لك أصبح (${nextSum}) [${nextTop3.join(' + ')}] — أنت مؤهّل للجوائز!`;
-      } else {
-        outcomeMsg = `تم تسجيل جولتك (${score}). مجموع أفضل 3 جولات لك ما زال (${nextSum}) [${nextTop3.join(' + ')}].`;
-      }
+        bestScore: isNewBest ? score : prevBest,
+        achievedAt: isNewBest ? now : (prevEntry ? prevEntry.achievedAt : now),
+        attempts
+      });
+      won = isNewBest;
+      outcomeMsg = isNewBest
+        ? `🏆 رقم أسبوعي جديد (${score}) في ${WEEKLY_GAME_TITLES[session.gameId] || session.gameId}! تابع ترتيبك في لوحة المتصدرين.`
+        : `تم تسجيل جولتك (${score}). أعلى نتيجة لك هذا الأسبوع لا تزال (${prevBest}).`;
     } else {
       outcomeMsg = `تم تسجيل نتيجتك (${score}) بعد إغلاق دورة البطولة الأسبوعية.`;
     }
@@ -1847,70 +2415,50 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
 
   if (session.mode === 'record') {
     const rec = await fbGet(env, `arena_world/admin_records/${session.gameId}`);
-    const curRecNum = Number((rec && rec.currentRecord) || 0);
-    // v2.3.1 Security Shield: Require +5% minimum margin to break record & block consecutive self/same-device jackpot farming!
-    const minBreakScore = Math.max(curRecNum + 1, Math.ceil(curRecNum * 1.05));
-    const sameHolderOrDevice = Boolean(
-      rec && (
-        (rec.holderPhone && rec.holderPhone === player.phone) ||
-        (rec.holderDeviceId && player.lastDeviceId && rec.holderDeviceId === player.lastDeviceId)
-      )
-    );
-    if (rec && score >= minBreakScore) {
-      if (sameHolderOrDevice) {
-        won = true;
-        await fbPatch(env, `arena_world/admin_records/${session.gameId}`, {
-          currentRecord: score,
-          holderName: player.displayName,
-          holderCharacterId: charId,
-          holderFrame: player.activeFrame || ''
+    if (rec && score > Number(rec.currentRecord || 0)) {
+      won = true;
+      let baseJackpot = Number(rec.jackpotPts || 100);
+      if (charId === 'coach_sakhr') baseJackpot += Math.min(20, Math.floor(baseJackpot * 0.1));
+      rewardPts = baseJackpot;
+      await creditNetProfitWithEmbers(env, player, Number(session.stakePts || 0), rewardPts, `win_rec_${sessionId}`, 'record_broken_80_20');
+      const seededJackpot = Math.max(50, Number(rec.nextSeedPts || 0));
+      const oldHolderPhone = rec.holderPhone || '';
+      const activeTId = (((player.games && player.games.tower_match) || {}).activeTauntId) || '';
+      const tauntObj = TAUNTS_50.find((t) => t.id === activeTId);
+      await fbPatch(env, `arena_world/admin_records/${session.gameId}`, {
+        currentRecord: score,
+        holderName: player.displayName,
+        holderPhone: player.phone,
+        holderCharacterId: charId,
+        holderFrame: player.activeFrame || '',
+        jackpotPts: seededJackpot,
+        nextSeedPts: 0
+      });
+      await fbPatch(env, `arena_world/players/${player.phone}`, { recordsBroken: (player.recordsBroken || 0) + 1 });
+      if (oldHolderPhone && oldHolderPhone !== player.phone) {
+        await pushPlayerNotification(env, oldHolderPhone, {
+          kind: 'record_dethroned',
+          title: '👑 تم تحطيم رقمك القياسي!',
+          body: `انتزع ${player.displayName} الرقم القياسي (${score}) وأصبح ظله الشرير بانتظارك في البرج!`,
+          tauntText: tauntObj ? tauntObj.text : '',
+          opponentPhone: player.phone,
+          opponentName: player.displayName
         });
-        outcomeMsg = `👑 عزّزت رقمك القياسي إلى ${score}! (جائزة الوعاء تُصرف عند انتزاع العرش من منافس آخر لمنع تكرار السحب المتتالي).`;
-      } else {
-        won = true;
-        let baseJackpot = Number(rec.jackpotPts || 100);
-        if (charId === 'coach_sakhr') baseJackpot += Math.min(10, Math.floor(baseJackpot * 0.05));
-        rewardPts = baseJackpot;
-        await updatePlayerBalance(env, player, rewardPts, { txId: `win_rec_${sessionId}`, type: 'record_broken', delta: rewardPts, at: now });
-        const seededJackpot = Math.max(20, Number(rec.nextSeedPts || 0));
-        const oldHolderPhone = rec.holderPhone || '';
-        const activeTId = (((player.games && player.games.tower_match) || {}).activeTauntId) || '';
-        const tauntObj = TAUNTS_50.find((t) => t.id === activeTId);
-        await fbPatch(env, `arena_world/admin_records/${session.gameId}`, {
-          currentRecord: score,
-          holderName: player.displayName,
-          holderPhone: player.phone,
-          holderDeviceId: player.lastDeviceId || '',
-          holderCharacterId: charId,
-          holderFrame: player.activeFrame || '',
-          jackpotPts: seededJackpot,
-          nextSeedPts: 0
-        });
-        await fbPatch(env, `arena_world/players/${player.phone}`, { recordsBroken: (player.recordsBroken || 0) + 1 });
-        if (oldHolderPhone && oldHolderPhone !== player.phone) {
-          await pushPlayerNotification(env, oldHolderPhone, {
-            kind: 'record_dethroned',
-            title: '👑 تم تحطيم رقمك القياسي!',
-            body: `انتزع ${player.displayName} الرقم القياسي (${score}) وأصبح ظله الشرير بانتظارك في البرج!`,
-            tauntText: tauntObj ? tauntObj.text : '',
-            opponentPhone: player.phone,
-            opponentName: player.displayName
-          });
-        }
-        await fbPatch(env, 'arena_world/config/broadcast', {
-          active: true,
-          text: `حطّم اللاعب ${player.displayName} الرقم القياسي السابق وحصل على ${rewardPts} عملة! انطلق الآن لانتزاع العرش!`,
-          type: 'promo',
-          expiresAt: now + 12 * 3600000
-        });
-        outcomeMsg = `🔥 مبروك! كسرت الرقم القياسي (+5% فأعلى) وربحت الجائزة الكبرى (${rewardPts} عملة السندان)!`;
       }
+      await fbPatch(env, 'arena_world/config/broadcast', {
+        active: true,
+        text: `حطّم اللاعب ${player.displayName} الرقم القياسي السابق وحصل على ${rewardPts} عملة! انطلق الآن لانتزاع العرش!`,
+        type: 'promo',
+        expiresAt: now + 12 * 3600000
+      });
+      outcomeMsg = `🔥 مبروك! كسرت الرقم القياسي وربحت الجائزة الكبرى (${rewardPts} عملة معاذ)!`;
     } else {
-      const diff = Math.max(0, minBreakScore - score);
-      if (minBreakScore > 0 && diff > 0 && diff <= Math.ceil(minBreakScore * 0.15)) {
-        outcomeMsg = `🔥 قريب جداً من كسر الرقم! تحتاج ${minBreakScore} (+5% فوق ${curRecNum}) — بقي لك ${diff} نقطة فقط!`;
+      const curRec = Number(rec ? rec.currentRecord : 0);
+      const diff = Math.max(0, curRec - score);
+      if (curRec > 0 && diff > 0 && diff <= Math.ceil(curRec * 0.15)) {
+        outcomeMsg = `🔥 قريب جداً من كسر الرقم! بقي لك ${diff} نقطة فقط لتتصدر وتفوز بالجائزة الكبرى (${rec.jackpotPts} عملة)!`;
       } else {
-        outcomeMsg = `انتهت الجولة بنتيجة ${score}. الرقم المطلوب للكسر (+5%): ${minBreakScore} (الحالي: ${curRecNum})`;
+        outcomeMsg = `انتهت الجولة بنتيجة ${score}. الرقم القياسي الحالي: ${curRec}`;
       }
     }
   }
@@ -1947,7 +2495,7 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
         rewardPts = totalPrize;
 
         await recordAdminRevenue(env, 'pvp', adminCut);
-        await updatePlayerBalance(env, player, totalPrize, { txId: `pvp_win_${match.matchId}_${now}`, type: 'pvp_bounty_win', delta: totalPrize, at: now });
+        await creditNetProfitWithEmbers(env, player, S, totalPrize, `pvp_win_${match.matchId}_${now}`, 'pvp_bounty_win_80_20');
 
         const newStreak = (player.winStreak || 0) + 1;
         const uniqueBeaten = { ...((((player.games && player.games.tower_match) || {}).pvpUniqueBeaten) || {}), [match.creatorPhone]: true };
@@ -2043,12 +2591,11 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   }
 
   const todayKey = new Date().toISOString().slice(0, 10);
-  // v2.3.1 Security Shield: Butler Farid Cashback is SOLO ONLY (blocked in PvP!), capped at 5 coins/day into non-withdrawable bonusPoints!
-  if (!won && session.mode !== 'pvp_create' && session.mode !== 'pvp_join' && charId === 'butler_farid' && player.lastCashbackDay !== todayKey) {
-    const cashback = Math.min(5, Math.max(1, Math.floor(Number(session.stakePts || 0) * 0.10)));
-    const nextBonus = Math.floor(Number(player.bonusPoints || 0)) + cashback;
-    await fbPatch(env, `arena_world/players/${player.phone}`, { lastCashbackDay: todayKey, bonusPoints: nextBonus });
-    outcomeMsg += ` (السيد فريد أضاف لك +${cashback} رصيد متجر غير قابل للسحب!)`;
+  if (!won && session.mode !== 'pvp_create' && charId === 'butler_farid' && player.lastCashbackDay !== todayKey) {
+    const cashback = Math.max(1, Math.floor(Number(session.stakePts || 0) * 0.1));
+    await updatePlayerBalance(env, player, cashback, { txId: `cb_${sessionId}`, type: 'vip_cashback', delta: cashback, at: now });
+    await fbPatch(env, `arena_world/players/${player.phone}`, { lastCashbackDay: todayKey });
+    outcomeMsg += ` (السيد فريد أعاد لك ${cashback} عملة Cashback!)`;
   }
 
   let firstWinBonusApplied = false;
@@ -2129,19 +2676,16 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   player.totalRoundsPlayed = nextRounds;
   player.achStats = achStats;
   player.weeklyMilestones = wkMs;
+  await fbPatch(env, `arena_world/players/${player.phone}`, playerPatch90);
+  await releasePendingReferralIfEligible(env, player);
   let streakUpdate = null;
-  const postSubmitTasks = [
-    fbPatch(env, `arena_world/players/${player.phone}`, playerPatch90),
-    releasePendingReferralIfEligible(env, player)
-  ];
   if (session.gameId === 'tower_match') {
     const prevBestRec = Number((((player.games && player.games.tower_match) || {}).personalBestRecord) || 0);
     const updTower = { lastAttempt: { mode: session.mode, score, won, at: now } };
     if (session.mode === 'record' && score > prevBestRec) updTower.personalBestRecord = score;
-    postSubmitTasks.push(fbPatch(env, `arena_world/players/${player.phone}/games/tower_match`, updTower));
-    postSubmitTasks.push(runAutomaticTowerStreakForPlayer(env, player).then((r) => { streakUpdate = r; }));
+    await fbPatch(env, `arena_world/players/${player.phone}/games/tower_match`, updTower);
+    streakUpdate = await runAutomaticTowerStreakForPlayer(env, player);
   }
-  await Promise.all(postSubmitTasks);
   const isPvpWinForEvent = (session.mode === 'pvp_join' && won) ? 1 : 0;
   const brokeRecForEvent = (session.mode === 'record' && won) ? 1 : 0;
   // v91: رصد الأنماط المشبوهة وإرسالها للوحة مراجعة مكافحة الغش في الإدارة دون تجميد ظالم
@@ -2375,54 +2919,101 @@ async function verifyRollingLedger(env, player) {
 }
 
 async function handleCashoutRequest(env, player, { tierPts, method, shamCashId }, config) {
+  const ks = await getArenaKillSwitches(env);
+  if (ks.withdraw_paused) {
+    return jsonResponse({ code: 'ERR_WITHDRAW_PAUSED', message: 'السحب متوقف مؤقتاً للمراجعة التشغيلية من غرفة القيادة.' }, 503);
+  }
   const pts = Math.floor(Number(tierPts || 0));
-  const minCashout = Math.max(10, Number(config.minCashoutPts || 100));
-  const payMethod = method === 'shamcash' ? 'shamcash' : 'store';
-  if (payMethod === 'shamcash' && !config.shamCashCashoutEnabled) {
+  const minCashout = Math.max(AML_MIN_CASHOUT_INGOTS, Number(config.minCashoutPts || AML_MIN_CASHOUT_INGOTS));
+  const payMethod = method === 'shamcash' ? 'shamcash' : (method === 'usdt' ? 'usdt' : 'shamcash');
+  if (payMethod === 'shamcash' && config.shamCashCashoutEnabled === false) {
     return jsonResponse({ code: 'ERR_DISABLED', message: 'السحب عبر شام كاش غير مفعّل حالياً من الإدارة.' }, 403);
   }
   const cleanShamId = String(shamCashId || '').trim().slice(0, 80);
-  if (payMethod === 'shamcash' && cleanShamId.length < 4) {
-    return jsonResponse({ code: 'ERR_SHAM_ID', message: 'يرجى إدخال معرّف شام كاش صحيح.' }, 400);
+  if (cleanShamId.length < 4) {
+    return jsonResponse({ code: 'ERR_SHAM_ID', message: 'يرجى إدخال معرّف شام كاش أو عنوان المحفظة بشكل صحيح.' }, 400);
   }
-  if (!pts || pts < minCashout || pts > 5000000) {
-    return jsonResponse({ code: 'ERR_TIER', message: `الحد الأدنى للسحب هو ${minCashout.toLocaleString()} عملة (ل.س).` }, 400);
+  if (!pts || pts < minCashout) {
+    return jsonResponse({ code: 'ERR_TIER', message: `الحد الأدنى للسحب هو ${minCashout.toLocaleString('en-US')} سبيكة ($${(minCashout / INGOTS_PER_USD).toFixed(2)}).` }, 400);
   }
-  if (player.points < pts) return jsonResponse({ code: 'ERR_FUNDS', message: 'الرصيد غير كافٍ.' }, 400);
-  const reqWager = Math.max(0, Math.ceil(Number(player.requiredWagerPts || 0)));
+
+  // AML Rule 1: Wager Requirement 1x on deposits (reduced by actual gameplay or voluntary Embers conversion)
+  const reqWager = Math.max(0, Number(player.requiredWagerPts || 0));
   if (reqWager > 0) {
     return jsonResponse({
       code: 'ERR_WAGER_REQ',
-      message: `لحماية المنصة من الشحن والسحب المتكرر، يرجى اللعب بـ ${reqWager} عملة إضافية (تدوير ×1 للرصيد المشحون) قبل طلب السحب.`
+      requiredWagerPts: reqWager,
+      message: `قاعدة التدوير (AML): يتبقّى ${Math.ceil(reqWager).toLocaleString('en-US')} سبيكة من اللعب الفعلي أو التحويل الطوعي للجمر قبل السحب.`
+    }, 403);
+  }
+
+  // AML Rule 2: Daily Cap (2,500 standard / 5,000 VIP or Anvil Pass) & Cooldown (24h standard / 12h Pass)
+  const now = Date.now();
+  const hasPass = Number(player.anvilPassExpiresAt || 0) > now;
+  const isVipOrPass = hasPass || Boolean(player.vipCharacters && Object.keys(player.vipCharacters).length > 0);
+  const dailyCap = isVipOrPass ? AML_DAILY_CASHOUT_VIP : AML_DAILY_CASHOUT_STD;
+  const cooldownMs = hasPass ? AML_CASHOUT_COOLDOWN_PASS_MS : AML_CASHOUT_COOLDOWN_STD_MS;
+
+  if (pts > dailyCap) {
+    return jsonResponse({
+      code: 'ERR_AML_DAILY_CAP',
+      message: `سقف السحب اليومي لحسابك هو ${dailyCap.toLocaleString('en-US')} سبيكة ($${(dailyCap / INGOTS_PER_USD).toFixed(0)}).`
     }, 400);
   }
-  if (payMethod === 'shamcash' && cleanShamId) {
-    await fbPatch(env, `arena_world/players/${player.phone}`, { lastShamCashId: cleanShamId });
+  const lastCashAt = Number(player.lastCashoutAt || 0);
+  if (lastCashAt > 0 && (now - lastCashAt) < cooldownMs) {
+    const remHrs = Math.ceil((cooldownMs - (now - lastCashAt)) / 3600000);
+    return jsonResponse({
+      code: 'ERR_AML_COOLDOWN',
+      message: `فترة التبريد بين السحوبات لم تنتهِ بعد — يمكنك تقديم طلب جديد خلال ${remHrs} ساعة.`
+    }, 429);
+  }
+
+  // Strictly deduct from withdrawable Ingots (points) — NEVER from Embers (bonusPoints)
+  if (Number(player.points || 0) < pts) {
+    return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد السبائك القابل للسحب غير كافٍ (جمر السندان غير قابل للسحب).' }, 400);
   }
 
   const auditOk = await verifyRollingLedger(env, player);
   if (!auditOk) {
     await flagAndFreeze(env, player, 'LEDGER_MISMATCH_ON_CASHOUT', { actual: player.points });
-    return jsonResponse({ code: 'ERR_AUDIT_FAIL', message: 'تم تجميد الحساب تلقائياً لعدم تطابق السجل.' }, 403);
+    return jsonResponse({ code: 'ERR_AUDIT_FAIL', message: 'تم تجميد الحساب تلقائياً لعدم تطابق السجل المالي.' }, 403);
   }
 
   const txId = `cash_${crypto.randomUUID().slice(0, 12)}`;
-  const now = Date.now();
-  const cashoutSypRate = Math.max(0.1, Number(config.cashoutRateSYP || 1));
-  const sypAmount = Math.round(pts * cashoutSypRate);
-  const sypRate = Math.max(1, Number(config.usdToSypRate || 150));
-  const usdAmount = Number((sypAmount / sypRate).toFixed(4));
+  const usdAmount = Number((pts / INGOTS_PER_USD).toFixed(2));
+  const usdToSyp = Math.max(100, Number(config.usdToSypRate || 150));
+  const sypAmount = Math.round(usdAmount * usdToSyp);
+  const dualReviewRequired = pts > AML_DAILY_CASHOUT_STD;
+
   await updatePlayerBalance(env, player, -pts, { txId, type: `cashout_pending_${payMethod}`, delta: -pts, at: now });
-  const isTrusted = Boolean(player.trusted) || (Number(player.wins || 0) >= Number(config.autoCashoutMinWins || 3) && Number(player.antiCheatFlags || 0) === 0 && !player.frozen);
-  const autoEligible = payMethod === 'store' && Boolean(config.autoCashoutEnabled) && isTrusted && pts <= Number(config.autoCashoutMaxPts || 200);
+  await fbPatch(env, `arena_world/players/${player.phone}`, { lastCashoutAt: now });
   await fbPatch(env, `arena_world/pending_cashouts/${txId}`, {
-    phone: player.phone, displayName: player.displayName || '', pts, sypAmount, usdAmount,
-    method: payMethod, shamCashId: payMethod === 'shamcash' ? cleanShamId : '',
-    status: 'pending_audit', autoEligible, createdAt: now, releaseAt: now + CASHOUT_AUDIT_DELAY_MS
+    phone: player.phone,
+    displayName: player.displayName || '',
+    pts,
+    sypAmount,
+    usdAmount,
+    method: payMethod,
+    shamCashId: cleanShamId,
+    dualReviewRequired,
+    riskScore: dualReviewRequired ? 'high' : (Number(player.antiCheatFlags || 0) > 0 ? 'medium' : 'low'),
+    status: 'pending_audit',
+    autoEligible: false,
+    createdAt: now,
+    releaseAt: now + CASHOUT_AUDIT_DELAY_MS
   });
   return jsonResponse({
-    ok: true, txId, pts, sypAmount, usdAmount, method: payMethod,
-    shamCashId: cleanShamId, autoEligible, createdAt: now, releaseAt: now + CASHOUT_AUDIT_DELAY_MS
+    ok: true,
+    txId,
+    pts,
+    sypAmount,
+    usdAmount,
+    method: payMethod,
+    shamCashId: cleanShamId,
+    dualReviewRequired,
+    createdAt: now,
+    releaseAt: now + CASHOUT_AUDIT_DELAY_MS
   });
 }
 
@@ -2487,10 +3078,9 @@ async function ensureWeeklyTournament(env, gameId) {
       gameId,
       title: WEEKLY_GAME_TITLES[gameId] || gameId,
       cycleId: `wk_${gameId}_${now}`,
-      entryFeePts: WEEKLY_DEFAULT_ENTRY_FEE,
+      entryFeePts: 10,
       startAt: now,
       endAt,
-      overtimeExtensions: 0,
       poolPts: 0,
       totalRounds: 0,
       settled: false,
@@ -2501,48 +3091,23 @@ async function ensureWeeklyTournament(env, gameId) {
   return wt;
 }
 
-function normalizeWeeklyEntry(e) {
-  const top3 = Array.isArray(e.top3Scores)
-    ? e.top3Scores.map((n) => Number(n || 0)).sort((a, b) => b - a).slice(0, 3)
-    : (Number(e.bestScore || 0) > 0 ? [Number(e.bestScore || 0)] : []);
-  const attempts = Math.max(Number(e.attempts || 0), top3.length);
-  const top3Sum = top3.reduce((s, x) => s + x, 0);
-  const qualified = Boolean(e.qualified || attempts >= WEEKLY_MIN_QUALIFYING_RUNS);
-  return {
-    ...e,
-    top3Scores: top3,
-    bestScore: top3Sum,
-    singleBestScore: Number(e.singleBestScore || top3[0] || 0),
-    attempts,
-    qualified,
-    runsRemaining: Math.max(0, WEEKLY_MIN_QUALIFYING_RUNS - attempts)
-  };
-}
-
 function buildWeeklyLeaderboard(entriesMap, playersMap) {
-  const arr = Object.values(entriesMap || {})
-    .filter((e) => {
-      if (!e || !e.phone) return false;
-      const p = playersMap && playersMap[e.phone];
-      return !(p && p.frozen);
-    })
-    .map(normalizeWeeklyEntry);
-
-  // 100% Transparent Ranking: Qualified (>= 3 runs) first by Top-3 Sum, then earliest achievedAt; Unqualified shown transparently below!
-  arr.sort((a, b) =>
-    (Number(b.qualified) - Number(a.qualified)) ||
-    (Number(b.bestScore || 0) - Number(a.bestScore || 0)) ||
-    (Number(a.achievedAt || 0) - Number(b.achievedAt || 0))
-  );
+  const arr = Object.values(entriesMap || {}).filter((e) => {
+    if (!e || !e.phone) return false;
+    const p = playersMap && playersMap[e.phone];
+    return !(p && p.frozen);
+  });
+  // الترتيب: الأعلى نتيجة، وعند التعادل الأسبق زمنياً
+  arr.sort((a, b) => (Number(b.bestScore || 0) - Number(a.bestScore || 0)) || (Number(a.achievedAt || 0) - Number(b.achievedAt || 0)));
   return arr;
 }
 
-function computePrizeBreakdown(poolPts, config = {}) {
+function computePrizeBreakdown(poolPts, config = {}, totalParticipants = 0) {
   const pool = Math.max(0, Number(poolPts || 0));
   const r = getEffectiveEconomyRatios(config);
   const adminShare = Math.floor(pool * (r.weeklyAdminPct / 100));
   const seedShare = Math.floor(pool * (r.weeklySeedPct / 100));
-  const splits = computeDynamicWeeklyRankSplits(r.weeklyWinnersCount, r.weeklyWinnersTotalPct);
+  const splits = computeDynamicWeeklyRankSplits(r.weeklyWinnersCount, r.weeklyWinnersTotalPct, totalParticipants);
   const rankPrizes = splits.map((pct) => Math.floor(pool * pct));
   return {
     pool,
@@ -2561,9 +3126,7 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
   const wt = await ensureWeeklyTournament(env, gameId);
   const now = Date.now();
   if (wt.settled) return { settledNow: false, wt };
-  // Wait for 10-minute Settlement Grace Window after endAt so active runs finish cleanly before payout
-  const settleDueAt = Number(wt.endAt || 0) + WEEKLY_SETTLEMENT_GRACE_MS;
-  if (!force && now < settleDueAt) return { settledNow: false, wt };
+  if (!force && now < Number(wt.endAt || 0)) return { settledNow: false, wt };
 
   // قفل فوري لمنع التكرار (Idempotent Lock)
   await fbPatch(env, `arena_world/weekly_tournaments/${gameId}`, { settled: true, settledAt: now });
@@ -2574,25 +3137,22 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
     fbGet(env, 'arena_world/config')
   ]);
   const playersMap = playersMapRaw || {};
-  const qualifiedBoard = buildWeeklyLeaderboard(wt.entries, playersMap).filter((e) => e.qualified);
-  const { pool, adminShare, seedShare, winnersCount, rankPrizes } = computePrizeBreakdown(wt.poolPts, cfgSettle || {});
+  const board = buildWeeklyLeaderboard(wt.entries, playersMap);
+  const { pool, adminShare, seedShare, rankPrizes } = computePrizeBreakdown(wt.poolPts, cfgSettle || {}, board.length);
+  const winnersCount = rankPrizes.length;
 
   let distributed = 0;
   const winners = [];
 
-  for (let i = 0; i < Math.min(winnersCount, qualifiedBoard.length); i++) {
-    const entry = qualifiedBoard[i];
+  for (let i = 0; i < Math.min(winnersCount, board.length); i++) {
+    const entry = board[i];
     const prize = rankPrizes[i] || 0;
     if (prize <= 0) continue;
     const p = playersMap[entry.phone];
     if (!p || p.frozen) continue;
 
-    await updatePlayerBalance(env, p, prize, {
-      txId: `wk_${wt.cycleId}_r${i + 1}`,
-      type: `weekly_prize_${gameId}_rank_${i + 1}`,
-      delta: prize,
-      at: now
-    });
+    const playerPrincipal = Number(wt.entryFeePts || WEEKLY_DEFAULT_ENTRY_FEE) * Math.max(1, Number(entry.attempts || 1));
+    await creditNetProfitWithEmbers(env, p, playerPrincipal, prize, `wk_${wt.cycleId}_r${i + 1}`, `weekly_prize_${gameId}_r${i + 1}_80_20`);
     const wkGameAr = gameId === 'tower_match' ? 'برج التحدي اللانهائي' : (gameId === 'hill_drive' ? 'قيادة التلال 2D' : 'ميجا شوتر 2D');
     await pushPlayerNotification(env, entry.phone, {
       kind: 'weekly_winner',
@@ -2601,23 +3161,15 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
       gameId,
       contestName: `البطولة الأسبوعية — ${wkGameAr}`,
       title: `🏆 مبارك! فزت بالمركز #${i + 1} في البطولة الأسبوعية!`,
-      body: `تم تسليم جائزتك (+${prize.toLocaleString()} عملة السندان) في محفظتك عن مجموع أفضل 3 جولات (${Number(entry.bestScore || 0).toLocaleString()} نقطة).`
+      body: `تم تسليم جائزتك (+${prize.toLocaleString()} عملة معاذ) في محفظتك عن نتيجتك (${Number(entry.bestScore || 0).toLocaleString()} نقطة).`
     });
     distributed += prize;
-    winners.push({
-      rank: i + 1,
-      phone: entry.phone,
-      displayName: entry.displayName,
-      score: entry.bestScore,
-      top3Scores: entry.top3Scores,
-      attempts: entry.attempts,
-      prize
-    });
+    winners.push({ rank: i + 1, phone: entry.phone, displayName: entry.displayName, score: entry.bestScore, prize });
   }
 
   const rolloverOrHouse = Math.max(0, pool - distributed);
   await fbPatch(env, `arena_world/weekly_history/${wt.cycleId}`, {
-    gameId, cycleId: wt.cycleId, scoringMode: 'top_3_sum', poolPts: pool, adminShare, distributed, rolloverOrHouse, winners, settledAt: now
+    gameId, cycleId: wt.cycleId, poolPts: pool, adminShare, distributed, rolloverOrHouse, winners, settledAt: now
   });
   await logAdminAudit(env, 'WEEKLY_SETTLE', wt.cycleId, `توزيع جوائز الأسبوعية (${gameId}): وعاء ${pool} • مُوزَّع ${distributed} • فائزون ${winners.length}`);
 
@@ -2631,9 +3183,8 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
     await fbDelete(env, `arena_world/weekly_tournaments/${gameId}/entries`);
     await fbPatch(env, `arena_world/weekly_tournaments/${gameId}`, {
       gameId, title: WEEKLY_GAME_TITLES[gameId] || gameId, cycleId: nextCycleId,
-      entryFeePts: Number(wt.entryFeePts || WEEKLY_DEFAULT_ENTRY_FEE), durationDays: durDays,
-      startAt: now, endAt: nextEnd, overtimeExtensions: 0,
-      poolPts: seedStart, nextWeeklySeedPts: 0, totalRounds: 0, overtimeExtensions: 0, settled: false
+      entryFeePts: Number(wt.entryFeePts || 10), durationDays: durDays, startAt: now, endAt: nextEnd,
+      poolPts: seedStart, nextWeeklySeedPts: 0, totalRounds: 0, settled: false
     });
   }
   return { settledNow: true, wt, winners, pool, adminShare, distributed };
@@ -2657,50 +3208,33 @@ async function getAllWeeklySummaries(env, currentPhone = null, preloadedPlayersM
       const rankBadgeLabels = ['👑 متصدر الأسبوع #1', '🥈 وصيف الأسبوع #2', '🥉 ثالث الأسبوع #3', '🏅 رابع الأسبوع #4', '🏅 خامس الأسبوع #5', '🏅 سادس الأسبوع #6', '🏅 سابع الأسبوع #7'];
       return {
         rank: idx + 1,
-        rankBadge: e.qualified ? (rankBadgeLabels[idx] || `#${idx + 1}`) : `⏳ غير متأهل (متبقي ${e.runsRemaining})`,
+        rankBadge: rankBadgeLabels[idx] || `#${idx + 1}`,
         displayName: e.displayName,
         bestScore: e.bestScore,
-        top3Scores: e.top3Scores,
-        attempts: e.attempts,
-        qualified: e.qualified,
-        runsRemaining: e.runsRemaining,
-        prizePts: e.qualified ? (rankPrizes[idx] || 0) : 0,
+        prizePts: rankPrizes[idx] || 0,
         characterId: (pObj && pObj.activeCharacterId) || 'buddy',
         activeFrame: (pObj && pObj.activeFrame) || '',
         isMe: currentPhone ? e.phone === currentPhone : false
       };
     });
 
-    let myRank = null, myBest = 0, myAttempts = 0, myQualified = false, myTop3 = [];
+    let myRank = null, myBest = 0;
     if (currentPhone) {
       const idx = board.findIndex((e) => e.phone === currentPhone);
-      if (idx >= 0) {
-        myRank = idx + 1;
-        myBest = board[idx].bestScore;
-        myAttempts = board[idx].attempts;
-        myQualified = board[idx].qualified;
-        myTop3 = board[idx].top3Scores;
-      }
+      if (idx >= 0) { myRank = idx + 1; myBest = board[idx].bestScore; }
     }
 
     const now = Date.now();
-    const isSettlingWindow = !wt.settled && now >= Number(wt.endAt || 0) && now < (Number(wt.endAt || 0) + WEEKLY_SETTLEMENT_GRACE_MS);
-    const status = wt.settled ? 'settled' : (now < wt.startAt ? 'scheduled' : (isSettlingWindow ? 'settling' : (now >= wt.endAt ? 'ended' : 'active')));
+    const status = wt.settled ? 'settled' : (now < wt.startAt ? 'scheduled' : (now >= wt.endAt ? 'ended' : 'active'));
 
     result[gId] = {
       gameId: gId,
       title: WEEKLY_GAME_TITLES[gId] || gId,
       cycleId: wt.cycleId,
-      entryFeePts: Number(wt.entryFeePts || WEEKLY_DEFAULT_ENTRY_FEE),
-      scoringMode: 'top_3_sum',
-      minQualifyingRuns: WEEKLY_MIN_QUALIFYING_RUNS,
-      overtimeExtensions: Number(wt.overtimeExtensions || 0),
-      maxOvertimeExtensions: WEEKLY_ANTISNIPE_MAX_EXT,
+      entryFeePts: Number(wt.entryFeePts || 10),
       startAt: Number(wt.startAt || 0),
       endAt: Number(wt.endAt || 0),
-      settlementAt: Number(wt.endAt || 0) + WEEKLY_SETTLEMENT_GRACE_MS,
       status,
-      statusMessageAr: isSettlingWindow ? '⏳ انتهى وقت الدخول — نجهّز الجوائز لتوزيعها بشفافية خلال دقائق...' : '',
       settled: Boolean(wt.settled),
       poolPts: pool,
       nextWeeklySeedPts: Number(wt.nextWeeklySeedPts || 0),
@@ -2715,10 +3249,7 @@ async function getAllWeeklySummaries(env, currentPhone = null, preloadedPlayersM
       rankPrizes,
       top7,
       myRank,
-      myBest,
-      myAttempts,
-      myQualified,
-      myTop3
+      myBest
     };
   }
   return result;
@@ -2757,7 +3288,7 @@ async function handleWeeklyStatus(env, player) {
 
 async function handleAdminWeeklyConfig(env, { gameId, entryFeePts, startAt, endAt, durationDays, resetCycle }) {
   if (!WEEKLY_GAMES.includes(gameId)) return jsonResponse({ code: 'ERR_GAME', message: 'لعبة غير صالحة.' }, 400);
-  const fee = Math.max(1, Number(entryFeePts || WEEKLY_DEFAULT_ENTRY_FEE));
+  const fee = Math.max(1, Number(entryFeePts || 10));
   const durDays = Math.max(1, Math.min(60, Math.round(Number(durationDays || ((Number(endAt || 0) - Number(startAt || 0)) / 86400000) || 7))));
   const sAt = Number(startAt || Date.now());
   const eAt = Number(endAt || (sAt + durDays * 24 * 60 * 60 * 1000));
@@ -2951,12 +3482,19 @@ async function handleAdminPlayerTrust(env, { phone, trusted }) {
 async function handleOpenTauntCrate(env, player, { crateId }) {
   const crate = CRATE_BUNDLES[crateId];
   if (!crate) return jsonResponse({ code: 'ERR_CRATE', message: 'صندوق غير معروف.' }, 400);
-  if (Number(player.points || 0) < crate.price) {
-    return jsonResponse({ code: 'ERR_FUNDS', message: `تحتاج إلى ${crate.price} عملة لفتح ${crate.name}.` }, 400);
+  // Addendum v3.2.1: Taunt crates (25 Embers) spend 100% Forge Embers (bonusPoints) ONLY!
+  const cratePrice = crateId === 'crate_basic' ? 25 : Number(crate.price || 25);
+  const curEmbers = Math.max(0, Number(player.bonusPoints || 0));
+  if (curEmbers < cratePrice) {
+    return jsonResponse({
+      code: 'ERR_EMBERS',
+      message: `صناديق الاستفزاز تُفتح بجمر السندان 🔥 فقط (المطلوب ${cratePrice} 🔥 — لديك ${curEmbers} 🔥).`
+    }, 400);
   }
   const now = Date.now();
-  const txId = `crt_${crypto.randomUUID().slice(0, 8)}`;
-  await updatePlayerBalance(env, player, -crate.price, { txId, type: `open_${crateId}`, delta: -crate.price, at: now });
+  const nextEmbers = Number((curEmbers - cratePrice).toFixed(2));
+  player.bonusPoints = nextEmbers;
+  await fbPatch(env, `arena_world/players/${player.phone}`, { bonusPoints: nextEmbers });
 
   // سحب حتمي قائم على البصمة الزمنية والرصيد دون أي تدخل للذكاء الاصطناعي
   const seedNum = (now % 10000) + Number(player.points || 0) + crate.price;
@@ -3047,10 +3585,10 @@ async function handleShamCashTopupRequest(env, player, { sypAmount }, config) {
   if (!config.shamCashTopupEnabled) {
     return jsonResponse({ code: 'ERR_DISABLED', message: 'شحن شام كاش غير مفعّل حالياً من الإدارة.' }, 403);
   }
-  const minTopup = Math.max(10, Number(config.minTopupSYP || 100));
+  const minTopup = Math.max(AML_MIN_TOPUP_INGOTS, Number(config.minTopupSYP || AML_MIN_TOPUP_INGOTS));
   const syp = Math.floor(Number(sypAmount || 0));
   if (!syp || syp < minTopup || syp > 5000000) {
-    return jsonResponse({ code: 'ERR_AMT', message: `الحد الأدنى للشحن هو ${minTopup.toLocaleString()} ل.س.` }, 400);
+    return jsonResponse({ code: 'ERR_AMT', message: `الحد الأدنى للشحن هو ${minTopup.toLocaleString('en-US')} سبيكة ($0.25).` }, 400);
   }
 
   // حماية ضد الإغراق: حد أقصى طلبين معلقين لكل لاعب
@@ -3071,7 +3609,7 @@ async function handleShamCashTopupRequest(env, player, { sypAmount }, config) {
 
   const adminShamId = String(config.adminShamCashId || '');
   const adminWa = String(config.adminWhatsApp || '963965461504');
-  const waText = `🏆 طلب شحن أبراج السندان (شام كاش)\nرقم الطلب: ${txId}\nاللاعب: ${player.displayName || 'لاعب'} (${player.phone})\nالمبلغ المحوّل: ${syp.toLocaleString()} ل.س\nالعملات المطلوبة: ${coins.toLocaleString()} عملة\n(مرفق إشعار التحويل)`;
+  const waText = `🏆 طلب شحن عالم تحديات معاذ (شام كاش)\nرقم الطلب: ${txId}\nاللاعب: ${player.displayName || 'لاعب'} (${player.phone})\nالمبلغ المحوّل: ${syp.toLocaleString()} ل.س\nالعملات المطلوبة: ${coins.toLocaleString()} عملة\n(مرفق إشعار التحويل)`;
 
   return jsonResponse({
     ok: true, txId, sypAmount: syp, coins, adminShamCashId: adminShamId,
@@ -3127,7 +3665,7 @@ async function handleAdminResolveTopup(env, { txId, action }) {
       sypAmount: paidSyp,
       txId,
       title: '💳 تم شحن رصيدك بنجاح!',
-      body: `تم اعتماد طلب شحن شام كاش وإضافة +${addedCoins.toLocaleString()} عملة السندان إلى محفظتك فوراً.`
+      body: `تم اعتماد طلب شحن شام كاش وإضافة +${addedCoins.toLocaleString()} عملة معاذ إلى محفظتك فوراً.`
     });
     await creditReferralFromApprovedTopup(env, player, addedCoins, txId);
     return jsonResponse({ ok: true, message: `✅ تم اعتماد الشحن وإضافة ${topup.coins} عملة للاعب ${topup.phone}.` });
@@ -3142,7 +3680,17 @@ async function hashPass(str) {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function handleSharedRegister(env, { name, phone, password, deviceId, refCode }, config) {
+async function handleSharedRegister(env, { name, phone, password, deviceId, refCode, inviteCode }, config) {
+  if (config && config.alphaGateEnabled) {
+    const code = String(inviteCode || refCode || '').trim().toUpperCase();
+    const validCodes = Array.isArray(config.alphaInviteCodes) ? config.alphaInviteCodes : [];
+    if (!code || !validCodes.includes(code)) {
+      return jsonResponse({
+        code: 'ERR_ALPHA_GATE',
+        message: '🔒 بوابة الروّاد المغلقة (Closed Alpha) مفعّلة حالياً — يرجى إدخال كود دعوة مؤسّس صالح للدخول.'
+      }, 403);
+    }
+  }
   const cleanPhone = String(phone || '').replace(/[^0-9]/g, '');
   const cleanName = String(name || '').trim().slice(0, 40);
   const cleanPass = String(password || '').trim();
@@ -3179,7 +3727,7 @@ async function handleSharedRegister(env, { name, phone, password, deviceId, refC
       displayName: cleanName, name: cleanName, arenaPassHash: passHash, deviceToken
     });
   }
-  return jsonResponse({ ok: true, deviceToken, message: '🎉 تم إنشاء حسابك في أبراج السندان بنجاح!' });
+  return jsonResponse({ ok: true, deviceToken, message: '🎉 تم إنشاء حسابك في عالم التحديات بنجاح!' });
 }
 
 async function handleSharedLogin(env, { phone, password, deviceId }, config) {
@@ -3232,7 +3780,7 @@ async function handleSharedLogin(env, { phone, password, deviceId }, config) {
     } else {
       await fbPatch(env, `arena_world/players/${cleanPhone}`, { deviceToken });
     }
-    return jsonResponse({ ok: true, deviceToken, isAdmin: true, message: '✅ أهلاً بعودتك إلى أبراج السندان!' });
+    return jsonResponse({ ok: true, deviceToken, isAdmin: true, message: '✅ أهلاً بعودتك إلى عالم التحديات!' });
   }
   const storeUser = await fbGet(env, `arena_world/players/${cleanPhone}`);
   if (!storeUser || !storeUser.arenaPassHash) {
@@ -3265,7 +3813,7 @@ async function handleSharedLogin(env, { phone, password, deviceId }, config) {
   } else {
     await fbPatch(env, `arena_world/players/${cleanPhone}`, { deviceToken });
   }
-  return jsonResponse({ ok: true, deviceToken, message: '✅ أهلاً بعودتك إلى أبراج السندان!' });
+  return jsonResponse({ ok: true, deviceToken, message: '✅ أهلاً بعودتك إلى عالم تحديات معاذ!' });
 }
 
 
@@ -3285,7 +3833,7 @@ async function handleEquipPvpPrestige(env, player, { prestigeId }) {
 // المرحلة 24: نظام أحداث تحدي الإدارة الكامل (25 مناسبة + تحكم الإدارة + جوائز + شارات وإطارات حصرية)
 // ============================================================================
 const ADMIN_EVENT_OCCASIONS_25 = [
-  { id: 'occ_01_grand_opening', name: 'الافتتاح الرسمي لأبراج السندان', kind: 'highest_score', rules: 'حقق أعلى نتيجة منفردة في برج التحدي خلال فترة الحدث لتعتلي منصة الحدث وتفوز بالجائزة الثابتة والشارة والإطار الحصري.' },
+  { id: 'occ_01_grand_opening', name: 'الافتتاح الرسمي لعالم تحديات معاذ', kind: 'highest_score', rules: 'حقق أعلى نتيجة منفردة في برج التحدي خلال فترة الحدث لتعتلي منصة الحدث وتفوز بالجائزة الثابتة والشارة والإطار الحصري.' },
   { id: 'occ_02_ramadan_nights', name: 'ليالي رمضان المبارك', kind: 'cumulative_score', rules: 'اجمع أعلى مجموع نقاط تراكمي عبر جولاتك خلال ليالي رمضان المبارك لتتصدر لوحة الصدارة وتنال المكافأة.' },
   { id: 'occ_03_eid_fitr', name: 'مهرجان عيد الفطر السعيد', kind: 'highest_score', rules: 'سجّل أعلى رقم قياسي خلال أيام العيد لتحصد المكافأة المالية الثابتة وشارة وإطار عيد الفطر الحصري.' },
   { id: 'occ_04_eid_adha', name: 'مهرجان عيد الأضحى المبارك', kind: 'pvp_wins', rules: 'حقق أكبر عدد من الانتصارات في تحديات 1 ضد 1 خلال فترة الحدث لتفوز بالمركز الأول والمكافأة الحصرية.' },
@@ -3781,7 +4329,7 @@ async function handleAdminPlayerUpdate(env, body) {
           amountPts: delta,
           contestName: adjNote || 'مكافأة / شحن من الإدارة',
           title: '💎 تم إضافة رصيد إلى محفظتك!',
-          body: `تمت إضافة +${delta.toLocaleString()} عملة السندان إلى رصيدك${adjNote ? ' (' + adjNote + ')' : ''}.`
+          body: `تمت إضافة +${delta.toLocaleString()} عملة معاذ إلى رصيدك${adjNote ? ' (' + adjNote + ')' : ''}.`
         });
       }
     }
@@ -4161,7 +4709,7 @@ function buildVoiceLineText(characterId, cue, customText = '') {
     return PROPOSED_CHARACTER_VOICE_LINES[cid][ck];
   }
   const map = {
-    welcome: 'أهلاً بك في أبراج السندان! لنصعد إلى القمة معاً!',
+    welcome: 'أهلاً بك في عالم التحديات! لنصعد إلى القمة معاً!',
     start: 'انطلق الآن! أرِهم قوة الكومبو في البرج!',
     win: 'كفو يا بطل! انتصار مستحق ومرتب!',
     lose: 'ولا يهمك! الجولة القادمة أقوى بإذن الله!',
@@ -4617,7 +5165,7 @@ const ACHIEVEMENT_DEFS_90 = [
   { id: 'ach_floor_20',  title: '🏰 قاهر الطابق 20', desc: 'وصلت إلى الطابق 20 أو أعلى', statKey: 'maxFloor', target: 20 },
   { id: 'ach_supreme_1', title: '👑 قاهر الحارس المطلق', desc: 'أسقطت الحارس المطلق في مواجهة مباشرة', statKey: 'supremeDefeats', target: 1 },
   { id: 'ach_combo_5',   title: '🔥 سيد الكومبو ×5', desc: 'حققت كومبو ×5 في حركة واحدة', statKey: 'bestCombo', target: 5 },
-  { id: 'ach_rounds_15', title: '⚔️ محارب البرج', desc: 'أكملت 15 جولة في أبراج السندان', statKey: 'totalRounds', target: 15 },
+  { id: 'ach_rounds_15', title: '⚔️ محارب البرج', desc: 'أكملت 15 جولة في عالم التحديات', statKey: 'totalRounds', target: 15 },
   { id: 'ach_records_1', title: '🏆 كاسر الأرقام', desc: 'حطّمت الرقم القياسي العام مرة على الأقل', statKey: 'recordsBroken', target: 1 }
 ];
 
@@ -4882,7 +5430,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v2.3.2 (Fast+Shield)',
+      workerVersion: 'v104',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
