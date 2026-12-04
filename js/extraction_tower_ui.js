@@ -1,4 +1,4 @@
-// Moaath Arena — Extraction Tower UI v2.4.1 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
+// Moaath Arena — Extraction Tower UI v2.4.2 (Anvil Towers — 4-Tier Boss Hierarchy 100/200/300/400/500 + Zero-Flash Extraction)
 // 5 Tower Supreme Bosses + Terrifying Final Ultimate Boss + Universal Supreme Guardian Encounter Screen
 (function (global) {
   "use strict";
@@ -165,9 +165,11 @@
   };
 
   const GATE_OPTIONS = [
-    { id: "bronze", name: "البرونزية", range: "+0 إلى +3", fee: "مجانية / 25", color: "#cd7f32", drops: ["mat_scrap", "mat_steel", "mat_boss_shard"] },
-    { id: "silver", name: "الفضية",    range: "+4 إلى +6", fee: "75 عملة",     color: "#cbd5e1", drops: ["mat_steel", "mat_boss_shard", "mat_energy_core", "mat_protect_stone"] },
-    { id: "gold",   name: "الذهبية",   range: "+7 إلى +10", fee: "200 عملة",   color: "#facc15", drops: ["mat_boss_shard", "mat_energy_core", "mat_protect_stone", "mat_blueprint"] }
+    { id: "bronze",       name: "الرماد والحديد",  range: "برج 1 (1–500)", fee: "5 سبيكة / 3 مجاني", color: "#f97316", drops: ["mat_scrap", "mat_steel", "mat_crude_oil", "mat_volcanic_ash"] },
+    { id: "silver",       name: "الصقيع الساكن",   range: "برج 2 (1–500)", fee: "15 سبيكة / 20 🔥",  color: "#38bdf8", drops: ["mat_frost_shard", "mat_steel", "mat_energy_core", "mat_boss_shard"] },
+    { id: "gold",         name: "العاصفة المسنّنة", range: "برج 3 (1–500)", fee: "40 سبيكة",          color: "#22c55e", drops: ["mat_storm_crystal", "mat_chrono_gears", "mat_boss_shard", "mat_blueprint"] },
+    { id: "eclipse",      name: "السموم والكسوف",  range: "برج 4 (1–500)", fee: "100 سبيكة",         color: "#a855f7", drops: ["mat_crimson_venom", "mat_eclipse_dust", "mat_molten_obsidian", "mat_blank_rune"] },
+    { id: "four_legends", name: "السندان المطلق",  range: "برج 5 (1–500)", fee: "250 سبيكة",         color: "#facc15", drops: ["mat_anvil_essence", "mat_guardian_heart", "mat_goron_blueprint", "mat_mythic_blueprint"] }
   ];
 
   function formatCountdown(endsAt) {
@@ -1026,7 +1028,11 @@
         </div>
       `);
 
-      card.querySelector("#ma-rep-go-towers").addEventListener("click", () => hub.closeModal());
+      card.querySelector("#ma-rep-go-towers").addEventListener("click", () => {
+        hub.closeModal();
+        hub.activeTab = "towers";
+        hub.renderTab("towers");
+      });
       card.querySelector("#ma-rep-go-forge").addEventListener("click", () => {
         hub.closeModal();
         hub.activeTab = "forge";
@@ -1228,6 +1234,7 @@
           const defeated = Boolean(!isExplicitRetreat && (reason.includes("defeat") || reason.includes("fail") || reason.includes("loss") || timedOut));
           const retreatedSafely = Boolean(!defeated && isExplicitRetreat);
 
+          if (client && typeof client.stopHeartbeatLoop === "function") client.stopHeartbeatLoop();
           // Wait for any in-flight checkpoint call from Floor 5/10/... FIRST!
           await client.waitPendingCheckpoints();
 
@@ -1279,6 +1286,13 @@
           return { ok: true, won: isExtracted, message: isExtracted ? "استخراج ناجح" : "انتهت الجولة" };
         }
       });
+
+      // v2.5.0: Start 25s Disconnect Recovery Heartbeat (keeps 90s recovery session alive)
+      if (client && typeof client.startHeartbeatLoop === "function" && !run.is_boss_test_sandbox) {
+        client.startHeartbeatLoop(() => ({
+          floor: (this._combatState && this._combatState.currentFloor) || 1
+        }));
+      }
 
       // Render HUD immediately AFTER MoaathTowerUI.launch() mounts #moaathTowerOverlay
       this._renderCombatHud();
@@ -1347,17 +1361,32 @@
         </span>`;
       }).join("");
 
-      const activeRunHtml = activeRun ? `
-        <div class="ma-hub-card" style="border-color:#22c55e;background:rgba(20,83,45,0.28);">
-          <div style="font-weight:800;color:#4ade80;margin-bottom:4px;">⚡ لديك جولة نشطة داخل البرج</div>
-          <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">البوابة: ${activeRun.gate_id} | آخر نقطة حفظ: طابق ${activeRun.current_checkpoint || activeRun.start_floor}</div>
-          <div style="display:flex;gap:8px;">
-            <button type="button" id="ma-resume-btn" style="flex:1;padding:8px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">▶️ متابعة اللعب</button>
-            <button type="button" id="ma-extract-btn" style="flex:1;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">🛡️ استخراج</button>
-            <button type="button" id="ma-fail-btn" style="padding:8px 10px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إنهاء</button>
+      const dcSettled = (hub.playerState && hub.playerState.disconnect_settled) || [];
+      const dcNoticeHtml = dcSettled.length ? `
+        <div class="ma-hub-card" style="border-color:#38bdf8;background:rgba(14,116,144,0.22);">
+          <div style="font-weight:900;color:#7dd3fc;font-size:12.5px;">🛡️ حماية انقطاع الإنترنت (90 ثانية)</div>
+          <div style="font-size:11.5px;color:#e2e8f0;margin-top:3px;">
+            ${dcSettled.map((s) => s.outcome === "auto_extracted_disconnect"
+              ? `✅ تم استخراج ${s.items_count} غنيمة بأمان لآخر بوابة اجتزتها (طابق ${s.floor}) وأُضيفت لحقيبتك.`
+              : `⚠️ انتهت جولة منقطعة قبل أول بوابة استخراج (طابق ${s.floor}).`).join("<br/>")}
           </div>
         </div>
       ` : "";
+      const remRecSec = Number((activeRun && activeRun.remaining_recovery_sec) || 0);
+      const activeRunHtml = dcNoticeHtml + (activeRun ? `
+        <div class="ma-hub-card" style="border-color:#22c55e;background:rgba(20,83,45,0.28);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span style="font-weight:900;color:#4ade80;">⚡ استكمال الجولة من الطابق ${activeRun.live_floor || activeRun.current_checkpoint || activeRun.start_floor}</span>
+            ${remRecSec > 0 ? `<span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:#020617;border:1px solid #facc15;color:#fde047;font-weight:800;">⏳ نافذة الاستعادة: ${remRecSec}ث</span>` : ""}
+          </div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">البوابة: ${activeRun.gate_id} • آخر بوابة استخراج آمنة: طابق ${activeRun.current_checkpoint || 0}</div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" id="ma-resume-btn" style="flex:1;padding:8px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">▶️ استكمال الجولة الآن</button>
+            <button type="button" id="ma-extract-btn" style="flex:1;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">🛡️ استخراج آمن</button>
+            <button type="button" id="ma-fail-btn" style="padding:8px 10px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إنهاء</button>
+          </div>
+        </div>
+      ` : "");
 
       const toolsBeltHtml = ownedTools.length ? `
         <div style="margin-top:8px;">
@@ -1367,7 +1396,7 @@
               const sel = this.selectedToolIds.includes(t.instance_id);
               return `
                 <button type="button" class="ma-tool-pick" data-inst="${t.instance_id}" style="flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:9px;border:1.5px solid ${sel ? "#38bdf8" : "#334155"};background:${sel ? "rgba(56,189,248,0.16)" : "#0b1120"};color:#fff;font-size:11px;cursor:pointer;">
-                  <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:20px;height:20px;object-fit:contain;" />
+                  <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:20px;height:20px;object-fit:contain;border-radius:4px;" onerror="this.onerror=null;this.src=window.MoaathForgeHub.resolveAssetFallback('${t.template_id}');" />
                   <span>${hub.getItemNameAr(t.template_id)} (${t.uses_remaining})</span>
                 </button>
               `;
@@ -1449,7 +1478,7 @@
               const poolInfo = pools[t.id];
               const activePoolAmt = poolInfo ? Number(poolInfo.remaining_loot_pool || 0) : 100;
               const poolBadge = isFour
-                ? `👑 خزينة الأساطير: ${Number(fourTreasury.pool_amount || 0).toLocaleString("en-US")} عملة`
+                ? `👑 خزينة الأساطير: ${Math.floor(Number(fourTreasury.pool_amount || 0)).toLocaleString("en-US")} عملة`
                 : poolInfo
                   ? `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">${activePoolAmt.toLocaleString("en-US")} عملة</b> • ⏳ ${formatCountdown(poolInfo.window_ends_at)}`
                   : `💎 وعاء الـ 6 ساعات الحالي: <b style="color:#fde047;">100 عملة</b>`;
@@ -1586,6 +1615,8 @@
             res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
           }
           if (res && res.ok && res.run) {
+            btn.disabled = false;
+            btn.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
             await hub.syncLiveData();
             this.launchExtractionGameplay(res.run, tMeta);
           } else {
@@ -1648,6 +1679,8 @@
               res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
             }
             if (res && res.ok && res.run) {
+              btnEl.disabled = false;
+              btnEl.textContent = `⚔️ ابدأ الصعود الآن`;
               await hub.syncLiveData();
               this.launchExtractionGameplay(res.run, tMeta);
             } else {

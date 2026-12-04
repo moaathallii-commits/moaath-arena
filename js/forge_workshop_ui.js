@@ -31,13 +31,17 @@
       return global.MoaathForgeHub.apiPost("/api/forge/claim", { job_id: jobId }, { idempotent: true });
     },
 
-    async upgrade(weaponInstanceId, useProtectStone = false, masterTemperToolId = null, useLuckVoucher = false) {
+    async upgrade(weaponInstanceId, useProtectStone = false, masterTemperToolId = null, useLuckVoucher = false, sacrificeWeaponIds = [], celestialElixirToolId = null) {
       const payload = {
         weapon_instance_id: weaponInstanceId,
         use_protect_stone: Boolean(useProtectStone),
         use_luck_voucher: Boolean(useLuckVoucher)
       };
       if (masterTemperToolId) payload.master_temper_tool_id = masterTemperToolId;
+      if (celestialElixirToolId) payload.celestial_elixir_tool_id = celestialElixirToolId;
+      if (Array.isArray(sacrificeWeaponIds) && sacrificeWeaponIds.length) {
+        payload.sacrifice_weapon_ids = sacrificeWeaponIds;
+      }
       return global.MoaathForgeHub.apiPost("/api/forge/upgrade", payload, { idempotent: true });
     },
 
@@ -72,7 +76,7 @@
       }
 
       if (this._anvilState.instId !== instId) {
-        this._anvilState = { instId, useProtect: false, useTemper: false, useLuckVoucher: false, lastResultHtml: "", confirmDismantle: false };
+        this._anvilState = { instId, useProtect: false, useTemper: false, useCelestial: false, useLuckVoucher: false, sacrificeIds: [], lastResultHtml: "", confirmDismantle: false };
       }
 
       const live = hub.liveCatalog || {};
@@ -95,18 +99,48 @@
       const luckVouchers = Math.max(0, Number(vouchers.luck_boost_10 || 0));
       const myTools = Object.values((hub.playerState && hub.playerState.inventory && hub.playerState.inventory.tools) || {});
       const temperTool = myTools.find((t) => t && t.template_id === "tool_master_temper" && Number(t.uses_remaining || 0) > 0) || null;
+      const celestialTool = myTools.find((t) => t && t.template_id === "tool_celestial_elixir" && Number(t.uses_remaining || 0) > 0) || null;
       if (protectQty <= 0) this._anvilState.useProtect = false;
       if (!temperTool) this._anvilState.useTemper = false;
+      if (!celestialTool) this._anvilState.useCelestial = false;
       if (luckVouchers <= 0) this._anvilState.useLuckVoucher = false;
 
-      let upgradeHtml = `<div style="padding:10px;border-radius:10px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;text-align:center;font-weight:800;">👑 وصل هذا السلاح إلى أقصى تطوير (+10)!</div>`;
+      let upgradeHtml = `<div style="padding:10px;border-radius:10px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;text-align:center;font-weight:800;">👑 وصل هذا السلاح إلى أقصى تطوير (+SS بختم الصانع)!</div>`;
       if (nextRule) {
+        const targetLabel = nextRule.label || (lvl + 1 === 11 ? "+SS" : `+${lvl + 1}`);
+        const reqSmeltCount = Number(nextRule.smeltCount || 0);
+        const reqSmeltMinUp = Number(nextRule.smeltMinUpgrade || 0);
+        const eligibleSacrifices = Object.values(owned).filter((cand) => {
+          if (!cand || cand.instance_id === instId || cand.locked_in_market) return false;
+          if (reqSmeltMinUp > 0) return Number(cand.upgrade_level || 0) >= reqSmeltMinUp;
+          return cand.rarity === ow.rarity;
+        });
+        this._anvilState.sacrificeIds = (this._anvilState.sacrificeIds || []).filter((sid) => eligibleSacrifices.some((c) => c.instance_id === sid)).slice(0, reqSmeltCount);
+
+        const pityGuarantee = Number(nextRule.pityGuarantee || 0);
+        const pityTriggered = pityGuarantee > 0 && (pity + 1) >= pityGuarantee;
         const pityBonus = pity * Number(nextRule.pityGain || 0);
         const temperBonus = this._anvilState.useTemper ? 15 : 0;
+        const celestialBonus = this._anvilState.useCelestial ? 10 : 0;
         const voucherBonus = this._anvilState.useLuckVoucher ? 10 : 0;
-        const effectiveChance = Math.min(100, Number(nextRule.baseSuccess || 0) + pityBonus + temperBonus + voucherBonus);
+        const effectiveChance = pityTriggered ? 100 : Math.min(100, Number(nextRule.baseSuccess || 0) + pityBonus + temperBonus + celestialBonus + voucherBonus);
         const reqMats = Object.assign({}, nextRule.mats || {});
         if (this._anvilState.useProtect) reqMats.mat_protect_stone = 1;
+        const costAmt = Number(nextRule.costEmbers || nextRule.costGold || 15);
+        const smeltHtml = reqSmeltCount > 0 ? `
+          <div style="background:rgba(124,45,18,0.28);border:1px solid #f9731688;border-radius:9px;padding:7px 8px;margin-bottom:8px;">
+            <div style="font-size:11px;font-weight:900;color:#fdba74;margin-bottom:5px;">
+              🔥 شرط مغسلة الصهر (${this._anvilState.sacrificeIds.length}/${reqSmeltCount}): ${reqSmeltMinUp > 0 ? `اختر سلاحاً مطوّراً (+${reqSmeltMinUp} فأعلى) لصهره` : `اختر ${reqSmeltCount} سلاح من نفس الندرة (${ow.rarity}) لصهره`}
+            </div>
+            ${eligibleSacrifices.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">
+              ${eligibleSacrifices.map((sc) => {
+                const picked = this._anvilState.sacrificeIds.includes(sc.instance_id);
+                const scName = hub.getItemNameAr(sc.template_id);
+                return `<button type="button" class="ma-smelt-pick" data-sac="${sc.instance_id}" style="padding:4px 8px;border-radius:7px;border:1.5px solid ${picked ? "#f97316" : "#334155"};background:${picked ? "rgba(249,115,22,0.28)" : "#020617"};color:${picked ? "#fde047" : "#cbd5e1"};font-size:10.5px;font-weight:800;cursor:pointer;">${picked ? "🔥 " : ""}${scName} (+${sc.upgrade_level || 0})</button>`;
+              }).join("")}
+            </div>` : `<div style="font-size:10.5px;color:#fca5a5;">لا تملك سلاحاً إضافياً مطابقاً للصهر حالياً.</div>`}
+          </div>
+        ` : "";
 
         const matChips = Object.entries(reqMats).map(([mId, need]) => {
           const have = this._getMatQty(mId);
@@ -120,14 +154,14 @@
         upgradeHtml = `
           <div style="background:#0b1120;border:1px solid #334155;border-radius:12px;padding:11px;margin-bottom:10px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-              <strong style="color:#fde047;font-size:13px;">⚒️ سندان التطوير (+${lvl} ← +${lvl + 1})</strong>
-              <span style="font-size:12px;font-weight:900;color:${effectiveChance >= 70 ? "#4ade80" : (effectiveChance >= 40 ? "#facc15" : "#fb923c")};">النجاح: ${effectiveChance}%</span>
+              <strong style="color:#fde047;font-size:13px;">⚒️ سندان التطوير (+${lvl} ← ${targetLabel})</strong>
+              <span style="font-size:12px;font-weight:900;color:${effectiveChance >= 70 ? "#4ade80" : (effectiveChance >= 40 ? "#facc15" : "#fb923c")};">${pityTriggered ? "🌟 رحمة مضمونة 100%" : `النجاح: ${effectiveChance}%`}</span>
             </div>
 
             <div style="margin-bottom:8px;">
               <div style="display:flex;justify-content:space-between;font-size:10.5px;color:#94a3b8;margin-bottom:3px;">
-                <span>✨ عداد الرحمة (Pity): +${pityBonus}%</span>
-                <span>رسوم الطرق: 🪙 ${nextRule.costGold} عملة</span>
+                <span>✨ عداد الرحمة: ${pity}${pityGuarantee ? "/" + pityGuarantee : ""} (+${pityBonus}%)</span>
+                <span>رسوم الطرق: 🔥 ${costAmt.toLocaleString("en-US")} جمر/سبيكة</span>
               </div>
               <div style="width:100%;height:6px;background:#1e293b;border-radius:999px;overflow:hidden;">
                 <div style="width:${Math.min(100, effectiveChance)}%;height:100%;background:linear-gradient(90deg,#f59e0b,#22c55e);"></div>
@@ -135,6 +169,7 @@
             </div>
 
             <div style="margin-bottom:8px;line-height:1.5;">${matChips}</div>
+            ${smeltHtml}
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px;">
               <label style="display:flex;align-items:center;gap:5px;padding:6px 8px;border-radius:8px;background:#131c31;border:1px solid ${this._anvilState.useProtect ? "#facc15" : "#334155"};font-size:11px;color:${protectQty > 0 ? "#fde047" : "#64748b"};cursor:pointer;">
@@ -157,7 +192,14 @@
 
             ${nextRule.failDrop > 0 && !this._anvilState.useProtect ? `<div style="font-size:10.5px;color:#fca5a5;margin-bottom:7px;">⚠️ تحذير: الفشل بدون حجر الحماية يُنقص التطوير بمقدار -${nextRule.failDrop}.</div>` : ""}
 
-            <button type="button" id="ma-anvil-upgrade-btn" style="width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13.5px;cursor:pointer;">⚒️ اطرق السندان الآن (${nextRule.costGold} عملة)</button>
+            <label style="display:flex;align-items:center;justify-content:space-between;padding:6px 9px;border-radius:8px;background:#131c31;border:1px solid ${this._anvilState.useCelestial ? "#a855f7" : "#334155"};font-size:11px;color:${celestialTool ? "#e9d5ff" : "#64748b"};margin-bottom:8px;cursor:pointer;">
+              <span style="display:flex;align-items:center;gap:6px;">
+                <input type="checkbox" id="ma-anvil-celestial" ${this._anvilState.useCelestial ? "checked" : ""} ${!celestialTool ? "disabled" : ""} style="width:auto;" />
+                ✨ إكسير التبارك السماوي (+10% نجاح)
+              </span>
+              <b>متاح: ${celestialTool ? celestialTool.uses_remaining : 0}</b>
+            </label>
+            <button type="button" id="ma-anvil-upgrade-btn" style="width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13.5px;cursor:pointer;">⚒️ اطرق السندان الآن (${costAmt.toLocaleString("en-US")} 🔥/سبيكة)</button>
           </div>
         `;
       }
@@ -177,7 +219,7 @@
           ${missingDur > 0
             ? `<div style="display:flex;flex-direction:column;gap:6px;">
                  ${freeRepairVouchers > 0 ? `<button type="button" id="ma-anvil-repair-voucher-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;font-size:12px;cursor:pointer;">🎟️ إصلاح مجاني 100% بقسيمة الصيانة (المتاح: ${freeRepairVouchers})</button>` : ""}
-                 <button type="button" id="ma-anvil-repair-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">إصلاح كامل إلى 100% (خردة: ${this._getMatQty("mat_scrap")}/${scrapNeeded} • 🪙 ${goldFee} عملة)</button>
+                 <button type="button" id="ma-anvil-repair-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">🔧 استعادة +50 متانة (1 زيت خام أو 2 خردة • 🔥 15 جمر)</button>
                </div>`
             : `<div style="font-size:11px;color:#86efac;text-align:center;">المتانة مكتملة 100% — السلاح جاهز للقتال ✓</div>`}
         </div>
@@ -240,6 +282,23 @@
       if (tChk) tChk.addEventListener("change", () => { this._anvilState.useTemper = Boolean(tChk.checked); this.openAnvilModal(instId); });
       const lChk = card.querySelector("#ma-anvil-luck-voucher");
       if (lChk) lChk.addEventListener("change", () => { this._anvilState.useLuckVoucher = Boolean(lChk.checked); this.openAnvilModal(instId); });
+      const cChk = card.querySelector("#ma-anvil-celestial");
+      if (cChk) cChk.addEventListener("change", () => { this._anvilState.useCelestial = Boolean(cChk.checked); this.openAnvilModal(instId); });
+      card.querySelectorAll(".ma-smelt-pick").forEach((sb) => {
+        sb.addEventListener("click", () => {
+          const sid = sb.getAttribute("data-sac");
+          const cur = this._anvilState.sacrificeIds || [];
+          const maxNeed = Number((nextRule && nextRule.smeltCount) || 1);
+          if (cur.includes(sid)) {
+            this._anvilState.sacrificeIds = cur.filter((x) => x !== sid);
+          } else if (cur.length < maxNeed) {
+            this._anvilState.sacrificeIds = cur.concat([sid]);
+          } else {
+            this._anvilState.sacrificeIds = cur.slice(1).concat([sid]);
+          }
+          this.openAnvilModal(instId);
+        });
+      });
 
       const upBtn = card.querySelector("#ma-anvil-upgrade-btn");
       if (upBtn) {
@@ -254,13 +313,15 @@
             instId,
             this._anvilState.useProtect,
             this._anvilState.useTemper && temperTool ? temperTool.instance_id : null,
-            this._anvilState.useLuckVoucher
+            this._anvilState.useLuckVoucher,
+            this._anvilState.sacrificeIds || [],
+            this._anvilState.useCelestial && celestialTool ? celestialTool.instance_id : null
           );
 
           if (res && res.ok) {
             if (res.succeeded) {
               if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playSuccess();
-              this._anvilState.lastResultHtml = `<div style="padding:8px;border-radius:9px;background:rgba(22,163,74,0.22);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">🎉 نجاح باهر! ارتقى سلاحك إلى +${res.weapon.upgrade_level}</div>`;
+              this._anvilState.lastResultHtml = `<div style="padding:8px;border-radius:9px;background:rgba(22,163,74,0.22);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">🎉 نجاح باهر! ارتقى سلاحك إلى ${res.weapon.upgrade_label || ('+' + res.weapon.upgrade_level)}</div>`;
             } else {
               if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playFail();
               const protNote = res.protected ? "🛡️ حجر الحماية أنقذ مستوى سلاحك من التراجع!" : "تم شحن عداد الرحمة لرفع فرصتك القادمة.";
