@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "worker/arena_worker.js"
+      - "worker/skill_market.js"
       - "wrangler.toml"
       - ".github/workflows/deploy_worker.yml"
   workflow_dispatch:

@@ -1,16 +1,16 @@
-name: Build Moaath Arena Android APK
+name: Build Anvil Towers Android APK
 
 on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'اسم الإصدار (مثال: 1.5.0)'
+        description: 'اسم الإصدار (مثال: 2.5.0)'
         required: true
-        default: '1.5.0'
+        default: '2.5.0'
       version_code:
-        description: 'رقم البناء التصاعدي (مثال: 104 ثم 105 للتحديث التالي)'
+        description: 'رقم البناء التصاعدي (مثال: 129 ثم 130)'
         required: true
-        default: '104'
+        default: '129'
       publish_release:
         description: 'نشر رابط تحميل مباشر في GitHub Releases؟'
         type: boolean
@@ -39,7 +39,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. Install Capacitor Dependencies
+      - name: 4. Install Capacitor & Push Dependencies
         run: npm install --no-audit --no-fund
 
       - name: 5. Bundle Local Web Assets (www/)
@@ -55,7 +55,18 @@ jobs:
           fi
           npx cap sync android
 
-      - name: 7. Decode & Validate Release Keystore Secrets
+      - name: 6.5. Inject Optional Firebase google-services.json (for Closed-App FCM Push)
+        env:
+          GS_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GS_JSON_B64" ]; then
+            printf '%s' "$GS_JSON_B64" | tr -d '\n\r ' | base64 --decode > android/app/google-services.json
+            echo "✅ Decoded android/app/google-services.json for native FCM Push"
+          else
+            echo "ℹ️ GOOGLE_SERVICES_JSON_BASE64 not set — building without native google-services.json"
+          fi
+
+      - name: 7. Decode & Validate Permanent Release Keystore Secrets
         id: signing
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -66,21 +77,21 @@ jobs:
           set -e
           if [ -n "$KEYSTORE_B64" ]; then
             if [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
-              echo "❌ خطأ: ANDROID_KEYSTORE_BASE64 موجود لكن واحد أو أكثر من (ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD) مفقود!"
+              echo "❌ خطأ: ANDROID_KEYSTORE_BASE64 موجود لكن أحد أسرار التوقيع مفقود!"
               exit 1
             fi
-            KEYSTORE_FILE="${{ runner.temp }}/moaath-release.jks"
+            KEYSTORE_FILE="${{ runner.temp }}/anvil-release.jks"
             printf '%s' "$KEYSTORE_B64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_FILE"
             if [ ! -s "$KEYSTORE_FILE" ]; then
-              echo "❌ خطأ: فشل فك تشفير ANDROID_KEYSTORE_BASE64 — الملف الناتج فارغ!"
+              echo "❌ خطأ: فشل فك تشفير ANDROID_KEYSTORE_BASE64!"
               exit 1
             fi
             echo "has_keystore=true" >> "$GITHUB_OUTPUT"
             echo "keystore_path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
-            echo "✅ Release Keystore decoded cleanly to $KEYSTORE_FILE"
+            echo "✅ Permanent Release Keystore decoded cleanly"
           else
             echo "has_keystore=false" >> "$GITHUB_OUTPUT"
-            echo "ℹ️ No Release Keystore secret found — building Debug-signed APK"
+            echo "⚠️ No Release Keystore secret found — building Debug-signed APK (set ANDROID_KEYSTORE_BASE64 before Alpha launch!)"
           fi
 
       - name: 8. Configure Android Manifest, Dark Theme & Version
@@ -127,9 +138,7 @@ jobs:
                 if (depth === 0) { endIdx = i + 1; break; }
               }
             }
-            if (endIdx !== -1) {
-              g = g.slice(0, idx) + cleanSigningConfigs + g.slice(endIdx);
-            }
+            if (endIdx !== -1) g = g.slice(0, idx) + cleanSigningConfigs + g.slice(endIdx);
           } else {
             g = g.replace(/android\s*\{/, "android {\n" + cleanSigningConfigs + "\n");
           }
@@ -142,10 +151,10 @@ jobs:
             rm -f /tmp/patch_gradle.js
           fi
 
-      - name: 9. Generate Launcher Icons from Game Icon
+      - name: 9. Generate Launcher Icons from Anvil Towers Brand Icon
         run: |
           SRC_ICON=""
-          for f in icon-512.png assets/icon-512.png game_tower.png; do
+          for f in assets/branding/anvil_towers_icon_512.png assets/branding/anvil_towers_icon.webp assets/branding/anvil_towers_icon_192.png game_tower.png; do
             if [ -f "$f" ]; then SRC_ICON="$f"; break; fi
           done
           if [ -n "$SRC_ICON" ] && command -v convert >/dev/null 2>&1; then
@@ -169,11 +178,10 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
-          OUT_APK="$PWD/MoaathArena-v${{ inputs.version_name }}.apk"
+          OUT_APK="$PWD/AnvilTowers-v${{ inputs.version_name }}.apk"
 
           if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ]; then
             (cd android && chmod +x gradlew && ./gradlew assembleRelease)
-
             SIGNED_GRADLE_APK="android/app/build/outputs/apk/release/app-release.apk"
             UNSIGNED_GRADLE_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
             BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)
@@ -192,26 +200,24 @@ jobs:
                 "$ALIGNED_APK"
               rm -f "$ALIGNED_APK"
             else
-              echo "❌ لم يتم العثور على مخرجات Release APK بعد assembleRelease"
+              echo "❌ لم يتم العثور على مخرجات Release APK"
               exit 1
             fi
 
             if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/apksigner" ]; then
-              echo "🔍 التحقق من توقيع Release وبصمة الشهادة (SHA-256):"
               "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT_APK"
             fi
           else
             (cd android && chmod +x gradlew && ./gradlew assembleDebug)
             cp "android/app/build/outputs/apk/debug/app-debug.apk" "$OUT_APK"
           fi
-
           ls -lh "$OUT_APK"
 
       - name: 11. Upload APK as Downloadable Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MoaathArena-APK-v${{ inputs.version_name }}
-          path: MoaathArena-v${{ inputs.version_name }}.apk
+          name: AnvilTowers-APK-v${{ inputs.version_name }}
+          path: AnvilTowers-v${{ inputs.version_name }}.apk
           retention-days: 30
 
       - name: 12. Publish Direct Download Link in GitHub Releases
@@ -219,9 +225,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ inputs.version_name }}
-          name: عالم تحديات معاذ v${{ inputs.version_name }} (Build #${{ inputs.version_code }})
+          name: أبراج السندان v${{ inputs.version_name }} (Build #${{ inputs.version_code }})
           body: |
-            الإصدار الرسمي لتطبيق **عالم تحديات معاذ** لأجهزة أندرويد (Capacitor APK بأصول مدمجة).
+            الإصدار الرسمي لتطبيق **أبراج السندان (Anvil Towers)** لأجهزة أندرويد.
             - رقم البناء: `#${{ inputs.version_code }}`
-            - حمّل ملف `MoaathArena-v${{ inputs.version_name }}.apk` وثبّته مباشرة على جهازك.
-          files: MoaathArena-v${{ inputs.version_name }}.apk
+            - حمّل ملف `AnvilTowers-v${{ inputs.version_name }}.apk` وثبّته مباشرة على جهازك.
+          files: AnvilTowers-v${{ inputs.version_name }}.apk
