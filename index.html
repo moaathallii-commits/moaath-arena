@@ -1159,7 +1159,7 @@
     <div class="brand" style="display:flex;align-items:center;gap:6px;"><img src="./assets/branding/anvil_towers_icon.webp" alt="" style="width:24px;height:24px;border-radius:6px;border:1px solid #f59e0b;" onerror="this.style.display='none'" /><span>أبراج السندان</span></div>
     <div class="wallet-wrap">
       <div class="wallet-badge" onclick="ArenaApp.openTopupVault()" style="cursor:pointer;">
-        <img src="./assets/ui/coin_moaath.png" class="coin-ico-sm" alt="" onerror="this.style.display='none'" />
+        <img src="./assets/ui/anvil_ingot.png" class="coin-ico-sm" alt="سبيكة" onerror="this.onerror=null;this.src='./assets/ui/coin_moaath.png';" />
         <span id="coinsDisplay">0</span>
       </div>
       <button type="button" class="hdr-act-btn" title="شحن الرصيد" onclick="ArenaApp.openTopupVault()">+ شحن</button>
@@ -1190,16 +1190,10 @@
       <p style="color:var(--silver); font-size:0.84rem; margin-top:4px;">تنافس أسبوعياً، تصدّر المنصة الملكية، واسحب أرباحك مباشرة عبر شام كاش!</p>
       <div id="loginLivePrize" class="login-prize-pill">🔥 الجوائز الأسبوعية المتاحة الآن: جاري التحديث...</div>
 
-      <div class="login-games-row">
-        <img class="login-game-ico" src="./game_tower.png" alt="برج التحدي" />
-        <img class="login-game-ico" src="./game_hill.png" alt="قيادة التلال" />
-        <img class="login-game-ico" src="./game_shooter.png" alt="ميجا شوتر" />
-      </div>
-
       <div class="login-steps">
-        <div class="login-step"><b>1. أنشئ حسابك</b><br>برقم هاتفك وكلمة مرور</div>
-        <div class="login-step"><b>2. اشحن رصيدك</b><br>عبر شام كاش 1:1</div>
-        <div class="login-step"><b>3. نافس واربح</b><br>واسحب أرباحك فوراً</div>
+        <div class="login-step"><b>1. استكشف مجاناً</b><br>3 جولات/يوم بالبرج 1</div>
+        <div class="login-step"><b>2. 100 سبيكة = $1</b><br>شحن مرن من $0.25</div>
+        <div class="login-step"><b>3. اسحب أرباحك</b><br>من $1 عبر شام كاش</div>
       </div>
 
       <div class="filter-row" style="margin:10px 0 8px;">
@@ -1216,7 +1210,7 @@
         <input type="text" id="sharedRegName" placeholder="الاسم الكامل" />
         <input type="tel" id="sharedRegPhone" dir="ltr" placeholder="09xxxxxxxx" />
         <input type="password" id="sharedRegPass" placeholder="كلمة المرور (4 أحرف على الأقل)" />
-        <input type="text" id="sharedRegRefCode" dir="auto" placeholder="🎁 كود الإحالة (اختياري — مثال: MTH8A3F)" style="font-family:monospace; letter-spacing:1px;" />
+        <input type="text" id="sharedRegRefCode" dir="ltr" placeholder="🎁 كود الإحالة أو كود دعوة الروّاد (اختياري — ANVIL-XXXXXX)" style="font-family:monospace; letter-spacing:1px;" />
         <button type="button" class="btn btn-gold" onclick="ArenaApp.doSharedRegister()">✨ إنشاء حساب جديد</button>
       </div>
       <div id="authPaneBind" class="hidden">
@@ -1249,7 +1243,7 @@
 
       <div class="hub-card locked">
         <div style="display:flex; align-items:center; gap:12px;">
-          <img src="./game_hill.png" alt="قيادة التلال" style="width:56px; height:56px; border-radius:12px;" />
+          <img src="./assets/branding/anvil_towers_icon.webp" alt="قيادة التلال" style="width:56px; height:56px; border-radius:12px;" />
           <div style="flex:1;">
             <h4 style="color:#fb923c; margin:0;">قيادة التلال 2D</h4>
             <div style="font-size:0.74rem; color:#94a3b8; margin-top:3px;">مساحة مستقلة معزولة — قيد التجهيز للمرحلة القادمة</div>
@@ -1259,7 +1253,7 @@
 
       <div class="hub-card locked">
         <div style="display:flex; align-items:center; gap:12px;">
-          <img src="./game_shooter.png" alt="ميجا شوتر" style="width:56px; height:56px; border-radius:12px;" />
+          <img src="./assets/branding/anvil_towers_icon.webp" alt="ميجا شوتر" style="width:56px; height:56px; border-radius:12px;" />
           <div style="flex:1;">
             <h4 style="color:#38bdf8; margin:0;">ميجا شوتر 2D</h4>
             <div style="font-size:0.74rem; color:#94a3b8; margin-top:3px;">مساحة مستقلة معزولة — قيد التجهيز للمرحلة القادمة</div>
@@ -1359,7 +1353,7 @@
         <div id="pvpRevengeBox" class="revenge-card hidden"></div>
         <div class="hero-game-card hill hidden">
           <div class="game-head">
-            <img class="game-icon-lg" src="./game_hill.png" alt="قيادة التلال" />
+            <img class="game-icon-lg" src="./assets/branding/anvil_towers_icon.webp" alt="قيادة التلال" />
             <div style="flex:1;">
               <span class="orient-badge">↔️ شاشة أفقية</span>
               <h3 style="color:#fb923c; margin:0;">قيادة التلال 2D</h3>
@@ -1375,7 +1369,7 @@
 
         <div class="hero-game-card shooter hidden">
           <div class="game-head">
-            <img class="game-icon-lg" src="./game_shooter.png" alt="ميجا شوتر" />
+            <img class="game-icon-lg" src="./assets/branding/anvil_towers_icon.webp" alt="ميجا شوتر" />
             <div style="flex:1;">
               <span class="orient-badge">↔️ شاشة أفقية</span>
               <h3 style="color:#38bdf8; margin:0;">ميجا شوتر 2D</h3>
@@ -1425,7 +1419,7 @@
             <option value="hill_drive">🚗 قيادة التلال 2D</option>
             <option value="cyber_shooter">🔫 ميجا شوتر 2D</option>
           </select>
-          <input type="number" id="pvpStakeInput" value="20" min="10" step="10" placeholder="قيمة التحدي" />
+          <input type="number" id="pvpStakeInput" lang="en" dir="ltr" inputmode="numeric" value="20" min="10" step="5" placeholder="20" />
           <button class="btn btn-blue" onclick="ArenaApp.createPvp()">العب وانشر التحدي</button>
         </div>
         <div class="card">
@@ -1781,8 +1775,6 @@
   </div>
 
   <script src="./js/characters_engine.js"></script>
-  <script src="./js/game_hill_drive.js"></script>
-  <script src="./js/game_cyber_shooter.js"></script>
   <!-- v99 Level 3 (Phase 1 & 2): محرك PixiJS / WebGL المحلي للـ APK مع بديل CDN تلقائي للويب -->
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
@@ -1933,7 +1925,7 @@
           if (pill && data && data.ok) {
             const pool = Number(data.totalWeeklyPool || 0);
             pill.textContent = pool > 0
-              ? `🔥 الجوائز الأسبوعية الحية الآن: ${pool.toLocaleString()} عملة السندان!`
+              ? `🔥 الجوائز الأسبوعية الحية الآن: ${pool.toLocaleString('en-US')} عملة السندان!`
               : '🔥 البطولة الأسبوعية مفتوحة الآن — شارك وتصدّر المنصة!';
             return;
           }
@@ -2301,7 +2293,7 @@
         const tiers = [100, 200, 500];
         box.innerHTML = tiers.map((pts, i) => {
           const syp = Math.round(pts * Number(eco.coinToUsdRate || 0.01) * Number(eco.usdToSypRate || 15000));
-          return `<button class="btn ${i === 0 ? 'btn-gold' : 'btn-outline'}" onclick="ArenaApp.requestCashout(${pts})">سحب ${pts} عملة (≈ ${syp.toLocaleString()} ل.س)</button>`;
+          return `<button class="btn ${i === 0 ? 'btn-gold' : 'btn-outline'}" onclick="ArenaApp.requestCashout(${pts})">سحب ${pts} عملة (≈ ${syp.toLocaleString('en-US')} ل.س)</button>`;
         }).join('');
       },
 
@@ -2325,7 +2317,7 @@
             : isUnlocked
               ? `<button class="btn btn-gold btn-sm" onclick="ArenaApp.selectCharacter('${ch.id}')">اختيار</button>`
               : vipPrice > 0
-                ? `<button type="button" class="btn btn-gold btn-sm" onclick="ArenaApp.buyCharacter('${ch.id}')">🛒 شراء VIP (${vipPrice.toLocaleString()} عملة)</button><div style="font-size:0.64rem;color:#94a3b8;margin-top:3px;">أو تُمنح كجائزة من الإدارة 🎁</div>`
+                ? `<button type="button" class="btn btn-gold btn-sm" onclick="ArenaApp.buyCharacter('${ch.id}')">🛒 شراء VIP (${vipPrice.toLocaleString('en-US')} عملة)</button><div style="font-size:0.64rem;color:#94a3b8;margin-top:3px;">أو تُمنح كجائزة من الإدارة 🎁</div>`
                 : '<button class="btn btn-outline btn-sm" style="opacity:0.85;border-color:rgba(250,204,21,0.45);color:#fde047;" disabled>🎁 جائزة حصرية من الإدارة</button>';
           return `
             <div class="char-card ${isVip ? 'vip' : ''} ${isSelected ? 'selected' : ''}" data-char-id="${ch.id}">
@@ -2826,7 +2818,7 @@
         document.getElementById('bottomDock')?.classList.add('hidden');
         document.getElementById('arenaHubScreen')?.classList.remove('hidden');
         const hubCoins = document.getElementById('hubCoinsVal');
-        if (hubCoins && this.profile) hubCoins.textContent = Number(this.profile.points || 0).toLocaleString();
+        if (hubCoins && this.profile) hubCoins.textContent = Number(this.profile.points || 0).toLocaleString('en-US');
       };
 
       const origSwitchTab = ArenaApp.switchTab.bind(ArenaApp);
@@ -2883,7 +2875,7 @@
         }
         // 2. Hub Coins
         const hubCoins = document.getElementById('hubCoinsVal');
-        if (hubCoins) hubCoins.textContent = Number(p.points || 0).toLocaleString();
+        if (hubCoins) hubCoins.textContent = Number(p.points || 0).toLocaleString('en-US');
 
         // 3. Active Title & Badge
         const td = p.towerData || {};
@@ -3261,7 +3253,8 @@
         const password = document.getElementById('sharedRegPass')?.value.trim();
         let deviceId = localStorage.getItem('arena_device_fp') || crypto.randomUUID();
         localStorage.setItem('arena_device_fp', deviceId);
-        const res = await this.api('/auth/register-shared', { name, phone, password, deviceId });
+        const inviteCode = document.getElementById('sharedRegRefCode')?.value.trim() || '';
+        const res = await this.api('/auth/register-shared', { name, phone, password, deviceId, refCode: inviteCode, inviteCode });
         if (res && res.deviceToken) {
           this.token = res.deviceToken;
           localStorage.setItem('arena_device_token', res.deviceToken);
@@ -3342,7 +3335,7 @@
         const shamOn = Boolean(eco.shamCashCashoutEnabled);
         const ledgerRows = ShamLedger.list().map((r) => `
           <div style="border-top:1px solid rgba(255,255,255,0.08);padding:6px 0;font-size:0.74rem;text-align:right;">
-            <div style="display:flex;justify-content:space-between;"><strong style="color:#fde047;">${r.kind} (${r.txId})</strong><span style="color:#4ade80;">${Number(r.amount).toLocaleString()} ل.س ✓</span></div>
+            <div style="display:flex;justify-content:space-between;"><strong style="color:#fde047;">${r.kind} (${r.txId})</strong><span style="color:#4ade80;">${Number(r.amount).toLocaleString('en-US')} ل.س ✓</span></div>
             ${r.shamCashId ? `<div style="color:#94a3b8;">المعرّف: ${r.shamCashId}</div>` : ''}
           </div>
         `).join('') || '<div style="font-size:0.74rem;color:#64748b;">لا توجد إيصالات مسجلة على هاتفك بعد.</div>';
@@ -3367,7 +3360,7 @@
           }
           ArenaModal.show({
             theme: 'emerald', icon: '✅', title: 'تم استلام طلب السحب',
-            bodyHtml: `تم خصم <b>${res.pts.toLocaleString()} عملة (ل.س)</b> بنجاح.<br/>سيُراجع السجل خلال ساعة ويُحوّل تلقائياً.`
+            bodyHtml: `تم خصم <b>${res.pts.toLocaleString('en-US')} عملة (ل.س)</b> بنجاح.<br/>سيُراجع السجل خلال ساعة ويُحوّل تلقائياً.`
           });
           this.syncProfile();
           this.renderWalletSYP();
@@ -3379,7 +3372,7 @@
         ArenaModal.show({
           theme: 'cyber', icon: '💳', title: 'سحب عبر شام كاش',
           bodyHtml: `
-            <p style="margin-bottom:8px;">أدخل معرّف حسابك في <b>شام كاش</b> لتحويل <b>${pts.toLocaleString()} ل.س</b>:</p>
+            <p style="margin-bottom:8px;">أدخل معرّف حسابك في <b>شام كاش</b> لتحويل <b>${pts.toLocaleString('en-US')} ل.س</b>:</p>
             <input type="text" id="playerShamIdInput" placeholder="معرّف شام كاش الخاص بك" />
           `,
           buttons: [
@@ -3404,6 +3397,7 @@
         const activeT = this.profile?.activeTauntId || '';
         const catalog = Array.isArray(this.profile?.tauntsCatalog) ? this.profile.tauntsCatalog : [];
 
+        const curTauntFilter = ArenaApp._tauntFilter250 || 'owned';
         const cratesHtml = crates.map((c) => `
           <div class="shop-card rarity-${c.rarity || 'epic'}">
             <div class="shop-icon-box" style="background:radial-gradient(circle,rgba(250,204,21,0.16),#070c18);">
@@ -3411,13 +3405,28 @@
             </div>
             <div style="flex:1;">
               <strong style="color:#fde047; font-size:0.88rem;">${c.name}</strong>
-              <p style="font-size:0.72rem; color:#cbd5e1; margin:3px 0;">يفتح بطاقة استفزاز من مكتبة الـ 50 بطاقة</p>
-              <button class="btn btn-gold btn-sm" onclick="ArenaApp.openTauntCrate('${c.id}')">🪙 فتح (${c.price} عملة)</button>
+              <p style="font-size:0.72rem; color:#cbd5e1; margin:3px 0;">يُفتح بجمر السندان 🔥 فقط من مكتبة الـ 50 بطاقة</p>
+              <button class="btn btn-gold btn-sm" onclick="ArenaApp.openTauntCrate('${c.id}')">🔥 فتح (${Number(c.price || 25).toLocaleString('en-US')} جمر)</button>
             </div>
           </div>
         `).join('');
 
-        const listHtml = catalog.map((t) => {
+        const filteredTaunts = catalog.filter((t) => {
+          if (curTauntFilter === 'owned') return Boolean(ownedTaunts[t.id]);
+          if (curTauntFilter === 'all') return true;
+          return t.rarity === curTauntFilter;
+        });
+
+        const filterPills = [
+          ['owned', `مملوكة (${Object.keys(ownedTaunts).length})`],
+          ['common', 'عادي'],
+          ['rare', 'نادر'],
+          ['epic', 'ملحمي'],
+          ['legendary', 'أسطوري'],
+          ['all', 'الكل (50)']
+        ].map(([k, lbl]) => `<button type="button" class="filter-pill ${curTauntFilter === k ? 'active' : ''}" onclick="ArenaApp._tauntFilter250='${k}';ArenaApp.renderShop();">${lbl}</button>`).join('');
+
+        const listHtml = filteredTaunts.length ? filteredTaunts.map((t) => {
           const has = Boolean(ownedTaunts[t.id]);
           const eq = activeT === t.id;
           return `
@@ -3428,9 +3437,9 @@
                 : `<span style="font-size:0.7rem; color:#64748b;">🔒 صندوق</span>`}
             </div>
           `;
-        }).join('');
+        }).join('') : `<div style="text-align:center;color:#94a3b8;font-size:0.78rem;padding:12px;">لا توجد بطاقات في هذا الفلتر — افتح صندوقاً بـ 25 🔥 جمر أو اختر فئة أخرى.</div>`;
 
-        box.innerHTML = `<div class="card"><h3>🎁 صناديق الاستفزاز الاحترافية</h3>${cratesHtml}</div><div class="card"><h3>😏 مكتبة الاستفزازات (50 بطاقة)</h3>${listHtml}</div>`;
+        box.innerHTML = `<div class="card"><h3>🎁 صناديق الاستفزاز الاحترافية (🔥 جمر فقط)</h3>${cratesHtml}</div><div class="card"><h3>😏 خزانة الاستفزازات (50 بطاقة)</h3><div class="filter-row" style="margin-bottom:8px;">${filterPills}</div><div style="max-height:310px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;">${listHtml}</div></div>`;
       };
     })();
 
@@ -3473,7 +3482,7 @@
         const stLine = document.getElementById('tvShamStatusLine');
         const subBtn = document.getElementById('tvShamSubmitBtn');
         if (stLine) stLine.textContent = shamOn
-          ? `1 ل.س = 1 عملة • الحد الأدنى ${minT.toLocaleString()} ل.س`
+          ? `1 ل.س = 1 عملة • الحد الأدنى ${minT.toLocaleString('en-US')} ل.س`
           : '⚠️ شحن شام كاش متوقف مؤقتاً من لوحة الإدارة';
         if (subBtn) { subBtn.disabled = !shamOn; subBtn.style.opacity = shamOn ? '1' : '0.45'; }
         document.getElementById('topupVaultModal')?.classList.remove('hidden');
@@ -3507,8 +3516,8 @@
         const minC = Number(eco.minCashoutPts || 100);
         const shamOn = Boolean(eco.shamCashCashoutEnabled);
 
-        document.getElementById('wvBalCoins').textContent = Number(p.points || 0).toLocaleString();
-        document.getElementById('wvBalSyp').textContent = Math.round(Number(p.points || 0) * rate).toLocaleString();
+        document.getElementById('wvBalCoins').textContent = Number(p.points || 0).toLocaleString('en-US');
+        document.getElementById('wvBalSyp').textContent = Math.round(Number(p.points || 0) * rate).toLocaleString('en-US');
         const badge = document.getElementById('wvShamStatusBadge');
         if (badge) {
           badge.textContent = shamOn ? 'مفعّل ✓' : 'متوقف من الإدارة';
@@ -3545,7 +3554,7 @@
         const rate = Number(this.profile?.economy?.cashoutRateSYP || 1);
         const syp = Math.round(pts * rate);
         const el = document.getElementById('wvPreviewCalc');
-        if (el) el.textContent = `ستستلم: ${syp.toLocaleString()} ل.س (السعر: ${rate} ل.س/عملة)`;
+        if (el) el.textContent = `ستستلم: ${syp.toLocaleString('en-US')} ل.س (السعر: ${rate} ل.س/عملة)`;
       };
 
       ArenaApp.renderWithdrawLedger = function() {
@@ -3558,7 +3567,7 @@
               <div style="border-top:1px solid rgba(255,255,255,0.08);padding:6px 0;font-size:0.74rem;">
                 <div style="display:flex;justify-content:space-between;">
                   <strong style="color:#fde047;">${r.kind} (${r.txId})</strong>
-                  <span style="color:#4ade80;">${Number(r.amount).toLocaleString()} ل.س ✓</span>
+                  <span style="color:#4ade80;">${Number(r.amount).toLocaleString('en-US')} ل.س ✓</span>
                 </div>
                 ${r.shamCashId ? `<div style="color:#94a3b8;">المعرّف: ${r.shamCashId}</div>` : ''}
               </div>
@@ -3581,7 +3590,7 @@
           this.closeWithdrawVault();
           ArenaModal.show({
             theme: 'emerald', icon: '✅', title: 'تم استلام طلب السحب بنجاح',
-            bodyHtml: `رقم الإيصال: <b>${res.txId}</b><br/>المبلغ: <b>${Number(res.sypAmount || res.pts).toLocaleString()} ل.س</b><br/>تم حفظ إيصال غير قابل للتعديل على هاتفك.`
+            bodyHtml: `رقم الإيصال: <b>${res.txId}</b><br/>المبلغ: <b>${Number(res.sypAmount || res.pts).toLocaleString('en-US')} ل.س</b><br/>تم حفظ إيصال غير قابل للتعديل على هاتفك.`
           });
           this.syncProfile();
         }
@@ -3694,22 +3703,22 @@
             if (m.isMine) {
               actionHtml = m.inBattle
                 ? `<div class="in-battle-pill">⚔️ في منافسة حالياً</div>`
-                : `<button class="btn btn-outline btn-sm" style="border-color:#f43f5e;color:#fda4af;margin-top:8px;" onclick="ArenaApp.confirmCancelPvp('${m.matchId}', ${m.stakePts})">🚫 إلغاء التحدي (استرداد 50% = ${Math.floor(m.stakePts * 0.5).toLocaleString()} عملة)</button>`;
+                : `<button class="btn btn-outline btn-sm" style="border-color:#f43f5e;color:#fda4af;margin-top:8px;" onclick="ArenaApp.confirmCancelPvp('${m.matchId}', ${m.stakePts})">🚫 إلغاء التحدي (استرداد 50% = ${Math.floor(m.stakePts * 0.5).toLocaleString('en-US')} عملة)</button>`;
             } else if (m.inBattle) {
               actionHtml = `<div class="in-battle-pill" style="margin-top:8px;">⚔️ في منافسة حالياً — انتظر انتهاء الجولة</div>`;
             } else {
-              actionHtml = `<button class="btn btn-gold btn-sm" style="margin-top:8px;" onclick="ArenaApp.startFlow('${m.gameId}', 'pvp_join', ${m.stakePts}, '${m.matchId}')">⚔️ اقبل التحدي (${m.stakePts} عملة ← اربح ${winReward.toLocaleString()})</button>`;
+              actionHtml = `<button class="btn btn-gold btn-sm" style="margin-top:8px;" onclick="ArenaApp.startFlow('${m.gameId}', 'pvp_join', ${m.stakePts}, '${m.matchId}')">⚔️ اقبل التحدي (${m.stakePts} عملة ← اربح ${winReward.toLocaleString('en-US')})</button>`;
             }
             return `
               <div class="bounty-card ${isHot ? 'hot' : ''}">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                   <div>
                     <strong style="color:#fff; font-size:0.92rem;">${m.creatorName} ${m.isMine ? '<small style="color:#4ade80;">(تحديك)</small>' : ''}</strong>
-                    <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${m.stakePts.toLocaleString()} عملة</b></div>
+                    <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${m.stakePts.toLocaleString('en-US')} عملة</b></div>
                   </div>
                   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
                     <span class="skull-pill">💀 ${m.defensesCount || 0} ضحايا</span>
-                    ${m.bountyPts > 0 ? `<span class="bounty-pill">🎯 جائزة صيد +${m.bountyPts.toLocaleString()}</span>` : ''}
+                    ${m.bountyPts > 0 ? `<span class="bounty-pill">🎯 جائزة صيد +${m.bountyPts.toLocaleString('en-US')}</span>` : ''}
                   </div>
                 </div>
                 ${actionHtml}
@@ -3723,7 +3732,7 @@
         const refund = Math.floor(Number(stakePts || 0) * 0.50);
         ArenaModal.show({
           theme: 'crimson', icon: '⚠️', title: 'إلغاء التحدي الدائم',
-          bodyHtml: `عند إلغاء تحديك الدائم ستسترد <b>50% فقط (${refund.toLocaleString()} عملة)</b> وتُحوّل الـ 50% المتبقية وأي جائزة صيد متراكمة إلى خزينة الإدارة.<br/>هل تريد المتابعة؟`,
+          bodyHtml: `عند إلغاء تحديك الدائم ستسترد <b>50% فقط (${refund.toLocaleString('en-US')} عملة)</b> وتُحوّل الـ 50% المتبقية وأي جائزة صيد متراكمة إلى خزينة الإدارة.<br/>هل تريد المتابعة؟`,
           buttons: [
             { text: '🚫 نعم، إلغاء التحدي واسترداد 50%', cls: 'btn-gold', onClick: async () => {
               const res = await this.api('/pvp/cancel', { matchId });
@@ -3749,7 +3758,7 @@
         const cntEl = document.getElementById('refCountSpan');
         if (cntEl) cntEl.textContent = Number(p.referralStats?.totalCount || 0);
         const earnEl = document.getElementById('refEarnedSpan');
-        if (earnEl) earnEl.textContent = `${Number(p.referralStats?.totalEarnedPts || 0).toLocaleString()} عملة`;
+        if (earnEl) earnEl.textContent = `${Number(p.referralStats?.totalEarnedPts || 0).toLocaleString('en-US')} عملة`;
 
         const pBox = document.getElementById('pvpPrestigeBadgesBox');
         if (pBox) {
@@ -3826,13 +3835,13 @@
               const bestRec = Number(this.profile?.personalBestRecord || 0);
               const curRec = Number(this.profile?.records?.tower_match?.currentRecord || 0);
               const gap = curRec > bestRec ? (curRec - bestRec + 1) : 0;
-              ruleBar.innerHTML = `<span>👑 <b>كسر الرقم:</b> تجاوز الرقم القياسي واحصد الجائزة فوراً! ${bestRec > 0 ? `(أفضل رقم لك: ${bestRec.toLocaleString()})` : ''}</span>` +
+              ruleBar.innerHTML = `<span>👑 <b>كسر الرقم:</b> تجاوز الرقم القياسي واحصد الجائزة فوراً! ${bestRec > 0 ? `(أفضل رقم لك: ${bestRec.toLocaleString('en-US')})` : ''}</span>` +
                 (this.profile?.lastAttempt ? `<button type="button" class="ws-back-btn" style="padding:3px 7px;font-size:0.68rem;" onclick="ArenaApp.showLastAttemptModal()">آخر محاولة</button>` : '');
               if (gap > 0 && bestRec > 0) {
                 let gEl = document.getElementById('recordGapNudge9');
                 const tc = document.querySelector('#tab-home .hero-game-card.tower');
                 if (tc && !gEl) { gEl = document.createElement('div'); gEl.id = 'recordGapNudge9'; gEl.className = 'gap-nudge-pill'; tc.appendChild(gEl); }
-                if (gEl) gEl.textContent = `🔥 متبقي لك ${gap.toLocaleString()} نقطة فقط لتلامس العرش وتحطم الرقم القياسي!`;
+                if (gEl) gEl.textContent = `🔥 متبقي لك ${gap.toLocaleString('en-US')} نقطة فقط لتلامس العرش وتحطم الرقم القياسي!`;
               }
             } else {
               ruleBar.className = 'mode-rule-bar weekly';
@@ -3849,7 +3858,7 @@
         const modeAr = la.mode === 'record' ? 'كسر الرقم القياسي' : (la.mode === 'weekly' ? 'البطولة الأسبوعية' : 'تحدي PvP');
         ArenaModal.show({
           theme: 'cyber', icon: '📊', title: 'تفاصيل آخر محاولة لك',
-          bodyHtml: `النمط: <b>${modeAr}</b><br/>النتيجة: <b style="color:#fde047;">${Number(la.score || 0).toLocaleString()} نقطة</b><br/>الحالة: <b>${la.won ? '🏆 فوز / رقم جديد' : '🔄 محاولة قوية'}</b>`
+          bodyHtml: `النمط: <b>${modeAr}</b><br/>النتيجة: <b style="color:#fde047;">${Number(la.score || 0).toLocaleString('en-US')} نقطة</b><br/>الحالة: <b>${la.won ? '🏆 فوز / رقم جديد' : '🔄 محاولة قوية'}</b>`
         });
       };
 
@@ -3926,13 +3935,13 @@
             if (m.isMine) {
               actionHtml = m.inBattle
                 ? `<div class="in-battle-pill">⚔️ في منافسة حالياً</div>`
-                : `<button class="btn btn-outline btn-sm" style="border-color:#f43f5e;color:#fda4af;margin-top:8px;" onclick="ArenaApp.confirmCancelPvp('${m.matchId}', ${m.stakePts})">🚫 إلغاء التحدي (استرداد 50% = ${Math.floor(m.stakePts * 0.5).toLocaleString()} عملة)</button>`;
+                : `<button class="btn btn-outline btn-sm" style="border-color:#f43f5e;color:#fda4af;margin-top:8px;" onclick="ArenaApp.confirmCancelPvp('${m.matchId}', ${m.stakePts})">🚫 إلغاء التحدي (استرداد 50% = ${Math.floor(m.stakePts * 0.5).toLocaleString('en-US')} عملة)</button>`;
             } else if (m.inBattle) {
               actionHtml = `<div class="in-battle-pill" style="margin-top:8px;">⚔️ في منافسة حالياً — انتظر انتهاء الجولة</div>`;
             } else {
               actionHtml = `
                 <div style="display:flex; gap:6px; margin-top:8px;">
-                  <button class="btn btn-gold btn-sm" style="flex:1; margin:0;" onclick="ArenaApp.startFlow('${m.gameId}', 'pvp_join', ${m.stakePts}, '${m.matchId}')">⚔️ اقبل (${m.stakePts} ← اربح ${winReward.toLocaleString()})</button>
+                  <button class="btn btn-gold btn-sm" style="flex:1; margin:0;" onclick="ArenaApp.startFlow('${m.gameId}', 'pvp_join', ${m.stakePts}, '${m.matchId}')">⚔️ اقبل (${m.stakePts} ← اربح ${winReward.toLocaleString('en-US')})</button>
                   <button class="btn btn-outline btn-sm" style="width:auto; margin:0; padding:6px 10px;" title="إرسال استفزاز" onclick="ArenaApp.sendQuickPvpTaunt('${m.creatorPhone || ''}')">😏</button>
                 </div>`;
             }
@@ -3941,11 +3950,11 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                   <div>
                     <strong style="color:#fff; font-size:0.92rem;">${presImg}${m.creatorName} ${m.isMine ? '<small style="color:#4ade80;">(تحديك)</small>' : ''}</strong>
-                    <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${m.stakePts.toLocaleString()} عملة</b></div>
+                    <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${m.stakePts.toLocaleString('en-US')} عملة</b></div>
                   </div>
                   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
                     <span class="skull-pill">💀 ${m.defensesCount || 0} ضحايا</span>
-                    ${m.bountyPts > 0 ? `<span class="bounty-pill">🎯 صيد +${m.bountyPts.toLocaleString()}</span>` : ''}
+                    ${m.bountyPts > 0 ? `<span class="bounty-pill">🎯 صيد +${m.bountyPts.toLocaleString('en-US')}</span>` : ''}
                   </div>
                 </div>
                 ${actionHtml}
@@ -4253,8 +4262,8 @@
               const hot = rem <= Math.ceil(engine.opponentTargetScore * 0.15);
               chaseEl.className = `tm10-chase-bar ${hot ? 'hot' : ''}`;
               chaseEl.textContent = isWk85
-                ? `🏆 متبقي ${(rem + 1).toLocaleString()} نقطة لكسر رقم متصدر الأسبوع!`
-                : `🔥 متبقي ${(rem + 1).toLocaleString()} نقطة لكسر الرقم القياسي!`;
+                ? `🏆 متبقي ${(rem + 1).toLocaleString('en-US')} نقطة لكسر رقم متصدر الأسبوع!`
+                : `🔥 متبقي ${(rem + 1).toLocaleString('en-US')} نقطة لكسر الرقم القياسي!`;
             }
           } else if (chaseEl) {
             chaseEl.classList.add('hidden');
@@ -4604,13 +4613,13 @@
             if (m.isMine) {
               actionHtml = m.inBattle
                 ? `<div class="in-battle-pill" style="margin-top:8px;">⚔️ في منافسة حالياً</div>`
-                : `<button class="btn btn-outline btn-sm" style="border-color:#f43f5e;color:#fda4af;margin-top:8px;" onclick="ArenaApp.confirmCancelPvp('${m.matchId}', ${m.stakePts})">🚫 إلغاء التحدي (استرداد 50% = ${Math.floor(m.stakePts * 0.5).toLocaleString()} عملة)</button>`;
+                : `<button class="btn btn-outline btn-sm" style="border-color:#f43f5e;color:#fda4af;margin-top:8px;" onclick="ArenaApp.confirmCancelPvp('${m.matchId}', ${m.stakePts})">🚫 إلغاء التحدي (استرداد 50% = ${Math.floor(m.stakePts * 0.5).toLocaleString('en-US')} عملة)</button>`;
             } else if (m.inBattle) {
               actionHtml = `<div class="in-battle-pill" style="margin-top:8px;">⚔️ في منافسة حالياً — انتظر انتهاء الجولة</div>`;
             } else {
               actionHtml = `
                 <div style="display:flex; gap:6px; margin-top:8px;">
-                  <button class="btn btn-gold btn-sm" style="flex:1; margin:0;" onclick="ArenaApp._pvpActiveOpponent={name:'${safeName}',charId:'${m.creatorCharId || 'buddy'}',stakePts:${m.stakePts}}; ArenaApp.startFlow('${m.gameId}', 'pvp_join', ${m.stakePts}, '${m.matchId}')">⚔️ اقبل (${m.stakePts} ← اربح ${winReward.toLocaleString()})</button>
+                  <button class="btn btn-gold btn-sm" style="flex:1; margin:0;" onclick="ArenaApp._pvpActiveOpponent={name:'${safeName}',charId:'${m.creatorCharId || 'buddy'}',stakePts:${m.stakePts}}; ArenaApp.startFlow('${m.gameId}', 'pvp_join', ${m.stakePts}, '${m.matchId}')">⚔️ اقبل (${m.stakePts} ← اربح ${winReward.toLocaleString('en-US')})</button>
                   <button class="btn btn-outline btn-sm" style="width:auto; margin:0; padding:6px 10px;" title="إرسال استفزاز" onclick="ArenaApp.sendQuickPvpTaunt('${m.creatorPhone || ''}')">😏</button>
                 </div>`;
             }
@@ -4621,12 +4630,12 @@
                     <img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/buddy.jpg'" />
                     <div>
                       <strong style="color:#fff; font-size:0.9rem;">${presImg}${m.creatorName} ${m.isMine ? '<small style="color:#4ade80;">(تحديك)</small>' : ''}</strong>
-                      <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${m.stakePts.toLocaleString()} عملة</b></div>
+                      <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${m.stakePts.toLocaleString('en-US')} عملة</b></div>
                     </div>
                   </div>
                   <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
                     <span class="skull-pill">💀 ${m.defensesCount || 0} ضحايا</span>
-                    ${m.bountyPts > 0 ? `<span class="bounty-pill">🎯 صيد +${m.bountyPts.toLocaleString()}</span>` : ''}
+                    ${m.bountyPts > 0 ? `<span class="bounty-pill">🎯 صيد +${m.bountyPts.toLocaleString('en-US')}</span>` : ''}
                   </div>
                 </div>
                 ${actionHtml}
@@ -4689,7 +4698,7 @@
           onComplete: (summary) => {
             ArenaModal.show({
               theme: 'cyber', icon: '🎯', title: 'انتهى التدريب السريع!',
-              bodyHtml: `نتيجتك التدريبية: <b style="color:#fde047;">${Number(summary.score || 0).toLocaleString()} نقطة</b><br/>أنت جاهز الآن للمنافسة الحقيقية على الجوائز!`
+              bodyHtml: `نتيجتك التدريبية: <b style="color:#fde047;">${Number(summary.score || 0).toLocaleString('en-US')} نقطة</b><br/>أنت جاهز الآن للمنافسة الحقيقية على الجوائز!`
             });
           }
         });
@@ -5842,7 +5851,7 @@
               const b = document.createElement('div');
               b.id = 'nearMissBanner21';
               b.className = 'near-miss-card21';
-              b.textContent = `🔥 كنت قريباً جداً! متبقي ${rem.toLocaleString()} نقطة فقط لكسر الرقم القياسي — جرّب محاولة أخرى!`;
+              b.textContent = `🔥 كنت قريباً جداً! متبقي ${rem.toLocaleString('en-US')} نقطة فقط لكسر الرقم القياسي — جرّب محاولة أخرى!`;
               if (txtEl && txtEl.parentElement) txtEl.parentElement.insertBefore(b, txtEl.nextSibling);
             }
           }
@@ -6079,7 +6088,7 @@
           ? ev.leaderboard.map((r) => `
               <div class="stat-row" style="padding:7px 8px;border-radius:10px;background:${r.isMe ? 'rgba(34,197,94,0.16)' : 'rgba(255,255,255,0.03)'};border:1px solid ${r.isMe ? '#22c55e' : 'rgba(255,255,255,0.06)'};">
                 <span><b>#${r.rank}</b> ${r.displayName} ${r.rank === 1 ? '👑' : ''}</span>
-                <b style="color:#fde047;">${Number(r.metricValue || 0).toLocaleString()}</b>
+                <b style="color:#fde047;">${Number(r.metricValue || 0).toLocaleString('en-US')}</b>
               </div>
             `).join('')
           : '<div style="font-size:0.78rem;color:#94a3b8;padding:10px;">كن أول من يسجل تقدماً في هذا الحدث!</div>';
@@ -6094,7 +6103,7 @@
 
             <div class="evt-reward-showcase24">
               <div style="font-size:0.74rem;color:#fef08a;font-weight:800;">🎁 المكافأة الكبرى الثابتة للحدث</div>
-              <div style="font-size:1.35rem;font-weight:900;color:#4ade80;margin:3px 0;">🪙 ${Number(ev.fixedRewardPts || 0).toLocaleString()} عملة</div>
+              <div style="font-size:1.35rem;font-weight:900;color:#4ade80;margin:3px 0;">🪙 ${Number(ev.fixedRewardPts || 0).toLocaleString('en-US')} عملة</div>
               <div style="display:flex;justify-content:center;align-items:center;gap:8px;margin-top:4px;">
                 <img src="${ev.exclusiveBadgeFile || './assets/event_badges/event_badge_01.png'}" style="width:34px;height:34px;border-radius:8px;object-fit:contain;" onerror="this.style.display='none'" />
                 <span style="font-size:0.76rem;color:#fde047;font-weight:900;">${ev.exclusiveBadgeName || ''} + ${ev.exclusiveFrameName || ''}</span>
@@ -6108,8 +6117,8 @@
             </div>
 
             <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(250,204,21,0.1);border:1px solid rgba(250,204,21,0.35);border-radius:12px;padding:8px 10px;margin-bottom:10px;font-size:0.76rem;">
-              <span>👑 المتصدر الحالي: <b style="color:#fde047;">${leader ? leader.displayName + ' (' + Number(leader.metricValue || 0).toLocaleString() + ')' : 'لا يوجد بعد'}</b></span>
-              <span>🏅 مركزك: <b style="color:#4ade80;">${ev.myRank ? '#' + ev.myRank + ' (' + Number(ev.myValue || 0).toLocaleString() + ')' : 'غير مصنّف'}</b></span>
+              <span>👑 المتصدر الحالي: <b style="color:#fde047;">${leader ? leader.displayName + ' (' + Number(leader.metricValue || 0).toLocaleString('en-US') + ')' : 'لا يوجد بعد'}</b></span>
+              <span>🏅 مركزك: <b style="color:#4ade80;">${ev.myRank ? '#' + ev.myRank + ' (' + Number(ev.myValue || 0).toLocaleString('en-US') + ')' : 'غير مصنّف'}</b></span>
             </div>
 
             <h4 style="color:#fde047;font-size:0.86rem;margin-bottom:6px;">🏆 لوحة متصدري الحدث</h4>
@@ -6830,12 +6839,12 @@
     panel.innerHTML = `
       <div class="ux41-title">
         <span>🔥 مهامك اليومية وتقدّم الخبرة (XP)</span>
-        <span style="font-size:0.7rem;color:#7dd3fc;">${curXp.toLocaleString()} XP</span>
+        <span style="font-size:0.7rem;color:#7dd3fc;">${curXp.toLocaleString('en-US')} XP</span>
       </div>
       ${xpHtml}
       ${questsHtml}
       <button type="button" class="ux41-share-btn" id="ux41ShareWaBtn">
-        📲 شارك نتيجتك (${bestRec.toLocaleString()}) وكود دعوتك (${refCode}) عبر واتساب
+        📲 شارك نتيجتك (${bestRec.toLocaleString('en-US')}) وكود دعوتك (${refCode}) عبر واتساب
       </button>
     `;
 
@@ -6844,7 +6853,7 @@
       shareBtn.onclick = () => {
         const shareUrl = window.location.origin + window.location.pathname + (refCode ? `?ref=${encodeURIComponent(refCode)}` : '');
         const txt = `🏆 أتحدّاك في عالم تحديات معاذ!
-أعلى نتيجة لي في برج التحدي: ${bestRec.toLocaleString()} نقطة ⚔️
+أعلى نتيجة لي في برج التحدي: ${bestRec.toLocaleString('en-US')} نقطة ⚔️
 سجّل بكود دعوتي (${refCode}) وابدأ التحدي الآن:
 ${shareUrl}`;
         window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
@@ -8463,10 +8472,10 @@ ${shareUrl}`;
   <script>
     // v1.6.0 (Build #105) Version Metadata — prevents legacy #96 (v1.0.0) false update prompt
     window.MOAATH_ARENA_VERSION = { versionName: '2.4.2', versionCode: 128, build: 128, catalogVersion: '2.4.2' };
-    window.ARENA_APP_VERSION_NAME = '2.4.2';
-    window.ARENA_APP_VERSION_CODE = 128;
-    window.APP_VERSION_NAME = '2.4.2';
-    window.APP_VERSION_CODE = 128;
+    window.ARENA_APP_VERSION_NAME = '2.5.0';
+    window.ARENA_APP_VERSION_CODE = 129;
+    window.APP_VERSION_NAME = '2.5.0';
+    window.APP_VERSION_CODE = 129;
   </script>
   <script src="./js/arena_apk_updater.js?v=105"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
@@ -8949,11 +8958,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=128" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=129" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 128;
+  const CURRENT_BUILD_CODE = 129;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105

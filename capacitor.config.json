@@ -1,6 +1,6 @@
 {
   "appId": "com.moaath.arena",
-  "appName": "عالم تحديات معاذ",
+  "appName": "أبراج السندان",
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
@@ -15,7 +15,7 @@
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 900,
+      "launchShowDuration": 850,
       "launchAutoHide": true,
       "backgroundColor": "#070c18",
       "showSpinner": false,
@@ -24,6 +24,13 @@
     "StatusBar": {
       "style": "DARK",
       "backgroundColor": "#070c18"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
     }
   }
 }

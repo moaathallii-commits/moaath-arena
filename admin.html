@@ -2,291 +2,780 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة إدارة عالم تحديات معاذ — LiveOps & Pool Control v1.9.0</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.5.0</title>
+  <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
   <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 16px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #0b1120; color: #f8fafc; }
-    .wrap { max-width: 960px; margin: 0 auto; }
-    h1 { font-size: 20px; margin: 0 0 12px; color: #38bdf8; }
-    .badge { display: inline-block; background: #1e293b; border: 1px solid #38bdf8; color: #7dd3fc; padding: 3px 10px; border-radius: 999px; font-size: 12px; margin-bottom: 14px; }
-    .card { background: #131c31; border: 1px solid #24324d; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
-    .card h2 { font-size: 15px; margin: 0 0 10px; color: #fbbf24; }
-    label { display: block; font-size: 13px; color: #cbd5e1; margin: 8px 0 4px; }
-    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0b1120; color: #f8fafc; font-size: 14px; }
+    :root {
+      --bg: #070b16;
+      --card: #111a2e;
+      --card2: #0b1222;
+      --border: #243352;
+      --gold: #f59e0b;
+      --gold-l: #fde047;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --txt: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 12px 12px 84px;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: radial-gradient(circle at top, #142240 0%, var(--bg) 58%);
+      color: var(--txt);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .hidden { display: none !important; }
+    header.adm-hdr {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: rgba(11, 18, 34, 0.94); border: 1.5px solid rgba(245,158,11,0.45);
+      border-radius: 16px; padding: 12px 14px; margin-bottom: 12px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    .adm-title { display: flex; align-items: center; gap: 9px; }
+    .adm-title img { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--gold); }
+    .adm-title h1 { margin: 0; font-size: 16px; color: var(--gold-l); }
+    .adm-sub { font-size: 11px; color: var(--cyan); font-weight: 700; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      border: 1px solid var(--border); background: var(--card2); color: var(--muted);
+    }
+    .pill.green { border-color: var(--green); color: #86efac; background: rgba(34,197,94,0.14); }
+    .pill.yellow { border-color: var(--gold); color: var(--gold-l); background: rgba(245,158,11,0.16); }
+    .pill.red { border-color: var(--red); color: #fca5a5; background: rgba(239,68,68,0.18); }
+    .tabs {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;
+    }
+    .tab-btn {
+      flex: 0 0 auto; padding: 9px 13px; border-radius: 12px;
+      border: 1.5px solid var(--border); background: var(--card); color: #cbd5e1;
+      font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #f59e0b, #b45309); border-color: var(--gold-l); color: #fff;
+      box-shadow: 0 5px 14px rgba(245,158,11,0.28);
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; margin-bottom: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+    }
+    .card h2 { margin: 0 0 10px; font-size: 14.5px; color: var(--gold-l); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .grid-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .kpi {
+      background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 10px;
+    }
+    .kpi-lbl { font-size: 11px; color: var(--muted); }
+    .kpi-val { font-size: 18px; font-weight: 900; color: #fff; margin-top: 4px; direction: ltr; text-align: right; }
+    .kpi-sub { font-size: 10.5px; color: var(--cyan); margin-top: 2px; }
+    label { display: block; font-size: 12px; color: #cbd5e1; margin: 8px 0 4px; font-weight: 700; }
+    input, select, textarea {
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #334155;
+      background: var(--card2); color: #fff; font-size: 13.5px; font-family: inherit;
+    }
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    button { flex: 1; min-width: 145px; padding: 10px 12px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; color: #fff; background: #2563eb; }
-    button.warn { background: #d97706; }
-    button.ok { background: #059669; }
-    button.danger { background: #dc2626; }
-    pre { background: #020617; border: 1px solid #1e293b; border-radius: 8px; padding: 12px; color: #38bdf8; overflow-x: auto; direction: ltr; text-align: left; font-size: 12px; min-height: 90px; }
-    .grid-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; margin-top: 10px; }
-    .icon-tile { background: #0b1120; border: 1px solid #1e293b; border-radius: 8px; padding: 6px; text-align: center; font-size: 10px; color: #94a3b8; }
-    .icon-tile img { width: 48px; height: 48px; object-fit: contain; display: block; margin: 0 auto 4px; }
+    button.btn {
+      flex: 1; min-width: 130px; padding: 10px 12px; border: none; border-radius: 10px;
+      font-weight: 800; font-size: 12.5px; cursor: pointer; color: #fff; background: #2563eb;
+    }
+    button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.btn.ok { background: linear-gradient(135deg, #16a34a, #059669); }
+    button.btn.gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; }
+    button.btn.danger { background: linear-gradient(135deg, #dc2626, #991b1b); }
+    button.btn.outline { background: transparent; border: 1px solid #475569; color: #cbd5e1; }
+    .switch-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 12px; background: var(--card2);
+      border: 1px solid var(--border); margin-bottom: 8px;
+    }
+    .switch-row.on { border-color: var(--red); background: rgba(127,29,29,0.25); }
+    .queue-item {
+      background: var(--card2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px; margin-bottom: 8px; font-size: 12px;
+    }
+    .solvency-bar {
+      height: 12px; border-radius: 999px; background: #1e293b; overflow: hidden; margin: 8px 0;
+    }
+    .solvency-fill { height: 100%; transition: width 0.35s ease; }
+    pre#output {
+      background: #020617; border: 1px solid #1e293b; border-radius: 10px;
+      padding: 10px; color: #7dd3fc; overflow-x: auto; direction: ltr; text-align: left;
+      font-size: 11.5px; max-height: 220px; margin: 0;
+    }
+    .toast {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 9999; padding: 10px 16px; border-radius: 12px;
+      background: #0f172a; border: 1.5px solid var(--gold); color: #fff;
+      font-weight: 800; font-size: 12.5px; box-shadow: 0 10px 28px rgba(0,0,0,0.75);
+      max-width: 92vw; text-align: center;
+    }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>لوحة إدارة الحدادة والأبراج — moaath-arena</h1>
-    <div class="badge">Build #113 • v1.9.0 • Legendary Blacksmith Pro + FCM • فرع test</div>
+    <header class="adm-hdr">
+      <div class="adm-title">
+        <img src="./assets/branding/anvil_towers_icon_192.png" alt="أبراج السندان" onerror="this.style.display='none'" />
+        <div>
+          <h1>🛡️ غرفة قيادة أبراج السندان — Command Center</h1>
+          <div class="adm-sub">Phase 1 • v2.5.0 (Build #129) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span id="hdrAuthPill" class="pill yellow">🔒 غير مسجّل</span>
+        <span id="hdrSolvPill" class="pill">⚖️ الملاءة: —</span>
+        <button type="button" class="btn outline" style="min-width:auto;padding:6px 10px;flex:0;" onclick="refreshAll()">🔄 تحديث</button>
+      </div>
+    </header>
 
-    <div class="card">
-      <h2>1. الاتصال بالخادم والمصادقة الإدارية</h2>
-      <label>رابط خادم Cloudflare Forge Worker:</label>
-      <input id="workerUrl" type="text" value="https://moaath-arena-forge-worker.moaathallii.workers.dev" dir="ltr" />
-      <label>مفتاح الإدارة (ADMIN_API_SECRET — يُدخل يدوياً ولا يُحفظ في الكود):</label>
-      <input id="adminSecret" type="password" placeholder="أدخل ADMIN_API_SECRET هنا" />
+    <!-- Login / Dual-Worker Connection Card -->
+    <div id="authCard" class="card">
+      <h2>🔑 مصادقة غرفة القيادة (خادم الساحة + خادم الحدادة)</h2>
+      <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
+        <div>
+          <label>رابط خادم الساحة الرئيسي (Arena Worker):</label>
+          <input id="arenaUrl" type="text" value="https://moaath-arena-worker.moaathallii.workers.dev" dir="ltr" />
+        </div>
+        <div>
+          <label>رابط خادم الحدادة والأبراج (Forge Worker):</label>
+          <input id="forgeUrl" type="text" value="https://moaath-arena-forge-worker.moaathallii.workers.dev" dir="ltr" />
+        </div>
+      </div>
+      <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
+        <div>
+          <label>كلمة مرور الإدارة (ADMIN_PASS — لخادم الساحة):</label>
+          <input id="adminPass" type="password" placeholder="أدخل ADMIN_PASS" />
+        </div>
+        <div>
+          <label>مفتاح خادم الحدادة (ADMIN_API_SECRET — اختياري لأدوات Sandbox/FCM):</label>
+          <input id="forgeSecret" type="password" placeholder="أدخل ADMIN_API_SECRET" />
+        </div>
+      </div>
       <div class="row">
-        <button class="ok" onclick="doHealth()">فحص الجاهزية (/api/health)</button>
-        <button onclick="doInspectAssets()">فحص الـ 37 أيقونة WebP</button>
+        <button type="button" class="btn gold" onclick="doAdminLogin()">🚀 تسجيل الدخول وفتح غرفة القيادة</button>
+        <button type="button" class="btn outline" onclick="checkBothHealth()">🩺 فحص صحة الخادمين</button>
+        <button type="button" class="btn danger" style="flex:0;min-width:110px;" onclick="doAdminLogout()">خروج</button>
       </div>
     </div>
 
-    <div class="card">
-      <h2>2. التحكم العام بوعاء مكافآت الـ 6 ساعات (Pool Seed Control)</h2>
-      <label>قيمة المكافأة الافتراضية لكل دورة 6 ساعات (عملة — الافتراضي 100 عملة، اجعلها 0 لإلغاء البذرة الافتراضية):</label>
-      <input id="poolSeedAmount" type="number" min="0" value="100" dir="ltr" />
-      <label>نطاق التطبيق:</label>
-      <select id="poolTowerScope">
-        <option value="all">جميع الأبراج العنصرية الأربعة</option>
-        <option value="tower_flame_ash">برج اللهب والرماد فقط</option>
-        <option value="tower_frost_storm">برج الصقيع والعاصفة فقط</option>
-        <option value="tower_plague_roots">برج الجذور والسموم فقط</option>
-        <option value="tower_dawn_eclipse">برج الفجر والكسوف فقط</option>
-      </select>
-      <div class="row">
-        <button class="ok" onclick="applyPoolSeed(true)">💾 حفظ وتطبيق فوراً على الـ 6 ساعات الحالية</button>
-        <button class="warn" onclick="runGlobalAction('rotate_pool')">🔄 فحص وتدوير الدورة الآن</button>
-      </div>
-    </div>
+    <!-- Main Navigation Tabs -->
+    <nav class="tabs" id="mainTabs">
+      <button type="button" class="tab-btn active" data-tab="tab1" onclick="switchTab('tab1')">1️⃣ الملاءة والنبض (Tab 1)</button>
+      <button type="button" class="tab-btn" data-tab="tab2" onclick="switchTab('tab2')">2️⃣ الخزينة والتذاكر (Tab 2)</button>
+      <button type="button" class="tab-btn" data-tab="tab8" onclick="switchTab('tab8')">8️⃣ الطوارئ والأمان (Tab 8)</button>
+      <button type="button" class="tab-btn" data-tab="tabForge" onclick="switchTab('tabForge')">⚒️ الوعاء + Sandbox + FCM</button>
+    </nav>
 
-    <div class="card">
-      <h2>3. مختبر حساب التجربة المعزول (Sandbox)</h2>
-      <label>معرّف حساب التجربة (مثال: arena_09111111111):</label>
-      <input id="sandboxUid" type="text" placeholder="arena_09xxxxxxxx" dir="ltr" />
-      <div class="row">
-        <button class="ok" onclick="runSandbox('grant_full_kit', { upgrade_level: 7, god_roll: true })">منح الحقيبة الكاملة (24 سلاح + 6 أدوات + 10,000 تجربة)</button>
-        <button onclick="runSandbox('grant_test_bonus', { amount: 5000 })">+5,000 رصيد تجربة</button>
-        <button onclick="runSandbox('unlock_checkpoints', { tower_id: 'all' })">فتح محطات 25..450</button>
-        <button class="danger" onclick="runSandbox('reset_sandbox')">تصفير حساب التجربة</button>
+    <!-- ===================== TAB 1: PULSE, SOLVENCY & QUOTA ===================== -->
+    <section id="pane-tab1">
+      <div class="card">
+        <h2>
+          <span>⚖️ عدّاد الملاءة المالية الحيّ (Solvency Ratio)</span>
+          <span id="solvBadge" class="pill">—</span>
+        </h2>
+        <div class="solvency-bar"><div id="solvBarFill" class="solvency-fill" style="width:0%;background:#22c55e;"></div></div>
+        <div class="grid-kpi" id="solvKpis">
+          <div class="kpi"><div class="kpi-lbl">الكاش الحقيقي بالخزينة</div><div class="kpi-val" id="kCash">—</div><div class="kpi-sub" id="kCashUsd">—</div></div>
+          <div class="kpi"><div class="kpi-lbl">إجمالي الالتزامات</div><div class="kpi-val" id="kLiab">—</div><div class="kpi-sub" id="kLiabUsd">—</div></div>
+          <div class="kpi"><div class="kpi-lbl">أرصدة اللاعبين (سبائك)</div><div class="kpi-val" id="kPlayerPts">—</div><div class="kpi-sub" id="kPlayersCnt">—</div></div>
+          <div class="kpi"><div class="kpi-lbl">جمر السندان المتداول 🔥</div><div class="kpi-val" id="kEmbers">—</div><div class="kpi-sub" id="kEmbersDaily">—</div></div>
+        </div>
+        <div class="grid-kpi">
+          <div class="kpi"><div class="kpi-lbl">أوعية الأبراج (6س)</div><div class="kpi-val" id="kPools">—</div></div>
+          <div class="kpi"><div class="kpi-lbl">احتياطي التثبيت (8%)</div><div class="kpi-val" id="kReserve">—</div></div>
+          <div class="kpi"><div class="kpi-lbl">خزينة الأساطير (5%)</div><div class="kpi-val" id="kLegends">—</div></div>
+          <div class="kpi"><div class="kpi-lbl">السحوبات المعلّقة</div><div class="kpi-val" id="kPendingCash">—</div></div>
+        </div>
       </div>
-    </div>
 
-    <div class="card">
-      <h2>4. مركز إشعارات الخلفية (FCM — يعمل حتى والتطبيق مغلق)</h2>
-      <label>عنوان الإشعار:</label>
-      <input id="pushTitle" type="text" value="🔥 تجدّد وعاء غنائم الأبراج!" placeholder="عنوان الإشعار" />
-      <label>نص الإشعار:</label>
-      <input id="pushBody" type="text" value="تم شحن وعاء الـ 6 ساعات بـ 100 عملة — ادخل برج اللهب والرماد الآن!" placeholder="نص الإشعار" />
-      <label>القسم الذي يُفتح تلقائياً عند ضغط اللاعب على الإشعار:</label>
-      <select id="pushOpenTab">
-        <option value="towers">🗼 الأبراج الخمسة</option>
-        <option value="forge">⚒️ ورشة الحدادة</option>
-        <option value="market">🏪 سوق اللاعبين</option>
-        <option value="blacksmith">🧙‍♂️ الحداد الأسطوري</option>
-        <option value="home">🏠 الشاشة الرئيسية</option>
-      </select>
-      <label>معرّف لاعب محدد للاختبار الفردي (اتركه فارغاً عند الإرسال الجماعي):</label>
-      <input id="pushTargetUid" type="text" placeholder="مثال: arena_09111111111" dir="ltr" />
-      <div class="row">
-        <button onclick="runGlobalAction('push_stats')">📊 فحص الأجهزة المسجّلة (FCM)</button>
-        <button class="ok" onclick="sendFcmPush(false)">📤 إرسال اختبار لحساب محدد</button>
-        <button class="warn" onclick="sendFcmPush(true)">📣 إرسال جماعي لجميع اللاعبين</button>
+      <div class="card">
+        <h2>📡 رادار الحصة المجانية (Quota Monitor — اليوم)</h2>
+        <div class="grid-kpi">
+          <div class="kpi"><div class="kpi-lbl">طلبات Worker المسجّلة</div><div class="kpi-val" id="qWorker">0</div><div class="kpi-sub">سقف مجاني: 100,000 / يوم</div></div>
+          <div class="kpi"><div class="kpi-lbl">لاعبون موثّقو الهاتف (F2P)</div><div class="kpi-val" id="qVerified">0</div><div class="kpi-sub">مؤهلون لتداول ط10+</div></div>
+          <div class="kpi"><div class="kpi-lbl">حاملو وسام Founder</div><div class="kpi-val" id="qFounders">0</div><div class="kpi-sub">إطار مؤسس السندان</div></div>
+          <div class="kpi"><div class="kpi-lbl">بذرة القافلة المتبقية</div><div class="kpi-val" id="qSeedRem">—</div><div class="kpi-sub">من ميزانية الإطلاق</div></div>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <h2>5. إدارة ذكاء ومعرفة الحداد الأسطوري (+SS)</h2>
-      <div class="row" style="margin-top:0;margin-bottom:10px;">
-        <button onclick="loadBlacksmithKb()">📥 جلب الأسئلة المعلّقة وبنك المعرفة</button>
+    <!-- ===================== TAB 2: TREASURY, QUEUES, SEED & TICKETS ===================== -->
+    <section id="pane-tab2" class="hidden">
+      <div class="card">
+        <h2>🏦 محفظة بذرة الإطلاق «قافلة السندان» ($75–$150) وسعر الصرف</h2>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));">
+          <div>
+            <label>الكاش الحقيقي بالخزينة (بالسبيكة، $1 = 100):</label>
+            <input id="seedRealCash" type="number" lang="en" dir="ltr" value="12000" />
+          </div>
+          <div>
+            <label>بذرة القافلة المتبقية (سبيكة):</label>
+            <input id="seedRemIngots" type="number" lang="en" dir="ltr" value="10000" />
+          </div>
+          <div>
+            <label>سعر الدولار مقابل الليرة السورية (USD → SYP):</label>
+            <input id="fxUsdSyp" type="number" lang="en" dir="ltr" value="150" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ok" onclick="saveTreasurySeed()">💾 حفظ الخزينة وسعر الصرف</button>
+          <button type="button" class="btn outline" onclick="loadQueuesAndTickets()">🔄 تحديث الطوابير</button>
+        </div>
       </div>
-      <div id="bsQueueBox" style="margin-bottom:10px;font-size:12px;color:#cbd5e1;"></div>
-      <label>إضافة / اعتماد قاعدة معرفة جديدة (كلمات مفتاحية مفصولة بفاصلة):</label>
-      <input id="kbKeywords" type="text" placeholder="مثال: بركان, نصل البركان, طابق 500" />
-      <label>الإجابة المعتمدة بلسان الحداد الأسطوري:</label>
-      <input id="kbAnswer" type="text" placeholder="اكتب الرد العربي المعتمد هنا..." />
-      <input id="kbLinkedQid" type="hidden" value="" />
-      <div class="row">
-        <button class="ok" onclick="approveBlacksmithKb()">✅ اعتماد ونشر الإجابة في بنك المعرفة</button>
-      </div>
-    </div>
 
+      <div class="card">
+        <h2>💳 طابور طلبات الشحن (شام كاش) — <span id="topupCnt">0</span></h2>
+        <div id="topupsList">لا توجد طلبات شحن معلّقة.</div>
+      </div>
+
+      <div class="card">
+        <h2>💸 طابور طلبات السحب (مع تنبيه المراجعة المزدوجة > 2,500) — <span id="cashoutCnt">0</span></h2>
+        <div id="cashoutsList">لا توجد طلبات سحب معلّقة.</div>
+      </div>
+
+      <div class="card">
+        <h2>🎫 تذاكر النزاعات وإيصالات شام كاش — <span id="ticketsCnt">0</span></h2>
+        <div id="ticketsList">لا توجد تذاكر مفتوحة.</div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 8: KILL-SWITCHES, ALPHA GATE, FOUNDER & TELEGRAM BACKUP ===================== -->
+    <section id="pane-tab8" class="hidden">
+      <div class="card">
+        <h2>⚡ الأقفال الجراحية الفورية (Surgical Kill-Switches • مزامنة &lt; 1ث بين الخادمين)</h2>
+        <div id="ksContainer"></div>
+        <div class="row">
+          <button type="button" class="btn danger" onclick="applyKillSwitches()">⚡ حفظ وتطبيق الأقفال فوراً على الخادمين</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🛡️ بوابة الروّاد المغلقة (Closed Alpha Gate) + منحة مؤسّس (Founder)</h2>
+        <div class="switch-row" id="alphaGateRow">
+          <div>
+            <strong>تفعيل بوابة الدعوة المغلقة (Alpha Gate)</strong>
+            <div style="font-size:11px;color:var(--muted);">عند التفعيل لا يُقبل تسجيل جديد إلا بكود دعوة ANVIL-XXXXXX</div>
+          </div>
+          <input id="alphaGateChk" type="checkbox" style="width:22px;height:22px;" />
+        </div>
+        <div class="row">
+          <button type="button" class="btn gold" onclick="saveAlphaGate(0)">💾 حفظ حالة البوابة</button>
+          <button type="button" class="btn ok" onclick="saveAlphaGate(10)">🎟️ توليد 10 أكواد دعوة جديدة</button>
+        </div>
+        <div id="alphaCodesBox" style="margin-top:8px;font-family:monospace;font-size:11.5px;color:#fde047;word-break:break-all;"></div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+        <label>منح وسام + إطار «مؤسّس السندان (Founder)» + 200 🔥 جمر ترحيبي:</label>
+        <div class="row" style="margin-top:4px;">
+          <input id="founderPhone" type="text" dir="ltr" placeholder="09xxxxxxxx" style="flex:2;" />
+          <input id="founderEmbers" type="number" dir="ltr" value="200" style="flex:1;" />
+          <button type="button" class="btn ok" onclick="grantFounder()">⚒️ منح Founder</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📦 النسخ الاحتياطي المضغوط (.json.gz) عبر الهاتف وبوت Telegram (بديل R2 المجاني)</h2>
+        <p style="font-size:11.5px;color:var(--muted);margin:0 0 8px;">
+          يضغط الخادم كامل قاعدة البيانات بصيغة <b>Gzip (.json.gz)</b> تلقائياً كل يوم عند <code>00:00 UTC</code> إلى قناة Telegram الخاصة بالإدارة، ويمكنك سحب نسخة فورية هنا.
+        </p>
+        <div class="row">
+          <button type="button" class="btn ok" onclick="downloadSnapshotGz(false)">⬇️ تنزيل .json.gz على الهاتف الآن</button>
+          <button type="button" class="btn gold" onclick="downloadSnapshotGz(true)">✈️ إرسال فوري إلى قناة Telegram</button>
+        </div>
+      </div>
+
+      <div class="card" style="border-color:rgba(239,68,68,0.65);">
+        <h2 style="color:#fca5a5;">☣️ منطقة الخطر: التصفير النظيف لإطلاق الروّاد (تحقق مزدوج)</h2>
+        <p style="font-size:11.5px;color:#fca5a5;margin:0 0 8px;">
+          يمسح السجلات القديمة والبطولات والصفقات مع إمكانية الاحتفاظ بحسابات المختبرين السابقين ومنحهم إطار Founder + 200 🔥 جمر تلقائياً.
+        </p>
+        <label>تأكيد 1 — اكتب: <code dir="ltr">RESET_ALPHA_V250</code></label>
+        <input id="rstCode1" type="text" dir="ltr" placeholder="RESET_ALPHA_V250" />
+        <label>تأكيد 2 — اكتب: <code dir="ltr">CONFIRM_CLEAN_ALPHA</code></label>
+        <input id="rstCode2" type="text" dir="ltr" placeholder="CONFIRM_CLEAN_ALPHA" />
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+          <input id="rstKeepFounders" type="checkbox" checked style="width:18px;height:18px;" />
+          <span>الاحتفاظ بحسابات المختبرين وترقيتهم إلى Founder + 200 🔥 جمر</span>
+        </label>
+        <div class="row">
+          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.5.0</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== FORGE LIVEOPS (POOL SEED / SANDBOX / FCM / GORON KB) ===================== -->
+    <section id="pane-tabForge" class="hidden">
+      <div class="card">
+        <h2>💎 التحكم بوعاء الـ 6 ساعات (Forge Worker)</h2>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+          <div>
+            <label>البذرة الافتراضية للوعاء (سبيكة):</label>
+            <input id="poolSeedAmount" type="number" dir="ltr" value="100" />
+          </div>
+          <div>
+            <label>نطاق التطبيق:</label>
+            <select id="poolTowerScope">
+              <option value="all">جميع الأبراج الأربعة العنصرية</option>
+              <option value="tower_flame_ash">برج 1 — الرماد والحديد</option>
+              <option value="tower_frost_storm">برج 2 — الصقيع الساكن</option>
+              <option value="tower_roots_venom">برج 3 — العاصفة المسنّنة</option>
+              <option value="tower_dawn_eclipse">برج 4 — السموم والكسوف</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ok" onclick="forgeAdminAction('set_pool_seed', { amount: Number(val('poolSeedAmount')), tower_id: val('poolTowerScope'), apply_now: true })">💾 تطبيق البذرة فوراً</button>
+          <button type="button" class="btn gold" onclick="forgeAdminAction('rotate_pool', {})">🔄 تدوير دورة الـ 6 ساعات</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🧪 مختبر حساب التجربة المعزول (Sandbox)</h2>
+        <label>معرّف اللاعب التجريبي (مثال: arena_0911111111):</label>
+        <input id="sandboxUid" type="text" dir="ltr" placeholder="arena_09xxxxxxxx" />
+        <div class="row">
+          <button type="button" class="btn ok" onclick="forgeAdminAction('grant_full_kit', { target_uid: val('sandboxUid'), upgrade_level: 7, god_roll: true })">🎁 منح الحقيبة الكاملة</button>
+          <button type="button" class="btn" onclick="forgeAdminAction('unlock_checkpoints', { target_uid: val('sandboxUid'), tower_id: 'all' })">🚩 فتح محطات 25..450</button>
+          <button type="button" class="btn danger" onclick="forgeAdminAction('reset_sandbox', { target_uid: val('sandboxUid') })">🧹 تصفير التجربة</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📣 إشعارات الخلفية (FCM Push)</h2>
+        <input id="pushTitle" type="text" value="🔥 تجدّد وعاء غنائم أبراج السندان!" placeholder="عنوان الإشعار" />
+        <input id="pushBody" type="text" value="انطلقت دورة الـ 6 ساعات الجديدة — ادخل الآن قبل نفاد الوعاء!" placeholder="نص الإشعار" style="margin-top:6px;" />
+        <input id="pushTargetUid" type="text" dir="ltr" placeholder="معرّف لاعب محدد (اتركه فارغاً للبث الجماعي)" style="margin-top:6px;" />
+        <div class="row">
+          <button type="button" class="btn outline" onclick="forgeAdminAction('push_stats', {})">📊 إحصاءات الأجهزة</button>
+          <button type="button" class="btn ok" onclick="sendPush(false)">📤 إرسال للاعب</button>
+          <button type="button" class="btn gold" onclick="sendPush(true)">📣 بث جماعي</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🧙‍♂️ بنك معرفة الحداد غورون (+SS)</h2>
+        <div class="row" style="margin-top:0;margin-bottom:8px;">
+          <button type="button" class="btn outline" onclick="loadGoronKb()">📥 جلب الأسئلة المعلّقة</button>
+        </div>
+        <div id="goronKbBox" style="font-size:12px;color:#cbd5e1;margin-bottom:8px;"></div>
+        <input id="kbKeywords" type="text" placeholder="كلمات مفتاحية مفصولة بفاصلة" />
+        <input id="kbAnswer" type="text" placeholder="الإجابة المعتمدة بلسان غورون" style="margin-top:6px;" />
+        <div class="row">
+          <button type="button" class="btn ok" onclick="approveGoronKb()">✅ اعتماد ونشر الإجابة</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Response Output -->
     <div class="card">
-      <h2>6. سجل الاستجابات (Live JSON Output)</h2>
-      <pre id="output">جاهز للاختبار...</pre>
-      <div id="assetPreview" class="grid-icons"></div>
+      <h2>📟 سجل العمليات الحيّ (JSON)</h2>
+      <pre id="output">أدخل كلمة مرور الإدارة (ADMIN_PASS) للبدء...</pre>
     </div>
   </div>
 
-  <script src="js/forge_catalog.js"></script>
-  <script src="js/admin_forge_liveops.js"></script>
+  <div id="toastEl" class="toast hidden"></div>
+
   <script>
-    const outEl = document.getElementById("output");
-    function logOut(obj) { outEl.textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2); }
+    const fmt = (n) => Number(n || 0).toLocaleString("en-US");
+    const val = (id) => (document.getElementById(id)?.value || "").trim();
+    let adminToken = sessionStorage.getItem("mth_standalone_adm_tok") || "";
+    let currentKS = {
+      global_maintenance: false,
+      withdraw_paused: false,
+      market_paused: false,
+      forge_paused: false,
+      towers_paused: false,
+      tower_locks: {
+        tower_flame_ash: false,
+        tower_frost_storm: false,
+        tower_roots_venom: false,
+        tower_dawn_eclipse: false,
+        tower_four_legends: false
+      }
+    };
 
-    async function doHealth() {
-      logOut("جاري فحص /api/health ...");
-      try { logOut(await window.MoaathAdminLiveOps.checkHealth(document.getElementById("workerUrl").value)); }
-      catch (err) { logOut({ ok: false, error: err.message }); }
+    function getDeviceId() {
+      let d = localStorage.getItem("arena_device_fp");
+      if (!d) {
+        d = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ("adm_" + Date.now());
+        localStorage.setItem("arena_device_fp", d);
+      }
+      return d;
     }
 
-    async function applyPoolSeed(applyNow) {
-      const secret = document.getElementById("adminSecret").value.trim();
-      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
-      const amount = Number(document.getElementById("poolSeedAmount").value || 0);
-      const towerId = document.getElementById("poolTowerScope").value;
-      logOut("جاري ضبط وعاء الـ 6 ساعات على " + amount + " عملة...");
-      try {
-        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
-          secret,
-          { action: "set_pool_seed", amount, tower_id: towerId, apply_now: applyNow },
-          document.getElementById("workerUrl").value
-        ));
-      } catch (err) { logOut({ ok: false, error: err.message }); }
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById("toastEl");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.borderColor = isErr ? "#ef4444" : "#22c55e";
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 3400);
     }
 
-    async function runGlobalAction(action) {
-      const secret = document.getElementById("adminSecret").value.trim();
-      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
-      logOut("جاري تنفيذ " + action + " ...");
-      try {
-        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
-          secret,
-          { action },
-          document.getElementById("workerUrl").value
-        ));
-      } catch (err) { logOut({ ok: false, error: err.message }); }
+    function logOut(obj) {
+      const pre = document.getElementById("output");
+      if (pre) pre.textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
     }
 
-    async function loadBlacksmithKb() {
-      const secret = document.getElementById("adminSecret").value.trim();
-      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
-      logOut("جاري جلب أسئلة ومعرفة الحداد الأسطوري...");
-      try {
-        const res = await window.MoaathAdminLiveOps.runSandboxAction(
-          secret,
-          { action: "blacksmith_kb_list" },
-          document.getElementById("workerUrl").value
-        );
-        logOut(res);
-        const box = document.getElementById("bsQueueBox");
-        if (!box || !res || !res.details) return;
-        const qs = res.details.unanswered_questions || [];
-        const kb = res.details.lore_kb || [];
-        window.__bsQueueMap = {};
-        qs.forEach((q) => { if (q && q.q_id) window.__bsQueueMap[q.q_id] = q; });
-        const escHtml = (s) => String(s || "").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
-        box.innerHTML =
-          `<div style="color:#fde047;font-weight:700;margin-bottom:6px;">أسئلة اللاعبين المعلّقة (${qs.length}) | القواعد المعتمدة (${kb.length}):</div>` +
-          (qs.length ? qs.slice(0, 10).map((q) => `
-            <div style="background:#0b1120;border:1px solid #334155;border-radius:8px;padding:8px;margin-bottom:6px;">
-              <div style="font-weight:700;color:#fff;">❓ ${escHtml(q.question)}</div>
-              ${q.suggested_answer ? `<div style="color:#94a3b8;font-size:11px;margin:4px 0;">مقترح AI: ${escHtml(q.suggested_answer)}</div>` : ""}
-              <div class="row" style="margin-top:6px;">
-                <button class="ok" style="min-width:90px;padding:6px;" onclick="fillKbFromQueue('${escHtml(q.q_id)}')">تعديل واعتماد</button>
-                <button class="danger" style="min-width:80px;padding:6px;" onclick="deleteKbItem('${escHtml(q.q_id)}', '')">حذف</button>
-              </div>
-            </div>
-          `).join("") : `<div style="color:#94a3b8;">لا توجد أسئلة معلّقة حالياً.</div>`);
-      } catch (err) { logOut({ ok: false, error: err.message }); }
-    }
-
-    function fillKbFromQueue(qId) {
-      const q = (window.__bsQueueMap && window.__bsQueueMap[qId]) || {};
-      document.getElementById("kbLinkedQid").value = qId || "";
-      document.getElementById("kbKeywords").value = String(q.question || "").split(/\s+/).filter((w) => w.length > 2).slice(0, 4).join("، ");
-      document.getElementById("kbAnswer").value = q.suggested_answer || "";
-      document.getElementById("kbAnswer").focus();
-    }
-
-    async function approveBlacksmithKb() {
-      const secret = document.getElementById("adminSecret").value.trim();
-      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
-      const keywords = document.getElementById("kbKeywords").value.trim();
-      const answer_ar = document.getElementById("kbAnswer").value.trim();
-      const q_id = document.getElementById("kbLinkedQid").value.trim();
-      if (!keywords || !answer_ar) return logOut("تنبيه: أدخل الكلمات المفتاحية والإجابة المعتمدة.");
-      try {
-        const res = await window.MoaathAdminLiveOps.runSandboxAction(
-          secret,
-          { action: "blacksmith_kb_approve", q_id, keywords, answer_ar },
-          document.getElementById("workerUrl").value
-        );
-        logOut(res);
-        if (res && res.ok) {
-          document.getElementById("kbLinkedQid").value = "";
-          document.getElementById("kbKeywords").value = "";
-          document.getElementById("kbAnswer").value = "";
-          loadBlacksmithKb();
-        }
-      } catch (err) { logOut({ ok: false, error: err.message }); }
-    }
-
-    async function deleteKbItem(q_id, kb_id) {
-      const secret = document.getElementById("adminSecret").value.trim();
-      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
-      try {
-        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
-          secret,
-          { action: "blacksmith_kb_delete", q_id, kb_id },
-          document.getElementById("workerUrl").value
-        ));
-        loadBlacksmithKb();
-      } catch (err) { logOut({ ok: false, error: err.message }); }
-    }
-
-    async function sendFcmPush(broadcast) {
-      const secret = document.getElementById("adminSecret").value.trim();
-      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
-      const title = document.getElementById("pushTitle").value.trim();
-      const body = document.getElementById("pushBody").value.trim();
-      const open_tab = document.getElementById("pushOpenTab").value;
-      const target_uid = document.getElementById("pushTargetUid").value.trim() || document.getElementById("sandboxUid").value.trim();
-      if (!body) return logOut("تنبيه: أدخل نص الإشعار أولاً.");
-      if (!broadcast && !target_uid) return logOut("تنبيه: أدخل معرّف اللاعب (مثل arena_09111111111) للاختبار الفردي أو اختر الإرسال الجماعي.");
-      logOut(broadcast ? "جاري إرسال إشعار FCM جماعي لجميع الأجهزة..." : "جاري إرسال إشعار FCM تجريبي إلى " + target_uid + "...");
-      try {
-        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
-          secret,
-          { action: "send_push", broadcast, target_uid, title, body, open_tab },
-          document.getElementById("workerUrl").value
-        ));
-      } catch (err) { logOut({ ok: false, error: err.message }); }
-    }
-
-    async function runSandbox(action, extra = {}) {
-      const secret = document.getElementById("adminSecret").value.trim();
-      const targetUid = document.getElementById("sandboxUid").value.trim();
-      if (!secret) return logOut("تنبيه: أدخل ADMIN_API_SECRET أولاً.");
-      if (!targetUid) return logOut("تنبيه: أدخل معرّف اللاعب (مثل arena_09111111111).");
-      logOut("جاري تنفيذ أمر المختبر: " + action + " ...");
-      try {
-        logOut(await window.MoaathAdminLiveOps.runSandboxAction(
-          secret,
-          Object.assign({ action, target_uid: targetUid }, extra),
-          document.getElementById("workerUrl").value
-        ));
-      } catch (err) { logOut({ ok: false, error: err.message }); }
-    }
-
-    function doInspectAssets() {
-      const box = document.getElementById("assetPreview");
-      const paths = window.FORGE_CATALOG ? window.FORGE_CATALOG.getAllAssetPaths() : [];
-      box.innerHTML = "";
-      let loaded = 0, failed = 0;
-      paths.forEach((p) => {
-        const tile = document.createElement("div");
-        tile.className = "icon-tile";
-        const img = document.createElement("img");
-        img.src = p;
-        img.onload = () => { loaded++; logOut({ total: paths.length, loaded, failed }); };
-        img.onerror = () => { failed++; tile.style.borderColor = "#ef4444"; logOut({ total: paths.length, loaded, failed, lastFailed: p }); };
-        const label = document.createElement("div");
-        label.textContent = p.split("/").pop().replace(".webp", "");
-        tile.appendChild(img);
-        tile.appendChild(label);
-        box.appendChild(tile);
+    function switchTab(tabId) {
+      ["tab1", "tab2", "tab8", "tabForge"].forEach((t) => {
+        document.getElementById("pane-" + t)?.classList.toggle("hidden", t !== tabId);
       });
+      document.querySelectorAll("#mainTabs .tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-tab") === tabId);
+      });
+      if (adminToken) {
+        if (tabId === "tab1") loadSolvency();
+        if (tabId === "tab2") loadQueuesAndTickets();
+        if (tabId === "tab8") renderKillSwitchesUI();
+      }
+    }
+
+    async function arenaApi(path, body = {}) {
+      const base = val("arenaUrl").replace(/\/+$/, "");
+      const headers = { "Content-Type": "application/json", "X-Device-Id": getDeviceId() };
+      if (adminToken) headers["Authorization"] = "Bearer " + adminToken;
+      const resp = await fetch(base + path, { method: "POST", headers, body: JSON.stringify(body) });
+      const data = await resp.json().catch(() => ({ ok: false, message: "Invalid JSON" }));
+      if (!resp.ok) {
+        showToast(data.message || `خطأ (${resp.status})`, true);
+      }
+      logOut(data);
+      return data;
+    }
+
+    async function doAdminLogin() {
+      const pass = val("adminPass");
+      if (!pass) return showToast("أدخل كلمة مرور الإدارة (ADMIN_PASS).", true);
+      const res = await arenaApi("/admin/login", { pass, deviceId: getDeviceId() });
+      if (res && res.ok && res.adminToken) {
+        adminToken = res.adminToken;
+        sessionStorage.setItem("mth_standalone_adm_tok", adminToken);
+        updateAuthPill(true);
+        showToast("✅ تم فتح غرفة القيادة بنجاح!");
+        await refreshAll();
+      }
+    }
+
+    async function doAdminLogout() {
+      if (adminToken) await arenaApi("/admin/logout", {}).catch(() => {});
+      adminToken = "";
+      sessionStorage.removeItem("mth_standalone_adm_tok");
+      updateAuthPill(false);
+      showToast("تم تسجيل الخروج من غرفة القيادة.");
+    }
+
+    function updateAuthPill(ok) {
+      const p = document.getElementById("hdrAuthPill");
+      if (!p) return;
+      p.className = "pill " + (ok ? "green" : "yellow");
+      p.textContent = ok ? "🔓 متصل بغرفة القيادة" : "🔒 غير مسجّل";
+    }
+
+    async function checkBothHealth() {
+      const aUrl = val("arenaUrl").replace(/\/+$/, "");
+      const fUrl = val("forgeUrl").replace(/\/+$/, "");
+      const [aRes, fRes] = await Promise.all([
+        fetch(aUrl + "/health").then((r) => r.json()).catch((e) => ({ error: String(e) })),
+        fetch(fUrl + "/api/health").then((r) => r.json()).catch((e) => ({ error: String(e) }))
+      ]);
+      logOut({ arena_worker: aRes, forge_worker: fRes });
+      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.5.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
+    }
+
+    async function refreshAll() {
+      if (!adminToken) return showToast("سجّل الدخول أولاً.", true);
+      await Promise.all([loadSolvency(), loadQueuesAndTickets()]);
+    }
+
+    async function loadSolvency() {
+      const res = await arenaApi("/admin/solvency", {});
+      if (!res || !res.ok || !res.solvency) return;
+      const s = res.solvency;
+      const b = s.breakdown || {};
+      const pct = Number(s.ratioPct || 0);
+
+      const badge = document.getElementById("solvBadge");
+      const hdrP = document.getElementById("hdrSolvPill");
+      const cls = s.status === "green" ? "green" : (s.status === "yellow" ? "yellow" : "red");
+      const lbl = s.status === "green" ? `🟢 آمن (${pct}%)` : (s.status === "yellow" ? `🟡 تنبيه (${pct}%)` : `🔴 خطر ملاءة (${pct}%)`);
+      if (badge) { badge.className = "pill " + cls; badge.textContent = lbl; }
+      if (hdrP) { hdrP.className = "pill " + cls; hdrP.textContent = "⚖️ " + lbl; }
+
+      const fill = document.getElementById("solvBarFill");
+      if (fill) {
+        fill.style.width = Math.min(100, Math.max(4, pct)) + "%";
+        fill.style.background = s.status === "green" ? "#22c55e" : (s.status === "yellow" ? "#f59e0b" : "#ef4444");
+      }
+
+      document.getElementById("kCash").textContent = fmt(s.realTreasuryCashIngots);
+      document.getElementById("kCashUsd").textContent = `$${s.realTreasuryCashUsd}`;
+      document.getElementById("kLiab").textContent = fmt(s.totalLiabilitiesIngots);
+      document.getElementById("kLiabUsd").textContent = `$${s.totalLiabilitiesUsd}`;
+      document.getElementById("kPlayerPts").textContent = fmt(b.playerIngots);
+      document.getElementById("kPlayersCnt").textContent = `${fmt(res.population?.totalPlayers || 0)} لاعب`;
+      document.getElementById("kEmbers").textContent = fmt(res.embers?.totalCirculating || 0);
+      document.getElementById("kEmbersDaily").textContent = `اليوم: +${fmt(res.embers?.daily?.minted || 0)} / -${fmt(res.embers?.daily?.burned || 0)}`;
+      document.getElementById("kPools").textContent = fmt(b.towerPools);
+      document.getElementById("kReserve").textContent = fmt(b.stabilizationReserve);
+      document.getElementById("kLegends").textContent = fmt(b.fourLegendsTreasury);
+      document.getElementById("kPendingCash").textContent = fmt(b.pendingCashouts);
+
+      document.getElementById("qWorker").textContent = fmt(res.quotaMonitor?.worker_req || 0);
+      document.getElementById("qVerified").textContent = fmt(res.population?.verifiedF2P || 0);
+      document.getElementById("qFounders").textContent = fmt(res.population?.foundersCount || 0);
+      document.getElementById("qSeedRem").textContent = fmt(b.launchSeedRemaining);
+
+      if (res.launchSeed) {
+        document.getElementById("seedRealCash").value = Number(res.launchSeed.realTreasuryCashIngots || 12000);
+        document.getElementById("seedRemIngots").value = Number(res.launchSeed.remainingIngots || 10000);
+      }
+      if (res.killSwitches) {
+        currentKS = Object.assign(currentKS, res.killSwitches);
+        renderKillSwitchesUI();
+      }
+    }
+
+    async function saveTreasurySeed() {
+      const res = await arenaApi("/admin/treasury/seed", {
+        realTreasuryCashIngots: Number(val("seedRealCash")),
+        remainingIngots: Number(val("seedRemIngots")),
+        usdToSypRate: Number(val("fxUsdSyp"))
+      });
+      if (res && res.ok) {
+        showToast(res.message || "✅ تم حفظ الخزينة.");
+        loadSolvency();
+      }
+    }
+
+    async function loadQueuesAndTickets() {
+      const [pollRes, tickRes] = await Promise.all([
+        arenaApi("/admin/requests/poll", {}),
+        arenaApi("/admin/tickets/list", {})
+      ]);
+      if (pollRes && pollRes.ok) {
+        const topups = pollRes.pendingTopups || [];
+        const cashouts = pollRes.pendingCashouts || [];
+        document.getElementById("topupCnt").textContent = topups.length;
+        document.getElementById("cashoutCnt").textContent = cashouts.length;
+
+        document.getElementById("topupsList").innerHTML = topups.length ? topups.map((t) => `
+          <div class="queue-item">
+            <div style="display:flex;justify-content:space-between;">
+              <strong style="color:#fde047;">${t.txId} • ${t.displayName || t.phone}</strong>
+              <span style="color:#4ade80;font-weight:900;">+${fmt(t.coins)} سبيكة (${fmt(t.sypAmount)} ل.س)</span>
+            </div>
+            <div class="row">
+              <button type="button" class="btn ok" onclick="resolveTopup('${t.txId}','approve')">✅ اعتماد (+1× تدوير + توثيق)</button>
+              <button type="button" class="btn danger" onclick="resolveTopup('${t.txId}','reject')">❌ رفض</button>
+            </div>
+          </div>
+        `).join("") : '<div style="color:var(--muted);font-size:12px;">لا توجد طلبات شحن معلّقة حالياً.</div>';
+
+        document.getElementById("cashoutsList").innerHTML = cashouts.length ? cashouts.map((c) => `
+          <div class="queue-item" style="border-color:${c.dualReviewRequired ? "#ef4444" : "var(--border)"};">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px;">
+              <strong style="color:#fde047;">${c.txId} • ${c.displayName || c.phone}</strong>
+              <span style="color:#7dd3fc;font-weight:900;">${fmt(c.pts)} سبيكة ($${c.usdAmount || (c.pts/100).toFixed(2)})</span>
+            </div>
+            <div style="color:#cbd5e1;margin-top:4px;">شام كاش: <b dir="ltr">${c.shamCashId || "—"}</b> ${c.dualReviewRequired ? '<span class="pill red">⚠️ مراجعة مزدوجة (&gt;2,500)</span>' : ""}</div>
+            <div class="row">
+              <button type="button" class="btn ok" onclick="resolveCashout('${c.txId}','approve')">✅ اعتماد التحويل</button>
+              <button type="button" class="btn danger" onclick="resolveCashout('${c.txId}','reject')">❌ رفض وإرجاع الرصيد</button>
+            </div>
+          </div>
+        `).join("") : '<div style="color:var(--muted);font-size:12px;">لا توجد طلبات سحب معلّقة حالياً.</div>';
+      }
+
+      if (tickRes && tickRes.ok) {
+        const list = (tickRes.tickets || []).filter((x) => x.status !== "resolved");
+        document.getElementById("ticketsCnt").textContent = list.length;
+        document.getElementById("ticketsList").innerHTML = list.length ? list.map((t) => `
+          <div class="queue-item">
+            <strong>#${t.id} • ${t.phone || "لاعب"}</strong>
+            <div style="color:#cbd5e1;margin:4px 0;">${t.message || t.subject || "—"}</div>
+            <div class="row">
+              <button type="button" class="btn ok" onclick="resolveTicket('${t.id}')">✅ إغلاق التذكرة</button>
+            </div>
+          </div>
+        `).join("") : '<div style="color:var(--muted);font-size:12px;">لا توجد تذاكر نزاعات مفتوحة حالياً.</div>';
+      }
+    }
+
+    async function resolveTopup(txId, action) {
+      const r = await arenaApi("/admin/topup/resolve", { txId, action });
+      if (r && r.ok) { showToast(r.message); refreshAll(); }
+    }
+    async function resolveCashout(txId, action) {
+      const r = await arenaApi("/admin/cashout/resolve", { txId, action });
+      if (r && r.ok) { showToast(r.message); refreshAll(); }
+    }
+    async function resolveTicket(ticketId) {
+      const r = await arenaApi("/admin/tickets/resolve", { ticketId, status: "resolved", adminNote: "تمت المعالجة من غرفة القيادة" });
+      if (r && r.ok) { showToast(r.message); loadQueuesAndTickets(); }
+    }
+
+    function renderKillSwitchesUI() {
+      const host = document.getElementById("ksContainer");
+      if (!host) return;
+      const items = [
+        ["global_maintenance", "🛑 وضع الصيانة الشاملة (إغلاق كامل فوري)", "يُظهر شاشة الصيانة لكل اللاعبين على الخادمين."],
+        ["withdraw_paused", "💸 إيقاف السحب مؤقتاً", "يمنع طلبات السحب الجديدة فقط بينما يستمر اللعب."],
+        ["market_paused", "🏪 إيقاف السوق الحر (P2P)", "يوقف الإدراج والشراء في السوق الحر فقط."],
+        ["forge_paused", "⚒️ إيقاف الورشة وغورون", "يوقف التطوير والصياغة والبيع للحداد."],
+        ["towers_paused", "🗼 إيقاف جميع الأبراج الخمسة", "يوقف بدء الجولات الجديدة في الأبراج."]
+      ];
+      const towers = [
+        ["tower_flame_ash", "قفل البرج 1 — الرماد والحديد"],
+        ["tower_frost_storm", "قفل البرج 2 — الصقيع الساكن"],
+        ["tower_roots_venom", "قفل البرج 3 — العاصفة المسنّنة"],
+        ["tower_dawn_eclipse", "قفل البرج 4 — السموم والكسوف"],
+        ["tower_four_legends", "قفل البرج 5 — السندان المطلق"]
+      ];
+      const tl = currentKS.tower_locks || {};
+      host.innerHTML = items.map(([k, title, sub]) => `
+        <div class="switch-row ${currentKS[k] ? "on" : ""}">
+          <div><strong>${title}</strong><div style="font-size:11px;color:var(--muted);">${sub}</div></div>
+          <input type="checkbox" data-ks="${k}" ${currentKS[k] ? "checked" : ""} style="width:22px;height:22px;" />
+        </div>
+      `).join("") + `<div style="font-size:12px;color:var(--gold-l);font-weight:800;margin:10px 0 6px;">🔒 قفل برج واحد جراحياً دون المساس ببقية الأبراج:</div>` +
+      towers.map(([tid, title]) => `
+        <div class="switch-row ${tl[tid] ? "on" : ""}" style="padding:7px 10px;">
+          <span style="font-size:12.5px;font-weight:700;">${title}</span>
+          <input type="checkbox" data-ks-tower="${tid}" ${tl[tid] ? "checked" : ""} style="width:20px;height:20px;" />
+        </div>
+      `).join("");
+    }
+
+    async function applyKillSwitches() {
+      const payload = { tower_locks: {} };
+      document.querySelectorAll("[data-ks]").forEach((el) => {
+        payload[el.getAttribute("data-ks")] = Boolean(el.checked);
+      });
+      document.querySelectorAll("[data-ks-tower]").forEach((el) => {
+        payload.tower_locks[el.getAttribute("data-ks-tower")] = Boolean(el.checked);
+      });
+      const res = await arenaApi("/admin/kill-switches", payload);
+      if (res && res.ok) {
+        currentKS = res.killSwitches || payload;
+        renderKillSwitchesUI();
+        showToast(res.forgeSynced ? "⚡ تم تطبيق الأقفال ومزامنة خادم الحدادة في <1ث!" : "⚡ تم حفظ الأقفال (سيتحدّث خادم الحدادة خلال 5ث).");
+      }
+    }
+
+    async function saveAlphaGate(generateCount = 0) {
+      const body = { alphaGateEnabled: Boolean(document.getElementById("alphaGateChk")?.checked) };
+      if (generateCount > 0) body.generateCount = generateCount;
+      const res = await arenaApi("/admin/alpha-gate", body);
+      if (res && res.ok) {
+        showToast(res.message);
+        if (Array.isArray(res.alphaInviteCodes)) {
+          document.getElementById("alphaCodesBox").textContent = "الأكواد النشطة (" + res.alphaInviteCodes.length + "): " + res.alphaInviteCodes.slice(-15).join(" • ");
+        }
+      }
+    }
+
+    async function grantFounder() {
+      const phone = val("founderPhone");
+      const embers = Number(val("founderEmbers") || 200);
+      if (!phone) return showToast("أدخل رقم اللاعب.", true);
+      const res = await arenaApi("/admin/founder/grant", { phone, embers });
+      if (res && res.ok) showToast(res.message);
+    }
+
+    async function downloadSnapshotGz(sendToTelegram) {
+      if (!adminToken) return showToast("سجّل الدخول أولاً.", true);
+      const base = val("arenaUrl").replace(/\/+$/, "");
+      if (sendToTelegram) {
+        const res = await arenaApi("/admin/backup/snapshot-gz", { sendToTelegram: true });
+        if (res && res.ok) {
+          showToast(res.telegram && res.telegram.sent ? `✈️ تم إرسال النسخة المضغوطة (${res.compressedKb} KB) إلى Telegram!` : "⚠️ تأكد من ضبط TELEGRAM_BOT_TOKEN و TELEGRAM_ADMIN_CHAT_ID", !(res.telegram && res.telegram.sent));
+        }
+        return;
+      }
+      const resp = await fetch(base + "/admin/backup/snapshot-gz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + adminToken, "X-Device-Id": getDeviceId() },
+        body: JSON.stringify({ sendToTelegram: false })
+      });
+      if (!resp.ok) return showToast("تعذّر تنزيل النسخة الاحتياطية.", true);
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `anvil_towers_snapshot_${new Date().toISOString().slice(0,10)}.json.gz`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`✅ تم تنزيل النسخة المضغوطة (${(blob.size/1024).toFixed(1)} KB)!`);
+    }
+
+    async function runCleanAlphaReset() {
+      const confirmCode = val("rstCode1");
+      const confirmPhrase = val("rstCode2");
+      const rewardFounders = Boolean(document.getElementById("rstKeepFounders")?.checked);
+      const res = await arenaApi("/admin/alpha/clean-reset", { confirmCode, confirmPhrase, rewardFounders });
+      if (res && res.ok) {
+        showToast(res.message);
+        refreshAll();
+      }
+    }
+
+    // Forge Worker Admin Actions (Sandbox, Pool Seed, FCM, Goron KB)
+    async function forgeAdminAction(action, extra = {}) {
+      const base = val("forgeUrl").replace(/\/+$/, "");
+      const sec = val("forgeSecret");
+      if (!sec) return showToast("أدخل ADMIN_API_SECRET في البطاقة العلوية أولاً.", true);
+      const resp = await fetch(base + "/api/admin/test-sandbox", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Admin-Secret": sec },
+        body: JSON.stringify(Object.assign({ action }, extra))
+      });
+      const data = await resp.json().catch(() => ({ ok: false }));
+      logOut(data);
+      showToast(data.summaryAr || data.messageAr || (data.ok ? "✅ تم التنفيذ" : "تعذّرت العملية"), !data.ok);
+      return data;
+    }
+
+    function sendPush(broadcast) {
+      forgeAdminAction("send_push", {
+        broadcast,
+        target_uid: broadcast ? "" : val("pushTargetUid"),
+        title: val("pushTitle"),
+        body: val("pushBody"),
+        open_tab: "towers"
+      });
+    }
+
+    async function loadGoronKb() {
+      const res = await forgeAdminAction("blacksmith_kb_list", {});
+      const box = document.getElementById("goronKbBox");
+      if (!box || !res || !res.details) return;
+      const qs = res.details.unanswered_questions || [];
+      box.innerHTML = qs.length ? qs.slice(0, 8).map((q) => `
+        <div class="queue-item">
+          <div><b>سؤال:</b> ${q.question}</div>
+          <div style="color:#94a3b8;font-size:11px;">اقتراح: ${q.suggested_answer || "—"}</div>
+        </div>
+      `).join("") : "لا توجد أسئلة معلّقة لدى غورون حالياً.";
+    }
+
+    async function approveGoronKb() {
+      await forgeAdminAction("blacksmith_kb_approve", {
+        keywords: val("kbKeywords"),
+        answer_ar: val("kbAnswer")
+      });
+    }
+
+    // Auto-restore session if token exists in sessionStorage
+    renderKillSwitchesUI();
+    if (adminToken) {
+      updateAuthPill(true);
+      refreshAll();
     }
   </script>
 </body>

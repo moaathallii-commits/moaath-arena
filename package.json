@@ -1,7 +1,7 @@
 {
-  "name": "moaath-arena",
-  "version": "1.0.0",
-  "description": "عالم تحديات معاذ — Moaath Arena Android APK (Capacitor)",
+  "name": "anvil-towers",
+  "version": "2.5.0",
+  "description": "أبراج السندان (Anvil Towers) — Android APK (Capacitor + PixiJS + FCM)",
   "private": true,
   "scripts": {
     "prepare:www": "node scripts/prepare_www.mjs",
@@ -12,6 +12,7 @@
     "@capacitor/app": "6.0.2",
     "@capacitor/core": "6.2.0",
     "@capacitor/haptics": "6.0.2",
+    "@capacitor/push-notifications": "6.0.2",
     "@capacitor/splash-screen": "6.0.3",
     "@capacitor/status-bar": "6.0.2",
     "pixi.js": "7.4.2"
