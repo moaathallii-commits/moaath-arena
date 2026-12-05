@@ -1785,7 +1785,7 @@
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=133"></script>
+  <script src="./js/tower_match/tower_ui.js?v=134"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2318,7 +2318,7 @@
             : isUnlocked
               ? `<button class="btn btn-gold btn-sm" onclick="ArenaApp.selectCharacter('${ch.id}')">اختيار</button>`
               : vipPrice > 0
-                ? `<button type="button" class="btn btn-gold btn-sm" onclick="ArenaApp.buyCharacter('${ch.id}')">🛒 شراء VIP (${vipPrice.toLocaleString('en-US')} عملة)</button><div style="font-size:0.64rem;color:#94a3b8;margin-top:3px;">أو تُمنح كجائزة من الإدارة 🎁</div>`
+                ? `<button type="button" class="btn btn-gold btn-sm" onclick="ArenaApp.buyCharacter('${ch.id}')">🛒 شراء VIP (${vipPrice.toLocaleString('en-US')} سبيكة)</button><div style="font-size:0.64rem;color:#94a3b8;margin-top:3px;">أو تُمنح كجائزة من الإدارة 🎁</div>`
                 : '<button class="btn btn-outline btn-sm" style="opacity:0.85;border-color:rgba(250,204,21,0.45);color:#fde047;" disabled>🎁 جائزة حصرية من الإدارة</button>';
           return `
             <div class="char-card ${isVip ? 'vip' : ''} ${isSelected ? 'selected' : ''}" data-char-id="${ch.id}">
@@ -8972,11 +8972,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=133" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=134" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 133;
+  const CURRENT_BUILD_CODE = 134;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9049,7 +9049,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '2.7.0',
+            appVersion: '2.7.1',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
