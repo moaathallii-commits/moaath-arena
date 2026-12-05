@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '135', 10) || 96);
-const VERSION_NAME = String(process.env.APP_VERSION_NAME || '2.8.0').trim();
+const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '136', 10) || 96);
+const VERSION_NAME = String(process.env.APP_VERSION_NAME || '2.8.1').trim();
 const HAS_RELEASE_SIGNING = Boolean(process.env.ANDROID_KEYSTORE_PATH && process.env.ANDROID_KEYSTORE_PASSWORD && process.env.ANDROID_KEY_ALIAS);
 
 const manifestPath = path.join(ROOT, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
