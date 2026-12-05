@@ -1780,12 +1780,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=125"></script>
+  <script src="./js/tower_match/tower_engine.js?v=131"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=128"></script>
+  <script src="./js/tower_match/tower_ui.js?v=131"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -8466,9 +8466,9 @@ ${shareUrl}`;
   <script src="./js/tower_engine_smooth.js?v=104"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
   <script src="./js/tower_modals_pro.js?v=95"></script>
-  <script src="./js/tower_worldclass_fx.js?v=91"></script>
+  <script src="./js/tower_worldclass_fx.js?v=131"></script>
   <script src="./js/tower_combat_pro.js?v=96"></script>
-  <script src="./js/tower_modes_pro.js?v=92"></script>
+  <script src="./js/tower_modes_pro.js?v=131"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
   <script>
@@ -8482,7 +8482,7 @@ ${shareUrl}`;
   <script src="./js/arena_apk_updater.js?v=105"></script>
   <script src="./js/tower_visuals_lvl1.js?v=97"></script>
   <script src="./js/tower_visuals_lvl2.js?v=103"></script>
-  <script src="./js/tower_finishers_pro.js?v=104"></script>
+  <script src="./js/tower_finishers_pro.js?v=131"></script>
   <script>
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 
@@ -8960,11 +8960,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=130" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=131" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 130;
+  const CURRENT_BUILD_CODE = 131;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9037,7 +9037,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '2.5.1',
+            appVersion: '2.5.2',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId

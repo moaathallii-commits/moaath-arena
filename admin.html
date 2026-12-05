@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.5.0</title>
+  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.5.2</title>
   <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
   <style>
     :root {
@@ -122,7 +122,7 @@
         <img src="./assets/branding/anvil_towers_icon_192.png" alt="أبراج السندان" onerror="this.style.display='none'" />
         <div>
           <h1>🛡️ غرفة قيادة أبراج السندان — Command Center</h1>
-          <div class="adm-sub">Phase 1 • v2.5.0 (Build #129) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
+          <div class="adm-sub">Phase 1 • v2.5.2 (Build #129) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -218,7 +218,7 @@
           </div>
           <div>
             <label>سعر الدولار مقابل الليرة السورية (USD → SYP):</label>
-            <input id="fxUsdSyp" type="number" lang="en" dir="ltr" value="150" />
+            <input id="fxUsdSyp" type="tel" lang="en" dir="ltr" inputmode="numeric" value="11000" />
           </div>
         </div>
         <div class="row">
@@ -302,7 +302,7 @@
           <span>الاحتفاظ بحسابات المختبرين وترقيتهم إلى Founder + 200 🔥 جمر</span>
         </label>
         <div class="row">
-          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.5.0</button>
+          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.5.2</button>
         </div>
       </div>
     </section>
@@ -472,9 +472,16 @@
 
     function updateAuthPill(ok) {
       const p = document.getElementById("hdrAuthPill");
-      if (!p) return;
-      p.className = "pill " + (ok ? "green" : "yellow");
-      p.textContent = ok ? "🔓 متصل بغرفة القيادة" : "🔒 غير مسجّل";
+      if (p) {
+        p.className = "pill " + (ok ? "green" : "yellow");
+        p.textContent = ok ? "🔓 متصل بغرفة القيادة" : "🔒 غير مسجّل";
+      }
+      ["pane-tab1", "pane-tab2", "pane-tab8", "pane-tabForge"].forEach((pid) => {
+        const el = document.getElementById(pid);
+        if (!el) return;
+        el.style.opacity = ok ? "1" : "0.52";
+        el.querySelectorAll("button").forEach((b) => { b.disabled = !ok; });
+      });
     }
 
     async function checkBothHealth() {
@@ -485,7 +492,7 @@
         fetch(fUrl + "/api/health").then((r) => r.json()).catch((e) => ({ error: String(e) }))
       ]);
       logOut({ arena_worker: aRes, forge_worker: fRes });
-      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.5.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
+      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.5.2)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
     }
 
     async function refreshAll() {
@@ -534,6 +541,10 @@
       if (res.launchSeed) {
         document.getElementById("seedRealCash").value = Number(res.launchSeed.realTreasuryCashIngots || 12000);
         document.getElementById("seedRemIngots").value = Number(res.launchSeed.remainingIngots || 10000);
+      }
+      if (res.usdToSypRate && Number(res.usdToSypRate) > 0) {
+        const fxEl = document.getElementById("fxUsdSyp");
+        if (fxEl) fxEl.value = Number(res.usdToSypRate);
       }
       if (res.killSwitches) {
         currentKS = Object.assign(currentKS, res.killSwitches);
@@ -725,15 +736,21 @@
       }
     }
 
-    // Forge Worker Admin Actions (Sandbox, Pool Seed, FCM, Goron KB)
+    // v2.5.2 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
     async function forgeAdminAction(action, extra = {}) {
+      const payload = Object.assign({ action }, extra);
+      if (adminToken) {
+        const data = await arenaApi("/admin/forge-ops", payload);
+        showToast(data.summaryAr || data.messageAr || data.message || (data.ok ? "✅ تم التنفيذ عبر الجسر الموحّد" : "تعذّرت العملية"), !data.ok);
+        return data;
+      }
       const base = val("forgeUrl").replace(/\/+$/, "");
       const sec = val("forgeSecret");
-      if (!sec) return showToast("أدخل ADMIN_API_SECRET في البطاقة العلوية أولاً.", true);
+      if (!sec) return showToast("سجّل الدخول بـ ADMIN_PASS أو أدخل ADMIN_API_SECRET أولاً.", true);
       const resp = await fetch(base + "/api/admin/test-sandbox", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Admin-Secret": sec },
-        body: JSON.stringify(Object.assign({ action }, extra))
+        body: JSON.stringify(payload)
       });
       const data = await resp.json().catch(() => ({ ok: false }));
       logOut(data);
@@ -776,6 +793,8 @@
     if (adminToken) {
       updateAuthPill(true);
       refreshAll();
+    } else {
+      updateAuthPill(false);
     }
   </script>
 </body>
