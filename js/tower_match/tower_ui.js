@@ -625,7 +625,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.7.1 • Build #134</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.8.0 • Build #135</div>
         </div>
       </div>
 
@@ -1036,7 +1036,10 @@
     if (bufferedMove && engine && engine.status === "playing") {
       const bm = bufferedMove;
       bufferedMove = null;
-      engine.performSwap(bm.r1, bm.c1, bm.r2, bm.c2);
+      const ageMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - Number(bm.queuedAt || 0);
+      if (ageMs <= 180) {
+        engine.performSwap(bm.r1, bm.c1, bm.r2, bm.c2);
+      }
     }
   }
 
@@ -1336,7 +1339,7 @@
         window.TowerPixiVfx100.spawnSlashTrail(pointerStart.r, pointerStart.c, nr, nc);
       }
       if (isAnimating) {
-        bufferedMove = { r1: pointerStart.r, c1: pointerStart.c, r2: nr, c2: nc };
+        bufferedMove = { r1: pointerStart.r, c1: pointerStart.c, r2: nr, c2: nc, queuedAt: (typeof performance !== "undefined" ? performance.now() : Date.now()) };
       } else {
         engine.performSwap(pointerStart.r, pointerStart.c, nr, nc);
       }
@@ -1350,7 +1353,14 @@
       const wasSwiped = pointerStart.swiped;
       const startCell = { r: pointerStart.r, c: pointerStart.c };
       pointerStart = null;
-      if (wasSwiped || !engine || engine.status !== "playing" || isAnimating) return;
+      if (wasSwiped || !engine || engine.status !== "playing") return;
+      if (isAnimating) {
+        if (selectedCell && engine.board && engine.board.isAdjacent(selectedCell.r, selectedCell.c, startCell.r, startCell.c)) {
+          bufferedMove = { r1: selectedCell.r, c1: selectedCell.c, r2: startCell.r, c2: startCell.c, queuedAt: (typeof performance !== "undefined" ? performance.now() : Date.now()) };
+          selectedCell = null;
+        }
+        return;
+      }
 
       if (!selectedCell) {
         selectedCell = startCell;
@@ -1381,7 +1391,70 @@
     });
   }
 
+
+  // v2.8.0 (P2-3): Adaptive Guard — monitors real-time rAF FPS and auto-enables lite-fx on low-end / throttled devices
+  const AdaptiveGuard280 = {
+    rafId: null,
+    frames: 0,
+    windowStart: 0,
+    lowStreak: 0,
+    highStreak: 0,
+    autoLiteOn: false,
+    notified: false,
+    start() {
+      this.stop();
+      this.frames = 0;
+      this.lowStreak = 0;
+      this.highStreak = 0;
+      this.windowStart = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const tick = (now) => {
+        if (!engine || engine.status === "ended") { this.stop(); return; }
+        this.frames++;
+        const dt = now - this.windowStart;
+        if (dt >= 1000) {
+          const fps = (this.frames * 1000) / dt;
+          this.frames = 0;
+          this.windowStart = now;
+          if (engine.status === "playing") {
+            if (fps < 40) {
+              this.lowStreak++;
+              this.highStreak = 0;
+              if (this.lowStreak >= 2 && !document.body.classList.contains("lite-fx")) {
+                document.body.classList.add("lite-fx");
+                this.autoLiteOn = true;
+                if (!this.notified) {
+                  this.notified = true;
+                  if (window.ArenaApp && typeof window.ArenaApp.toast === "function") {
+                    window.ArenaApp.toast("⚡ حارس الإطارات التلقائي: تم تفعيل الوضع السلس لحماية 60 FPS!", false);
+                  }
+                }
+              }
+            } else if (fps >= 52 && this.autoLiteOn) {
+              this.highStreak++;
+              this.lowStreak = 0;
+              if (this.highStreak >= 4) {
+                document.body.classList.remove("lite-fx");
+                this.autoLiteOn = false;
+              }
+            } else {
+              this.lowStreak = Math.max(0, this.lowStreak - 1);
+            }
+          }
+        }
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    },
+    stop() {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    }
+  };
+
   function closeUI() {
+    AdaptiveGuard280.stop();
     clearTimeout(idleHintTimer);
     idleHintTimer = null;
     cancelMoveSteps942();
@@ -1900,6 +1973,7 @@
 
     const startNow = () => {
       const initialState = engine.start();
+      AdaptiveGuard280.start();
       refreshCachedMetrics(engine.board.cols);
       renderBoard(engine.board.getSnapshot(), false);
       updateHUD(initialState);
