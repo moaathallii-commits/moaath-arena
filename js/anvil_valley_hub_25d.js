@@ -602,7 +602,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.7.1</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.8.1</span>
           <div class="av25d-mode-toggle">
             <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ الوادي</button>
             <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>

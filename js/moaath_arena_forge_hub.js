@@ -100,7 +100,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=135";
+      s.src = src + "?v=136";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -282,9 +282,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.8.0",
-    build: 135,
-    catalogVersion: "2.8.0",
+    version: "2.8.1",
+    build: 136,
+    catalogVersion: "2.8.1",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -469,14 +469,19 @@
 
     async _getAuthHeaders(extra = {}) {
       const headers = Object.assign({ "Content-Type": "application/json" }, extra);
+      const raceToken = (p) => Promise.race([
+        Promise.resolve(p).catch(() => ""),
+        new Promise((resolve) => setTimeout(() => resolve(""), 2500))
+      ]);
       try {
-        let token = "";
-        if (typeof this._idTokenProvider === "function") token = (await this._idTokenProvider()) || "";
-        if (!token && global.firebase && global.firebase.auth && global.firebase.auth().currentUser) {
-          token = await global.firebase.auth().currentUser.getIdToken();
+        // Prefer fast local ArenaApp device token first to avoid slow Firebase Auth token refresh stalls on mobile networks!
+        let token = (global.ArenaApp && global.ArenaApp.token) || localStorage.getItem("arena_device_token") || "";
+        if (!token && typeof this._idTokenProvider === "function") {
+          token = (await raceToken(this._idTokenProvider())) || "";
         }
-        if (!token && global.ArenaApp && global.ArenaApp.token) token = global.ArenaApp.token;
-        if (!token) token = localStorage.getItem("arena_device_token") || "";
+        if (!token && global.firebase && global.firebase.auth && global.firebase.auth().currentUser) {
+          token = (await raceToken(global.firebase.auth().currentUser.getIdToken())) || "";
+        }
         if (token) headers["Authorization"] = `Bearer ${token}`;
 
         const devId = localStorage.getItem("arena_device_fp") || "";
@@ -488,11 +493,23 @@
       return headers;
     },
 
-    async apiGet(path) {
+    async apiGet(path, timeoutMs = 15000) {
       const headers = await this._getAuthHeaders();
       delete headers["Content-Type"];
-      const res = await fetch(`${this.workerUrl}${path}`, { method: "GET", headers });
-      return res.json();
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      try {
+        const res = await fetch(`${this.workerUrl}${path}`, {
+          method: "GET",
+          headers,
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        return await res.json().catch(() => ({ ok: false, messageAr: `استجابة غير صالحة (${res.status})` }));
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+        return { ok: false, code: "NETWORK_TIMEOUT", messageAr: err && err.name === "AbortError" ? "انتهت مهلة الاتصال بالخادم — تحقق من الإنترنت وأعد المحاولة." : "تعذّر الاتصال بخادم الأبراج." };
+      }
     },
 
     async apiPost(path, body = {}, opts = {}) {
@@ -500,13 +517,23 @@
       if (opts && opts.idempotent) {
         extra["Idempotency-Key"] = `ma_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       }
+      const timeoutMs = Number((opts && opts.timeoutMs) || 15000);
       const headers = await this._getAuthHeaders(extra);
-      const res = await fetch(`${this.workerUrl}${path}`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body)
-      });
-      return res.json();
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+      try {
+        const res = await fetch(`${this.workerUrl}${path}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        return await res.json().catch(() => ({ ok: false, messageAr: `استجابة غير صالحة (${res.status})` }));
+      } catch (err) {
+        if (timer) clearTimeout(timer);
+        return { ok: false, code: "NETWORK_TIMEOUT", messageAr: err && err.name === "AbortError" ? "انتهت مهلة فتح البوابة (15ث) — تحقق من الشبكة واضغط مجدداً." : "تعذّر الاتصال بخادم الأبراج — أعد المحاولة." };
+      }
     },
 
     async checkHealth() {
