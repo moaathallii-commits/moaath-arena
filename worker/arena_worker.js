@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '2.5.1';
+const ARENA_VERSION = '2.5.2';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -941,6 +941,7 @@ async function handleAdminSolvency(env, config) {
     },
     population: { totalPlayers, verifiedF2P, foundersCount },
     launchSeed: seedObj,
+    usdToSypRate: Number((config && config.usdToSypRate) || 11000),
     quotaMonitor: Object.assign({ day: dayKey, worker_req: 0, gemini_tts: 0, firebase_writes: 0 }, quotaDaily || {}),
     killSwitches
   });
@@ -984,6 +985,27 @@ async function handleAdminTicketsResolve(env, body) {
   return jsonResponse({ ok: true, message: '✅ تم تحديث حالة التذكرة بنجاح.' });
 }
 
+// v2.5.2 (P0): Unified Admin Proxy to Forge Worker via INTER_WORKER_SECRET (single ADMIN_PASS login from admin.html)
+async function handleAdminForgeOpsProxy(env, body) {
+  const rawForge = String(env.FORGE_WORKER_URL || 'https://moaath-arena-forge-worker.moaathallii.workers.dev').trim();
+  // Defensively strip accidental Markdown brackets [url] if present
+  const cleanedForge = rawForge.replace(/^\[+/, '').replace(/\]+$/, '').replace(/\(.*\)$/, '').trim().replace(/\/+$/, '');
+  const headers = { 'Content-Type': 'application/json' };
+  if (env.INTER_WORKER_SECRET) headers['X-Inter-Worker-Secret'] = String(env.INTER_WORKER_SECRET).trim();
+  if (env.ADMIN_API_SECRET) headers['X-Admin-Secret'] = String(env.ADMIN_API_SECRET).trim();
+  try {
+    const resp = await fetch(`${cleanedForge}/api/admin/test-sandbox`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body || {})
+    });
+    const data = await resp.json().catch(() => ({ ok: false, message: `Forge Worker HTTP ${resp.status}` }));
+    return jsonResponse(data, resp.status);
+  } catch (err) {
+    return jsonResponse({ ok: false, code: 'FORGE_PROXY_ERR', message: `تعذّر الاتصال بخادم الحدادة: ${String(err && err.message || err)}` }, 502);
+  }
+}
+
 // Tab 8: Surgical Kill-Switches (<1s sync with Forge Worker via INTER_WORKER_SECRET)
 async function handleAdminKillSwitches(env, body) {
   const cur = await getArenaKillSwitches(env, true);
@@ -1000,7 +1022,7 @@ async function handleAdminKillSwitches(env, body) {
 
   // Instant invalidation push to moaath-arena-forge-worker (<1s response)
   let forgeSynced = false;
-  const forgeUrl = String(env.FORGE_WORKER_URL || '').trim().replace(/\/+$/, '');
+  const forgeUrl = String(env.FORGE_WORKER_URL || '').trim().replace(/^\[+/, '').replace(/\]+$/, '').replace(/\/+$/, '');
   if (forgeUrl) {
     try {
       const headers = { 'Content-Type': 'application/json' };
@@ -1444,6 +1466,8 @@ export default {
             return await handleAdminTicketsResolve(env, body);
           case '/admin/kill-switches':
             return await handleAdminKillSwitches(env, body);
+          case '/admin/forge-ops':
+            return await handleAdminForgeOpsProxy(env, body);
           case '/admin/alpha-gate':
             return await handleAdminAlphaGate(env, body);
           case '/admin/founder/grant':
