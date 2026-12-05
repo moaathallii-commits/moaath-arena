@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '2.5.0';
+const ARENA_VERSION = '2.5.1';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -61,7 +61,7 @@ function getEffectiveEconomyRatios(config = {}) {
     recordSeedPct = Math.max(0, 100 - recordWinnerPct - recordAdminPct);
   }
 
-  const pvpWinnerPct = Math.max(50, Math.min(98, Number(config.pvpWinnerPct ?? 80)));
+  const pvpWinnerPct = Math.max(50, Math.min(98, Number(config.pvpWinnerPct ?? 90)));
   let pvpDefCreatorPct = Math.max(20, Math.min(95, Number(config.pvpDefenseCreatorPct ?? 80)));
   let pvpDefAdminPct = Math.max(0, Math.min(50, Number(config.pvpDefenseAdminPct ?? 10)));
   let pvpDefBountyPct = Math.max(0, Math.min(50, Number(config.pvpDefenseBountyPct ?? 10)));
@@ -360,8 +360,9 @@ function getEffectiveFramesCatalog(config) {
     rarity: 'mythic',
     anim: 'anim-royal',
     price: 0,
-    reqXp: 999999,
-    exclusivePrize: true
+    reqXp: 0,
+    exclusivePrize: true,
+    unlockLabel: '⚒️ يُمنح حصراً لروّاد ومؤسّسي أبراج السندان'
   });
   list.push({
     id: 'frame_supreme_slayer',
@@ -371,8 +372,9 @@ function getEffectiveFramesCatalog(config) {
     rarity: 'mythic',
     anim: 'anim-emperor',
     price: 0,
-    reqXp: 999999,
-    exclusivePrize: true
+    reqXp: 0,
+    exclusivePrize: true,
+    unlockLabel: '👑 يُفتح حصراً بهزيمة الحارس المطلق'
   });
   return list;
 }
@@ -757,11 +759,11 @@ async function getArenaKillSwitches(env, forceRefresh = false) {
   return data;
 }
 
-async function trackQuotaCounter(env, kind = 'worker_req') {
+async function trackQuotaCounter(env, kind = 'worker_req', step = 1) {
   try {
     const dayKey = new Date().toISOString().slice(0, 10);
     const cur = Number((await fbGet(env, `system/quota_daily/${dayKey}/${kind}`)) || 0);
-    await fbPatch(env, `system/quota_daily/${dayKey}`, { [kind]: cur + 1, updatedAt: Date.now() });
+    await fbPatch(env, `system/quota_daily/${dayKey}`, { [kind]: cur + Math.max(1, Number(step || 1)), updatedAt: Date.now() });
   } catch (_) {}
 }
 
@@ -1325,6 +1327,9 @@ export default {
       }
 
       if (request.method !== 'POST') return jsonResponse({ code: 'ERR_METHOD', message: 'POST only' }, 405);
+      if (ctx && typeof ctx.waitUntil === 'function' && Math.random() < 0.1) {
+        ctx.waitUntil(trackQuotaCounter(env, 'worker_req', 10));
+      }
 
       if (!env.FIREBASE_DB_URL || !env.FIREBASE_DB_SECRET) {
         return jsonResponse({
@@ -1650,10 +1655,9 @@ async function handleAdminDashboard(env, config) {
       cashoutRateSYP: Number(config.cashoutRateSYP || 1),
       usdToSypRate: Number(config.usdToSypRate || 150),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
-      weeklyEntryCostPts: Number(config.weeklyEntryCostPts || 10),
+      weeklyEntryCostPts: Number(config.weeklyEntryCostPts || 15),
       ...getEffectiveEconomyRatios(config),
       guardianMaxOverPct: Math.min(100, Math.max(5, Math.floor(Number(config.guardianMaxOverPct || 15)))),
-      ...getEffectiveEconomyRatios(config),
       appRelease: (config && config.appRelease && typeof config.appRelease === 'object')
         ? config.appRelease
         : { versionCode: 96, versionName: '1.0.0', apkUrl: '', changelog: 'الإصدار الرسمي الأول لتطبيق عالم تحديات معاذ.', forceUpdate: false },
@@ -1666,7 +1670,7 @@ async function handleAdminDashboard(env, config) {
       autoCashoutEnabled: Boolean(config.autoCashoutEnabled),
       autoCashoutMaxPts: Number(config.autoCashoutMaxPts || 200),
       autoCashoutMinWins: Number(config.autoCashoutMinWins || 3),
-      minTopupSYP: Number(config.minTopupSYP || 100),
+      minTopupSYP: Number(config.minTopupSYP || 25),
       shamCashCashoutEnabled: Boolean(config.shamCashCashoutEnabled),
       shamCashTopupEnabled: Boolean(config.shamCashTopupEnabled),
       adminShamCashId: String(config.adminShamCashId || ''),
@@ -2011,7 +2015,7 @@ async function handleProfile(env, player, config = {}, request = null) {
       autoCashoutEnabled: Boolean(config.autoCashoutEnabled),
       autoCashoutMaxPts: Number(config.autoCashoutMaxPts || 200),
       autoCashoutMinWins: Number(config.autoCashoutMinWins || 3),
-      minTopupSYP: Number(config.minTopupSYP || 100),
+      minTopupSYP: Number(config.minTopupSYP || 25),
       shamCashCashoutEnabled: Boolean(config.shamCashCashoutEnabled),
       shamCashTopupEnabled: Boolean(config.shamCashTopupEnabled),
       adminShamCashId: String(config.adminShamCashId || ''),
@@ -2214,7 +2218,7 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     if (wt.settled || nowTs < wt.startAt || nowTs >= wt.endAt) {
       return jsonResponse({ code: 'ERR_WEEKLY_CLOSED', message: 'البطولة الأسبوعية لهذه اللعبة غير مفتوحة حالياً.' }, 400);
     }
-    cost = Math.max(1, Number(config.weeklyEntryCostPts || wt.entryFeePts || 10));
+    cost = Math.max(1, Number(config.weeklyEntryCostPts || wt.entryFeePts || 15));
     weeklyCycleId = wt.cycleId;
   } else if (playMode === 'record') {
     const gFees = getEffectiveGameEntryFees(config);
@@ -2915,7 +2919,7 @@ async function verifyRollingLedger(env, player) {
       for (const txKey of Object.keys(days[dayKey])) sumDelta += Number(days[dayKey][txKey].delta || 0);
     }
   }
-  return (Number(player.verifiedCheckpointBalance || 0) + sumDelta) === Number(player.points);
+  return Math.abs((Number(player.verifiedCheckpointBalance || 0) + sumDelta) - Number(player.points || 0)) < 0.02;
 }
 
 async function handleCashoutRequest(env, player, { tierPts, method, shamCashId }, config) {

@@ -308,17 +308,33 @@ export function createSkillMarketHandlers({ fbGet, fbPatch, jsonResponse, checkO
       soldAt: Date.now()
     });
 
-    const newBuyerPts = Math.max(0, buyerPts - price);
+    const newBuyerPts = Math.max(0, Number((buyerPts - price).toFixed(2)));
+    const nowBuyTs = Date.now();
+    const dayKeyBuy = new Date(nowBuyTs).toISOString().slice(0, 10);
     await fbPatch(env, `arena_world/players/${player.phone}`, {
       points: newBuyerPts,
       skillPages: buyerPages,
       unlockedSkills: buyerUnlocked
     });
+    await fbPatch(env, `arena_world/ledger/${player.phone}/${dayKeyBuy}/sk_buy_${listingId}`, {
+      txId: `sk_buy_${listingId}`,
+      type: 'skill_market_buy',
+      delta: -Number(price),
+      at: nowBuyTs
+    }).catch(() => {});
 
     const sellerObj = await fbGet(env, `arena_world/players/${listing.sellerPhone}`);
     if (sellerObj) {
-      const newSellerPts = Number(sellerObj.points || 0) + sellerNet;
+      const newSellerPts = Number((Number(sellerObj.points || 0) + sellerNet).toFixed(2));
       await fbPatch(env, `arena_world/players/${listing.sellerPhone}`, { points: newSellerPts });
+      if (sellerNet > 0) {
+        await fbPatch(env, `arena_world/ledger/${listing.sellerPhone}/${dayKeyBuy}/sk_sell_${listingId}`, {
+          txId: `sk_sell_${listingId}`,
+          type: 'skill_market_sell',
+          delta: Number(sellerNet),
+          at: nowBuyTs
+        }).catch(() => {});
+      }
     }
 
     const meta = SKILL_BOOK_CATALOG.find((s) => s.id === listing.skillId);
