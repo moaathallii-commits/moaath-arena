@@ -44,12 +44,12 @@
   ];
 
   const TOWER_PALETTES = {
-    tower_flame_ash:    { weather: "lava",    tierMult: 1.0, icon: "🔥", shortAr: "اللهب والرماد",   accent: "#f97316", glow: "rgba(249,115,22,0.4)",  bg: "linear-gradient(180deg, #1a090c 0%, #3a140a 52%, #0d0812 100%)", weatherLbl: "🌋 طقس: شرارات حمم بركانية" },
-    tower_frost_storm:  { weather: "frost",   tierMult: 1.2, icon: "❄️", shortAr: "الصقيع والعاصفة", accent: "#38bdf8", glow: "rgba(56,189,248,0.4)",  bg: "linear-gradient(180deg, #051629 0%, #0d2c4a 52%, #060c18 100%)", weatherLbl: "⛈️ طقس: ثلوج وبروق عاصفة" },
-    tower_roots_venom:  { weather: "venom",   tierMult: 1.35,icon: "🌿", shortAr: "الجذور والسموم",  accent: "#22c55e", glow: "rgba(34,197,94,0.4)",   bg: "linear-gradient(180deg, #061b12 0%, #0d3622 52%, #060d12 100%)", weatherLbl: "☠️ طقس: ضباب سام وأبواغ مضيئة" },
-    tower_plague_roots: { weather: "venom",   tierMult: 1.35,icon: "🌿", shortAr: "الجذور والسموم",  accent: "#22c55e", glow: "rgba(34,197,94,0.4)",   bg: "linear-gradient(180deg, #061b12 0%, #0d3622 52%, #060d12 100%)", weatherLbl: "☠️ طقس: ضباب سام وأبواغ مضيئة" },
-    tower_dawn_eclipse: { weather: "eclipse", tierMult: 1.5, icon: "🌑", shortAr: "الكسوف والفجر",   accent: "#a855f7", glow: "rgba(168,85,247,0.42)", bg: "linear-gradient(180deg, #140826 0%, #2a124a 52%, #080916 100%)", weatherLbl: "🌌 طقس: غبار كسوف وهالات كونية" },
-    tower_four_legends: { weather: "legends", tierMult: 2.0, icon: "👑", shortAr: "الأساطير الـ 4",  accent: "#facc15", glow: "rgba(250,204,21,0.46)", bg: "linear-gradient(180deg, #211605 0%, #3b2607 52%, #0a0914 100%)", weatherLbl: "👑 طقس: أشعة العرش وشرارات العناصر" }
+    tower_flame_ash:    { weather: "lava",    tierMult: 1.0, icon: "🔥", shortAr: "الرماد والحديد",   accent: "#f97316", glow: "rgba(249,115,22,0.4)",  bg: "linear-gradient(180deg, #1a090c 0%, #3a140a 52%, #0d0812 100%)", weatherLbl: "🌋 طقس: شرارات حمم بركانية" },
+    tower_frost_storm:  { weather: "frost",   tierMult: 1.2, icon: "❄️", shortAr: "الصقيع الساكن", accent: "#38bdf8", glow: "rgba(56,189,248,0.4)",  bg: "linear-gradient(180deg, #051629 0%, #0d2c4a 52%, #060c18 100%)", weatherLbl: "⛈️ طقس: ثلوج وبروق عاصفة" },
+    tower_roots_venom:  { weather: "venom",   tierMult: 1.35,icon: "🌿", shortAr: "العاصفة المسنّنة",  accent: "#22c55e", glow: "rgba(34,197,94,0.4)",   bg: "linear-gradient(180deg, #061b12 0%, #0d3622 52%, #060d12 100%)", weatherLbl: "☠️ طقس: ضباب سام وأبواغ مضيئة" },
+    tower_plague_roots: { weather: "venom",   tierMult: 1.35,icon: "🌿", shortAr: "العاصفة المسنّنة",  accent: "#22c55e", glow: "rgba(34,197,94,0.4)",   bg: "linear-gradient(180deg, #061b12 0%, #0d3622 52%, #060d12 100%)", weatherLbl: "☠️ طقس: ضباب سام وأبواغ مضيئة" },
+    tower_dawn_eclipse: { weather: "eclipse", tierMult: 1.5, icon: "🌑", shortAr: "السموم والكسوف",   accent: "#a855f7", glow: "rgba(168,85,247,0.42)", bg: "linear-gradient(180deg, #140826 0%, #2a124a 52%, #080916 100%)", weatherLbl: "🌌 طقس: غبار كسوف وهالات كونية" },
+    tower_four_legends: { weather: "legends", tierMult: 2.0, icon: "👑", shortAr: "السندان المطلق",  accent: "#facc15", glow: "rgba(250,204,21,0.46)", bg: "linear-gradient(180deg, #211605 0%, #3b2607 52%, #0a0914 100%)", weatherLbl: "👑 طقس: أشعة العرش وشرارات العناصر" }
   };
 
   function injectStyles() {

@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "2.5.0";
+  const CATALOG_VERSION = "2.5.1";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -23,12 +23,12 @@ const ForgeCatalog = (function () {
   const RARITY_ORDER = ["common", "uncommon", "rare", "epic", "legendary", "mythic"];
 
   const RARITY_META = Object.freeze({
-    common:    { ar: "عادي",     color: "#94a3b8", bg: "rgba(148,163,184,0.16)", substatsCount: 0, dismantlePct: 0.30 },
-    uncommon:  { ar: "جيد",      color: "#4ade80", bg: "rgba(74,222,128,0.16)",  substatsCount: 1, dismantlePct: 0.35 },
-    rare:      { ar: "نادر",     color: "#38bdf8", bg: "rgba(56,189,248,0.18)",  substatsCount: 2, dismantlePct: 0.35 },
-    epic:      { ar: "ملحمي",    color: "#c084fc", bg: "rgba(192,132,252,0.18)", substatsCount: 3, dismantlePct: 0.40 },
-    legendary: { ar: "أسطوري",   color: "#facc15", bg: "rgba(250,204,21,0.20)",  substatsCount: 4, dismantlePct: 0.40 },
-    mythic:    { ar: "خارق",     color: "#fb7185", bg: "rgba(251,113,133,0.22)", substatsCount: 4, dismantlePct: 0.40 }
+    common:    { ar: "عادي",     color: "#94a3b8", bg: "rgba(148,163,184,0.16)", substatsCount: 0, rollCount: 0, dismantlePct: 0.30, dismantleRatio: 0.30 },
+    uncommon:  { ar: "جيد",      color: "#4ade80", bg: "rgba(74,222,128,0.16)",  substatsCount: 1, rollCount: 1, dismantlePct: 0.35, dismantleRatio: 0.35 },
+    rare:      { ar: "نادر",     color: "#38bdf8", bg: "rgba(56,189,248,0.18)",  substatsCount: 2, rollCount: 2, dismantlePct: 0.35, dismantleRatio: 0.35 },
+    epic:      { ar: "ملحمي",    color: "#c084fc", bg: "rgba(192,132,252,0.18)", substatsCount: 3, rollCount: 3, dismantlePct: 0.40, dismantleRatio: 0.40 },
+    legendary: { ar: "أسطوري",   color: "#facc15", bg: "rgba(250,204,21,0.20)",  substatsCount: 4, rollCount: 4, dismantlePct: 0.40, dismantleRatio: 0.40 },
+    mythic:    { ar: "خارق",     color: "#fb7185", bg: "rgba(251,113,133,0.22)", substatsCount: 4, rollCount: 4, dismantlePct: 0.40, dismantleRatio: 0.40 }
   });
 
   const ELEMENTS = Object.freeze({
@@ -715,8 +715,8 @@ const ForgeCatalog = (function () {
 
 if (typeof window !== "undefined") {
   ForgeCatalog.version = ForgeCatalog.CATALOG_VERSION;
-  ForgeCatalog.appVersion = "2.5.0";
-  ForgeCatalog.build = 129;
+  ForgeCatalog.appVersion = "2.5.1";
+  ForgeCatalog.build = 130;
   ForgeCatalog.workerUrl = "https://moaath-arena-forge-worker.moaathallii.workers.dev";
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {

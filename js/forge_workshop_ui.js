@@ -226,7 +226,8 @@
       `;
 
       const canDismantle = tpl.rarity !== "mythic" && tpl.recipe && Object.keys(tpl.recipe).length > 0;
-      const ratio = Math.min(Number((rarityMeta[tpl.rarity] && rarityMeta[tpl.rarity].dismantleRatio) || 0.30), 0.40);
+      const rm = rarityMeta[tpl.rarity] || {};
+      const ratio = Math.min(Number((rm.dismantlePct ?? rm.dismantleRatio) || 0.30), 0.40);
       const dismantleReturns = [];
       if (canDismantle) {
         Object.entries(tpl.recipe).forEach(([mId, qty]) => {

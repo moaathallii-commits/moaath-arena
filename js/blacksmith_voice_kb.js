@@ -565,7 +565,7 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(15,23,42,0.88);border-bottom:1px solid #f59e0b44;gap:6px;flex-wrap:wrap;">
                   <div style="display:flex;align-items:center;gap:6px;">
                     <strong style="color:#fde047;font-size:14px;">🔥 غورون — الحداد الأسطوري</strong>
-                    <span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-weight:900;">3D • +SS</span>
+                    <span style="font-size:9.5px;padding:2px 6px;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-weight:900;">2.5D • +SS</span>
                   </div>
                   <div style="display:flex;align-items:center;gap:5px;">
                     <select id="ma-bs-voice-select" style="background:#0b1120;color:#fde047;border:1px solid #f59e0b66;border-radius:7px;padding:2px 6px;font-size:10px;font-weight:800;">
@@ -767,6 +767,66 @@
           global.BlacksmithRareWeapons250.renderPanel(rHost);
         }
       }
+
+
+      // v2.5.1 (BUG-03): Wire all Commission Wing buttons & filters cleanly
+      host.querySelectorAll(".ma-bs-comm-tower").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.commissionTower = btn.getAttribute("data-ct") || "tower_flame_ash";
+          this.mount(containerId);
+        });
+      });
+
+      host.querySelectorAll(".ma-bs-comm-flt").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this.commissionFilter = btn.getAttribute("data-cf") || "all";
+          this.mount(containerId);
+        });
+      });
+
+      const commStdChk = host.querySelector("#ma-bs-comm-std");
+      if (commStdChk) {
+        commStdChk.addEventListener("change", () => {
+          this.commissionStdOnly = Boolean(commStdChk.checked);
+          this.mount(containerId);
+        });
+      }
+
+      host.querySelectorAll(".ma-bs-claim-wpn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const jobId = btn.getAttribute("data-job");
+          if (!jobId) return;
+          btn.disabled = true;
+          btn.textContent = "⏳...";
+          if (global.MoaathForgeWorkshopUI && typeof global.MoaathForgeWorkshopUI.claimJob === "function") {
+            await global.MoaathForgeWorkshopUI.claimJob(jobId);
+          } else {
+            const r = await hub.apiPost("/api/forge/claim", { job_id: jobId }, { idempotent: true });
+            hub.showToast((r && (r.messageAr || (r.ok ? "✅ تم استلام السلاح!" : "تعذّر الاستلام."))), !(r && r.ok));
+            if (r && r.ok) await hub.syncLiveData();
+          }
+          this.mount(containerId);
+        });
+      });
+
+      host.querySelectorAll(".ma-bs-comm-craft").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const wid = btn.getAttribute("data-wid");
+          if (!wid) return;
+          btn.disabled = true;
+          const prevTxt = btn.textContent;
+          btn.textContent = "🔥 جاري الصياغة...";
+          if (global.MoaathForgeWorkshopUI && typeof global.MoaathForgeWorkshopUI.craft === "function") {
+            await global.MoaathForgeWorkshopUI.craft(wid, Boolean(this.commissionStdOnly));
+          } else {
+            const r = await hub.apiPost("/api/forge/craft", { weapon_id: wid, use_standard_only: Boolean(this.commissionStdOnly) }, { idempotent: true });
+            hub.showToast((r && (r.messageAr || (r.ok ? "🔥 بدأ الصهر على السندان!" : "تحتاج خامات أو رصيداً إضافياً."))), !(r && r.ok));
+            if (r && r.ok) await hub.syncLiveData();
+          }
+          if (btn.isConnected) { btn.disabled = false; btn.textContent = prevTxt; }
+          this.mount(containerId);
+        });
+      });
 
       // Wing switching
       host.querySelectorAll(".ma-bs-wing-btn").forEach((btn) => {

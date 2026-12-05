@@ -1339,7 +1339,14 @@
       const liveMats = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const releases = (hub.liveCatalog && hub.liveCatalog.catalog_releases && hub.liveCatalog.catalog_releases.towers) || {};
       const isSandbox = Boolean(hub.playerState && hub.playerState.is_sandbox);
-      const tickets = (hub.playerState && hub.playerState.daily_tickets) || { used: 0, max: 2, remaining: 2 };
+      const tickets = (hub.playerState && hub.playerState.daily_tickets) || { used: 0, max: 3, remaining: 3 };
+      const ownedWarpScrolls = ownedTools.filter((t) => t.template_id === "tool_warp_scroll" && Number(t.uses_remaining || 0) > 0);
+      const checkpointsMap = (hub.playerState && hub.playerState.tower_checkpoints) || {};
+      const unlockedFloorsSet = new Set([1]);
+      Object.values(checkpointsMap).forEach((tMap) => { Object.keys(tMap || {}).forEach((fl) => { const n = Number(fl); if (n > 1) unlockedFloorsSet.add(n); }); });
+      const unlockedFloorsList = Array.from(unlockedFloorsSet).sort((a, b) => a - b);
+      if (!this.selectedStartFloor || !unlockedFloorsSet.has(Number(this.selectedStartFloor))) this.selectedStartFloor = 1;
+      if (this.selectedGateId !== "silver") this.useEmbersExplore = false;
       const activeRun = client.activeRun;
       const pools = (client.poolsData && client.poolsData.pools) || {};
       const fourTreasury = (client.poolsData && client.poolsData.four_legends_treasury) || { pool_amount: 0 };
@@ -1438,11 +1445,11 @@
           </div>
 
           <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;">2. اختر البوابة:</div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;">
+          <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;">
             ${GATE_OPTIONS.map((g) => {
               const sel = g.id === this.selectedGateId;
               return `
-                <button type="button" class="ma-gate-pick" data-gate="${g.id}" style="padding:7px 4px;border-radius:10px;border:1.5px solid ${sel ? g.color : "#334155"};background:${sel ? "rgba(56,189,248,0.14)" : "#0b1120"};color:#fff;cursor:pointer;text-align:center;">
+                <button type="button" class="ma-gate-pick" data-gate="${g.id}" style="flex:0 0 112px;padding:7px 6px;border-radius:10px;border:1.5px solid ${sel ? g.color : "#334155"};background:${sel ? "rgba(56,189,248,0.14)" : "#0b1120"};color:#fff;cursor:pointer;text-align:center;">
                   <div style="font-size:12px;font-weight:800;color:${g.color};">${g.name}</div>
                   <div style="font-size:10px;color:#cbd5e1;">${g.range}</div>
                   <div style="font-size:10px;color:#94a3b8;">${g.fee}</div>
@@ -1453,8 +1460,22 @@
 
           <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:${tickets.remaining > 0 ? "#fde047" : "#64748b"};cursor:pointer;background:#0b1120;padding:7px 9px;border-radius:8px;border:1px solid #1e293b;">
             <input type="checkbox" id="ma-free-ticket-chk" ${this.useFreeTicket && tickets.remaining > 0 ? "checked" : ""} ${tickets.remaining <= 0 ? "disabled" : ""} style="width:auto;" />
-            <span>استخدام تذكرة يومية مجانية (خامات تدريب للتصنيع — الدخول المدفوع يمنح خامات أصلية قابلة للبيع)</span>
+            <span>استخدام تذكرة يومية مجانية للبرج 1 (${tickets.remaining}/${tickets.max} متبقية — خامات تدريب)</span>
           </label>
+
+          ${this.selectedGateId === "silver" ? `
+          <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#fb923c;cursor:pointer;background:rgba(249,115,22,0.10);padding:7px 9px;border-radius:8px;border:1px solid rgba(249,115,22,0.45);margin-top:6px;">
+            <input type="checkbox" id="ma-embers-explore-chk" ${this.useEmbersExplore ? "checked" : ""} style="width:auto;" />
+            <span>🔥 استكشاف البرج الثاني بجمر السندان (20 جمر — خامات تدريب للتصنيع بدون صرف سبائك)</span>
+          </label>` : ""}
+
+          ${unlockedFloorsList.length > 1 ? `
+          <div style="margin-top:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0b1120;padding:6px 9px;border-radius:8px;border:1px solid #334155;">
+            <span style="font-size:11px;color:#7dd3fc;font-weight:800;">🚪 نقطة البداية (محطة حفظ):</span>
+            <select id="ma-start-floor-sel" style="background:#020617;color:#fde047;border:1px solid #38bdf866;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:800;">
+              ${unlockedFloorsList.map((fl) => `<option value="${fl}" ${Number(this.selectedStartFloor) === fl ? "selected" : ""}>طابق ${fl}${[100,200,300,400].includes(fl) ? " (يتطلب مخطوطة قفز)" : ""}</option>`).join("")}
+            </select>
+          </div>` : ""}
 
           ${toolsBeltHtml}
         </div>
@@ -1553,6 +1574,19 @@
           this.mount(containerId);
         });
       });
+      const embChk = host.querySelector("#ma-embers-explore-chk");
+      if (embChk) {
+        embChk.addEventListener("change", () => {
+          this.useEmbersExplore = Boolean(embChk.checked);
+          if (this.useEmbersExplore) this.useFreeTicket = false;
+        });
+      }
+      const sfSel = host.querySelector("#ma-start-floor-sel");
+      if (sfSel) {
+        sfSel.addEventListener("change", () => {
+          this.selectedStartFloor = Math.max(1, Number(sfSel.value || 1));
+        });
+      }
       const freeChk = host.querySelector("#ma-free-ticket-chk");
       if (freeChk) {
         freeChk.addEventListener("change", () => {
@@ -1603,12 +1637,17 @@
           btn.removeAttribute("data-confirmed-overwrite");
           btn.disabled = true;
           btn.textContent = "⏳ جاري فتح بوابة البرج...";
+          const reqStartFl = Math.max(1, Number(this.selectedStartFloor || 1));
+          const needWarp = [100, 200, 300, 400].includes(reqStartFl);
+          const warpId = needWarp && ownedWarpScrolls[0] ? ownedWarpScrolls[0].instance_id : null;
           const res = await client.startRun({
             towerId,
             gateId: this.selectedGateId,
             weaponInstanceId: this.selectedWeaponId,
-            startFloor: 1,
+            startFloor: reqStartFl,
             useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
+            useEmbersExplore: Boolean(this.useEmbersExplore && this.selectedGateId === "silver"),
+            warpToolId: warpId,
             equippedTools: this.selectedToolIds
           });
           if (global.MoaathForgeVfxSfx) {
@@ -1667,12 +1706,17 @@
             btnEl.removeAttribute("data-confirmed-overwrite");
             btnEl.disabled = true;
             btnEl.textContent = "⏳ جاري فتح بوابة البرج...";
+            const reqStartFl = Math.max(1, Number(this.selectedStartFloor || 1));
+            const needWarp = [100, 200, 300, 400].includes(reqStartFl);
+            const warpId = needWarp && ownedWarpScrolls[0] ? ownedWarpScrolls[0].instance_id : null;
             const res = await client.startRun({
               towerId,
               gateId: this.selectedGateId,
               weaponInstanceId: this.selectedWeaponId,
-              startFloor: 1,
+              startFloor: reqStartFl,
               useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
+              useEmbersExplore: Boolean(this.useEmbersExplore && this.selectedGateId === "silver"),
+              warpToolId: warpId,
               equippedTools: this.selectedToolIds
             });
             if (global.MoaathForgeVfxSfx) {

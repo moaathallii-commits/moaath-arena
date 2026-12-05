@@ -88,7 +88,7 @@
     tool_bomb_defuser: "يكشف القنابل الموقوتة للزعماء ويُبطلها فوراً مع كشف المكعبات المخفية.",
     tool_bomb_detector: "يكشف القنابل الموقوتة للزعماء ويُبطلها فوراً مع كشف المكعبات المخفية.",
     tool_chrono_vial: "يجمّد مؤقت القتال مؤقتاً لتنفيذ كومبو قاتل.",
-    tool_field_oil: "يُصلح +40% من متانة سلاحك ميدانياً داخل البرج.",
+    tool_field_oil: "يُصلح +50% من متانة سلاحك ميدانياً داخل البرج.",
     tool_arcane_charge: "يشحن طاقة كتاب المهارات السحري فوراً.",
     tool_master_temper: "يرفع نسبة نجاح تطوير السلاح في السندان بنسبة +15%."
   };
@@ -97,7 +97,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=129";
+      s.src = src + "?v=130";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -279,9 +279,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.4.2",
-    build: 128,
-    catalogVersion: "2.0.0",
+    version: "2.5.1",
+    build: 130,
+    catalogVersion: "2.5.1",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -615,7 +615,7 @@
           if (this.playerState && typeof this.playerState === "object") {
             this.playerState.arena_points = Number(global.ArenaApp.profile.points);
           }
-          this.updateStatusBadge();
+          this._refreshHeaderStatus();
         }
         this.renderTab(this.activeTab);
         await this.syncLiveData();
@@ -836,7 +836,7 @@
 
     async init() {
       if (this.ready) return true;
-      for (const mod of MODULE_LIST) await loadScript(mod);
+      for (const mod of MODULE_LIST) { try { await loadScript(mod); } catch (modErr) { console.warn("[ForgeHub] Module skipped:", mod, modErr); } }
       if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.init();
       if (global.MoaathLocalCache && global.FORGE_CATALOG) {
         global.MoaathLocalCache.preloadIcons(global.FORGE_CATALOG.getAllAssetPaths());

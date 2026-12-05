@@ -271,12 +271,24 @@
   // --------------------------------------------------------------------------
   function getActiveEquippedWeaponId() {
     try {
-      const st = window.MoaathForgeHub && window.MoaathForgeHub.state;
-      const eqId = (st && st.equippedWeaponId) || localStorage.getItem("moaath_equipped_weapon_id") || "";
-      if (!eqId) return "";
-      if (WEAPON_MAP[eqId]) return eqId;
-      const wObj = st && st.weapons && st.weapons[eqId];
-      return (wObj && WEAPON_MAP[wObj.templateId]) ? wObj.templateId : "";
+      const cs = window.MoaathExtractionTowerUI && window.MoaathExtractionTowerUI._combatState;
+      if (cs && cs.weaponTemplateId && WEAPON_MAP[cs.weaponTemplateId]) return cs.weaponTemplateId;
+
+      const ar = window.MoaathForgeTowerClient && window.MoaathForgeTowerClient.activeRun;
+      if (ar && ar.weapon_template_id && WEAPON_MAP[ar.weapon_template_id]) return ar.weapon_template_id;
+
+      const hub = window.MoaathForgeHub;
+      const ps = hub && (hub.playerState || hub.state);
+      const invWpns = (ps && ps.inventory && ps.inventory.weapons) || (ps && ps.weapons) || {};
+      const selInst = (window.MoaathExtractionTowerUI && window.MoaathExtractionTowerUI.selectedWeaponId)
+        || (ps && ps.equippedWeaponId)
+        || localStorage.getItem("moaath_equipped_weapon_id")
+        || "";
+      if (!selInst) return "";
+      if (WEAPON_MAP[selInst]) return selInst;
+      const wObj = invWpns[selInst];
+      const tplId = wObj && (wObj.template_id || wObj.templateId);
+      return (tplId && WEAPON_MAP[tplId]) ? tplId : "";
     } catch (_) {
       return "";
     }
