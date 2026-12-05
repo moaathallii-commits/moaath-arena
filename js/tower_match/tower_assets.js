@@ -8,7 +8,7 @@
   const TILE_DEFS = {
     sword:   { id: "sword",   name: "سيف الهجوم",   color: "#ef4444", glow: "rgba(239,68,68,0.55)",  src: "./assets/tower_match/tile_sword.png" },
     clock:   { id: "clock",   name: "ساعة الزمن",   color: "#38bdf8", glow: "rgba(56,189,248,0.55)", src: "./assets/tower_match/tile_clock.png" },
-    coin:    { id: "coin",    name: "عملة معاذ",    color: "#facc15", glow: "rgba(250,204,21,0.55)", src: "./assets/tower_match/tile_coin.png" },
+    coin:    { id: "coin",    name: "سبيكة السندان",    color: "#facc15", glow: "rgba(250,204,21,0.55)", src: "./assets/tower_match/tile_coin.png" },
     star:    { id: "star",    name: "نجمة المهارة", color: "#c084fc", glow: "rgba(192,132,252,0.55)",src: "./assets/tower_match/tile_star.png" },
     emerald: { id: "emerald", name: "زمردة القوة",  color: "#10b981", glow: "rgba(16,185,129,0.55)", src: "./assets/tower_match/tile_emerald.png" },
     bolt:    { id: "bolt",    name: "صاعقة الكومبو",color: "#f97316", glow: "rgba(249,115,22,0.55)", src: "./assets/tower_match/tile_bolt.png" }
@@ -64,7 +64,7 @@
         accent: "#f43f5e",
         bgTop: "#2a0714",
         bgBot: "#090510",
-        src: `./assets/chars/${nemesisMeta.holderCharacterId || 'buddy'}.jpg`,
+        src: `./assets/chars/${(window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(nemesisMeta.holderCharacterId) : (nemesisMeta.holderCharacterId || 'hero_kael'))}.webp`,
         ability: `النسخة الشريرة للبطل السابق (${nemesisMeta.holderName}) — درع عالٍ وهجمات ظلامية شرسة!`
       };
     }

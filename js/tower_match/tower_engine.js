@@ -15,28 +15,48 @@
   const QUESTS_KEY = "moaath_tower_daily_quests_v1";
 
   const PERSONA_SKILLS = {
-    // === 9 شخصيات أساسية (متوازنة 100% تنافسياً) ===
-    buddy:     { id: "buddy",     name: "بندق الودود",     tier: "standard", archetype: "time",   quote: "يا سلام عليك! كفو!",       skillName: "دفعة ترحيبية",  skillType: "hint_and_time",   passive: { startTimeBonus: 2 },                  skillPower: { addSec: 3.5, directDmg: 30, showHint: true } },
-    lolo:      { id: "lolo",      name: "لولو النشيطة",    tier: "standard", archetype: "attack", quote: "سرعة البرق! كمّل!",       skillName: "ومضة السرعة",   skillType: "convert_and_dmg", passive: { scoreMult: 1.06 },                    skillPower: { convertTo: "bolt", count: 4, directDmg: 35 } },
-    noor:      { id: "noor",      name: "نور الهادئة",     tier: "standard", archetype: "time",   quote: "هدوء وتركيز.. ضربة رائعة!",skillName: "سكينة الزمن",   skillType: "freeze_time",     passive: { clockBonusSec: 0.35 },                skillPower: { freezeSec: 5, addSec: 2 } },
-    chef:      { id: "chef",      name: "الشيف الماهر",    tier: "standard", archetype: "attack", quote: "وصفة نارية على أصولها!",  skillName: "وصفة الهجوم",   skillType: "convert_and_dmg", passive: { swordDmgMult: 1.08 },                 skillPower: { convertTo: "sword", count: 4, directDmg: 35 } },
-    pastry:    { id: "pastry",    name: "ليث الخيميائي",  tier: "standard", archetype: "logic",  quote: "أحلى كومبو في الساحة!",   skillName: "مكافأة الضيافة",skillType: "coin_burst",      passive: { coinScoreMult: 1.08 },                skillPower: { bonusScore: 180, addSec: 2 } },
-    athlete:   { id: "athlete",   name: "البطل الرياضي",   tier: "standard", archetype: "attack", quote: "قوة ولياقة! لا تتوقف!",   skillName: "ضربة الاندفاع", skillType: "blast_row",       passive: { comboDmgMult: 1.10 },                 skillPower: { directDmg: 50 } },
-    sheikh:    { id: "sheikh",    name: "شيخ الشباب",      tier: "standard", archetype: "attack", quote: "فزعة الأبطال! أبدعت!",    skillName: "فزعة الساحة",   skillType: "blast_row",       passive: { skillChargeMult: 1.10 },              skillPower: { directDmg: 45, addSec: 1.5 } },
-    saver:     { id: "saver",     name: "خبير التوفير",    tier: "standard", archetype: "logic",  quote: "صفقة رابحة 100%!",        skillName: "صفقة ذكية",     skillType: "coin_burst",      passive: { safeRetainBonus: 0.08 },              skillPower: { bonusScore: 200, directDmg: 20 } },
-    homemaker: { id: "homemaker", name: "طارق قائد الميدان",    tier: "standard", archetype: "logic",  quote: "ترتيب ونظام ولا أروع!",   skillName: "ترتيب اللوحة",  skillType: "convert_and_dmg", passive: { bossDmgMult: 1.10 },                  skillPower: { convertTo: "emerald", count: 4, directDmg: 35 } },
-
-    // === 9 شخصيات VIP (نفس السقف التنافسي العادل تماماً — تميّزها في XP والـ Cashback والهيبة) ===
-    coach_sakhr:    { id: "coach_sakhr",    name: "كابتن صخر",    tier: "vip", archetype: "attack", quote: "حطّم البرج بقوة الصخر!",     skillName: "زلزال الصخر",    skillType: "blast_row",       passive: { swordDmgMult: 1.08 },    skillPower: { directDmg: 52 } },
-    grand_chef:     { id: "grand_chef",     name: "الشيف الذهبي", tier: "vip", archetype: "attack", quote: "وليمة انتصار ذهبية!",         skillName: "الوليمة الذهبية", skillType: "convert_and_dmg", passive: { scoreMult: 1.06 },       skillPower: { convertTo: "sword", count: 4, directDmg: 35 } },
-    princess_layla: { id: "princess_layla", name: "الأميرة ليلى", tier: "vip", archetype: "time",   quote: "أداء ملكي لا يُضاهى!",        skillName: "هالة الملوك",    skillType: "freeze_time",     passive: { clockBonusSec: 0.35 },   skillPower: { freezeSec: 5, addSec: 2 } },
-    butler_farid:   { id: "butler_farid",   name: "السيد فريد",   tier: "vip", archetype: "logic",  quote: "خزينة الذهب تمتليء يا سيدي!", skillName: "خزينة الذهب",    skillType: "coin_burst",      passive: { coinScoreMult: 1.08 },   skillPower: { bonusScore: 200, addSec: 1.5 } },
-    friend_fadi:    { id: "friend_fadi",    name: "فادي الفرفوش", tier: "vip", archetype: "attack", quote: "يا عيني على الفرفشة والكومبو!",skillName: "فرفشة الكومبو", skillType: "convert_and_dmg", passive: { skillChargeMult: 1.10 }, skillPower: { convertTo: "bolt", count: 4, directDmg: 35 } },
-    anime_zain:     { id: "anime_zain",     name: "كابتن زين",    tier: "vip", archetype: "attack", quote: "عاصفة النصر لا تُقهر!",       skillName: "عاصفة النصر",    skillType: "blast_row",       passive: { comboDmgMult: 1.10 },    skillPower: { directDmg: 52 } },
-    anime_ryu:      { id: "anime_ryu",      name: "المحقق ريو",   tier: "vip", archetype: "logic",  quote: "كل حركة محسوبة بدقة!",        skillName: "بصيرة المحقق",   skillType: "hint_and_time",   passive: { bossDmgMult: 1.10 },     skillPower: { addSec: 3.5, directDmg: 30, showHint: true } },
-    anime_ritaj:    { id: "anime_ritaj",    name: "ريتاج",        tier: "vip", archetype: "logic",  quote: "انفجار بهجة ونقاط!",          skillName: "انفجار البهجة",  skillType: "blast_row",       passive: { scoreMult: 1.06 },       skillPower: { directDmg: 45, bonusScore: 100 } },
-    friend_saad:    { id: "friend_saad",    name: "الصديق سعد",   tier: "vip", archetype: "time",   quote: "ثبات وإتقان.. أحسنت!",        skillName: "بركة الثبات",    skillType: "freeze_time",     passive: { startTimeBonus: 2 },     skillPower: { freezeSec: 5, addSec: 2 } }
+    hero_kael: { id: "hero_kael", name: "كايل — نصل السندان", tier: "standard", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "ضربة اللهب", skillType: "hint_and_time", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { addSec: 3.5, directDmg: 36, showHint: true } },
+    hero_lyra: { id: "hero_lyra", name: "ليرا — عدّاءة الزمن", tier: "standard", guild: "tempo", archetype: "time", quote: "باسم نقابة الزمن!", skillName: "ومضة الساعة", skillType: "blast_row", passive: { startTimeBonus: 2, skillChargeMult: 1.42 }, skillPower: { directDmg: 54 } },
+    hero_sera: { id: "hero_sera", name: "سيرا — حارسة الفجر", tier: "standard", guild: "dawn", archetype: "time", quote: "باسم نقابة الفجر!", skillName: "درع الإشراق", skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { freezeSec: 4.0, directDmg: 40 } },
+    hero_vulkan: { id: "hero_vulkan", name: "فولكان — صاهر الحديد", tier: "standard", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "حمم الأتون", skillType: "blast_row", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 54 } },
+    hero_elara: { id: "hero_elara", name: "إيلارا — خيميائية الرمل", tier: "standard", guild: "tempo", archetype: "logic", quote: "باسم نقابة الزمن!", skillName: "رمل التوازن", skillType: "convert_swords", passive: { startTimeBonus: 2, skillChargeMult: 1.42 }, skillPower: { directDmg: 42, count: 4 } },
+    hero_zane: { id: "hero_zane", name: "زين — صاعقة الوادي", tier: "standard", guild: "storm", archetype: "attack", quote: "باسم نقابة العاصفة!", skillName: "اندفاع الرعد", skillType: "blast_row", passive: { comboMultBonus: 0.08, skillChargeMult: 1.42 }, skillPower: { directDmg: 54 } },
+    hero_thorin: { id: "hero_thorin", name: "ثورين — عميد المطرقة", tier: "standard", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "زلزال السندان", skillType: "convert_swords", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 42, count: 4 } },
+    hero_darius: { id: "hero_darius", name: "داريوس — حارس الخزائن", tier: "standard", guild: "dawn", archetype: "logic", quote: "باسم نقابة الفجر!", skillName: "بصيرة السبائك", skillType: "hint_and_time", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { addSec: 3.5, directDmg: 36, showHint: true } },
+    hero_freya: { id: "hero_freya", name: "فريا — درع الوادي", tier: "standard", guild: "dawn", archetype: "logic", quote: "باسم نقابة الفجر!", skillName: "تطهير الساحة", skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { freezeSec: 4.0, directDmg: 40 } },
+    hero_magnus: { id: "hero_magnus", name: "ماغنوس — عملاق الصهارة", tier: "vip", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "مطرقة البركان", skillType: "blast_row", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 54 } },
+    hero_valerian: { id: "hero_valerian", name: "فاليريان — سيد الفولاذ", tier: "vip", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "وهج الصهر", skillType: "convert_swords", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 42, count: 4 } },
+    hero_auria: { id: "hero_auria", name: "أوريا — أميرة الفجر", tier: "vip", guild: "dawn", archetype: "time", quote: "باسم نقابة الفجر!", skillName: "هالة الشروق", skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { freezeSec: 4.0, directDmg: 40 } },
+    hero_nyx: { id: "hero_nyx", name: "نيكس — شبح العاصفة", tier: "vip", guild: "storm", archetype: "logic", quote: "باسم نقابة العاصفة!", skillName: "قطع الظلال", skillType: "convert_swords", passive: { comboMultBonus: 0.08, skillChargeMult: 1.42 }, skillPower: { directDmg: 42, count: 4 } },
+    hero_orion: { id: "hero_orion", name: "أوريون — راصد النجوم", tier: "vip", guild: "tempo", archetype: "time", quote: "باسم نقابة الزمن!", skillName: "مدار الكواكب", skillType: "hint_and_time", passive: { startTimeBonus: 2, skillChargeMult: 1.42 }, skillPower: { addSec: 3.5, directDmg: 36, showHint: true } },
+    hero_raiden: { id: "hero_raiden", name: "رايدن — إمبراطور البرق", tier: "vip", guild: "storm", archetype: "attack", quote: "باسم نقابة العاصفة!", skillName: "عاصفة الصواعق", skillType: "blast_row", passive: { comboMultBonus: 0.08, skillChargeMult: 1.42 }, skillPower: { directDmg: 54 } },
+    hero_musashi: { id: "hero_musashi", name: "موساشي — ساموراي الظل", tier: "vip", guild: "storm", archetype: "logic", quote: "باسم نقابة العاصفة!", skillName: "سيف السكون", skillType: "convert_swords", passive: { comboMultBonus: 0.08, skillChargeMult: 1.42 }, skillPower: { directDmg: 42, count: 4 } },
+    hero_kronos: { id: "hero_kronos", name: "كرونوس — حارس الساعات", tier: "vip", guild: "tempo", archetype: "time", quote: "باسم نقابة الزمن!", skillName: "تجميد الدهر", skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, skillChargeMult: 1.42 }, skillPower: { freezeSec: 4.0, directDmg: 40 } },
+    hero_solaris: { id: "hero_solaris", name: "سولاريس — أسطورة الضياء", tier: "vip", guild: "dawn", archetype: "time", quote: "باسم نقابة الفجر!", skillName: "شعاع المجرة", skillType: "blast_row", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 54 } }
   };
+
+  const LEGACY_HERO_ALIASES_V3 = {
+  buddy: 'hero_kael',
+  lolo: 'hero_lyra',
+  noor: 'hero_sera',
+  chef: 'hero_vulkan',
+  pastry: 'hero_elara',
+  athlete: 'hero_zane',
+  sheikh: 'hero_thorin',
+  saver: 'hero_darius',
+  homemaker: 'hero_freya',
+  coach_sakhr: 'hero_magnus',
+  grand_chef: 'hero_valerian',
+  princess_layla: 'hero_auria',
+  butler_farid: 'hero_nyx',
+  friend_fadi: 'hero_orion',
+  anime_zain: 'hero_raiden',
+  anime_ryu: 'hero_musashi',
+  anime_ritaj: 'hero_kronos',
+  friend_saad: 'hero_solaris'
+};
+  Object.entries(LEGACY_HERO_ALIASES_V3).forEach(([oldId, newId]) => { if (!PERSONA_SKILLS[oldId] && PERSONA_SKILLS[newId]) PERSONA_SKILLS[oldId] = PERSONA_SKILLS[newId]; });
+
 
   const FLOOR_MODIFIERS = [
     { id: "sword_storm", label: "⚔️ سيوف ×1.5", swordMult: 1.5 },
@@ -124,7 +144,9 @@
       this.nemesisBoss = config.nemesisBoss || null; // 'record' | 'pvp' | 'practice' | 'daily_boss' | 'hardcore'
       this.seed = config.seed || (this.mode === "daily_boss" ? `daily_${getTodayKey()}` : `tower_${Date.now()}`);
       this.sessionId = config.sessionId || null;
-      this.personaId = PERSONA_SKILLS[config.personaId] ? config.personaId : "buddy";
+      const normPId = (LEGACY_HERO_ALIASES_V3[config.personaId] || config.personaId || "hero_kael");
+      this.personaId = PERSONA_SKILLS[normPId] ? normPId : "hero_kael";
+      this.towerId = String(config.towerId || (typeof window !== "undefined" && window.__ACTIVE_EXTRACTION_TOWER_ID__) || "tower_flame_ash");
       this.persona = PERSONA_SKILLS[this.personaId];
       this.activeItem = config.activeItem || null;
       this.equippedSkillId = String(config.equippedSkillId || "").trim();
@@ -757,7 +779,7 @@
         accent: info.color,
         bgTop: "#24041c",
         bgBot: "#080312",
-        src: `./assets/guardians/${info.charId}_evil.jpg?v=48`,
+        src: `./assets/guardians/${LEGACY_HERO_ALIASES_V3[info.charId] || info.charId}_evil.webp?v=133`,
         isNemesis: true,
         isSupreme: true,
         ability: `قوة الضربات والنقاط ${scfg.phase1RatePct}% • غضب عند ${scfg.rageTriggerPct}% HP`
@@ -1176,7 +1198,7 @@
       }
 
       const prevReady = this.skillCharge >= 100;
-      const chargeGain = (byType.star * 14 + t.clearedCount * 2.2) * (chargeMult + (bMod.skillChargePct || 0));
+      const chargeGain = Math.max(14, (byType.star * 15 + t.clearedCount * 3.1)) * (chargeMult + (bMod.skillChargePct || 0));
       this.skillCharge = Math.min(100, Math.round(this.skillCharge + chargeGain));
       if (!prevReady && this.skillCharge >= 100) this._emit("skillReady", { persona: this.persona });
 

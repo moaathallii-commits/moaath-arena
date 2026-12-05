@@ -170,10 +170,31 @@
 
       /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
       .tm-board-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; width: 100%; padding: 2px 0; position: relative; overflow: hidden; }
-      body.ma-in-extraction-mode .tm-shell { padding-bottom: 94px !important; box-sizing: border-box !important; }
-      body.ma-in-extraction-mode .tm-board-box { width: min(92vw, 368px, 39vh) !important; height: min(122vw, 488px, 52vh) !important; }
-      body.ma-in-extraction-mode .tm-skill-bar { position: relative; z-index: 2150008; margin-bottom: 3px; }
-      body.ma-in-extraction-mode .ma-hub-toast { bottom: auto !important; top: 54px !important; z-index: 2150099 !important; }
+      /* v2.7.0: Spacious Board Restoration in Extraction Mode + Compact Top/Bottom Chrome */
+      body.ma-in-extraction-mode .tm-shell { padding: 3px 6px 70px 6px !important; box-sizing: border-box !important; }
+      body.ma-in-extraction-mode .tm-hud { margin-bottom: 2px !important; }
+      body.ma-in-extraction-mode .tm-map-row { margin-bottom: 2px !important; }
+      body.ma-in-extraction-mode .tm-buffs-row:empty { display: none !important; height: 0 !important; min-height: 0 !important; }
+      body.ma-in-extraction-mode .tm-stage { padding: 4px 7px !important; margin-bottom: 3px !important; }
+      body.ma-in-extraction-mode .tm-avatar { width: 40px !important; height: 40px !important; }
+      body.ma-in-extraction-mode .tm-board-wrap { padding: 1px 0 !important; }
+      body.ma-in-extraction-mode .tm-board-box { width: min(96vw, 412px, 46vh) !important; height: min(128vw, 548px, 61vh) !important; max-height: 100% !important; }
+      body.ma-in-extraction-mode .tm-skill-bar { position: relative; z-index: 2150008; margin: 2px 0 2px !important; }
+      body.ma-in-extraction-mode .ma-hub-toast { bottom: auto !important; top: 52px !important; z-index: 2150099 !important; }
+
+      /* v2.7.0: Per-Tower Visual Board/Tile Frame Identity (Preserves 6-Tile Muscle Memory + 5 Distinct Worlds) */
+      #moaathTowerOverlay.tower-theme-flame .tm-board-box { border: 2px solid #f97316 !important; box-shadow: 0 0 24px rgba(249,115,22,0.34), inset 0 0 22px rgba(220,38,38,0.22) !important; background: radial-gradient(circle at 50% 35%, rgba(69,10,10,0.92), rgba(15,23,42,0.96)) !important; }
+      #moaathTowerOverlay.tower-theme-frost .tm-board-box { border: 2px solid #38bdf8 !important; box-shadow: 0 0 24px rgba(56,189,248,0.34), inset 0 0 22px rgba(14,165,233,0.22) !important; background: radial-gradient(circle at 50% 35%, rgba(8,47,73,0.92), rgba(15,23,42,0.96)) !important; }
+      #moaathTowerOverlay.tower-theme-storm .tm-board-box { border: 2px solid #22c55e !important; box-shadow: 0 0 24px rgba(34,197,94,0.34), inset 0 0 22px rgba(16,185,129,0.22) !important; background: radial-gradient(circle at 50% 35%, rgba(6,46,28,0.92), rgba(15,23,42,0.96)) !important; }
+      #moaathTowerOverlay.tower-theme-eclipse .tm-board-box { border: 2px solid #a855f7 !important; box-shadow: 0 0 24px rgba(168,85,247,0.38), inset 0 0 22px rgba(126,34,206,0.24) !important; background: radial-gradient(circle at 50% 35%, rgba(36,12,68,0.92), rgba(15,23,42,0.96)) !important; }
+      #moaathTowerOverlay.tower-theme-omega .tm-board-box { border: 2px solid #facc15 !important; box-shadow: 0 0 30px rgba(250,204,21,0.48), inset 0 0 26px rgba(239,68,68,0.25) !important; background: radial-gradient(circle at 50% 35%, rgba(56,28,6,0.92), rgba(10,12,24,0.97)) !important; }
+
+      /* v2.7.0: Rising Century Prestige Glow on Board & Tiles every 100 Floors (100/200/300/400/500) */
+      #moaathTowerOverlay.century-tier-1 .tm-board-box { box-shadow: 0 0 26px rgba(251,146,60,0.42), inset 0 0 18px rgba(251,146,60,0.22) !important; }
+      #moaathTowerOverlay.century-tier-2 .tm-board-box { box-shadow: 0 0 30px rgba(56,189,248,0.50), inset 0 0 22px rgba(56,189,248,0.26) !important; }
+      #moaathTowerOverlay.century-tier-3 .tm-board-box { box-shadow: 0 0 34px rgba(168,85,247,0.55), inset 0 0 26px rgba(168,85,247,0.28) !important; }
+      #moaathTowerOverlay.century-tier-4 .tm-board-box { box-shadow: 0 0 38px rgba(250,204,21,0.62), inset 0 0 28px rgba(250,204,21,0.30) !important; }
+      #moaathTowerOverlay.century-tier-5 .tm-board-box { box-shadow: 0 0 44px rgba(244,63,94,0.72), inset 0 0 34px rgba(250,204,21,0.36) !important; }
       .tm-board-box { position: relative; width: min(94vw, 390px, 44vh); height: min(125vw, 520px, 59vh); background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(212, 175, 55, 0.4); border-radius: 16px; padding: 5px; box-sizing: border-box; touch-action: none; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); overflow: hidden; contain: layout style paint; }
       .tm-board-layer { position: relative; width: 100%; height: 100%; transform: translateZ(0); }
       /* v99 Level 3: عند عمل محرك PixiJS/WebGL تصبح أحجار DOM شفافة للمس فقط بصفر تكلفة رسم مكرر */
@@ -604,7 +625,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.6.0 • Build #132</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.7.0 • Build #133</div>
         </div>
       </div>
 
@@ -1424,13 +1445,33 @@
     selectedCell = null; hintPair = null; lastWarnSec = -1; isAnimating = false; bufferedMove = null;
 
     if (engine) engine.destroy();
+    const applyTowerVisualTheme270 = (tId, flNum) => {
+      const ovEl = document.getElementById("moaathTowerOverlay");
+      if (!ovEl) return;
+      ovEl.classList.remove("tower-theme-flame", "tower-theme-frost", "tower-theme-storm", "tower-theme-eclipse", "tower-theme-omega",
+        "century-tier-1", "century-tier-2", "century-tier-3", "century-tier-4", "century-tier-5");
+      const mapT = {
+        tower_flame_ash: "tower-theme-flame",
+        tower_frost_storm: "tower-theme-frost",
+        tower_roots_venom: "tower-theme-storm",
+        tower_plague_roots: "tower-theme-storm",
+        tower_dawn_eclipse: "tower-theme-eclipse",
+        tower_four_legends: "tower-theme-omega"
+      };
+      if (tId && mapT[tId]) ovEl.classList.add(mapT[tId]);
+      const cTier = Math.min(5, Math.floor(Math.max(0, Number(flNum || 1)) / 100));
+      if (cTier >= 1) ovEl.classList.add(`century-tier-${cTier}`);
+    };
+    applyTowerVisualTheme270(options.towerId || window.__ACTIVE_EXTRACTION_TOWER_ID__, options.startFloor || 1);
+
     engine = new window.MoaathTowerEngine.TowerEngine({
       mode: options.mode || "record",
       rows: options.rows || 8,
       cols: options.cols || 6,
       seed: options.seed,
       sessionId: options.sessionId || null,
-      personaId: options.personaId || "buddy",
+      towerId: options.towerId || window.__ACTIVE_EXTRACTION_TOWER_ID__ || "tower_flame_ash",
+      personaId: (window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(options.personaId) : (options.personaId || "hero_kael")),
       activeItem: options.activeItem || null,
       equippedSkillId: options.equippedSkillId || (window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.equippedSkillId) || "",
       equippedSkillName: options.equippedSkillName || "",
@@ -1666,6 +1707,7 @@
       setTimeout(() => stage.classList.remove("is-scroll-up"), 380);
       if (fc.isBossFloor) SFX.startBeat(true);
       spawnFloatText(`🏰 الطابق ${fc.newFloor} (+${fc.timeRefill}ث)`, "#4ade80");
+      if (typeof applyTowerVisualTheme270 === "function") applyTowerVisualTheme270(engine && engine.towerId, fc.newFloor);
       renderBoard(fc.boardAfter, true); updateHUD(fc.state);
       if (fc.isBossFloor) {
         setTimeout(() => showBossIntroModal242(fc), 260);
