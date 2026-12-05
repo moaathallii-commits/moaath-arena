@@ -1272,7 +1272,7 @@
         <!-- 1. شريط المرافق المدمج (مضغوط لرفع أزرار اللعب فوق خط التمرير) -->
         <div class="companion-bar">
           <div id="companionFramedBox" class="avatar-framed" style="width:48px; height:48px;" onclick="ArenaApp.switchTab('profile')">
-            <img id="companionImg" class="av-photo" src="./assets/chars/buddy.jpg" alt="بطل" />
+            <img id="companionImg" class="av-photo" src="./assets/chars/hero_kael.webp" alt="بطل" />
             <img id="companionFrameImg" class="av-frame-img hidden" src="" alt="" />
           </div>
           <div style="flex:1; min-width:0;">
@@ -1775,17 +1775,17 @@
     </div>
   </div>
 
-  <script src="./js/characters_engine.js"></script>
+  <script src="./js/characters_engine.js?v=133"></script>
   <!-- v99 Level 3 (Phase 1 & 2): محرك PixiJS / WebGL المحلي للـ APK مع بديل CDN تلقائي للويب -->
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
-  <script src="./js/tower_match/tower_assets.js"></script>
+  <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=132"></script>
+  <script src="./js/tower_match/tower_engine.js?v=133"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=132"></script>
+  <script src="./js/tower_match/tower_ui.js?v=133"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2214,14 +2214,14 @@
           if (!row) {
             return `<div class="podium-slot rank-${rankNum}"><span class="podium-crown">${medals[idx]}</span><div style="font-size:0.74rem; color:#64748b; padding:18px 0;">بانتظار البطل</div><div class="podium-prize">${w.rankPrizes[idx] || 0} عملة</div></div>`;
           }
-          const avSrc = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(row.characterId || 'buddy') : './assets/chars/buddy.jpg';
+          const avSrc = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(row.characterId || 'buddy') : './assets/chars/hero_kael.webp';
           const fMeta = this.getFrameMeta(row.activeFrame);
           const fHtml = fMeta ? `<img class="av-frame-img ${fMeta.anim}" src="${fMeta.file}" alt="" />` : '';
           return `
             <div class="podium-slot rank-${rankNum}">
               <span class="podium-crown">${medals[idx]}</span>
               <div class="avatar-framed" style="width:${sz}px; height:${sz}px; margin:4px auto;">
-                <img class="av-photo" src="${avSrc}" onerror="this.src='./assets/chars/buddy.jpg'" />
+                <img class="av-photo" src="${avSrc}" onerror="this.src='./assets/chars/hero_kael.webp'" />
                 ${fHtml}
               </div>
               <div class="podium-name">${row.displayName}</div>
@@ -2322,8 +2322,8 @@
                 : '<button class="btn btn-outline btn-sm" style="opacity:0.85;border-color:rgba(250,204,21,0.45);color:#fde047;" disabled>🎁 جائزة حصرية من الإدارة</button>';
           return `
             <div class="char-card ${isVip ? 'vip' : ''} ${isSelected ? 'selected' : ''}" data-char-id="${ch.id}">
-              <span class="char-badge ${isVip ? 'badge-vip' : 'badge-basic'}">${isVip ? 'VIP' : 'أساسية'}</span>
-              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" decoding="async" onerror="if(!this.dataset.root103){this.dataset.root103='1';this.src='${rootFallback}';return;}this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/buddy.jpg';" /></div>
+              <span class="char-badge ${isVip ? 'badge-vip' : 'badge-basic'}">${isVip ? 'VIP' : (ch.guildIcon || '⚔️')} ${ch.guildAr ? ch.guildAr.replace('نقابة ', '') : (isVip ? '' : 'أساسي')}</span>
+              <div class="char-thumb"><img src="${imgUrl}" alt="${ch.name}" loading="lazy" decoding="async" onerror="if(!this.dataset.root103){this.dataset.root103='1';this.src='${rootFallback}';return;}this.onerror=null;this.src=(window.ArenaVoice&&window.ArenaVoice.getCharFallbackSvg)?window.ArenaVoice.getCharFallbackSvg('${ch.id}'):'./assets/chars/hero_kael.webp';" /></div>
               <strong style="color:${isVip ? 'var(--gold-light)' : '#fff'}; font-size:0.86rem;">${ch.name}</strong>
               <p style="font-size:0.72rem; color:var(--silver); margin:5px 0; min-height:30px;">${ch.skillDesc}</p>
               <button type="button" class="btn btn-outline btn-sm" style="margin:4px 0 6px;border-color:rgba(56,189,248,0.55);color:#7dd3fc;" onclick="if(window.ArenaVoice&&window.ArenaVoice.preview)window.ArenaVoice.preview('${ch.id}','welcome');">🔊 جرّب الصوت</button>
@@ -2359,7 +2359,7 @@
         const xp = Number((this.profile && this.profile.xp) || 0);
         const activeFrame = (this.profile && this.profile.activeFrame) || '';
         const deal = this.profile && this.profile.dailyDeal;
-        const charImg = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(this.profile?.activeCharacterId || 'buddy') : './assets/chars/buddy.jpg';
+        const charImg = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(this.profile?.activeCharacterId || 'buddy') : './assets/chars/hero_kael.webp';
 
         const invBar = document.getElementById('myInventoryBar');
         const ownedChips = window.ARENA_SHOP_ITEMS.filter((it) => it.type !== 'cosmetic' && it.type !== 'bundle' && Number(inv[it.id] || 0) > 0);
@@ -4181,11 +4181,11 @@
           if (!m || cardEl.querySelector('.pvp-challenger-av')) return;
           const leftWrap = cardEl.querySelector('div > div');
           if (leftWrap) {
-            const avUrl = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(m.creatorCharId || 'buddy') : './assets/chars/buddy.jpg';
+            const avUrl = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(m.creatorCharId || 'buddy') : './assets/chars/hero_kael.webp';
             leftWrap.style.display = 'flex';
             leftWrap.style.alignItems = 'center';
             leftWrap.style.gap = '8px';
-            leftWrap.insertAdjacentHTML('afterbegin', `<img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/buddy.jpg'" />`);
+            leftWrap.insertAdjacentHTML('afterbegin', `<img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/hero_kael.webp'" />`);
           }
           const acceptBtn = cardEl.querySelector('button.btn-gold');
           if (acceptBtn) {
@@ -4210,8 +4210,8 @@
         const ctx = ArenaApp.lastSessionCtx;
         const opp = ArenaApp._pvpActiveOpponent;
         if (ctx && ctx.mode === 'pvp_join' && opp && !document.getElementById('pvpVsResultBox10')) {
-          const myAv = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(ArenaApp.profile?.activeCharacterId || 'buddy') : './assets/chars/buddy.jpg';
-          const oppAv = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(opp.charId || 'buddy') : './assets/chars/buddy.jpg';
+          const myAv = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(ArenaApp.profile?.activeCharacterId || 'buddy') : './assets/chars/hero_kael.webp';
+          const oppAv = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(opp.charId || 'buddy') : './assets/chars/hero_kael.webp';
           const txtEl = document.getElementById('resultText');
           const vsDiv = document.createElement('div');
           vsDiv.id = 'pvpVsResultBox10';
@@ -4563,11 +4563,11 @@
 
       // F. Fix #6: Single clean /pvp/list call (eliminates double API call) + Skeleton Loader + Opponent Profile Modal
       ArenaApp.openOpponentProfile = function(name, charId, defenses, bounty) {
-        const av = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(charId || 'buddy') : './assets/chars/buddy.jpg';
+        const av = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(charId || 'buddy') : './assets/chars/hero_kael.webp';
         ArenaModal.show({
           theme: 'gold', icon: '👤', title: `بطاقة المنافس: ${name}`,
           bodyHtml: `
-            <img src="${av}" style="width:72px;height:72px;border-radius:50%;border:2px solid #fde047;margin:6px auto;display:block;" onerror="this.src='./assets/chars/buddy.jpg'" />
+            <img src="${av}" style="width:72px;height:72px;border-radius:50%;border:2px solid #fde047;margin:6px auto;display:block;" onerror="this.src='./assets/chars/hero_kael.webp'" />
             <div style="margin-top:8px;">💀 ضحايا تحديه الدائم: <b style="color:#fda4af;">${defenses}</b></div>
             <div>🎯 جائزة الصيد المتراكمة: <b style="color:#fde047;">+${bounty} عملة</b></div>
           `
@@ -4607,7 +4607,7 @@
           ${filtered.length === 0 ? '<div style="text-align:center;color:#94a3b8;padding:10px;">لا توجد تحديات ضمن هذا النطاق المالي.</div>' : filtered.map((m) => {
             const winReward = Math.floor(m.stakePts * 2 * 0.90) + Number(m.bountyPts || 0);
             const isHot = m.bountyPts > 0 || m.defensesCount >= 3;
-            const avUrl = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(m.creatorCharId || 'buddy') : './assets/chars/buddy.jpg';
+            const avUrl = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(m.creatorCharId || 'buddy') : './assets/chars/hero_kael.webp';
             const presObj = m.creatorPrestigeId ? allPres.find((x) => x.id === m.creatorPrestigeId) : null;
             const presImg = presObj && presObj.file ? `<img src="${presObj.file}" class="prestige-mini-ico fx-pr-${presObj.rarity || 'rare'}" title="${presObj.name}" onerror="this.style.display='none'" />` : '';
             const safeName = String(m.creatorName || '').replace(/'/g, '');
@@ -4629,7 +4629,7 @@
               <div class="bounty-card ${isHot ? 'hot' : ''}">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                   <div style="display:flex; align-items:center; gap:8px; cursor:pointer;" onclick="ArenaApp.openOpponentProfile('${safeName}','${m.creatorCharId || 'buddy'}',${m.defensesCount || 0},${m.bountyPts || 0})">
-                    <img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/buddy.jpg'" />
+                    <img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/hero_kael.webp'" />
                     <div>
                       <strong style="color:#fff; font-size:0.9rem;">${presImg}${m.creatorName} ${m.isMine ? '<small style="color:#4ade80;">(تحديك)</small>' : ''}</strong>
                       <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${m.stakePts.toLocaleString('en-US')} عملة</b></div>
@@ -6332,32 +6332,44 @@
 
   const prevVoice = window.ArenaVoice || {};
   const UNIFIED_CHAR_MAP_86 = {
-    buddy: './assets/chars/buddy.jpg?v=103',
-    lolo: './assets/chars/lolo.jpg?v=103',
-    noor: './assets/chars/sheikh.jpg?v=103',
-    chef: './assets/chars/chef.jpg?v=103',
-    pastry: './assets/chars/pastry.jpg?v=103',
-    athlete: './assets/chars/athlete.jpg?v=103',
-    sheikh: './assets/chars/homemaker.jpg?v=103',
-    saver: './assets/chars/saver.jpg?v=103',
-    homemaker: './assets/chars/noor.jpg?v=103',
-    coach_sakhr: './assets/chars/coach_sakhr.jpg?v=103',
-    grand_chef: './assets/chars/grand_chef.jpg?v=103',
-    princess_layla: './assets/chars/princess_layla.jpg?v=103',
-    butler_farid: './assets/chars/butler_farid.jpg?v=103',
-    friend_fadi: './assets/chars/friend_fadi.jpg?v=103',
-    anime_zain: './assets/chars/anime_zain.jpg?v=103',
-    anime_ryu: './assets/chars/anime_ryu.jpg?v=103',
-    anime_ritaj: './assets/chars/anime_ritaj.jpg?v=103',
-    friend_saad: './assets/chars/friend_saad.jpg?v=103'
+    hero_kael: './assets/chars/hero_kael.webp?v=133', buddy: './assets/chars/hero_kael.webp?v=133',
+    hero_lyra: './assets/chars/hero_lyra.webp?v=133', lolo: './assets/chars/hero_lyra.webp?v=133',
+    hero_sera: './assets/chars/hero_sera.webp?v=133', noor: './assets/chars/hero_sera.webp?v=133',
+    hero_vulkan: './assets/chars/hero_vulkan.webp?v=133', chef: './assets/chars/hero_vulkan.webp?v=133',
+    hero_elara: './assets/chars/hero_elara.webp?v=133', pastry: './assets/chars/hero_elara.webp?v=133',
+    hero_zane: './assets/chars/hero_zane.webp?v=133', athlete: './assets/chars/hero_zane.webp?v=133',
+    hero_thorin: './assets/chars/hero_thorin.webp?v=133', sheikh: './assets/chars/hero_thorin.webp?v=133',
+    hero_darius: './assets/chars/hero_darius.webp?v=133', saver: './assets/chars/hero_darius.webp?v=133',
+    hero_freya: './assets/chars/hero_freya.webp?v=133', homemaker: './assets/chars/hero_freya.webp?v=133',
+    hero_magnus: './assets/chars/hero_magnus.webp?v=133', coach_sakhr: './assets/chars/hero_magnus.webp?v=133',
+    hero_valerian: './assets/chars/hero_valerian.webp?v=133', grand_chef: './assets/chars/hero_valerian.webp?v=133',
+    hero_auria: './assets/chars/hero_auria.webp?v=133', princess_layla: './assets/chars/hero_auria.webp?v=133',
+    hero_nyx: './assets/chars/hero_nyx.webp?v=133', butler_farid: './assets/chars/hero_nyx.webp?v=133',
+    hero_orion: './assets/chars/hero_orion.webp?v=133', friend_fadi: './assets/chars/hero_orion.webp?v=133',
+    hero_raiden: './assets/chars/hero_raiden.webp?v=133', anime_zain: './assets/chars/hero_raiden.webp?v=133',
+    hero_musashi: './assets/chars/hero_musashi.webp?v=133', anime_ryu: './assets/chars/hero_musashi.webp?v=133',
+    hero_kronos: './assets/chars/hero_kronos.webp?v=133', anime_ritaj: './assets/chars/hero_kronos.webp?v=133',
+    hero_solaris: './assets/chars/hero_solaris.webp?v=133', friend_saad: './assets/chars/hero_solaris.webp?v=133'
   };
   const CHAR_SVG_META_86 = {
-    buddy: ['#f59e0b', 'ب'], lolo: ['#38bdf8', 'ل'], noor: ['#fde047', 'ن'],
-    chef: ['#ef4444', 'ش'], pastry: ['#ec4899', 'ل'], athlete: ['#22c55e', 'ر'],
-    sheikh: ['#eab308', 'ح'], saver: ['#14b8a6', 'م'], homemaker: ['#f472b6', 'س'],
-    coach_sakhr: ['#ea580c', 'ص'], grand_chef: ['#dc2626', 'ك'], princess_layla: ['#06b6d4', 'أ'],
-    butler_farid: ['#7c3aed', 'ف'], friend_fadi: ['#3b82f6', 'ف'], anime_zain: ['#facc15', 'ز'],
-    anime_ryu: ['#9333ea', 'ر'], anime_ritaj: ['#22d3ee', 'ر'], friend_saad: ['#c084fc', 'س']
+    hero_kael: ['#f97316', 'ك'], buddy: ['#f97316', 'ك'],
+    hero_lyra: ['#38bdf8', 'ل'], lolo: ['#38bdf8', 'ل'],
+    hero_sera: ['#fbbf24', 'س'], noor: ['#fbbf24', 'س'],
+    hero_vulkan: ['#ef4444', 'ف'], chef: ['#ef4444', 'ف'],
+    hero_elara: ['#ec4899', 'إ'], pastry: ['#ec4899', 'إ'],
+    hero_zane: ['#22c55e', 'ز'], athlete: ['#22c55e', 'ز'],
+    hero_thorin: ['#d97706', 'ث'], sheikh: ['#d97706', 'ث'],
+    hero_darius: ['#14b8a6', 'د'], saver: ['#14b8a6', 'د'],
+    hero_freya: ['#a78bfa', 'ف'], homemaker: ['#a78bfa', 'ف'],
+    hero_magnus: ['#ea580c', 'م'], coach_sakhr: ['#ea580c', 'م'],
+    hero_valerian: ['#dc2626', 'ف'], grand_chef: ['#dc2626', 'ف'],
+    hero_auria: ['#facc15', 'أ'], princess_layla: ['#facc15', 'أ'],
+    hero_nyx: ['#8b5cf6', 'ن'], butler_farid: ['#8b5cf6', 'ن'],
+    hero_orion: ['#06b6d4', 'أ'], friend_fadi: ['#06b6d4', 'أ'],
+    hero_raiden: ['#3b82f6', 'ر'], anime_zain: ['#3b82f6', 'ر'],
+    hero_musashi: ['#9333ea', 'م'], anime_ryu: ['#9333ea', 'م'],
+    hero_kronos: ['#22d3ee', 'ك'], anime_ritaj: ['#22d3ee', 'ك'],
+    hero_solaris: ['#c084fc', 'س'], friend_saad: ['#c084fc', 'س']
   };
   const getCharFallbackSvg86 = (cid) => {
     const clean = String(cid || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
@@ -6371,7 +6383,7 @@
     getCharFallbackSvg: getCharFallbackSvg86,
     getCharImgUrl: (cid) => {
       const clean = String(cid || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
-      return UNIFIED_CHAR_MAP_86[clean] || `./assets/chars/${clean}.jpg?v=86`;
+      return UNIFIED_CHAR_MAP_86[clean] || `./assets/chars/${clean}.webp?v=133`;
     },
     getShopImgUrl: prevVoice.getShopImgUrl || ((item) => `./assets/shop/${item.id}.png`),
     prefetchCharacter: async function(characterId) {
@@ -7514,33 +7526,33 @@ ${shareUrl}`;
   if (typeof ArenaApp === 'undefined') return;
 
   const WARRIOR_ABILITIES_45 = {
-    // المقاتلون الأساسيون (9)
-    buddy:          { title: 'ضربة الكشّاف',    trigger: 'كومبو ×6',         effect: 'فك قفل حجرين وتنشيط تلميح فوري (بلا نقاط)',       color: '#f59e0b', kind: 'unlock2' },
-    lolo:           { title: 'نبض الخفّة',      trigger: 'كومبو ×6',         effect: 'إبراز أفضل مطابقة متاحة بوضوح (بلا نقاط)',         color: '#ec4899', kind: 'highlight' },
-    noor:           { title: 'تطهير النور',     trigger: 'مطابقة خماسية',    effect: 'إزالة التجميد عن حجرين مغلقين (بلا نقاط)',         color: '#38bdf8', kind: 'unlock2' },
-    chef:           { title: 'صهر العائق',      trigger: 'كومبو ×6',         effect: 'تنظيف حجرين معاقَين لفتح المسار (بلا نقاط)',       color: '#fb923c', kind: 'unlock2' },
-    pastry:         { title: 'تركيز الخيميائي', trigger: 'بلوغ الطابق 5',    effect: 'تهدئة الضوضاء البصرية وإبراز مطابقة (بلا نقاط)',   color: '#f472b6', kind: 'highlight' },
-    athlete:        { title: 'الوثبة الخاطفة',  trigger: 'كومبو ×6',         effect: 'إعادة ترتيب الأحجار العالقة بسلام (بلا نقاط)',     color: '#34d399', kind: 'shuffle_safe' },
-    sheikh:         { title: 'درع الحكمة',      trigger: 'بلوغ الطابق 5',    effect: 'صد أول تشتيت بصري من الزعيم/الحارس (بلا نقاط)',    color: '#eab308', kind: 'ward' },
-    saver:          { title: 'بصيرة الخزائن',   trigger: 'كومبو ×6',         effect: 'إبراز أقرب مطابقة خماسية/رباعية (بلا نقاط)',       color: '#22c55e', kind: 'highlight' },
-    homemaker:      { title: 'ترتيب الميدان',   trigger: 'مطابقة خماسية',    effect: 'فك قفل حجرين وتنظيم الرؤية (بلا نقاط)',            color: '#fb7185', kind: 'unlock2' },
-
-    // مقاتلو النخبة VIP (9) — نفس السقف المتوازن تماماً مع طابع عنصري بصري
-    coach_sakhr:    { title: 'شرارة الحمم',     trigger: 'كومبو ×6',         effect: '🔥 كسر قفل حجرين بهالة نارية (بلا نقاط)',          color: '#ff5500', kind: 'unlock2' },
-    grand_chef:     { title: 'وهج الأفران',     trigger: 'مطابقة خماسية',    effect: '🔥 إزالة عائقين بصريين بهالة لهب (بلا نقاط)',       color: '#ea580c', kind: 'unlock2' },
-    princess_layla: { title: 'صفاء الجليد',     trigger: 'كومبو ×6',         effect: '❄️ صد أول تشتيت وإبراز مطابقة (بلا نقاط)',          color: '#22d3ee', kind: 'ward' },
-    anime_ritaj:    { title: 'درع البلور',      trigger: 'بلوغ الطابق 5',    effect: '❄️ حماية بصرية ضد ضباب الحارس مرة واحدة (بلا نقاط)', color: '#06b6d4', kind: 'ward' },
-    anime_ryu:      { title: 'بصيرة الظل',      trigger: 'كومبو ×6',         effect: '🌑 إبراز أفضل حركة قاطعة فوراً (بلا نقاط)',         color: '#9333ea', kind: 'highlight' },
-    butler_farid:   { title: 'عباءة الخفاء',    trigger: 'بلوغ الطابق 5',    effect: '🌑 إلغاء تأثير تشتيت الحارس مرة واحدة (بلا نقاط)',  color: '#7c3aed', kind: 'ward' },
-    anime_zain:     { title: 'وميض الصاعقة',    trigger: 'كومبو ×6',         effect: '⚡ كسر قفل حجرين بوميض برق (بلا نقاط)',             color: '#facc15', kind: 'unlock2' },
-    friend_fadi:    { title: 'نبضة العاصفة',    trigger: 'مطابقة خماسية',    effect: '⚡ تنظيف الرؤية وإبراز مطابقة (بلا نقاط)',          color: '#eab308', kind: 'highlight' },
-    friend_saad:    { title: 'بصيرة المجرة',    trigger: 'بلوغ الطابق 5',    effect: '🌌 كسر قفل حجرين وصد التشتيت مرة واحدة (بلا نقاط)', color: '#c084fc', kind: 'ward' }
+    hero_kael: { title: 'ضربة اللهب', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#f97316' },
+    hero_lyra: { title: 'ومضة الساعة', guild: '⏳ نقابة الزمن', trigger: 'كومبو ×5', effect: '⏳ نقابة الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#38bdf8' },
+    hero_sera: { title: 'درع الإشراق', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#fbbf24' },
+    hero_vulkan: { title: 'حمم الأتون', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#ef4444' },
+    hero_elara: { title: 'رمل التوازن', guild: '⏳ نقابة الزمن', trigger: 'كومبو ×5', effect: '⏳ نقابة الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#ec4899' },
+    hero_zane: { title: 'اندفاع الرعد', guild: '⚡ نقابة العاصفة', trigger: 'كومبو ×5', effect: '⚡ نقابة العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#22c55e' },
+    hero_thorin: { title: 'زلزال السندان', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#d97706' },
+    hero_darius: { title: 'بصيرة السبائك', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#14b8a6' },
+    hero_freya: { title: 'تطهير الساحة', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#a78bfa' },
+    hero_magnus: { title: 'مطرقة البركان', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#ea580c' },
+    hero_valerian: { title: 'وهج الصهر', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#dc2626' },
+    hero_auria: { title: 'هالة الشروق', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#facc15' },
+    hero_nyx: { title: 'قطع الظلال', guild: '⚡ نقابة العاصفة', trigger: 'كومبو ×5', effect: '⚡ نقابة العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#8b5cf6' },
+    hero_orion: { title: 'مدار الكواكب', guild: '⏳ نقابة الزمن', trigger: 'كومبو ×5', effect: '⏳ نقابة الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#06b6d4' },
+    hero_raiden: { title: 'عاصفة الصواعق', guild: '⚡ نقابة العاصفة', trigger: 'كومبو ×5', effect: '⚡ نقابة العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#3b82f6' },
+    hero_musashi: { title: 'سيف السكون', guild: '⚡ نقابة العاصفة', trigger: 'كومبو ×5', effect: '⚡ نقابة العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#9333ea' },
+    hero_kronos: { title: 'تجميد الدهر', guild: '⏳ نقابة الزمن', trigger: 'كومبو ×5', effect: '⏳ نقابة الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#22d3ee' },
+    hero_solaris: { title: 'شعاع المجرة', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#c084fc' }
   };
+  if (window.LEGACY_TO_HERO_MAP) {
+    Object.entries(window.LEGACY_TO_HERO_MAP).forEach(([o, n]) => { if (!WARRIOR_ABILITIES_45[o] && WARRIOR_ABILITIES_45[n]) WARRIOR_ABILITIES_45[o] = WARRIOR_ABILITIES_45[n]; });
+  }
 
   window.ArenaWarriorAbilities45 = {
     catalog: WARRIOR_ABILITIES_45,
     usedThisRound: false,
-    activeCharId: 'buddy',
+    activeCharId: 'hero_kael',
     wardActive: false,
 
     reset(charId) {
@@ -7551,7 +7563,7 @@ ${shareUrl}`;
     },
 
     getAbility(charId) {
-      return WARRIOR_ABILITIES_45[charId || this.activeCharId] || WARRIOR_ABILITIES_45.buddy;
+      return WARRIOR_ABILITIES_45[charId || this.activeCharId] || WARRIOR_ABILITIES_45.hero_kael;
     },
 
     renderHud() {
@@ -8193,7 +8205,7 @@ ${shareUrl}`;
       const url86 = (window.ArenaVoice && window.ArenaVoice.getCharImgUrl) ? window.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.jpg?v=86`;
       imgEl.onerror = () => {
         imgEl.onerror = null;
-        imgEl.src = (window.ArenaVoice && window.ArenaVoice.getCharFallbackSvg) ? window.ArenaVoice.getCharFallbackSvg(cid) : './assets/chars/buddy.jpg';
+        imgEl.src = (window.ArenaVoice && window.ArenaVoice.getCharFallbackSvg) ? window.ArenaVoice.getCharFallbackSvg(cid) : './assets/chars/hero_kael.webp';
       };
       imgEl.src = url86;
     }
@@ -8465,9 +8477,9 @@ ${shareUrl}`;
   <script src="./js/arena_social_pro.js?v=77"></script>
   <script src="./js/tower_engine_smooth.js?v=104"></script>
   <script src="./js/arena_ui_future.js?v=86"></script>
-  <script src="./js/tower_modals_pro.js?v=95"></script>
+  <script src="./js/tower_modals_pro.js?v=133"></script>
   <script src="./js/tower_worldclass_fx.js?v=131"></script>
-  <script src="./js/tower_combat_pro.js?v=96"></script>
+  <script src="./js/tower_combat_pro.js?v=133"></script>
   <script src="./js/tower_modes_pro.js?v=131"></script>
   <script src="./js/arena_rewards_modal.js?v=89"></script>
   <script src="./js/arena_competitive_pro.js?v=91"></script>
@@ -8719,7 +8731,7 @@ function openSkillBookFallback58(tab) {
           return `
             <div class="glb-slot68 ${cls}">
               <div style="font-size:1.15rem;">${medal}</div>
-              <img class="glb-av68" src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" alt="" />
+              <img class="glb-av68" src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/hero_kael.webp'" alt="" />
               <div class="glb-name68">${r.displayName}</div>
               <div class="glb-score68">${Number(r.bestScore || 0).toLocaleString("en-US")} نقطة</div>
               <div class="glb-prize68">🪙 ${r.prizePts} عملة</div>
@@ -8731,7 +8743,7 @@ function openSkillBookFallback58(tab) {
           <div class="glb-row68 ${r.isMe ? 'me' : ''}">
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-weight:900;color:#fde047;min-width:24px;">#${r.rank}</span>
-              <img src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(250,204,21,0.4);" alt="" />
+              <img src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/hero_kael.webp'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(250,204,21,0.4);" alt="" />
               <span><b>${r.displayName}</b></span>
             </div>
             <div style="text-align:left;">
@@ -8960,11 +8972,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=132" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=133" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 132;
+  const CURRENT_BUILD_CODE = 133;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9037,7 +9049,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '2.6.0',
+            appVersion: '2.7.0',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
@@ -9346,7 +9358,7 @@ function openSkillBookFallback58(tab) {
         return `
           <div class="glb-slot68 ${cls}">
             <div style="font-size:1.12rem;">${medal}</div>
-            <img class="glb-av68" src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" alt="" />
+            <img class="glb-av68" src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/hero_kael.webp'" alt="" />
             <div class="glb-name68">${r.displayName}</div>
             <div class="glb-score68">${fmt(r.bestScore)} نقطة</div>
             <div class="wk231-top3-mini">[${formatTop3Line(r)}]</div>
@@ -9360,7 +9372,7 @@ function openSkillBookFallback58(tab) {
         <div class="glb-row68 ${r.isMe ? 'me' : ''}">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
             <span style="font-weight:900;color:#fde047;min-width:24px;">#${r.rank}</span>
-            <img src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/buddy.jpg'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(250,204,21,0.4);flex-shrink:0;" alt="" />
+            <img src="${getAv(r.characterId)}" onerror="this.src='./assets/chars/hero_kael.webp'" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:1px solid rgba(250,204,21,0.4);flex-shrink:0;" alt="" />
             <div style="min-width:0;">
               <div style="font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.displayName}</div>
               <div class="wk231-top3-mini">[${formatTop3Line(r)}] • ${r.qualified ? '✓ مؤهّل' : `⏳ متبقّي ${r.runsRemaining}`}</div>
@@ -9571,7 +9583,7 @@ function openSkillBookFallback58(tab) {
           const bountyN = Number(m.bountyPts || 0);
           const winReward = Math.floor(stakeN * 2 * 0.90) + bountyN;
           const isHot = bountyN > 0 || Number(m.defensesCount || 0) >= 3;
-          const avUrl = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(m.creatorCharId || 'buddy') : './assets/chars/buddy.jpg';
+          const avUrl = window.ArenaVoice ? window.ArenaVoice.getCharImgUrl(m.creatorCharId || 'buddy') : './assets/chars/hero_kael.webp';
           const presObj = m.creatorPrestigeId ? allPres.find((x) => x.id === m.creatorPrestigeId) : null;
           const presImg = presObj && presObj.file ? `<img src="${presObj.file}" class="prestige-mini-ico fx-pr-${presObj.rarity || 'rare'}" title="${presObj.name}" onerror="this.style.display='none'" />` : '';
           const safeName = String(m.creatorName || '').replace(/'/g, '');
@@ -9593,7 +9605,7 @@ function openSkillBookFallback58(tab) {
             <div class="bounty-card ${isHot ? 'hot' : ''}">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                 <div style="display:flex; align-items:center; gap:8px; cursor:pointer;" onclick="ArenaApp.openOpponentProfile('${safeName}','${m.creatorCharId || 'buddy'}',${Number(m.defensesCount || 0)},${bountyN})">
-                  <img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/buddy.jpg'" />
+                  <img src="${avUrl}" class="pvp-challenger-av" onerror="this.src='./assets/chars/hero_kael.webp'" />
                   <div>
                     <strong style="color:#fff; font-size:0.9rem;">${presImg}${m.creatorName} ${m.isMine ? '<small style="color:#4ade80;">(تحديك)</small>' : ''}</strong>
                     <div style="font-size:0.72rem; color:#94a3b8; margin-top:2px;">قيمة التحدي: <b style="color:#fde047;">${fmt(stakeN)} عملة</b></div>

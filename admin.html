@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.6.0</title>
+  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.7.0</title>
   <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
   <style>
     :root {
@@ -122,7 +122,7 @@
         <img src="./assets/branding/anvil_towers_icon_192.png" alt="أبراج السندان" onerror="this.style.display='none'" />
         <div>
           <h1>🛡️ غرفة قيادة أبراج السندان — Command Center</h1>
-          <div class="adm-sub">Phase 2-1 • v2.6.0 (Build #132) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
+          <div class="adm-sub">Phase 2-2 • v2.7.0 (Build #133) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -220,7 +220,13 @@
           <div>
             <label>سعر الدولار مقابل الليرة السورية (USD → SYP):</label>
             <input id="fxUsdSyp" type="tel" lang="en" dir="ltr" inputmode="numeric" value="11000" />
-          <div id="fxWarnBanner" class="hidden" style="margin-top:5px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,0.16);border:1px solid #f59e0b;color:#fde047;font-size:11px;font-weight:800;">⚠️ تنبيه: سعر الصرف المحفوظ في Firebase أقل من 1000 — أدخل السعر الفعلي (مثلاً 11000) واضغط حفظ!</div>
+          <div style="display:flex;gap:5px;margin-top:5px;flex-wrap:wrap;">
+            <button type="button" class="btn outline" style="padding:4px 8px;font-size:11px;flex:1;min-width:60px;" onclick="document.getElementById('fxUsdSyp').value='11000'">11,000</button>
+            <button type="button" class="btn outline" style="padding:4px 8px;font-size:11px;flex:1;min-width:60px;" onclick="document.getElementById('fxUsdSyp').value='12000'">12,000</button>
+            <button type="button" class="btn outline" style="padding:4px 8px;font-size:11px;flex:1;min-width:60px;" onclick="document.getElementById('fxUsdSyp').value='13000'">13,000</button>
+            <button type="button" class="btn outline" style="padding:4px 8px;font-size:11px;flex:1;min-width:60px;" onclick="document.getElementById('fxUsdSyp').value='14000'">14,000</button>
+          </div>
+          <div id="fxWarnBanner" class="hidden" style="margin-top:4px;padding:4px 7px;border-radius:7px;background:rgba(245,158,11,0.16);border:1px solid #f59e0b;color:#fde047;font-size:10.5px;font-weight:800;">⚠️ السعر الحالي أقل من 1000 — اختر سعراً أعلاه واضغط حفظ</div>
           </div>
         </div>
         <div class="row">
@@ -287,6 +293,7 @@
         <div class="row">
           <button type="button" class="btn ok" onclick="downloadSnapshotGz(false)">⬇️ تنزيل .json.gz على الهاتف الآن</button>
           <button type="button" class="btn gold" onclick="downloadSnapshotGz(true)">✈️ إرسال فوري إلى قناة Telegram</button>
+          <button type="button" class="btn ok" onclick="migrateHeroesV3()">🧬 ترحيل حسابات الأبطال الـ 18 (v3.0)</button>
         </div>
       </div>
 
@@ -304,7 +311,7 @@
           <span>الاحتفاظ بحسابات المختبرين وترقيتهم إلى Founder + 200 🔥 جمر</span>
         </label>
         <div class="row">
-          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.6.0</button>
+          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.7.0</button>
         </div>
       </div>
     </section>
@@ -494,7 +501,7 @@
         fetch(fUrl + "/api/health").then((r) => r.json()).catch((e) => ({ error: String(e) }))
       ]);
       logOut({ arena_worker: aRes, forge_worker: fRes });
-      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.6.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
+      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.7.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
     }
 
     async function refreshAll() {
@@ -741,7 +748,7 @@
       }
     }
 
-    // v2.6.0 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
+    // v2.7.0 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
     async function forgeAdminAction(action, extra = {}) {
       const payload = Object.assign({ action }, extra);
       if (adminToken) {
@@ -785,6 +792,12 @@
           <div style="color:#94a3b8;font-size:11px;">اقتراح: ${q.suggested_answer || "—"}</div>
         </div>
       `).join("") : "لا توجد أسئلة معلّقة لدى غورون حالياً.";
+    }
+
+    async function migrateHeroesV3() {
+      showToast("⏳ جاري ترحيل حسابات الأبطال إلى v3.0...");
+      const res = await arenaApi("/admin/migrate-heroes-v3", {});
+      if (res && res.ok) showToast(res.message || "✅ تم ترحيل الأبطال بنجاح!");
     }
 
     async function approveGoronKb() {
