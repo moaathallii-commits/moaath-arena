@@ -170,6 +170,10 @@
 
       /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
       .tm-board-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; width: 100%; padding: 2px 0; position: relative; overflow: hidden; }
+      body.ma-in-extraction-mode .tm-shell { padding-bottom: 94px !important; box-sizing: border-box !important; }
+      body.ma-in-extraction-mode .tm-board-box { width: min(92vw, 368px, 39vh) !important; height: min(122vw, 488px, 52vh) !important; }
+      body.ma-in-extraction-mode .tm-skill-bar { position: relative; z-index: 2150008; margin-bottom: 3px; }
+      body.ma-in-extraction-mode .ma-hub-toast { bottom: auto !important; top: 54px !important; z-index: 2150099 !important; }
       .tm-board-box { position: relative; width: min(94vw, 390px, 44vh); height: min(125vw, 520px, 59vh); background: rgba(15, 23, 42, 0.86); border: 2px solid rgba(212, 175, 55, 0.4); border-radius: 16px; padding: 5px; box-sizing: border-box; touch-action: none; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); overflow: hidden; contain: layout style paint; }
       .tm-board-layer { position: relative; width: 100%; height: 100%; transform: translateZ(0); }
       /* v99 Level 3: عند عمل محرك PixiJS/WebGL تصبح أحجار DOM شفافة للمس فقط بصفر تكلفة رسم مكرر */
@@ -600,7 +604,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Build v104 • HD</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.6.0 • Build #132</div>
         </div>
       </div>
 
@@ -1667,12 +1671,40 @@
         setTimeout(() => showBossIntroModal242(fc), 260);
       }
     });
+    engine.on("blessingTriggered", (bt) => {
+      if (bt && bt.label) spawnFloatText(bt.label, "#4ade80");
+      if (bt && bt.state) updateHUD(bt.state);
+    });
 
     engine.on("bossDecision", (bd) => {
       cancelMoveSteps942();
       clearTimeout(idleHintTimer);
       SFX.stopBeat();
       SFX.floorClear();
+
+      // v2.6.0 (P2-1): High-Tension Split Extraction Gate + 24 Roguelike Combat Blessings (replaces legacy cosmetic modal in Extraction Mode)
+      if (window.__MOAATH_EXTRACTION_ACTIVE__ && window.AnvilRoguelikeBlessingsV3 && typeof window.AnvilRoguelikeBlessingsV3.renderSplitExtractionGateModal === "function") {
+        const bossModalEl = document.getElementById("tmBossModal");
+        const rendered = window.AnvilRoguelikeBlessingsV3.renderSplitExtractionGateModal({
+          modalEl: bossModalEl,
+          bd,
+          engine,
+          onExtractSafe: () => {
+            if (window.MoaathExtractionTowerUI && window.MoaathExtractionTowerUI._combatState) {
+              window.MoaathExtractionTowerUI._combatState.userClickedRetreat = true;
+            }
+            if (engine) engine.retreatSafely();
+          },
+          onContinueWithBlessing: (chosenId, chosenObj) => {
+            if (chosenObj) spawnFloatText(`🔥 ${chosenObj.title}`, "#fde047");
+            if (engine) {
+              engine.continueClimbing(chosenId || null);
+              resetIdleHintTimer();
+            }
+          }
+        });
+        if (rendered) return;
+      }
 
       // v101: نافذة قرار الزعيم مع 3 بطاقات بركات بصرية مرسومة فنياً (من أصل 9 — بدون أي تأثير على التوازن)
       const subEl = document.getElementById("tmBossModalSub");

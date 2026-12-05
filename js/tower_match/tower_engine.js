@@ -187,6 +187,18 @@
       return Boolean(this.arenaMode === "extraction" || (typeof window !== "undefined" && window.__MOAATH_EXTRACTION_ACTIVE__));
     }
 
+    getCappedBlessingModifiers() {
+      if (typeof window !== "undefined" && window.AnvilRoguelikeBlessingsV3 && typeof window.AnvilRoguelikeBlessingsV3.computeCappedMods === "function") {
+        return window.AnvilRoguelikeBlessingsV3.computeCappedMods(this.activeBlessings || []);
+      }
+      return {
+        swordDmgPct: 0, critChance: 0, comboDmgPct: 0, bossDmgPct: 0, overkillPct: 0, specialDmgPct: 0,
+        floorTimeBonusSec: 0, floorFreezeSec: 0, clockTileBonusSec: 0, skillChargePct: 0, bossDelaySec: 0,
+        startSkillCharge: 0, durabilitySavePct: 0, bombShield: 0, comboTimeBonusSec: 0, hazardResist: 0,
+        extraShuffle: 0, lastBreathSec: 0, rareWeightPct: 0, extraRollChance: 0, scorePct: 0
+      };
+    }
+
     pauseForBossIntro() {
       if (this.status !== "playing") return false;
       this.stopTimer();
@@ -227,6 +239,8 @@
       const itemTimeBonus = (this.activeItem === "fuel_boost" || this.activeItem === "tower_time10") ? 10 : 0;
       this.timeLeftSec = Math.min(this.maxTimeSec, 35 + startBonus + itemTimeBonus);
       this.freezeLeftSec = 0;
+      this.activeBlessings = [];
+      this._lastBreathUsed = false;
 
       // الحماس المتصاعد (0=عادي، 1=حماس ذهبي ×1.5، 2=انفجار أقصى ×2.0)
       this.feverTier = 0;
@@ -884,6 +898,14 @@
       } else {
         const drainRate = 1 + Math.min(0.45, (this.floor - 1) * 0.02);
         this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate);
+        if (this.timeLeftSec > 0 && this.timeLeftSec <= 5.0 && !this._lastBreathUsed) {
+          const bModTick = this.getCappedBlessingModifiers();
+          if (bModTick.lastBreathSec > 0) {
+            this._lastBreathUsed = true;
+            this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + bModTick.lastBreathSec);
+            this._emit("blessingTriggered", { id: "bless_srv_06", label: `🛡️ نفس الناجي: +${bModTick.lastBreathSec}ث إنقاذ!`, state: this.getPublicState() });
+          }
+        }
       }
 
       // v104: طور الغضب ينطلق بدقة عند بوابة الـ HP (10%) وتعمل قدرة العنصر كل rageHazardSec ثانية
@@ -1043,8 +1065,9 @@
       const clockModMult = this.floorModifier?.clockMult || 1;
 
       const byType = t.clearedByType;
+      const bMod = this.getCappedBlessingModifiers();
       const critNeed = this.activeSynergies.sword ? 3 : 4;
-      const isCrit = byType.sword >= critNeed;
+      const isCrit = byType.sword >= critNeed || (bMod.critChance > 0 && byType.sword > 0 && Math.random() < bMod.critChance);
 
       // مقاطعة هجمة الزعيم (Boss Stun / Counter-Break)
       let bossStunned = false;
@@ -1067,20 +1090,24 @@
       const bombsDefused = Number(t.bombsDefused || 0);
       const bombReflectDmg = bombsDefused > 0 ? bombsDefused * (110 + this.floor * 8) : 0;
 
+      const blessSwordMult = 1 + (bMod.swordDmgPct || 0);
+      const blessSpecMult = 1 + (bMod.specialDmgPct || 0);
+      const blessComboMult = t.maxCombo >= 2 ? (1 + (bMod.comboDmgPct || 0)) : 1;
+      const blessBossMult = this.isBossFloor ? (1 + (bMod.bossDmgPct || 0)) : 1;
       const rawDmg =
-        byType.sword * 14 * swordMult * (isCrit ? 1.4 : 1) +
+        byType.sword * 14 * swordMult * blessSwordMult * (isCrit ? 1.4 : 1) +
         byType.bolt * 12 +
         byType.emerald * (this.isBossFloor ? 16 : 10) +
         byType.coin * 4 + byType.star * 5 + byType.clock * 4 +
-        t.specialsTriggered * 30 + t.locksBroken * 15 + (t.iceBroken || 0) * 14 +
+        t.specialsTriggered * 30 * blessSpecMult + t.locksBroken * 15 + (t.iceBroken || 0) * 14 +
         bombReflectDmg;
 
-      const baseFinalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * bossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
+      const baseFinalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
       const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * this.getSupremeRate())) : baseFinalDmg;
 
       let addedSec = 0;
-      if (byType.clock > 0) addedSec += byType.clock * (0.9 + clockExtra) * clockModMult;
-      if (t.maxCombo >= 3) addedSec += 1.2;
+      if (byType.clock > 0) addedSec += byType.clock * (0.9 + clockExtra + (bMod.clockTileBonusSec || 0)) * clockModMult;
+      if (t.maxCombo >= 3) addedSec += 1.2 + (bMod.comboTimeBonusSec || 0);
       if (t.chestsOpened > 0) {
         this.flashChestLeftSec = 0;
         addedSec += 3.0 * t.chestsOpened;
@@ -1149,7 +1176,7 @@
       }
 
       const prevReady = this.skillCharge >= 100;
-      const chargeGain = (byType.star * 14 + t.clearedCount * 2.2) * chargeMult;
+      const chargeGain = (byType.star * 14 + t.clearedCount * 2.2) * (chargeMult + (bMod.skillChargePct || 0));
       this.skillCharge = Math.min(100, Math.round(this.skillCharge + chargeGain));
       if (!prevReady && this.skillCharge >= 100) this._emit("skillReady", { persona: this.persona });
 
@@ -1162,7 +1189,7 @@
           // هُزم الحارس المطلق في المرحلة الثانية — انتهت الجولة بنصر أسطوري!
         } else if (!dmgRes.phaseGateClamped && this.guardianHp <= 0) {
           if (dmgRes.excess > 0) {
-            overkillCarry = Math.max(1, Math.round(dmgRes.excess * 0.30));
+            overkillCarry = Math.max(1, Math.round(dmgRes.excess * (0.30 + (bMod.overkillPct || 0))));
             this.pendingOverkillDmg += overkillCarry;
           }
           if (wasFinisherReady) {
@@ -1440,6 +1467,13 @@
 
     continueClimbing(selectedPerkId = null) {
       if (this.status !== "boss_decision") return false;
+      if (selectedPerkId && /^bless_(off|tmp|srv|grd)_0[1-6]$/.test(String(selectedPerkId))) {
+        if (!Array.isArray(this.activeBlessings)) this.activeBlessings = [];
+        this.activeBlessings.push(String(selectedPerkId));
+        if (selectedPerkId === "bless_srv_05") {
+          this.emergencyShufflesLeft = Math.min(5, Number(this.emergencyShufflesLeft || 0) + 1);
+        }
+      }
       if (selectedPerkId && this.perkCounts[selectedPerkId] !== undefined) {
         this.perkCounts[selectedPerkId]++;
       }
@@ -1515,14 +1549,19 @@
         }
       }
 
-      const timeRefill = afterBoss ? 18 : (this.floor <= 3 ? 11 : 9);
+      const bModAdv = this.getCappedBlessingModifiers();
+      const baseRefill = afterBoss ? 18 : (this.floor <= 3 ? 11 : 9);
+      const timeRefill = baseRefill + Math.min(15, Number(bModAdv.floorTimeBonusSec || 0));
       this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + timeRefill);
       if (this.matchStats) this.matchStats.timeFromFloors += timeRefill;
-      if (this.activeSynergies.clock) {
-        this.freezeLeftSec = Math.max(this.freezeLeftSec, 3.0);
+      if (bModAdv.bossDelaySec > 0) {
+        this.bossAttackCooldownSec = this.bossAttackMaxSec + bModAdv.bossDelaySec;
       }
-      if (this.activeSynergies.skill) {
-        this.skillCharge = Math.min(100, Math.max(this.skillCharge, 35));
+      if (this.activeSynergies.clock || bModAdv.floorFreezeSec > 0) {
+        this.freezeLeftSec = Math.max(this.freezeLeftSec, this.activeSynergies.clock ? 3.0 : 0, Number(bModAdv.floorFreezeSec || 0));
+      }
+      if (this.activeSynergies.skill || bModAdv.startSkillCharge > 0) {
+        this.skillCharge = Math.min(100, Math.max(this.skillCharge, this.activeSynergies.skill ? 35 : 0, Number(bModAdv.startSkillCharge || 0)));
       }
 
       if (this.floor >= 4 && this.floor % 3 === 0) this.board.spawnGoldenProductTile();
@@ -1598,7 +1637,7 @@
         activeItem: this.activeItem, opponentTargetScore: this.opponentTargetScore,
         bossWeakness: this.bossWeakness, finisherReady: this.finisherReady,
         graceActive: this.graceActive, pendingOverkillDmg: this.pendingOverkillDmg,
-        activeSynergies: { ...this.activeSynergies }, perkCounts: { ...this.perkCounts },
+        activeSynergies: { ...this.activeSynergies }, perkCounts: { ...this.perkCounts }, activeBlessings: [...(this.activeBlessings || [])],
         equippedSkillId: this.equippedSkillId,
         equippedSkillName: this.equippedSkillName,
         bookSkillUsed: this.bookSkillUsed,
