@@ -10,8 +10,8 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'www');
-const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '132', 10) || 129);
-const VERSION_NAME = String(process.env.APP_VERSION_NAME || '2.6.0').trim();
+const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '133', 10) || 129);
+const VERSION_NAME = String(process.env.APP_VERSION_NAME || '2.7.0').trim();
 
 const EXCLUDE_DIRS = new Set([
   '.git', '.github', 'android', 'ios', 'node_modules', 'scripts', 'worker', 'www', '.vscode'
@@ -38,7 +38,44 @@ function copyRecursive(src, dst) {
     'js/arena_worker.js', 'js/game_cyber_shooter.js', 'js/game_hill_drive.js',
     'js/tower_match/arena_worker.js', 'js/tower_match/boss_5_frost.png',
     'js/tower_match/boss_6_shadow.png', 'js/tower_match/boss_7_cyber.png',
-    'js/tower_match/boss_8_phoenix.png', 'js/tower_match/boss_9_chrono.png'
+    'js/tower_match/boss_8_phoenix.png', 'js/tower_match/boss_9_chrono.png',
+    // v2.7.0 (P2-2): Auto-exclude 36 legacy .jpg chars & evil guardians (-6.3 MB APK size!)
+    'assets/chars/buddy.jpg',
+    'assets/guardians/buddy_evil.jpg',
+    'assets/chars/lolo.jpg',
+    'assets/guardians/lolo_evil.jpg',
+    'assets/chars/noor.jpg',
+    'assets/guardians/noor_evil.jpg',
+    'assets/chars/chef.jpg',
+    'assets/guardians/chef_evil.jpg',
+    'assets/chars/pastry.jpg',
+    'assets/guardians/pastry_evil.jpg',
+    'assets/chars/athlete.jpg',
+    'assets/guardians/athlete_evil.jpg',
+    'assets/chars/sheikh.jpg',
+    'assets/guardians/sheikh_evil.jpg',
+    'assets/chars/saver.jpg',
+    'assets/guardians/saver_evil.jpg',
+    'assets/chars/homemaker.jpg',
+    'assets/guardians/homemaker_evil.jpg',
+    'assets/chars/coach_sakhr.jpg',
+    'assets/guardians/coach_sakhr_evil.jpg',
+    'assets/chars/grand_chef.jpg',
+    'assets/guardians/grand_chef_evil.jpg',
+    'assets/chars/princess_layla.jpg',
+    'assets/guardians/princess_layla_evil.jpg',
+    'assets/chars/butler_farid.jpg',
+    'assets/guardians/butler_farid_evil.jpg',
+    'assets/chars/friend_fadi.jpg',
+    'assets/guardians/friend_fadi_evil.jpg',
+    'assets/chars/anime_zain.jpg',
+    'assets/guardians/anime_zain_evil.jpg',
+    'assets/chars/anime_ryu.jpg',
+    'assets/guardians/anime_ryu_evil.jpg',
+    'assets/chars/anime_ritaj.jpg',
+    'assets/guardians/anime_ritaj_evil.jpg',
+    'assets/chars/friend_saad.jpg',
+    'assets/guardians/friend_saad_evil.jpg'
   ]);
   for (const entry of entries) {
     const name = entry.name;
