@@ -7,13 +7,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '96', 10) || 96);
-const VERSION_NAME = String(process.env.APP_VERSION_NAME || '1.0.0').trim();
+const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '130', 10) || 96);
+const VERSION_NAME = String(process.env.APP_VERSION_NAME || '2.5.1').trim();
 const HAS_RELEASE_SIGNING = Boolean(process.env.ANDROID_KEYSTORE_PATH && process.env.ANDROID_KEYSTORE_PASSWORD && process.env.ANDROID_KEY_ALIAS);
 
 const manifestPath = path.join(ROOT, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
 if (fs.existsSync(manifestPath)) {
   let xml = fs.readFileSync(manifestPath, 'utf8');
+  if (!xml.includes('android.permission.POST_NOTIFICATIONS')) {
+    xml = xml.replace('<application', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application');
+  }
   if (!xml.includes('android:hardwareAccelerated')) {
     xml = xml.replace('<application', '<application\n        android:hardwareAccelerated="true"');
   }

@@ -10,8 +10,8 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'www');
-const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '129', 10) || 129);
-const VERSION_NAME = String(process.env.APP_VERSION_NAME || '2.5.0').trim();
+const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '130', 10) || 129);
+const VERSION_NAME = String(process.env.APP_VERSION_NAME || '2.5.1').trim();
 
 const EXCLUDE_DIRS = new Set([
   '.git', '.github', 'android', 'ios', 'node_modules', 'scripts', 'worker', 'www', '.vscode'
@@ -29,19 +29,33 @@ function copyRecursive(src, dst) {
   const entries = fs.readdirSync(src, { withFileTypes: true });
   fs.mkdirSync(dst, { recursive: true });
 
+  const LEGACY_REL_PATHS = new Set([
+    'anime_ritaj.jpg', 'anime_zain.jpg', 'athlete.jpg', 'buddy.jpg', 'butler_farid.jpg',
+    'chef.jpg', 'coach_sakhr.jpg', 'friend_fadi.jpg', 'friend_saad.jpg', 'grand_chef.jpg',
+    'homemaker.jpg', 'lolo.jpg', 'noor.jpg', 'pastry.jpg', 'princess_layla.jpg',
+    'saver.jpg', 'sheikh.jpg', 'anime_ryu.jpg', 'game_hill.png', 'game_shooter.png',
+    'extraction_tower_ui.js', 'moaath_arena_forge_hub.js', 'tower_assets.js', 'tower_board.js',
+    'js/arena_worker.js', 'js/game_cyber_shooter.js', 'js/game_hill_drive.js',
+    'js/tower_match/arena_worker.js', 'js/tower_match/boss_5_frost.png',
+    'js/tower_match/boss_6_shadow.png', 'js/tower_match/boss_7_cyber.png',
+    'js/tower_match/boss_8_phoenix.png', 'js/tower_match/boss_9_chrono.png'
+  ]);
   for (const entry of entries) {
     const name = entry.name;
     const srcPath = path.join(src, name);
     const dstPath = path.join(dst, name);
+    const relPath = path.relative(ROOT, srcPath).replace(/\\/g, '/');
 
     if (entry.isDirectory()) {
       if (EXCLUDE_DIRS.has(name)) continue;
       copyRecursive(srcPath, dstPath);
     } else if (entry.isFile()) {
-      if (EXCLUDE_FILES.has(name)) continue;
+      if (EXCLUDE_FILES.has(name) || LEGACY_REL_PATHS.has(relPath)) continue;
       if (name.endsWith('.zip') || name.endsWith('.apk') || name.endsWith('.keystore') || name.endsWith('.jks')) continue;
       const ext = path.extname(name).toLowerCase();
       if (!ALLOWED_EXTS.has(ext)) continue;
+      const st = fs.statSync(srcPath);
+      if (st.size <= 2) continue; // skip 1-byte placeholder files
       fs.copyFileSync(srcPath, dstPath);
     }
   }
