@@ -553,8 +553,8 @@
                     <div style="font-size:10px;color:#94a3b8;margin-bottom:5px;">${RARITY_AR[w.rarity] || w.rarity || ""} ${goldStr ? "• " + goldStr : ""}</div>
                     <div style="margin-bottom:6px;line-height:1.4;">${recipeChips}</div>
                   </div>
-                  <button type="button" data-craft="${w.id}" data-exclusive="${isExclusive ? "1" : "0"}" class="ma-craft-btn" style="width:100%;padding:7px;border:none;border-radius:7px;background:${isExclusive ? "#7c3aed" : "#d97706"};color:#fff;font-weight:800;font-size:12px;cursor:pointer;">
-                    ${isExclusive ? "عند الحداد (+SS) ←" : "تصنيع الآن"}
+                  <button type="button" data-craft="${w.id}" data-exclusive="${isExclusive ? "1" : "0"}" data-wing="${w.rarity === "mythic" ? "mythic" : "rare10"}" class="ma-craft-btn" style="width:100%;padding:7px;border:none;border-radius:7px;background:${isExclusive ? (w.rarity === "mythic" ? "#7c3aed" : "#0284c7") : "#d97706"};color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">
+                    ${isExclusive ? (w.rarity === "mythic" ? "عند غورون (+SS) ←" : "عند غورون (النادرة) ←") : "تصنيع الآن"}
                   </button>
                 </div>
               `;
@@ -587,8 +587,9 @@
       host.querySelectorAll(".ma-craft-btn").forEach((btn) => {
         btn.addEventListener("click", async () => {
           if (btn.getAttribute("data-exclusive") === "1") {
+            const targetWing = btn.getAttribute("data-wing") || "rare10";
             if (global.MoaathBlacksmithKB && typeof global.MoaathBlacksmithKB.setWing === "function") {
-              global.MoaathBlacksmithKB.setWing("mythic");
+              global.MoaathBlacksmithKB.setWing(targetWing);
             }
             hub.activeTab = "blacksmith";
             hub.renderTab("blacksmith");

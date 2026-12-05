@@ -100,7 +100,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=133";
+      s.src = src + "?v=134";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -282,9 +282,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.7.0",
-    build: 133,
-    catalogVersion: "2.7.0",
+    version: "2.7.1",
+    build: 134,
+    catalogVersion: "2.7.1",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -623,6 +623,7 @@
         if (!modal.classList.contains("open")) {
         try { window.history.pushState({ maForgeOpen: true }, ""); } catch (_) {}
       }
+      modal.style.display = "";
       modal.classList.add("open");
         // v2.4.2: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
         if (global.ArenaApp && global.ArenaApp.profile && typeof global.ArenaApp.profile.points === "number") {
@@ -639,7 +640,10 @@
 
     close() {
       const modal = document.getElementById("ma-forge-modal");
-      if (modal) modal.classList.remove("open");
+      if (modal) {
+        modal.classList.remove("open");
+        modal.style.display = "none";
+      }
       if (global.MoaathBlacksmith3D && typeof global.MoaathBlacksmith3D.destroy === "function") global.MoaathBlacksmith3D.destroy();
       if (global.MoaathBlacksmithVoice && typeof global.MoaathBlacksmithVoice.stop === "function") global.MoaathBlacksmithVoice.stop();
       if (global.MoaathTowerAscentMap && typeof global.MoaathTowerAscentMap.stopWeather === "function") global.MoaathTowerAscentMap.stopWeather();

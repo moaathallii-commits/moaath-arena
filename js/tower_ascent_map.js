@@ -627,8 +627,8 @@
           ${isLocked
             ? `<div style="padding:9px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px dashed #64748b;color:#94a3b8;font-size:12px;font-weight:800;text-align:center;">🔒 هذا البرج يُفتح في الموسم القادم</div>`
             : (activeRun && activeRun.tower_id === tower.id
-              ? `<button type="button" id="tam-resume-btn" style="position:sticky;bottom:0;z-index:15;width:100%;padding:11px;border:none;border-radius:11px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">▶️ متابعة جولتك النشطة في ${pal.shortAr} (ط${activeFloorHere})</button>`
-              : `<button type="button" id="tam-start-btn" style="position:sticky;bottom:0;z-index:15;width:100%;padding:11px;border:none;border-radius:11px;background:linear-gradient(135deg,${pal.accent},#1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);">⚔️ ابدأ الصعود في ${pal.shortAr} (${useFreeTicket && selectedGateId === "bronze" && tickets.remaining > 0 ? "🎫 تذكرة مجانية" : activeGate.fee})</button>`)}
+              ? `<button type="button" id="tam-resume-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">▶️ متابعة جولتك النشطة في ${pal.shortAr} (ط${activeFloorHere})</button>`
+              : `<button type="button" id="tam-start-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,${pal.accent},#1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);">⚔️ ابدأ الصعود في ${pal.shortAr} (${useFreeTicket && selectedGateId === "bronze" && tickets.remaining > 0 ? "🎫 تذكرة مجانية" : activeGate.fee})</button>`)}
         </div>
       `;
 

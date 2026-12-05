@@ -1106,6 +1106,11 @@
     launchExtractionGameplay(run, towerMeta, launchOpts = {}) {
       const hub = global.MoaathForgeHub;
       const client = global.MoaathForgeTowerClient;
+      try {
+      if (!run) {
+        if (hub && hub.showToast) hub.showToast("⚠️ بيانات الجولة غير مكتملة — أعد المحاولة.", true);
+        return;
+      }
       if (
         !global.MoaathTowerUI ||
         typeof global.MoaathTowerUI.launch !== "function" ||
@@ -1115,12 +1120,17 @@
         !global.MoaathTowerBoard.TowerBoard
       ) {
         this._removeCombatHud();
-        hub.showToast("⚠️ ملفات محرك البرج غير محدثة في مجلد js/tower_match/ — تأكد من رفع tower_board.js و tower_engine.js داخل js/tower_match/", true);
+        if (hub && hub.showToast) hub.showToast("⚠️ ملفات محرك البرج غير محدثة في مجلد js/tower_match/ — تأكد من رفع tower_board.js و tower_engine.js داخل js/tower_match/", true);
         return;
       }
 
-      hub.close();
-      hub.closeModal();
+      try { hub.close(); } catch (_) {}
+      try { hub.closeModal(); } catch (_) {}
+      const forgeModalEl = document.getElementById("ma-forge-modal");
+      if (forgeModalEl) {
+        forgeModalEl.classList.remove("open");
+        forgeModalEl.style.display = "none";
+      }
 
       // Activate Extraction Mode Shield BEFORE launching TowerUI so Supreme Guardian CANNOT trigger!
       global.__MOAATH_EXTRACTION_ACTIVE__ = true;
@@ -1348,10 +1358,24 @@
       }, 750);
       };
 
+      const safeStartUi = () => {
+        try {
+          startTowerUiNow();
+        } catch (uiErr) {
+          console.error("[Extraction] startTowerUiNow failed:", uiErr);
+          if (hub && hub.showToast) hub.showToast("⚠️ تعذّر فتح رقعة البرج: " + String((uiErr && uiErr.message) || uiErr), true);
+          if (hub && typeof hub.open === "function") hub.open("towers");
+        }
+      };
       if (had3D) {
-        setTimeout(startTowerUiNow, 85);
+        setTimeout(safeStartUi, 85);
       } else {
-        startTowerUiNow();
+        safeStartUi();
+      }
+      } catch (launchErr) {
+        console.error("[Extraction] launchExtractionGameplay failed:", launchErr);
+        if (hub && hub.showToast) hub.showToast("⚠️ خطأ عند فتح البرج: " + String((launchErr && launchErr.message) || launchErr), true);
+        if (hub && typeof hub.open === "function") hub.open("towers");
       }
     },
 
@@ -1423,6 +1447,7 @@
               <div style="font-size:10px;color:#cbd5e1;">آخر بوابة آمنة: ط${activeRun.current_checkpoint || 0}${remRecSec > 0 ? ` • ⏳ ${remRecSec}ث` : ""}</div>
             </div>
             <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button type="button" id="ma-resume-btn" style="padding:6px 10px;border:none;border-radius:8px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;font-size:10.5px;font-weight:900;cursor:pointer;">▶️ متابعة</button>
               <button type="button" id="ma-extract-btn" style="padding:6px 9px;border:none;border-radius:8px;background:#059669;color:#fff;font-size:10.5px;font-weight:900;cursor:pointer;">🛡️ استخراج</button>
               <button type="button" id="ma-fail-btn" style="padding:6px 9px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-size:10.5px;font-weight:900;cursor:pointer;">إنهاء</button>
             </div>
@@ -1448,7 +1473,7 @@
       ` : "";
 
       host.innerHTML = `
-        ${Number(stabReserve.balance || 0) > 0 ? `
+        ${Math.floor(Number(stabReserve.balance || 0)) > 0 ? `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.92);border:1px solid #38bdf866;margin-bottom:8px;font-size:11px;">
             <span style="color:#7dd3fc;font-weight:800;">🛡️ احتياطي تثبيت الأبراج (من الحداد والسوق)</span>
             <strong style="color:#fde047;">🪙 ${Math.floor(Number(stabReserve.balance || 0)).toLocaleString("en-US")} سبيكة</strong>
@@ -1766,45 +1791,69 @@
             if (bodyEl) requestAnimationFrame(() => { bodyEl.scrollTop = savedOuterScroll; });
           },
           onResumeRun: (tMeta) => {
-            if (activeRun) this.launchExtractionGameplay(activeRun, tMeta);
+            try {
+              const runObj = activeRun || client.activeRun || (hub.playerState && hub.playerState.active_run);
+              if (!runObj) {
+                hub.showToast("⚠️ لا توجد جولة نشطة للاستكمال — ابدأ جولة جديدة.", true);
+                return;
+              }
+              this.launchExtractionGameplay(runObj, tMeta);
+            } catch (err) {
+              console.error("[Extraction] onResumeRun error:", err);
+              hub.showToast("⚠️ تعذّر استكمال الجولة: " + String((err && err.message) || err), true);
+            }
           },
           onOpenBossRoadmap: (tid) => this.showTowerBossRoadmapModal(tid),
           onStartTower: async (tMeta, btnEl) => {
-            const towerId = tMeta.id;
-            if (client.activeRun && !btnEl.getAttribute("data-confirmed-overwrite")) {
-              btnEl.setAttribute("data-confirmed-overwrite", "1");
-              btnEl.textContent = "⚠️ لديك جولة نشطة — اضغط مجدداً لبدء جولة جديدة";
-              hub.showToast("⚠️ لديك جولة نشطة! اضغط «متابعة اللعب» أو اضغط مجدداً لبدء جولة جديدة.", true);
-              return;
-            }
-            btnEl.removeAttribute("data-confirmed-overwrite");
-            btnEl.disabled = true;
-            btnEl.textContent = "⏳ جاري فتح بوابة البرج...";
-            const reqStartFl = Math.max(1, Number(this.selectedStartFloor || 1));
-            const needWarp = [100, 200, 300, 400].includes(reqStartFl);
-            const warpId = needWarp && ownedWarpScrolls[0] ? ownedWarpScrolls[0].instance_id : null;
-            const res = await client.startRun({
-              towerId,
-              gateId: (tMeta && tMeta.gateId) || this.selectedGateId,
-              weaponInstanceId: this.selectedWeaponId,
-              startFloor: reqStartFl,
-              useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
-              useEmbersExplore: Boolean(this.useEmbersExplore && this.selectedGateId === "silver"),
-              warpToolId: warpId,
-              equippedTools: this.selectedToolIds
-            });
-            if (global.MoaathForgeVfxSfx) {
-              res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
-            }
-            if (res && res.ok && res.run) {
-              btnEl.disabled = false;
-              btnEl.textContent = `⚔️ ابدأ الصعود الآن`;
-              await hub.syncLiveData();
-              this.launchExtractionGameplay(res.run, tMeta);
-            } else {
-              btnEl.disabled = false;
-              btnEl.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
-              global.dispatchEvent(new CustomEvent("moaath:tower:result", { detail: res }));
+            try {
+              const towerId = tMeta.id;
+              if (client.activeRun && !btnEl.getAttribute("data-confirmed-overwrite")) {
+                btnEl.setAttribute("data-confirmed-overwrite", "1");
+                btnEl.style.opacity = "1";
+                btnEl.textContent = "⚠️ لديك جولة نشطة — اضغط مجدداً لبدء جولة جديدة";
+                hub.showToast("⚠️ لديك جولة نشطة! اضغط «▶️ متابعة» بالأعلى أو اضغط مجدداً لبدء جولة جديدة.", true);
+                return;
+              }
+              btnEl.removeAttribute("data-confirmed-overwrite");
+              btnEl.disabled = true;
+              btnEl.textContent = "⏳ جاري فتح بوابة البرج...";
+              const reqStartFl = Math.max(1, Number(this.selectedStartFloor || 1));
+              const needWarp = [100, 200, 300, 400].includes(reqStartFl);
+              const warpId = needWarp && ownedWarpScrolls[0] ? ownedWarpScrolls[0].instance_id : null;
+              const res = await client.startRun({
+                towerId,
+                gateId: (tMeta && tMeta.gateId) || this.selectedGateId,
+                weaponInstanceId: this.selectedWeaponId,
+                startFloor: reqStartFl,
+                useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
+                useEmbersExplore: Boolean(this.useEmbersExplore && this.selectedGateId === "silver"),
+                warpToolId: warpId,
+                equippedTools: this.selectedToolIds
+              });
+              if (global.MoaathForgeVfxSfx) {
+                res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
+              }
+              if (res && res.ok && res.run) {
+                btnEl.disabled = false;
+                btnEl.style.opacity = "1";
+                btnEl.textContent = `⚔️ ابدأ الصعود الآن`;
+                // Launch gameplay immediately; refresh live state in background so sync latency never blocks launch
+                hub.syncLiveData().catch(() => {});
+                this.launchExtractionGameplay(res.run, tMeta);
+              } else {
+                btnEl.disabled = false;
+                btnEl.style.opacity = "1";
+                btnEl.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
+                global.dispatchEvent(new CustomEvent("moaath:tower:result", { detail: res }));
+              }
+            } catch (startErr) {
+              console.error("[Extraction] onStartTower error:", startErr);
+              if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.style.opacity = "1";
+                btnEl.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
+              }
+              hub.showToast("⚠️ تعذّر فتح البرج: " + String((startErr && startErr.message) || startErr), true);
             }
           }
         });
