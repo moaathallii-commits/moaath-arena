@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '2.7.0';
+const ARENA_VERSION = '2.8.0';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -1022,18 +1022,27 @@ async function handleAdminTicketsResolve(env, body) {
 }
 
 // v2.5.2 (P0): Unified Admin Proxy to Forge Worker via INTER_WORKER_SECRET (single ADMIN_PASS login from admin.html)
+function extractCleanForgeOrigin(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  const m = s.match(/https?:\/\/[a-zA-Z0-9.-]+(?::\d+)?/);
+  return m ? m[0].replace(/\/+$/, '') : 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
+}
+
 async function handleAdminForgeOpsProxy(env, body) {
-  const rawForge = String(env.FORGE_WORKER_URL || 'https://moaath-arena-forge-worker.moaathallii.workers.dev').trim();
-  // Defensively strip accidental Markdown brackets [url] if present
-  const cleanedForge = rawForge.replace(/^\[+/, '').replace(/\]+$/, '').replace(/\(.*\)$/, '').trim().replace(/\/+$/, '');
+  const cleanedForge = extractCleanForgeOrigin(env.FORGE_WORKER_URL);
   const headers = { 'Content-Type': 'application/json' };
   if (env.INTER_WORKER_SECRET) headers['X-Inter-Worker-Secret'] = String(env.INTER_WORKER_SECRET).trim();
   if (env.ADMIN_API_SECRET) headers['X-Admin-Secret'] = String(env.ADMIN_API_SECRET).trim();
+  const payload = Object.assign({}, body || {});
+  // Auto-normalize plain Syrian phone (09xxxxxxxx) -> arena_09xxxxxxxx for Sandbox & Push
+  if (payload.target_uid && /^09\d{7,10}$/.test(String(payload.target_uid).trim())) {
+    payload.target_uid = 'arena_' + String(payload.target_uid).trim();
+  }
   try {
     const resp = await fetch(`${cleanedForge}/api/admin/test-sandbox`, {
       method: 'POST',
       headers,
-      body: JSON.stringify(body || {})
+      body: JSON.stringify(payload)
     });
     const data = await resp.json().catch(() => ({ ok: false, message: `Forge Worker HTTP ${resp.status}` }));
     return jsonResponse(data, resp.status);
@@ -1088,7 +1097,7 @@ async function handleAdminKillSwitches(env, body) {
 
   // Instant invalidation push to moaath-arena-forge-worker (<1s response)
   let forgeSynced = false;
-  const forgeUrl = String(env.FORGE_WORKER_URL || '').trim().replace(/^\[+/, '').replace(/\]+$/, '').replace(/\/+$/, '');
+  const forgeUrl = env.FORGE_WORKER_URL ? extractCleanForgeOrigin(env.FORGE_WORKER_URL) : '';
   if (forgeUrl) {
     try {
       const headers = { 'Content-Type': 'application/json' };
@@ -1522,6 +1531,8 @@ export default {
             return await handleAdminSystemHealth(env, config);
           case '/admin/telemetry/resolve':
             return await handleAdminTelemetryResolve(env, body);
+          case '/admin/audit/list':
+            return await handleAdminAuditList(env, config);
           case '/admin/solvency':
             return await handleAdminSolvency(env, config);
           case '/admin/treasury/seed':
@@ -4807,12 +4818,20 @@ const CHARACTER_VOICE_PERSONAS = {
   friend_saad:    { voiceName: 'Fenrir', style: 'إمبراطور مجرة عظيم ومهيب بنبرة ملكية قوية وواثقة' }
 };
 
+const HERO_TO_LEGACY_VOICE_MAP = Object.fromEntries(
+  Object.entries(LEGACY_TO_HERO_MAP).map(([oldId, newId]) => [newId, oldId])
+);
+
 function buildVoiceLineText(characterId, cue, customText = '') {
   if (customText && String(customText).trim()) return String(customText).trim().slice(0, 160);
   const cid = String(characterId || 'hero_kael');
+  const legId = HERO_TO_LEGACY_VOICE_MAP[cid] || cid;
   const ck = String(cue || 'welcome');
   if (PROPOSED_CHARACTER_VOICE_LINES[cid] && PROPOSED_CHARACTER_VOICE_LINES[cid][ck]) {
     return PROPOSED_CHARACTER_VOICE_LINES[cid][ck];
+  }
+  if (PROPOSED_CHARACTER_VOICE_LINES[legId] && PROPOSED_CHARACTER_VOICE_LINES[legId][ck]) {
+    return PROPOSED_CHARACTER_VOICE_LINES[legId][ck];
   }
   const map = {
     welcome: 'أهلاً بك في عالم التحديات! لنصعد إلى القمة معاً!',
@@ -4836,6 +4855,14 @@ async function generateAndStoreVoiceClip(env, characterId, cue, customText = '')
     await fbPatch(env, 'arena_world/voice_cache_index', { [indexKey]: 1 }).catch(() => {});
     return { ok: true, cached: true, ...existing };
   }
+  // v2.7.2: Reuse pre-cached legacy voice clip for migrated hero_* IDs (instant playback + 0 Gemini quota!)
+  const legacyVoiceKey = HERO_TO_LEGACY_VOICE_MAP[charKey];
+  if (legacyVoiceKey && legacyVoiceKey !== charKey) {
+    const legacyExisting = await fbGet(env, `arena_world/voice_cache/${legacyVoiceKey}/${cueKey}`);
+    if (legacyExisting && legacyExisting.audioBase64) {
+      return { ok: true, cached: true, ...legacyExisting, characterId: charKey };
+    }
+  }
 
   const keyCandidates = [
     { name: 'GEMINI_API_KEY', val: String((env && env.GEMINI_API_KEY) || '').trim() },
@@ -4851,7 +4878,7 @@ async function generateAndStoreVoiceClip(env, characterId, cue, customText = '')
     };
   }
 
-  const persona = CHARACTER_VOICE_PERSONAS[charKey] || CHARACTER_VOICE_PERSONAS.buddy;
+  const persona = CHARACTER_VOICE_PERSONAS[charKey] || CHARACTER_VOICE_PERSONAS[HERO_TO_LEGACY_VOICE_MAP[charKey] || ''] || CHARACTER_VOICE_PERSONAS.buddy;
   const lineText = buildVoiceLineText(charKey, cueKey, customText);
   const payload = {
     contents: [{
@@ -5536,7 +5563,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v104',
+      workerVersion: 'v2.8.0',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
@@ -5548,6 +5575,29 @@ async function handleAdminSystemHealth(env, config) {
       killSwitch: Boolean(config && config.killSwitch),
       lastError: lastVoiceErr
     }
+  });
+}
+
+
+async function handleAdminAuditList(env, config) {
+  const [auditRaw, telemRaw] = await Promise.all([
+    fbGet(env, 'arena_world/admin_audit_log'),
+    fbGet(env, 'arena_world/telemetry_review')
+  ]);
+  const logs = Object.entries(auditRaw || {})
+    .map(([id, v]) => ({ id, ...(v || {}) }))
+    .sort((a, b) => Number(b.at || 0) - Number(a.at || 0))
+    .slice(0, 40);
+  const telemetry = Object.entries(telemRaw || {})
+    .map(([id, v]) => ({ id, ...(v || {}) }))
+    .filter((t) => !t.status || t.status === 'pending')
+    .sort((a, b) => Number(b.at || b.createdAt || 0) - Number(a.at || a.createdAt || 0))
+    .slice(0, 30);
+  return jsonResponse({
+    ok: true,
+    logs,
+    telemetry,
+    appRelease: (config && config.appRelease) || { versionCode: 135, versionName: '2.8.0', apkUrl: '', changelog: '', forceUpdate: false }
   });
 }
 
