@@ -9,6 +9,7 @@
     "js/forge_vfx_sfx.js",
     "js/tower_weapon_engine.js",
     "js/tower_ascent_map.js",
+    "js/tower_roguelike_blessings_v3.js",
     "js/extraction_tower_ui.js",
     "js/blacksmith_voice_engine.js",
     "js/blacksmith_3d_stage.js",
@@ -97,7 +98,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=131";
+      s.src = src + "?v=132";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -279,9 +280,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.5.2",
-    build: 131,
-    catalogVersion: "2.5.2",
+    version: "2.6.0",
+    build: 132,
+    catalogVersion: "2.6.0",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -780,24 +781,47 @@
             </div>
           </div>
         ` : `
-          <div class="ma-hub-card" style="border-color:#334155;">
-            <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">🎒 لا تملك أدوات تكتيكية مفعّلة في حقيبتك حالياً.</div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
-              <button type="button" id="ma-inv-go-bs-tools" style="padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">🧰 متجر أدوات الحداد</button>
-              <button type="button" id="ma-inv-go-bs-sell" style="padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">💰 بيع الخامات (100%)</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border-radius:11px;background:rgba(19,28,49,0.92);border:1px solid #334155;margin-bottom:9px;flex-wrap:wrap;">
+            <span style="font-size:11px;color:#94a3b8;">🎒 لا توجد أدوات تكتيكية حالياً</span>
+            <div style="display:flex;gap:5px;">
+              <button type="button" id="ma-inv-go-bs-tools" style="padding:5px 9px;border:none;border-radius:7px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">🧰 متجر الأدوات</button>
+              <button type="button" id="ma-inv-go-bs-sell" style="padding:5px 9px;border:none;border-radius:7px;background:#059669;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">💰 بيع 100%</button>
             </div>
           </div>
         `;
 
+        const sortedMats = [...mats].sort((a, b) => {
+          const ba = myMats[a.id] || {};
+          const bb = myMats[b.id] || {};
+          const qa = Number(ba.standard || 0) + Number(ba.low_grade || 0);
+          const qb = Number(bb.standard || 0) + Number(bb.low_grade || 0);
+          return (qb > 0 ? 1 : 0) - (qa > 0 ? 1 : 0) || qb - qa;
+        });
+        const ownedMatsCount = sortedMats.filter((m) => {
+          const b = myMats[m.id] || {};
+          return (Number(b.standard || 0) + Number(b.low_grade || 0)) > 0;
+        }).length;
+        if (this.invOwnedOnly === undefined) this.invOwnedOnly = ownedMatsCount > 0;
+        const visibleMats = (this.invOwnedOnly && ownedMatsCount > 0)
+          ? sortedMats.filter((m) => {
+              const b = myMats[m.id] || {};
+              return (Number(b.standard || 0) + Number(b.low_grade || 0)) > 0;
+            })
+          : sortedMats;
+
         content.innerHTML = `
           ${ownedToolsHtml}
           <div class="ma-hub-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px;">
-              <h3 style="margin:0;color:#38bdf8;font-size:15px;">💎 حقيبة الخامات والمخططات</h3>
-              <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;font-weight:800;">قيمة القابل للبيع: ${totalSellableValue.toLocaleString("en-US")} عملة</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+              <h3 style="margin:0;color:#38bdf8;font-size:14.5px;">💎 حقيبة الخامات والمخططات</h3>
+              <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#0b1120;border:1px solid #22c55e;color:#4ade80;font-weight:800;">القابل للبيع: ${totalSellableValue.toLocaleString("en-US")} سبيكة</span>
+            </div>
+            <div style="display:flex;gap:6px;margin-bottom:9px;">
+              <button type="button" class="ma-inv-flt-btn" data-flt="owned" style="flex:1;padding:6px;border-radius:8px;border:1.5px solid ${this.invOwnedOnly ? "#22c55e" : "#334155"};background:${this.invOwnedOnly ? "rgba(34,197,94,0.16)" : "#0b1120"};color:${this.invOwnedOnly ? "#86efac" : "#94a3b8"};font-size:11px;font-weight:900;cursor:pointer;">📦 المملوك فقط (${ownedMatsCount})</button>
+              <button type="button" class="ma-inv-flt-btn" data-flt="all" style="flex:1;padding:6px;border-radius:8px;border:1.5px solid ${!this.invOwnedOnly ? "#38bdf8" : "#334155"};background:${!this.invOwnedOnly ? "rgba(56,189,248,0.16)" : "#0b1120"};color:${!this.invOwnedOnly ? "#7dd3fc" : "#94a3b8"};font-size:11px;font-weight:900;cursor:pointer;">📋 كل الخامات (${sortedMats.length})</button>
             </div>
             <div class="ma-hub-grid">
-              ${mats.map((m) => {
+              ${visibleMats.map((m) => {
                 const id = m.id;
                 const name = m.ar || m.nameAr || id;
                 const icon = this.resolveAssetIcon(id);
@@ -805,24 +829,31 @@
                 const invBucket = myMats[id] || { standard: 0, low_grade: 0 };
                 const stdQty = Number(invBucket.standard || 0);
                 const lowQty = Number(invBucket.low_grade || 0);
+                const hasAny = (stdQty + lowQty) > 0;
                 return `
-                  <div class="ma-hub-item" style="border-color:${stdQty > 0 ? "#f59e0b88" : "#334155"};">
+                  <div class="ma-hub-item" style="border-color:${stdQty > 0 ? "#f59e0b88" : (hasAny ? "#38bdf866" : "#1e293b")};opacity:${hasAny ? "1" : "0.62"};">
                     <div>
                       <img src="${icon}" alt="${name}" onerror="this.src='assets/forge/mat_scrap.webp'" />
                       <div style="font-size:12px;font-weight:800;color:#fff;">${name}</div>
                       ${id.startsWith("bp_mythic_")
                         ? `<div style="font-size:9.5px;color:#c084fc;margin:3px 0;">👑 لصياغة السلاح الخارق أو السوق فقط</div>`
-                        : `<div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر عند الحداد: ${refP} عملة</div>`}
-                      <div style="font-size:10px;color:#86efac;">✦ أصلي${id.startsWith("bp_mythic_") ? "" : " (قابل للبيع)"}: ${stdQty}</div>
+                        : `<div style="font-size:10px;color:#fbbf24;margin:3px 0;">السعر عند الحداد: ${refP} سبيكة</div>`}
+                      <div style="font-size:10px;color:#86efac;">✦ أصلي${id.startsWith("bp_mythic_") ? "" : " (للبيع)"}: ${stdQty}</div>
                       <div style="font-size:10px;color:#94a3b8;">⚒️ تذكرة (للتصنيع): ${lowQty}</div>
                     </div>
-                    ${stdQty > 0 && !id.startsWith("bp_mythic_") ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">بيع 1 للحداد (+${refP})</button>` : ""}
+                    ${stdQty > 0 && !id.startsWith("bp_mythic_") ? `<button type="button" class="ma-sell-mat-btn" data-mat="${id}" style="width:100%;margin-top:6px;padding:5px;border:none;border-radius:6px;background:#059669;color:#fff;font-size:10.5px;font-weight:800;cursor:pointer;">بيع 1 (+${refP} سبيكة)</button>` : ""}
                   </div>
                 `;
               }).join("")}
             </div>
           </div>
         `;
+        content.querySelectorAll(".ma-inv-flt-btn").forEach((b) => {
+          b.addEventListener("click", () => {
+            this.invOwnedOnly = b.getAttribute("data-flt") === "owned";
+            this.renderTab("tools");
+          });
+        });
         const goTools = content.querySelector("#ma-inv-go-bs-tools");
         if (goTools) goTools.addEventListener("click", () => this.open("blacksmith", "tools"));
         const goSell = content.querySelector("#ma-inv-go-bs-sell");

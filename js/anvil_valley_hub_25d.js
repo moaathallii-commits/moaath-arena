@@ -2,6 +2,11 @@
 // Zero-WebGL 60fps GPU Parallax + Inertial Drag + 5-Tower Smart Loot Values + 5th-Tower Aspiration Bar
 (function (global) {
   "use strict";
+  try {
+    const _preBg = new Image();
+    _preBg.decoding = "async";
+    _preBg.src = "./assets/maps/anvil_valley_25d.webp?v=132";
+  } catch (_) {}
 
   const VIEW_MODE_KEY = "anvil_valley_view_mode_v241";
   const fmt = (n) => Number(n || 0).toLocaleString("en-US");
@@ -425,7 +430,10 @@
       body.av25d-active #tab-home #dailyQuestsBox13,
       body.av25d-active #tab-home .hero-game-card.tower,
       body.av25d-active #tab-home #v105ForgeQuickBar,
-      body.av25d-active #tab-home #v94QuickStrip {
+      body.av25d-active #tab-home #v94QuickStrip,
+      body.av25d-active #ma-forge-fab,
+      body.av25d-active .support-fab22,
+      body.av25d-active .quick-play-fab18 {
         display: none !important;
       }
       .av25d-hero-chip242 {
@@ -594,7 +602,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ: 2.5D</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.6.0</span>
           <div class="av25d-mode-toggle">
             <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ 2.5D</button>
             <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>
@@ -699,7 +707,7 @@
           <button type="button" class="av25d-pan-arrow left" id="av25d-pan-left" aria-label="يسار">‹</button>
           <button type="button" class="av25d-pan-arrow right" id="av25d-pan-right" aria-label="يمين">›</button>
           <div class="av25d-world-canvas" id="av25d-world">
-            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=129" alt="وادي السندان" />
+            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=132" alt="وادي السندان" />
             ${towerPinsHtml}
             ${fgPinsHtml}
           </div>
@@ -768,7 +776,7 @@
       const img = document.getElementById("av25d-bg-img");
       if (!img) return;
       const cands = [
-        "./assets/maps/anvil_valley_25d.webp?v=129",
+        "./assets/maps/anvil_valley_25d.webp?v=132",
         "./assets/maps/anvil_valley_25d.jpg?v=129",
         "./assets/maps/anvil_valley_25d.png"
       ];

@@ -167,7 +167,7 @@
         if (std > 0) sellVal += std * Number((liveMats[mId] && liveMats[mId].refPrice) || 0);
       });
       if (sellVal > 0) {
-        return `🪙 في حقيبتك خامات أصلية بقيمة ${sellVal.toLocaleString("en-US")} عملة! أشتريها منك فوراً بنسبة 100% في جناح «بيع للحداد».`;
+        return `🪙 في حقيبتك خامات أصلية بقيمة ${sellVal.toLocaleString("en-US")} سبيكة! أشتريها منك فوراً بنسبة 100% في جناح «بيع للحداد».`;
       }
 
       // Default majestic greeting
@@ -269,7 +269,7 @@
                 <div>
                   <img src="${icon}" alt="${name}" onerror="this.onerror=null;this.src='${fb}';" />
                   <div style="font-size:11.5px;font-weight:900;color:#fff;">${name}</div>
-                  <div style="font-size:10px;color:#fde047;margin:2px 0;">🪙 ${goldCost.toLocaleString("en-US")} عملة</div>
+                  <div style="font-size:10px;color:#fde047;margin:2px 0;">🪙 ${goldCost.toLocaleString("en-US")} سبيكة</div>
                   <div style="margin:4px 0;line-height:1.35;">${recHtml}</div>
                 </div>
                 <button type="button" class="ma-bs-comm-craft" data-wid="${w.id}" style="width:100%;margin-top:6px;padding:7px 4px;border:none;border-radius:8px;background:${ready ? "linear-gradient(135deg,#22c55e,#15803d)" : "linear-gradient(135deg,#d97706,#92400e)"};color:#fff;font-size:11px;font-weight:900;cursor:pointer;">
@@ -318,9 +318,9 @@
                   <img src="${icon}" alt="${name}" style="width:60px;height:60px;object-fit:contain;border-radius:10px;background:#070c18;padding:3px;" onerror="this.onerror=null;this.src=window.MoaathForgeHub.resolveAssetFallback('${id}');" />
                   <div style="font-size:12px;font-weight:900;color:#fff;">${name}</div>
                   <div style="font-size:10px;color:#94a3b8;margin:4px 0;line-height:1.45;">${meta.desc}</div>
-                  <div style="font-size:11px;color:#fde047;font-weight:800;">شحنات: ${uses} • 🪙 ${price.toLocaleString("en-US")} عملة</div>
+                  <div style="font-size:11px;color:#fde047;font-weight:800;">شحنات: ${uses} • 🪙 ${price.toLocaleString("en-US")} سبيكة</div>
                 </div>
-                <button type="button" class="ma-bs-buy-btn" data-item="${id}" style="width:100%;margin-top:7px;padding:7px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">شراء (${price.toLocaleString("en-US")} عملة)</button>
+                <button type="button" class="ma-bs-buy-btn" data-item="${id}" style="width:100%;margin-top:7px;padding:7px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">شراء (${price.toLocaleString("en-US")} سبيكة)</button>
               </div>
             `;
           }).join("")}
@@ -375,13 +375,13 @@
                   <span style="color:${hasBp ? "#4ade80" : "#fca5a5"};font-weight:800;">
                     ${bpId ? `📜 ${hub.getItemNameAr(bpId)}: ${bpHave}/1 ${hasBp ? "✓" : "🔒"}` : "📜 جاهز للصياغة"}
                   </span>
-                  <span style="color:#fde047;font-weight:900;">🪙 ${price.toLocaleString("en-US")} عملة</span>
+                  <span style="color:#fde047;font-weight:900;">🪙 ${price.toLocaleString("en-US")} سبيكة</span>
                 </div>
 
                 ${isSeasonLocked
                   ? `<div style="margin-top:8px;padding:8px;border-radius:8px;background:#0b1120;border:1px dashed #64748b;color:#94a3b8;text-align:center;font-size:11.5px;font-weight:700;">🔒 يُفتح مع موسمه القادم</div>`
                   : `<button type="button" class="ma-bs-buy-btn" data-item="${w.id}" style="width:100%;margin-top:8px;padding:9px;border:none;border-radius:9px;background:${hasBp ? "linear-gradient(135deg,#f59e0b,#d97706)" : "#334155"};color:${hasBp ? "#0f172a" : "#cbd5e1"};font-weight:900;font-size:12.5px;cursor:pointer;">
-                      ${hasBp ? `⚒️ اصقل ${w.ar} الآن (${price.toLocaleString("en-US")} عملة)` : `🔒 أحضر مخطط الطابق 500 أولاً (${price.toLocaleString("en-US")} عملة)`}
+                      ${hasBp ? `⚒️ اصقل ${w.ar} الآن (${price.toLocaleString("en-US")} سبيكة)` : `🔒 أحضر مخطط الطابق 500 أولاً (${price.toLocaleString("en-US")} سبيكة)`}
                     </button>`}
               </div>
             `;
@@ -427,14 +427,14 @@
       const bulkBarHtml = safeBulkList.length > 0 ? `
         <div style="background:rgba(22,163,74,0.14);border:1px solid #22c55e88;border-radius:11px;padding:10px;margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-            <span style="font-size:12px;font-weight:800;color:#86efac;">💰 إجمالي قيمة خاماتك الأصلية: ${totalSellableVal.toLocaleString("en-US")} عملة</span>
+            <span style="font-size:12px;font-weight:800;color:#86efac;">💰 إجمالي قيمة خاماتك الأصلية: ${totalSellableVal.toLocaleString("en-US")} سبيكة</span>
           </div>
           ${this.confirmBulkSell
             ? `<div style="display:flex;gap:6px;">
-                 <button type="button" id="ma-bs-bulk-yes" style="flex:1;padding:8px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:900;font-size:12px;cursor:pointer;">✓ تأكيد بيع الكل الآمن (+${safeBulkVal.toLocaleString("en-US")} عملة)</button>
+                 <button type="button" id="ma-bs-bulk-yes" style="flex:1;padding:8px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-weight:900;font-size:12px;cursor:pointer;">✓ تأكيد بيع الكل الآمن (+${safeBulkVal.toLocaleString("en-US")} سبيكة)</button>
                  <button type="button" id="ma-bs-bulk-no" style="padding:8px 12px;border:1px solid #64748b;border-radius:8px;background:transparent;color:#cbd5e1;font-size:12px;cursor:pointer;">إلغاء</button>
                </div>`
-            : `<button type="button" id="ma-bs-bulk-ask" style="width:100%;padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#059669,#16a34a);color:#fff;font-weight:900;font-size:12px;cursor:pointer;">⚡ بيع كل الخامات الشائعة فوراً (+${safeBulkVal.toLocaleString("en-US")} عملة — يستثني الأحجار والمخططات)</button>`}
+            : `<button type="button" id="ma-bs-bulk-ask" style="width:100%;padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#059669,#16a34a);color:#fff;font-weight:900;font-size:12px;cursor:pointer;">⚡ بيع كل الخامات الشائعة فوراً (+${safeBulkVal.toLocaleString("en-US")} سبيكة — يستثني الأحجار والمخططات)</button>`}
         </div>
       ` : "";
 
@@ -453,7 +453,7 @@
                       <strong style="font-size:12.5px;color:#fff;">${meta.ar || meta.id}</strong>
                       <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(34,197,94,0.16);color:#86efac;">✦ أصلي: ${qty}</span>
                     </div>
-                    <div style="font-size:11px;color:#fbbf24;margin-top:2px;">سعر الشراء 100%: <b>${refP} عملة</b> للقطعة ${isRare ? "• <span style='color:#d8b4fe;'>عنصر نادر</span>" : ""}</div>
+                    <div style="font-size:11px;color:#fbbf24;margin-top:2px;">سعر الشراء 100%: <b>${refP} سبيكة</b> للقطعة ${isRare ? "• <span style='color:#d8b4fe;'>عنصر نادر</span>" : ""}</div>
                   </div>
                 </div>
 
@@ -462,7 +462,7 @@
                   ${qty >= 5 ? `<button type="button" class="ma-bs-qty-btn" data-id="${meta.id}" data-q="5" style="padding:5px 8px;border-radius:6px;border:1px solid ${chosen === 5 ? "#facc15" : "#334155"};background:#131c31;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">5</button>` : ""}
                   ${qty > 1 ? `<button type="button" class="ma-bs-qty-btn" data-id="${meta.id}" data-q="${qty}" style="padding:5px 8px;border-radius:6px;border:1px solid ${chosen === qty ? "#facc15" : "#334155"};background:#131c31;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">الكل (${qty})</button>` : ""}
                   <button type="button" class="ma-bs-sell-one" data-id="${meta.id}" data-qty="${chosen}" data-rare="${isRare ? "1" : "0"}" style="flex:1;padding:6px 10px;border:none;border-radius:7px;background:${awaitingConfirm ? "#dc2626" : "#059669"};color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">
-                    ${awaitingConfirm ? `⚠️ اضغط مجدداً لتأكيد بيع ${chosen} (+${payout})` : `بيع ${chosen} (+${payout.toLocaleString("en-US")} عملة)`}
+                    ${awaitingConfirm ? `⚠️ اضغط مجدداً لتأكيد بيع ${chosen} (+${payout})` : `بيع ${chosen} (+${payout.toLocaleString("en-US")} سبيكة)`}
                   </button>
                 </div>
               </div>

@@ -52,14 +52,19 @@
       return res;
     },
 
-    reportCheckpoint(floor) {
+    reportCheckpoint(floor, blessings = null) {
       const hub = global.MoaathForgeHub;
       const runId = this.activeRun && this.activeRun.run_id;
       const fl = Math.floor(Number(floor || 0));
       if (!hub || !runId || fl <= 0 || fl % 5 !== 0) {
         return Promise.resolve({ ok: false, reason: "INVALID_CP" });
       }
-      const p = hub.apiPost("/api/tower/checkpoint", { run_id: runId, floor: fl }, { idempotent: true })
+      const activeB = Array.isArray(blessings)
+        ? blessings
+        : ((global.__ACTIVE_TOWER_ENGINE_INSTANCE__ && Array.isArray(global.__ACTIVE_TOWER_ENGINE_INSTANCE__.activeBlessings))
+            ? global.__ACTIVE_TOWER_ENGINE_INSTANCE__.activeBlessings
+            : []);
+      const p = hub.apiPost("/api/tower/checkpoint", { run_id: runId, floor: fl, blessings: activeB }, { idempotent: true })
         .then((res) => {
           if (res && res.ok) {
             this.lastReportedCheckpoint = Math.max(this.lastReportedCheckpoint, fl);

@@ -700,7 +700,7 @@
               }
 
               if (completedMilestone >= 5 && completedMilestone > fc.lastReportedCheckpoint) {
-                fc.reportCheckpoint(completedMilestone).then((cpRes) => {
+                fc.reportCheckpoint(completedMilestone, Array.isArray(this.activeBlessings) ? this.activeBlessings : []).then((cpRes) => {
                   if (cpRes && cpRes.ok && !cpRes.already_reported) {
                     if (cpRes.durability_lost && ui._combatState) {
                       ui._combatState.durability = Math.max(0, ui._combatState.durability - Number(cpRes.durability_lost));
@@ -862,7 +862,7 @@
         hud.style.cssText = [
           "position:fixed;left:6px;right:6px;bottom:6px;z-index:2150005;",
           "background:rgba(8,14,28,0.96);border:1.5px solid #f59e0b;border-radius:12px;",
-          "padding:5px 9px;color:#f8fafc;direction:rtl;font-family:system-ui,sans-serif;",
+          "padding:4px 8px;color:#f8fafc;direction:rtl;font-family:system-ui,sans-serif;",
           "box-shadow:0 6px 22px rgba(0,0,0,0.85);backdrop-filter:blur(6px);"
         ].join("");
         hostOv.appendChild(hud);
@@ -989,25 +989,35 @@
         : (earlyExit ? "⚠️ خروج مبكر قبل محطة الغنائم" : (timedOut ? "⏳ انتهى الوقت وسقطت في البرج" : "💀 سقطت داخل البرج"));
       const accent = extracted ? "#22c55e" : (earlyExit ? "#f59e0b" : "#ef4444");
 
+      const groupedMap = new Map();
+      (loot || []).forEach((d) => {
+        if (!d || !d.item_id) return;
+        const k = `${d.item_id}::${d.quality || "standard"}`;
+        if (groupedMap.has(k)) groupedMap.get(k).qty += Number(d.qty || 1);
+        else groupedMap.set(k, { item_id: d.item_id, qty: Number(d.qty || 1), quality: d.quality || "standard" });
+      });
+      const groupedLoot = Array.from(groupedMap.values());
+      const totalItemsCount = groupedLoot.reduce((s, x) => s + Number(x.qty || 0), 0);
+
       let bodyHtml = "";
-      if (loot.length > 0) {
+      if (groupedLoot.length > 0) {
         bodyHtml = `
           <div style="margin:10px 0;">
-            <div style="font-size:12px;font-weight:800;color:#fde047;margin-bottom:6px;">🎁 الغنائم المحفوظة في حقيبتك (${loot.length}):</div>
+            <div style="font-size:12px;font-weight:800;color:#fde047;margin-bottom:6px;">🎁 الغنائم المحفوظة في حقيبتك (${totalItemsCount.toLocaleString("en-US")} قطعة):</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:6px;">
-              ${loot.map((d) => {
+              ${groupedLoot.map((d) => {
                 const isStd = d.quality !== "low_grade";
                 const refP = Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0);
                 return `
                   <div style="background:#0b1120;border:1px solid ${isStd ? "#f59e0b" : "#475569"};border-radius:9px;padding:7px;text-align:center;">
                     <img src="${hub.resolveAssetIcon(d.item_id)}" style="width:44px;height:44px;object-fit:contain;" />
-                    <div style="font-size:11px;font-weight:800;color:#fff;">${hub.getItemNameAr(d.item_id)} ×${d.qty}</div>
-                    <div style="font-size:9.5px;color:${isStd ? "#86efac" : "#94a3b8"};">${isStd ? `✦ أصلي (${refP * d.qty} سبيكة)` : "⚒️ تذكرة (للتصنيع)"}</div>
+                    <div style="font-size:11px;font-weight:800;color:#fff;">${hub.getItemNameAr(d.item_id)} ×${Number(d.qty).toLocaleString("en-US")}</div>
+                    <div style="font-size:9.5px;color:${isStd ? "#86efac" : "#94a3b8"};">${isStd ? `✦ أصلي (${(refP * d.qty).toLocaleString("en-US")} سبيكة)` : "⚒️ تذكرة (للتصنيع)"}</div>
                   </div>
                 `;
               }).join("")}
             </div>
-            ${totalVal > 0 ? `<div style="margin-top:8px;padding:7px;border-radius:8px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">💰 إجمالي قيمة الغنائم الأصلية عند الحداد: ${totalVal.toLocaleString("en-US")} عملة</div>` : ""}
+            ${totalVal > 0 ? `<div style="margin-top:8px;padding:7px;border-radius:8px;background:rgba(34,197,94,0.16);border:1px solid #22c55e;color:#86efac;font-size:12px;font-weight:800;text-align:center;">💰 إجمالي قيمة الغنائم الأصلية عند الحداد: ${totalVal.toLocaleString("en-US")} سبيكة</div>` : ""}
           </div>
         `;
       } else if (extracted) {
@@ -1303,7 +1313,10 @@
       // v2.5.0: Start 25s Disconnect Recovery Heartbeat (keeps 90s recovery session alive)
       if (client && typeof client.startHeartbeatLoop === "function" && !run.is_boss_test_sandbox) {
         client.startHeartbeatLoop(() => ({
-          floor: (this._combatState && this._combatState.currentFloor) || 1
+          floor: (this._combatState && this._combatState.currentFloor) || 1,
+          blessings: (global.__ACTIVE_TOWER_ENGINE_INSTANCE__ && Array.isArray(global.__ACTIVE_TOWER_ENGINE_INSTANCE__.activeBlessings))
+            ? global.__ACTIVE_TOWER_ENGINE_INSTANCE__.activeBlessings
+            : []
         }));
       }
 
@@ -1433,11 +1446,29 @@
           </div>
         ` : ""}
         ${activeRunHtml}
-        <div class="ma-hub-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <h3 style="margin:0;color:#38bdf8;font-size:14px;">⚔️ تجهيز العتاد والبوابة</h3>
-            <span style="font-size:11px;padding:3px 8px;border-radius:999px;background:#0b1120;border:1px solid #f59e0b;color:#fde047;">🎫 تذاكر مجانية: ${tickets.remaining}/${tickets.max}</span>
+        ${(() => {
+          const curWpnObj = ownedWeapons.find((w) => w.instance_id === this.selectedWeaponId) || ownedWeapons[0];
+          const curWpnName = curWpnObj ? ((liveWeapons[curWpnObj.template_id] && liveWeapons[curWpnObj.template_id].ar) || curWpnObj.template_id) : "بلا سلاح";
+          const curWpnDur = curWpnObj ? (curWpnObj.durability ?? 100) : 0;
+          const curWpnLvl = curWpnObj ? (curWpnObj.upgrade_level || 0) : 0;
+          const curWpnIco = curWpnObj ? hub.resolveAssetIcon(curWpnObj.template_id) : "assets/forge/wpn_iron_blade.webp";
+          const isExp = Boolean(this.loadoutExpanded);
+          return `
+        <div class="ma-hub-card" style="padding:9px 10px;margin-bottom:9px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
+              <img src="${curWpnIco}" alt="" style="width:28px;height:28px;object-fit:contain;border-radius:7px;background:#020617;padding:2px;border:1px solid #facc1566;flex-shrink:0;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
+              <div style="min-width:0;">
+                <div style="font-size:11.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${curWpnName} (+${curWpnLvl}) <span style="color:${curWpnDur <= 20 ? "#f87171" : "#4ade80"};">${curWpnDur}%</span></div>
+                <div style="font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  <b style="color:${activeGateObj.color};">${activeGateObj.name}</b> • 🎫 ${tickets.remaining}/${tickets.max}${this.selectedToolIds.length ? ` • 🧰 ${this.selectedToolIds.length}/3` : ""}
+                </div>
+              </div>
+            </div>
+            <button type="button" id="ma-toggle-loadout-btn" style="flex:0 0 auto;padding:6px 10px;border-radius:9px;border:1px solid ${isExp ? "#f59e0b" : "#38bdf8"};background:${isExp ? "rgba(245,158,11,0.18)" : "#0b1120"};color:${isExp ? "#fde047" : "#7dd3fc"};font-size:11px;font-weight:900;cursor:pointer;">${isExp ? "▲ إخفاء" : "⚙️ تعديل العتاد"}</button>
           </div>
+          <div id="ma-loadout-drawer" style="display:${isExp ? "block" : "none"};margin-top:9px;padding-top:9px;border-top:1px dashed #334155;">`;
+        })()}
 
           <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;">1. اختر سلاحك المجهّز:</div>
           <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;">
@@ -1491,6 +1522,7 @@
           </div>` : ""}
 
           ${toolsBeltHtml}
+          </div>
         </div>
 
         <div class="ma-panel" dir="rtl">
@@ -1561,6 +1593,13 @@
         </div>
       `;
 
+      const toggleLoadBtn = host.querySelector("#ma-toggle-loadout-btn");
+      if (toggleLoadBtn) {
+        toggleLoadBtn.addEventListener("click", () => {
+          this.loadoutExpanded = !this.loadoutExpanded;
+          this.mount(containerId);
+        });
+      }
       host.querySelectorAll(".ma-wpn-pick").forEach((b) => {
         b.addEventListener("click", () => {
           this.selectedWeaponId = b.getAttribute("data-inst");
