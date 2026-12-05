@@ -1056,7 +1056,7 @@
     document.getElementById("tmFloorPill").textContent = st.isBossFloor ? `👑 زعيم ط${st.floor}` : `🏰 الطابق ${st.floor}`;
     const prevShownScore = parseInt(String(document.getElementById("tmScorePill").textContent || "0").replace(/[^0-9]/g, ""), 10) || 0;
     const safeDisplayScore = Math.max(prevShownScore, Number(st.score || 0));
-    document.getElementById("tmScorePill").textContent = `🪙 ${safeDisplayScore.toLocaleString()}`;
+    document.getElementById("tmScorePill").textContent = `🪙 ${safeDisplayScore.toLocaleString("en-US")}`;
     document.getElementById("tmMultPill").textContent = `×${st.riskMultiplier.toFixed(2)}`;
     renderMiniMap(st.floor);
 
@@ -1127,19 +1127,19 @@
       if (recVal103 > 0) {
         const stEl = document.getElementById("tmGhostStatus");
         if (stEl && !stEl.textContent.includes("👑")) {
-          stEl.textContent += ` • 👑 ${recVal103.toLocaleString()}`;
+          stEl.textContent += ` • 👑 ${recVal103.toLocaleString("en-US")}`;
         }
       }
     } else {
       ghostBar.style.display = "flex";
       const lbl = document.getElementById("tmGhostLabel85");
       if (lbl) lbl.textContent = st.supremePhase === 2 ? `🔥 غضب المطلق (${st.supremeRatePct || 1}%) • 👑 القياسي:` : (st.supremePhase === 1 ? `👑 الحارس المطلق (${st.supremeRatePct || 20}%) • القياسي:` : "👑 الرقم القياسي:");
-      document.getElementById("tmGhostTarget").textContent = recVal103 > 0 ? recVal103.toLocaleString() : "—";
+      document.getElementById("tmGhostTarget").textContent = recVal103 > 0 ? recVal103.toLocaleString("en-US") : "—";
       if (recVal103 > 0) {
         const diff = st.score - recVal103;
-        document.getElementById("tmGhostStatus").textContent = diff >= 0 ? `🔥 كسرته +${diff.toLocaleString()}` : `⚔️ متبقٍ ${Math.abs(diff).toLocaleString()}`;
+        document.getElementById("tmGhostStatus").textContent = diff >= 0 ? `🔥 كسرته +${diff.toLocaleString("en-US")}` : `⚔️ متبقٍ ${Math.abs(diff).toLocaleString("en-US")}`;
       } else {
-        document.getElementById("tmGhostStatus").textContent = `🪙 ${st.score.toLocaleString()}`;
+        document.getElementById("tmGhostStatus").textContent = `🪙 ${st.score.toLocaleString("en-US")}`;
       }
     }
 
@@ -1609,6 +1609,51 @@
       if (window.ArenaVoice && engine) window.ArenaVoice.speak(engine.personaId, "start");
       renderBoard(sk.boardAfter, true); updateHUD(sk.state);
     });
+    function showBossIntroModal242(fc) {
+      try {
+        if (!engine || !fc || !fc.isBossFloor) return;
+        const overlay = document.getElementById("moaathTowerOverlay");
+        if (!overlay) return;
+        if (typeof engine.pauseForBossIntro === "function") engine.pauseForBossIntro();
+        let modal = document.getElementById("tmBossIntroModal242");
+        if (!modal) {
+          modal = document.createElement("div");
+          modal.id = "tmBossIntroModal242";
+          modal.style.cssText = "position:fixed;inset:0;z-index:2150090;background:rgba(2,6,23,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:system-ui,sans-serif;";
+          overlay.appendChild(modal);
+        }
+        const bt = fc.bossTheme || {};
+        const acc = bt.accent || "#f59e0b";
+        const bossName = bt.name || `زعيم الطابق ${fc.newFloor}`;
+        const bossAb = bt.ability || "استعدّ لضربات الزعيم الخاصة واستعمل الكومبو ×3 لإذهاله!";
+        const bossImg = bt.src || "./assets/tower_match/boss_1_bronze.png";
+        const hpVal = Number((fc.state && fc.state.guardianMaxHp) || engine.guardianMaxHp || 0).toLocaleString("en-US");
+        modal.innerHTML = `
+          <div style="width:100%;max-width:340px;background:linear-gradient(160deg,${bt.bgTop || "#1e1b4b"},#070b14);border:2px solid ${acc};border-radius:18px;padding:16px;text-align:center;box-shadow:0 16px 44px rgba(0,0,0,0.85);color:#f8fafc;">
+            <div style="font-size:11px;font-weight:900;color:${acc};letter-spacing:0.5px;margin-bottom:6px;">⚠️ مواجهة زعيم البوابة — طابق ${fc.newFloor}</div>
+            <div style="width:96px;height:96px;margin:6px auto 10px;border-radius:50%;border:2.5px solid ${acc};overflow:hidden;background:#020617;box-shadow:0 0 24px ${acc}66;">
+              <img src="${bossImg}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'" />
+            </div>
+            <div style="font-size:16px;font-weight:900;color:#fde047;margin-bottom:4px;">👑 ${esc(bossName)}</div>
+            <div style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#fca5a5;font-size:11.5px;font-weight:900;margin-bottom:8px;">❤️ HP: ${hpVal}</div>
+            <div style="font-size:11.5px;color:#cbd5e1;line-height:1.5;background:rgba(2,6,23,0.65);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:8px;margin-bottom:12px;">${esc(bossAb)}</div>
+            <button type="button" id="tmBossIntroStartBtn242" style="width:100%;padding:11px;border:none;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(220,38,38,0.45);">⚔️ ابدأ المواجهة!</button>
+          </div>
+        `;
+        modal.style.display = "flex";
+        const startBtn = document.getElementById("tmBossIntroStartBtn242");
+        if (startBtn) {
+          startBtn.onclick = () => {
+            modal.style.display = "none";
+            if (engine && typeof engine.resumeFromBossIntro === "function") engine.resumeFromBossIntro();
+            resetIdleHintTimer();
+          };
+        }
+      } catch (_) {
+        if (engine && typeof engine.resumeFromBossIntro === "function") engine.resumeFromBossIntro();
+      }
+    }
+
     engine.on("floorCleared", (fc) => {
       cancelMoveSteps942();
       SFX.floorClear(); triggerShockwave();
@@ -1618,6 +1663,9 @@
       if (fc.isBossFloor) SFX.startBeat(true);
       spawnFloatText(`🏰 الطابق ${fc.newFloor} (+${fc.timeRefill}ث)`, "#4ade80");
       renderBoard(fc.boardAfter, true); updateHUD(fc.state);
+      if (fc.isBossFloor) {
+        setTimeout(() => showBossIntroModal242(fc), 260);
+      }
     });
 
     engine.on("bossDecision", (bd) => {
@@ -1640,7 +1688,7 @@
         cmp.innerHTML = `
           <div class="tm80-cmp-box safe">
             <div class="tm80-cmp-lbl">🛡️ نقاطك المضمونة الآن</div>
-            <div class="tm80-cmp-val" style="color:#4ade80;">${bd.safeScore.toLocaleString()}</div>
+            <div class="tm80-cmp-val" style="color:#4ade80;">${bd.safeScore.toLocaleString("en-US")}</div>
           </div>
           <div class="tm80-cmp-box risk">
             <div class="tm80-cmp-lbl">🚀 المضاعف عند المتابعة</div>
@@ -1688,7 +1736,7 @@
         : (summary.mode === "daily_boss"
           ? "📅 انتهى التحدي اليومي!"
           : (summary.endReason === "guardian_execution" ? "👑⚡ حارس العرش ثبّت رقمك القياسي!" : (summary.endReason === "safe_retreat" ? "🛡️ انسحاب آمن ناجح!" : "⏱️ انتهى الوقت!")));
-      document.getElementById("tmEndScore").textContent = summary.score.toLocaleString();
+      document.getElementById("tmEndScore").textContent = summary.score.toLocaleString("en-US");
       document.getElementById("tmEndFloor").textContent = `ط${summary.highestFloor}`;
       document.getElementById("tmEndBosses").textContent = summary.bossesDefeated;
       document.getElementById("tmEndCombo").textContent = `×${Math.max(1, summary.maxCombo)}`;
@@ -1696,7 +1744,7 @@
 
       document.getElementById("tmShareWaBtn").onclick = () => {
         const shareTxt = encodeURIComponent(
-          `🏰 وصلت للطابق ${summary.highestFloor} في «برج التحدي اللانهائي» بعالم تحديات معاذ!\n🪙 النقاط: ${summary.score.toLocaleString()} | 👑 زعماء: ${summary.bossesDefeated} | 🔥 أعلى كومبو: ×${Math.max(1, summary.maxCombo)}\nهل تستطيع كسر رقمي؟`
+          `🏰 وصلت للطابق ${summary.highestFloor} في «أبراج السندان»!\n🪙 النقاط: ${summary.score.toLocaleString("en-US")} | 👑 زعماء: ${summary.bossesDefeated} | 🔥 أعلى كومبو: ×${Math.max(1, summary.maxCombo)}\nهل تستطيع كسر رقمي؟`
         );
         window.open(`https://wa.me/?text=${shareTxt}`, "_blank");
       };
@@ -1789,6 +1837,11 @@
       renderBoard(engine.board.getSnapshot(), false);
       updateHUD(engine.getPublicState());
       const tutModal = document.getElementById("tmTutorialModal");
+      const tutTitle = tutModal && tutModal.querySelector(".tm-modal-title");
+      if (tutTitle) {
+        const isExt = Boolean((options && options.arenaMode === "extraction") || window.__MOAATH_EXTRACTION_ACTIVE__);
+        tutTitle.textContent = isExt ? "🗼 قواعد برج الاستخراج" : "🏰 برج السندان اللانهائي";
+      }
       tutModal.style.display = "flex";
       document.getElementById("tmTutStartBtn").onclick = () => {
         try { localStorage.setItem(TUTORIAL_KEY, "1"); } catch (_) {}

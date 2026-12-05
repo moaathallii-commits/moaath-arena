@@ -183,6 +183,28 @@
       (this.listeners[eventName] || []).forEach((fn) => { try { fn(payload); } catch (_) {} });
     }
 
+    _isExtractionMode() {
+      return Boolean(this.arenaMode === "extraction" || (typeof window !== "undefined" && window.__MOAATH_EXTRACTION_ACTIVE__));
+    }
+
+    pauseForBossIntro() {
+      if (this.status !== "playing") return false;
+      this.stopTimer();
+      this.status = "paused";
+      this._bossIntroPaused = true;
+      return true;
+    }
+
+    resumeFromBossIntro() {
+      if (!this._bossIntroPaused && this.status !== "paused") return false;
+      this._bossIntroPaused = false;
+      if (this.status === "paused") {
+        this.status = "playing";
+        this._startTimer();
+      }
+      return true;
+    }
+
     _effPassive(key, fallback = 1) {
       const raw = this.persona?.passive?.[key];
       if (raw === undefined) return fallback;
@@ -823,6 +845,11 @@
 
     _tick() {
       if (this.status !== "playing") return;
+      // v2.5.2 (P0 Watchdog): Guarantee 0-HP floor can NEVER freeze until timeout
+      if (this.guardianHp <= 0 && !this.supremeAwaitingStart && !this._advancingFloor && this.supremePhase !== 2) {
+        this._onFloorDefeated();
+        return;
+      }
       const now = Date.now();
       const dtSec = Math.min(0.5, Math.max(0.02, (now - this._lastTickMs) / 1000));
       this._lastTickMs = now;
@@ -1116,7 +1143,7 @@
       // v104: استيقاظ الحارس المطلق فور كسر الرقم القياسي + عدم خصم ضرر حركة الاستيقاظ من صحته
       const supTarget = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
       let justAwakenedSupreme = false;
-      if (this.mode !== "pvp" && this.mode !== "practice" && supTarget > 0 && this.supremePhase === 0 && this.score > supTarget) {
+      if (!this._isExtractionMode() && this.mode !== "pvp" && this.mode !== "practice" && supTarget > 0 && this.supremePhase === 0 && this.score > supTarget) {
         this._awakenSupremeGuardian(supTarget);
         justAwakenedSupreme = true;
       }
@@ -1284,7 +1311,7 @@
       }
       const supTargetSk = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
       let justAwakenedSk = false;
-      if (this.mode !== "pvp" && this.mode !== "practice" && supTargetSk > 0 && this.supremePhase === 0 && this.score > supTargetSk) {
+      if (!this._isExtractionMode() && this.mode !== "pvp" && this.mode !== "practice" && supTargetSk > 0 && this.supremePhase === 0 && this.score > supTargetSk) {
         this._awakenSupremeGuardian(supTargetSk);
         justAwakenedSk = true;
       }
@@ -1362,12 +1389,16 @@
     }
 
     _onFloorDefeated() {
+      if (this._advancingFloor) return;
+      this._advancingFloor = true;
+      setTimeout(() => { this._advancingFloor = false; }, 800);
+      try {
       const wasBoss = this.isBossFloor;
       this.floorsCleared++;
       this.score += this._scaleSupremeScore(Math.max(5, Math.round(((wasBoss ? 250 : 80) * this.floor * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
 
       const supTargetFl = Number((window.ArenaGuardian38 && window.ArenaGuardian38.data && window.ArenaGuardian38.data.targetScore) || (this.mode === "record" ? this.opponentTargetScore : 0) || 0);
-      if (this.mode !== "pvp" && this.mode !== "practice" && supTargetFl > 0 && this.supremePhase === 0 && this.score > supTargetFl) {
+      if (!this._isExtractionMode() && this.mode !== "pvp" && this.mode !== "practice" && supTargetFl > 0 && this.supremePhase === 0 && this.score > supTargetFl) {
         this._awakenSupremeGuardian(supTargetFl);
         return;
       }
@@ -1402,6 +1433,9 @@
         return;
       }
       this._advanceToNextFloor(false);
+      } finally {
+        this._advancingFloor = false;
+      }
     }
 
     continueClimbing(selectedPerkId = null) {
