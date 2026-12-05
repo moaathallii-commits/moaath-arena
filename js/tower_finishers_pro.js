@@ -305,7 +305,7 @@
           <div class="tm103-fin-kicker">${cfg.icon} الضربة القاضية الخاصة • ${heroName}</div>
           <div class="tm103-fin-title">${cfg.title}</div>
           <div class="tm103-fin-quote">«${cfg.quote}»</div>
-          <div class="tm103-fin-dmg">⚔️ -${Number(payload?.damage || 0).toLocaleString()} ضرر${payload?.addedSec ? ` • +${payload.addedSec}ث` : ''}</div>
+          <div class="tm103-fin-dmg">⚔️ -${Number(payload?.damage || 0).toLocaleString("en-US")} ضرر${payload?.addedSec ? ` • +${payload.addedSec}ث` : ''}</div>
         </div>
       </div>
     `;
@@ -416,7 +416,7 @@
         <div style="font-size:0.78rem;font-weight:900;color:#4ade80;margin-bottom:4px;">🏆 إنجاز تاريخي نادر!</div>
         <h3 style="margin:0 0 6px;font-size:1.25rem;color:#fef08a;text-shadow:0 0 18px rgba(250,204,21,0.75);">👑 هزمت الحارس المطلق!</h3>
         <div style="font-size:0.78rem;color:#e2e8f0;line-height:1.55;">
-          انتهت الجولة بنصر أسطوري كامل وحفظ <b>100%</b> من نقاطك (<b>${Number(payload?.score || 0).toLocaleString()}</b>) + مكافآت خالدة:
+          انتهت الجولة بنصر أسطوري كامل وحفظ <b>100%</b> من نقاطك (<b>${Number(payload?.score || 0).toLocaleString("en-US")}</b>) + مكافآت خالدة:
         </div>
         <div class="tm104-vic-rewards">
           <div class="tm104-vic-box"><span>👑</span>لقب أسطوري<br><small style="color:#cbd5e1;">قاهر الحارس المطلق</small></div>

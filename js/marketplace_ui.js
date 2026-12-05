@@ -107,9 +107,12 @@
         const unitP = Math.max(1, Math.floor(Number(this.sellDraft.price || 1)));
         const q = this.sellDraft.kind === "material" ? Math.max(1, Math.floor(Number(this.sellDraft.qty || 1))) : 1;
         const gross = unitP * q;
-        const listFee = Math.max(1, Math.ceil(gross * 0.02));
-        const saleTax = Math.ceil(gross * 0.05);
-        const net = Math.max(0, gross - saleTax);
+        const hasPass = Boolean(st.has_anvil_pass || (global.ArenaApp && global.ArenaApp.profile && Number(global.ArenaApp.profile.anvilPassExpiresAt || 0) > Date.now()));
+        const taxRate = hasPass ? 0.03 : 0.05;
+        const saleTax = Number((gross * taxRate).toFixed(2));
+        const reserveCut = Number((gross * 0.02).toFixed(2));
+        const platformCut = Number(Math.max(0, saleTax - reserveCut).toFixed(2));
+        const net = Number(Math.max(0, gross - saleTax).toFixed(2));
 
         bodyHtml = `
           <div class="ma-hub-card" style="margin-bottom:8px;">
@@ -117,7 +120,7 @@
               <strong style="color:#fde047;font-size:12.5px;">⚖️ شروط البيع (دستور v3.2)</strong>
               <span style="font-size:10.5px;color:${elig.eligible ? "#4ade80" : "#fca5a5"};font-weight:800;">${elig.eligible ? "✅ مؤهّل للبيع" : `🔒 Lv.${elig.level}/${elig.min_level || 5} • ${elig.age_days}/${elig.min_age_days || 2} يوم`}</span>
             </div>
-            <div style="font-size:10.5px;color:#94a3b8;">رسوم إدراج 2% بالسبائك النقدية • ضريبة بيع 5% (3% لـ VIP) • الخامات الأصلية والأسلحة غير المرتبطة فقط</div>
+            <div style="font-size:10.5px;color:#94a3b8;">الإدراج مجاني (0%) • عمولة بيع موحّدة 5% (3% منصة + 2% تثبيت، أو 3% فقط لحاملي Anvil Pass) • الخامات الأصلية فقط</div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px;">
@@ -142,9 +145,9 @@
             </div>
 
             <div style="font-size:11px;color:#cbd5e1;background:#020617;padding:8px;border-radius:8px;border:1px solid #1e293b;margin-bottom:8px;">
-              <div style="display:flex;justify-content:space-between;"><span>رسوم الإدراج (2% — سبائك):</span><b style="color:#fbbf24;">${listFee.toLocaleString("en-US")}</b></div>
-              <div style="display:flex;justify-content:space-between;"><span>ضريبة البيع (5% / VIP 3%):</span><b style="color:#fca5a5;">${saleTax.toLocaleString("en-US")}</b></div>
-              <div style="display:flex;justify-content:space-between;"><span>صافي الربح المتوقع:</span><b style="color:#4ade80;">${net.toLocaleString("en-US")} سبيكة</b></div>
+              <div style="display:flex;justify-content:space-between;"><span>القيمة الإجمالية للعرض:</span><b style="color:#fde047;">${gross.toLocaleString("en-US")} سبيكة</b></div>
+              <div style="display:flex;justify-content:space-between;"><span>العمولة الكلية (${hasPass ? "3% Pass" : "5%"}: ${platformCut.toLocaleString("en-US")} منصة + ${reserveCut.toLocaleString("en-US")} تثبيت):</span><b style="color:#fca5a5;">- ${saleTax.toLocaleString("en-US")} سبيكة</b></div>
+              <div style="display:flex;justify-content:space-between;border-top:1px solid #334155;padding-top:4px;margin-top:4px;"><span>صافي البائع عند البيع:</span><b style="color:#4ade80;">${net.toLocaleString("en-US")} سبيكة</b></div>
             </div>
 
             <button type="button" id="ma-sell-submit-btn" ${(!elig.eligible || isSandbox) ? "disabled" : ""} style="width:100%;padding:10px;border:none;border-radius:9px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0b1120;font-weight:900;font-size:12.5px;cursor:pointer;">📢 عرض في السوق الحر الآن</button>

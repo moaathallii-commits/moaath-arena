@@ -761,7 +761,7 @@
         const t = (b.textContent || "").trim();
         if (t.includes("الانسحاب الآمن وحفظ") || t.includes("انسحاب آمن")) {
           b.textContent = pending.length
-            ? `🚁 انسحاب آمن وحفظ غنائمك (${pending.length} عنصر • ${val} عملة)`
+            ? `🚁 انسحاب آمن وحفظ غنائمك (${pending.length} عنصر • ${val} سبيكة)`
             : "🚁 انسحاب آمن وحفظ غنائم الطابق 5 الآن";
         }
       });
@@ -887,24 +887,37 @@
           ? `<div style="font-size:9.5px;color:${boss.threatTier === "OMEGA_FINAL" ? "#fca5a5" : "#fdba74"};font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">⚠️ ${boss.nameAr.split("—")[0].trim()}: ${boss.abilities.map((a) => `${a.icon} ${a.tagAr}`).join(" • ")}</div>`
           : "";
       const statusLine = hasLoot
-        ? `<div style="font-size:10px;color:#4ade80;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">✅ غنائم معلّقة: ${pending.length} عنصر (~${pendingVal} عملة) • اضغط «انسحاب» لحفظها!</div>${bossAbilityLine}`
+        ? `<div style="font-size:10px;color:#4ade80;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">✅ غنائم معلّقة: ${pending.length} عنصر (~${pendingVal} سبيكة) • اضغط «انسحاب» لحفظها!</div>${bossAbilityLine}`
         : bossBeaten
           ? `<div style="font-size:10px;color:#38bdf8;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">⏳ جاري تأمين غنائم الطابق ${cs.highestDefeatedBossFloor}... يمكنك الانسحاب بأمان أو الصعود!</div>`
           : `<div style="font-size:10px;color:#fde047;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🎯 طابق ${curFl} • اهزم زعيم الطابق ${nextCheckpoint} (${floorsLeft > 0 ? `بقي ${floorsLeft}` : "الآن!"}) للحصول على الغنائم</div>${bossAbilityLine}`;
 
-      const toolsHtml = cs.tools && cs.tools.length ? `
-        <div style="display:flex;gap:4px;margin-top:4px;overflow-x:auto;">
-          ${cs.tools.map((t) => {
+      const durLow = Number(cs.durability ?? 100) <= 20;
+      const oilTool = (cs.tools || []).find((t) => t.template_id === "tool_field_oil" && Number(t.uses_remaining || 0) > 0);
+      const durWarnHtml = durLow ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding:4px 8px;border-radius:8px;background:rgba(220,38,38,0.24);border:1px solid #ef4444;color:#fecaca;font-size:10px;font-weight:900;animation:pulse 1.1s infinite;">
+          <span>⚠️ متانة السلاح حرجة (${cs.durability}%) — عقوبة ضرر -40%!</span>
+          ${oilTool ? `<button type="button" class="ma-live-tool-btn" data-inst="${oilTool.instance_id}" style="padding:3px 7px;border:none;border-radius:6px;background:#10b981;color:#fff;font-size:10px;font-weight:900;cursor:pointer;">🔧 زيت +50%</button>` : ""}
+        </div>
+      ` : "";
+
+      const slotsArr = [0, 1, 2].map((idx) => (cs.tools && cs.tools[idx]) || null);
+      const toolsHtml = `${durWarnHtml}
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px;">
+          ${slotsArr.map((t, sIdx) => {
+            if (!t) {
+              return `<div style="display:flex;align-items:center;justify-content:center;padding:4px 4px;border-radius:7px;border:1px dashed #334155;background:rgba(2,6,23,0.65);color:#64748b;font-size:9.5px;font-weight:700;">خانة ${sIdx + 1} فارغة</div>`;
+            }
             const left = Number(t.uses_remaining || 0);
             return `
-              <button type="button" class="ma-live-tool-btn" data-inst="${t.instance_id}" ${left <= 0 ? "disabled" : ""} style="flex:1;min-width:86px;display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 6px;border-radius:7px;border:1px solid ${left > 0 ? "#38bdf8" : "#334155"};background:${left > 0 ? "#0f172a" : "#020617"};color:${left > 0 ? "#e0f2fe" : "#64748b"};font-size:10px;font-weight:800;cursor:pointer;">
+              <button type="button" class="ma-live-tool-btn" data-inst="${t.instance_id}" ${left <= 0 ? "disabled" : ""} style="display:flex;align-items:center;justify-content:center;gap:4px;padding:4px 5px;border-radius:7px;border:1px solid ${left > 0 ? "#38bdf8" : "#334155"};background:${left > 0 ? "#0f172a" : "#020617"};color:${left > 0 ? "#e0f2fe" : "#64748b"};font-size:10px;font-weight:800;cursor:pointer;">
                 <img src="${hub.resolveAssetIcon(t.template_id)}" style="width:16px;height:16px;object-fit:contain;" />
-                <span>${hub.getItemNameAr(t.template_id).split(" ")[0]} (${left})</span>
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${hub.getItemNameAr(t.template_id).split(" ")[0]} (${left})</span>
               </button>
             `;
           }).join("")}
         </div>
-      ` : "";
+      `;
 
       hud.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
@@ -989,7 +1002,7 @@
                   <div style="background:#0b1120;border:1px solid ${isStd ? "#f59e0b" : "#475569"};border-radius:9px;padding:7px;text-align:center;">
                     <img src="${hub.resolveAssetIcon(d.item_id)}" style="width:44px;height:44px;object-fit:contain;" />
                     <div style="font-size:11px;font-weight:800;color:#fff;">${hub.getItemNameAr(d.item_id)} ×${d.qty}</div>
-                    <div style="font-size:9.5px;color:${isStd ? "#86efac" : "#94a3b8"};">${isStd ? `✦ أصلي (${refP * d.qty} عملة)` : "⚒️ تذكرة (للتصنيع)"}</div>
+                    <div style="font-size:9.5px;color:${isStd ? "#86efac" : "#94a3b8"};">${isStd ? `✦ أصلي (${refP * d.qty} سبيكة)` : "⚒️ تذكرة (للتصنيع)"}</div>
                   </div>
                 `;
               }).join("")}
@@ -1416,7 +1429,7 @@
         ${Number(stabReserve.balance || 0) > 0 ? `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.92);border:1px solid #38bdf866;margin-bottom:8px;font-size:11px;">
             <span style="color:#7dd3fc;font-weight:800;">🛡️ احتياطي تثبيت الأبراج (من الحداد والسوق)</span>
-            <strong style="color:#fde047;">🪙 ${Math.floor(Number(stabReserve.balance || 0)).toLocaleString("en-US")} عملة</strong>
+            <strong style="color:#fde047;">🪙 ${Math.floor(Number(stabReserve.balance || 0)).toLocaleString("en-US")} سبيكة</strong>
           </div>
         ` : ""}
         ${activeRunHtml}
@@ -1554,10 +1567,23 @@
           this.mount(containerId);
         });
       });
+      const GATE_TO_TOWER_252 = {
+        bronze: "tower_flame_ash",
+        silver: "tower_frost_storm",
+        gold: "tower_roots_venom",
+        eclipse: "tower_dawn_eclipse",
+        four_legends: "tower_four_legends"
+      };
       host.querySelectorAll(".ma-gate-pick").forEach((b) => {
         b.addEventListener("click", () => {
           this.selectedGateId = b.getAttribute("data-gate");
           if (this.selectedGateId !== "bronze") this.useFreeTicket = false;
+          if (this.selectedGateId !== "silver") this.useEmbersExplore = false;
+          if (global.MoaathTowerAscentMap && GATE_TO_TOWER_252[this.selectedGateId]) {
+            global.MoaathTowerAscentMap.selectedTowerId = GATE_TO_TOWER_252[this.selectedGateId];
+            global.MoaathTowerAscentMap.selectedFloor = 1;
+            global.MoaathTowerAscentMap._savedScrollTop = null;
+          }
           this.mount(containerId);
         });
       });
@@ -1642,7 +1668,7 @@
           const warpId = needWarp && ownedWarpScrolls[0] ? ownedWarpScrolls[0].instance_id : null;
           const res = await client.startRun({
             towerId,
-            gateId: this.selectedGateId,
+            gateId: (tMeta && tMeta.gateId) || this.selectedGateId,
             weaponInstanceId: this.selectedWeaponId,
             startFloor: reqStartFl,
             useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
@@ -1711,7 +1737,7 @@
             const warpId = needWarp && ownedWarpScrolls[0] ? ownedWarpScrolls[0].instance_id : null;
             const res = await client.startRun({
               towerId,
-              gateId: this.selectedGateId,
+              gateId: (tMeta && tMeta.gateId) || this.selectedGateId,
               weaponInstanceId: this.selectedWeaponId,
               startFloor: reqStartFl,
               useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",

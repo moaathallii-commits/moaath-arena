@@ -197,7 +197,7 @@
     // Monotonic guard: score during an active round only increases
     const target = Math.max(displayedScore, rawTarget);
     if (target === displayedScore) {
-      pill.textContent = `🪙 ${target.toLocaleString()}`;
+      pill.textContent = `🪙 ${target.toLocaleString("en-US")}`;
       return;
     }
     cancelAnimationFrame(scoreRaf);
@@ -205,11 +205,11 @@
       const diff = target - displayedScore;
       if (diff <= 2) {
         displayedScore = target;
-        pill.textContent = `🪙 ${displayedScore.toLocaleString()}`;
+        pill.textContent = `🪙 ${displayedScore.toLocaleString("en-US")}`;
         return;
       }
       displayedScore += Math.max(1, Math.ceil(diff * 0.32));
-      pill.textContent = `🪙 ${displayedScore.toLocaleString()}`;
+      pill.textContent = `🪙 ${displayedScore.toLocaleString("en-US")}`;
       scoreRaf = requestAnimationFrame(step);
     };
     scoreRaf = requestAnimationFrame(step);
@@ -284,7 +284,7 @@
         <div style="font-size:0.8rem;color:#e2e8f0;line-height:1.65;">
           بلغت أقصى حد مسموح لكسر الرقم القياسي (<b>+${pct}%</b>).<br>
           أطلق الحارس ضربته الساحقة وثبّت رقمك القياسي الجديد عند:<br>
-          <div style="font-size:1.45rem;font-weight:900;color:#4ade80;margin-top:6px;">🏆 ${Number(ceilingScore).toLocaleString()} نقطة</div>
+          <div style="font-size:1.45rem;font-weight:900;color:#4ade80;margin-top:6px;">🏆 ${Number(ceilingScore).toLocaleString("en-US")} نقطة</div>
         </div>
       </div>
     `;
@@ -345,7 +345,7 @@
       tag: (() => {
         const appRef = window.ArenaApp || (typeof ArenaApp !== 'undefined' ? ArenaApp : null);
         const capInfo = getGuardianCapInfo90(gSys, appRef);
-        return capInfo.ceiling > 0 ? `سقف الحارس: ${capInfo.ceiling.toLocaleString()} (+${capInfo.pct}%)` : `نقاط 50% • ${sk.skillName}`;
+        return capInfo.ceiling > 0 ? `سقف الحارس: ${capInfo.ceiling.toLocaleString("en-US")} (+${capInfo.pct}%)` : `نقاط 50% • ${sk.skillName}`;
       })(),
       ability: sk.badge,
       elem: sk.elem,

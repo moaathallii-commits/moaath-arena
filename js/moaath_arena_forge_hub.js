@@ -33,7 +33,7 @@
   };
 
   const ICON_ALIAS_MAP = {
-    wpn_brass_hourglass: "assets/forge/wpn_copper_watch.webp",
+    wpn_brass_hourglass: "assets/forge/wpn_tome_scepter.webp",
     wpn_combo_spark: "assets/forge/wpn_spark_sword.webp",
     wpn_silver_harvester: "assets/forge/wpn_hunter_dagger.webp",
     wpn_crimson_staff: "assets/forge/wpn_tome_scepter.webp",
@@ -97,7 +97,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=130";
+      s.src = src + "?v=131";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -279,9 +279,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.5.1",
-    build: 130,
-    catalogVersion: "2.5.1",
+    version: "2.5.2",
+    build: 131,
+    catalogVersion: "2.5.2",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -545,15 +545,16 @@
         const mainBal = Number(w.withdrawable_balance || 0);
         const bonusBal = Number(w.bonus_balance || 0);
         const wpnCount = Object.keys((st.inventory && st.inventory.weapons) || {}).length;
-        const tk = st.daily_tickets || { remaining: 2, max: 2 };
+        const tk = st.daily_tickets || { remaining: 3, max: 3 };
+        const embersBal = Number(bonusBal || (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.bonusPoints) || 0);
         const showUid = Boolean(st.is_admin || st.is_sandbox);
         badge.style.color = "#4ade80";
         badge.innerHTML = `
-          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-            <span style="color:#fde047;font-weight:900;">🪙 ${mainBal.toLocaleString("en-US")} عملة</span>
-            ${bonusBal > 0 ? `<span style="color:#38bdf8;">🧪 تجربة: ${bonusBal.toLocaleString("en-US")}</span>` : ""}
-            <span style="color:#cbd5e1;">⚔️ أسلحة: ${wpnCount}</span>
-            <span style="color:#86efac;">🎫 تذاكر: ${tk.remaining}/${tk.max}</span>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span style="color:#fde047;font-weight:900;">🪙 ${mainBal.toLocaleString("en-US")} سبيكة</span>
+            <button type="button" id="ma-hub-embers-btn" style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid #f97316;background:rgba(249,115,22,0.16);color:#fdba74;font-size:11px;font-weight:900;cursor:pointer;">🔥 ${embersBal.toLocaleString("en-US")} جمر <span style="color:#4ade80;font-size:9.5px;">+20%</span></button>
+            <span style="color:#cbd5e1;">⚔️ ${wpnCount}</span>
+            <span style="color:#86efac;">🎫 ${tk.remaining}/${tk.max}</span>
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
             ${this.pushStatus === "granted"
@@ -564,6 +565,16 @@
             ${showUid ? `<button type="button" id="ma-copy-uid-btn" style="padding:3px 8px;border-radius:6px;border:1px solid #38bdf8;background:#0b1120;color:#7dd3fc;font-size:11px;cursor:pointer;">UID: ${st.uid} 📋</button>` : ""}
           </div>
         `;
+        const embBtn = document.getElementById("ma-hub-embers-btn");
+        if (embBtn) {
+          embBtn.onclick = () => {
+            if (global.ForgeEmbers250 && typeof global.ForgeEmbers250.openModal === "function") {
+              global.ForgeEmbers250.openModal();
+            } else {
+              showToast("افتح المحفظة لتحويل السبائك إلى جمر السندان (+20% مكافأة).");
+            }
+          };
+        }
         const pushBtn = document.getElementById("ma-enable-push-btn");
         if (pushBtn) pushBtn.onclick = () => this.initFcmPush(true);
         const copyBtn = document.getElementById("ma-copy-uid-btn");
@@ -861,7 +872,7 @@
             } else if (txt.includes("عالم معاذ")) {
               el.textContent = txt.replace(/عالم معاذ/g, "أبراج السندان");
             } else if (txt.includes("عملة معاذ")) {
-              el.textContent = txt.replace(/عملة معاذ/g, "عملة السندان");
+              el.textContent = txt.replace(/عملة معاذ/g, "سبيكة السندان");
             } else if (txt.includes("999999") && txt.includes("XP")) {
               el.textContent = "👑 يُفتح حصراً بهزيمة الحارس المطلق";
             }

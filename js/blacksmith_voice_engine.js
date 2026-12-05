@@ -133,11 +133,13 @@
       try {
         let dataUrl = this._cache.get(cacheKey);
         if (!dataUrl && global.MoaathForgeHub) {
-          const res = await global.MoaathForgeHub.apiPost("/api/blacksmith/tts", {
+          const ttsPromise = global.MoaathForgeHub.apiPost("/api/blacksmith/tts", {
             text: clean,
             voice: this.prefs.voice,
             mood: opts.mood || "epic"
-          });
+          }).catch(() => null);
+          const timeoutPromise = new Promise((resolve) => setTimeout(() => resolve({ ok: false, timeout: true }), 3500));
+          const res = await Promise.race([ttsPromise, timeoutPromise]);
           if (res && res.ok && res.audioBase64) {
             const mime = res.mimeType || "audio/wav";
             dataUrl = `data:${mime};base64,${res.audioBase64}`;

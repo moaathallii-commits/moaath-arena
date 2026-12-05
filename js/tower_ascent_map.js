@@ -43,6 +43,15 @@
     { floor: 500, xPct: 50, gate: "gold",   tag: "مخطط +SS وخزينة",  boss: true, summit: true, estVal: 1200 }
   ];
 
+  const TOWER_GATE_MAP = {
+    tower_flame_ash:    "bronze",
+    tower_frost_storm:  "silver",
+    tower_roots_venom:  "gold",
+    tower_plague_roots: "gold",
+    tower_dawn_eclipse: "eclipse",
+    tower_four_legends: "four_legends"
+  };
+
   const TOWER_PALETTES = {
     tower_flame_ash:    { weather: "lava",    tierMult: 1.0, icon: "🔥", shortAr: "الرماد والحديد",   accent: "#f97316", glow: "rgba(249,115,22,0.4)",  bg: "linear-gradient(180deg, #1a090c 0%, #3a140a 52%, #0d0812 100%)", weatherLbl: "🌋 طقس: شرارات حمم بركانية" },
     tower_frost_storm:  { weather: "frost",   tierMult: 1.2, icon: "❄️", shortAr: "الصقيع الساكن", accent: "#38bdf8", glow: "rgba(56,189,248,0.4)",  bg: "linear-gradient(180deg, #051629 0%, #0d2c4a 52%, #060c18 100%)", weatherLbl: "⛈️ طقس: ثلوج وبروق عاصفة" },
@@ -487,10 +496,10 @@
       const poolInfo = pools[tower.id];
       const activePoolAmt = poolInfo ? Number(poolInfo.remaining_loot_pool || 0) : 100;
       const poolLine = isFour
-        ? `👑 خزينة الأساطير: ${fmt(fourTreasury.pool_amount || 0)} عملة`
+        ? `👑 خزينة الأساطير: ${fmt(fourTreasury.pool_amount || 0)} سبيكة`
         : poolInfo
-          ? `💎 وعاء 6س: <b style="color:#fde047;">${fmt(activePoolAmt)} عملة</b> • ⏳ ${formatCountdown(poolInfo.window_ends_at)}`
-          : `💎 وعاء 6س: <b style="color:#fde047;">100 عملة</b>`;
+          ? `💎 وعاء 6س: <b style="color:#fde047;">${fmt(activePoolAmt)} سبيكة</b> • ⏳ ${formatCountdown(poolInfo.window_ends_at)}`
+          : `💎 وعاء 6س: <b style="color:#fde047;">100 سبيكة</b>`;
 
       const cpMap = (hub.playerState && hub.playerState.checkpoints && hub.playerState.checkpoints[tower.id]) || {};
       const unlockedCps = Object.keys(cpMap).map(Number).filter((n) => n > 0).sort((a, b) => a - b);
@@ -531,7 +540,8 @@
       }
 
       const selectedNode = nodes.find((n) => n.floor === this.selectedFloor) || nodes[0];
-      const activeGate = gateOptions.find((g) => g.id === selectedGateId) || gateOptions[0];
+      const towerGateId = TOWER_GATE_MAP[tower.id] || tower.gateId || selectedGateId || "bronze";
+      const activeGate = gateOptions.find((g) => g.id === towerGateId) || gateOptions[0];
       const lootChips = (activeGate.drops || []).map((mId) => {
         const m = liveMats[mId] || {};
         return `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;background:rgba(2,6,23,0.82);border:1px solid #334155;font-size:10px;color:#e2e8f0;">
@@ -559,7 +569,7 @@
         const isCleared = nd.floor <= maxUnlocked && (unlockedCps.length > 0 || nd.floor === 1);
         const isSelected = nd.floor === this.selectedFloor;
         const isHeroHere = nd.floor === heroMilestoneFloor;
-        const gateColor = nd.gate === "gold" ? "#facc15" : (nd.gate === "silver" ? "#cbd5e1" : "#fb923c");
+        const gateColor = nd.summit ? "#facc15" : (nd.major ? "#f97316" : pal.accent);
         const orbContent = nd.summit
           ? `<img src="${supremeBoss.portrait || "./assets/tower_match/boss_8_phoenix.png"}" alt="" onerror="this.remove();this.parentElement.textContent='👑';" />`
           : (nd.major ? `👑` : (nd.floor === 1 ? pal.icon : `⚔️`));
@@ -602,7 +612,8 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
             <div>
               <strong style="color:#fde047;font-size:13px;">📍 الطابق ${selectedNode.floor}: ${selectedNode.name}</strong>
-              <div style="font-size:10.5px;color:#94a3b8;">${selectedNode.tag} • متوسط الغنائم: <b style="color:#4ade80;">~${fmt(selectedNode.estCoins)} عملة</b></div>
+              <div style="font-size:10.5px;color:#94a3b8;">${selectedNode.tag} • متوسط الغنائم: <b style="color:#4ade80;">~${fmt(selectedNode.estCoins)} سبيكة</b></div>
+              ${selectedNode.floor > 1 && !(unlockedCps.includes(selectedNode.floor)) ? `<div style="font-size:10px;color:#38bdf8;margin-top:2px;">👁️ معاينة المحطة فقط — يبدأ الصعود من الطابق 1 حتى فتحها</div>` : ""}
             </div>
             <span style="font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,0.9);border:1px solid ${activeGate.color};color:${activeGate.color};font-weight:900;">${activeGate.name}</span>
           </div>
@@ -655,23 +666,25 @@
 
       host.querySelectorAll(".tam-tower-pill").forEach((btn) => {
         btn.addEventListener("click", () => {
-          this.selectedTowerId = btn.getAttribute("data-tid");
+          const nextTid = btn.getAttribute("data-tid");
+          this.selectedTowerId = nextTid;
           this.selectedFloor = 1;
           this._savedScrollTop = null;
+          const nextGate = TOWER_GATE_MAP[nextTid] || "bronze";
+          if (typeof onSelectGate === "function" && nextGate !== selectedGateId) {
+            onSelectGate(nextGate);
+            return;
+          }
           this.renderInto(host, ctx);
         });
       });
 
+      // v2.5.2 (P0): Clicking any floor node previews its boss & drops inside THIS tower ONLY — never switches gates/towers!
       host.querySelectorAll(".tam-node-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const fl = Number(btn.getAttribute("data-floor") || 1);
-          const gId = btn.getAttribute("data-gate") || "bronze";
           if (frame) this._savedScrollTop = frame.scrollTop;
           this.selectedFloor = fl;
-          if (typeof onSelectGate === "function" && gId !== selectedGateId) {
-            onSelectGate(gId);
-            return;
-          }
           this.renderInto(host, ctx);
         });
       });

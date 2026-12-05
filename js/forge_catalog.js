@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "2.5.1";
+  const CATALOG_VERSION = "2.5.2";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -92,7 +92,7 @@ const ForgeCatalog = (function () {
     blacksmithSellMarkup: 0.20,
 
     // P2P Market (v3.2 Section 2.3): Standard 5% (3% platform + 2% reserve), Anvil Pass 3% (1% platform + 2% reserve)
-    marketListingFeeRate: 0.02,
+    marketListingFeeRate: 0,
     marketSaleTaxRate: 0.05,
     marketPassSaleTaxRate: 0.03,
     marketReserveTaxShare: 0.02,
@@ -401,7 +401,7 @@ const ForgeCatalog = (function () {
   const WEAPONS = Object.freeze(Object.assign({
     // 10 Core / Starter & Smelt-Fuel Weapons (Syria reduced prices)
     wpn_iron_blade:       { id: "wpn_iron_blade",       kind: "weapon", category: "core", ar: "نصل الحديد الخام",        rarity: "common",    element: "none", gate: "bronze",        fourLegendsOnly: false, icon: "assets/forge/wpn_iron_blade.webp",       defaultStatus: "available", defaultSeasonTag: "الموسم 1", craftGold: 20,  craftTimeSec: 0,    recipe: { mat_scrap: 6 },                                                         basePowerBonusPct: 5,  powerPerUpgradePct: 2.33, refPrice: 20,  effectAr: "يرفع ضرر مطابقات السيوف بنسبة +5%" },
-    wpn_brass_hourglass:  { id: "wpn_brass_hourglass",  kind: "weapon", category: "core", ar: "صولجان البلور الخام",     rarity: "common",    element: "none", gate: "bronze",        fourLegendsOnly: false, icon: "assets/forge/wpn_copper_watch.webp",     defaultStatus: "available", defaultSeasonTag: "الموسم 1", craftGold: 28,  craftTimeSec: 0,    recipe: { mat_scrap: 8 },                                                         basePowerBonusPct: 6,  powerPerUpgradePct: 2.0,  refPrice: 28,  effectAr: "كل مطابقة ساعات تمنح +0.3 ثانية إضافية" },
+    wpn_brass_hourglass:  { id: "wpn_brass_hourglass",  kind: "weapon", category: "core", ar: "صولجان البلور الخام",     rarity: "common",    element: "none", gate: "bronze",        fourLegendsOnly: false, icon: "assets/forge/wpn_tome_scepter.webp",     defaultStatus: "available", defaultSeasonTag: "الموسم 1", craftGold: 28,  craftTimeSec: 0,    recipe: { mat_scrap: 8 },                                                         basePowerBonusPct: 6,  powerPerUpgradePct: 2.0,  refPrice: 28,  effectAr: "كل مطابقة ساعات تمنح +0.3 ثانية إضافية" },
     wpn_combo_spark:      { id: "wpn_combo_spark",      kind: "weapon", category: "core", ar: "سيف الشرارة المتسلسلة",   rarity: "rare",      element: "none", gate: "bronze_silver", fourLegendsOnly: false, icon: "assets/forge/wpn_spark_sword.webp",      defaultStatus: "available", defaultSeasonTag: "الموسم 1", craftGold: 70,  craftTimeSec: 300,  recipe: { mat_scrap: 10, mat_steel: 4 },                                          basePowerBonusPct: 14, powerPerUpgradePct: 2.5,  refPrice: 70,  effectAr: "كل سلسلة كومبو (3x+) ترفع ضرر الهجمة +15%" },
     wpn_bomb_hammer:      { id: "wpn_bomb_hammer",      kind: "weapon", category: "core", ar: "مطرقة الفولاذ المصقول",   rarity: "rare",      element: "none", gate: "bronze_silver", fourLegendsOnly: false, icon: "assets/forge/wpn_bomb_hammer.webp",      defaultStatus: "available", defaultSeasonTag: "الموسم 1", craftGold: 80,  craftTimeSec: 300,  recipe: { mat_scrap: 10, mat_steel: 5 },                                          basePowerBonusPct: 15, powerPerUpgradePct: 2.5,  refPrice: 80,  effectAr: "مطابقة 4+ تلغي قنبلة موقوتة وتلحق +18% ضرراً بالزعيم" },
     wpn_silver_harvester: { id: "wpn_silver_harvester", kind: "weapon", category: "core", ar: "خنجر الكشاف السريع",      rarity: "rare",      element: "none", gate: "bronze_silver", fourLegendsOnly: false, icon: "assets/forge/wpn_hunter_dagger.webp",    defaultStatus: "available", defaultSeasonTag: "الموسم 1", craftGold: 75,  craftTimeSec: 300,  recipe: { mat_scrap: 10, mat_steel: 4 },                                          basePowerBonusPct: 15, powerPerUpgradePct: 2.5,  refPrice: 75,  effectAr: "+12% سقوط خامات و-15% تآكل متانة" },
@@ -622,6 +622,7 @@ const ForgeCatalog = (function () {
     Object.keys(gate.lootWeights).forEach((itemId) => {
       const avail = resolveItemAvailability(itemId, catalogOverrides);
       if (avail.status !== AVAILABILITY_STATES.AVAILABLE) return;
+      if (itemId === "mat_volcanic_ash" && gateId === "bronze" && floorNum < 100) return;
       if (itemId === "mat_boss_shard" && gate.minFloorForShard && floorNum < gate.minFloorForShard) return;
       if (itemId === "mat_energy_core" && gate.minFloorForCore && floorNum < gate.minFloorForCore) return;
       if ((itemId === "mat_blueprint" || itemId === "mat_goron_blueprint") && gate.minFloorForBlueprint && floorNum < gate.minFloorForBlueprint) return;
@@ -715,8 +716,8 @@ const ForgeCatalog = (function () {
 
 if (typeof window !== "undefined") {
   ForgeCatalog.version = ForgeCatalog.CATALOG_VERSION;
-  ForgeCatalog.appVersion = "2.5.1";
-  ForgeCatalog.build = 130;
+  ForgeCatalog.appVersion = "2.5.2";
+  ForgeCatalog.build = 131;
   ForgeCatalog.workerUrl = "https://moaath-arena-forge-worker.moaathallii.workers.dev";
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {

@@ -382,8 +382,8 @@
         if (app && typeof app.toast === 'function') {
           app.toast(
             res.isNewBest
-              ? `📅 رقم قياسي جديد لك في التحدي اليومي: ${Number(summary.score || 0).toLocaleString()} نقطة!`
-              : `📅 أنهيت التحدي اليومي بنتيجة ${Number(summary.score || 0).toLocaleString()} نقطة!`,
+              ? `📅 رقم قياسي جديد لك في التحدي اليومي: ${Number(summary.score || 0).toLocaleString("en-US")} نقطة!`
+              : `📅 أنهيت التحدي اليومي بنتيجة ${Number(summary.score || 0).toLocaleString("en-US")} نقطة!`,
             false
           );
         }
@@ -443,7 +443,7 @@
       <div style="text-align:right;min-width:0;flex:1;">
         <div style="font-size:0.75rem;font-weight:900;color:#e0f2fe;">📅 التحدي اليومي (بذرة موحّدة مجانية)</div>
         <div style="font-size:0.66rem;color:#94a3b8;margin-top:2px;">
-          بذرة ${dailyRec.day} • أفضل نتيجة لك اليوم: <b style="color:#fde047;">${dailyRec.bestScore > 0 ? dailyRec.bestScore.toLocaleString() : 'لم تلعب بعد'}</b>
+          بذرة ${dailyRec.day} • أفضل نتيجة لك اليوم: <b style="color:#fde047;">${dailyRec.bestScore > 0 ? dailyRec.bestScore.toLocaleString("en-US") : 'لم تلعب بعد'}</b>
         </div>
       </div>
       <button type="button" class="tm88-daily-btn" id="tm88PlayDailyBtn">▶ ابدأ الآن</button>
@@ -501,7 +501,7 @@
     box.innerHTML = `
       <div class="tm88-bd-head">
         <span>📊 تحليل الجولة التفصيلي</span>
-        <span style="color:#fde047;">إجمالي الضرر: ${Number(bd.dmgTotal || 0).toLocaleString()}</span>
+        <span style="color:#fde047;">إجمالي الضرر: ${Number(bd.dmgTotal || 0).toLocaleString("en-US")}</span>
       </div>
       <div class="tm88-bd-row">
         <span>أكثر حجر طابقته</span>
