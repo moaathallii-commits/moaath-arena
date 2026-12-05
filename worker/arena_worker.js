@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '2.5.2';
+const ARENA_VERSION = '2.6.0';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -3693,10 +3693,10 @@ async function handleAdminResolveTopup(env, { txId, action }) {
       sypAmount: paidSyp,
       txId,
       title: '💳 تم شحن رصيدك بنجاح!',
-      body: `تم اعتماد طلب شحن شام كاش وإضافة +${addedCoins.toLocaleString()} عملة معاذ إلى محفظتك فوراً.`
+      body: `تم اعتماد طلب شحن شام كاش وإضافة +${addedCoins.toLocaleString()} سبيكة سندان إلى محفظتك فوراً.`
     });
     await creditReferralFromApprovedTopup(env, player, addedCoins, txId);
-    return jsonResponse({ ok: true, message: `✅ تم اعتماد الشحن وإضافة ${topup.coins} عملة للاعب ${topup.phone}.` });
+    return jsonResponse({ ok: true, message: `✅ تم اعتماد الشحن وإضافة ${topup.coins} سبيكة للاعب ${topup.phone}.` });
   } else {
     await fbPatch(env, `arena_world/pending_topups/${txId}`, { status: 'rejected', resolvedAt: Date.now() });
     return jsonResponse({ ok: true, message: 'تم رفض طلب الشحن.' });
