@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.5.2</title>
+  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.6.0</title>
   <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
   <style>
     :root {
@@ -122,7 +122,7 @@
         <img src="./assets/branding/anvil_towers_icon_192.png" alt="أبراج السندان" onerror="this.style.display='none'" />
         <div>
           <h1>🛡️ غرفة قيادة أبراج السندان — Command Center</h1>
-          <div class="adm-sub">Phase 1 • v2.5.2 (Build #129) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
+          <div class="adm-sub">Phase 2-1 • v2.6.0 (Build #132) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -135,26 +135,27 @@
     <!-- Login / Dual-Worker Connection Card -->
     <div id="authCard" class="card">
       <h2>🔑 مصادقة غرفة القيادة (خادم الساحة + خادم الحدادة)</h2>
-      <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
-        <div>
-          <label>رابط خادم الساحة الرئيسي (Arena Worker):</label>
-          <input id="arenaUrl" type="text" value="https://moaath-arena-worker.moaathallii.workers.dev" dir="ltr" />
-        </div>
-        <div>
-          <label>رابط خادم الحدادة والأبراج (Forge Worker):</label>
-          <input id="forgeUrl" type="text" value="https://moaath-arena-forge-worker.moaathallii.workers.dev" dir="ltr" />
-        </div>
+      <div style="margin-bottom:8px;">
+        <label>كلمة مرور الإدارة الموحّدة (ADMIN_PASS — تفتح خادم الساحة والحدادة معاً):</label>
+        <input id="adminPass" type="password" placeholder="أدخل ADMIN_PASS" />
       </div>
-      <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
-        <div>
-          <label>كلمة مرور الإدارة (ADMIN_PASS — لخادم الساحة):</label>
-          <input id="adminPass" type="password" placeholder="أدخل ADMIN_PASS" />
+      <details style="margin-bottom:10px;background:#0b1120;border:1px solid #334155;border-radius:10px;padding:7px 10px;">
+        <summary style="cursor:pointer;font-size:11.5px;color:#7dd3fc;font-weight:800;">⚙️ إعدادات متقدمة (الروابط ومفتاح الحدادة الاحتياطي)</summary>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:8px;">
+          <div>
+            <label>رابط خادم الساحة الرئيسي (Arena Worker):</label>
+            <input id="arenaUrl" type="text" value="https://moaath-arena-worker.moaathallii.workers.dev" dir="ltr" />
+          </div>
+          <div>
+            <label>رابط خادم الحدادة والأبراج (Forge Worker):</label>
+            <input id="forgeUrl" type="text" value="https://moaath-arena-forge-worker.moaathallii.workers.dev" dir="ltr" />
+          </div>
+          <div>
+            <label>مفتاح احتياطي لخادم الحدادة (اختياري):</label>
+            <input id="forgeSecret" type="password" placeholder="يُمرَّر تلقائياً بعد تسجيل الدخول" />
+          </div>
         </div>
-        <div>
-          <label>مفتاح خادم الحدادة (ADMIN_API_SECRET — اختياري لأدوات Sandbox/FCM):</label>
-          <input id="forgeSecret" type="password" placeholder="أدخل ADMIN_API_SECRET" />
-        </div>
-      </div>
+      </details>
       <div class="row">
         <button type="button" class="btn gold" onclick="doAdminLogin()">🚀 تسجيل الدخول وفتح غرفة القيادة</button>
         <button type="button" class="btn outline" onclick="checkBothHealth()">🩺 فحص صحة الخادمين</button>
@@ -219,6 +220,7 @@
           <div>
             <label>سعر الدولار مقابل الليرة السورية (USD → SYP):</label>
             <input id="fxUsdSyp" type="tel" lang="en" dir="ltr" inputmode="numeric" value="11000" />
+          <div id="fxWarnBanner" class="hidden" style="margin-top:5px;padding:6px 8px;border-radius:8px;background:rgba(245,158,11,0.16);border:1px solid #f59e0b;color:#fde047;font-size:11px;font-weight:800;">⚠️ تنبيه: سعر الصرف المحفوظ في Firebase أقل من 1000 — أدخل السعر الفعلي (مثلاً 11000) واضغط حفظ!</div>
           </div>
         </div>
         <div class="row">
@@ -302,7 +304,7 @@
           <span>الاحتفاظ بحسابات المختبرين وترقيتهم إلى Founder + 200 🔥 جمر</span>
         </label>
         <div class="row">
-          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.5.2</button>
+          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.6.0</button>
         </div>
       </div>
     </section>
@@ -492,7 +494,7 @@
         fetch(fUrl + "/api/health").then((r) => r.json()).catch((e) => ({ error: String(e) }))
       ]);
       logOut({ arena_worker: aRes, forge_worker: fRes });
-      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.5.2)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
+      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.6.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
     }
 
     async function refreshAll() {
@@ -543,8 +545,11 @@
         document.getElementById("seedRemIngots").value = Number(res.launchSeed.remainingIngots || 10000);
       }
       if (res.usdToSypRate && Number(res.usdToSypRate) > 0) {
+        const fxNum = Number(res.usdToSypRate);
         const fxEl = document.getElementById("fxUsdSyp");
-        if (fxEl) fxEl.value = Number(res.usdToSypRate);
+        if (fxEl) fxEl.value = fxNum;
+        const fxWarn = document.getElementById("fxWarnBanner");
+        if (fxWarn) fxWarn.classList.toggle("hidden", fxNum >= 1000);
       }
       if (res.killSwitches) {
         currentKS = Object.assign(currentKS, res.killSwitches);
@@ -736,10 +741,11 @@
       }
     }
 
-    // v2.5.2 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
+    // v2.6.0 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
     async function forgeAdminAction(action, extra = {}) {
       const payload = Object.assign({ action }, extra);
       if (adminToken) {
+        showToast("⏳ جاري تنفيذ الأمر على خادم الحدادة...");
         const data = await arenaApi("/admin/forge-ops", payload);
         showToast(data.summaryAr || data.messageAr || data.message || (data.ok ? "✅ تم التنفيذ عبر الجسر الموحّد" : "تعذّرت العملية"), !data.ok);
         return data;
