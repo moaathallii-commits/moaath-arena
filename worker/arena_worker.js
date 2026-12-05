@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '2.6.0';
+const ARENA_VERSION = '2.7.0';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -145,36 +145,72 @@ function computeDynamicWeeklyRankSplits(winnersCount, winnersTotalPct, totalPart
 }
 
 
-const BASIC_CHARS = ['buddy', 'lolo', 'noor', 'chef', 'pastry', 'athlete', 'sheikh', 'saver', 'homemaker'];
-const VIP_CHARS = ['coach_sakhr', 'grand_chef', 'princess_layla', 'butler_farid', 'friend_fadi', 'anime_zain', 'anime_ryu', 'anime_ritaj', 'friend_saad'];
+const LEGACY_TO_HERO_MAP = {
+  buddy: 'hero_kael',
+  lolo: 'hero_lyra',
+  noor: 'hero_sera',
+  chef: 'hero_vulkan',
+  pastry: 'hero_elara',
+  athlete: 'hero_zane',
+  sheikh: 'hero_thorin',
+  saver: 'hero_darius',
+  homemaker: 'hero_freya',
+  coach_sakhr: 'hero_magnus',
+  grand_chef: 'hero_valerian',
+  princess_layla: 'hero_auria',
+  butler_farid: 'hero_nyx',
+  friend_fadi: 'hero_orion',
+  anime_zain: 'hero_raiden',
+  anime_ryu: 'hero_musashi',
+  anime_ritaj: 'hero_kronos',
+  friend_saad: 'hero_solaris'
+};
 
+const BASIC_CHARS = ["hero_kael", "hero_lyra", "hero_sera", "hero_vulkan", "hero_elara", "hero_zane", "hero_thorin", "hero_darius", "hero_freya"];
+const VIP_CHARS = ["hero_magnus", "hero_valerian", "hero_auria", "hero_nyx", "hero_orion", "hero_raiden", "hero_musashi", "hero_kronos", "hero_solaris"];
+
+function normalizeCharId(id) {
+  const raw = String(id || 'hero_kael').trim();
+  if (LEGACY_TO_HERO_MAP[raw]) return LEGACY_TO_HERO_MAP[raw];
+  if (BASIC_CHARS.includes(raw) || VIP_CHARS.includes(raw)) return raw;
+  return 'hero_kael';
+}
+
+function migrateUnlockedCharsMap(rawMap) {
+  const out = {};
+  for (const [k, v] of Object.entries(rawMap || {})) {
+    if (v === true) out[normalizeCharId(k)] = true;
+  }
+  return out;
+}
 
 const ALL_CHAR_META = [
-  { id: 'buddy',          name: 'بندق - مقاتل الفجر',      tier: 'basic', defaultPrice: 0 },
-  { id: 'lolo',           name: 'لولو - فارسة الرياح',     tier: 'basic', defaultPrice: 0 },
-  { id: 'noor',           name: 'نور - حارسة النور',       tier: 'basic', defaultPrice: 0 },
-  { id: 'chef',           name: 'الشيف - حدّاد اللهب',     tier: 'basic', defaultPrice: 0 },
-  { id: 'pastry',         name: 'ليث - خيميائي القصر',   tier: 'basic', defaultPrice: 0 },
-  { id: 'athlete',        name: 'الرياضي - مبارز السرعة',  tier: 'basic', defaultPrice: 0 },
-  { id: 'sheikh',         name: 'الشيخ - حكيم الحصن',      tier: 'basic', defaultPrice: 0 },
-  { id: 'saver',          name: 'المدخر - حارس الخزائن',   tier: 'basic', defaultPrice: 0 },
-  { id: 'homemaker',      name: 'طارق - قائد الميدان',          tier: 'basic', defaultPrice: 0 },
-  { id: 'coach_sakhr',    name: 'كابتن صخر - قائد الحمم',  tier: 'vip',   defaultPrice: 0 },
-  { id: 'grand_chef',     name: 'الشيف الكبير - سيد الأفران', tier: 'vip', defaultPrice: 0 },
-  { id: 'princess_layla', name: 'الأميرة ليلى - ملكة الصقيع', tier: 'vip', defaultPrice: 0 },
-  { id: 'butler_farid',   name: 'السيد فريد - نبيل الظلال', tier: 'vip',  defaultPrice: 0 },
-  { id: 'friend_fadi',    name: 'فادي - فارس العاصفة',     tier: 'vip',   defaultPrice: 0 },
-  { id: 'anime_zain',     name: 'زين - سيد الصواعق',       tier: 'vip',   defaultPrice: 0 },
-  { id: 'anime_ryu',      name: 'ريو - ساموراي الظل',      tier: 'vip',   defaultPrice: 0 },
-  { id: 'anime_ritaj',    name: 'ريتاج - فارسة الكريستال', tier: 'vip',   defaultPrice: 0 },
-  { id: 'friend_saad',    name: 'سعد - إمبراطور المجرة',   tier: 'vip',   defaultPrice: 0 }
+  { id: 'hero_kael', legacyId: 'hero_kael', name: 'كايل — نصل السندان', tier: 'basic', guild: 'anvil', defaultPrice: 0 },
+  { id: 'hero_lyra', legacyId: 'lolo', name: 'ليرا — عدّاءة الزمن', tier: 'basic', guild: 'tempo', defaultPrice: 0 },
+  { id: 'hero_sera', legacyId: 'noor', name: 'سيرا — حارسة الفجر', tier: 'basic', guild: 'dawn', defaultPrice: 0 },
+  { id: 'hero_vulkan', legacyId: 'chef', name: 'فولكان — صاهر الحديد', tier: 'basic', guild: 'anvil', defaultPrice: 0 },
+  { id: 'hero_elara', legacyId: 'pastry', name: 'إيلارا — خيميائية الرمل', tier: 'basic', guild: 'tempo', defaultPrice: 0 },
+  { id: 'hero_zane', legacyId: 'athlete', name: 'زين — صاعقة الوادي', tier: 'basic', guild: 'storm', defaultPrice: 0 },
+  { id: 'hero_thorin', legacyId: 'sheikh', name: 'ثورين — عميد المطرقة', tier: 'basic', guild: 'anvil', defaultPrice: 0 },
+  { id: 'hero_darius', legacyId: 'saver', name: 'داريوس — حارس الخزائن', tier: 'basic', guild: 'dawn', defaultPrice: 0 },
+  { id: 'hero_freya', legacyId: 'homemaker', name: 'فريا — درع الوادي', tier: 'basic', guild: 'dawn', defaultPrice: 0 },
+  { id: 'hero_magnus', legacyId: 'coach_sakhr', name: 'ماغنوس — عملاق الصهارة', tier: 'vip', guild: 'anvil', defaultPrice: 0 },
+  { id: 'hero_valerian', legacyId: 'grand_chef', name: 'فاليريان — سيد الفولاذ', tier: 'vip', guild: 'anvil', defaultPrice: 0 },
+  { id: 'hero_auria', legacyId: 'princess_layla', name: 'أوريا — أميرة الفجر', tier: 'vip', guild: 'dawn', defaultPrice: 0 },
+  { id: 'hero_nyx', legacyId: 'butler_farid', name: 'نيكس — شبح العاصفة', tier: 'vip', guild: 'storm', defaultPrice: 0 },
+  { id: 'hero_orion', legacyId: 'friend_fadi', name: 'أوريون — راصد النجوم', tier: 'vip', guild: 'tempo', defaultPrice: 0 },
+  { id: 'hero_raiden', legacyId: 'anime_zain', name: 'رايدن — إمبراطور البرق', tier: 'vip', guild: 'storm', defaultPrice: 0 },
+  { id: 'hero_musashi', legacyId: 'hero_musashi', name: 'موساشي — ساموراي الظل', tier: 'vip', guild: 'storm', defaultPrice: 0 },
+  { id: 'hero_kronos', legacyId: 'anime_ritaj', name: 'كرونوس — حارس الساعات', tier: 'vip', guild: 'tempo', defaultPrice: 0 },
+  { id: 'hero_solaris', legacyId: 'friend_saad', name: 'سولاريس — أسطورة الضياء', tier: 'vip', guild: 'dawn', defaultPrice: 0 }
 ];
 
 function getEffectiveCharPrices(config) {
   const ov = (config && config.charPrices) || {};
   const out = {};
   for (const c of ALL_CHAR_META) {
-    out[c.id] = ov[c.id] !== undefined ? Math.max(0, Math.floor(Number(ov[c.id]) || 0)) : c.defaultPrice;
+    const rawP = ov[c.id] !== undefined ? ov[c.id] : (c.legacyId && ov[c.legacyId] !== undefined ? ov[c.legacyId] : c.defaultPrice);
+    out[c.id] = Math.max(0, Math.floor(Number(rawP) || 0));
   }
   return out;
 }
@@ -207,7 +243,7 @@ function buildSupremeGuardianInfo(recObj, weeklySummary, playersMap = null, play
   // فصل تام: في البطولة الأسبوعية يُبنى الحارس والهدف حصراً من متصدر الأسبوع الحالي فقط
   if (mode === 'weekly') {
     if (wkTop1 && Number(wkTop1.bestScore || 0) > 0) {
-      const wkChar = wkTop1.characterId || 'buddy';
+      const wkChar = wkTop1.characterId || 'hero_kael';
       return {
         source: 'weekly',
         name: wkTop1.displayName || 'متصدر الأسبوع',
@@ -221,7 +257,7 @@ function buildSupremeGuardianInfo(recObj, weeklySummary, playersMap = null, play
     return {
       source: 'weekly',
       name: 'حارس البطولة الأسبوعية',
-      characterId: 'anime_ryu',
+      characterId: 'hero_musashi',
       activeFrame: '',
       targetScore: 500,
       isVip: true,
@@ -240,7 +276,7 @@ function buildSupremeGuardianInfo(recObj, weeklySummary, playersMap = null, play
   if (recScore > 0) {
     const pObj = playersMap && recPhone ? playersMap[recPhone] : null;
     const isAdminDefault = !recHolder || recHolder === 'إدارة العالم';
-    const charId = isAdminDefault ? 'anime_ryu' : (recChar || (pObj && pObj.activeCharacterId) || 'buddy');
+    const charId = isAdminDefault ? 'hero_musashi' : (recChar || (pObj && pObj.activeCharacterId) || 'hero_kael');
     return {
       source: 'record',
       name: isAdminDefault ? 'إمبراطور العرش الأول' : recHolder,
@@ -255,7 +291,7 @@ function buildSupremeGuardianInfo(recObj, weeklySummary, playersMap = null, play
   return {
     source: 'record',
     name: 'حارس العرش المطلق',
-    characterId: 'anime_ryu',
+    characterId: 'hero_musashi',
     activeFrame: '',
     targetScore: 1200,
     isVip: true,
@@ -1006,6 +1042,36 @@ async function handleAdminForgeOpsProxy(env, body) {
   }
 }
 
+
+async function handleAdminMigrateHeroesV3(env) {
+  const players = (await fbGet(env, 'arena_world/players')) || {};
+  let scanned = 0;
+  let migrated = 0;
+  for (const [phone, p] of Object.entries(players)) {
+    if (!p || typeof p !== 'object') continue;
+    scanned++;
+    const nextChar = normalizeCharId(p.activeCharacterId);
+    const nextUnlocked = migrateUnlockedCharsMap(p.unlockedChars);
+    const nextVips = {};
+    for (const [k, v] of Object.entries(p.vipCharacters || {})) {
+      nextVips[normalizeCharId(k)] = v;
+    }
+    const changed = nextChar !== p.activeCharacterId
+      || JSON.stringify(nextUnlocked) !== JSON.stringify(p.unlockedChars || {})
+      || JSON.stringify(nextVips) !== JSON.stringify(p.vipCharacters || {});
+    if (changed) {
+      await fbPatch(env, `arena_world/players/${phone}`, {
+        activeCharacterId: nextChar,
+        unlockedChars: nextUnlocked,
+        vipCharacters: nextVips
+      });
+      migrated++;
+    }
+  }
+  await appendAdminAuditLog(env, 'MIGRATE_HEROES_V3', 'arena_world/players', `scanned=${scanned}, migrated=${migrated}`);
+  return jsonResponse({ ok: true, scanned, migrated, message: `✅ تم ترحيل ${migrated} حساباً من أصل ${scanned} إلى الأبطال الـ 18 الجدد بدون أي خسارة.` });
+}
+
 // Tab 8: Surgical Kill-Switches (<1s sync with Forge Worker via INTER_WORKER_SECRET)
 async function handleAdminKillSwitches(env, body) {
   const cur = await getArenaKillSwitches(env, true);
@@ -1123,7 +1189,7 @@ async function handleAdminAlphaCleanReset(env, body) {
         displayName: p.displayName || p.name || 'مؤسس',
         name: p.name || p.displayName || 'مؤسس',
         arenaPassHash: p.arenaPassHash || '',
-        activeCharacterId: 'buddy',
+        activeCharacterId: 'hero_kael',
         activeFrame: 'frame_founder',
         equippedTitle: '⚒️ مؤسس السندان (Founder)',
         isFounder: true,
@@ -1468,6 +1534,8 @@ export default {
             return await handleAdminKillSwitches(env, body);
           case '/admin/forge-ops':
             return await handleAdminForgeOpsProxy(env, body);
+          case '/admin/migrate-heroes-v3':
+            return await handleAdminMigrateHeroesV3(env);
           case '/admin/alpha-gate':
             return await handleAdminAlphaGate(env, body);
           case '/admin/founder/grant':
@@ -1910,12 +1978,16 @@ async function getPlayerUnlockedVips(env, phone) {
   const now = Date.now();
   if (storeUser && storeUser.vipCharacters) {
     for (const [charId, info] of Object.entries(storeUser.vipCharacters)) {
-      if (info === true || (info && (info.permanent === true || Number(info.expiresAt || 0) > now))) unlockedSet.add(charId);
+      if (info === true || (info && (info.permanent === true || Number(info.expiresAt || 0) > now))) {
+        const nid = normalizeCharId(charId);
+        if (VIP_CHARS.includes(nid)) unlockedSet.add(nid);
+      }
     }
   }
   if (storeUser && storeUser.unlockedChars) {
     for (const [charId, owned] of Object.entries(storeUser.unlockedChars)) {
-      if (owned === true && VIP_CHARS.includes(charId)) unlockedSet.add(charId);
+      const nid = normalizeCharId(charId);
+      if (owned === true && VIP_CHARS.includes(nid)) unlockedSet.add(nid);
     }
   }
   return Array.from(unlockedSet);
@@ -1939,7 +2011,7 @@ async function handleBindDevice(env, { bindKey, deviceId, refCode }, config) {
     const welcomePts = Number(config.welcomePoints || 0);
     const validRef = await resolveValidReferrer(env, refCode, keyData.phone, deviceId);
     await fbPatch(env, playerPath, {
-      phone: keyData.phone, displayName: keyData.displayName || 'لاعب جديد', activeCharacterId: 'buddy', activeFrame: '',
+      phone: keyData.phone, displayName: keyData.displayName || 'لاعب جديد', activeCharacterId: 'hero_kael', activeFrame: '',
       points: welcomePts, verifiedCheckpointBalance: welcomePts, xp: 0, wins: 0, losses: 0,
       winStreak: 0, recordsBroken: 0, totalRoundsPlayed: 0, referredBy: validRef, lastDeviceId: deviceId,
       inventory: {}, cosmetics: {}, shopHistory: [], frozen: false, antiCheatFlags: 0, deviceToken
@@ -1965,10 +2037,14 @@ async function handleProfile(env, player, config = {}, request = null) {
     }
   }
   const unlockedVips = await getPlayerUnlockedVips(env, player.phone);
-  let activeChar = player.activeCharacterId || 'buddy';
-  if (VIP_CHARS.includes(activeChar) && !unlockedVips.includes(activeChar)) {
-    activeChar = 'buddy';
-    await fbPatch(env, `arena_world/players/${player.phone}`, { activeCharacterId: 'buddy' });
+  const rawChar = player.activeCharacterId || 'hero_kael';
+  let activeChar = normalizeCharId(rawChar);
+  const migratedUnlocked = migrateUnlockedCharsMap(player.unlockedChars);
+  if (VIP_CHARS.includes(activeChar) && !unlockedVips.includes(activeChar) && !migratedUnlocked[activeChar]) {
+    activeChar = 'hero_kael';
+  }
+  if (activeChar !== player.activeCharacterId) {
+    await fbPatch(env, `arena_world/players/${player.phone}`, { activeCharacterId: activeChar, unlockedChars: migratedUnlocked }).catch(() => {});
   }
   const records = (await fbGet(env, 'arena_world/admin_records')) || {
     hill_drive: { title: 'قيادة التلال 2D', currentRecord: 350, holderName: 'إدارة العالم', entryCostPts: 10, jackpotPts: 100 },
@@ -2009,7 +2085,7 @@ async function handleProfile(env, player, config = {}, request = null) {
     activeCharacterId: activeChar,
     activeFrame: player.activeFrame || '',
     unlockedVips,
-    unlockedChars: (player && player.unlockedChars) || {},
+    unlockedChars: migratedUnlocked,
     points: Number(player.points || 0),
     bonusPoints: Number(player.bonusPoints || 0),
     requiredWagerPts: Math.max(0, Number(player.requiredWagerPts || 0)),
@@ -2066,27 +2142,29 @@ async function handleProfile(env, player, config = {}, request = null) {
 }
 
 async function handleSelectCharacter(env, player, { characterId }, config = {}) {
+  characterId = normalizeCharId(characterId);
   if (!BASIC_CHARS.includes(characterId) && !VIP_CHARS.includes(characterId)) return jsonResponse({ code: 'ERR_CHAR', message: 'شخصية غير معروفة.' }, 400);
   const charPrices = getEffectiveCharPrices(config);
   const cPrice = Number(charPrices[characterId] || 0);
-  const unlockedMap = (player && player.unlockedChars) || {};
+  const unlockedMap = migrateUnlockedCharsMap(player && player.unlockedChars);
 
   if (VIP_CHARS.includes(characterId)) {
     const unlockedVips = await getPlayerUnlockedVips(env, player.phone);
     if (!unlockedVips.includes(characterId) && !unlockedMap[characterId]) {
       const msg = cPrice > 0
-        ? `هذه الشخصية مقفلة حالياً. يمكنك شراؤها بـ ${cPrice} عملة أو فتحها عبر VIP.`
+        ? `هذه الشخصية مقفلة حالياً. يمكنك شراؤها بـ ${cPrice} سبيكة أو فتحها عبر VIP.`
         : 'هذه الشخصية مخصصة لـ VIP، يمكنك فتحها من متجر معاذ.';
       return jsonResponse({ code: 'ERR_VIP_LOCKED', message: msg, price: cPrice }, 403);
     }
   } else if (cPrice > 0 && !unlockedMap[characterId]) {
-    return jsonResponse({ code: 'ERR_CHAR_LOCKED', message: `هذه الشخصية تتطلب فتحها مقابل ${cPrice} عملة.`, price: cPrice }, 403);
+    return jsonResponse({ code: 'ERR_CHAR_LOCKED', message: `هذه الشخصية تتطلب فتحها مقابل ${cPrice} سبيكة.`, price: cPrice }, 403);
   }
   await fbPatch(env, `arena_world/players/${player.phone}`, { activeCharacterId: characterId });
   return jsonResponse({ ok: true, activeCharacterId: characterId });
 }
 
 async function handleBuyCharacter(env, player, { characterId }, config = {}) {
+  characterId = normalizeCharId(characterId);
   const meta = ALL_CHAR_META.find((c) => c.id === characterId);
   if (!meta) return jsonResponse({ code: 'ERR_CHAR', message: 'شخصية غير معروفة.' }, 400);
   const charPrices = getEffectiveCharPrices(config);
@@ -2268,7 +2346,7 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     await fbPatch(env, `arena_world/players/${player.phone}`, { inventory: inv });
   }
 
-  const lockedCharId = player.activeCharacterId || 'buddy';
+  const lockedCharId = player.activeCharacterId || 'hero_kael';
   const sessionId = `ses_${crypto.randomUUID()}`;
   const now = Date.now();
   const seed = Math.floor(Math.random() * 999999);
@@ -2392,7 +2470,7 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   }
 
   const now = Date.now();
-  const charId = session.characterId || 'buddy';
+  const charId = session.characterId || 'hero_kael';
   let rewardPts = 0;
   let won = false;
 
@@ -2413,7 +2491,7 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
   let xpGain = Math.min(50, Math.max(5, Math.floor(score / 25)));
   if (charId === 'anime_zain') xpGain *= 2;
   if (session.activeItem === 'double_xp') xpGain *= 2;
-  if (charId === 'anime_ryu') xpGain = Math.floor(xpGain * 1.2);
+  if (charId === 'hero_musashi') xpGain = Math.floor(xpGain * 1.2);
   if (charId === 'grand_chef' || charId === 'homemaker') xpGain = Math.floor(xpGain * 1.15);
 
   let outcomeMsg = `تم تسجيل نتيجتك: ${score}`;
@@ -2822,7 +2900,7 @@ async function handlePvpBountyLeaders(env) {
     .slice(0, 5)
     .map((m) => ({
       creatorName: m.creatorName,
-      creatorCharId: m.creatorCharId || 'buddy',
+      creatorCharId: m.creatorCharId || 'hero_kael',
       bountyPts: Number(m.bountyPts || 0),
       defensesCount: Number(m.defensesCount || 0)
     }));
@@ -2847,7 +2925,7 @@ async function handlePvpList(env, player = null, body = {}) {
         matchId: m.matchId,
         gameId: m.gameId,
         creatorName: m.creatorName,
-        creatorCharId: m.creatorCharId || 'buddy',
+        creatorCharId: m.creatorCharId || 'hero_kael',
         creatorPhone: m.creatorPhone || '',
         creatorPrestigeId: m.creatorPrestigeId || '',
         stakePts: Number(m.stakePts || 0),
@@ -3240,7 +3318,7 @@ async function getAllWeeklySummaries(env, currentPhone = null, preloadedPlayersM
         displayName: e.displayName,
         bestScore: e.bestScore,
         prizePts: rankPrizes[idx] || 0,
-        characterId: (pObj && pObj.activeCharacterId) || 'buddy',
+        characterId: (pObj && pObj.activeCharacterId) || 'hero_kael',
         activeFrame: (pObj && pObj.activeFrame) || '',
         isMe: currentPhone ? e.phone === currentPhone : false
       };
@@ -3665,7 +3743,7 @@ async function handleAdminResetRecord(env, { gameId, newRecordScore, newJackpotP
     currentRecord: scoreVal,
     holderName: 'إدارة العالم',
     holderPhone: '',
-    holderCharacterId: 'buddy',
+    holderCharacterId: 'hero_kael',
     jackpotPts: jackVal,
     nextSeedPts: 0,
     resetAt: Date.now()
@@ -3739,7 +3817,7 @@ async function handleSharedRegister(env, { name, phone, password, deviceId, refC
     const validRef = await resolveValidReferrer(env, refCode, cleanPhone, deviceId);
     await fbPatch(env, `arena_world/players/${cleanPhone}`, {
       phone: cleanPhone, displayName: cleanName, name: cleanName, arenaPassHash: passHash,
-      activeCharacterId: 'buddy', activeFrame: '',
+      activeCharacterId: 'hero_kael', activeFrame: '',
       points: welcomePts, verifiedCheckpointBalance: welcomePts, xp: 0, wins: 0, losses: 0,
       winStreak: 0, recordsBroken: 0, totalRoundsPlayed: 0, referredBy: validRef, lastDeviceId: deviceId,
       inventory: {}, cosmetics: {}, shopHistory: [], frozen: false, antiCheatFlags: 0,
@@ -3801,7 +3879,7 @@ async function handleSharedLogin(env, { phone, password, deviceId }, config) {
     if (!existingPlayer) {
       const welcomePts = Number(config.welcomePoints || 0);
       await fbPatch(env, `arena_world/players/${cleanPhone}`, {
-        phone: cleanPhone, displayName: 'الإدارة', activeCharacterId: 'buddy', activeFrame: '',
+        phone: cleanPhone, displayName: 'الإدارة', activeCharacterId: 'hero_kael', activeFrame: '',
         points: welcomePts, verifiedCheckpointBalance: welcomePts, xp: 0, wins: 0, losses: 0,
         winStreak: 0, recordsBroken: 0, inventory: {}, cosmetics: {}, shopHistory: [], frozen: false, antiCheatFlags: 0, deviceToken
       });
@@ -3834,7 +3912,7 @@ async function handleSharedLogin(env, { phone, password, deviceId }, config) {
   if (!existingPlayer) {
     const welcomePts = Number(config.welcomePoints || 0);
     await fbPatch(env, `arena_world/players/${cleanPhone}`, {
-      phone: cleanPhone, displayName: storeUser.name || `لاعب ${cleanPhone.slice(-4)}`, activeCharacterId: 'buddy', activeFrame: '',
+      phone: cleanPhone, displayName: storeUser.name || `لاعب ${cleanPhone.slice(-4)}`, activeCharacterId: 'hero_kael', activeFrame: '',
       points: welcomePts, verifiedCheckpointBalance: welcomePts, xp: 0, wins: 0, losses: 0,
       winStreak: 0, recordsBroken: 0, inventory: {}, cosmetics: {}, shopHistory: [], frozen: false, antiCheatFlags: 0, deviceToken
     });
@@ -3992,7 +4070,7 @@ async function recordAdminEventProgress(env, player, metrics = {}) {
   await fbPatch(env, `arena_world/admin_event/entries/${player.phone}`, {
     phone: player.phone,
     displayName: player.displayName || `لاعب ${String(player.phone || '').slice(-4)}`,
-    characterId: player.activeCharacterId || 'buddy',
+    characterId: player.activeCharacterId || 'hero_kael',
     activeFrame: player.activeFrame || '',
     metricValue: nextVal,
     updatedAt: improved ? now : Number((prev && prev.updatedAt) || now)
@@ -4165,7 +4243,7 @@ async function handleEventStatus(env, player) {
     rank: i + 1,
     displayName: r.displayName,
     metricValue: Number(r.metricValue || 0),
-    characterId: r.characterId || 'buddy',
+    characterId: r.characterId || 'hero_kael',
     activeFrame: r.activeFrame || '',
     isMe: Boolean(player && r.phone === player.phone)
   }));
@@ -4609,7 +4687,7 @@ async function handleAdminPlayerVipGrant(env, body) {
     vipChars[charId] = null;
     unlockedChars[charId] = null;
     const patchObj = { vipCharacters: vipChars, unlockedChars };
-    if (player.activeCharacterId === charId) patchObj.activeCharacterId = 'buddy';
+    if (player.activeCharacterId === charId) patchObj.activeCharacterId = 'hero_kael';
     await fbPatch(env, `arena_world/players/${phone}`, patchObj);
     await appendAdminAuditLog(env, 'VIP_REVOKE', phone, `سحب شخصية (${meta.name}) من اللاعب ${phone}`);
     return jsonResponse({ ok: true, message: `🔒 تم سحب شخصية (${meta.name}) من اللاعب (${phone}).` });
@@ -4731,7 +4809,7 @@ const CHARACTER_VOICE_PERSONAS = {
 
 function buildVoiceLineText(characterId, cue, customText = '') {
   if (customText && String(customText).trim()) return String(customText).trim().slice(0, 160);
-  const cid = String(characterId || 'buddy');
+  const cid = String(characterId || 'hero_kael');
   const ck = String(cue || 'welcome');
   if (PROPOSED_CHARACTER_VOICE_LINES[cid] && PROPOSED_CHARACTER_VOICE_LINES[cid][ck]) {
     return PROPOSED_CHARACTER_VOICE_LINES[cid][ck];
@@ -4748,7 +4826,7 @@ function buildVoiceLineText(characterId, cue, customText = '') {
 }
 
 async function generateAndStoreVoiceClip(env, characterId, cue, customText = '') {
-  const charKey = String(characterId || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
+  const charKey = String(characterId || 'hero_kael').replace(/[^a-zA-Z0-9_-]/g, '');
   const cueKey = String(cue || 'welcome').replace(/[^a-zA-Z0-9_-]/g, '');
   const cachePath = `arena_world/voice_cache/${charKey}/${cueKey}`;
 
@@ -4858,7 +4936,7 @@ async function generateAndStoreVoiceClip(env, characterId, cue, customText = '')
 }
 
 async function handleVoiceGet(env, player, body) {
-  const characterId = (body && body.characterId) || (player && player.activeCharacterId) || 'buddy';
+  const characterId = (body && body.characterId) || (player && player.activeCharacterId) || 'hero_kael';
   const cue = (body && body.cue) || 'welcome';
   const customText = (body && body.text) || '';
   const res = await generateAndStoreVoiceClip(env, characterId, cue, customText);
@@ -4869,7 +4947,7 @@ async function handleVoiceGet(env, player, body) {
 }
 
 async function handleAdminVoiceGenerate(env, body) {
-  const characterId = (body && body.characterId) || 'buddy';
+  const characterId = (body && body.characterId) || 'hero_kael';
   const cue = (body && body.cue) || 'welcome';
   const customText = (body && body.text) || '';
   const res = await generateAndStoreVoiceClip(env, characterId, cue, customText);
@@ -5332,7 +5410,7 @@ async function handleSquadStatus(env, player) {
         return {
           phone: ph,
           displayName: pObj.displayName || sq.members[ph].displayName || 'لاعب',
-          characterId: pObj.activeCharacterId || 'buddy',
+          characterId: pObj.activeCharacterId || 'hero_kael',
           weeklyScore: sc,
           isLeader: ph === sq.leaderPhone
         };
@@ -5495,7 +5573,7 @@ async function handleAdminTelemetryResolve(env, body) {
 // الدفعة v92: معاينة وتجريب جميع أصوات الشخصيات (108 صوت) للإدارة واللاعب
 // ============================================================================
 async function handleAdminVoicePreview(env, body) {
-  const charKey = String((body && body.characterId) || 'buddy').replace(/[^a-zA-Z0-9_-]/g, '');
+  const charKey = String((body && body.characterId) || 'hero_kael').replace(/[^a-zA-Z0-9_-]/g, '');
   const cueKey = String((body && body.cue) || 'welcome').replace(/[^a-zA-Z0-9_-]/g, '');
   const generateIfMissing = Boolean(body && body.generateIfMissing);
   const customText = String((body && body.text) || '');
