@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.8.0</title>
+  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.8.1</title>
   <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
   <style>
     :root {
@@ -122,7 +122,7 @@
         <img src="./assets/branding/anvil_towers_icon_192.png" alt="أبراج السندان" onerror="this.style.display='none'" />
         <div>
           <h1>🛡️ غرفة قيادة أبراج السندان — Command Center</h1>
-          <div class="adm-sub">Phase 2-3 • v2.8.0 (Build #135 — Full 8-Tab War Room) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
+          <div class="adm-sub">Phase 2-3 • v2.8.1 (Build #136 — Full 8-Tab War Room) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -504,11 +504,12 @@
         <label style="margin-top:6px;">رابط التحميل المباشر من GitHub Releases (APK URL):</label>
         <input id="t7ApkUrl" type="text" dir="ltr" placeholder="https://github.com/moaathallii-commits/moaath-arena/releases/download/..." />
         <label style="margin-top:6px;">ملاحظات التحديث (Changelog):</label>
-        <input id="t7Changelog" type="text" value="إصدار v2.8.0: تحسين 60 FPS + Input Buffering 180ms + غرفة القيادة الكاملة" />
+        <input id="t7Changelog" type="text" value="إصدار v2.8.1: تحسين 60 FPS + Input Buffering 180ms + غرفة القيادة الكاملة" />
         <div class="row">
           <label style="display:flex;align-items:center;gap:6px;margin:0;color:#fca5a5;">
             <input id="t7ForceUpd" type="checkbox" style="width:auto;" /> إجبار التحديث (Force Update)
           </label>
+          <button type="button" class="btn outline" onclick="document.getElementById('t7VerCode').value='136';document.getElementById('t7VerName').value='2.8.1';document.getElementById('t7Changelog').value='إصدار v2.8.1: فتح الأبراج السريع + Input Buffering 180ms + الأبطال الـ 18';showToast('تمت تعبئة بيانات v2.8.1 (#136) — أضف رابط الـ APK واضغط نشر.');">✨ تعبئة v2.8.1 (#136)</button>
           <button type="button" class="btn gold" onclick="t7SaveRelease()">🚀 نشر تنبيه التحديث للتطبيقات</button>
         </div>
       </div>
@@ -584,7 +585,7 @@
           <span>الاحتفاظ بحسابات المختبرين وترقيتهم إلى Founder + 200 🔥 جمر</span>
         </label>
         <div class="row">
-          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.8.0</button>
+          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.8.1</button>
         </div>
       </div>
     </section>
@@ -778,7 +779,7 @@
         fetch(fUrl + "/api/health").then((r) => r.json()).catch((e) => ({ error: String(e) }))
       ]);
       logOut({ arena_worker: aRes, forge_worker: fRes });
-      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.8.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
+      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.8.1)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
     }
 
     async function refreshAll() {
@@ -1025,30 +1026,44 @@
       }
     }
 
-    // v2.8.0 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
+    // v2.8.1 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
+    // v2.8.1 (P0): Direct Browser-to-Forge Auth via shared RTDB Admin Session (avoids Cloudflare Error 1042 HTTP 404!)
     async function forgeAdminAction(action, extra = {}) {
       const payload = Object.assign({ action }, extra);
       if (payload.target_uid && /^09\d{7,10}$/.test(String(payload.target_uid).trim())) {
         payload.target_uid = "arena_" + String(payload.target_uid).trim();
       }
-      if (adminToken) {
-        showToast("⏳ جاري تنفيذ الأمر على خادم الحدادة...");
-        const data = await arenaApi("/admin/forge-ops", payload);
-        showToast(data.summaryAr || data.messageAr || data.message || (data.ok ? "✅ تم التنفيذ عبر الجسر الموحّد" : "تعذّرت العملية"), !data.ok);
-        return data;
-      }
-      const base = val("forgeUrl").replace(/\/+$/, "");
+      const rawBase = val("forgeUrl") || "https://moaath-arena-forge-worker.moaathallii.workers.dev";
+      const mUrl = rawBase.match(/https?:\/\/[a-zA-Z0-9.-]+(?::\d+)?/);
+      const base = mUrl ? mUrl[0].replace(/\/+$/, "") : "https://moaath-arena-forge-worker.moaathallii.workers.dev";
       const sec = val("forgeSecret");
-      if (!sec) return showToast("سجّل الدخول بـ ADMIN_PASS أو أدخل ADMIN_API_SECRET أولاً.", true);
-      const resp = await fetch(base + "/api/admin/test-sandbox", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Admin-Secret": sec },
-        body: JSON.stringify(payload)
-      });
-      const data = await resp.json().catch(() => ({ ok: false }));
-      logOut(data);
-      showToast(data.summaryAr || data.messageAr || (data.ok ? "✅ تم التنفيذ" : "تعذّرت العملية"), !data.ok);
-      return data;
+      if (!adminToken && !sec) {
+        return showToast("سجّل الدخول بـ ADMIN_PASS أو أدخل ADMIN_API_SECRET أولاً.", true);
+      }
+      const headers = { "Content-Type": "application/json", "X-Device-Id": getDeviceId() };
+      if (adminToken) headers["Authorization"] = "Bearer " + adminToken;
+      if (sec) headers["X-Admin-Secret"] = sec;
+      showToast("⏳ جاري تنفيذ الأمر مباشرة على خادم الحدادة...");
+      try {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
+        const resp = await fetch(base + "/api/admin/test-sandbox", {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload),
+          signal: ctrl ? ctrl.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        const data = await resp.json().catch(() => ({ ok: false, message: `HTTP ${resp.status}` }));
+        logOut(data);
+        showToast(data.summaryAr || data.messageAr || data.message || (data.ok ? "✅ تم التنفيذ بنجاح!" : "تعذّرت العملية"), !data.ok);
+        return data;
+      } catch (err) {
+        const msg = err && err.name === "AbortError" ? "انتهت مهلة الاتصال بخادم الحدادة (15ث)." : String((err && err.message) || err);
+        logOut({ ok: false, error: msg });
+        showToast("⚠️ " + msg, true);
+        return { ok: false, message: msg };
+      }
     }
 
     function sendPush(broadcast) {
@@ -1249,7 +1264,7 @@
         const h = hRes.health;
         hBox.innerHTML = `
           <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));">
-            <div class="kpi"><div class="kpi-lbl">إصدار الخادم</div><div class="kpi-val" style="color:#fde047;">${h.workerVersion || "v2.8.0"}</div></div>
+            <div class="kpi"><div class="kpi-lbl">إصدار الخادم</div><div class="kpi-val" style="color:#fde047;">${h.workerVersion || "v2.8.1"}</div></div>
             <div class="kpi"><div class="kpi-lbl">زمن Firebase</div><div class="kpi-val" style="color:${h.firebaseConnected ? "#4ade80" : "#ef4444"};">${fmt(h.firebaseLatencyMs)}ms</div></div>
             <div class="kpi"><div class="kpi-lbl">كاش الأصوات</div><div class="kpi-val">${h.voiceCachedCount}/${h.voiceQueueSize}</div></div>
             <div class="kpi"><div class="kpi-lbl">جلسات نشطة</div><div class="kpi-val">${fmt(h.activeSessionsCount)}</div></div>
