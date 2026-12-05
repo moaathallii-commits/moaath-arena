@@ -710,6 +710,10 @@
                       const dropNames = cpRes.new_drops.map((d) => `${global.MoaathForgeHub.getItemNameAr(d.item_id)} ×${d.qty}`).join(" • ");
                       global.MoaathForgeHub.showToast(`🎁 طابق ${completedMilestone}: ${dropNames} — اضغط «الانسحاب الآمن» لحفظها!`);
                     }
+                    if ((cpRes.century_whisper_unlocked || completedMilestone % 100 === 0) && global.AnvilCenturyWhispersV3) {
+                      const cw = cpRes.century_whisper_unlocked || { tower_id: (fc.activeRun && fc.activeRun.tower_id) || global.__ACTIVE_EXTRACTION_TOWER_ID__, floor: completedMilestone };
+                      global.AnvilCenturyWhispersV3.grantCenturyKey(cw.tower_id, cw.floor);
+                    }
                   }
                 }).catch(() => {});
               }
@@ -802,14 +806,15 @@
       document.querySelectorAll("#supremeGuardianOverlay38, #supremeGuardianHud38, #tm103SupremeModal, #tm103RageCutscene").forEach((el) => el.remove());
 
       if (this._combatState && Number(this._combatState.highestDefeatedBossFloor || 0) < 5) {
-        document.querySelectorAll("p, div").forEach((el) => {
-          if (el.children && el.children.length > 1) return;
-          const t = (el.textContent || "").trim();
-          if (t.includes("هل تريد الانسحاب الآن وحفظ النقاط الحالية بأمان")) {
-            el.textContent = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن سيُنهي الجولة مبكراً بدون غنائم!";
-            el.style.color = "#fca5a5";
-          }
-        });
+        const subEl = document.querySelector("#tmRetreatConfirmModal85 .tm-modal-sub");
+        if (subEl && subEl.children.length === 0) {
+          subEl.textContent = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
+          subEl.style.color = "#fca5a5";
+        }
+        const yesBtn = document.getElementById("tmConfirmRetreatYes85");
+        if (yesBtn && yesBtn.children.length === 0) {
+          yesBtn.textContent = "⚠️ نعم، إنهاء الجولة بدون غنائم";
+        }
       }
     },
 
@@ -919,15 +924,18 @@
         </div>
       `;
 
+      const shortStatus = hasLoot
+        ? `✅ ${pending.length} غنيمة (~${pendingVal} سبيكة)`
+        : (bossBeaten ? `🛡️ بوابة ط${cs.highestDefeatedBossFloor} مؤمّنة` : `🎯 زعيم ط${nextCheckpoint}`);
       hud.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px;">
-          <div style="display:flex;align-items:center;gap:5px;min-width:0;">
-            <img src="${hub.resolveAssetIcon(cs.weaponTemplateId)}" style="width:18px;height:18px;object-fit:contain;flex-shrink:0;" />
-            <span style="font-size:11px;font-weight:900;color:#fbbf24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${cs.towerName}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;margin-bottom:2px;">
+          <div style="display:flex;align-items:center;gap:4px;min-width:0;flex:1;">
+            <img src="${hub.resolveAssetIcon(cs.weaponTemplateId)}" style="width:16px;height:16px;object-fit:contain;flex-shrink:0;" />
+            <span style="font-size:10px;font-weight:900;color:${hasLoot ? "#4ade80" : "#fde047"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${shortStatus}</span>
           </div>
-          <span style="font-size:10.5px;color:${cs.durability < 30 ? "#f87171" : "#86efac"};font-weight:800;white-space:nowrap;">⚔️ +${cs.weaponLvl} • متانة ${cs.durability}%</span>
+          <span style="font-size:10px;color:${cs.durability <= 20 ? "#f87171" : "#86efac"};font-weight:900;white-space:nowrap;">⚔️+${cs.weaponLvl} • ${cs.durability}%</span>
         </div>
-        ${statusLine}
+        ${bossAbilityLine}
         ${toolsHtml}
       `;
 
@@ -1168,16 +1176,15 @@
 
       const patchEarlyRetreatPrompt = () => {
         if (!this._combatState || Number(this._combatState.highestDefeatedBossFloor || 0) >= 5) return;
-        document.querySelectorAll("p, div, span, button").forEach((el) => {
-          if (el.children && el.children.length > 1) return;
-          const t = (el.textContent || "").trim();
-          if (t.includes("هل تريد الانسحاب") && t.includes("النقاط")) {
-            el.textContent = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
-            el.style.color = "#fca5a5";
-          } else if (t.includes("نعم، انسحاب وحفظ النقاط")) {
-            el.textContent = "⚠️ نعم، إنهاء الجولة بدون غنائم";
-          }
-        });
+        const subEl = document.querySelector("#tmRetreatConfirmModal85 .tm-modal-sub");
+        if (subEl && subEl.children.length === 0) {
+          subEl.textContent = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
+          subEl.style.color = "#fca5a5";
+        }
+        const yesBtn = document.getElementById("tmConfirmRetreatYes85");
+        if (yesBtn && yesBtn.children.length === 0) {
+          yesBtn.textContent = "⚠️ نعم، إنهاء الجولة بدون غنائم";
+        }
       };
 
       this._retreatClickHandler = (ev) => {
@@ -1203,7 +1210,7 @@
       }
 
       document.body.classList.add("ma-in-extraction-mode");
-      const personaId = (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.activeCharacterId) || "buddy";
+      const personaId = (global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.activeCharacterId) || "hero_kael";
 
       const startTowerUiNow = () => {
       global.MoaathTowerUI.launch({
@@ -1406,17 +1413,19 @@
         </div>
       ` : "";
       const remRecSec = Number((activeRun && activeRun.remaining_recovery_sec) || 0);
+      const GATE_AR_MAP = { bronze: "الرماد والحديد", silver: "الصقيع الساكن", gold: "العاصفة المسنّنة", eclipse: "السموم والكسوف", four_legends: "السندان المطلق" };
+      const activeGateAr = (activeRun && GATE_AR_MAP[activeRun.gate_id]) || (activeRun && activeRun.gate_id) || "الرماد والحديد";
       const activeRunHtml = dcNoticeHtml + (activeRun ? `
-        <div class="ma-hub-card" style="border-color:#22c55e;background:rgba(20,83,45,0.28);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <span style="font-weight:900;color:#4ade80;">⚡ استكمال الجولة من الطابق ${activeRun.live_floor || activeRun.current_checkpoint || activeRun.start_floor}</span>
-            ${remRecSec > 0 ? `<span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:#020617;border:1px solid #facc15;color:#fde047;font-weight:800;">⏳ نافذة الاستعادة: ${remRecSec}ث</span>` : ""}
-          </div>
-          <div style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">البوابة: ${activeRun.gate_id} • آخر بوابة استخراج آمنة: طابق ${activeRun.current_checkpoint || 0}</div>
-          <div style="display:flex;gap:8px;">
-            <button type="button" id="ma-resume-btn" style="flex:1;padding:8px;border:none;border-radius:8px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">▶️ استكمال الجولة الآن</button>
-            <button type="button" id="ma-extract-btn" style="flex:1;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:700;cursor:pointer;">🛡️ استخراج آمن</button>
-            <button type="button" id="ma-fail-btn" style="padding:8px 10px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;">إنهاء</button>
+        <div class="ma-hub-card" style="padding:8px 10px;margin-bottom:8px;border-color:#22c55e;background:rgba(20,83,45,0.28);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:11.5px;font-weight:900;color:#4ade80;">⚡ جولة نشطة: ${activeGateAr} (ط${activeRun.live_floor || activeRun.current_checkpoint || activeRun.start_floor})</div>
+              <div style="font-size:10px;color:#cbd5e1;">آخر بوابة آمنة: ط${activeRun.current_checkpoint || 0}${remRecSec > 0 ? ` • ⏳ ${remRecSec}ث` : ""}</div>
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button type="button" id="ma-extract-btn" style="padding:6px 9px;border:none;border-radius:8px;background:#059669;color:#fff;font-size:10.5px;font-weight:900;cursor:pointer;">🛡️ استخراج</button>
+              <button type="button" id="ma-fail-btn" style="padding:6px 9px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-size:10.5px;font-weight:900;cursor:pointer;">إنهاء</button>
+            </div>
           </div>
         </div>
       ` : "");

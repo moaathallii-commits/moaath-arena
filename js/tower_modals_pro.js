@@ -367,6 +367,8 @@
       showQuickFloorToast93(newFloor);
       return;
     }
+    // v2.7.0: Boss floors immediately present #tmBossIntroModal242 — skip redundant interstitial transition!
+    return;
     const ov = ensureFloorTransitionOverlay();
     const badgeEl = ov.querySelector('.tm80-ascend-badge');
     const titleEl = document.getElementById('tm80AscendTitle');

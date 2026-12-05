@@ -5,7 +5,7 @@
   try {
     const _preBg = new Image();
     _preBg.decoding = "async";
-    _preBg.src = "./assets/maps/anvil_valley_25d.webp?v=132";
+    _preBg.src = "./assets/maps/anvil_valley_25d.webp?v=133";
   } catch (_) {}
 
   const VIEW_MODE_KEY = "anvil_valley_view_mode_v241";
@@ -602,7 +602,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.6.0</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.7.0</span>
           <div class="av25d-mode-toggle">
             <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ 2.5D</button>
             <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>
@@ -699,15 +699,15 @@
         <div class="av25d-viewport" id="av25d-viewport">
           ${(() => {
             const p = (global.ArenaApp && global.ArenaApp.profile) || {};
-            const cid = p.activeCharacterId || "buddy";
-            const avUrl = (global.ArenaVoice && global.ArenaVoice.getCharImgUrl) ? global.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.jpg`;
+            const cid = (global.normalizeAnvilHeroId ? global.normalizeAnvilHeroId(p.activeCharacterId) : (p.activeCharacterId || "hero_kael"));
+            const avUrl = (global.ArenaVoice && global.ArenaVoice.getCharImgUrl) ? global.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.webp`;
             const xpVal = fmt(p.xp || 0);
-            return `<div class="av25d-hero-chip242" id="av25d-hero-chip-btn" title="ملف المحارب"><img src="${avUrl}" onerror="this.src='./assets/chars/buddy.jpg'" alt="" /><span style="font-size:0.65rem;font-weight:900;color:#fde047;">XP ${xpVal}</span></div>`;
+            return `<div class="av25d-hero-chip242" id="av25d-hero-chip-btn" title="ملف المحارب"><img src="${avUrl}" onerror="this.src='./assets/chars/hero_kael.webp'" alt="" /><span style="font-size:0.65rem;font-weight:900;color:#fde047;">XP ${xpVal}</span></div>`;
           })()}
           <button type="button" class="av25d-pan-arrow left" id="av25d-pan-left" aria-label="يسار">‹</button>
           <button type="button" class="av25d-pan-arrow right" id="av25d-pan-right" aria-label="يمين">›</button>
           <div class="av25d-world-canvas" id="av25d-world">
-            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=132" alt="وادي السندان" />
+            <img id="av25d-bg-img" class="av25d-bg-photo" src="./assets/maps/anvil_valley_25d.webp?v=133" alt="وادي السندان" />
             ${towerPinsHtml}
             ${fgPinsHtml}
           </div>
@@ -755,11 +755,19 @@
             <span>مسار 360</span>
           </button>
         </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px;">
+          <button type="button" id="av25d-story-btn" style="padding:8px 10px;border-radius:11px;border:1px solid #f59e0b88;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.74rem;font-weight:900;cursor:pointer;">📖 قصة أبراج السندان</button>
+          <button type="button" id="av25d-whispers-btn" style="padding:8px 10px;border-radius:11px;border:1px solid #a855f788;background:rgba(15,23,42,0.92);color:#e9d5ff;font-size:0.74rem;font-weight:900;cursor:pointer;">🔑 همسات الحراس (${(global.AnvilCenturyWhispersV3 ? global.AnvilCenturyWhispersV3.getUnlockedCount() : 0)}/175${(global.AnvilCenturyWhispersV3 && global.AnvilCenturyWhispersV3.getPendingKeysCount() > 0) ? ` • ${global.AnvilCenturyWhispersV3.getPendingKeysCount()} 🔑` : ""})</button>
+        </div>
       `;
 
       this._bindToggle(root);
       this._loadBackdrop();
       this._bindInteractions(root);
+      const stBtn = root.querySelector("#av25d-story-btn");
+      if (stBtn) stBtn.onclick = () => { if (global.AnvilStoryIntroV3) global.AnvilStoryIntroV3.open(0); };
+      const whBtn = root.querySelector("#av25d-whispers-btn");
+      if (whBtn) whBtn.onclick = () => { if (global.AnvilCenturyWhispersV3) global.AnvilCenturyWhispersV3.openArchive(); };
       this.startEmbers();
     },
 
@@ -776,7 +784,7 @@
       const img = document.getElementById("av25d-bg-img");
       if (!img) return;
       const cands = [
-        "./assets/maps/anvil_valley_25d.webp?v=132",
+        "./assets/maps/anvil_valley_25d.webp?v=133",
         "./assets/maps/anvil_valley_25d.jpg?v=129",
         "./assets/maps/anvil_valley_25d.png"
       ];

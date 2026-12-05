@@ -1,213 +1,291 @@
-/**
- * محرك الشخصيات الـ 18 (9 أساسية + 9 VIP) + كتالوج المتجر المطور (10 عناصر بصورها)
- * المسار في GitHub: js/characters_engine.js
- * - صور الشخصيات في: assets/chars/
- * - صور المتجر في: assets/shop/
- */
-
+// Anvil Towers (أبراج السندان) — 18 Heroes & 4 Guilds Engine v2.7.0 (P2-2 Zero-Loss Migration)
 window.ARENA_CHAR_IMG_BASE = './assets/chars/';
 window.ARENA_SHOP_IMG_BASE = './assets/shop/';
 
-window.ARENA_CHARACTERS = [
-  // === 9 شخصيات أساسية (مجانية للجميع) ===
-  {
-    id: 'buddy', name: 'بندق الودود', tier: 'basic', img: 'buddy.jpg', color: '#38bdf8',
-    role: 'مرشد المبتدئين', skillDesc: '+10% XP في أول 3 جولات يومياً',
-    lines: {
-      welcome: 'أهلاً وسهلاً فيك بعالم التحديات! جاهز نكسر الأرقام؟',
-      start: 'ركز منيح وخلّي عينك عالطريق، بالتوفيق يا بطل!',
-      win: 'يا عيني عليك! فوز مستحق وممتاز!',
-      lose: 'لا تزعل، الجولات الجاية إلك بإذن الله!',
-      shop: 'اختيار موفق! هي الأداة رح تفيدك كتير بالساحة!'
-    }
-  },
-  {
-    id: 'lolo', name: 'لولو النشيطة', tier: 'basic', img: 'lulu.jpg', color: '#f472b6',
-    role: 'أخصائية السرعة', skillDesc: '+5% نقاط إضافية عند تحقيق نتيجة عالية بسرعة',
-    lines: {
-      welcome: 'يلا نشاط وحماس! الساحة ناطرتك!',
-      start: 'انطلق بأقصى سرعة، ما في وقت للتردد!',
-      win: 'واو! سرعة خرافية وفوز رهيب!',
-      lose: 'أسرع شوي المرة الجاية وبتجيبها!',
-      shop: 'يلا جهز حالك وانطلق فوراً!'
-    }
-  },
-  {
-    id: 'noor', name: 'نور الهادئة', tier: 'basic', img: 'noor.jpg', color: '#fbbf24',
-    role: 'حافظة التركيز', skillDesc: 'استقرار أعلى و+5% XP للتركيز المتزن',
-    lines: {
-      welcome: 'خذ نفس عميق وركز، الهدوء سر الفوز.',
-      start: 'خطوة بخطوة وبهدوء، أنت قدها.',
-      win: 'رائع! هدوءك وتركيزك جابوا النتيجة.',
-      lose: 'كل تجربة بتعلمنا، جرب مرة تانية بهدوء.',
-      shop: 'اختيار ذكي ومدروس، بالتوفيق.'
-    }
-  },
-  {
-    id: 'chef', name: 'الشيف الماهر', tier: 'basic', img: 'pro.jpg', color: '#34d399',
-    role: 'حكم التحديات', skillDesc: 'مكافأة XP إضافية في التحديات اليومية',
-    lines: {
-      welcome: 'اليوم طبختنا تحدي من العيار الثقيل!',
-      start: 'المقادير جاهزة، ورجينا مهارتك!',
-      win: 'تسلم إيدك! شغل معلمين عن جد!',
-      lose: 'نقصها رشة تركيز، المرة الجاية بتزبط!',
-      shop: 'المعدات صارت جاهزة للطبخة الكبيرة!'
-    }
-  },
-  {
-    id: 'pastry', name: 'صانعة الحلويات', tier: 'basic', img: 'pastry.jpg', color: '#f9a8d4',
-    role: 'صانعة المكافآت', skillDesc: 'تزيد مكافأة XP اليومية بنسبة 10%',
-    lines: {
-      welcome: 'أهلاً فيك! يومك حلو متل انتصاراتك!',
-      start: 'بالتوفيق، إن شاء الله جولة حلوة وممتعة!',
-      win: 'مبروك الفوز الحلو يا بطل!',
-      lose: 'مو مشكلة، الجاية أحلى أكيد!',
-      shop: 'مبروك الغرض الجديد، تتهنى فيه!'
-    }
-  },
-  {
-    id: 'athlete', name: 'البطل الرياضي', tier: 'basic', img: 'athlete.jpg', color: '#22c55e',
-    role: 'مضاعف سلاسل الفوز', skillDesc: 'مكافأة XP مضاعفة عند 3 انتصارات متتالية',
-    lines: {
-      welcome: 'الروح الرياضية العالية بتصنع الأبطال!',
-      start: 'سخّن منيح وانطلق للتحدي!',
-      win: 'بطل! سلسلة انتصارات ما بتتوقف!',
-      lose: 'البطل بيقوم أقوى بعد كل خسارة!',
-      shop: 'تجهيز احترافي! الساحة بانتظارك!'
-    }
-  },
-  {
-    id: 'sheikh', name: 'شيخ الشباب', tier: 'basic', img: 'sheikh.jpg', color: '#ef4444',
-    role: 'مضيف البطولات', skillDesc: 'شارة شيخ الساحة عند إنشاء تحديات PvP',
-    lines: {
-      welcome: 'يا هلا بشيخ الشباب! نورت الساحة!',
-      start: 'افتح الساحة وورجيهم مين الأفضل!',
-      win: 'كفو والله! رفعت الراس!',
-      lose: 'بسيطة يا غالي، الساحة طويلة!',
-      shop: 'عاش يا بطل! جهزت العتاد للساحة!'
-    }
-  },
-  {
-    id: 'saver', name: 'خبير التوفير', tier: 'basic', img: 'saver.jpg', color: '#f59e0b',
-    role: 'اقتصادي الساحة', skillDesc: 'تخفيض 5% على جميع مشتريات المتجر بالعملات',
-    lines: {
-      welcome: 'الذكي هو اللي بيستثمر نقاطه صح!',
-      start: 'احسبها صح واكسب بأقل تكلفة!',
-      win: 'صفقة رابحة 100%! أحسنت!',
-      lose: 'لا تهدر نقاطك، ركز بالجولة الجاية.',
-      shop: 'صفقة ممتازة مع خصم التوفير 5%! أحسنت الاستثمار!'
-    }
-  },
-  {
-    id: 'homemaker', name: 'رفيقة المنزل', tier: 'basic', img: 'sara.jpg', color: '#a78bfa',
-    role: 'منظمة المهام', skillDesc: '+15% XP عند إتمام جولات متنوعة',
-    lines: {
-      welcome: 'كل شي مرتب وجاهز لتحديات اليوم!',
-      start: 'ابدأ بنظام وتركيز، بالتوفيق!',
-      win: 'ممتاز! ترتيبك وتنظيمك جابوا الفوز!',
-      lose: 'ولا يهمك، منرجع نرتب الخطة ومنفوز.',
-      shop: 'أضفناها لحقيبتك بكل ترتيب!'
-    }
-  },
+window.LEGACY_TO_HERO_MAP = {
+  buddy: 'hero_kael',
+  lolo: 'hero_lyra',
+  noor: 'hero_sera',
+  chef: 'hero_vulkan',
+  pastry: 'hero_elara',
+  athlete: 'hero_zane',
+  sheikh: 'hero_thorin',
+  saver: 'hero_darius',
+  homemaker: 'hero_freya',
+  coach_sakhr: 'hero_magnus',
+  grand_chef: 'hero_valerian',
+  princess_layla: 'hero_auria',
+  butler_farid: 'hero_nyx',
+  friend_fadi: 'hero_orion',
+  anime_zain: 'hero_raiden',
+  anime_ryu: 'hero_musashi',
+  anime_ritaj: 'hero_kronos',
+  friend_saad: 'hero_solaris'
+};
 
-  // === 9 شخصيات VIP ===
+window.ANVIL_GUILDS_V3 = {
+  anvil: { id: 'anvil', ar: 'نقابة السندان', icon: '⚔️', color: '#f97316', bonusAr: 'قوة هجومية وشحن 6 حركات' },
+  tempo: { id: 'tempo', ar: 'نقابة الزمن',   icon: '⏳', color: '#38bdf8', bonusAr: 'ثوانٍ إضافية وشحن 5 حركات' },
+  dawn:  { id: 'dawn',  ar: 'نقابة الفجر',   icon: '☀️', color: '#facc15', bonusAr: 'صمود وحماية وشحن 6 حركات' },
+  storm: { id: 'storm', ar: 'نقابة العاصفة', icon: '⚡', color: '#a855f7', bonusAr: 'زخم كومبو وشحن 5 حركات' }
+};
+
+window.normalizeAnvilHeroId = function(id) {
+  const k = String(id || 'hero_kael').trim();
+  return window.LEGACY_TO_HERO_MAP[k] || (window.ARENA_CHARACTERS && window.ARENA_CHARACTERS.some((c) => c.id === k) ? k : 'hero_kael');
+};
+
+window.ARENA_CHARACTERS = [
   {
-    id: 'coach_sakhr', name: 'كابتن صخر', tier: 'vip', img: 'coach_sakhr.jpg', color: '#10b981',
-    role: 'زعيم تحديات التحمل', skillDesc: 'قدرة الاندفاع: +10% مكافأة عند كسر الأرقام القياسية',
+    id: 'hero_kael', legacyId: 'buddy', name: 'كايل — نصل السندان', tier: 'basic',
+    guild: 'anvil', guildAr: 'نقابة السندان', guildIcon: '⚔️',
+    img: 'hero_kael.webp', evilImg: './assets/guardians/hero_kael_evil.webp', color: '#f97316',
+    chargeMoves: 6,
+    role: '⚔️ نقابة السندان', skillDesc: 'ضربة اللهب — شحن سريع للفتك (+ضرر سيوف) • شحن الخاصة في 5–6 حركات',
     lines: {
-      welcome: 'جاهز للتحمل؟ الصخر ما بينكسر!',
-      start: 'أعطِ كل طاقتك الآن، لا تراجع!',
-      win: 'قوة جبارة! كسرت الرقم بجدارة!',
-      lose: 'انهض فوراً! التمرين يصنع المستحيل!',
-      shop: 'عتاد قوي يليق بالأبطال!'
+      welcome: 'السندان يناديك! أنا كايل، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة السندان!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   },
   {
-    id: 'grand_chef', name: 'الشيف الذهبي', tier: 'vip', img: 'grand_chef.jpg', color: '#eab308',
-    role: 'سيد التحديات الذهبية', skillDesc: '+15% XP ذهبي في جميع الجولات',
+    id: 'hero_lyra', legacyId: 'lolo', name: 'ليرا — عدّاءة الزمن', tier: 'basic',
+    guild: 'tempo', guildAr: 'نقابة الزمن', guildIcon: '⏳',
+    img: 'hero_lyra.webp', evilImg: './assets/guardians/hero_lyra_evil.webp', color: '#38bdf8',
+    chargeMoves: 5,
+    role: '⏳ نقابة الزمن', skillDesc: 'ومضة الساعة — إيقاع زمني متفوق (+ثوانٍ إضافية) • شحن الخاصة في 5–6 حركات',
     lines: {
-      welcome: 'أهلاً بك في مائدة الكبار والنخبة!',
-      start: 'الدقة والإتقان هما سر التميز.',
-      win: 'أداء ذهبي يليق بالأبطال!',
-      lose: 'حتى كبار الطهاة يتعلمون من كل جولة.',
-      shop: 'اختيار من الطراز الذهبي الرفيع!'
+      welcome: 'السندان يناديك! أنا ليرا، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الزمن!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   },
   {
-    id: 'princess_layla', name: 'الأميرة ليلى', tier: 'vip', img: 'princess_layla.jpg', color: '#ec4899',
-    role: 'راعية البطولات الملكية', skillDesc: 'تخفيض على عمولة ساحة PvP وشارة ملكية',
+    id: 'hero_sera', legacyId: 'noor', name: 'سيرا — حارسة الفجر', tier: 'basic',
+    guild: 'dawn', guildAr: 'نقابة الفجر', guildIcon: '☀️',
+    img: 'hero_sera.webp', evilImg: './assets/guardians/hero_sera_evil.webp', color: '#fbbf24',
+    chargeMoves: 6,
+    role: '☀️ نقابة الفجر', skillDesc: 'درع الإشراق — ثبات وصمود وحماية بصرية • شحن الخاصة في 6 حركات',
     lines: {
-      welcome: 'أهلاً بك في الساحة الملكية، أتمنى لك فوزاً راقياً.',
-      start: 'تألق بأسلوبك الهادئ والواثق.',
-      win: 'انتصار ملكي بامتياز! مبارك لك.',
-      lose: 'لا بأس، التاج ينتظرك في الجولة القادمة.',
-      shop: 'اختيار أنيق يليق بمقامك الملكي!'
+      welcome: 'السندان يناديك! أنا سيرا، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الفجر!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   },
   {
-    id: 'butler_farid', name: 'السيد فريد', tier: 'vip', img: 'butler_farid.jpg', color: '#8b5cf6',
-    role: 'مدير الخزينة', skillDesc: 'استرداد 10% (Cashback) عند أول خسارة يومياً',
+    id: 'hero_vulkan', legacyId: 'chef', name: 'فولكان — صاهر الحديد', tier: 'basic',
+    guild: 'anvil', guildAr: 'نقابة السندان', guildIcon: '⚔️',
+    img: 'hero_vulkan.webp', evilImg: './assets/guardians/hero_vulkan_evil.webp', color: '#ef4444',
+    chargeMoves: 6,
+    role: '⚔️ نقابة السندان', skillDesc: 'حمم الأتون — شحن سريع للفتك (+ضرر سيوف) • شحن الخاصة في 5–6 حركات',
     lines: {
-      welcome: 'خزينتك تحت إشرافي، كل نقطة محسوبة بدقة.',
-      start: 'سجلت الجلسة في الدفتر، انطلق بثقة.',
-      win: 'أرباح ممتازة تُضاف إلى رصيدك فوراً!',
-      lose: 'لا تقلق، سأعيد لك نسبة الأمان اليومية إن كانت متاحة.',
-      shop: 'تم تقييد المشتريات في سجل الخزينة بدقة.'
+      welcome: 'السندان يناديك! أنا فولكان، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة السندان!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   },
   {
-    id: 'friend_fadi', name: 'فادي الفرفوش', tier: 'vip', img: 'friend_fadi.jpg', color: '#f97316',
-    role: 'مقدم سهرات التحدي', skillDesc: 'مكافأة XP مضاعفة في تحديات المساء والسهرات',
+    id: 'hero_elara', legacyId: 'pastry', name: 'إيلارا — خيميائية الرمل', tier: 'basic',
+    guild: 'tempo', guildAr: 'نقابة الزمن', guildIcon: '⏳',
+    img: 'hero_elara.webp', evilImg: './assets/guardians/hero_elara_evil.webp', color: '#ec4899',
+    chargeMoves: 5,
+    role: '⏳ نقابة الزمن', skillDesc: 'رمل التوازن — إيقاع زمني متفوق (+ثوانٍ إضافية) • شحن الخاصة في 5–6 حركات',
     lines: {
-      welcome: 'أحلى سهرة وأحلى تحدي مع الشباب!',
-      start: 'ولّع الساحة وخلّي الكل يشوف!',
-      win: 'يا سلام عليك! السهرة إلك الليلة!',
-      lose: 'اضحك وفرفش، الجاية بتعوضها دبل!',
-      shop: 'يا سلام! صرت جاهز تولّع السهرة!'
+      welcome: 'السندان يناديك! أنا إيلارا، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الزمن!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   },
   {
-    id: 'anime_zain', name: 'كابتن زين', tier: 'vip', img: 'anime_zain.jpg', color: '#ef4444',
-    role: 'بطل الـ PvP والمهام', skillDesc: 'مضاعفة نقاط الخبرة (2x XP) في جميع الجولات',
+    id: 'hero_zane', legacyId: 'athlete', name: 'زين — صاعقة الوادي', tier: 'basic',
+    guild: 'storm', guildAr: 'نقابة العاصفة', guildIcon: '⚡',
+    img: 'hero_zane.webp', evilImg: './assets/guardians/hero_zane_evil.webp', color: '#22c55e',
+    chargeMoves: 5,
+    role: '⚡ نقابة العاصفة', skillDesc: 'اندفاع الرعد — كومبو متسارع ومضاعفة الشرارات • شحن الخاصة في 5–6 حركات',
     lines: {
-      welcome: 'طاقتي وصلت للحد الأقصى! يلا نبدأ!',
-      start: 'هذه لحظة الحسم، انطلق!',
-      win: 'مذهل! ارتفع مستواك بسرعة البرق!',
-      lose: 'لن أستسلم أبداً! سأعود أقوى!',
-      shop: 'طاقة جديدة أُضيفت لعتادنا! انطلق!'
+      welcome: 'السندان يناديك! أنا زين، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة العاصفة!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   },
   {
-    id: 'anime_ryu', name: 'المحقق ريو', tier: 'vip', img: 'anime_ryu.jpg', color: '#06b6d4',
-    role: 'خبير الألغاز والمنطق', skillDesc: 'تحليل دقيق ومكافأة +20% XP في تحديات المهارة',
+    id: 'hero_thorin', legacyId: 'sheikh', name: 'ثورين — عميد المطرقة', tier: 'basic',
+    guild: 'anvil', guildAr: 'نقابة السندان', guildIcon: '⚔️',
+    img: 'hero_thorin.webp', evilImg: './assets/guardians/hero_thorin_evil.webp', color: '#d97706',
+    chargeMoves: 6,
+    role: '⚔️ نقابة السندان', skillDesc: 'زلزال السندان — شحن سريع للفتك (+ضرر سيوف) • شحن الخاصة في 5–6 حركات',
     lines: {
-      welcome: 'كل حركة لها حساب، دعنا نحلل الخصم.',
-      start: 'راقب التوقيت بدقة، الفوز مسألة منطق.',
-      win: 'تماماً كما توقعت! تحليل مثالي.',
-      lose: 'مثير للاهتمام... سأعدل الاستراتيجية للمرة القادمة.',
-      shop: 'تجهيز تكتيكي يرفع احتمالية الفوز بنسبة ملحوظة.'
+      welcome: 'السندان يناديك! أنا ثورين، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة السندان!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   },
   {
-    id: 'anime_ritaj', name: 'ريتاج', tier: 'vip', img: 'anime_ritaj.jpg', color: '#f472b6',
-    role: 'جالبة الحظ السعيد', skillDesc: 'ترفع فرصة ظهور مكافأة XP مفاجئة بعد كل جولة',
+    id: 'hero_darius', legacyId: 'saver', name: 'داريوس — حارس الخزائن', tier: 'basic',
+    guild: 'dawn', guildAr: 'نقابة الفجر', guildIcon: '☀️',
+    img: 'hero_darius.webp', evilImg: './assets/guardians/hero_darius_evil.webp', color: '#14b8a6',
+    chargeMoves: 6,
+    role: '☀️ نقابة الفجر', skillDesc: 'بصيرة السبائك — ثبات وصمود وحماية بصرية • شحن الخاصة في 6 حركات',
     lines: {
-      welcome: 'الحظ السعيد معك اليوم، يلا نلعب!',
-      start: 'ابتسم وانطلق، المفاجآت الحلوة بانتظارك!',
-      win: 'ياي! فوز رائع وحظ سعيد!',
-      lose: 'المهم إننا استمتعنا، الحظ جاي بالجولة الجاية!',
-      shop: 'ياي! اختيار بيجنن وبجلب الحظ السعيد!'
+      welcome: 'السندان يناديك! أنا داريوس، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الفجر!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   },
   {
-    id: 'friend_saad', name: 'الصديق سعد', tier: 'vip', img: 'saad.jpg', color: '#16a34a',
-    role: 'حكم القيم والثقافة', skillDesc: 'مكافأة XP إضافية وشارة اللعب النظيف',
+    id: 'hero_freya', legacyId: 'homemaker', name: 'فريا — درع الوادي', tier: 'basic',
+    guild: 'dawn', guildAr: 'نقابة الفجر', guildIcon: '☀️',
+    img: 'hero_freya.webp', evilImg: './assets/guardians/hero_freya_evil.webp', color: '#a78bfa',
+    chargeMoves: 6,
+    role: '☀️ نقابة الفجر', skillDesc: 'تطهير الساحة — ثبات وصمود وحماية بصرية • شحن الخاصة في 6 حركات',
     lines: {
-      welcome: 'حياك الله يا أخي، التنافس الشريف أجمل ما في الساحة.',
-      start: 'توكل على الله وابدأ بتركيز.',
-      win: 'مبارك لك هذا الفوز الطيب!',
-      lose: 'الحمد لله على كل حال، القادم أجمل بإذن الله.',
-      shop: 'مبارك لك، استعن به على اللعب المتقن!'
+      welcome: 'السندان يناديك! أنا فريا، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الفجر!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_magnus', legacyId: 'coach_sakhr', name: 'ماغنوس — عملاق الصهارة', tier: 'vip',
+    guild: 'anvil', guildAr: 'نقابة السندان', guildIcon: '⚔️',
+    img: 'hero_magnus.webp', evilImg: './assets/guardians/hero_magnus_evil.webp', color: '#ea580c',
+    chargeMoves: 6,
+    role: '⚔️ نقابة السندان', skillDesc: 'مطرقة البركان — شحن سريع للفتك (+ضرر سيوف) • شحن الخاصة في 5–6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا ماغنوس، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة السندان!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_valerian', legacyId: 'grand_chef', name: 'فاليريان — سيد الفولاذ', tier: 'vip',
+    guild: 'anvil', guildAr: 'نقابة السندان', guildIcon: '⚔️',
+    img: 'hero_valerian.webp', evilImg: './assets/guardians/hero_valerian_evil.webp', color: '#dc2626',
+    chargeMoves: 6,
+    role: '⚔️ نقابة السندان', skillDesc: 'وهج الصهر — شحن سريع للفتك (+ضرر سيوف) • شحن الخاصة في 5–6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا فاليريان، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة السندان!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_auria', legacyId: 'princess_layla', name: 'أوريا — أميرة الفجر', tier: 'vip',
+    guild: 'dawn', guildAr: 'نقابة الفجر', guildIcon: '☀️',
+    img: 'hero_auria.webp', evilImg: './assets/guardians/hero_auria_evil.webp', color: '#facc15',
+    chargeMoves: 6,
+    role: '☀️ نقابة الفجر', skillDesc: 'هالة الشروق — ثبات وصمود وحماية بصرية • شحن الخاصة في 6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا أوريا، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الفجر!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_nyx', legacyId: 'butler_farid', name: 'نيكس — شبح العاصفة', tier: 'vip',
+    guild: 'storm', guildAr: 'نقابة العاصفة', guildIcon: '⚡',
+    img: 'hero_nyx.webp', evilImg: './assets/guardians/hero_nyx_evil.webp', color: '#8b5cf6',
+    chargeMoves: 5,
+    role: '⚡ نقابة العاصفة', skillDesc: 'قطع الظلال — كومبو متسارع ومضاعفة الشرارات • شحن الخاصة في 5–6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا نيكس، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة العاصفة!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_orion', legacyId: 'friend_fadi', name: 'أوريون — راصد النجوم', tier: 'vip',
+    guild: 'tempo', guildAr: 'نقابة الزمن', guildIcon: '⏳',
+    img: 'hero_orion.webp', evilImg: './assets/guardians/hero_orion_evil.webp', color: '#06b6d4',
+    chargeMoves: 5,
+    role: '⏳ نقابة الزمن', skillDesc: 'مدار الكواكب — إيقاع زمني متفوق (+ثوانٍ إضافية) • شحن الخاصة في 5–6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا أوريون، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الزمن!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_raiden', legacyId: 'anime_zain', name: 'رايدن — إمبراطور البرق', tier: 'vip',
+    guild: 'storm', guildAr: 'نقابة العاصفة', guildIcon: '⚡',
+    img: 'hero_raiden.webp', evilImg: './assets/guardians/hero_raiden_evil.webp', color: '#3b82f6',
+    chargeMoves: 5,
+    role: '⚡ نقابة العاصفة', skillDesc: 'عاصفة الصواعق — كومبو متسارع ومضاعفة الشرارات • شحن الخاصة في 5–6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا رايدن، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة العاصفة!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_musashi', legacyId: 'anime_ryu', name: 'موساشي — ساموراي الظل', tier: 'vip',
+    guild: 'storm', guildAr: 'نقابة العاصفة', guildIcon: '⚡',
+    img: 'hero_musashi.webp', evilImg: './assets/guardians/hero_musashi_evil.webp', color: '#9333ea',
+    chargeMoves: 5,
+    role: '⚡ نقابة العاصفة', skillDesc: 'سيف السكون — كومبو متسارع ومضاعفة الشرارات • شحن الخاصة في 5–6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا موساشي، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة العاصفة!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_kronos', legacyId: 'anime_ritaj', name: 'كرونوس — حارس الساعات', tier: 'vip',
+    guild: 'tempo', guildAr: 'نقابة الزمن', guildIcon: '⏳',
+    img: 'hero_kronos.webp', evilImg: './assets/guardians/hero_kronos_evil.webp', color: '#22d3ee',
+    chargeMoves: 5,
+    role: '⏳ نقابة الزمن', skillDesc: 'تجميد الدهر — إيقاع زمني متفوق (+ثوانٍ إضافية) • شحن الخاصة في 5–6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا كرونوس، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الزمن!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
+    }
+  },
+  {
+    id: 'hero_solaris', legacyId: 'friend_saad', name: 'سولاريس — أسطورة الضياء', tier: 'vip',
+    guild: 'dawn', guildAr: 'نقابة الفجر', guildIcon: '☀️',
+    img: 'hero_solaris.webp', evilImg: './assets/guardians/hero_solaris_evil.webp', color: '#c084fc',
+    chargeMoves: 6,
+    role: '☀️ نقابة الفجر', skillDesc: 'شعاع المجرة — ثبات وصمود وحماية بصرية • شحن الخاصة في 6 حركات',
+    lines: {
+      welcome: 'السندان يناديك! أنا سولاريس، جاهزٌ لصعود الأبراج معك.',
+      start: 'اشحذ نصلك وركّز على الكومبو — النصر لنقابتنا!',
+      win: 'انتصارٌ يليق بأبطال نقابة الفجر!',
+      lose: 'كل جولة تصقل مهارتك أكثر؛ عُد إلى السندان وانطلق مجدداً.',
+      shop: 'اختيارٌ ذكي سيزيد هيبتك في وادي السندان!'
     }
   }
 ];
@@ -216,7 +294,7 @@ window.ARENA_SHOP_ITEMS = [
   {
     id: 'tower_bomb', name: 'قنبلة البرج (3×3)', emoji: '💣', img: 'tower_bomb.png',
     price: 25, type: 'tactical', category: 'tactical', rarity: 'rare', games: ['tower_match'],
-    desc: 'تبدأ جولتك في برج التحدي بقطعة قنبلة 3×3 جاهزة للتفجير (حد أقصى أداة واحدة للجولة).'
+    desc: 'تبدأ جولتك في البرج بقطعة قنبلة 3×3 جاهزة للتفجير (حد أقصى أداة واحدة للجولة).'
   },
   {
     id: 'tower_row', name: 'مدفع الصف الخارق', emoji: '⚡', img: 'tower_row.png',
@@ -230,8 +308,8 @@ window.ARENA_SHOP_ITEMS = [
   },
   {
     id: 'double_xp', name: 'مضاعف XP (للتقدم فقط)', emoji: '✨', img: 'double_xp.png',
-    price: 15, type: 'tactical', category: 'tactical', rarity: 'common', games: ['tower_match', 'hill_drive', 'cyber_shooter'],
-    desc: 'يضاعف نقاط الخبرة (XP) فقط لفتح الإطارات الـ 15 أسرع دون أي تأثير على الرقم القياسي.'
+    price: 15, type: 'tactical', category: 'tactical', rarity: 'common', games: ['tower_match'],
+    desc: 'يضاعف نقاط الخبرة (XP) لفتح الإطارات الـ 15 أسرع دون أي تأثير على التوازن.'
   },
   {
     id: 'streak_shield', name: 'حماية السلسلة', emoji: '🔥', img: 'shield_1.png',
@@ -241,22 +319,7 @@ window.ARENA_SHOP_ITEMS = [
   {
     id: 'arena_pass', name: 'تذكرة الساحة (5 جولات)', emoji: '🎟️', img: 'arena_pass.png',
     price: 40, type: 'pass', category: 'bundles', rarity: 'legendary', games: ['tower_match'],
-    desc: '5 تذاكر دخول لتحديات كسر الرقم القياسي بسعر 4 جولات فقط!'
-  },
-  {
-    id: 'shield_1', name: 'درع الحماية', emoji: '🛡️', img: 'shield_1.png',
-    price: 25, type: 'tactical', category: 'tactical', rarity: 'rare', games: ['hill_drive', 'cyber_shooter'],
-    desc: 'يحميك من أول ضربة في شوتر أو أول انقلاب في القيادة.'
-  },
-  {
-    id: 'fuel_boost', name: 'خزان وقود إضافي', emoji: '⛽', img: 'fuel_boost.jpg',
-    price: 20, type: 'tactical', category: 'tactical', rarity: 'common', games: ['hill_drive'],
-    desc: 'يمنحك +25% وقود بداية في لعبة قيادة التلال 2D.'
-  },
-  {
-    id: 'extra_hp', name: 'قلب إضافي (+1 HP)', emoji: '❤️', img: 'extra_hp.jpg',
-    price: 25, type: 'tactical', category: 'tactical', rarity: 'rare', games: ['cyber_shooter'],
-    desc: 'تبدأ جولة ميجا شوتر 2D بـ 4 قلوب بدلاً من 3.'
+    desc: '5 تذاكر دخول لتحديات الساحة بسعر 4 جولات فقط!'
   }
 ];
 
@@ -265,12 +328,18 @@ window.ArenaVoice = {
   currentAudio: null,
 
   getChar(id) {
-    return window.ARENA_CHARACTERS.find((c) => c.id === id) || window.ARENA_CHARACTERS[0];
+    const norm = window.normalizeAnvilHeroId(id);
+    return window.ARENA_CHARACTERS.find((c) => c.id === norm) || window.ARENA_CHARACTERS[0];
   },
 
   getCharImgUrl(id) {
     const ch = this.getChar(id);
     return `${window.ARENA_CHAR_IMG_BASE}${ch.img}`;
+  },
+
+  getCharEvilImgUrl(id) {
+    const ch = this.getChar(id);
+    return ch.evilImg || `./assets/guardians/${ch.id}_evil.webp`;
   },
 
   getShopImgUrl(item) {
@@ -279,13 +348,13 @@ window.ArenaVoice = {
 
   applyThemeAura(charId) {
     const ch = this.getChar(charId);
-    document.documentElement.style.setProperty('--char-aura', ch.color || '#d4af37');
+    document.documentElement.style.setProperty('--char-aura', ch.color || '#f59e0b');
   },
 
   speak(charId, eventType = 'welcome', customText = null) {
     const ch = this.getChar(charId);
     const text = customText || (ch.lines && ch.lines[eventType]) || ch.lines.welcome;
-    this.applyThemeAura(charId);
+    this.applyThemeAura(ch.id);
 
     const bubble = document.getElementById('companionBubble');
     const nameEl = document.getElementById('companionName');
@@ -294,8 +363,8 @@ window.ArenaVoice = {
       nameEl.textContent = ch.name;
       bubble.textContent = text;
       if (avatarBox) {
-        const imgUrl = this.getCharImgUrl(charId);
-        avatarBox.innerHTML = `<img src="${imgUrl}" alt="${ch.name}" onerror="this.parentElement.textContent='${ch.tier === 'vip' ? '🌟' : '🎭'}'" />`;
+        const imgUrl = this.getCharImgUrl(ch.id);
+        avatarBox.innerHTML = `<img src="${imgUrl}" alt="${ch.name}" onerror="this.parentElement.textContent='${ch.guildIcon || '⚔️'}'" />`;
         avatarBox.classList.remove('pop-anim');
         void avatarBox.offsetWidth;
         avatarBox.classList.add('pop-anim');
@@ -309,7 +378,7 @@ window.ArenaVoice = {
         this.currentAudio.pause();
         this.currentAudio.currentTime = 0;
       }
-      const audio = new Audio(`${this.audioBaseUrl}${ch.id}_${eventType}.mp3`);
+      const audio = new Audio(`${this.audioBaseUrl}${ch.legacyId || ch.id}_${eventType}.mp3`);
       audio.volume = 0.85;
       this.currentAudio = audio;
       audio.play().catch(() => {});

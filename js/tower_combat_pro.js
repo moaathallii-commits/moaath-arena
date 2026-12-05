@@ -105,6 +105,15 @@
       .tm87-combat-banner.is-above-finisher941 {
         bottom: 114px !important;
       }
+      body.ma-in-extraction-mode .tm87-combat-banner {
+        bottom: 148px !important;
+      }
+      body.ma-in-extraction-mode .tm87-combat-banner.is-above-finisher941 {
+        bottom: 176px !important;
+      }
+      body.ma-in-extraction-mode #tm87FinisherBtn {
+        bottom: 118px !important;
+      }
     `;
     document.head.appendChild(st);
   }

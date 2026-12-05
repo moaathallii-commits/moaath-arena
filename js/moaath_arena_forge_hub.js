@@ -9,6 +9,8 @@
     "js/forge_vfx_sfx.js",
     "js/tower_weapon_engine.js",
     "js/tower_ascent_map.js",
+    "js/anvil_story_intro_v3.js",
+    "js/tower_century_whispers_v3.js",
     "js/tower_roguelike_blessings_v3.js",
     "js/extraction_tower_ui.js",
     "js/blacksmith_voice_engine.js",
@@ -98,7 +100,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=132";
+      s.src = src + "?v=133";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -280,9 +282,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.6.0",
-    build: 132,
-    catalogVersion: "2.6.0",
+    version: "2.7.0",
+    build: 133,
+    catalogVersion: "2.7.0",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -818,7 +820,7 @@
             </div>
             <div style="display:flex;gap:6px;margin-bottom:9px;">
               <button type="button" class="ma-inv-flt-btn" data-flt="owned" style="flex:1;padding:6px;border-radius:8px;border:1.5px solid ${this.invOwnedOnly ? "#22c55e" : "#334155"};background:${this.invOwnedOnly ? "rgba(34,197,94,0.16)" : "#0b1120"};color:${this.invOwnedOnly ? "#86efac" : "#94a3b8"};font-size:11px;font-weight:900;cursor:pointer;">📦 المملوك فقط (${ownedMatsCount})</button>
-              <button type="button" class="ma-inv-flt-btn" data-flt="all" style="flex:1;padding:6px;border-radius:8px;border:1.5px solid ${!this.invOwnedOnly ? "#38bdf8" : "#334155"};background:${!this.invOwnedOnly ? "rgba(56,189,248,0.16)" : "#0b1120"};color:${!this.invOwnedOnly ? "#7dd3fc" : "#94a3b8"};font-size:11px;font-weight:900;cursor:pointer;">📋 كل الخامات (${sortedMats.length})</button>
+              <button type="button" class="ma-inv-flt-btn" data-flt="all" style="flex:1;padding:6px;border-radius:8px;border:1.5px solid ${!this.invOwnedOnly ? "#38bdf8" : "#334155"};background:${!this.invOwnedOnly ? "rgba(56,189,248,0.16)" : "#0b1120"};color:${!this.invOwnedOnly ? "#7dd3fc" : "#94a3b8"};font-size:11px;font-weight:900;cursor:pointer;">📋 الكل (خامات + مخططات: ${sortedMats.length})</button>
             </div>
             <div class="ma-hub-grid">
               ${visibleMats.map((m) => {

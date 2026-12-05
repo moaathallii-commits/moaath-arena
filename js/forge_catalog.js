@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "2.6.0";
+  const CATALOG_VERSION = "2.7.0";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -716,8 +716,8 @@ const ForgeCatalog = (function () {
 
 if (typeof window !== "undefined") {
   ForgeCatalog.version = ForgeCatalog.CATALOG_VERSION;
-  ForgeCatalog.appVersion = "2.6.0";
-  ForgeCatalog.build = 132;
+  ForgeCatalog.appVersion = "2.7.0";
+  ForgeCatalog.build = 133;
   ForgeCatalog.workerUrl = "https://moaath-arena-forge-worker.moaathallii.workers.dev";
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {
