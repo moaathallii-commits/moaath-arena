@@ -1412,7 +1412,11 @@
       if (!this.selectedWeaponId && ownedWeapons.length) {
         this.selectedWeaponId = ownedWeapons[0].instance_id;
       }
-      if (tickets.remaining <= 0) this.useFreeTicket = false;
+      if (tickets.remaining <= 0) {
+        this.useFreeTicket = false;
+      } else if (this.selectedGateId === "bronze" && Number((hub.playerState && hub.playerState.wallet && hub.playerState.wallet.withdrawable_balance) || 0) < 5) {
+        this.useFreeTicket = true;
+      }
       this.selectedToolIds = this.selectedToolIds.filter((id) => ownedTools.some((t) => t.instance_id === id));
 
       const activeGateObj = GATE_OPTIONS.find((g) => g.id === this.selectedGateId) || GATE_OPTIONS[0];
