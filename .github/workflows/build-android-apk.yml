@@ -6,11 +6,11 @@ on:
       version_name:
         description: 'اسم الإصدار (مثال: 2.5.0)'
         required: true
-        default: '2.8.0'
+        default: '2.8.1'
       version_code:
         description: 'رقم البناء التصاعدي (مثال: 129 ثم 130)'
         required: true
-        default: '135'
+        default: '136'
       publish_release:
         description: 'نشر رابط تحميل مباشر في GitHub Releases؟'
         type: boolean
