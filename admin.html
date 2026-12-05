@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.7.0</title>
+  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.8.0</title>
   <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
   <style>
     :root {
@@ -122,7 +122,7 @@
         <img src="./assets/branding/anvil_towers_icon_192.png" alt="أبراج السندان" onerror="this.style.display='none'" />
         <div>
           <h1>🛡️ غرفة قيادة أبراج السندان — Command Center</h1>
-          <div class="adm-sub">Phase 2-2 • v2.7.0 (Build #133) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
+          <div class="adm-sub">Phase 2-3 • v2.8.0 (Build #135 — Full 8-Tab War Room) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -165,10 +165,15 @@
 
     <!-- Main Navigation Tabs -->
     <nav class="tabs" id="mainTabs">
-      <button type="button" class="tab-btn active" data-tab="tab1" onclick="switchTab('tab1')">1️⃣ الملاءة والنبض (Tab 1)</button>
-      <button type="button" class="tab-btn" data-tab="tab2" onclick="switchTab('tab2')">2️⃣ الخزينة والتذاكر (Tab 2)</button>
-      <button type="button" class="tab-btn" data-tab="tab8" onclick="switchTab('tab8')">8️⃣ الطوارئ والأمان (Tab 8)</button>
-      <button type="button" class="tab-btn" data-tab="tabForge" onclick="switchTab('tabForge')">⚒️ الوعاء + Sandbox + FCM</button>
+      <button type="button" class="tab-btn active" data-tab="tab1" onclick="switchTab('tab1')">1️⃣ الملاءة</button>
+      <button type="button" class="tab-btn" data-tab="tab2" onclick="switchTab('tab2')">2️⃣ الخزينة</button>
+      <button type="button" class="tab-btn" data-tab="tab3" onclick="switchTab('tab3')">3️⃣ اللاعبون</button>
+      <button type="button" class="tab-btn" data-tab="tab4" onclick="switchTab('tab4')">4️⃣ البطولات</button>
+      <button type="button" class="tab-btn" data-tab="tab5" onclick="switchTab('tab5')">5️⃣ الأسعار والأحداث</button>
+      <button type="button" class="tab-btn" data-tab="tab6" onclick="switchTab('tab6')">6️⃣ الأصوات</button>
+      <button type="button" class="tab-btn" data-tab="tab7" onclick="switchTab('tab7')">7️⃣ التدقيق والتحديث</button>
+      <button type="button" class="tab-btn" data-tab="tab8" onclick="switchTab('tab8')">8️⃣ الطوارئ</button>
+      <button type="button" class="tab-btn" data-tab="tabForge" onclick="switchTab('tabForge')">⚒️ الحدادة وFCM</button>
     </nav>
 
     <!-- ===================== TAB 1: PULSE, SOLVENCY & QUOTA ===================== -->
@@ -251,6 +256,274 @@
       </div>
     </section>
 
+
+    <!-- ===================== TAB 3: PLAYERS, HEROES & LIVE LEDGER ===================== -->
+    <section id="pane-tab3" class="hidden">
+      <div class="card">
+        <h2>👥 البحث عن اللاعبين وفحص الدفتر الشفاف</h2>
+        <div class="row" style="margin-top:0;margin-bottom:8px;">
+          <input id="t3Search" type="text" placeholder="ابحث بالهاتف (09...) أو الاسم أو كود الإحالة" style="flex:1;" />
+          <button type="button" class="btn gold" style="flex:0;min-width:95px;" onclick="loadPlayersList()">🔍 بحث</button>
+        </div>
+        <div id="t3PlayersList" style="font-size:12px;color:#94a3b8;">اضغط بحث لجلب أحدث اللاعبين...</div>
+      </div>
+
+      <div class="card">
+        <h2>🛠️ إجراءات الحساب المحدد (الأبطال • التجميد • الإشعار • الجهاز)</h2>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));">
+          <div>
+            <label>رقم هاتف اللاعب:</label>
+            <input id="t3Phone" type="tel" dir="ltr" placeholder="09xxxxxxxx" />
+          </div>
+          <div>
+            <label>اختر بطلاً (من الـ 18 بطلاً):</label>
+            <select id="t3HeroSel">
+              <option value="hero_kael">كايل — نصل السندان</option>
+              <option value="hero_lyra">ليرا — عدّاءة الزمن</option>
+              <option value="hero_sera">سيرا — حارسة الفجر</option>
+              <option value="hero_vulkan">فولكان — صاهر الحديد</option>
+              <option value="hero_elara">إيلارا — خيميائية الرمل</option>
+              <option value="hero_zane">زين — صاعقة الوادي</option>
+              <option value="hero_thorin">ثورين — عميد المطرقة</option>
+              <option value="hero_darius">داريوس — حارس الخزائن</option>
+              <option value="hero_freya">فريا — درع الوادي</option>
+              <option value="hero_magnus">VIP: ماغنوس — عملاق الصهارة</option>
+              <option value="hero_valerian">VIP: فاليريان — سيد الفولاذ</option>
+              <option value="hero_auria">VIP: أوريا — أميرة الفجر</option>
+              <option value="hero_nyx">VIP: نيكس — شبح العاصفة</option>
+              <option value="hero_orion">VIP: أوريون — راصد النجوم</option>
+              <option value="hero_raiden">VIP: رايدن — إمبراطور البرق</option>
+              <option value="hero_musashi">VIP: موساشي — ساموراي الظل</option>
+              <option value="hero_kronos">VIP: كرونوس — حارس الساعات</option>
+              <option value="hero_solaris">VIP: سولاريس — أسطورة الضياء</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ok" onclick="t3GrantHero('grant')">🌟 منح البطل</button>
+          <button type="button" class="btn danger" onclick="t3GrantHero('revoke')">سحب البطل</button>
+          <button type="button" class="btn outline" onclick="t3InspectLedger()">📒 دفتر المعاملات</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ok" onclick="t3Unfreeze()">🔓 فك التجميد</button>
+          <button type="button" class="btn danger" onclick="t3ToggleFreeze(true)">🧊 تجميد الحساب</button>
+          <button type="button" class="btn outline" onclick="t3UnbindDevice()">📱 فك ربط الجهاز</button>
+        </div>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:8px;">
+          <div>
+            <label>كلمة مرور جديدة (لإعادة التعيين):</label>
+            <input id="t3NewPass" type="text" dir="ltr" placeholder="4 أحرف فأكثر" />
+          </div>
+          <div>
+            <label>إشعار مباشر للاعب:</label>
+            <input id="t3NotifMsg" type="text" placeholder="رسالة تظهر داخل التطبيق" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn outline" onclick="t3ResetPass()">🔑 تعيين كلمة المرور</button>
+          <button type="button" class="btn gold" onclick="t3SendNotify()">📩 إرسال إشعار للاعب</button>
+        </div>
+        <div id="t3LedgerBox" style="margin-top:10px;font-size:11.5px;color:#cbd5e1;"></div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 4: ARENAS, WEEKLY, PVP & BROADCAST ===================== -->
+    <section id="pane-tab4" class="hidden">
+      <div class="card">
+        <h2>🏆 التحكم بالبطولة الأسبوعية (دستور v3.2: 15 سبيكة • 7 فائزين)</h2>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));">
+          <div>
+            <label>رسم الجولة (سبيكة):</label>
+            <input id="t4WkFee" type="tel" lang="en" dir="ltr" inputmode="numeric" value="15" />
+          </div>
+          <div>
+            <label>مدة الدورة (أيام):</label>
+            <input id="t4WkDays" type="tel" lang="en" dir="ltr" inputmode="numeric" value="7" />
+          </div>
+          <div>
+            <label>نسبة فائز PvP (%):</label>
+            <input id="t4PvpWinPct" type="tel" lang="en" dir="ltr" inputmode="numeric" value="90" />
+          </div>
+          <div>
+            <label>الحد الأدنى للسحب (سبيكة):</label>
+            <input id="t4MinCash" type="tel" lang="en" dir="ltr" inputmode="numeric" value="250" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ok" onclick="t4SaveWeekly(false)">💾 حفظ إعدادات الأسبوعية</button>
+          <button type="button" class="btn gold" onclick="t4SaveWeekly(true)">🔄 بدء دورة جديدة (15 سبيكة)</button>
+          <button type="button" class="btn danger" onclick="t4SettleWeekly()">🏁 تسوية وتوزيع الجوائز</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn outline" onclick="t4SaveArenaRatios()">⚙️ حفظ نسب PvP والسحب</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📢 شريط الإعلان المباشر (Broadcast Banner)</h2>
+        <input id="t4BcText" type="text" placeholder="اكتب إعلاناً عاجلاً يظهر أعلى الشاشة لجميع اللاعبين..." />
+        <div class="row">
+          <input id="t4BcHours" type="tel" lang="en" dir="ltr" inputmode="numeric" value="24" style="max-width:110px;" placeholder="ساعات" />
+          <button type="button" class="btn gold" onclick="t4SendBroadcast(false)">📣 نشر الشريط الآن</button>
+          <button type="button" class="btn danger" onclick="t4SendBroadcast(true)">إخفاء الشريط</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 5: ECONOMY, HERO PRICES & SEASONAL EVENTS ===================== -->
+    <section id="pane-tab5" class="hidden">
+      <div class="card">
+        <h2>💎 تسعير الأبطال الـ 18 (0 = مجاني للأساسي / حصري للإدارة لـ VIP)</h2>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));">
+          <div>
+            <label>البطل:</label>
+            <select id="t5HeroSel">
+              <option value="hero_magnus">VIP: ماغنوس — عملاق الصهارة</option>
+              <option value="hero_valerian">VIP: فاليريان — سيد الفولاذ</option>
+              <option value="hero_auria">VIP: أوريا — أميرة الفجر</option>
+              <option value="hero_nyx">VIP: نيكس — شبح العاصفة</option>
+              <option value="hero_orion">VIP: أوريون — راصد النجوم</option>
+              <option value="hero_raiden">VIP: رايدن — إمبراطور البرق</option>
+              <option value="hero_musashi">VIP: موساشي — ساموراي الظل</option>
+              <option value="hero_kronos">VIP: كرونوس — حارس الساعات</option>
+              <option value="hero_solaris">VIP: سولاريس — أسطورة الضياء</option>
+              <option value="hero_kael">أساسي: كايل — نصل السندان</option>
+            </select>
+          </div>
+          <div>
+            <label>السعر (سبيكة):</label>
+            <input id="t5HeroPrice" type="tel" lang="en" dir="ltr" inputmode="numeric" value="750" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn gold" onclick="t5SaveHeroPrice()">💾 حفظ سعر البطل</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🎉 الأحداث الموسمية (Events 25)</h2>
+        <div id="t5EventStatusBox" style="font-size:12px;color:#cbd5e1;margin-bottom:8px;">جاري فحص حالة الحدث النشط...</div>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));">
+          <div>
+            <label>رقم الحدث (1–25):</label>
+            <input id="t5EvNum" type="tel" lang="en" dir="ltr" inputmode="numeric" value="1" />
+          </div>
+          <div>
+            <label>المدة (أيام):</label>
+            <input id="t5EvDays" type="tel" lang="en" dir="ltr" inputmode="numeric" value="7" />
+          </div>
+          <div>
+            <label>الجائزة الثابتة (جمر/سبيكة):</label>
+            <input id="t5EvReward" type="tel" lang="en" dir="ltr" inputmode="numeric" value="250" />
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn outline" onclick="t5LoadEventStatus()">🔄 تحديث الحالة</button>
+          <button type="button" class="btn ok" onclick="t5SaveEvent(true)">🚀 إطلاق / تفعيل الحدث</button>
+          <button type="button" class="btn danger" onclick="t5SettleEvent()">🏆 إغلاق وتتويج الفائز</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 6: VOICE STUDIO & CLOUD CACHE ===================== -->
+    <section id="pane-tab6" class="hidden">
+      <div class="card">
+        <h2>
+          <span>🎙️ استوديو أصوات الأبطال السحابي (Gemini TTS Cache)</span>
+          <span id="t6VoiceBadge" class="pill">—</span>
+        </h2>
+        <div class="solvency-bar"><div id="t6VoiceBar" class="solvency-fill" style="width:0%;background:#38bdf8;"></div></div>
+        <div class="row">
+          <button type="button" class="btn outline" onclick="t6LoadVoiceList()">🔄 فحص الكاش السحابي</button>
+          <button type="button" class="btn gold" onclick="t6RunAutoBatch()">⚡ توليد دفعة ساعية الآن</button>
+        </div>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:10px;">
+          <div>
+            <label>البطل (لتوليد فوري):</label>
+            <select id="t6CharSel">
+              <option value="hero_kael">كايل (hero_kael)</option>
+              <option value="hero_lyra">ليرا (hero_lyra)</option>
+              <option value="hero_sera">سيرا (hero_sera)</option>
+              <option value="hero_vulkan">فولكان (hero_vulkan)</option>
+              <option value="hero_elara">إيلارا (hero_elara)</option>
+              <option value="hero_zane">زين (hero_zane)</option>
+              <option value="hero_thorin">ثورين (hero_thorin)</option>
+              <option value="hero_darius">داريوس (hero_darius)</option>
+              <option value="hero_freya">فريا (hero_freya)</option>
+              <option value="hero_magnus">ماغنوس (hero_magnus)</option>
+              <option value="hero_valerian">فاليريان (hero_valerian)</option>
+              <option value="hero_auria">أوريا (hero_auria)</option>
+              <option value="hero_nyx">نيكس (hero_nyx)</option>
+              <option value="hero_orion">أوريون (hero_orion)</option>
+              <option value="hero_raiden">رايدن (hero_raiden)</option>
+              <option value="hero_musashi">موساشي (hero_musashi)</option>
+              <option value="hero_kronos">كرونوس (hero_kronos)</option>
+              <option value="hero_solaris">سولاريس (hero_solaris)</option>
+            </select>
+          </div>
+          <div>
+            <label>المناسبة (Cue):</label>
+            <select id="t6CueSel">
+              <option value="welcome">ترحيب (welcome)</option>
+              <option value="start">بداية المعركة (start)</option>
+              <option value="win">انتصار (win)</option>
+              <option value="lose">تشجيع (lose)</option>
+              <option value="shop">المتجر (shop)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ok" onclick="t6GenerateOne()">🔊 توليد وحفظ هذا الصوت</button>
+        </div>
+        <div id="t6VoiceListBox" style="margin-top:8px;font-size:11.5px;color:#cbd5e1;max-height:220px;overflow-y:auto;"></div>
+      </div>
+    </section>
+
+    <!-- ===================== TAB 7: AUDIT LOG, HEALTH & APK UPDATER ===================== -->
+    <section id="pane-tab7" class="hidden">
+      <div class="card">
+        <h2>🩺 صحة الخادم والاتصال (System Diagnostics)</h2>
+        <div class="row" style="margin-top:0;margin-bottom:8px;">
+          <button type="button" class="btn outline" onclick="t7LoadAll()">🔄 تحديث الصحة وسجل التدقيق</button>
+        </div>
+        <div id="t7HealthBox" style="font-size:12px;color:#cbd5e1;">اضغط تحديث لفحص زمن الاستجابة وGemini والأصوات.</div>
+      </div>
+
+      <div class="card">
+        <h2>📲 المُحدّث الداخلي لتطبيق الأندرويد (APK In-App Updater)</h2>
+        <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));">
+          <div>
+            <label>رقم البناء (versionCode):</label>
+            <input id="t7VerCode" type="tel" lang="en" dir="ltr" inputmode="numeric" value="135" />
+          </div>
+          <div>
+            <label>اسم الإصدار (versionName):</label>
+            <input id="t7VerName" type="text" dir="ltr" value="2.8.0" />
+          </div>
+        </div>
+        <label style="margin-top:6px;">رابط التحميل المباشر من GitHub Releases (APK URL):</label>
+        <input id="t7ApkUrl" type="text" dir="ltr" placeholder="https://github.com/moaathallii-commits/moaath-arena/releases/download/..." />
+        <label style="margin-top:6px;">ملاحظات التحديث (Changelog):</label>
+        <input id="t7Changelog" type="text" value="إصدار v2.8.0: تحسين 60 FPS + Input Buffering 180ms + غرفة القيادة الكاملة" />
+        <div class="row">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;color:#fca5a5;">
+            <input id="t7ForceUpd" type="checkbox" style="width:auto;" /> إجبار التحديث (Force Update)
+          </label>
+          <button type="button" class="btn gold" onclick="t7SaveRelease()">🚀 نشر تنبيه التحديث للتطبيقات</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🚨 تنبيهات القياس ومراجعة الأنماط المشبوهة (Telemetry)</h2>
+        <div id="t7TelemetryBox" style="font-size:12px;color:#94a3b8;">لا توجد تنبيهات معلّقة.</div>
+      </div>
+
+      <div class="card">
+        <h2>📜 سجل تدقيق الإدارة الحيّ (آخر 40 عملية)</h2>
+        <div id="t7AuditBox" style="font-size:11.5px;color:#cbd5e1;max-height:260px;overflow-y:auto;">اضغط تحديث لعرض سجل التدقيق.</div>
+      </div>
+    </section>
+
     <!-- ===================== TAB 8: KILL-SWITCHES, ALPHA GATE, FOUNDER & TELEGRAM BACKUP ===================== -->
     <section id="pane-tab8" class="hidden">
       <div class="card">
@@ -311,7 +584,7 @@
           <span>الاحتفاظ بحسابات المختبرين وترقيتهم إلى Founder + 200 🔥 جمر</span>
         </label>
         <div class="row">
-          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.7.0</button>
+          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.8.0</button>
         </div>
       </div>
     </section>
@@ -432,7 +705,7 @@
     }
 
     function switchTab(tabId) {
-      ["tab1", "tab2", "tab8", "tabForge"].forEach((t) => {
+      ["tab1", "tab2", "tab3", "tab4", "tab5", "tab6", "tab7", "tab8", "tabForge"].forEach((t) => {
         document.getElementById("pane-" + t)?.classList.toggle("hidden", t !== tabId);
       });
       document.querySelectorAll("#mainTabs .tab-btn").forEach((b) => {
@@ -441,6 +714,10 @@
       if (adminToken) {
         if (tabId === "tab1") loadSolvency();
         if (tabId === "tab2") loadQueuesAndTickets();
+        if (tabId === "tab3") loadPlayersList();
+        if (tabId === "tab5") t5LoadEventStatus();
+        if (tabId === "tab6") t6LoadVoiceList();
+        if (tabId === "tab7") t7LoadAll();
         if (tabId === "tab8") renderKillSwitchesUI();
       }
     }
@@ -485,7 +762,7 @@
         p.className = "pill " + (ok ? "green" : "yellow");
         p.textContent = ok ? "🔓 متصل بغرفة القيادة" : "🔒 غير مسجّل";
       }
-      ["pane-tab1", "pane-tab2", "pane-tab8", "pane-tabForge"].forEach((pid) => {
+      ["pane-tab1", "pane-tab2", "pane-tab3", "pane-tab4", "pane-tab5", "pane-tab6", "pane-tab7", "pane-tab8", "pane-tabForge"].forEach((pid) => {
         const el = document.getElementById(pid);
         if (!el) return;
         el.style.opacity = ok ? "1" : "0.52";
@@ -501,7 +778,7 @@
         fetch(fUrl + "/api/health").then((r) => r.json()).catch((e) => ({ error: String(e) }))
       ]);
       logOut({ arena_worker: aRes, forge_worker: fRes });
-      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.7.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
+      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.8.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
     }
 
     async function refreshAll() {
@@ -748,9 +1025,12 @@
       }
     }
 
-    // v2.7.0 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
+    // v2.8.0 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
     async function forgeAdminAction(action, extra = {}) {
       const payload = Object.assign({ action }, extra);
+      if (payload.target_uid && /^09\d{7,10}$/.test(String(payload.target_uid).trim())) {
+        payload.target_uid = "arena_" + String(payload.target_uid).trim();
+      }
       if (adminToken) {
         showToast("⏳ جاري تنفيذ الأمر على خادم الحدادة...");
         const data = await arenaApi("/admin/forge-ops", payload);
@@ -792,6 +1072,240 @@
           <div style="color:#94a3b8;font-size:11px;">اقتراح: ${q.suggested_answer || "—"}</div>
         </div>
       `).join("") : "لا توجد أسئلة معلّقة لدى غورون حالياً.";
+    }
+
+
+    // ================= TAB 3: PLAYERS, HEROES & LEDGER =================
+    async function loadPlayersList() {
+      const res = await arenaApi("/admin/players/list", { q: val("t3Search") });
+      const box = document.getElementById("t3PlayersList");
+      if (!box) return;
+      const list = (res && res.players) || [];
+      box.innerHTML = list.length ? list.map((p) => `
+        <div class="queue-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <b>${p.displayName || "لاعب"}</b> (<span dir="ltr">${p.phone}</span>) ${p.frozen ? '<span class="pill red">🧊 مجمّد</span>' : ''}
+            <div style="font-size:11px;color:#94a3b8;">🪙 ${fmt(p.points)} سبيكة • 🔥 ${fmt(p.bonusPoints || 0)} جمر • XP: ${fmt(p.xp || 0)} • البطل: ${p.activeCharacterId || "hero_kael"}</div>
+          </div>
+          <button type="button" class="btn outline" style="flex:0;padding:5px 9px;font-size:11px;" onclick="document.getElementById('t3Phone').value='${p.phone}';t3InspectLedger();">فحص</button>
+        </div>
+      `).join("") : "لم يتم العثور على لاعبين مطابقين.";
+    }
+
+    async function t3InspectLedger() {
+      const phone = val("t3Phone");
+      if (!phone) return showToast("أدخل رقم اللاعب أولاً.", true);
+      const res = await arenaApi("/admin/player/ledger", { phone });
+      const box = document.getElementById("t3LedgerBox");
+      if (!box || !res || !res.ok) return;
+      const rows = (res.entries || []).slice(0, 20);
+      box.innerHTML = `<div style="font-weight:900;color:#fde047;margin-bottom:5px;">📒 سجل ${phone} (${rows.length} حركة حديثة):</div>` + (rows.length ? rows.map((e) => `
+        <div class="queue-item" style="display:flex;justify-content:space-between;font-size:11px;">
+          <span>${e.type || "tx"} (${e.day || ""})</span>
+          <b style="color:${Number(e.delta || 0) >= 0 ? "#4ade80" : "#f87171"};" dir="ltr">${Number(e.delta || 0) >= 0 ? "+" : ""}${e.delta}</b>
+        </div>
+      `).join("") : "لا توجد حركات مسجّلة في الدفتر المتدحرج.");
+    }
+
+    async function t3GrantHero(action) {
+      const phone = val("t3Phone");
+      const characterId = val("t3HeroSel");
+      if (!phone) return showToast("أدخل رقم اللاعب أولاً.", true);
+      const res = await arenaApi("/admin/player/vip-grant", { phone, characterId, action });
+      if (res && res.ok) showToast(res.message || "✅ تم تحديث البطل بنجاح.");
+    }
+
+    async function t3Unfreeze() {
+      const phone = val("t3Phone");
+      if (!phone) return showToast("أدخل رقم اللاعب.", true);
+      const res = await arenaApi("/admin/player/unfreeze", { phone });
+      if (res && res.ok) { showToast(res.message || "✅ تم فك التجميد."); loadPlayersList(); }
+    }
+
+    async function t3ToggleFreeze(frozen) {
+      const phone = val("t3Phone");
+      if (!phone) return showToast("أدخل رقم اللاعب.", true);
+      const res = await arenaApi("/admin/player/update", { phone, frozen });
+      if (res && res.ok) { showToast(res.message || "✅ تم تحديث حالة التجميد."); loadPlayersList(); }
+    }
+
+    async function t3UnbindDevice() {
+      const phone = val("t3Phone");
+      if (!phone) return showToast("أدخل رقم اللاعب.", true);
+      const res = await arenaApi("/admin/player/unbind-device", { phone });
+      if (res && res.ok) showToast(res.message || "✅ تم فك ربط الجهاز.");
+    }
+
+    async function t3ResetPass() {
+      const phone = val("t3Phone");
+      const newPassword = val("t3NewPass");
+      if (!phone || newPassword.length < 4) return showToast("أدخل رقم اللاعب وكلمة مرور (4+ أحرف).", true);
+      const res = await arenaApi("/admin/player/reset-pass", { phone, newPassword });
+      if (res && res.ok) showToast(res.message || "✅ تم تعيين كلمة المرور الجديدة.");
+    }
+
+    async function t3SendNotify() {
+      const phone = val("t3Phone");
+      const message = val("t3NotifMsg");
+      if (!phone || !message) return showToast("أدخل رقم اللاعب ونص الإشعار.", true);
+      const res = await arenaApi("/admin/player/notify", { phone, message });
+      if (res && res.ok) showToast(res.message || "✅ تم إرسال الإشعار للاعب.");
+    }
+
+    // ================= TAB 4: ARENAS, WEEKLY, PVP & BROADCAST =================
+    async function t4SaveWeekly(resetCycle) {
+      const entryFeePts = Math.max(1, Number(val("t4WkFee") || 15));
+      const durationDays = Math.max(1, Number(val("t4WkDays") || 7));
+      const res = await arenaApi("/admin/weekly/config", { gameId: "tower_match", entryFeePts, durationDays, resetCycle: Boolean(resetCycle) });
+      if (res && res.ok) showToast(res.message || "✅ تم تحديث إعدادات البطولة الأسبوعية.");
+    }
+
+    async function t4SettleWeekly() {
+      const res = await arenaApi("/admin/weekly/settle", { gameId: "tower_match" });
+      if (res && res.ok) showToast(res.message || "✅ تمت تسوية البطولة الأسبوعية.");
+    }
+
+    async function t4SaveArenaRatios() {
+      const pvpWinnerPct = Number(val("t4PvpWinPct") || 90);
+      const minCashoutPts = Number(val("t4MinCash") || 250);
+      const weeklyEntryCostPts = Number(val("t4WkFee") || 15);
+      const res = await arenaApi("/admin/config", { pvpWinnerPct, minCashoutPts, weeklyEntryCostPts });
+      if (res && res.ok) showToast("✅ تم حفظ نسب PvP والبطولة والحد الأدنى للسحب.");
+    }
+
+    async function t4SendBroadcast(clear) {
+      const res = await arenaApi("/admin/broadcast", clear ? { clear: true } : { text: val("t4BcText"), hours: Number(val("t4BcHours") || 24), type: "gold" });
+      if (res && res.ok) showToast(res.message || "✅ تم تحديث شريط الإعلانات.");
+    }
+
+    // ================= TAB 5: HERO PRICES & EVENTS =================
+    async function t5SaveHeroPrice() {
+      const res = await arenaApi("/admin/character/price", { characterId: val("t5HeroSel"), price: Number(val("t5HeroPrice") || 0) });
+      if (res && res.ok) showToast(res.message || "✅ تم تحديث سعر البطل.");
+    }
+
+    async function t5LoadEventStatus() {
+      const res = await arenaApi("/admin/event/status", {});
+      const box = document.getElementById("t5EventStatusBox");
+      if (!box) return;
+      const ev = res && res.event;
+      if (!ev) { box.textContent = "لا يوجد حدث موسمي نشط حالياً."; return; }
+      box.innerHTML = `<b>${ev.title || "حدث موسمي"}</b> • الحالة: <span class="pill ${ev.active ? "green" : "yellow"}">${ev.active ? "نشط" : "متوقف"}</span> • الجائزة: <b>${fmt(ev.fixedRewardPts || 0)}</b>`;
+    }
+
+    async function t5SaveEvent(active) {
+      const res = await arenaApi("/admin/event/config", {
+        active: Boolean(active),
+        eventNumber: Number(val("t5EvNum") || 1),
+        durationDays: Number(val("t5EvDays") || 7),
+        fixedRewardPts: Number(val("t5EvReward") || 250)
+      });
+      if (res && res.ok) { showToast(res.message || "✅ تم إطلاق الحدث الموسمي!"); t5LoadEventStatus(); }
+    }
+
+    async function t5SettleEvent() {
+      const res = await arenaApi("/admin/event/settle", {});
+      if (res && res.ok) { showToast(res.message || "✅ تمت تسوية الحدث."); t5LoadEventStatus(); }
+    }
+
+    // ================= TAB 6: VOICE STUDIO =================
+    async function t6LoadVoiceList() {
+      const res = await arenaApi("/admin/voice/list", {});
+      if (!res || !res.ok) return;
+      const items = res.items || [];
+      const cached = items.filter((i) => i.cached).length;
+      const total = items.length || 108;
+      const pct = Math.round((cached / total) * 100);
+      const badge = document.getElementById("t6VoiceBadge");
+      const bar = document.getElementById("t6VoiceBar");
+      if (badge) { badge.className = "pill " + (pct >= 80 ? "green" : "yellow"); badge.textContent = `${cached} / ${total} (${pct}%)`; }
+      if (bar) bar.style.width = Math.max(4, pct) + "%";
+      const box = document.getElementById("t6VoiceListBox");
+      if (box) {
+        box.innerHTML = items.slice(0, 36).map((it) => `<span class="pill ${it.cached ? "green" : "yellow"}" style="margin:2px;">${it.characterId}:${it.cue}</span>`).join("");
+      }
+    }
+
+    async function t6RunAutoBatch() {
+      showToast("⏳ جاري تشغيل دفعة التوليد الساعية للأصوات...");
+      const res = await arenaApi("/admin/voice/auto-batch", {});
+      if (res && res.ok) { showToast(res.message || "✅ اكتملت الدفعة."); t6LoadVoiceList(); }
+    }
+
+    async function t6GenerateOne() {
+      showToast("⏳ جاري توليد وحفظ صوت البطل...");
+      const res = await arenaApi("/admin/voice/generate", { characterId: val("t6CharSel"), cue: val("t6CueSel") });
+      if (res && res.ok) { showToast(res.message || "✅ تم توليد الصوت."); t6LoadVoiceList(); }
+    }
+
+    // ================= TAB 7: AUDIT LOG, HEALTH & APK UPDATER =================
+    async function t7LoadAll() {
+      const [hRes, aRes] = await Promise.all([
+        arenaApi("/admin/health", {}),
+        arenaApi("/admin/audit/list", {})
+      ]);
+      const hBox = document.getElementById("t7HealthBox");
+      if (hBox && hRes && hRes.health) {
+        const h = hRes.health;
+        hBox.innerHTML = `
+          <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));">
+            <div class="kpi"><div class="kpi-lbl">إصدار الخادم</div><div class="kpi-val" style="color:#fde047;">${h.workerVersion || "v2.8.0"}</div></div>
+            <div class="kpi"><div class="kpi-lbl">زمن Firebase</div><div class="kpi-val" style="color:${h.firebaseConnected ? "#4ade80" : "#ef4444"};">${fmt(h.firebaseLatencyMs)}ms</div></div>
+            <div class="kpi"><div class="kpi-lbl">كاش الأصوات</div><div class="kpi-val">${h.voiceCachedCount}/${h.voiceQueueSize}</div></div>
+            <div class="kpi"><div class="kpi-lbl">جلسات نشطة</div><div class="kpi-val">${fmt(h.activeSessionsCount)}</div></div>
+          </div>
+        `;
+      }
+      if (aRes && aRes.ok) {
+        if (aRes.appRelease) {
+          const ar = aRes.appRelease;
+          if (ar.versionCode) document.getElementById("t7VerCode").value = ar.versionCode;
+          if (ar.versionName) document.getElementById("t7VerName").value = ar.versionName;
+          if (ar.apkUrl) document.getElementById("t7ApkUrl").value = ar.apkUrl;
+          if (ar.changelog) document.getElementById("t7Changelog").value = ar.changelog;
+          document.getElementById("t7ForceUpd").checked = Boolean(ar.forceUpdate);
+        }
+        const tBox = document.getElementById("t7TelemetryBox");
+        if (tBox) {
+          const tel = aRes.telemetry || [];
+          tBox.innerHTML = tel.length ? tel.map((t) => `
+            <div class="queue-item">
+              <div><b>${t.phone || "?"}</b> • نتيجة ${fmt(t.score)} • ${t.reason || "نمط غير معتاد"}</div>
+              <div class="row" style="margin-top:5px;">
+                <button type="button" class="btn outline" onclick="t7ResolveTelem('${t.id}','dismiss')">تجاهل ✓</button>
+                <button type="button" class="btn danger" onclick="t7ResolveTelem('${t.id}','freeze')">🧊 تجميد</button>
+              </div>
+            </div>
+          `).join("") : "لا توجد تنبيهات مشبوهة معلّقة ✓";
+        }
+        const aBox = document.getElementById("t7AuditBox");
+        if (aBox) {
+          const logs = aRes.logs || [];
+          aBox.innerHTML = logs.length ? logs.map((l) => `
+            <div class="queue-item" style="font-size:11px;">
+              <b style="color:#fde047;">${l.action || "OP"}</b> → <span dir="ltr">${l.target || ""}</span>
+              <div style="color:#94a3b8;">${l.summary || ""} • ${l.at ? new Date(l.at).toLocaleString("en-US") : ""}</div>
+            </div>
+          `).join("") : "لا توجد سجلات تدقيق بعد.";
+        }
+      }
+    }
+
+    async function t7ResolveTelem(reviewId, action) {
+      const res = await arenaApi("/admin/telemetry/resolve", { reviewId, action });
+      if (res && res.ok) { showToast(res.message || "✅ تمت المعالجة."); t7LoadAll(); }
+    }
+
+    async function t7SaveRelease() {
+      const appRelease = {
+        versionCode: Number(val("t7VerCode") || 135),
+        versionName: val("t7VerName") || "2.8.0",
+        apkUrl: val("t7ApkUrl"),
+        changelog: val("t7Changelog"),
+        forceUpdate: Boolean(document.getElementById("t7ForceUpd")?.checked)
+      };
+      const res = await arenaApi("/admin/config", { appRelease });
+      if (res && res.ok) showToast("✅ تم نشر بيانات التحديث الداخلي للتطبيقات!");
     }
 
     async function migrateHeroesV3() {
