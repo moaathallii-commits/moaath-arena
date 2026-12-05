@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '2.8.0';
+const ARENA_VERSION = '2.8.1';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -5277,7 +5277,7 @@ async function runHourlyAutoVoiceBatch(env, force = false) {
 
 async function handleAdminVoiceAutoBatch(env) {
   const r = await runHourlyAutoVoiceBatch(env, true);
-  const cached = Number(r.totalCached || r.alreadyCached || 0);
+  const cached = Math.min(108, Number(r.totalCached || r.alreadyCached || 0));
   const qSize = Number(r.totalQueueSize || 108);
   const itemLabel = r.generatedItem ? ` (${r.generatedItem.characterId} - ${r.generatedItem.cue})` : '';
   return jsonResponse({
@@ -5541,7 +5541,7 @@ async function handleAdminSystemHealth(env, config) {
       voiceCachedCount = Object.values(voiceIdx).filter(Boolean).length;
     }
     if (voiceSt && typeof voiceSt === 'object') {
-      voiceCachedCount = Math.max(voiceCachedCount, Math.min(108, Number(voiceSt.totalCachedReal || voiceSt.totalGenerated || 0)));
+      voiceCachedCount = Math.min(108, Math.max(voiceCachedCount, Number(voiceSt.totalCachedReal || voiceSt.totalGenerated || 0)));
       lastVoiceErr = String(voiceSt.lastError || '');
     }
     if (sesMap && typeof sesMap === 'object') {
@@ -5563,7 +5563,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v2.8.0',
+      workerVersion: 'v2.8.1',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
