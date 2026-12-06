@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '3.0.0';
+const ARENA_VERSION = '3.0.1';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -1339,7 +1339,7 @@ async function handleAdminSnapshotGz(env, config, body) {
   return new Response(snap.gzBytes, {
     status: 200,
     headers: {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': __ACTIVE_CORS_ORIGIN_V301, 'Vary': 'Origin',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Session, X-Device-Id',
       'Content-Type': 'application/gzip',
       'Content-Disposition': `attachment; filename="${snap.filename}"`,
@@ -1407,6 +1407,7 @@ export default {
   },
   async fetch(request, env, ctx) {
     try {
+      __ACTIVE_CORS_ORIGIN_V301 = resolveAllowedOriginV301(request);
       if (request.method === 'OPTIONS') return corsResponse(null, 204);
 
       const url = new URL(request.url);
@@ -1448,7 +1449,15 @@ export default {
 
       // أ) نقاط نهاية الإدارة المستقلة (بدون أي ارتباط بالمتجر)
       if (url.pathname === '/admin/login') {
+        if (!checkAuthRateLimitV301(request, 'admin_login', 8, 60000)) {
+          return jsonResponse({ code: 'ERR_RATE_LIMIT', message: 'محاولات دخول كثيرة — انتظر دقيقة قبل المحاولة مجدداً.' }, 429);
+        }
         return await handleAdminLogin(env, body, request);
+      }
+      if (url.pathname.startsWith('/auth/')) {
+        if (!checkAuthRateLimitV301(request, 'auth_ep', 20, 60000)) {
+          return jsonResponse({ code: 'ERR_RATE_LIMIT', message: 'طلبات مصادقة متكررة — انتظر لحظات ثم أعد المحاولة.' }, 429);
+        }
       }
       if (url.pathname === '/admin/logout') {
         return await handleAdminLogout(env, request);
@@ -3170,13 +3179,47 @@ async function fbDelete(env, path) {
 function jsonResponse(data, status = 200) {
   return corsResponse(JSON.stringify(data), status, { 'Content-Type': 'application/json' });
 }
+let __ACTIVE_CORS_ORIGIN_V301 = 'https://moaathallii-commits.github.io';
+const __ALLOWED_ORIGINS_V301 = new Set([
+  'https://moaathallii-commits.github.io',
+  'https://localhost',
+  'http://localhost',
+  'http://127.0.0.1',
+  'capacitor://localhost',
+  'ionic://localhost'
+]);
+function resolveAllowedOriginV301(request) {
+  const origin = (request && request.headers && request.headers.get('Origin')) || '';
+  if (!origin) return 'https://moaathallii-commits.github.io';
+  if (__ALLOWED_ORIGINS_V301.has(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:') || origin.endsWith('.github.io')) {
+    return origin;
+  }
+  return 'https://moaathallii-commits.github.io';
+}
+
+const __AUTH_RL_MAP_V301 = new Map();
+function checkAuthRateLimitV301(request, bucketKey, maxHits = 15, windowMs = 60000) {
+  const ip = (request && request.headers && (request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For'))) || 'anon';
+  const k = `${bucketKey}::${ip}`;
+  const now = Date.now();
+  const rec = __AUTH_RL_MAP_V301.get(k);
+  if (!rec || (now - rec.start) > windowMs) {
+    if (__AUTH_RL_MAP_V301.size > 4000) __AUTH_RL_MAP_V301.clear();
+    __AUTH_RL_MAP_V301.set(k, { start: now, count: 1 });
+    return true;
+  }
+  rec.count += 1;
+  return rec.count <= maxHits;
+}
+
 function corsResponse(body, status = 200, extraHeaders = {}) {
   return new Response(body, {
     status,
     headers: {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': __ACTIVE_CORS_ORIGIN_V301,
+      'Vary': 'Origin',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Device-Id',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Device-Id, X-Admin-Session',
       ...extraHeaders
     }
   });
@@ -5563,7 +5606,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v3.0.0',
+      workerVersion: 'v3.0.1',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
