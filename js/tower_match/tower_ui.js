@@ -629,7 +629,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.8.4 • Build #139</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.8.5 • Build #140</div>
         </div>
       </div>
 
@@ -1034,6 +1034,9 @@
 
   function unlockAnimSafe() {
     cancelMoveSteps942();
+    if (engine && engine.status === "playing" && window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setPaused === "function") {
+      window.TowerPixiBoard99.setPaused(false);
+    }
     if (engine && engine.board) {
       renderBoard(engine.board.getSnapshot(), false);
     }
@@ -1057,9 +1060,11 @@
     const mySeq = moveAnimSeq942;
     isAnimating = true;
     if (typeof engine.setCascadePlaying === "function") engine.setCascadePlaying(true);
+    // v2.8.5 (P0 #1): Dynamic watchdog scales with combo steps (prevents premature unlock & board vanish during x12+ combos!)
+    const dynamicWatchdogMs = Math.max(1350, (mv.steps ? mv.steps.length : 1) * 145 + 480);
     animWatchdogTimer = setTimeout(() => {
       if (mySeq === moveAnimSeq942) unlockAnimSafe();
-    }, 900);
+    }, dynamicWatchdogMs);
 
     let idx = 0;
     const nextStep = () => {
@@ -1681,9 +1686,9 @@
     engine.on("move", (mv) => {
       if (mv.totals.specialsTriggered > 0) {
         SFX.special(); triggerShockwave();
-        if (mv.totals.specialComboType && window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setPaused === "function") {
-          window.TowerPixiBoard99.setPaused(true);
-          setTimeout(() => { if (engine && engine.status === "playing") window.TowerPixiBoard99.setPaused(false); }, 42);
+        // v2.8.5 (P0 #1): Never pause PixiJS ticker mid-cascade (prevented board blanking on x12 combos when floor/modal triggered!)
+        if (mv.totals.specialComboType) {
+          triggerShockwave();
         }
       }
       else SFX.match(mv.totals.maxCombo);

@@ -780,6 +780,13 @@
         tileLayer.setChildIndex(s.root, tileLayer.children.length - 1);
       }
     }
+    // v2.8.5 (P0 #1): Self-heal ticker & force immediate frame render so PixiJS board never blanks out during rapid cascades!
+    if (app && app.ticker && !isPaused && isActive && !app.ticker.started) {
+      app.ticker.start();
+    }
+    if (app && app.renderer && app.stage) {
+      try { app.renderer.render(app.stage); } catch (_) {}
+    }
   }
 
   function triggerInvalidBounce(inv) {
