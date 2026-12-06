@@ -629,7 +629,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.9.0 • Build #141</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.0.0 • Build #143</div>
         </div>
       </div>
 
@@ -1847,6 +1847,12 @@
     engine.on("voidAegisRegen", (va) => {
       if (va && va.healAmt) spawnFloatText(`☠️ درع العدم (+${va.healAmt} HP)`, "#f87171");
       if (va && va.state) updateHUD(va.state);
+    });
+    engine.on("summitPhase2Rage", (sr) => {
+      triggerShockwave();
+      SFX.heartbeat();
+      spawnFloatText("🔥 غضب الزعيم النهائي — المرحلة الثانية!", "#f87171");
+      if (sr && sr.state) updateHUD(sr.state);
     });
 
     engine.on("bossDecision", (bd) => {

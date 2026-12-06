@@ -906,24 +906,34 @@
     }
 
     _calcFloorHp(floorNum) {
-      const f = Math.max(1, Math.min(500, Math.floor(Number(floorNum || 1))));
+      const f = Math.max(1, Math.min(5000, Math.floor(Number(floorNum || 1))));
       const isBoss = f % 5 === 0;
       if (this._isExtractionMode()) {
-        // v2.8.4: 3-Stage Logarithmic 500-Floor Curve + 5-Tower Tier Multiplier
-        const isCentury = f % 100 === 0;
+        // v3.0.0: Unified 5-Zone Difficulty Curve (F1..F450 balanced + EXTREME Final 50 F451..F500 + Endless Throne F501+)
+        const isSummit = f === 500;
+        const isCentury = f % 100 === 0 && f <= 400;
         let base;
         if (f <= 15) {
-          base = 110 + (f - 1) * 44;
+          base = 110 + (f - 1) * 42;
         } else if (f <= 100) {
-          base = 726 + (f - 15) * 14;
+          base = 698 + (f - 15) * 14;
+        } else if (f <= 300) {
+          base = 1888 + (f - 100) * 5.0;
+        } else if (f <= 450) {
+          base = 2888 + (f - 300) * 7.5;
+        } else if (f <= 500) {
+          const d = f - 450;
+          base = 4013 + d * 36 + Math.pow(d, 1.45) * 2.4;
         } else {
-          base = 1916 + (f - 100) * 2.4 + Math.log2(1 + (f - 100) / 20) * 155;
+          const ex = f - 500;
+          base = 6511 + ex * 55 + Math.pow(ex, 1.35) * 8;
         }
         const st = this.getExtractionCombatStats();
-        const tierMult = ({ 1: 1.00, 2: 1.40, 3: 1.90, 4: 2.50, 5: 3.40 })[st.towerTier] || 1.00;
+        const tierMult = ({ 1: 1.00, 2: 1.30, 3: 1.65, 4: 2.05, 5: 2.65 })[st.towerTier] || 1.00;
         let hp = base * tierMult;
-        if (isCentury) hp *= 1.75;
-        else if (isBoss) hp *= 1.50;
+        if (isSummit) hp *= 2.00;
+        else if (isCentury) hp *= 1.70;
+        else if (isBoss) hp *= 1.45;
         return Math.max(90, Math.round(hp));
       }
       const base = 90 + (f - 1) * 28 + Math.floor(Math.pow(f, 1.35) * 6);
@@ -1017,7 +1027,11 @@
         if (this._isExtractionMode()) {
           const stDrain = this.getExtractionCombatStats();
           const fl = Math.max(1, Number(this.floor || 1));
-          const flAdd = fl <= 50 ? Math.min(0.55, Math.max(0, fl - 5) * 0.014) : Math.min(0.60, 0.55 + (fl - 50) * 0.00011);
+          let flAdd;
+          if (fl <= 50) flAdd = Math.min(0.40, Math.max(0, fl - 5) * 0.009);
+          else if (fl <= 450) flAdd = 0.40 + ((fl - 50) / 400) * 0.35;
+          else if (fl <= 500) flAdd = 0.75 + ((fl - 450) / 50) * 0.35;
+          else flAdd = Math.min(1.45, 1.10 + ((fl - 500) / 100) * 0.25);
           const tAdd = ({ 1: 0, 2: 0.05, 3: 0.10, 4: 0.15, 5: 0.25 })[stDrain.towerTier] || 0;
           drainRate = 1 + flAdd + tAdd;
         }
@@ -1393,6 +1407,15 @@
       }
 
       // Periodic real board ability trigger on every 3rd move during Tower Supreme Boss battles
+      if (isExtMove && this.floor >= 500 && this.isBossFloor && !this._summitRageTriggered && this.guardianHp > 0 && this.guardianHp <= Math.round(this.guardianMaxHp * 0.35)) {
+        this._summitRageTriggered = true;
+        this.bossAttackMaxSec = 6.5;
+        this.bossAttackCooldownSec = Math.min(this.bossAttackCooldownSec, 5.0);
+        this.board.applyBossLocks(2);
+        this.board.spawnTickingBomb(4);
+        this.board.spawnTickingBomb(4);
+        this._emit("summitPhase2Rage", { floor: this.floor, state: this.getPublicState() });
+      }
       if (isExtMove && extStats && extStats.voidAegisActive && this.guardianHp > 0) {
         this._t5VoidRegenMoves = (this._t5VoidRegenMoves || 0) + 1;
         if (this._t5VoidRegenMoves >= 3) {
@@ -1697,8 +1720,15 @@
       const bModAdv = this.getCappedBlessingModifiers();
       const isExtAdv = this._isExtractionMode();
       const baseRefill = isExtAdv
-        ? (afterBoss ? 11 : (this.floor <= 5 ? 7 : (this.floor <= 10 ? 5.5 : 4)))
+        ? (afterBoss ? (this.floor >= 451 ? 9 : 11) : (this.floor <= 5 ? 7 : (this.floor <= 10 ? 5.5 : (this.floor >= 451 ? 3 : 4))))
         : (afterBoss ? 18 : (this.floor <= 3 ? 11 : 9));
+      if (isExtAdv) {
+        const extAdvSt = this.getExtractionCombatStats();
+        this.bossAttackMaxSec = this.floor >= 451
+          ? (extAdvSt.isTowerFive ? 7.0 : 7.5)
+          : (this.floor >= 301 ? (extAdvSt.isTowerFive ? 8.5 : 10.0) : (extAdvSt.isTowerFive ? 9.0 : 12.0));
+        this._summitRageTriggered = false;
+      }
       const heroFlTime = isExtAdv ? (this.getExtractionCombatStats().heroFloorTimeBonus || 0) : 0;
       const timeRefill = Number((baseRefill + heroFlTime + Math.min(15, Number(bModAdv.floorTimeBonusSec || 0))).toFixed(1));
       this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + timeRefill);
