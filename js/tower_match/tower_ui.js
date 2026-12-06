@@ -181,12 +181,27 @@
       /* اللوحة السلسة 60fps بـ Persistent Absolute Tiles + Zero-Reflow */
       .tm-board-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; width: 100%; padding: 2px 0; position: relative; overflow: hidden; }
       /* v2.7.0: Spacious Board Restoration in Extraction Mode + Compact Top/Bottom Chrome */
-      body.ma-in-extraction-mode .tm-shell { padding: 3px 6px 70px 6px !important; box-sizing: border-box !important; }
+      body.ma-in-extraction-mode .tm-shell { padding: 3px 6px 52px 6px !important; box-sizing: border-box !important; }
       body.ma-in-extraction-mode .tm-hud { margin-bottom: 2px !important; }
       body.ma-in-extraction-mode .tm-map-row { margin-bottom: 2px !important; }
       body.ma-in-extraction-mode .tm-buffs-row { height: 22px !important; min-height: 22px !important; overflow: hidden !important; }
-      body.ma-in-extraction-mode .tm-stage { padding: 4px 7px !important; margin-bottom: 3px !important; min-height: 76px !important; max-height: 76px !important; overflow: hidden !important; }
-      body.ma-in-extraction-mode .tm-avatar { width: 40px !important; height: 40px !important; }
+      body.ma-in-extraction-mode .tm-stage { padding: 6px 9px !important; margin-bottom: 4px !important; min-height: 104px !important; max-height: 112px !important; overflow: visible !important; }
+      body.ma-in-extraction-mode .tm-avatar { width: 52px !important; height: 52px !important; box-shadow: 0 4px 14px rgba(0,0,0,0.65); }
+      body.ma-in-extraction-mode #tmBossImg { width: 56px !important; height: 56px !important; border-width: 2.5px !important; }
+      body.ma-in-extraction-mode .tm-hp-wrap { height: 16px !important; border-width: 1.5px !important; box-shadow: 0 2px 10px rgba(220,38,38,0.35); }
+      body.ma-in-extraction-mode .tm-hp-text { font-size: 10.5px !important; }
+      #moaathTowerOverlay.tower-theme-flame .tm-stage { background: radial-gradient(circle at 80% 35%, rgba(234,88,12,0.36), rgba(15,23,42,0.96) 72%) !important; border-color: rgba(249,115,22,0.75) !important; }
+      #moaathTowerOverlay.tower-theme-frost .tm-stage { background: radial-gradient(circle at 80% 35%, rgba(56,189,248,0.34), rgba(15,23,42,0.96) 72%) !important; border-color: rgba(56,189,248,0.75) !important; }
+      #moaathTowerOverlay.tower-theme-storm .tm-stage { background: radial-gradient(circle at 80% 35%, rgba(34,197,94,0.34), rgba(15,23,42,0.96) 72%) !important; border-color: rgba(34,197,94,0.75) !important; }
+      #moaathTowerOverlay.tower-theme-eclipse .tm-stage { background: radial-gradient(circle at 80% 35%, rgba(168,85,247,0.38), rgba(15,23,42,0.96) 72%) !important; border-color: rgba(168,85,247,0.75) !important; }
+      #moaathTowerOverlay.tower-theme-omega .tm-stage { background: radial-gradient(circle at 80% 35%, rgba(250,204,21,0.38), rgba(30,10,45,0.97) 72%) !important; border-color: rgba(250,204,21,0.85) !important; }
+      body.pixi-board-active99 .tm-board-box canvas { filter: brightness(1.09) saturate(1.16) contrast(1.05); }
+      #tmFxOverlayCanvas311 { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2150040; }
+      .tm-boss-dmg-pop311 { position: fixed; z-index: 2150045; pointer-events: none; font-weight: 900; transform: translate(-50%, -50%) scale(0.5); text-shadow: 0 3px 10px rgba(0,0,0,0.95), 0 0 12px rgba(0,0,0,0.9); animation: tmBossDmgPop311 0.72s cubic-bezier(0.18, 1.32, 0.32, 1) forwards; white-space: nowrap; direction: ltr; }
+      @keyframes tmBossDmgPop311 { 0% { opacity: 0; transform: translate(-50%, -20%) scale(0.55); } 18% { opacity: 1; transform: translate(-50%, -62%) scale(1.18); } 65% { opacity: 1; transform: translate(-50%, -95%) scale(1.02); } 100% { opacity: 0; transform: translate(-50%, -135%) scale(0.88); } }
+      #tmFloorWipe311 { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) scale(0.75); z-index: 42; pointer-events: none; padding: 7px 20px; border-radius: 999px; background: linear-gradient(90deg, rgba(15,23,42,0.2), rgba(15,23,42,0.88), rgba(15,23,42,0.2)); border-top: 1.5px solid #4ade80; border-bottom: 1.5px solid #4ade80; color: #86efac; font-size: 16px; font-weight: 900; text-shadow: 0 2px 10px #000; opacity: 0; transition: transform 0.22s ease, opacity 0.25s ease; white-space: nowrap; }
+      #tmFloorWipe311.show { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+      #tmCombatBanner941, .tm-combat-banner941 { top: auto !important; bottom: 96px !important; opacity: 0.92 !important; pointer-events: none !important; }
       body.ma-in-extraction-mode .tm-board-wrap { padding: 1px 0 !important; }
       body.ma-in-extraction-mode .tm-board-box { width: min(96vw, 412px, 46vh) !important; height: min(128vw, 548px, 61vh) !important; max-height: 100% !important; }
       body.ma-in-extraction-mode .tm-skill-bar { position: relative; z-index: 2150008; margin: 2px 0 2px !important; }
@@ -536,6 +551,222 @@
     }, 2500);
   }
 
+
+  // ============================================================================
+  // v3.1.1 AAA+ FULL-OVERLAY COMBAT FX ENGINE (Projectiles + Diagonal Slash + Sparks)
+  // ============================================================================
+  const __fx311 = { raf: null, projs: [], slashes: [], sparks: [], lastTs: 0 };
+
+  function ensureFxOverlayCanvas311() {
+    const cv = document.getElementById("tmFxOverlayCanvas311");
+    if (!cv) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(window.innerWidth));
+    const h = Math.max(1, Math.round(window.innerHeight));
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+    }
+    const ctx = cv.getContext("2d");
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { cv, ctx, w, h };
+  }
+
+  function spawnBossDamagePop311(dmg, isCrit, bossStunned) {
+    const bEl = document.getElementById("tmBossImg");
+    const ov = document.getElementById("moaathTowerOverlay");
+    if (!bEl || !ov || !dmg || dmg <= 0) return;
+    const br = bEl.getBoundingClientRect();
+    const pop = document.createElement("div");
+    pop.className = "tm-boss-dmg-pop311";
+    pop.style.left = `${Math.round(br.left + br.width * 0.5 + (Math.random() - 0.5) * 26)}px`;
+    pop.style.top = `${Math.round(br.top + br.height * 0.35)}px`;
+    pop.style.fontSize = isCrit ? "22px" : (bossStunned ? "20px" : "17px");
+    pop.style.color = isCrit ? "#fde047" : (bossStunned ? "#38bdf8" : "#ff8a8a");
+    pop.textContent = isCrit ? `💥 -${dmg}!` : `-${dmg}`;
+    ov.appendChild(pop);
+    setTimeout(() => pop.remove(), 740);
+  }
+
+  function spawnBossSlash311(tx, ty, color, isCrit) {
+    __fx311.slashes.push({
+      x: tx, y: ty,
+      angle: (-38 + (Math.random() - 0.5) * 26) * (Math.PI / 180),
+      len: isCrit ? 76 : 56,
+      color: isCrit ? "#fde047" : color,
+      life: 0, maxLife: 0.22
+    });
+    if (isCrit) {
+      __fx311.slashes.push({
+        x: tx, y: ty,
+        angle: (38 + (Math.random() - 0.5) * 20) * (Math.PI / 180),
+        len: 70,
+        color: "#ffffff",
+        life: -0.04, maxLife: 0.22
+      });
+    }
+    const spCnt = isCrit ? 14 : 8;
+    for (let i = 0; i < spCnt; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 75 + Math.random() * (isCrit ? 190 : 120);
+      __fx311.sparks.push({
+        x: tx, y: ty,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        r: isCrit ? 3.2 : 2.3,
+        color: i % 2 === 0 ? "#ffffff" : (isCrit ? "#fde047" : color),
+        life: 0, maxLife: 0.28 + Math.random() * 0.14
+      });
+    }
+    const bImg = document.getElementById("tmBossImg");
+    if (bImg) {
+      bImg.classList.add("is-hit");
+      setTimeout(() => bImg.classList.remove("is-hit"), isCrit ? 190 : 130);
+    }
+  }
+
+  function stepFxOverlay311(ts) {
+    const res = ensureFxOverlayCanvas311();
+    if (!res || !res.ctx) { __fx311.raf = null; return; }
+    const dt = __fx311.lastTs ? Math.min(0.033, Math.max(0.004, (ts - __fx311.lastTs) / 1000)) : 0.016;
+    __fx311.lastTs = ts;
+    const { ctx, w, h } = res;
+    ctx.clearRect(0, 0, w, h);
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    for (let i = __fx311.projs.length - 1; i >= 0; i--) {
+      const p = __fx311.projs[i];
+      p.t += dt / p.dur;
+      if (p.t < 0) continue;
+      if (p.t >= 1) {
+        if (!p.hitDone) {
+          p.hitDone = true;
+          if (p.onHit) p.onHit(p.tx, p.ty);
+        }
+        __fx311.projs.splice(i, 1);
+        continue;
+      }
+      const u = p.t;
+      const inv = 1 - u;
+      const x = inv * inv * p.sx + 2 * inv * u * p.cx + u * u * p.tx;
+      const y = inv * inv * p.sy + 2 * inv * u * p.cy + u * u * p.ty;
+      const uPrev = Math.max(0, u - 0.14);
+      const invP = 1 - uPrev;
+      const px = invP * invP * p.sx + 2 * invP * uPrev * p.cx + uPrev * uPrev * p.tx;
+      const py = invP * invP * p.sy + 2 * invP * uPrev * p.cy + uPrev * uPrev * p.ty;
+
+      const grad = ctx.createLinearGradient(px, py, x, y);
+      grad.addColorStop(0, "rgba(255,255,255,0)");
+      grad.addColorStop(1, p.color);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = p.isCrit ? 6.5 : 4.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(x, y, p.isCrit ? 4.5 : 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (let i = __fx311.slashes.length - 1; i >= 0; i--) {
+      const s = __fx311.slashes[i];
+      s.life += dt;
+      if (s.life < 0) continue;
+      const u = s.life / s.maxLife;
+      if (u >= 1) { __fx311.slashes.splice(i, 1); continue; }
+      const alpha = u < 0.25 ? (u / 0.25) : (1 - (u - 0.25) / 0.75);
+      const halfLen = s.len * (0.45 + 0.55 * Math.min(1, u * 2.2));
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = (1 - u * 0.65) * 9;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-halfLen, 0);
+      ctx.lineTo(halfLen, 0);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = (1 - u * 0.7) * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-halfLen * 0.88, 0);
+      ctx.lineTo(halfLen * 0.88, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = __fx311.sparks.length - 1; i >= 0; i--) {
+      const sp = __fx311.sparks[i];
+      sp.life += dt;
+      const u = sp.life / sp.maxLife;
+      if (u >= 1) { __fx311.sparks.splice(i, 1); continue; }
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 260 * dt;
+      ctx.globalAlpha = Math.max(0, 1 - u);
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r * (1 - u * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (__fx311.projs.length || __fx311.slashes.length || __fx311.sparks.length) {
+      __fx311.raf = requestAnimationFrame(stepFxOverlay311);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+      __fx311.raf = null;
+      __fx311.lastTs = 0;
+    }
+  }
+
+  function launchCrossScreenBossStrike311(dmg, isCrit, bossStunned, comboCnt) {
+    const boardBox = document.querySelector(".tm-board-box");
+    const bossEl = document.getElementById("tmBossImg");
+    if (!boardBox || !bossEl) return;
+    const br = boardBox.getBoundingClientRect();
+    const tr = bossEl.getBoundingClientRect();
+    const tx = tr.left + tr.width * 0.5;
+    const ty = tr.top + tr.height * 0.5;
+    const count = Math.min(5, Math.max(2, Number(comboCnt || 1) + 1));
+    const color = isCrit ? "#fde047" : (bossStunned ? "#38bdf8" : "#f97316");
+
+    if (isCrit && window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.triggerBoardShake === "function") {
+      window.TowerPixiBoard99.triggerBoardShake(4.8, 0.16);
+    }
+
+    for (let i = 0; i < count; i++) {
+      const sx = br.left + br.width * (0.22 + Math.random() * 0.56);
+      const sy = br.top + br.height * (0.28 + Math.random() * 0.44);
+      __fx311.projs.push({
+        sx, sy,
+        tx: tx + (Math.random() - 0.5) * 16,
+        ty: ty + (Math.random() - 0.5) * 16,
+        cx: sx + (Math.random() - 0.5) * 130,
+        cy: (sy + ty) * 0.48,
+        t: -i * 0.055,
+        dur: 0.28 + Math.random() * 0.06,
+        color,
+        isCrit: Boolean(isCrit),
+        hitDone: false,
+        onHit: i === 0 ? (hx, hy) => {
+          spawnBossSlash311(hx, hy, color, Boolean(isCrit));
+          spawnBossDamagePop311(dmg, Boolean(isCrit), Boolean(bossStunned));
+        } : null
+      });
+    }
+    if (!__fx311.raf) {
+      __fx311.lastTs = 0;
+      __fx311.raf = requestAnimationFrame(stepFxOverlay311);
+    }
+  }
+
   function triggerShockwave() {
     const wrap = document.querySelector(".tm-board-box");
     if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.triggerBoardShake === "function") {
@@ -590,6 +821,7 @@
           <span id="tmGhostStatus">متقارب</span>
         </div>
 
+        <canvas id="tmFxOverlayCanvas311"></canvas>
         <div id="tmStage" class="tm-stage">
           <div class="tm-arena-row">
             <div class="tm-fighter">
@@ -619,6 +851,7 @@
             <div id="tmBoard" class="tm-board-layer"></div>
             <canvas id="tmParticleCanvas"></canvas>
             <div id="tmBigCombo310"></div>
+            <div id="tmFloorWipe311"></div>
           </div>
         </div>
 
@@ -638,7 +871,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.1.0 • Build #147</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.1.1 • Build #148</div>
         </div>
       </div>
 
@@ -1721,12 +1954,8 @@
       hImg.classList.add("is-attack"); bImg.classList.add("is-hit");
       setTimeout(() => { hImg.classList.remove("is-attack"); bImg.classList.remove("is-hit"); }, 160);
 
-      if (mv.totals.clearedByType.sword > 0 || mv.damage >= 40) {
-        launchProjectile("boss", mv.isCrit ? "#facc15" : "#ef4444");
-        if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.launchAttackProjectiles === "function") {
-          window.TowerPixiBoard99.launchAttackProjectiles(Math.min(5, Math.max(2, mv.totals.maxCombo + 1)), mv.isCrit ? 0xfacc15 : 0xf97316);
-          if (mv.isCrit || mv.totals.maxCombo >= 3) window.TowerPixiBoard99.triggerBoardShake(mv.isCrit ? 4.2 : 2.8, 0.13);
-        }
+      if (mv.totals.clearedByType.sword > 0 || mv.damage >= 18) {
+        launchCrossScreenBossStrike311(mv.damage, mv.isCrit, mv.bossStunned, mv.totals.maxCombo);
       }
       if (mv.totals.maxCombo >= 3) {
         const bcEl = document.getElementById("tmBigCombo310");
@@ -1869,7 +2098,15 @@
       stage.classList.add("is-scroll-up");
       setTimeout(() => stage.classList.remove("is-scroll-up"), 380);
       if (fc.isBossFloor) SFX.startBeat(true);
-      spawnFloatText(`🏰 الطابق ${fc.newFloor} (+${fc.timeRefill}ث)`, "#4ade80");
+      const fwEl = document.getElementById("tmFloorWipe311");
+      if (fwEl) {
+        fwEl.textContent = fc.isBossFloor ? `👑 زعيم الطابق ${fc.newFloor}! (+${fc.timeRefill}ث)` : `🏰 الطابق ${fc.newFloor} (+${fc.timeRefill}ث)`;
+        fwEl.style.color = fc.isBossFloor ? "#fde047" : "#86efac";
+        fwEl.style.borderColor = fc.isBossFloor ? "#facc15" : "#4ade80";
+        fwEl.classList.add("show");
+        if (window.__TM_FLOOR_WIPE_T311__) clearTimeout(window.__TM_FLOOR_WIPE_T311__);
+        window.__TM_FLOOR_WIPE_T311__ = setTimeout(() => fwEl.classList.remove("show"), 620);
+      }
       if (typeof applyTowerVisualTheme270 === "function") applyTowerVisualTheme270(engine && engine.towerId, fc.newFloor);
       renderBoard(fc.boardAfter, true); updateHUD(fc.state);
       if (fc.isBossFloor) {

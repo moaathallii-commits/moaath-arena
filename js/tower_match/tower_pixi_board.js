@@ -246,7 +246,7 @@
       sp.height = cellW;
       sp.x = c * step + cellW * 0.5;
       sp.y = r * step + cellW * 0.5;
-      sp.alpha = ((r + c) % 2 === 0) ? 0.88 : 0.64;
+      sp.alpha = ((r + c) % 2 === 0) ? 0.56 : 0.34;
     }
   }
 
@@ -961,7 +961,7 @@
   }
 
   window.TowerPixiBoard99 = {
-    version: '3.1.0',
+    version: '3.1.1',
     playBossAbilityFx,
     triggerBoardShake,
     launchAttackProjectiles,
