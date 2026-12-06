@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '3.1.0';
+const ARENA_VERSION = '3.1.1';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -1279,7 +1279,7 @@ async function buildCompressedSnapshotGz(env, config) {
     exportedAt: new Date().toISOString(),
     config: {
       minCashoutPts: config.minCashoutPts || AML_MIN_CASHOUT_INGOTS,
-      usdToSypRate: config.usdToSypRate || 150,
+      usdToSypRate: config.usdToSypRate || 11000,
       ingotsPerUsd: INGOTS_PER_USD,
       alphaGateEnabled: Boolean(config.alphaGateEnabled)
     },
@@ -1762,10 +1762,10 @@ async function handleAdminDashboard(env, config) {
       welcomePoints: Number(config.welcomePoints || 0),
       minCashoutPts: Number(config.minCashoutPts || 100),
       pvpHouseEdgePct: Number(config.pvpHouseEdgePct || 10),
-      coinToUsdRate: Number(config.coinToUsdRate || (1 / Number(config.usdToSypRate || 150))),
+      coinToUsdRate: Number(config.coinToUsdRate || (1 / Number(config.usdToSypRate || 11000))),
       buyRateSYP: Number(config.buyRateSYP || 1),
       cashoutRateSYP: Number(config.cashoutRateSYP || 1),
-      usdToSypRate: Number(config.usdToSypRate || 150),
+      usdToSypRate: Number(config.usdToSypRate || 11000),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
       weeklyEntryCostPts: Number(config.weeklyEntryCostPts || 15),
       ...getEffectiveEconomyRatios(config),
@@ -1797,7 +1797,7 @@ async function handleAdminDashboard(env, config) {
     adminProfit: (() => {
       const totalPts = Number((adminStats && adminStats.totalRevenuePts) || 0);
       const buySyp = Number(config.buyRateSYP || 1);
-      const sypRate = Math.max(1, Number(config.usdToSypRate || 150));
+      const sypRate = Math.max(1, Number(config.usdToSypRate || 11000));
       const totalSyp = Math.round(totalPts * buySyp);
       const totalUsd = Number((totalSyp / sypRate).toFixed(2));
       return { totalPts, totalUsd, totalSyp, referralPaidPts: Number((adminStats && adminStats.referralPaidPts) || 0), bySource: (adminStats && adminStats.bySource) || {} };
@@ -1869,7 +1869,7 @@ async function handleAdminUpdateConfig(env, body) {
   if (body.buyRateSYP !== undefined) updates.buyRateSYP = Math.max(0.1, Number(body.buyRateSYP));
   if (body.cashoutRateSYP !== undefined) {
     updates.cashoutRateSYP = Math.max(0.1, Number(body.cashoutRateSYP));
-    const sypUsd = Math.max(1, Number(body.usdToSypRate || 150));
+    const sypUsd = Math.max(1, Number(body.usdToSypRate || 11000));
     updates.coinToUsdRate = Number((updates.cashoutRateSYP / sypUsd).toFixed(6));
   }
   if (body.usdToSypRate !== undefined) updates.usdToSypRate = Math.max(100, Number(body.usdToSypRate));
@@ -2123,8 +2123,8 @@ async function handleProfile(env, player, config = {}, request = null) {
     economy: {
       buyRateSYP: Number(config.buyRateSYP || 1),
       cashoutRateSYP: Number(config.cashoutRateSYP || 1),
-      usdToSypRate: Number(config.usdToSypRate || 150),
-      coinToUsdRate: Number(config.coinToUsdRate || (1 / Number(config.usdToSypRate || 150))),
+      usdToSypRate: Number(config.usdToSypRate || 11000),
+      coinToUsdRate: Number(config.coinToUsdRate || (1 / Number(config.usdToSypRate || 11000))),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
       dynamicBoostEnabled: config.dynamicBoostEnabled !== false,
       dynamicBoostStepPts: Number(config.dynamicBoostStepPts || 100),
@@ -3108,7 +3108,7 @@ async function handleCashoutRequest(env, player, { tierPts, method, shamCashId }
 
   const txId = `cash_${crypto.randomUUID().slice(0, 12)}`;
   const usdAmount = Number((pts / INGOTS_PER_USD).toFixed(2));
-  const usdToSyp = Math.max(100, Number(config.usdToSypRate || 150));
+  const usdToSyp = Math.max(100, Number(config.usdToSypRate || 11000));
   const sypAmount = Math.round(usdAmount * usdToSyp);
   const dualReviewRequired = pts > AML_DAILY_CASHOUT_STD;
 
@@ -3750,7 +3750,6 @@ async function sendTopupAlertToTelegram(env, rec) {
 رقم الطلب: ${rec.txId}
 اللاعب: ${rec.displayName || rec.phone} (${rec.phone})
 المبلغ: ${Number(rec.coins || rec.sypAmount).toLocaleString('en-US')} سبيكة
-رقم العملية: ${rec.txRef || '—'}
 افتح admin.html (تبويب 2) للاعتماد الفوري.`;
     const dataUrl = String(rec.receiptDataUrl || '');
     const m = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
@@ -3817,7 +3816,7 @@ async function handleShamCashTopupRequest(env, player, { sypAmount, txRef, recei
 
   const adminShamId = String(config.adminShamCashId || '');
   const adminWa = String(config.adminWhatsApp || '963965461504');
-  const waText = `🏆 طلب شحن أبراج السندان (شام كاش)\nرقم الطلب: ${txId}\nرقم العملية: ${cleanTxRef}\nاللاعب: ${player.displayName || 'لاعب'} (${player.phone})\nالسبائك المطلوبة: ${coins.toLocaleString('en-US')} سبيكة`;
+  const waText = `🏆 طلب شحن أبراج السندان (شام كاش)\nرقم الطلب: ${txId}\nاللاعب: ${player.displayName || 'لاعب'} (${player.phone})\nالسبائك المطلوبة: ${coins.toLocaleString('en-US')} سبيكة`;
 
   return jsonResponse({
     ok: true, txId, txRef: cleanTxRef, hasReceipt: Boolean(cleanReceipt),
@@ -5655,7 +5654,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v3.1.0',
+      workerVersion: 'v3.1.1',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
