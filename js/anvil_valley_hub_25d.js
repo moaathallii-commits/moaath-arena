@@ -585,7 +585,12 @@
         }
       }
       this._mounted = true;
-      this.render();
+      try {
+        this.render();
+      } catch (renderErr) {
+        console.error("[AnvilValley] render failed:", renderErr);
+        document.body.classList.remove("av25d-active");
+      }
     },
 
     render() {
@@ -602,7 +607,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.9.0</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.9.1</span>
           <div class="av25d-mode-toggle">
             <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ الوادي</button>
             <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>
@@ -727,7 +732,7 @@
           ${(() => {
             const hotOrder = ["tower_flame_ash", "tower_frost_storm", "tower_roots_venom", "tower_dawn_eclipse"];
             const hotId = (client && client.poolsData && client.poolsData.hot_tower_id) || hotOrder[Math.floor(Date.now() / (6 * 3600 * 1000)) % 4];
-            const hotMeta = TOWER_META.find((t) => t.id === hotId) || TOWER_META[0];
+            const hotMeta = TOWER_DROP_TIERS[hotId] || TOWER_DROP_TIERS.tower_flame_ash;
             const remMs = (Math.floor(Date.now() / (6 * 3600 * 1000)) + 1) * 6 * 3600 * 1000 - Date.now();
             const rh = Math.floor(remMs / 3600000);
             const rm = Math.floor((remMs % 3600000) / 60000);
