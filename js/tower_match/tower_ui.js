@@ -629,7 +629,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.8.5 • Build #140</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.9.0 • Build #141</div>
         </div>
       </div>
 
@@ -1127,6 +1127,8 @@
     const buffs = [];
     if (st.mode === "practice") buffs.push("🎓 تدريب مجاني");
     if (st.mode === "daily_boss") buffs.push("📅 الزعيم اليومي");
+    if (st.overforgeLeftSec > 0) buffs.push(`🔥 صهر فائق +3 (${Math.ceil(st.overforgeLeftSec)}ث)`);
+    if (st.goldenSurgeLeftSec > 0) buffs.push(`⚡ اندفاع ×1.5 (${Math.ceil(st.goldenSurgeLeftSec)}ث)`);
     if (st.mode === "hardcore") buffs.push("💀 النخبة الصعب");
     if (st.feverTier === 2) buffs.push(`💥 انفجار أقصى ×2.0 (${st.feverLeftSec}ث)`);
     else if (st.feverTier === 1) buffs.push(`🔥 حماس ذهبي ×1.5 (${st.feverLeftSec}ث)`);
@@ -1775,15 +1777,7 @@
               if (ec && ec.voidAegisActive) {
                 extra += `<div style="margin-bottom:8px;padding:7px 9px;border-radius:10px;background:rgba(127,29,29,0.34);border:1px solid #ef4444;color:#fecaca;font-size:10.5px;font-weight:800;line-height:1.45;">☠️ درع العدم الأزلي فعّال: ضرر الأسلحة غير الخارقة مُخفّض -82% مع تجدّد صحة الحارس!</div>`;
               }
-              if (cs && Number(cs.durability ?? 100) < 30) {
-                const dur = Number(cs.durability ?? 0);
-                const pen = dur <= 20 ? "-40%" : "-20%";
-                const oil = (cs.tools || []).find((t) => t.template_id === "tool_field_oil" && Number(t.uses_remaining || 0) > 0);
-                extra += `<div id="tmBossDurWarn284" style="margin-bottom:9px;padding:7px 9px;border-radius:10px;background:${dur <= 20 ? "rgba(220,38,38,0.24)" : "rgba(245,158,11,0.20)"};border:1px solid ${dur <= 20 ? "#ef4444" : "#f59e0b"};color:${dur <= 20 ? "#fecaca" : "#fde68a"};font-size:10.5px;font-weight:900;line-height:1.45;">
-                  <div>⚠️ متانة سلاحك منخفضة (${dur}%) — ضررك مُخفّض ${pen} حالياً</div>
-                  ${oil ? `<button type="button" id="tmBossUseOilBtn284" data-inst="${oil.instance_id}" style="margin-top:6px;padding:5px 11px;border:none;border-radius:8px;background:#10b981;color:#fff;font-size:11px;font-weight:900;cursor:pointer;">🔧 استخدام زيت الصيانة (+50% متانة)</button>` : ""}
-                </div>`;
-              }
+              // v2.9.0: Weapon durability permanently removed — no durability warning needed!
               return extra;
             })()}
             <button type="button" id="tmBossIntroStartBtn242" style="width:100%;padding:11px;border:none;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(220,38,38,0.45);">⚔️ ابدأ المواجهة!</button>

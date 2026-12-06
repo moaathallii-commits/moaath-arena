@@ -237,28 +237,37 @@
       const tierMap = { tower_flame_ash: 1, tower_frost_storm: 2, tower_roots_venom: 3, tower_plague_roots: 3, tower_dawn_eclipse: 4, tower_four_legends: 5 };
       const towerTier = Math.max(1, Math.min(5, Number(ec.towerTier || tierMap[tId] || 1)));
       const isTowerFive = towerTier === 5 || tId === "tower_four_legends";
-      const upLvl = Math.max(0, Math.min(11, Math.floor(Number(ec.weaponUpgradeLevel || 0))));
-      const upgradeMult = upLvl >= 11 ? 2.55 : Number((1 + upLvl * 0.12).toFixed(2));
+      // v2.9.0: Eternal durability (no penalty!) + Hero Level & 4 Gear Slots + Timed Overforge Boost (+3 levels!)
+      const overforgeBonusLvls = (this.overforgeLeftSec > 0) ? 3 : 0;
+      const baseUpLvl = Math.max(0, Math.min(11, Math.floor(Number(ec.weaponUpgradeLevel || 0))));
+      const effUpLvl = Math.min(14, baseUpLvl + overforgeBonusLvls);
+      const upgradeMult = effUpLvl >= 11 ? Number((2.55 + (effUpLvl - 11) * 0.12).toFixed(2)) : Number((1 + effUpLvl * 0.12).toFixed(2));
       const rarityMultMap = { common: 1.00, uncommon: 1.05, rare: 1.10, epic: 1.18, legendary: 1.28, mythic: 1.40 };
       const rarity = String(ec.weaponRarity || "common").toLowerCase();
       const rarityMult = rarityMultMap[rarity] || 1.00;
       const isMythicWeapon = Boolean(ec.isMythicWeapon || rarity === "mythic" || String(ec.weaponTemplateId || "").startsWith("wpn_mythic_"));
       const elemMult = ec.elementCounter ? 1.15 : 1.00;
 
-      // Read live durability from ExtractionTowerUI so Field Oil or checkpoint wear applies immediately!
-      const liveDur = (typeof window !== "undefined" && window.MoaathExtractionTowerUI && window.MoaathExtractionTowerUI._combatState && window.MoaathExtractionTowerUI._combatState.durability !== undefined)
-        ? Number(window.MoaathExtractionTowerUI._combatState.durability)
-        : Number(ec.durability ?? 100);
-      const durability = Math.max(0, Math.min(100, Math.round(liveDur)));
-      const durMult = durability <= 20 ? 0.60 : (durability <= 30 ? 0.80 : 1.00);
+      const hs = (ec.heroStats && typeof ec.heroStats === "object") ? ec.heroStats : {};
+      const heroDmgMult = Number((1 + Math.max(0, Number(hs.dmgPct || 0)) / 100).toFixed(3));
+      const heroCritBonus = Math.min(0.30, Math.max(0, Number(hs.critPct || 0)) / 100);
+      const heroSkillChargeBonus = Math.min(0.45, Math.max(0, Number(hs.skillChargePct || 0)) / 100);
+      const heroStartTimeBonus = Math.min(8, Math.max(0, Number(hs.startTimeSec || 0)));
+      const heroFloorTimeBonus = Math.min(2.5, Math.max(0, Number(hs.floorTimeSec || 0)));
+      const heroBossDelaySec = Math.min(3.5, Math.max(0, Number(hs.bossDelaySec || 0)));
+
+      const durability = 100;
+      const durMult = 1.00;
 
       // Tower 5 "درع العدم الأزلي": -82% dmg for non-Mythic weapons; +25% Mythic Resonance for Mythic weapons!
       const voidAegisActive = Boolean(isTowerFive && !isMythicWeapon);
       const towerFiveMult = isTowerFive ? (isMythicWeapon ? 1.25 : 0.18) : 1.00;
-      const totalDmgMult = Number((upgradeMult * rarityMult * elemMult * durMult * towerFiveMult).toFixed(3));
+      const totalDmgMult = Number((upgradeMult * rarityMult * heroDmgMult * elemMult * towerFiveMult).toFixed(3));
       return {
         towerTier, isTowerFive, isMythicWeapon, voidAegisActive,
-        durability, durMult, upgradeMult, rarityMult, elemMult, towerFiveMult, totalDmgMult
+        durability, durMult, upgradeMult, rarityMult, heroDmgMult, elemMult, towerFiveMult, totalDmgMult,
+        heroCritBonus, heroSkillChargeBonus, heroStartTimeBonus, heroFloorTimeBonus, heroBossDelaySec,
+        overforgeActive: this.overforgeLeftSec > 0, goldenSurgeActive: this.goldenSurgeLeftSec > 0
       };
     }
 
@@ -302,9 +311,12 @@
       this.maxTimeSec = isExtStart ? 45 : 50;
       const startBonus = this._effPassive("startTimeBonus", 0);
       const itemTimeBonus = (this.activeItem === "fuel_boost" || this.activeItem === "tower_time10") ? 10 : 0;
+      const heroStartAdd = (extStatsStart && extStatsStart.heroStartTimeBonus) || 0;
       const baseStartSec = isExtStart ? 32 : 35;
-      this.timeLeftSec = Math.min(this.maxTimeSec, baseStartSec + startBonus + itemTimeBonus);
+      this.timeLeftSec = Math.min(this.maxTimeSec, baseStartSec + startBonus + itemTimeBonus + heroStartAdd);
       this._t5VoidRegenMoves = 0;
+      this.overforgeLeftSec = 0;
+      this.goldenSurgeLeftSec = 0;
       this.freezeLeftSec = 0;
       this.activeBlessings = [];
       this._lastBreathUsed = false;
@@ -591,6 +603,22 @@
         this.bookSkillUsed = false;
         this._emit("skillReady", { persona: this.persona });
         label = "🔮 الشحنة السحرية: امتلأت طاقة مهارتك بالكامل (100%)!";
+      } else if (id === "tool_overforge_elixir" || id === "tool_field_oil") {
+        this.overforgeLeftSec = 10.0;
+        label = "🔥 إكسير الصهر الفائق: +3 مستويات سلاح (+36% ضرر) لمدة 10 ثوانٍ!";
+      } else if (id === "tool_golden_surge" || id === "tool_guild_elixir") {
+        this.goldenSurgeLeftSec = 12.0;
+        this.skillCharge = Math.min(100, this.skillCharge + 35);
+        label = "⚡ جرعة الاندفاع الذهبي: ×1.5 كومبو وشحن لمدة 12 ثانية!";
+      } else if (id === "tool_bomb_defuser" || id === "tool_purify_bomb") {
+        const bc = typeof this.board.clearAllTickingBombs === "function" ? this.board.clearAllTickingBombs() : 0;
+        const hr = typeof this.board.revealAllHiddenTiles === "function" ? this.board.revealAllHiddenTiles() : 0;
+        label = `💣 تطهير الرقعة: تفكيك ${bc} قنبلة وكشف ${hr} حجر!`;
+      } else if (id === "tool_fury_draught") {
+        this.skillCharge = 100;
+        this.bookSkillUsed = false;
+        this._emit("skillReady", { persona: this.persona });
+        label = "⚡ جرعة الغضب: شحن كامل 100% للمهارة والكتاب!";
       }
       const snap = this.board.getSnapshot();
       this._emit("extractionToolActivated", { toolId: id, label, boardAfter: snap, state: this.getPublicState() });
@@ -892,7 +920,7 @@
           base = 1916 + (f - 100) * 2.4 + Math.log2(1 + (f - 100) / 20) * 155;
         }
         const st = this.getExtractionCombatStats();
-        const tierMult = ({ 1: 1.00, 2: 1.25, 3: 1.50, 4: 1.80, 5: 2.35 })[st.towerTier] || 1.00;
+        const tierMult = ({ 1: 1.00, 2: 1.40, 3: 1.90, 4: 2.50, 5: 3.40 })[st.towerTier] || 1.00;
         let hp = base * tierMult;
         if (isCentury) hp *= 1.75;
         else if (isBoss) hp *= 1.50;
@@ -960,6 +988,8 @@
         this.feverLeftSec = Math.max(0, this.feverLeftSec - dtSec);
         if (this.feverLeftSec === 0) this.feverTier = 0;
       }
+      if (this.overforgeLeftSec > 0) this.overforgeLeftSec = Math.max(0, this.overforgeLeftSec - dtSec);
+      if (this.goldenSurgeLeftSec > 0) this.goldenSurgeLeftSec = Math.max(0, this.goldenSurgeLeftSec - dtSec);
 
       // صندوق الغنيمة الخاطف
       if (this.flashChestLeftSec > 0) {
@@ -1198,7 +1228,8 @@
 
       const isExtMove = this._isExtractionMode();
       const extStats = isExtMove ? this.getExtractionCombatStats() : null;
-      const extPowerMult = extStats ? extStats.totalDmgMult : 1.0;
+      const surgeComboBoost = (this.goldenSurgeLeftSec > 0) ? 1.5 : 1.0;
+      const extPowerMult = (extStats ? extStats.totalDmgMult : 1.0) * surgeComboBoost;
       const baseFinalDmg = Math.max(4, Math.round(rawDmg * extPowerMult * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
       const effSupRate = (this.supremePhase === 1 && (t.specialsTriggered > 0 || t.maxCombo >= 3)) ? Math.max(0.45, this.getSupremeRate()) : this.getSupremeRate();
       const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * effSupRate)) : baseFinalDmg;
@@ -1278,7 +1309,9 @@
       }
 
       const prevReady = this.skillCharge >= 100;
-      const chargeGain = Math.max(14, (byType.star * 15 + t.clearedCount * 3.1)) * (chargeMult + (bMod.skillChargePct || 0));
+      const heroChgAdd = this._isExtractionMode() ? (this.getExtractionCombatStats().heroSkillChargeBonus || 0) : 0;
+      const surgeChgMult = (this.goldenSurgeLeftSec > 0) ? 1.5 : 1.0;
+      const chargeGain = Math.max(14, (byType.star * 15 + t.clearedCount * 3.1)) * (chargeMult + (bMod.skillChargePct || 0) + heroChgAdd) * surgeChgMult;
       this.skillCharge = Math.min(100, Math.round(this.skillCharge + chargeGain));
       if (!prevReady && this.skillCharge >= 100) this._emit("skillReady", { persona: this.persona });
 
@@ -1666,7 +1699,8 @@
       const baseRefill = isExtAdv
         ? (afterBoss ? 11 : (this.floor <= 5 ? 7 : (this.floor <= 10 ? 5.5 : 4)))
         : (afterBoss ? 18 : (this.floor <= 3 ? 11 : 9));
-      const timeRefill = baseRefill + Math.min(15, Number(bModAdv.floorTimeBonusSec || 0));
+      const heroFlTime = isExtAdv ? (this.getExtractionCombatStats().heroFloorTimeBonus || 0) : 0;
+      const timeRefill = Number((baseRefill + heroFlTime + Math.min(15, Number(bModAdv.floorTimeBonusSec || 0))).toFixed(1));
       this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + timeRefill);
       if (this.matchStats) this.matchStats.timeFromFloors += timeRefill;
       if (bModAdv.bossDelaySec > 0) {
@@ -1744,7 +1778,9 @@
         status: this.status, mode: this.mode, floor: this.floor, isBossFloor: this.isBossFloor,
         bossTheme: this.bossTheme, guardianHp: this.guardianHp, guardianMaxHp: this.guardianMaxHp,
         timeLeftSec: Number(this.timeLeftSec.toFixed(1)), maxTimeSec: this.maxTimeSec,
-        freezeLeftSec: Number(this.freezeLeftSec.toFixed(1)), feverLeftSec: Number(this.feverLeftSec.toFixed(1)),
+        freezeLeftSec: Number(this.freezeLeftSec.toFixed(1)),
+        overforgeLeftSec: Number((this.overforgeLeftSec || 0).toFixed(1)),
+        goldenSurgeLeftSec: Number((this.goldenSurgeLeftSec || 0).toFixed(1)), feverLeftSec: Number(this.feverLeftSec.toFixed(1)),
         feverTier: this.feverTier, bossAttackCooldownSec: Number(this.bossAttackCooldownSec.toFixed(1)),
         bossAttackMaxSec: this.bossAttackMaxSec, floorModifier: this.floorModifier,
         miniObjective: this.miniObjective, score: this.score, bankedSafeScore: this.bankedSafeScore,
