@@ -607,7 +607,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v3.0.2</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v3.0.3</span>
           <button type="button" id="av25d-thrones-top-btn" style="padding:5px 10px;border-radius:999px;border:1px solid #facc1588;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.68rem;font-weight:900;cursor:pointer;">👑 العروش والدفتر</button>
         </div>
       `;
@@ -800,16 +800,8 @@
           })()}
         </div>
 
-        <!-- 3 Gilded Circular Action Orbs (clean, zero duplication) -->
-        <div class="av25d-orbs-row">
-          <button type="button" class="av25d-orb-btn" id="av25d-orb-hero">
-            <div class="av25d-orb-circle">🦸</div>
-            <span>غرفة البطل</span>
-          </button>
-          <button type="button" class="av25d-orb-btn" id="av25d-orb-towers">
-            <div class="av25d-orb-circle">⚔️</div>
-            <span>صعود الأبراج</span>
-          </button>
+        <!-- Clean Compact 4-Utility Strip (Zero Duplication with Bottom Dock v3.0.3) -->
+        <div class="av25d-orbs-row" style="margin-top:8px;">
           <button type="button" class="av25d-orb-btn" id="av25d-orb-book">
             <div class="av25d-orb-circle">📖</div>
             <span>المهارات</span>
@@ -818,10 +810,14 @@
             <div class="av25d-orb-circle">🏆</div>
             <span>مسار 360</span>
           </button>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px;">
-          <button type="button" id="av25d-story-btn" style="padding:8px 10px;border-radius:11px;border:1px solid #f59e0b88;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.74rem;font-weight:900;cursor:pointer;">📖 قصة أبراج السندان</button>
-          <button type="button" id="av25d-whispers-btn" style="padding:8px 10px;border-radius:11px;border:1px solid #a855f788;background:rgba(15,23,42,0.92);color:#e9d5ff;font-size:0.74rem;font-weight:900;cursor:pointer;">🔑 همسات الحراس (${(global.AnvilCenturyWhispersV3 ? global.AnvilCenturyWhispersV3.getUnlockedCount() : 0)}/175${(global.AnvilCenturyWhispersV3 && global.AnvilCenturyWhispersV3.getPendingKeysCount() > 0) ? ` • ${global.AnvilCenturyWhispersV3.getPendingKeysCount()} 🔑` : ""})</button>
+          <button type="button" class="av25d-orb-btn" id="av25d-story-btn">
+            <div class="av25d-orb-circle">📜</div>
+            <span>القصة</span>
+          </button>
+          <button type="button" class="av25d-orb-btn" id="av25d-whispers-btn">
+            <div class="av25d-orb-circle">🔑</div>
+            <span>همسات (${(global.AnvilCenturyWhispersV3 ? global.AnvilCenturyWhispersV3.getUnlockedCount() : 0)}/175)</span>
+          </button>
         </div>
       `;
 

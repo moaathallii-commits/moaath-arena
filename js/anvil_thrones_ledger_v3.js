@@ -52,23 +52,43 @@
       return this._lastData;
     },
 
+    _loadCachedData() {
+      if (this._lastData) return this._lastData;
+      try {
+        const raw = localStorage.getItem("anvil_thrones_ledger_cache_v303");
+        if (raw) this._lastData = JSON.parse(raw);
+      } catch (_) {}
+      return this._lastData;
+    },
+
     async mount(containerId) {
       const host = document.getElementById(containerId);
       const hub = global.MoaathForgeHub;
       if (!host || !hub) return;
       const myToken = (this._renderToken = (this._renderToken || 0) + 1);
 
-      host.innerHTML = `<div class="ma-hub-card" style="text-align:center;color:#94a3b8;padding:18px;">⏳ جاري جلب عروش الأبراج والدفتر الشفاف الحي...</div>`;
+      const cached = this._loadCachedData();
+      if (cached) {
+        this._paint(host, hub, containerId, cached);
+      } else {
+        host.innerHTML = `<div class="ma-hub-card" style="text-align:center;color:#94a3b8;padding:18px;">⏳ جاري جلب عروش الأبراج والدفتر الشفاف الحي...</div>`;
+      }
       const data = await this.fetchAll(hub);
-      // v3.0.2 (P0 Race Fix): Abort render if user switched rooms or closed modal while fetching!
+      if (data) {
+        try { localStorage.setItem("anvil_thrones_ledger_cache_v303", JSON.stringify(data)); } catch (_) {}
+      }
       const modalEl = document.getElementById("ma-forge-modal");
       if (this._renderToken !== myToken || hub.activeTab !== "thrones" || (modalEl && !modalEl.classList.contains("open"))) {
         return;
       }
-      if (!data) {
+      if (!data && !cached) {
         host.innerHTML = `<div class="ma-hub-card" style="text-align:center;color:#fca5a5;">تعذّر تحميل بيانات العروش والدفتر الحي.</div>`;
         return;
       }
+      if (data) this._paint(host, hub, containerId, data);
+    },
+
+    _paint(host, hub, containerId, data) {
 
       const myUid = (hub.playerState && hub.playerState.uid) || "";
       const myHighestMap = (hub.playerState && hub.playerState.tower_highest) || {};

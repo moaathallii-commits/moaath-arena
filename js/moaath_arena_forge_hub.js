@@ -106,7 +106,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=145";
+      s.src = src + "?v=146";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -288,9 +288,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "3.0.2",
-    build: 145,
-    catalogVersion: "3.0.2",
+    version: "3.0.3",
+    build: 146,
+    catalogVersion: "3.0.3",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -664,28 +664,28 @@
       const allBtns = Array.from(tabsBar.querySelectorAll(".ma-hub-tab"));
       if (isSoloTower || tabName === "hero") {
         tabsBar.style.display = "none";
-        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.0.2" : "🗼 غرفة البرج المستقلة • v3.0.2";
+        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.0.3" : "🗼 غرفة البرج المستقلة • v3.0.3";
       } else if (tabName === "forge" || tabName === "blacksmith") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "forge" || dt === "blacksmith") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.0.2";
+        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.0.3";
       } else if (tabName === "market" || tabName === "thrones") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "market" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.0.2";
+        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.0.3";
       } else {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "towers" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.0.2";
+        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.0.3";
       }
     },
 

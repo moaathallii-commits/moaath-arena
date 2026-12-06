@@ -12,11 +12,11 @@
   function gearImgPath(slot, rarity) {
     const s = ["helmet", "armor", "gloves", "boots"].includes(slot) ? slot : "armor";
     const r = ["common", "rare", "epic", "legendary"].includes(rarity) ? rarity : "common";
-    return `assets/hero_gear/gear_${s}_${r}.webp?v=145`;
+    return `assets/hero_gear/gear_${s}_${r}.webp?v=146`;
   }
   function chestImgPath(chestId) {
     const clean = String(chestId || "chest_common").replace(/[^a-z0-9_]/g, "");
-    return `assets/hero_gear/${clean}.webp?v=145`;
+    return `assets/hero_gear/${clean}.webp?v=146`;
   }
 
   function fmt(n) {
@@ -37,7 +37,7 @@
   }
 
   const HeroRoomUI = {
-    version: "3.0.2",
+    version: "3.0.3",
     _ingotInputVal: 25,
     _busy: false,
 
@@ -136,8 +136,8 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
               ${eq
                 ? `<img src="${gearImgPath(sKey, eq.rarity)}" alt="${eq.nameAr}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid ${rm.bd};" onerror="this.outerHTML='<span style=font-size:18px>${sm.icon}</span>'" />`
-                : `<img src="${gearImgPath(sKey, "common")}" alt="${sm.ar}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;opacity:0.30;filter:grayscale(1);" onerror="this.outerHTML='<span style=font-size:18px>${sm.icon}</span>'" />`}
-              <span style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#020617;color:${eq ? rm.color : "#64748b"};font-weight:900;">${eq ? rm.ar : "فارغ"}</span>
+                : `<img src="${gearImgPath(sKey, "common")}" alt="${sm.ar}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;opacity:0.62;filter:grayscale(0.35);border:1px dashed #64748b;" onerror="this.outerHTML='<span style=font-size:18px>${sm.icon}</span>'" />`}
+              <span style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#020617;border:1px solid ${eq ? rm.bd : "#475569"};color:${eq ? rm.color : "#94a3b8"};font-weight:900;">${eq ? rm.ar : "افتح صندوقاً"}</span>
             </div>
             <div style="font-size:11px;font-weight:900;color:${eq ? "#fff" : "#94a3b8"};margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${eq ? eq.nameAr : sm.ar}</div>
             <div style="font-size:9.5px;color:${eq ? "#fde047" : "#64748b"};margin-top:2px;">${eq ? formatGearStats(eq.stats) : sm.statLabelAr}</div>
@@ -247,7 +247,7 @@
         <div class="ma-hub-card" style="border-color:#38bdf866;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
             <strong style="color:#7dd3fc;font-size:12.5px;">⬆️ تطوير مستوى البطل المرن (1 سبيكة = 10 XP)</strong>
-            <span style="font-size:10.5px;color:#fde047;font-weight:900;">${isMax ? "MAX ✓" : `${fmt(hp.xp)} / ${fmt(hp.next_level_xp)} XP`}</span>
+            <span dir="ltr" style="font-size:10.5px;color:#fde047;font-weight:900;unicode-bidi:isolate;">${isMax ? "MAX ✓" : `${fmt(hp.xp)} / ${fmt(hp.next_level_xp)} XP`}</span>
           </div>
           <div style="width:100%;height:8px;background:#020617;border-radius:999px;overflow:hidden;border:1px solid #334155;margin-bottom:8px;">
             <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#38bdf8,#facc15);transition:width 0.25s;"></div>
@@ -271,7 +271,7 @@
         <div class="ma-hub-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong style="color:#fde047;font-size:13px;">🎁 صناديق عتاد البطل الـ 4</strong>
-            ${freeKeys > 0 ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#4ade80;font-weight:900;"><img src="assets/hero_gear/key_rare_chest.webp?v=145" style="width:20px;height:20px;border-radius:5px;object-fit:cover;" onerror="this.style.display='none'" />مفاتيح نادرة: ${freeKeys}</span>` : ""}
+            ${freeKeys > 0 ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#4ade80;font-weight:900;"><img src="assets/hero_gear/key_rare_chest.webp?v=146" style="width:20px;height:20px;border-radius:5px;object-fit:cover;" onerror="this.style.display='none'" />مفاتيح نادرة: ${freeKeys}</span>` : ""}
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${chestsHtml}</div>
         </div>

@@ -8,6 +8,59 @@
     epic: "ملحمي", legendary: "أسطوري", mythic: "خارق"
   };
 
+
+  function injectWeaponVfxStylesV303() {
+    if (document.getElementById("ma-wpn-vfx-v303")) return;
+    const st = document.createElement("style");
+    st.id = "ma-wpn-vfx-v303";
+    st.textContent = `
+      @keyframes maShineSweep303 {
+        0% { transform: translateX(160%) skewX(-24deg); opacity: 0; }
+        18% { opacity: 0.65; }
+        42% { transform: translateX(-160%) skewX(-24deg); opacity: 0; }
+        100% { transform: translateX(-160%) skewX(-24deg); opacity: 0; }
+      }
+      @keyframes maAuraPulse303 {
+        0%, 100% { transform: scale(0.95); opacity: 0.55; }
+        50% { transform: scale(1.08); opacity: 0.95; }
+      }
+      @keyframes maEmberFloat303 {
+        0% { transform: translateY(6px) scale(0.8); opacity: 0; }
+        40% { opacity: 0.95; }
+        100% { transform: translateY(-22px) scale(1.15); opacity: 0; }
+      }
+      .ma-wpn-card303 { position: relative; overflow: hidden; transition: transform 0.16s ease, box-shadow 0.2s ease; }
+      .ma-wpn-card303:active { transform: scale(0.97); }
+      .ma-wpn-card303.rar-common    { border: 1.5px solid #475569 !important; background: linear-gradient(160deg,#0f172a,#090f1d) !important; }
+      .ma-wpn-card303.rar-uncommon  { border: 1.5px solid #22c55e88 !important; background: linear-gradient(160deg,rgba(20,83,45,0.34),#090f1d) !important; }
+      .ma-wpn-card303.rar-rare      { border: 1.5px solid #38bdf8 !important; background: linear-gradient(160deg,rgba(12,74,110,0.44),#090f1d) !important; box-shadow: 0 0 14px rgba(56,189,248,0.22); }
+      .ma-wpn-card303.rar-epic      { border: 1.5px solid #c084fc !important; background: linear-gradient(160deg,rgba(88,28,135,0.46),#090f1d) !important; box-shadow: 0 0 18px rgba(168,85,247,0.32); }
+      .ma-wpn-card303.rar-legendary { border: 1.8px solid #facc15 !important; background: linear-gradient(160deg,rgba(120,53,15,0.52),#0b1120) !important; box-shadow: 0 0 22px rgba(250,204,21,0.36); }
+      .ma-wpn-card303.rar-mythic    { border: 2px solid #f43f5e !important; background: linear-gradient(160deg,rgba(136,19,55,0.58),rgba(30,10,45,0.92)) !important; box-shadow: 0 0 26px rgba(244,63,94,0.45), inset 0 0 16px rgba(250,204,21,0.16); }
+      .ma-wpn-card303.has-shine::after {
+        content: ""; position: absolute; inset: 0; width: 48%; pointer-events: none;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+        animation: maShineSweep303 4.2s ease-in-out infinite;
+      }
+      .ma-wpn-art-wrap303 { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; margin: 2px auto 4px; }
+      .ma-wpn-art-wrap303 img { position: relative; z-index: 2; border-radius: 10px; }
+      .ma-wpn-aura303 { position: absolute; inset: -4px; border-radius: 50%; z-index: 1; pointer-events: none; animation: maAuraPulse303 2.4s ease-in-out infinite; }
+      .ma-wpn-aura303.upg-t2 { background: radial-gradient(circle, rgba(56,189,248,0.45), transparent 68%); }
+      .ma-wpn-aura303.upg-t3 { background: radial-gradient(circle, rgba(192,132,252,0.58), transparent 70%); }
+      .ma-wpn-aura303.upg-t4 { background: radial-gradient(circle, rgba(250,204,21,0.72), rgba(244,63,94,0.38) 50%, transparent 74%); }
+      .ma-wpn-spark303 { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fde047; box-shadow: 0 0 8px #f97316; z-index: 3; pointer-events: none; animation: maEmberFloat303 2.2s ease-out infinite; }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function calcWpnDmgMult303(rarity, upgradeLvl) {
+    const rMap = { common: 1.0, uncommon: 1.05, rare: 1.10, epic: 1.18, legendary: 1.28, mythic: 1.40 };
+    const rM = rMap[String(rarity || "common").toLowerCase()] || 1.0;
+    const l = Math.max(0, Math.min(11, Math.floor(Number(upgradeLvl || 0))));
+    const uM = l >= 11 ? 2.55 : (1 + l * 0.12);
+    return Number((rM * uM).toFixed(2));
+  }
+
   const ForgeWorkshopUI = {
     filterCat: "all",
     craftStandardOnly: false,
@@ -67,6 +120,7 @@
     },
 
     openAnvilModal(instId) {
+      injectWeaponVfxStylesV303();
       const hub = global.MoaathForgeHub;
       const owned = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.weapons) || {};
       const ow = owned[instId];
@@ -250,8 +304,13 @@
           <button type="button" id="ma-anvil-close" style="padding:4px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
         </div>
 
-        <div style="text-align:center;padding:10px;background:radial-gradient(circle, rgba(245,158,11,0.18), rgba(11,17,32,0.95) 70%);border:1px solid #f59e0b55;border-radius:14px;margin-bottom:10px;">
-          <img id="ma-anvil-wpn-img" src="${icon}" alt="${name}" style="width:86px;height:86px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
+        <div class="ma-wpn-card303 rar-${String(tpl.rarity || "common").toLowerCase()} ${lvl >= 7 || tpl.rarity === "legendary" || tpl.rarity === "mythic" ? "has-shine" : ""}" style="text-align:center;padding:12px;border-radius:14px;margin-bottom:10px;">
+          <div class="ma-wpn-art-wrap303" style="width:94px;height:94px;">
+            ${lvl >= 4 || tpl.rarity === "legendary" || tpl.rarity === "mythic" ? `<div class="ma-wpn-aura303 ${lvl >= 10 || tpl.rarity === "mythic" ? "upg-t4" : (lvl >= 7 || tpl.rarity === "legendary" ? "upg-t3" : "upg-t2")}"></div>` : ""}
+            ${lvl >= 7 || tpl.rarity === "mythic" ? `<span class="ma-wpn-spark303" style="left:10px;bottom:14px;"></span><span class="ma-wpn-spark303" style="right:12px;bottom:22px;animation-delay:0.9s;"></span>` : ""}
+            <img id="ma-anvil-wpn-img" src="${icon}" alt="${name}" style="width:86px;height:86px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
+          </div>
+          <div style="font-size:11px;font-weight:900;color:#4ade80;margin-bottom:3px;">⚔️ قوة الضرر: ${calcWpnDmgMult303(tpl.rarity, lvl)}× (${lvl >= 11 ? "👑 +SS" : "+" + lvl})</div>
           <div style="font-size:14px;font-weight:900;color:#fff;margin-top:4px;">${name} <span style="color:#fde047;">+${lvl}</span></div>
           <div style="font-size:11px;color:#94a3b8;">الندرة: ${RARITY_AR[ow.rarity] || ow.rarity || "عادي"} • ${isSoulbound ? `<span style="color:#fca5a5;">🔒 مرتبط بالحساب</span>` : `<span style="color:#4ade80;">✦ قابل للتداول بالسوق</span>`}</div>
           ${substatsHtml}
@@ -386,6 +445,7 @@
     },
 
     mount(containerId) {
+      injectWeaponVfxStylesV303();
       const host = document.getElementById(containerId);
       const hub = global.MoaathForgeHub;
       if (!host || !hub) return;
@@ -481,12 +541,23 @@
               const dur = Number(ow.durability ?? 100);
               const durCol = dur >= 60 ? "#22c55e" : (dur >= 30 ? "#f59e0b" : "#ef4444");
               const isSb = Boolean(ow.soulbound || ow.starter_grant || ow.is_test_item);
+              const rarKey = String(ow.rarity || tpl.rarity || "common").toLowerCase();
+              const dmgM = calcWpnDmgMult303(rarKey, lvl);
+              const auraCls = (lvl >= 10 || rarKey === "mythic") ? "upg-t4" : ((lvl >= 7 || rarKey === "legendary") ? "upg-t3" : ((lvl >= 4 || rarKey === "epic") ? "upg-t2" : ""));
+              const hasShine = lvl >= 7 || rarKey === "legendary" || rarKey === "mythic";
               return `
-                <div class="ma-open-anvil" data-inst="${ow.instance_id}" style="background:#0b1120;border:1.5px solid #22c55e;border-radius:11px;padding:9px;text-align:center;cursor:pointer;">
-                  <img src="${icon}" alt="${name}" style="width:58px;height:58px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
-                  <div style="font-size:12px;font-weight:800;color:#fff;margin-top:4px;">${name} <span style="color:#fde047;">+${lvl}</span></div>
-                  <div style="font-size:9.5px;color:${isSb ? "#fca5a5" : "#86efac"};margin-top:2px;">${isSb ? "🔒 مرتبط بالحساب" : "✦ قابل للتداول"}</div>
-                  <div style="font-size:10px;color:#4ade80;margin:5px 0 6px;font-weight:800;">♾️ سلاح دائم</div>
+                <div class="ma-open-anvil ma-wpn-card303 rar-${rarKey} ${hasShine ? "has-shine" : ""}" data-inst="${ow.instance_id}" style="border-radius:12px;padding:9px;text-align:center;cursor:pointer;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px;margin-bottom:2px;">
+                    <span style="padding:1px 6px;border-radius:999px;background:#020617;color:#4ade80;font-weight:900;">⚔️ ${dmgM}×</span>
+                    <span style="padding:1px 6px;border-radius:999px;background:${lvl >= 7 ? "rgba(250,204,21,0.22)" : "#020617"};color:#fde047;font-weight:900;">${lvl >= 11 ? "👑 +SS" : "+" + lvl}</span>
+                  </div>
+                  <div class="ma-wpn-art-wrap303" style="width:64px;height:64px;">
+                    ${auraCls ? `<div class="ma-wpn-aura303 ${auraCls}"></div>` : ""}
+                    ${lvl >= 7 || rarKey === "mythic" ? `<span class="ma-wpn-spark303" style="left:6px;bottom:8px;"></span><span class="ma-wpn-spark303" style="right:6px;bottom:14px;animation-delay:0.8s;"></span>` : ""}
+                    <img src="${icon}" alt="${name}" style="width:58px;height:58px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
+                  </div>
+                  <div style="font-size:12px;font-weight:900;color:#fff;margin-top:2px;">${name}</div>
+                  <div style="font-size:9.5px;color:${isSb ? "#fca5a5" : "#86efac"};margin:2px 0 6px;">${isSb ? "🔒 مرتبط بالحساب" : "✦ قابل للتداول"} • ♾️ دائم</div>
                   <button type="button" style="width:100%;padding:6px;border:none;border-radius:7px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;font-size:11px;font-weight:800;cursor:pointer;">⚒️ فتح السندان</button>
                 </div>
               `;
@@ -530,12 +601,26 @@
                 return `<span style="display:inline-block;margin:2px;padding:1px 5px;border-radius:5px;font-size:9.5px;background:#020617;border:1px solid ${ok ? "#22c55e66" : "#ef444466"};color:${ok ? "#86efac" : "#fca5a5"};">${mName}: ${have}/${need}</span>`;
               }).join("");
               const goldStr = w.craftGold !== undefined ? `🪙 ${w.craftGold}` : "";
+              const bpRar = String(w.rarity || "common").toLowerCase();
+              const bpDmgM = calcWpnDmgMult303(bpRar, 0);
+              const bpEntries = Object.entries(recipe);
+              const bpHaveOk = bpEntries.filter(([mId, need]) => this._getMatQty(mId, this.craftStandardOnly) >= need).length;
+              const bpReady = !isExclusive && bpEntries.length > 0 && bpHaveOk === bpEntries.length;
+              const bpAura = bpRar === "mythic" ? "upg-t4" : (bpRar === "legendary" ? "upg-t3" : (bpRar === "epic" ? "upg-t2" : ""));
               return `
-                <div style="background:#0f172a;border:1px solid ${isExclusive ? "#a855f7" : "#334155"};border-radius:12px;padding:9px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;">
+                <div class="ma-wpn-card303 rar-${bpRar} ${bpRar === "legendary" || bpRar === "mythic" ? "has-shine" : ""}" style="border-radius:12px;padding:9px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;">
                   <div>
-                    <img src="${icon}" alt="${name}" loading="lazy" style="width:68px;height:68px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
-                    <div style="font-size:12px;font-weight:800;color:#f8fafc;margin-top:5px;">${name}</div>
-                    <div style="font-size:10px;color:#94a3b8;margin-bottom:5px;">${RARITY_AR[w.rarity] || w.rarity || ""} ${goldStr ? "• " + goldStr : ""}</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px;margin-bottom:2px;">
+                      <span style="padding:1px 6px;border-radius:999px;background:#020617;color:#4ade80;font-weight:900;">⚔️ ${bpDmgM}×</span>
+                      ${bpReady ? `<span style="padding:1px 6px;border-radius:999px;background:rgba(34,197,94,0.22);color:#86efac;font-weight:900;">جاهز ✓</span>` : `<span style="padding:1px 6px;border-radius:999px;background:#020617;color:#cbd5e1;font-weight:800;">${RARITY_AR[w.rarity] || w.rarity || ""}</span>`}
+                    </div>
+                    <div class="ma-wpn-art-wrap303">
+                      ${bpAura ? `<div class="ma-wpn-aura303 ${bpAura}"></div>` : ""}
+                      ${bpRar === "mythic" ? `<span class="ma-wpn-spark303" style="left:6px;bottom:8px;"></span><span class="ma-wpn-spark303" style="right:6px;bottom:14px;animation-delay:0.8s;"></span>` : ""}
+                      <img src="${icon}" alt="${name}" loading="lazy" style="width:66px;height:66px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
+                    </div>
+                    <div style="font-size:12px;font-weight:900;color:#f8fafc;margin-top:2px;">${name}</div>
+                    <div style="font-size:10px;color:#fde047;margin-bottom:5px;">${goldStr || "حصري عند غورون"}</div>
                     <div style="margin-bottom:6px;line-height:1.4;">${recipeChips}</div>
                   </div>
                   <button type="button" data-craft="${w.id}" data-exclusive="${isExclusive ? "1" : "0"}" data-wing="${w.rarity === "mythic" ? "mythic" : "rare10"}" class="ma-craft-btn" style="width:100%;padding:7px;border:none;border-radius:7px;background:${isExclusive ? (w.rarity === "mythic" ? "#7c3aed" : "#0284c7") : "#d97706"};color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">
