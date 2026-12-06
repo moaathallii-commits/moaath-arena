@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '3.0.1';
+const ARENA_VERSION = '3.0.2';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -3741,7 +3741,42 @@ async function handleReadNotifications(env, player, body = {}) {
 // ============================================================================
 // المرحلة 5: شحن شام كاش بواتساب + التسجيل والدخول المشترك مع متجر معاذ (0% AI)
 // ============================================================================
-async function handleShamCashTopupRequest(env, player, { sypAmount }, config) {
+async function sendTopupAlertToTelegram(env, rec) {
+  try {
+    const botToken = String(env.TELEGRAM_BOT_TOKEN || '').trim();
+    const chatId = String(env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
+    if (!botToken || !chatId) return false;
+    const caption = `💳 طلب شحن سبائك جديد (شام كاش)
+رقم الطلب: ${rec.txId}
+اللاعب: ${rec.displayName || rec.phone} (${rec.phone})
+المبلغ: ${Number(rec.coins || rec.sypAmount).toLocaleString('en-US')} سبيكة
+رقم العملية: ${rec.txRef || '—'}
+افتح admin.html (تبويب 2) للاعتماد الفوري.`;
+    const dataUrl = String(rec.receiptDataUrl || '');
+    const m = dataUrl.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (m) {
+      const binStr = atob(m[2]);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+      const fd = new FormData();
+      fd.append('chat_id', chatId);
+      fd.append('caption', caption);
+      fd.append('photo', new Blob([bytes], { type: `image/${m[1]}` }), `${rec.txId}.jpg`);
+      await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, { method: 'POST', body: fd });
+      return true;
+    }
+    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: caption })
+    });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function handleShamCashTopupRequest(env, player, { sypAmount, txRef, receiptDataUrl }, config) {
   if (!config.shamCashTopupEnabled) {
     return jsonResponse({ code: 'ERR_DISABLED', message: 'شحن شام كاش غير مفعّل حالياً من الإدارة.' }, 403);
   }
@@ -3750,29 +3785,53 @@ async function handleShamCashTopupRequest(env, player, { sypAmount }, config) {
   if (!syp || syp < minTopup || syp > 5000000) {
     return jsonResponse({ code: 'ERR_AMT', message: `الحد الأدنى للشحن هو ${minTopup.toLocaleString('en-US')} سبيكة ($0.25).` }, 400);
   }
+  const cleanTxRef = String(txRef || '').trim().slice(0, 64);
+  if (cleanTxRef.length < 3) {
+    return jsonResponse({ code: 'ERR_TX_REF', message: 'يرجى إدخال رقم عملية التحويل في شام كاش (3 أحرف/أرقام على الأقل).' }, 400);
+  }
+  // Validate optional compressed receipt image strictly (<= 75 KB base64)
+  let cleanReceipt = '';
+  const rawReceipt = String(receiptDataUrl || '').trim();
+  if (rawReceipt) {
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rawReceipt) || rawReceipt.length > 76000) {
+      return jsonResponse({ code: 'ERR_RECEIPT_INVALID', message: 'صورة الإيصال غير صالحة أو كبيرة جداً — أعد اختيارها ليتم ضغطها تلقائياً.' }, 400);
+    }
+    cleanReceipt = rawReceipt;
+  }
 
-  // حماية ضد الإغراق: حد أقصى طلبين معلقين لكل لاعب
+  // حماية ضد الإغراق: حد أقصى طلبين معلقين لكل لاعب + منع تكرار نفس رقم العملية
   const existing = (await fbGet(env, 'arena_world/pending_topups')) || {};
-  const myPending = Object.values(existing).filter((t) => t && t.phone === player.phone && t.status === 'pending');
+  const allTopups = Object.values(existing).filter(Boolean);
+  const myPending = allTopups.filter((t) => t.phone === player.phone && t.status === 'pending');
   if (myPending.length >= 2) {
     return jsonResponse({ code: 'ERR_LIMIT', message: 'لديك طلبان معلقان بالفعل. يرجى انتظار اعتماد الإدارة.' }, 429);
+  }
+  const dupRef = allTopups.find((t) => t.txRef && String(t.txRef).toLowerCase() === cleanTxRef.toLowerCase() && t.status !== 'rejected');
+  if (dupRef) {
+    return jsonResponse({ code: 'ERR_DUP_REF', message: 'رقم عملية التحويل هذا مُسجّل مسبقاً.' }, 409);
   }
 
   const buyRate = Math.max(1, Number(config.buyRateSYP || 1));
   const coins = Math.floor(syp / buyRate);
   const txId = `SC-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
   const now = Date.now();
-  await fbPatch(env, `arena_world/pending_topups/${txId}`, {
+  const rec = {
     txId, phone: player.phone, displayName: player.displayName || '',
-    sypAmount: syp, coins, method: 'shamcash', status: 'pending', createdAt: now
-  });
+    sypAmount: syp, coins, txRef: cleanTxRef,
+    hasReceipt: Boolean(cleanReceipt),
+    receiptDataUrl: cleanReceipt || null,
+    method: 'shamcash', status: 'pending', createdAt: now
+  };
+  await fbPatch(env, `arena_world/pending_topups/${txId}`, rec);
+  await sendTopupAlertToTelegram(env, rec).catch(() => {});
 
   const adminShamId = String(config.adminShamCashId || '');
   const adminWa = String(config.adminWhatsApp || '963965461504');
-  const waText = `🏆 طلب شحن أبراج السندان (شام كاش)\nرقم الطلب: ${txId}\nاللاعب: ${player.displayName || 'لاعب'} (${player.phone})\nالمبلغ المحوّل: ${syp.toLocaleString()} ل.س\nالعملات المطلوبة: ${coins.toLocaleString()} عملة\n(مرفق إشعار التحويل)`;
+  const waText = `🏆 طلب شحن أبراج السندان (شام كاش)\nرقم الطلب: ${txId}\nرقم العملية: ${cleanTxRef}\nاللاعب: ${player.displayName || 'لاعب'} (${player.phone})\nالسبائك المطلوبة: ${coins.toLocaleString('en-US')} سبيكة`;
 
   return jsonResponse({
-    ok: true, txId, sypAmount: syp, coins, adminShamCashId: adminShamId,
+    ok: true, txId, txRef: cleanTxRef, hasReceipt: Boolean(cleanReceipt),
+    sypAmount: syp, coins, adminShamCashId: adminShamId,
     adminWhatsApp: adminWa, waUrl: `https://wa.me/${adminWa}?text=${encodeURIComponent(waText)}`,
     createdAt: now
   });
@@ -5606,7 +5665,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v3.0.1',
+      workerVersion: 'v3.0.2',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
