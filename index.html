@@ -194,7 +194,7 @@
 
     /* ================= شريط التنقل السفلي الزجاجي ================= */
     .bottom-dock {
-      position: fixed; bottom: 0; left: 0; right: 0; z-index: 600;
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 99990 !important;
       background: rgba(9, 15, 30, 0.92); backdrop-filter: blur(14px);
       border-top: 1px solid rgba(212, 175, 55, 0.4);
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
@@ -1160,18 +1160,31 @@
   <div id="toastBox" class="hidden"></div>
   <div id="offlineBanner" class="offline-banner hidden">أنت بدون إنترنت حالياً — النقاط مجمدة حتى عودة الاتصال.</div>
 
-  <header>
-    <div class="brand" style="display:flex;align-items:center;gap:6px;"><img src="./assets/branding/anvil_towers_icon.webp" alt="" style="width:24px;height:24px;border-radius:6px;border:1px solid #f59e0b;" onerror="this.style.display='none'" /><span>أبراج السندان</span></div>
-    <div class="wallet-wrap">
-      <div class="wallet-badge" onclick="ArenaApp.openTopupVault()" style="cursor:pointer;">
+  <header style="z-index:99990 !important;">
+    <div class="brand" style="display:flex;align-items:center;gap:6px;cursor:pointer;" onclick="ArenaApp.switchTab('home')"><img src="./assets/branding/anvil_towers_icon.webp" alt="" style="width:24px;height:24px;border-radius:6px;border:1px solid #f59e0b;" onerror="this.style.display='none'" /><span>أبراج السندان</span></div>
+    <div class="wallet-wrap" style="gap:6px;">
+      <div class="wallet-badge" onclick="ArenaApp.openTopupVault()" title="شحن السبائك" style="cursor:pointer;padding:4px 9px;gap:5px;">
         <img src="./assets/ui/anvil_ingot.png" class="coin-ico-sm" alt="سبيكة" onerror="this.onerror=null;this.src='./assets/ui/coin_moaath.png';" />
         <span id="coinsDisplay">0</span>
+        <span style="font-size:0.7rem;color:#4ade80;font-weight:900;">+</span>
       </div>
-      <button type="button" class="hdr-act-btn" title="شحن الرصيد" onclick="ArenaApp.openTopupVault()">+ شحن</button>
-      <button type="button" class="hdr-act-btn withdraw" title="سحب الأرباح" onclick="ArenaApp.openWithdrawVault()">💸 سحب</button>
-      <button type="button" class="hdr-act-btn" title="دليل اللعبة" onclick="ArenaApp.openOnboarding(true)" style="padding:0 8px;">?</button>
+      <div class="wallet-badge" onclick="if(window.MoaathForgeHub&&MoaathForgeHub.openEmbersConvertModal)MoaathForgeHub.openEmbersConvertModal()" title="جمر السندان (+20%)" style="cursor:pointer;padding:4px 8px;gap:4px;border-color:rgba(249,115,22,0.55);background:rgba(249,115,22,0.14);">
+        <span style="font-size:0.8rem;">🔥</span>
+        <span id="hdrEmbersDisplay" style="color:#fdba74;font-weight:900;">0</span>
+      </div>
+      <button type="button" id="hdrMenuBtn310" class="hdr-act-btn" title="القائمة" onclick="ArenaApp.toggleHeaderMenu310()" style="padding:4px 10px;font-size:0.95rem;border-color:rgba(250,204,21,0.45);color:#fde047;">☰</button>
     </div>
   </header>
+  <!-- قائمة سريعة موحّدة نظيفة (v3.1.0) -->
+  <div id="hdrMenuDrawer310" class="hidden" onclick="if(event.target===this)this.classList.add('hidden')" style="position:fixed;inset:0;z-index:99995;background:rgba(2,6,23,0.55);">
+    <div style="position:fixed;top:58px;left:12px;width:236px;background:rgba(11,18,36,0.98);border:1.5px solid rgba(250,204,21,0.45);border-radius:16px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,0.75);display:flex;flex-direction:column;gap:5px;direction:rtl;">
+      <button type="button" class="ws-back-btn" style="text-align:right;padding:9px 11px;font-size:0.8rem;" onclick="ArenaApp.toggleHeaderMenu310(false);ArenaApp.openTopupVault()">💳 شحن سبائك (شام كاش)</button>
+      <button type="button" class="ws-back-btn" style="text-align:right;padding:9px 11px;font-size:0.8rem;border-color:#22c55e66;color:#86efac;" onclick="ArenaApp.toggleHeaderMenu310(false);ArenaApp.openWithdrawVault()">💸 سحب الأرباح</button>
+      <button type="button" class="ws-back-btn" style="text-align:right;padding:9px 11px;font-size:0.8rem;border-color:#38bdf866;color:#bae6fd;" onclick="ArenaApp.toggleHeaderMenu310(false);ArenaApp.contactAdminSupport('استفسار من القائمة')">💬 تواصل مع الإدارة</button>
+      <button type="button" class="ws-back-btn" style="text-align:right;padding:9px 11px;font-size:0.8rem;" onclick="ArenaApp.toggleHeaderMenu310(false);ArenaApp.openOnboarding(true)">📖 دليل اللعبة السريع</button>
+      <button type="button" class="ws-back-btn" style="text-align:right;padding:9px 11px;font-size:0.8rem;" onclick="ArenaApp.toggleHeaderMenu310(false);if(window.MoaathForgeHub)MoaathForgeHub.close();ArenaApp.switchTab('profile')">👤 حسابي والإعدادات</button>
+    </div>
+  </div>
   <div id="broadcastBanner" class="broadcast-bar hidden">
     <span id="broadcastText">📢</span>
     <button type="button" style="background:none;border:none;color:#fde047;font-weight:900;cursor:pointer;" onclick="document.getElementById('broadcastBanner').classList.add('hidden')">✕</button>
@@ -1550,7 +1563,7 @@
   </main>
 
   <!-- شريط التنقل الفرعي للساحة والسوق (يظهر فقط داخل غرفة الساحة والسوق v3.0.0) -->
-  <div id="arenaRoomSubBar300" class="hidden" style="position:fixed;left:8px;right:8px;top:60px;z-index:1190;display:flex;gap:5px;padding:5px;border-radius:14px;background:rgba(7,12,24,0.96);border:1px solid rgba(250,204,21,0.38);backdrop-filter:blur(8px);overflow-x:auto;box-shadow:0 6px 20px rgba(0,0,0,0.55);">
+  <div id="arenaRoomSubBar300" class="hidden" style="position:fixed;left:8px;right:8px;top:56px;z-index:99982;display:flex;gap:5px;padding:5px;border-radius:14px;background:rgba(7,12,24,0.96);border:1px solid rgba(250,204,21,0.38);backdrop-filter:blur(8px);overflow-x:auto;box-shadow:0 6px 20px rgba(0,0,0,0.55);">
     <button type="button" class="ws-back-btn" data-subtab="weekly" style="flex:1;font-size:0.72rem;padding:6px 4px;white-space:nowrap;" onclick="ArenaApp.switchTab('weekly')">🏆 الأسبوعية</button>
     <button type="button" class="ws-back-btn" data-subtab="pvp" style="flex:1;font-size:0.72rem;padding:6px 4px;white-space:nowrap;" onclick="ArenaApp.switchTab('pvp')">⚔️ PvP</button>
     <button type="button" class="ws-back-btn" data-subtab="market" style="flex:1;font-size:0.72rem;padding:6px 4px;white-space:nowrap;" onclick="if(window.MoaathForgeHub)MoaathForgeHub.open('market')">🏪 السوق</button>
@@ -1727,7 +1740,7 @@
           <img src="./assets/ui/coin_moaath.png" style="width:28px;height:28px;object-fit:contain;" alt="" />
           <h3 style="color:#fde047; margin:0; font-size:1.05rem;">خزينة شحن سبائك السندان</h3>
         </div>
-        <button type="button" class="ws-back-btn" style="padding:4px 10px;" onclick="document.getElementById('topupVaultModal').classList.add('hidden')">✕</button>
+        <div style="display:flex;gap:5px;align-items:center;"><button type="button" class="ws-back-btn" style="padding:4px 9px;font-size:0.72rem;border-color:#22c55e88;color:#86efac;" onclick="document.getElementById('topupVaultModal').classList.add('hidden');ArenaApp.openWithdrawVault()">💸 سحب</button><button type="button" class="ws-back-btn" style="padding:4px 10px;" onclick="document.getElementById('topupVaultModal').classList.add('hidden')">✕</button></div>
       </div>
 
       <div id="tvShamSection" style="background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.35); border-radius:16px; padding:12px; margin-bottom:12px;">
@@ -1815,12 +1828,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=146"></script>
+  <script src="./js/tower_match/tower_engine.js?v=147"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
-  <script src="./js/tower_match/tower_pixi_board.js?v=146"></script>
+  <script src="./js/tower_match/tower_pixi_board.js?v=147"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=146"></script>
+  <script src="./js/tower_match/tower_ui.js?v=147"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -2006,7 +2019,18 @@
 
       toggleDataSaver(enabled) { localStorage.setItem('arena_data_saver', enabled ? '1' : '0'); },
 
+      toggleHeaderMenu310(force) {
+        const d = document.getElementById('hdrMenuDrawer310');
+        if (!d) return;
+        if (typeof force === 'boolean') d.classList.toggle('hidden', !force);
+        else d.classList.toggle('hidden');
+      },
+
       switchTab(tab) {
+        if (window.MoaathForgeHub && typeof window.MoaathForgeHub.close === 'function') {
+          const fm = document.getElementById('ma-forge-modal');
+          if (fm && fm.classList.contains('open')) window.MoaathForgeHub.close(true);
+        }
         ['home', 'weekly', 'pvp', 'shop', 'profile'].forEach((t) => {
           const el = document.getElementById(`tab-${t}`);
           if (el) el.classList.toggle('hidden', t !== tab);
@@ -9138,11 +9162,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=146" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=147" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 146;
+  const CURRENT_BUILD_CODE = 147;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9215,7 +9239,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '3.0.3',
+            appVersion: '3.1.0',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
@@ -9663,6 +9687,12 @@ function openSkillBookFallback58(tab) {
         return;
       }
       const fee = Number((w && w.entryFeePts) || (this.profile && this.profile.config && this.profile.config.weeklyEntryCostPts) || 15);
+      const myIngots = Math.floor(Number((this.profile && this.profile.points) || 0));
+      if (myIngots < fee) {
+        this.toast(`⚠️ رصيدك (${myIngots} سبيكة) غير كافٍ لدخول الأسبوعية (المطلوب ${fee} سبيكة) — اشحن رصيدك أولاً!`, true);
+        if (typeof this.openTopupVault === 'function') this.openTopupVault();
+        return;
+      }
       return this.startFlow(gameId, 'weekly', fee);
     };
 
