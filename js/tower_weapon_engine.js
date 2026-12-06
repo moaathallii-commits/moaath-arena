@@ -31,7 +31,23 @@
       }
     },
 
-    async startRun({ towerId, gateId, weaponInstanceId, startFloor = 1, useFreeTicket = false, useEmbersExplore = false, warpToolId = null, equippedTools = [] } = {}) {
+    async fetchThrones() {
+      const hub = global.MoaathForgeHub;
+      if (!hub) return null;
+      try {
+        const res = await hub.apiGet("/api/towers/thrones");
+        if (res && res.ok) this.thronesData = res.thrones || {};
+        return res;
+      } catch (_) { return null; }
+    },
+
+    async fetchLiveLedger() {
+      const hub = global.MoaathForgeHub;
+      if (!hub) return null;
+      try { return await hub.apiGet("/api/economy/live-ledger"); } catch (_) { return null; }
+    },
+
+    async startRun({ towerId, gateId, weaponInstanceId, startFloor = 1, endlessMode = false, useFreeTicket = false, useEmbersExplore = false, equippedTools = [] } = {}) {
       const hub = global.MoaathForgeHub;
       if (!hub) return { ok: false, messageAr: "بوابة الحدادة غير جاهزة." };
       const payload = {
@@ -39,9 +55,9 @@
         gate_id: gateId,
         weapon_instance_id: weaponInstanceId,
         start_floor: Math.max(1, Math.floor(Number(startFloor || 1))),
+        endless_mode: Boolean(endlessMode || Number(startFloor || 1) >= 501),
         use_free_ticket: Boolean(useFreeTicket),
         use_embers_explore: Boolean(useEmbersExplore),
-        warp_tool_id: warpToolId || null,
         equipped_tools: Array.isArray(equippedTools) ? equippedTools.slice(0, 3) : []
       };
       const res = await hub.apiPost("/api/tower/start", payload, { idempotent: true });

@@ -14,6 +14,7 @@
     "js/tower_roguelike_blessings_v3.js",
     "js/anvil_share_card_v3.js",
     "js/hero_room_ui_v3.js",
+    "js/anvil_thrones_ledger_v3.js",
     "js/extraction_tower_ui.js",
     "js/blacksmith_voice_engine.js",
     "js/blacksmith_3d_stage.js",
@@ -102,7 +103,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=142";
+      s.src = src + "?v=143";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -284,9 +285,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.9.1",
-    build: 142,
-    catalogVersion: "2.9.0",
+    version: "3.0.0",
+    build: 143,
+    catalogVersion: "3.0.0",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -639,11 +640,70 @@
       }
       if (global.MoaathExtractionTowerUI) {
         global.MoaathExtractionTowerUI.towerViewMode = "ascent";
+        global.MoaathExtractionTowerUI.soloTowerId = towerId || "tower_flame_ash";
       }
-      return this.open("towers");
+      return this.open("towers", null, { soloTowerId: towerId || "tower_flame_ash" });
     },
 
-    async open(tabName, subWing = null) {
+    _configureRoomChrome(tabName, opts = {}) {
+      const tabsBar = document.getElementById("ma-hub-tabs");
+      const titleSpan = document.getElementById("ma-hub-room-title");
+      const closeBtn = document.getElementById("ma-hub-close-btn");
+      if (!tabsBar) return;
+      const isSoloTower = tabName === "towers" && Boolean(opts.soloTowerId || (global.MoaathExtractionTowerUI && global.MoaathExtractionTowerUI.soloTowerId));
+      if (closeBtn) closeBtn.textContent = isSoloTower ? "← الوادي" : "إغلاق ✕";
+
+      const allBtns = Array.from(tabsBar.querySelectorAll(".ma-hub-tab"));
+      if (isSoloTower || tabName === "hero") {
+        tabsBar.style.display = "none";
+        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.0.0" : "🗼 غرفة البرج المستقلة • v3.0.0";
+      } else if (tabName === "forge" || tabName === "blacksmith") {
+        tabsBar.style.display = "flex";
+        allBtns.forEach((b) => {
+          const dt = b.getAttribute("data-tab");
+          b.style.display = (dt === "forge" || dt === "blacksmith") ? "" : "none";
+        });
+        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.0.0";
+      } else if (tabName === "market" || tabName === "thrones") {
+        tabsBar.style.display = "flex";
+        allBtns.forEach((b) => {
+          const dt = b.getAttribute("data-tab");
+          b.style.display = (dt === "market" || dt === "thrones") ? "" : "none";
+        });
+        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.0.0";
+      } else {
+        tabsBar.style.display = "flex";
+        allBtns.forEach((b) => {
+          const dt = b.getAttribute("data-tab");
+          b.style.display = (dt === "towers" || dt === "thrones") ? "" : "none";
+        });
+        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.0.0";
+      }
+    },
+
+    _updateSmartActionDots() {
+      try {
+        const ps = this.playerState;
+        if (!ps) return;
+        const ingots = Number((ps.wallet && ps.wallet.withdrawable_balance) || ps.arena_points || 0);
+        const embers = Number((ps.wallet && ps.wallet.bonus_balance) || 0);
+        const hp = ps.hero_profile || {};
+        const heroReady = (hp.level < 50 && ingots >= Number(hp.next_level_ingots || 10)) || embers >= 25 || Number(hp.rare_chest_keys || 0) > 0;
+        const now = Date.now();
+        const forgeReady = Array.isArray(ps.forge_queue) && ps.forge_queue.some((j) => j && !j.claimed && Number(j.finish_at || 0) <= now);
+        const dotH = document.getElementById("dockDotHero");
+        const dotF = document.getElementById("dockDotForge");
+        if (dotH) dotH.style.display = heroReady ? "block" : "none";
+        if (dotF) dotF.style.display = forgeReady ? "block" : "none";
+      } catch (_) {}
+    },
+
+    async open(tabName, subWing = null, opts = {}) {
+      if (tabName !== "towers" && global.MoaathExtractionTowerUI) {
+        global.MoaathExtractionTowerUI.soloTowerId = null;
+      } else if (tabName === "towers" && !opts.soloTowerId && global.MoaathExtractionTowerUI) {
+        global.MoaathExtractionTowerUI.soloTowerId = null;
+      }
       if (!this.mounted) this.mount();
       if (tabName) this.activeTab = tabName;
       if (tabName === "blacksmith" && subWing && global.MoaathBlacksmithKB && typeof global.MoaathBlacksmithKB.setWing === "function") {
@@ -663,6 +723,7 @@
           }
           this._refreshHeaderStatus();
         }
+        this._configureRoomChrome(this.activeTab, opts);
         this.renderTab(this.activeTab);
         await this.syncLiveData();
         // v2.8.2 (P0 #3): Never re-render or disturb DOM if user already launched an Extraction Tower run!
@@ -713,17 +774,17 @@
           <div class="ma-hub-header">
             <div class="ma-hub-title">
               <img src="assets/forge/npc_legendary_blacksmith.webp" alt="" style="width:28px;height:28px;object-fit:contain;" onerror="this.style.display='none'" />
-              <span>أبراج السندان — Anvil Towers • v${this.version}</span>
+              <span id="ma-hub-room-title">أبراج السندان — Anvil Towers • v${this.version}</span>
             </div>
             <button type="button" class="ma-hub-close" id="ma-hub-close-btn">إغلاق ✕</button>
           </div>
           <div class="ma-hub-tabs" id="ma-hub-tabs">
-            <button type="button" class="ma-hub-tab active" data-tab="forge">⚒️ ورشة الحدادة</button>
+            <button type="button" class="ma-hub-tab active" data-tab="forge">⚒️ الأسلحة والخامات</button>
+            <button type="button" class="ma-hub-tab" data-tab="blacksmith">🧪 الأدوات وغورون</button>
             <button type="button" class="ma-hub-tab" data-tab="hero">🦸 غرفة البطل</button>
-            <button type="button" class="ma-hub-tab" data-tab="towers">🗼 الأبراج الخمسة</button>
-            <button type="button" class="ma-hub-tab" data-tab="tools">🎒 حقيبتي</button>
-            <button type="button" class="ma-hub-tab" data-tab="market">🏪 السوق</button>
-            <button type="button" class="ma-hub-tab" data-tab="blacksmith">🧙‍♂️ الحداد الأسطوري</button>
+            <button type="button" class="ma-hub-tab" data-tab="towers">🗼 الأبراج</button>
+            <button type="button" class="ma-hub-tab" data-tab="market">🏪 السوق الحر</button>
+            <button type="button" class="ma-hub-tab" data-tab="thrones">👑 العروش والدفتر</button>
           </div>
           <div class="ma-hub-body">
             <div class="ma-hub-status" id="ma-hub-status">جاري مزامنة رصيدك ومخزونك...</div>
@@ -914,9 +975,13 @@
       } else if (tab === "hero") {
         if (global.MoaathHeroRoomUI) global.MoaathHeroRoomUI.mount("ma-hub-content");
         else content.textContent = "جاري تحميل غرفة البطل...";
+      } else if (tab === "thrones") {
+        if (global.AnvilThronesLedgerV3) global.AnvilThronesLedgerV3.mount("ma-hub-content");
+        else content.textContent = "جاري تحميل عروش الأبراج والدفتر الحي...";
       } else if (tab === "blacksmith") {
         if (global.MoaathBlacksmithKB) global.MoaathBlacksmithKB.mount("ma-hub-content");
       }
+      this._updateSmartActionDots();
     },
 
     async init() {

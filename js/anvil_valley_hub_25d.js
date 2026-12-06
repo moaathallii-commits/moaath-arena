@@ -607,11 +607,8 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.9.1</span>
-          <div class="av25d-mode-toggle">
-            <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ الوادي</button>
-            <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>
-          </div>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v3.0.0</span>
+          <button type="button" id="av25d-thrones-top-btn" style="padding:5px 10px;border-radius:999px;border:1px solid #facc1588;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.68rem;font-weight:900;cursor:pointer;">👑 العروش والدفتر</button>
         </div>
       `;
 
@@ -833,6 +830,8 @@
       this._bindInteractions(root);
       const stBtn = root.querySelector("#av25d-story-btn");
       if (stBtn) stBtn.onclick = () => { if (global.AnvilStoryIntroV3) global.AnvilStoryIntroV3.open(0); };
+      const thTopBtn = root.querySelector("#av25d-thrones-top-btn");
+      if (thTopBtn) thTopBtn.onclick = () => { if (global.MoaathForgeHub) global.MoaathForgeHub.open("thrones"); };
       const orbHero = root.querySelector("#av25d-orb-hero");
       if (orbHero) orbHero.onclick = () => { if (global.MoaathForgeHub) global.MoaathForgeHub.open("hero"); };
       const hotBar = root.querySelector("#av25d-hot-tower-bar");

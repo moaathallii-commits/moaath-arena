@@ -546,7 +546,38 @@
             }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:18px;color:#94a3b8;font-size:12.5px;">لا توجد أسلحة مطابقة لهذا الفلتر حالياً — اجمع خامات من الأبراج أولاً!</div>`}
           </div>
         </div>
+
+        <div class="ma-panel" dir="rtl" style="margin-top:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;color:#7dd3fc;font-size:14px;">🪨 خاماتك المدمجة بالورشة</h3>
+            <button type="button" id="ma-wk-go-goron-sell" style="padding:4px 9px;border:1px solid #22c55e88;border-radius:8px;background:#0b1120;color:#86efac;font-size:10.5px;font-weight:800;cursor:pointer;">💰 بيع لغورون (100%)</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:7px;">
+            ${(() => {
+              const myMats = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.materials) || {};
+              const rows = Object.keys(liveMats).map((id) => {
+                const b = myMats[id] || {};
+                const std = Number(b.standard || 0);
+                const p2p = Number(b.p2p_only || 0);
+                const low = Number(b.low_grade || 0);
+                return { id, m: liveMats[id], std, p2p, low, tot: std + p2p + low };
+              }).filter((x) => x.tot > 0);
+              if (!rows.length) return `<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:11.5px;padding:10px;">لا توجد خامات بعد — اصعد البرج الأول لجمعها!</div>`;
+              return rows.map((x) => `
+                <div style="background:#0b1120;border:1px solid #334155;border-radius:9px;padding:7px;text-align:center;">
+                  <img src="${hub.resolveAssetIcon(x.id)}" style="width:28px;height:28px;object-fit:contain;" onerror="this.style.display='none'" />
+                  <div style="font-size:10.5px;font-weight:800;color:#fff;margin-top:2px;">${x.m.ar || x.id}</div>
+                  <div style="font-size:9.5px;color:#4ade80;">✦ أصلي: ${x.std}${x.p2p > 0 ? ` • 🏪 ${x.p2p}` : ""}</div>
+                  <div style="font-size:9.5px;color:#94a3b8;">⚒️ تصنيع: ${x.low}</div>
+                </div>
+              `).join("");
+            })()}
+          </div>
+        </div>
       `;
+
+      const goGoronSell = host.querySelector("#ma-wk-go-goron-sell");
+      if (goGoronSell) goGoronSell.onclick = () => hub.open("blacksmith", "buyback");
 
       const stdChk = host.querySelector("#ma-craft-std-only");
       if (stdChk) stdChk.addEventListener("change", () => { this.craftStandardOnly = Boolean(stdChk.checked); this.mount(containerId); });

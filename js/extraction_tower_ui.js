@@ -713,7 +713,11 @@
                       const dropNames = cpRes.new_drops.map((d) => `${global.MoaathForgeHub.getItemNameAr(d.item_id)} ×${d.qty}`).join(" • ");
                       const hotTag = cpRes.hot_tower_bonus_applied ? "🔥 " : "";
                       const xpTag = Number(cpRes.hero_xp_earned || 0) > 0 ? ` • +${cpRes.hero_xp_earned} XP بطل` : "";
-                      global.MoaathForgeHub.showToast(`${hotTag}🎁 طابق ${completedMilestone}: ${dropNames}${xpTag}`);
+                      if (cpRes.throne_claimed && cpRes.throne_claimed.title_ar) {
+                        global.MoaathForgeHub.showToast(`👑 اعتليت ${cpRes.throne_claimed.throne_name_ar} (ط${completedMilestone})! ستحصل على 1% من الخزينة 12 ليلاً!`);
+                      } else {
+                        global.MoaathForgeHub.showToast(`${hotTag}🎁 طابق ${completedMilestone}: ${dropNames}${xpTag}`);
+                      }
                     }
                     if ((cpRes.century_whisper_unlocked || completedMilestone % 100 === 0) && global.AnvilCenturyWhispersV3) {
                       const cw = cpRes.century_whisper_unlocked || { tower_id: (fc.activeRun && fc.activeRun.tower_id) || global.__ACTIVE_EXTRACTION_TOWER_ID__, floor: completedMilestone };
@@ -1563,12 +1567,18 @@
       const releases = (hub.liveCatalog && hub.liveCatalog.catalog_releases && hub.liveCatalog.catalog_releases.towers) || {};
       const isSandbox = Boolean(hub.playerState && hub.playerState.is_sandbox);
       const tickets = (hub.playerState && hub.playerState.daily_tickets) || { used: 0, max: 3, remaining: 3 };
-      const ownedWarpScrolls = ownedTools.filter((t) => t.template_id === "tool_warp_scroll" && Number(t.uses_remaining || 0) > 0);
-      const checkpointsMap = (hub.playerState && hub.playerState.tower_checkpoints) || {};
+      const activeSoloTid = this.soloTowerId || (global.MoaathTowerAscentMap && global.MoaathTowerAscentMap.selectedTowerId) || "tower_flame_ash";
+      const towerHighestMap = (hub.playerState && hub.playerState.tower_highest) || {};
+      const myTowerHi = Math.max(0, Math.floor(Number(towerHighestMap[activeSoloTid] || 0)));
+      const recStartsMap = (hub.playerState && hub.playerState.recommended_starts) || {};
+      const autoResumeFl = Number(recStartsMap[activeSoloTid] || (global.FORGE_CATALOG && global.FORGE_CATALOG.getResumeStartFloor ? global.FORGE_CATALOG.getResumeStartFloor(myTowerHi, false) : (myTowerHi > 10 ? Math.floor((myTowerHi - 10) / 5) * 5 : 1)));
       const unlockedFloorsSet = new Set([1]);
-      Object.values(checkpointsMap).forEach((tMap) => { Object.keys(tMap || {}).forEach((fl) => { const n = Number(fl); if (n > 1) unlockedFloorsSet.add(n); }); });
+      if (autoResumeFl > 1) unlockedFloorsSet.add(autoResumeFl);
+      if (myTowerHi >= 500 || isSandbox) unlockedFloorsSet.add(501);
       const unlockedFloorsList = Array.from(unlockedFloorsSet).sort((a, b) => a - b);
-      if (!this.selectedStartFloor || !unlockedFloorsSet.has(Number(this.selectedStartFloor))) this.selectedStartFloor = 1;
+      if (!this.selectedStartFloor || !unlockedFloorsSet.has(Number(this.selectedStartFloor))) {
+        this.selectedStartFloor = autoResumeFl > 1 ? autoResumeFl : 1;
+      }
       if (this.selectedGateId !== "silver") this.useEmbersExplore = false;
       const activeRun = client.activeRun;
       const pools = (client.poolsData && client.poolsData.pools) || {};
@@ -1719,9 +1729,9 @@
 
           ${unlockedFloorsList.length > 1 ? `
           <div style="margin-top:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0b1120;padding:6px 9px;border-radius:8px;border:1px solid #334155;">
-            <span style="font-size:11px;color:#7dd3fc;font-weight:800;">🚪 نقطة البداية (محطة حفظ):</span>
+            <span style="font-size:11px;color:#7dd3fc;font-weight:800;">🚪 استئناف ذكي (أعلى طابق − 10):</span>
             <select id="ma-start-floor-sel" style="background:#020617;color:#fde047;border:1px solid #38bdf866;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:800;">
-              ${unlockedFloorsList.map((fl) => `<option value="${fl}" ${Number(this.selectedStartFloor) === fl ? "selected" : ""}>طابق ${fl}${[100,200,300,400].includes(fl) ? " (يتطلب مخطوطة قفز)" : ""}</option>`).join("")}
+              ${unlockedFloorsList.map((fl) => `<option value="${fl}" ${Number(this.selectedStartFloor) === fl ? "selected" : ""}>${fl === 1 ? "طابق 1 (بداية جديدة)" : (fl >= 501 ? "👑 طابق 501+ (البرج اللانهائي للعرش)" : `طابق ${fl} (مجاني • −10 من ${myTowerHi})`)}</option>`).join("")}
             </select>
           </div>` : ""}
 
@@ -1907,16 +1917,14 @@
           btn.disabled = true;
           btn.textContent = "⏳ جاري فتح بوابة البرج...";
           const reqStartFl = Math.max(1, Number(this.selectedStartFloor || 1));
-          const needWarp = [100, 200, 300, 400].includes(reqStartFl);
-          const warpId = needWarp && ownedWarpScrolls[0] ? ownedWarpScrolls[0].instance_id : null;
           const res = await client.startRun({
             towerId,
             gateId: (tMeta && tMeta.gateId) || this.selectedGateId,
             weaponInstanceId: this.selectedWeaponId,
             startFloor: reqStartFl,
-            useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
-            useEmbersExplore: Boolean(this.useEmbersExplore && this.selectedGateId === "silver"),
-            warpToolId: warpId,
+            endlessMode: reqStartFl >= 501,
+            useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze" && reqStartFl === 1,
+            useEmbersExplore: Boolean(this.useEmbersExplore && this.selectedGateId === "silver" && reqStartFl === 1),
             equippedTools: this.selectedToolIds
           });
           if (global.MoaathForgeVfxSfx) {
@@ -1962,6 +1970,9 @@
               isMythic: Boolean(rar === "mythic" || (ow && String(ow.template_id || "").startsWith("wpn_mythic_")))
             };
           })(),
+          soloTowerMode: Boolean(this.soloTowerId),
+          towerHighestMap: (hub.playerState && hub.playerState.tower_highest) || {},
+          towerThronesMap: (hub.playerState && hub.playerState.tower_thrones) || {},
           tickets,
           getSupremeBossForTower: (tid) => this.getSupremeBossForTower(tid),
           formatCountdown,
@@ -2011,17 +2022,17 @@
               btnEl.removeAttribute("data-confirmed-overwrite");
               btnEl.disabled = true;
               btnEl.textContent = "⏳ جاري فتح بوابة البرج...";
-              const reqStartFl = Math.max(1, Number(this.selectedStartFloor || 1));
-              const needWarp = [100, 200, 300, 400].includes(reqStartFl);
-              const warpId = needWarp && ownedWarpScrolls[0] ? ownedWarpScrolls[0].instance_id : null;
+              const tHiNow = Math.max(0, Math.floor(Number((hub.playerState && hub.playerState.tower_highest && hub.playerState.tower_highest[towerId]) || 0)));
+              const autoFl = (global.FORGE_CATALOG && global.FORGE_CATALOG.getResumeStartFloor) ? global.FORGE_CATALOG.getResumeStartFloor(tHiNow, false) : 1;
+              const reqStartFl = (tMeta && tMeta.forceEndless) ? 501 : (this.useFreeTicket && towerId === "tower_flame_ash" ? 1 : Math.max(1, Number(this.selectedStartFloor || autoFl || 1)));
               const res = await client.startRun({
                 towerId,
                 gateId: (tMeta && tMeta.gateId) || this.selectedGateId,
                 weaponInstanceId: this.selectedWeaponId,
                 startFloor: reqStartFl,
-                useFreeTicket: this.useFreeTicket && this.selectedGateId === "bronze",
-                useEmbersExplore: Boolean(this.useEmbersExplore && this.selectedGateId === "silver"),
-                warpToolId: warpId,
+                endlessMode: Boolean((tMeta && tMeta.forceEndless) || reqStartFl >= 501),
+                useFreeTicket: this.useFreeTicket && towerId === "tower_flame_ash" && reqStartFl === 1,
+                useEmbersExplore: Boolean(this.useEmbersExplore && towerId === "tower_frost_storm" && reqStartFl === 1),
                 equippedTools: this.selectedToolIds
               });
               if (global.MoaathForgeVfxSfx) {

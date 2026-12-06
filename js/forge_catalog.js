@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "2.9.0";
+  const CATALOG_VERSION = "3.0.0";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -17,6 +17,7 @@ const ForgeCatalog = (function () {
 
   const ITEM_QUALITIES = Object.freeze({
     STANDARD: "standard",
+    P2P_ONLY: "p2p_only",
     LOW_GRADE: "low_grade"
   });
 
@@ -68,15 +69,19 @@ const ForgeCatalog = (function () {
   const ECONOMY_RULES = Object.freeze({
     ingotsPerUsd: 100,
     lootPoolWindowHours: 6,
-    // 75% 6h Rolling Pool | 8% Stabilization Reserve | 5% Four Legends Treasury | 12% Platform
+    // v3.0.0 Unified Split: 75% Same Tower Pool | 8% Tower 5 Treasury | 7% Stabilization Reserve | 10% Platform
     lootPoolInjectionRate: 0.75,
     lootPoolMaxAdminRate: 0.75,
-    stabilizationReserveRate: 0.08,
+    fourLegendsPoolRate: 0.08,
+    stabilizationReserveRate: 0.07,
+    platformSecuredMargin: 0.10,
     lootPoolSteadyShareOfEntry: 0.5625,
     lootPoolJackpotShareOfEntry: 0.1875,
-    fourLegendsPoolRate: 0.05,
-    platformSecuredMargin: 0.12,
-    maxSingleRunPoolDrawPct: 0.20, // v3.2.1: max 20% of available tower pool per run
+    // 80% of Legendary Blacksmith (Goron) net profit split equally across all 5 towers (16% each!)
+    blacksmithTowersShareRate: 0.80,
+    blacksmithPlatformRate: 0.12,
+    blacksmithReserveRate: 0.08,
+    maxSingleRunPoolDrawPct: 0.20, // Strictly < 20% of available tower pool per run
 
     // Net Profit Split (Zero-Drain Rule #2): 100% principal cash + 80% cash / 20% Embers on net profit
     netProfitCashShare: 0.80,
@@ -109,12 +114,16 @@ const ForgeCatalog = (function () {
     maxActiveToolSlots: 3,
     minSecondsPer5Floors: 20,
 
-    // v2.9.0: Weapon durability removed permanently (weapons are eternal once owned!)
+    // v3.0.0: Eternal durability + 75% repeat refund + 3x max new-floor cap + highest-10 resume + Tower Thrones (1% midnight)
     durabilityDisabled: true,
+    warpScrollRemoved: true,
+    resumeOffsetFloors: 10,            // Start from max(1, highest - 10)
     repeatFloorRefundRate: 0.75,       // 75% balanced pool-neutral recovery on repeated floors
-    maxRunEntryMultipleCap: 5.0,       // Up to 5x entryFee when pushing 20+ new floors
-    overflowDropRetentionRate: 0.40,   // -60% reduced craft-only drops on overflow + Hero XP
-    warpScrollCashCapBonus: 30,        // +30 ingots added to max cash cap when using Warp Scroll
+    maxRunEntryMultipleCap: 3.0,       // Max 3x entryFee on new floors (stepped 1.20 / 1.75 / 2.35 / 3.00)
+    overflowDropRetentionRate: 0.40,   // Single -60% reduction (exact 40% retention) + Hero XP
+    throneDailyPayoutRate: 0.01,       // 1% of tower pool at 12:00 AM midnight to Throne King
+    throneMinPoolIngots: 100,          // Minimum pool required for midnight 1% payout
+    throneActiveDaysLimit: 7,          // King must be active within last 7 days
     heroRevenueSplit: { platform: 0.75, reserve: 0.15, legends: 0.10 },
     repairEmbersCost: 0,
     repairDurabilityGain: 100,
@@ -171,6 +180,9 @@ const ForgeCatalog = (function () {
   const TOWERS = Object.freeze({
     tower_flame_ash: {
       id: "tower_flame_ash",
+      topRareMats: ["mat_boss_shard", "mat_volcanic_ash"],
+      throneNameAr: "عرش الرماد والحديد",
+      throneTitleAr: "👑 ملك الرماد",
       tier: 1,
       ar: "برج الرماد والحديد",
       type: "elemental",
@@ -198,6 +210,9 @@ const ForgeCatalog = (function () {
     },
     tower_frost_storm: {
       id: "tower_frost_storm",
+      topRareMats: ["mat_protect_stone", "mat_energy_core"],
+      throneNameAr: "عرش الصقيع الساكن",
+      throneTitleAr: "👑 ملك الصقيع",
       tier: 2,
       ar: "برج الصقيع الساكن",
       type: "elemental",
@@ -225,6 +240,9 @@ const ForgeCatalog = (function () {
     },
     tower_roots_venom: {
       id: "tower_roots_venom",
+      topRareMats: ["mat_goron_blueprint", "mat_blueprint"],
+      throneNameAr: "عرش العاصفة المسنّنة",
+      throneTitleAr: "👑 ملك العاصفة",
       tier: 3,
       ar: "برج العاصفة المسنّنة",
       type: "elemental",
@@ -252,6 +270,9 @@ const ForgeCatalog = (function () {
     },
     tower_dawn_eclipse: {
       id: "tower_dawn_eclipse",
+      topRareMats: ["mat_goron_blueprint", "mat_blank_rune"],
+      throneNameAr: "عرش السموم والكسوف",
+      throneTitleAr: "👑 ملك الكسوف",
       tier: 4,
       ar: "برج السموم والكسوف",
       type: "elemental",
@@ -279,6 +300,9 @@ const ForgeCatalog = (function () {
     },
     tower_four_legends: {
       id: "tower_four_legends",
+      topRareMats: ["mat_guardian_heart", "mat_anvil_essence"],
+      throneNameAr: "عرش السندان المطلق",
+      throneTitleAr: "👑 إمبراطور السندان",
       tier: 5,
       ar: "برج السندان المطلق",
       type: "four_legends",
@@ -372,7 +396,7 @@ const ForgeCatalog = (function () {
     tool_runic_aegis:      { id: "tool_runic_aegis",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "درع الصدّ الروني",          rarity: "epic",      maxUses: 3, usableIn: "tower_run",     icon: "assets/forge/tool_runic_aegis.webp",      defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 24, blacksmithRecipe: { mat_steel: 3, mat_boss_shard: 1 }, effectAr: "يمتص هجمة زعيم ويعكس 20% من ضررها" },
     tool_safe_pouch:       { id: "tool_safe_pouch",       kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "حقيبة الجيب الآمن الإضافي", rarity: "rare",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_safe_pouch.webp",       defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 20, blacksmithRecipe: { mat_scrap: 6, mat_steel: 2 },      effectAr: "خانة حماية إضافية في الجيب الآمن طوال الجولة" },
     tool_hunter_charm:     { id: "tool_hunter_charm",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "تميمة حظ الصياد",           rarity: "epic",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_hunter_charm.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 25, blacksmithRecipe: { mat_boss_shard: 1, mat_steel: 2 }, effectAr: "+25% فرصة سقوط مواد أندر خلال الجولة" },
-    tool_warp_scroll:      { id: "tool_warp_scroll",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مخطوطة القفز للبوابة",      rarity: "epic",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_warp_scroll.webp",      defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 30, blacksmithRecipe: { mat_energy_core: 1, mat_boss_shard: 1 }, effectAr: "تسمح بالقفز مباشرةً لآخر مئوية مفتوحة بالبرج" },
+    tool_warp_scroll:      { id: "tool_warp_scroll",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مخطوطة القفز (ملغاة)",      rarity: "epic",      maxUses: 1, usableIn: "retired",       icon: "assets/forge/tool_warp_scroll.webp",      defaultStatus: "retired",   defaultSeasonTag: "ملغاة في v3.0", fixedSellPrice: 0,  blacksmithRecipe: { mat_energy_core: 1 }, effectAr: "أُلغيت — الاستئناف الآن مجاني تلقائياً من (أعلى طابق − 10)" },
     tool_overforge_elixir: { id: "tool_overforge_elixir", kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "إكسير الصهر الفائق",        rarity: "epic",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_field_oil.webp",        defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 18, embersPrice: 24, blacksmithRecipe: { mat_crude_oil: 2, mat_steel: 2 },   effectAr: "يرفع مستوى سلاحك +3 مستويات مؤقتاً (+36% ضرر) لمدة 10 ثوانٍ" },
     tool_golden_surge:     { id: "tool_golden_surge",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "جرعة الاندفاع الذهبي",      rarity: "epic",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_guild_elixir.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 20, embersPrice: 26, blacksmithRecipe: { mat_steel: 2, mat_energy_core: 1 }, effectAr: "تضاعف شحن المهارة ومضاعف الكومبو ×1.5 لمدة 12 ثانية" },
     tool_guild_elixir:     { id: "tool_guild_elixir",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "جرعة الاندفاع الذهبي (قديم)", rarity: "rare",    maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_guild_elixir.webp",     defaultStatus: "retired",   defaultSeasonTag: "محدّث لجرعة الاندفاع", fixedSellPrice: 20, blacksmithRecipe: { mat_crude_oil: 3, mat_steel: 1 }, effectAr: "تعمل كجرعة الاندفاع الذهبي (×1.5 كومبو وشحن لـ 12ث)" },
@@ -592,6 +616,18 @@ const ForgeCatalog = (function () {
     const utilityBonus = Math.round(stats.critPct * 4 + stats.skillChargePct * 3 + stats.hazardResistPct * 3 + stats.startTimeSec * 12 + stats.floorTimeSec * 25);
     stats.powerScore = Math.max(100, Math.round(totalMult * 100 + utilityBonus));
     return stats;
+  }
+
+
+  function getResumeStartFloor(highestFloor, wantEndless = false) {
+    const hi = Math.max(0, Math.floor(Number(highestFloor || 0)));
+    if (wantEndless && hi >= 500) {
+      if (hi <= 510) return 501;
+      return Math.max(501, Math.floor((hi - 10) / 5) * 5 + 1);
+    }
+    if (hi <= 10) return 1;
+    // Start at highest - 10 aligned down to nearest multiple of 5 (e.g., highest 100 -> 90; highest 25 -> 15)
+    return Math.max(1, Math.min(490, Math.floor((hi - 10) / 5) * 5));
   }
 
   const MATERIAL_ALIASES = Object.freeze({
@@ -882,13 +918,14 @@ const ForgeCatalog = (function () {
     getHeroNextLevelXp,
     applyHeroXpGain,
     computeHeroStats,
+    getResumeStartFloor,
     getElementMultiplier
   };
 })();
 
 if (typeof window !== "undefined") {
-  ForgeCatalog.appVersion = "2.9.0";
-  ForgeCatalog.build = 141;
+  ForgeCatalog.appVersion = "3.0.0";
+  ForgeCatalog.build = 143;
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {
       id: "npc_legendary_blacksmith",

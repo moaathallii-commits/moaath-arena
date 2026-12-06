@@ -478,7 +478,7 @@
 
       const {
         hub, towers, releases, isSandbox, pools, fourTreasury,
-        activeRun, liveMats, gateOptions, selectedGateId, useFreeTicket, selectedWeaponMeta,
+        activeRun, liveMats, gateOptions, selectedGateId, useFreeTicket, selectedWeaponMeta, soloTowerMode, towerHighestMap, towerThronesMap,
         tickets, getSupremeBossForTower, formatCountdown, onSelectGate,
         onStartTower, onResumeRun, onOpenBossRoadmap
       } = ctx;
@@ -590,7 +590,22 @@
       }).join("");
 
       host.innerHTML = `
-        <div class="tam-tower-tabs">${towerTabsHtml}</div>
+        ${soloTowerMode ? `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;">
+            <button type="button" id="tam-back-valley-btn" style="padding:6px 11px;border:1px solid #475569;border-radius:9px;background:#0b1120;color:#fde047;font-size:11px;font-weight:900;cursor:pointer;">← العودة إلى الوادي</button>
+            <span style="font-size:10.5px;color:#94a3b8;font-weight:800;">غرفة البرج المستقلة • استئناف من (أعلى طابق − 10)</span>
+          </div>
+        ` : `<div class="tam-tower-tabs">${towerTabsHtml}</div>`}
+        ${(() => {
+          const th = (towerThronesMap && towerThronesMap[tower.id]) || null;
+          const myHi = Math.max(0, Number((towerHighestMap && towerHighestMap[tower.id]) || 0));
+          const pNow = isFour ? Number((fourTreasury && fourTreasury.pool_amount) || 0) : Number((poolObj && poolObj.remaining_loot_pool) || 0);
+          const onePct = pNow >= 100 ? (pNow * 0.01).toFixed(1) : "0";
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 9px;border-radius:10px;background:rgba(250,204,21,0.10);border:1px solid #facc1566;margin-bottom:7px;font-size:10.5px;">
+            <span style="color:#fde047;font-weight:900;">${th ? `👑 ملك العرش: ${th.king_name || "بطل"} (ط${th.floor})` : "👑 عرش البرج شاغر (يُفتح بعد ط500)"}</span>
+            <span style="color:#4ade80;font-weight:800;white-space:nowrap;">1% ليلاً: ${onePct} 🪙 • قمتك: ط${myHi}</span>
+          </div>`;
+        })()}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border-radius:11px;background:rgba(15,23,42,0.92);border:1px solid ${pal.accent}66;margin-bottom:8px;font-size:11px;">
           <div>
             <div style="font-weight:900;color:#fff;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span>${pal.icon} ${tower.ar || tower.nameAr || tower.id}</span>${isHotHere ? `<span style="font-size:9.5px;padding:1px 7px;border-radius:999px;background:rgba(249,115,22,0.22);border:1px solid #f97316;color:#fde047;">🔥 برج متوهّج (+20% خامات نادرة)</span>` : ""}</div>
@@ -649,8 +664,20 @@
             : (activeRun && activeRun.tower_id === tower.id
               ? `<button type="button" id="tam-resume-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">▶️ متابعة جولتك النشطة في ${pal.shortAr} (ط${activeFloorHere})</button>`
               : `<button type="button" id="tam-start-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,${pal.accent},#1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);">⚔️ ابدأ الصعود في ${pal.shortAr} (${useFreeTicket && tower.id === "tower_flame_ash" && activeGate.id === "bronze" && tickets.remaining > 0 ? "🎫 تذكرة مجانية" : activeGate.fee})</button>`)}
+          ${(!isLocked && (Number((towerHighestMap && towerHighestMap[tower.id]) || 0) >= 500 || isSandbox)) ? `
+            <button type="button" id="tam-endless-btn" style="width:100%;padding:9px;margin-top:6px;border:1.5px solid #facc15;border-radius:11px;background:linear-gradient(135deg,#b45309,#7e22ce);color:#fef08a;font-weight:900;font-size:12px;cursor:pointer;">
+              👑 صعود البرج اللانهائي (ط501+) — التنافس على العرش و1% ليلاً
+            </button>
+          ` : ""}
         </div>
       `;
+
+      const backValBtn = host.querySelector("#tam-back-valley-btn");
+      if (backValBtn) backValBtn.onclick = () => { if (hub && typeof hub.close === "function") hub.close(); };
+      const endlessBtn = host.querySelector("#tam-endless-btn");
+      if (endlessBtn && typeof onStartTower === "function") {
+        endlessBtn.onclick = () => onStartTower(Object.assign({}, tower, { forceEndless: true }), endlessBtn);
+      }
 
       const bgImg = host.querySelector("#tam-bg-img");
       if (bgImg) {
