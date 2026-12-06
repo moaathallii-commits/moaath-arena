@@ -1,5 +1,5 @@
-// Anvil Towers (أبراج السندان) — Production Offline-First Service Worker v3.0.2 (Build #145)
-const CACHE_NAME = "anvil-towers-v302-b145";
+// Anvil Towers (أبراج السندان) — Production Offline-First Service Worker v3.0.3 (Build #146)
+const CACHE_NAME = "anvil-towers-v303-b146";
 const CORE_SHELL_ASSETS = [
   "./",
   "./index.html",

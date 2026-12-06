@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>غرفة قيادة أبراج السندان — Anvil Command Center v3.0.2</title>
+  <title>غرفة قيادة أبراج السندان — Anvil Command Center v3.0.3</title>
   <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
   <style>
     :root {
@@ -38,7 +38,7 @@
     }
     .adm-title { display: flex; align-items: center; gap: 9px; }
     .adm-title img { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--gold); }
-    .adm-title h1 { margin: 0; font-size: 16px; color: var(--gold-l); }
+    .adm-title h1 { margin: 0; font-size: 14.5px; color: var(--gold-l); line-height: 1.3; }
     .adm-sub { font-size: 11px; color: var(--cyan); font-weight: 700; }
     .pill {
       display: inline-flex; align-items: center; gap: 5px;
@@ -122,7 +122,7 @@
         <img src="./assets/branding/anvil_towers_icon_192.png" alt="أبراج السندان" onerror="this.style.display='none'" />
         <div>
           <h1>🛡️ غرفة قيادة أبراج السندان — Command Center</h1>
-          <div class="adm-sub">Phase 2-3 • v3.0.2 (Build #145 — Full 8-Tab War Room) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
+          <div class="adm-sub">Phase 2-3 • v3.0.3 (Build #146 — Full 8-Tab War Room) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -504,12 +504,12 @@
         <label style="margin-top:6px;">رابط التحميل المباشر من GitHub Releases (APK URL):</label>
         <input id="t7ApkUrl" type="text" dir="ltr" placeholder="https://github.com/moaathallii-commits/moaath-arena/releases/download/..." />
         <label style="margin-top:6px;">ملاحظات التحديث (Changelog):</label>
-        <input id="t7Changelog" type="text" value="إصدار v3.0.2: تحسين 60 FPS + Input Buffering 180ms + غرفة القيادة الكاملة" />
+        <input id="t7Changelog" type="text" value="إصدار v3.0.3: تحسين 60 FPS + Input Buffering 180ms + غرفة القيادة الكاملة" />
         <div class="row">
           <label style="display:flex;align-items:center;gap:6px;margin:0;color:#fca5a5;">
             <input id="t7ForceUpd" type="checkbox" style="width:auto;" /> إجبار التحديث (Force Update)
           </label>
-          <button type="button" class="btn outline" onclick="document.getElementById('t7VerCode').value='145';document.getElementById('t7VerName').value='2.8.1';document.getElementById('t7Changelog').value='إصدار v3.0.2: فتح الأبراج السريع + Input Buffering 180ms + الأبطال الـ 18';showToast('تمت تعبئة بيانات v3.0.2 (#145) — أضف رابط الـ APK واضغط نشر.');">✨ تعبئة v3.0.2 (#145)</button>
+          <button type="button" class="btn outline" onclick="document.getElementById('t7VerCode').value='146';document.getElementById('t7VerName').value='2.8.1';document.getElementById('t7Changelog').value='إصدار v3.0.3: فتح الأبراج السريع + Input Buffering 180ms + الأبطال الـ 18';showToast('تمت تعبئة بيانات v3.0.3 (#146) — أضف رابط الـ APK واضغط نشر.');">✨ تعبئة v3.0.3 (#146)</button>
           <button type="button" class="btn gold" onclick="t7SaveRelease()">🚀 نشر تنبيه التحديث للتطبيقات</button>
         </div>
       </div>
@@ -585,7 +585,7 @@
           <span>الاحتفاظ بحسابات المختبرين وترقيتهم إلى Founder + 200 🔥 جمر</span>
         </label>
         <div class="row">
-          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v3.0.2</button>
+          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v3.0.3</button>
         </div>
       </div>
     </section>
@@ -783,7 +783,7 @@
         fetch(fUrl + "/api/health").then((r) => r.json()).catch((e) => ({ error: String(e) }))
       ]);
       logOut({ arena_worker: aRes, forge_worker: fRes });
-      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v3.0.2)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
+      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v3.0.3)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
     }
 
     async function refreshAll() {
@@ -875,8 +875,8 @@
               <strong style="color:#fde047;">${t.txId} • ${t.displayName || t.phone}</strong>
               <span style="color:#4ade80;font-weight:900;">+${fmt(t.coins)} سبيكة</span>
             </div>
-            <div style="font-size:11.5px;color:#cbd5e1;margin:4px 0;">رقم العملية: <b dir="ltr" style="color:#7dd3fc;">${t.txRef || "—"}</b> • هاتف: <b dir="ltr">${t.phone || "—"}</b></div>
-            ${t.receiptDataUrl ? `<div style="margin:6px 0;"><img src="${t.receiptDataUrl}" alt="إيصال التحويل" style="max-height:140px;max-width:100%;border-radius:8px;border:1px solid #38bdf888;cursor:pointer;" onclick="window.open(this.src,'_blank')" /></div>` : '<div style="font-size:10.5px;color:#fbbf24;margin-bottom:4px;">⚠️ بدون لقطة إيصال مرفقة</div>'}
+            <div style="font-size:11.5px;color:#cbd5e1;margin:4px 0;">هاتف اللاعب: <b dir="ltr" style="color:#7dd3fc;">${t.phone || "—"}</b> • الحالة: قيد المراجعة</div>
+            ${t.receiptDataUrl ? `<div style="margin:6px 0;"><img src="${t.receiptDataUrl}" alt="إيصال التحويل" style="max-height:150px;max-width:100%;border-radius:9px;border:1.5px solid #38bdf899;cursor:pointer;" onclick="openReceiptLightbox(this.src, '${t.txId} • +${fmt(t.coins)} سبيكة')" /><div style="font-size:10px;color:#7dd3fc;margin-top:2px;">🔍 اضغط على الإيصال لتكبيره داخل الشاشة</div></div>` : '<div style="font-size:10.5px;color:#fbbf24;margin-bottom:4px;">⚠️ بدون لقطة إيصال مرفقة</div>'}
             <div class="row">
               <button type="button" class="btn ok" onclick="resolveTopup('${t.txId}','approve')">✅ اعتماد (+1× تدوير + توثيق)</button>
               <button type="button" class="btn danger" onclick="resolveTopup('${t.txId}','reject')">❌ رفض</button>
@@ -1032,8 +1032,8 @@
       }
     }
 
-    // v3.0.2 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
-    // v3.0.2 (P0): Direct Browser-to-Forge Auth via shared RTDB Admin Session (avoids Cloudflare Error 1042 HTTP 404!)
+    // v3.0.3 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
+    // v3.0.3 (P0): Direct Browser-to-Forge Auth via shared RTDB Admin Session (avoids Cloudflare Error 1042 HTTP 404!)
     async function runAdminThronePayout300(force = false) {
       const rawBase = val("forgeUrl") || "https://moaath-arena-forge-worker.moaathallii.workers.dev";
       const mUrl = rawBase.match(/https?:\/\/[a-zA-Z0-9.-]+(?::\d+)?/);
@@ -1298,7 +1298,7 @@
         const h = hRes.health;
         hBox.innerHTML = `
           <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));">
-            <div class="kpi"><div class="kpi-lbl">إصدار الخادم</div><div class="kpi-val" style="color:#fde047;">${h.workerVersion || "v3.0.2"}</div></div>
+            <div class="kpi"><div class="kpi-lbl">إصدار الخادم</div><div class="kpi-val" style="color:#fde047;">${h.workerVersion || "v3.0.3"}</div></div>
             <div class="kpi"><div class="kpi-lbl">زمن Firebase</div><div class="kpi-val" style="color:${h.firebaseConnected ? "#4ade80" : "#ef4444"};">${fmt(h.firebaseLatencyMs)}ms</div></div>
             <div class="kpi"><div class="kpi-lbl">كاش الأصوات</div><div class="kpi-val">${h.voiceCachedCount}/${h.voiceQueueSize}</div></div>
             <div class="kpi"><div class="kpi-lbl">جلسات نشطة</div><div class="kpi-val">${fmt(h.activeSessionsCount)}</div></div>
@@ -1377,6 +1377,26 @@
       refreshAll();
     } else {
       updateAuthPill(false);
+    }
+  </script>
+
+  <div id="admReceiptLightbox" class="hidden" onclick="if(event.target===this)this.classList.add('hidden')" style="position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;">
+    <div style="width:100%;max-width:520px;background:#0b1222;border:1.5px solid #38bdf8;border-radius:16px;padding:12px;text-align:center;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong id="admLightboxTitle" style="color:#fde047;font-size:13px;">معاينة إيصال شام كاش</strong>
+        <button type="button" class="btn danger" style="min-width:auto;flex:0;padding:5px 12px;" onclick="document.getElementById('admReceiptLightbox').classList.add('hidden')">✕ إغلاق</button>
+      </div>
+      <img id="admLightboxImg" src="" alt="إيصال" style="max-width:100%;max-height:74vh;border-radius:10px;object-fit:contain;background:#000;" />
+    </div>
+  </div>
+  <script>
+    function openReceiptLightbox(src, title) {
+      const box = document.getElementById('admReceiptLightbox');
+      const img = document.getElementById('admLightboxImg');
+      const ttl = document.getElementById('admLightboxTitle');
+      if (img) img.src = src || '';
+      if (ttl) ttl.textContent = title || 'معاينة إيصال شام كاش';
+      if (box) box.classList.remove('hidden');
     }
   </script>
 </body>
