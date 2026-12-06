@@ -35,11 +35,15 @@
     haptic(ms = 12) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {} },
     invalid() { this.tone(180, 0.11, "sawtooth", 0.08, 120); this.haptic([15, 20, 15]); },
     match(combo = 1) {
-      const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
-      const f = scale[Math.max(0, Math.min(scale.length - 1, (combo || 1) - 1))];
-      this.tone(f, 0.11, "triangle", 0.15, f * 1.18);
-      if (combo >= 3) setTimeout(() => this.tone(f * 1.5, 0.09, "sine", 0.11), 38);
-      this.haptic(combo >= 2 ? 22 : 10);
+      // v2.8.3: Musical Ascending Combo Pitch (semitone rise + fifth harmonic sparkle on x3+ + octave shimmer on x5+)
+      const c = Math.max(1, Math.min(12, Math.floor(Number(combo || 1))));
+      const semitones = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19][c - 1] || 0;
+      const f = 440 * Math.pow(2, semitones / 12);
+      this.tone(f, 0.11, "triangle", 0.15, f * 1.12);
+      if (c >= 2) setTimeout(() => this.tone(f * 1.25, 0.08, "sine", 0.10), 28);
+      if (c >= 3) setTimeout(() => this.tone(f * 1.5, 0.10, "sine", 0.12), 54);
+      if (c >= 5) setTimeout(() => this.tone(f * 2.0, 0.12, "triangle", 0.11), 82);
+      this.haptic(c >= 4 ? [14, 18, 22] : (c >= 2 ? 20 : 10));
     },
     special() {
       this.tone(240, 0.2, "sawtooth", 0.16, 820);
@@ -523,7 +527,7 @@
       if (!engine || engine.status !== "playing" || isAnimating) return;
       hintPair = engine.board.findBestHint();
       if (hintPair) renderBoard(engine.board.getSnapshot(), false);
-    }, 3200);
+    }, 2500);
   }
 
   function triggerShockwave() {
@@ -625,7 +629,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.8.2 • Build #137</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.8.3 • Build #138</div>
         </div>
       </div>
 
@@ -1959,7 +1963,12 @@
       }
       const finBtn = document.getElementById("tmFinishCloseBtn");
       if (finBtn) {
-        finBtn.textContent = isPracOrDaily93 ? "✅ العودة للوبي" : "✅ العودة للوبي (تم الاعتماد)";
+        finBtn.textContent = isPracOrDaily93 ? "✅ العودة للوبي" : "⏳ جاري اعتماد النتيجة...";
+        if (submitPromise93) {
+          submitPromise93.finally(() => {
+            if (finBtn) finBtn.textContent = "✅ العودة للوبي (تم الاعتماد)";
+          });
+        }
         finBtn.onclick = async () => {
           if (submitPromise93) {
             finBtn.disabled = true;
@@ -2013,6 +2022,14 @@
     }
     return false;
   }
+
+  setTimeout(() => {
+    try {
+      if (window.TowerPixiAtlas99 && typeof window.TowerPixiAtlas99.getTextures === "function") {
+        window.TowerPixiAtlas99.getTextures();
+      }
+    } catch (_) {}
+  }, 1400);
 
   window.MoaathTowerUI = { version: "5.4", launch, close: closeUI, syncBoard, refreshMetrics: () => { if (engine && engine.board) { refreshCachedMetrics(engine.board.cols, engine.board.rows); renderBoard(engine.board.getSnapshot(), false); } }, isAnimatingNow: () => isAnimating };
 })();

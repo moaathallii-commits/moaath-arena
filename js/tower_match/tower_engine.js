@@ -160,12 +160,13 @@
       this.globalScoreBoostPct = Math.max(0, Math.min(300, Number(config.scoreBoostPct || 0)));
       this.globalScoreBoostMult = 1 + (this.globalScoreBoostPct / 100);
       const scfg = (config.supremeConfig && typeof config.supremeConfig === "object") ? config.supremeConfig : {};
+      // v2.8.3: Balanced Supreme Guardian HP (420 default) & 35% phase-1 damage rate for exciting, winnable boss duels
       this.supremeConfig = {
-        baseHp: Math.max(200, Math.min(50000, Math.round(Number(scfg.baseHp || 900)))),
-        phase1RatePct: Math.max(1, Math.min(100, Number(scfg.phase1RatePct ?? 20))),
-        rageTriggerPct: Math.max(5, Math.min(60, Number(scfg.rageTriggerPct ?? 10))),
-        phase2RatePct: Math.max(1, Math.min(50, Number(scfg.phase2RatePct ?? 1))),
-        rageHazardSec: Math.max(1.0, Math.min(10.0, Number(scfg.rageHazardSec ?? 2.0)))
+        baseHp: Math.max(200, Math.min(50000, Math.round(Number(scfg.baseHp || 420)))),
+        phase1RatePct: Math.max(1, Math.min(100, Number(scfg.phase1RatePct ?? 35))),
+        rageTriggerPct: Math.max(5, Math.min(60, Number(scfg.rageTriggerPct ?? 12))),
+        phase2RatePct: Math.max(1, Math.min(50, Number(scfg.phase2RatePct ?? 12))),
+        rageHazardSec: Math.max(1.0, Math.min(10.0, Number(scfg.rageHazardSec ?? 2.5)))
       };
       this.supremeRageThresholdHp = Math.max(1, Math.round(this.supremeConfig.baseHp * (this.supremeConfig.rageTriggerPct / 100)));
       this.supremeVictory = false;
@@ -764,8 +765,8 @@
 
       // v104: حفظ كامل النقاط المكسورة دون أي خصم لاحق وتفعيل صحة وبوابة الغضب من إعدادات الإدارة
       this.bankedSafeScore = Math.max(this.bankedSafeScore, this.score);
-      const scfg = this.supremeConfig || { baseHp: 900, phase1RatePct: 20, rageTriggerPct: 10, phase2RatePct: 1, rageHazardSec: 2.0 };
-      this.guardianMaxHp = Math.max(200, Math.round(Number(scfg.baseHp || 900)));
+      const scfg = this.supremeConfig || { baseHp: 420, phase1RatePct: 35, rageTriggerPct: 12, phase2RatePct: 12, rageHazardSec: 2.5 };
+      this.guardianMaxHp = Math.max(200, Math.round(Number(scfg.baseHp || 420)));
       this.guardianHp = this.guardianMaxHp;
       this.supremeRageThresholdHp = Math.max(1, Math.round(this.guardianMaxHp * (Number(scfg.rageTriggerPct || 10) / 100)));
       this._supremeRageHazardTimer = Number(scfg.rageHazardSec || 2.0);
@@ -1125,7 +1126,8 @@
         bombReflectDmg;
 
       const baseFinalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
-      const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * this.getSupremeRate())) : baseFinalDmg;
+      const effSupRate = (this.supremePhase === 1 && (t.specialsTriggered > 0 || t.maxCombo >= 3)) ? Math.max(0.45, this.getSupremeRate()) : this.getSupremeRate();
+      const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * effSupRate)) : baseFinalDmg;
 
       let addedSec = 0;
       if (byType.clock > 0) addedSec += byType.clock * (0.9 + clockExtra + (bMod.clockTileBonusSec || 0)) * clockModMult;
