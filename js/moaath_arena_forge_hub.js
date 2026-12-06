@@ -100,7 +100,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=136";
+      s.src = src + "?v=137";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -124,7 +124,7 @@
       }
       #ma-forge-fab img { width: 24px; height: 24px; object-fit: contain; }
       #ma-forge-modal {
-        position: fixed; inset: 0; z-index: 99999; display: none; flex-direction: column;
+        position: fixed; inset: 0; z-index: 99980; display: none; flex-direction: column;
         background: radial-gradient(circle at top, #131f3a 0%, #060a16 62%);
         color: #f8fafc; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; direction: rtl;
       }
@@ -174,14 +174,14 @@
       }
       /* Bottom-docked Toast: never overlaps header, close button, or tab bar */
       .ma-hub-toast {
-        position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100020;
+        position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 100060;
         padding: 10px 16px; border-radius: 12px; background: rgba(10, 16, 32, 0.98); border: 1.5px solid #38bdf8;
         color: #f8fafc; font-size: 12.5px; font-weight: 800; box-shadow: 0 10px 30px rgba(0,0,0,0.85);
         display: none; direction: rtl; max-width: 92vw; text-align: center; line-height: 1.5;
       }
       /* Dedicated RPG Sub-Modal (Anvil, Extraction Report, Dismantle) */
       #ma-sub-modal {
-        position: fixed; inset: 0; z-index: 100010; display: none; align-items: center; justify-content: center;
+        position: fixed; inset: 0; z-index: 99985; display: none; align-items: center; justify-content: center;
         padding: 14px; background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(5px); direction: rtl;
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
       }
@@ -282,9 +282,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.8.1",
-    build: 136,
-    catalogVersion: "2.8.1",
+    version: "2.8.2",
+    build: 137,
+    catalogVersion: "2.8.2",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -661,6 +661,8 @@
         }
         this.renderTab(this.activeTab);
         await this.syncLiveData();
+        // v2.8.2 (P0 #3): Never re-render or disturb DOM if user already launched an Extraction Tower run!
+        if (global.__MOAATH_EXTRACTION_ACTIVE__ || !modal.classList.contains("open")) return;
         this.renderTab(this.activeTab);
       }
     },

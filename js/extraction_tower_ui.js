@@ -1103,6 +1103,49 @@
       this.launchExtractionGameplay(syntheticRun, tMeta, { isBossTest: true });
     },
 
+    _showFatalDiagnosticBanner(title, errMsg) {
+      try {
+        let el = document.getElementById("ma-diag-banner-282");
+        if (!el) {
+          el = document.createElement("div");
+          el.id = "ma-diag-banner-282";
+          el.style.cssText = "position:fixed;left:10px;right:10px;top:14px;z-index:9999999;background:rgba(127,29,29,0.97);border:2px solid #f87171;border-radius:12px;padding:11px 13px;color:#fff;direction:rtl;font-family:system-ui,sans-serif;box-shadow:0 12px 36px rgba(0,0,0,0.9);";
+          document.body.appendChild(el);
+        }
+        el.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+            <strong style="color:#fde047;font-size:12.5px;">${title || "⚠️ خطأ في فتح البرج"}</strong>
+            <button type="button" onclick="this.closest('#ma-diag-banner-282').remove()" style="padding:2px 8px;border:none;border-radius:6px;background:#ef4444;color:#fff;font-weight:900;cursor:pointer;">✕</button>
+          </div>
+          <div style="font-size:11px;line-height:1.45;color:#fecaca;word-break:break-word;">${String(errMsg || "خطأ غير معروف")}</div>
+        `;
+      } catch (_) {}
+    },
+
+    _installDelegatedTowerClicksOnce() {
+      if (this._delegatedTowerClicks282) return;
+      this._delegatedTowerClicks282 = true;
+      document.addEventListener("click", (ev) => {
+        const target = ev.target && ev.target.closest ? ev.target.closest("#ma-resume-btn, #tam-resume-btn") : null;
+        if (!target) return;
+        const hub = global.MoaathForgeHub;
+        const client = global.MoaathForgeTowerClient;
+        if (!hub || !client) return;
+        // Deduplicate against direct listener within 600ms
+        const now = Date.now();
+        if (this._lastResumeLaunchAt && (now - this._lastResumeLaunchAt) < 600) return;
+        const runObj = client.activeRun || (hub.playerState && hub.playerState.active_run);
+        if (!runObj) {
+          hub.showToast("⚠️ لا توجد جولة نشطة للاستكمال حالياً.", true);
+          return;
+        }
+        this._lastResumeLaunchAt = now;
+        const towers = client.getTowers ? client.getTowers() : [];
+        const tMeta = towers.find((x) => x.id === runObj.tower_id) || { id: runObj.tower_id, ar: "البرج" };
+        this.launchExtractionGameplay(runObj, tMeta);
+      }, false);
+    },
+
     launchExtractionGameplay(run, towerMeta, launchOpts = {}) {
       const hub = global.MoaathForgeHub;
       const client = global.MoaathForgeTowerClient;
@@ -1358,12 +1401,15 @@
       }, 750);
       };
 
+      this._lastResumeLaunchAt = Date.now();
       const safeStartUi = () => {
         try {
           startTowerUiNow();
         } catch (uiErr) {
           console.error("[Extraction] startTowerUiNow failed:", uiErr);
-          if (hub && hub.showToast) hub.showToast("⚠️ تعذّر فتح رقعة البرج: " + String((uiErr && uiErr.message) || uiErr), true);
+          global.__MOAATH_EXTRACTION_ACTIVE__ = false;
+          document.body.classList.remove("ma-in-extraction-mode");
+          this._showFatalDiagnosticBanner("⚠️ تعذّر فتح رقعة البرج", (uiErr && uiErr.message) || uiErr);
           if (hub && typeof hub.open === "function") hub.open("towers");
         }
       };
@@ -1374,12 +1420,15 @@
       }
       } catch (launchErr) {
         console.error("[Extraction] launchExtractionGameplay failed:", launchErr);
-        if (hub && hub.showToast) hub.showToast("⚠️ خطأ عند فتح البرج: " + String((launchErr && launchErr.message) || launchErr), true);
+        global.__MOAATH_EXTRACTION_ACTIVE__ = false;
+        document.body.classList.remove("ma-in-extraction-mode");
+        this._showFatalDiagnosticBanner("⚠️ خطأ عند تجهيز البرج", (launchErr && launchErr.message) || launchErr);
         if (hub && typeof hub.open === "function") hub.open("towers");
       }
     },
 
     mount(containerId) {
+      this._installDelegatedTowerClicksOnce();
       const host = document.getElementById(containerId);
       const hub = global.MoaathForgeHub;
       const client = global.MoaathForgeTowerClient;
@@ -1852,12 +1901,15 @@
               }
             } catch (startErr) {
               console.error("[Extraction] onStartTower error:", startErr);
-              if (btnEl) {
+              this._showFatalDiagnosticBanner("⚠️ تعذّر فتح بوابة البرج", (startErr && startErr.message) || startErr);
+            } finally {
+              if (btnEl && btnEl.isConnected) {
                 btnEl.disabled = false;
                 btnEl.style.opacity = "1";
-                btnEl.textContent = `⚔️ دخول ${(tMeta && tMeta.ar) || "البرج"} واللعب الآن`;
+                if (String(btnEl.textContent || "").includes("جاري فتح")) {
+                  btnEl.textContent = `⚔️ ابدأ الصعود الآن`;
+                }
               }
-              hub.showToast("⚠️ تعذّر فتح البرج: " + String((startErr && startErr.message) || startErr), true);
             }
           }
         });
