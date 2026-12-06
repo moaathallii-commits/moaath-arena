@@ -208,20 +208,8 @@
       const scrapNeeded = missingDur > 0 ? Math.max(2, Math.ceil(missingDur / 10)) : 0;
       const goldFee = missingDur > 0 ? Math.max(20, Math.ceil(missingDur * 1.5)) : 0;
       const repairHtml = `
-        <div style="background:#0b1120;border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-            <strong style="color:#4ade80;font-size:12.5px;">🔧 صيانة السلاح</strong>
-            <span style="font-size:11px;color:${durCol};font-weight:800;">المتانة: ${dur}%</span>
-          </div>
-          <div style="width:100%;height:6px;background:#1e293b;border-radius:999px;overflow:hidden;margin-bottom:8px;">
-            <div style="width:${dur}%;height:100%;background:${durCol};"></div>
-          </div>
-          ${missingDur > 0
-            ? `<div style="display:flex;flex-direction:column;gap:6px;">
-                 ${freeRepairVouchers > 0 ? `<button type="button" id="ma-anvil-repair-voucher-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:900;font-size:12px;cursor:pointer;">🎟️ إصلاح مجاني 100% بقسيمة الصيانة (المتاح: ${freeRepairVouchers})</button>` : ""}
-                 <button type="button" id="ma-anvil-repair-btn" style="width:100%;padding:8px;border:none;border-radius:8px;background:#059669;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">🔧 استعادة +50 متانة (1 زيت خام أو 2 خردة • 🔥 15 جمر)</button>
-               </div>`
-            : `<div style="font-size:11px;color:#86efac;text-align:center;">المتانة مكتملة 100% — السلاح جاهز للقتال ✓</div>`}
+        <div style="background:rgba(34,197,94,0.12);border:1px solid #22c55e66;border-radius:10px;padding:8px 10px;margin-bottom:10px;text-align:center;font-size:11px;color:#86efac;font-weight:800;">
+          ♾️ سلاح دائم — لا يتلف ولا يحتاج صيانة! استخدمه بحرية في جميع الأبراج.
         </div>
       `;
 
@@ -494,14 +482,11 @@
               const durCol = dur >= 60 ? "#22c55e" : (dur >= 30 ? "#f59e0b" : "#ef4444");
               const isSb = Boolean(ow.soulbound || ow.starter_grant || ow.is_test_item);
               return `
-                <div class="ma-open-anvil" data-inst="${ow.instance_id}" style="background:#0b1120;border:1.5px solid ${dur < 30 ? "#ef4444" : "#22c55e"};border-radius:11px;padding:9px;text-align:center;cursor:pointer;">
+                <div class="ma-open-anvil" data-inst="${ow.instance_id}" style="background:#0b1120;border:1.5px solid #22c55e;border-radius:11px;padding:9px;text-align:center;cursor:pointer;">
                   <img src="${icon}" alt="${name}" style="width:58px;height:58px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
                   <div style="font-size:12px;font-weight:800;color:#fff;margin-top:4px;">${name} <span style="color:#fde047;">+${lvl}</span></div>
                   <div style="font-size:9.5px;color:${isSb ? "#fca5a5" : "#86efac"};margin-top:2px;">${isSb ? "🔒 مرتبط بالحساب" : "✦ قابل للتداول"}</div>
-                  <div style="width:100%;height:5px;background:#1e293b;border-radius:999px;overflow:hidden;margin:5px 0 3px;">
-                    <div style="width:${dur}%;height:100%;background:${durCol};"></div>
-                  </div>
-                  <div style="font-size:10px;color:#94a3b8;margin-bottom:6px;">المتانة: ${dur}%</div>
+                  <div style="font-size:10px;color:#4ade80;margin:5px 0 6px;font-weight:800;">♾️ سلاح دائم</div>
                   <button type="button" style="width:100%;padding:6px;border:none;border-radius:7px;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;font-size:11px;font-weight:800;cursor:pointer;">⚒️ فتح السندان</button>
                 </div>
               `;

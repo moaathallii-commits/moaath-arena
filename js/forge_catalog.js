@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "2.7.0";
+  const CATALOG_VERSION = "2.9.0";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -109,19 +109,24 @@ const ForgeCatalog = (function () {
     maxActiveToolSlots: 3,
     minSecondsPer5Floors: 20,
 
-    // Repair (v3.2 Section 2.4): 15 Embers + 1 oil -> +50 durability; <20 durability = -40% damage
-    repairEmbersCost: 15,
-    repairDurabilityGain: 50,
-    lowDurabilityThreshold: 20,
-    lowDurabilityPenaltyPct: 40,
+    // v2.9.0: Weapon durability removed permanently (weapons are eternal once owned!)
+    durabilityDisabled: true,
+    repeatFloorRefundRate: 0.75,       // 75% balanced pool-neutral recovery on repeated floors
+    maxRunEntryMultipleCap: 5.0,       // Up to 5x entryFee when pushing 20+ new floors
+    overflowDropRetentionRate: 0.40,   // -60% reduced craft-only drops on overflow + Hero XP
+    warpScrollCashCapBonus: 30,        // +30 ingots added to max cash cap when using Warp Scroll
+    heroRevenueSplit: { platform: 0.75, reserve: 0.15, legends: 0.10 },
+    repairEmbersCost: 0,
+    repairDurabilityGain: 100,
+    lowDurabilityThreshold: 0,
+    lowDurabilityPenaltyPct: 0,
 
-    // Per-tower durability loss per 5-floor gate (v3.2 Section 2.2)
     durabilityLossPer5Floors: {
-      bronze:       { success: 6,  failExtra: 6 },
-      silver:       { success: 9,  failExtra: 9 },
-      gold:         { success: 12, failExtra: 10 },
-      eclipse:      { success: 15, failExtra: 12 },
-      four_legends: { success: 18, failExtra: 15 }
+      bronze:       { success: 0, failExtra: 0 },
+      silver:       { success: 0, failExtra: 0 },
+      gold:         { success: 0, failExtra: 0 },
+      eclipse:      { success: 0, failExtra: 0 },
+      four_legends: { success: 0, failExtra: 0 }
     }
   });
 
@@ -303,14 +308,14 @@ const ForgeCatalog = (function () {
     1:  { label: "+1",  baseSuccess: 100, pityGuarantee: 0, failDrop: 0, durabilityPenalty: 0,  pityGain: 10, costEmbers: 15,   costGold: 15,   smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 2 } },
     2:  { label: "+2",  baseSuccess: 100, pityGuarantee: 0, failDrop: 0, durabilityPenalty: 0,  pityGain: 10, costEmbers: 25,   costGold: 25,   smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 4 } },
     3:  { label: "+3",  baseSuccess: 100, pityGuarantee: 0, failDrop: 0, durabilityPenalty: 0,  pityGain: 10, costEmbers: 40,   costGold: 40,   smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 6 } },
-    4:  { label: "+4",  baseSuccess: 75,  pityGuarantee: 4, failDrop: 0, durabilityPenalty: 4,  pityGain: 8,  costEmbers: 60,   costGold: 60,   smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 8,  mat_energy_core: 1 } },
-    5:  { label: "+5",  baseSuccess: 65,  pityGuarantee: 4, failDrop: 0, durabilityPenalty: 6,  pityGain: 10, costEmbers: 100,  costGold: 100,  smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 10, mat_energy_core: 2 } },
-    6:  { label: "+6",  baseSuccess: 55,  pityGuarantee: 4, failDrop: 0, durabilityPenalty: 8,  pityGain: 12, costEmbers: 150,  costGold: 150,  smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 14, mat_energy_core: 2 } },
-    7:  { label: "+7",  baseSuccess: 40,  pityGuarantee: 5, failDrop: 1, durabilityPenalty: 12, pityGain: 12, costEmbers: 220,  costGold: 220,  smeltCount: 1, smeltMinUpgrade: 0, mats: { mat_boss_shard: 2, mat_steel: 10 } },
-    8:  { label: "+8",  baseSuccess: 32,  pityGuarantee: 5, failDrop: 1, durabilityPenalty: 14, pityGain: 14, costEmbers: 340,  costGold: 340,  smeltCount: 1, smeltMinUpgrade: 0, mats: { mat_boss_shard: 3, mat_energy_core: 2 } },
-    9:  { label: "+9",  baseSuccess: 25,  pityGuarantee: 5, failDrop: 1, durabilityPenalty: 16, pityGain: 15, costEmbers: 480,  costGold: 480,  smeltCount: 1, smeltMinUpgrade: 0, mats: { mat_boss_shard: 4, mat_energy_core: 3 } },
-    10: { label: "+10", baseSuccess: 18,  pityGuarantee: 6, failDrop: 1, durabilityPenalty: 20, pityGain: 16, costEmbers: 750,  costGold: 750,  smeltCount: 2, smeltMinUpgrade: 0, mats: { mat_boss_shard: 3, mat_energy_core: 4 } },
-    11: { label: "+SS", baseSuccess: 12,  pityGuarantee: 8, failDrop: 1, durabilityPenalty: 25, pityGain: 12, costEmbers: 1500, costGold: 1500, smeltCount: 1, smeltMinUpgrade: 7, mats: { mat_boss_shard: 5, mat_blueprint: 1 }, grantsMakerSeal: true }
+    4:  { label: "+4",  baseSuccess: 75,  pityGuarantee: 4, failDrop: 0, durabilityPenalty: 0,  pityGain: 8,  costEmbers: 60,   costGold: 60,   smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 8,  mat_energy_core: 1 } },
+    5:  { label: "+5",  baseSuccess: 65,  pityGuarantee: 4, failDrop: 0, durabilityPenalty: 0,  pityGain: 10, costEmbers: 100,  costGold: 100,  smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 10, mat_energy_core: 2 } },
+    6:  { label: "+6",  baseSuccess: 55,  pityGuarantee: 4, failDrop: 0, durabilityPenalty: 0,  pityGain: 12, costEmbers: 150,  costGold: 150,  smeltCount: 0, smeltMinUpgrade: 0, mats: { mat_steel: 14, mat_energy_core: 2 } },
+    7:  { label: "+7",  baseSuccess: 40,  pityGuarantee: 5, failDrop: 1, durabilityPenalty: 0, pityGain: 12, costEmbers: 220,  costGold: 220,  smeltCount: 1, smeltMinUpgrade: 0, mats: { mat_boss_shard: 2, mat_steel: 10 } },
+    8:  { label: "+8",  baseSuccess: 32,  pityGuarantee: 5, failDrop: 1, durabilityPenalty: 0, pityGain: 14, costEmbers: 340,  costGold: 340,  smeltCount: 1, smeltMinUpgrade: 0, mats: { mat_boss_shard: 3, mat_energy_core: 2 } },
+    9:  { label: "+9",  baseSuccess: 25,  pityGuarantee: 5, failDrop: 1, durabilityPenalty: 0, pityGain: 15, costEmbers: 480,  costGold: 480,  smeltCount: 1, smeltMinUpgrade: 0, mats: { mat_boss_shard: 4, mat_energy_core: 3 } },
+    10: { label: "+10", baseSuccess: 18,  pityGuarantee: 6, failDrop: 1, durabilityPenalty: 0, pityGain: 16, costEmbers: 750,  costGold: 750,  smeltCount: 2, smeltMinUpgrade: 0, mats: { mat_boss_shard: 3, mat_energy_core: 4 } },
+    11: { label: "+SS", baseSuccess: 12,  pityGuarantee: 8, failDrop: 1, durabilityPenalty: 0, pityGain: 12, costEmbers: 1500, costGold: 1500, smeltCount: 1, smeltMinUpgrade: 7, mats: { mat_boss_shard: 5, mat_blueprint: 1 }, grantsMakerSeal: true }
   });
 
   const FORGE_SUBSTATS_POOL = Object.freeze([
@@ -368,8 +373,10 @@ const ForgeCatalog = (function () {
     tool_safe_pouch:       { id: "tool_safe_pouch",       kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "حقيبة الجيب الآمن الإضافي", rarity: "rare",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_safe_pouch.webp",       defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 20, blacksmithRecipe: { mat_scrap: 6, mat_steel: 2 },      effectAr: "خانة حماية إضافية في الجيب الآمن طوال الجولة" },
     tool_hunter_charm:     { id: "tool_hunter_charm",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "تميمة حظ الصياد",           rarity: "epic",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_hunter_charm.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 25, blacksmithRecipe: { mat_boss_shard: 1, mat_steel: 2 }, effectAr: "+25% فرصة سقوط مواد أندر خلال الجولة" },
     tool_warp_scroll:      { id: "tool_warp_scroll",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مخطوطة القفز للبوابة",      rarity: "epic",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_warp_scroll.webp",      defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 30, blacksmithRecipe: { mat_energy_core: 1, mat_boss_shard: 1 }, effectAr: "تسمح بالقفز مباشرةً لآخر مئوية مفتوحة بالبرج" },
-    tool_guild_elixir:     { id: "tool_guild_elixir",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "إكسير تناغم النقابة",       rarity: "rare",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_guild_elixir.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 18, blacksmithRecipe: { mat_crude_oil: 3, mat_steel: 1 },  effectAr: "+30% قوة ميزة النقابة لمدة 30 دقيقة" },
-    tool_field_oil:        { id: "tool_field_oil",        kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "زيت الصيانة الميداني",      rarity: "rare",      maxUses: 3, usableIn: "tower_run",     icon: "assets/forge/tool_field_oil.webp",        defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 15, blacksmithRecipe: { mat_crude_oil: 2, mat_scrap: 4 },  effectAr: "يستعيد +50 متانة للسلاح فوراً" },
+    tool_overforge_elixir: { id: "tool_overforge_elixir", kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "إكسير الصهر الفائق",        rarity: "epic",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_field_oil.webp",        defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 18, embersPrice: 24, blacksmithRecipe: { mat_crude_oil: 2, mat_steel: 2 },   effectAr: "يرفع مستوى سلاحك +3 مستويات مؤقتاً (+36% ضرر) لمدة 10 ثوانٍ" },
+    tool_golden_surge:     { id: "tool_golden_surge",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "جرعة الاندفاع الذهبي",      rarity: "epic",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_guild_elixir.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 20, embersPrice: 26, blacksmithRecipe: { mat_steel: 2, mat_energy_core: 1 }, effectAr: "تضاعف شحن المهارة ومضاعف الكومبو ×1.5 لمدة 12 ثانية" },
+    tool_guild_elixir:     { id: "tool_guild_elixir",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "جرعة الاندفاع الذهبي (قديم)", rarity: "rare",    maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_guild_elixir.webp",     defaultStatus: "retired",   defaultSeasonTag: "محدّث لجرعة الاندفاع", fixedSellPrice: 20, blacksmithRecipe: { mat_crude_oil: 3, mat_steel: 1 }, effectAr: "تعمل كجرعة الاندفاع الذهبي (×1.5 كومبو وشحن لـ 12ث)" },
+    tool_field_oil:        { id: "tool_field_oil",        kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "إكسير الصهر الفائق (قديم)", rarity: "rare",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_field_oil.webp",        defaultStatus: "retired",   defaultSeasonTag: "محدّث لإكسير الصهر", fixedSellPrice: 18, blacksmithRecipe: { mat_crude_oil: 2, mat_scrap: 4 }, effectAr: "يعمل كإكسير الصهر الفائق (+3 مستوى سلاح لـ 10ث)" },
     tool_master_temper:    { id: "tool_master_temper",    kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مطرقة التصليد بالبرق",      rarity: "legendary", maxUses: 1, usableIn: "forge_upgrade", upgradeSuccessBonusPct: 15, icon: "assets/forge/tool_master_temper.webp", defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 40, blacksmithRecipe: { mat_boss_shard: 2, mat_energy_core: 1 }, effectAr: "+15% نجاح تطوير بالورشة أو +20% ضرر لـ 3 جولات" },
     tool_protect_stone:    { id: "tool_protect_stone",    kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "حجر الحماية النقي",         rarity: "epic",      maxUses: 1, usableIn: "forge_upgrade", icon: "assets/forge/tool_protect_stone.webp",    defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 45, blacksmithRecipe: { mat_energy_core: 1, mat_boss_shard: 2 }, effectAr: "يمنع هبوط مستوى السلاح عند فشل +7 فأعلى" },
     tool_celestial_elixir: { id: "tool_celestial_elixir", kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "إكسير التبارك السماوي",     rarity: "legendary", maxUses: 1, usableIn: "forge_upgrade", upgradeSuccessBonusPct: 10, icon: "assets/forge/tool_celestial_elixir.webp", defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 35, blacksmithRecipe: { mat_energy_core: 1, mat_boss_shard: 1 }, effectAr: "+10% فرصة نجاح إضافية في التطوير القادم" }
@@ -430,6 +437,163 @@ const ForgeCatalog = (function () {
   }, GORON_RARE_WEAPONS));
 
   // Material Alias Map so client payloads using legacy names always resolve cleanly
+
+  // ============================================================================
+  // HERO ROOM v2.9.0 — Flexible Ingot Leveling (Lv.1..50), 4 Gear Slots & 4 Chests
+  // ============================================================================
+  const HERO_LEVEL_CONFIG = Object.freeze({
+    maxLevel: 50,
+    xpPerIngot: 10,
+    dmgPctPerLevel: 1.25,
+    critPctPer5Levels: 1.0,
+    startTimeSecPer10Levels: 0.5
+  });
+
+  function getHeroNextLevelIngots(lvl) {
+    const L = Math.max(1, Math.min(HERO_LEVEL_CONFIG.maxLevel, Math.floor(Number(lvl || 1))));
+    if (L >= HERO_LEVEL_CONFIG.maxLevel) return 0;
+    if (L < 10) return 10 + (L - 1) * 5;
+    if (L < 25) return 55 + (L - 10) * 8;
+    if (L < 40) return 175 + (L - 25) * 14;
+    return 390 + (L - 40) * 25;
+  }
+
+  function getHeroNextLevelXp(lvl) {
+    return getHeroNextLevelIngots(lvl) * HERO_LEVEL_CONFIG.xpPerIngot;
+  }
+
+  function applyHeroXpGain(curLevel, curXp, addedXp) {
+    let level = Math.max(1, Math.min(HERO_LEVEL_CONFIG.maxLevel, Math.floor(Number(curLevel || 1))));
+    let xp = Math.max(0, Math.floor(Number(curXp || 0))) + Math.max(0, Math.floor(Number(addedXp || 0)));
+    let levelsGained = 0;
+    while (level < HERO_LEVEL_CONFIG.maxLevel) {
+      const need = getHeroNextLevelXp(level);
+      if (need <= 0 || xp < need) break;
+      xp -= need;
+      level += 1;
+      levelsGained += 1;
+    }
+    if (level >= HERO_LEVEL_CONFIG.maxLevel) xp = 0;
+    return { level, xp, nextLevelXp: getHeroNextLevelXp(level), levelsGained };
+  }
+
+  const HERO_GEAR_SLOTS = Object.freeze({
+    helmet: {
+      id: "helmet", ar: "الخوذة", icon: "🪖", statLabelAr: "سرعة شحن المهارة",
+      names: { common: "خوذة الحديد الخام", rare: "خوذة السندان المصقول", epic: "خوذة العاصفة الرونية", legendary: "تاج الأساطير الأربعة" },
+      statsByRarity: {
+        common:    { skillChargePct: 6 },
+        rare:      { skillChargePct: 12 },
+        epic:      { skillChargePct: 20 },
+        legendary: { skillChargePct: 30 }
+      }
+    },
+    armor: {
+      id: "armor", ar: "الدرع", icon: "🛡️", statLabelAr: "مقاومة عوائق الزعماء",
+      names: { common: "درع الفولاذ البسيط", rare: "درع الحرس البرونزي", epic: "درع الصقيع والكسوف", legendary: "درع السندان الخالد" },
+      statsByRarity: {
+        common:    { hazardResistPct: 8,  bossDelaySec: 0.5 },
+        rare:      { hazardResistPct: 15, bossDelaySec: 1.0 },
+        epic:      { hazardResistPct: 24, bossDelaySec: 1.8 },
+        legendary: { hazardResistPct: 35, bossDelaySec: 2.5 }
+      }
+    },
+    gloves: {
+      id: "gloves", ar: "القفازات", icon: "🧤", statLabelAr: "ضرر السيوف والحرجة",
+      names: { common: "قفازات الحدّاد", rare: "قفازات اللهب الحاد", epic: "قفازات صاعقة القمة", legendary: "قبضات الطاغية الأزلي" },
+      statsByRarity: {
+        common:    { dmgPct: 5,  critPct: 2 },
+        rare:      { dmgPct: 10, critPct: 4 },
+        epic:      { dmgPct: 20, critPct: 7 },
+        legendary: { dmgPct: 32, critPct: 12 }
+      }
+    },
+    boots: {
+      id: "boots", ar: "الحذاء", icon: "🥾", statLabelAr: "ثواني البداية والطوابق",
+      names: { common: "حذاء الكشّاف", rare: "حذاء عدّاء الزمن", epic: "حذاء وميض الرعد", legendary: "خطوات الأبدية" },
+      statsByRarity: {
+        common:    { startTimeSec: 1.0, floorTimeSec: 0.3 },
+        rare:      { startTimeSec: 2.0, floorTimeSec: 0.6 },
+        epic:      { startTimeSec: 3.5, floorTimeSec: 1.0 },
+        legendary: { startTimeSec: 5.0, floorTimeSec: 1.5 }
+      }
+    }
+  });
+
+  const HERO_GEAR_CHESTS = Object.freeze({
+    chest_common: {
+      id: "chest_common", ar: "صندوق عتاد عادي", icon: "📦", color: "#94a3b8",
+      priceIngots: 15, priceEmbers: 25, acceptsKey: false,
+      odds: { common: 80, rare: 18, epic: 2, legendary: 0 },
+      pityRarity: "rare", pityEvery: 5,
+      pityNoteAr: "عتاد نادر مضمون كل 5 صناديق"
+    },
+    chest_rare: {
+      id: "chest_rare", ar: "صندوق عتاد نادر", icon: "💠", color: "#38bdf8",
+      priceIngots: 45, priceEmbers: 0, acceptsKey: true,
+      odds: { common: 30, rare: 55, epic: 14, legendary: 1 },
+      pityRarity: "epic", pityEvery: 6,
+      pityNoteAr: "عتاد ملحمي مضمون كل 6 صناديق (يقبل مفتاح المئويات)"
+    },
+    chest_epic: {
+      id: "chest_epic", ar: "صندوق عتاد ملحمي", icon: "🔮", color: "#a855f7",
+      priceIngots: 120, priceEmbers: 0, acceptsKey: false,
+      odds: { common: 0, rare: 40, epic: 50, legendary: 10 },
+      pityRarity: "legendary", pityEvery: 10, secondaryPityRarity: "epic", secondaryPityEvery: 2,
+      pityNoteAr: "ملحمي كل صندوقين • أسطوري مضمون عند 10"
+    },
+    chest_legendary: {
+      id: "chest_legendary", ar: "صندوق عتاد أسطوري", icon: "👑", color: "#facc15",
+      priceIngots: 300, priceEmbers: 0, acceptsKey: false,
+      odds: { common: 0, rare: 0, epic: 65, legendary: 35 },
+      pityRarity: "legendary", pityEvery: 3,
+      pityNoteAr: "عتاد أسطوري مضمون كل 3 صناديق!"
+    }
+  });
+
+  const HERO_GEAR_SALVAGE_XP = Object.freeze({
+    common: 40,
+    rare: 140,
+    epic: 400,
+    legendary: 1200
+  });
+
+  function computeHeroStats(heroLevel, equippedGearMap, weaponObj) {
+    const lvl = Math.max(1, Math.min(HERO_LEVEL_CONFIG.maxLevel, Math.floor(Number(heroLevel || 1))));
+    const stats = {
+      level: lvl,
+      dmgPct: Number(((lvl - 1) * HERO_LEVEL_CONFIG.dmgPctPerLevel).toFixed(2)),
+      critPct: Math.floor(lvl / 5) * HERO_LEVEL_CONFIG.critPctPer5Levels,
+      startTimeSec: Math.floor(lvl / 10) * HERO_LEVEL_CONFIG.startTimeSecPer10Levels,
+      floorTimeSec: 0,
+      skillChargePct: 0,
+      hazardResistPct: 0,
+      bossDelaySec: 0
+    };
+    const eq = equippedGearMap && typeof equippedGearMap === "object" ? equippedGearMap : {};
+    Object.values(eq).forEach((g) => {
+      if (!g || !g.slot || !g.rarity) return;
+      const slotMeta = HERO_GEAR_SLOTS[g.slot];
+      const st = slotMeta && slotMeta.statsByRarity && slotMeta.statsByRarity[g.rarity];
+      if (!st) return;
+      if (st.dmgPct) stats.dmgPct = Number((stats.dmgPct + st.dmgPct).toFixed(2));
+      if (st.critPct) stats.critPct += st.critPct;
+      if (st.startTimeSec) stats.startTimeSec = Number((stats.startTimeSec + st.startTimeSec).toFixed(2));
+      if (st.floorTimeSec) stats.floorTimeSec = Number((stats.floorTimeSec + st.floorTimeSec).toFixed(2));
+      if (st.skillChargePct) stats.skillChargePct += st.skillChargePct;
+      if (st.hazardResistPct) stats.hazardResistPct += st.hazardResistPct;
+      if (st.bossDelaySec) stats.bossDelaySec = Number((stats.bossDelaySec + st.bossDelaySec).toFixed(2));
+    });
+    const w = weaponObj || {};
+    const wLvl = Math.max(0, Math.min(11, Math.floor(Number(w.upgrade_level || 0))));
+    const wUpMult = wLvl >= 11 ? 2.55 : (1 + wLvl * 0.12);
+    const wRarMult = ({ common: 1.0, uncommon: 1.05, rare: 1.10, epic: 1.18, legendary: 1.28, mythic: 1.40 })[String(w.rarity || "common").toLowerCase()] || 1.0;
+    const totalMult = wUpMult * wRarMult * (1 + stats.dmgPct / 100);
+    const utilityBonus = Math.round(stats.critPct * 4 + stats.skillChargePct * 3 + stats.hazardResistPct * 3 + stats.startTimeSec * 12 + stats.floorTimeSec * 25);
+    stats.powerScore = Math.max(100, Math.round(totalMult * 100 + utilityBonus));
+    return stats;
+  }
+
   const MATERIAL_ALIASES = Object.freeze({
     scrap_metal: "mat_scrap",
     refined_steel: "mat_steel",
@@ -710,15 +874,21 @@ const ForgeCatalog = (function () {
     canEquipWeaponInTower,
     getNormalizedGateDropTable,
     validateMarketPrice,
+    HERO_LEVEL_CONFIG,
+    HERO_GEAR_SLOTS,
+    HERO_GEAR_CHESTS,
+    HERO_GEAR_SALVAGE_XP,
+    getHeroNextLevelIngots,
+    getHeroNextLevelXp,
+    applyHeroXpGain,
+    computeHeroStats,
     getElementMultiplier
   };
 })();
 
 if (typeof window !== "undefined") {
-  ForgeCatalog.version = ForgeCatalog.CATALOG_VERSION;
-  ForgeCatalog.appVersion = "2.7.0";
-  ForgeCatalog.build = 133;
-  ForgeCatalog.workerUrl = "https://moaath-arena-forge-worker.moaathallii.workers.dev";
+  ForgeCatalog.appVersion = "2.9.0";
+  ForgeCatalog.build = 141;
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {
       id: "npc_legendary_blacksmith",

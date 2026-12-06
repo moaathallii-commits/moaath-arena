@@ -13,6 +13,7 @@
     "js/tower_century_whispers_v3.js",
     "js/tower_roguelike_blessings_v3.js",
     "js/anvil_share_card_v3.js",
+    "js/hero_room_ui_v3.js",
     "js/extraction_tower_ui.js",
     "js/blacksmith_voice_engine.js",
     "js/blacksmith_3d_stage.js",
@@ -101,7 +102,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=140";
+      s.src = src + "?v=141";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -283,9 +284,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.8.5",
-    build: 140,
-    catalogVersion: "2.8.5",
+    version: "2.9.0",
+    build: 141,
+    catalogVersion: "2.9.0",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -718,6 +719,7 @@
           </div>
           <div class="ma-hub-tabs" id="ma-hub-tabs">
             <button type="button" class="ma-hub-tab active" data-tab="forge">⚒️ ورشة الحدادة</button>
+            <button type="button" class="ma-hub-tab" data-tab="hero">🦸 غرفة البطل</button>
             <button type="button" class="ma-hub-tab" data-tab="towers">🗼 الأبراج الخمسة</button>
             <button type="button" class="ma-hub-tab" data-tab="tools">🎒 حقيبتي</button>
             <button type="button" class="ma-hub-tab" data-tab="market">🏪 السوق</button>
@@ -909,6 +911,9 @@
         } else {
           content.textContent = "جاري تحميل سوق اللاعبين...";
         }
+      } else if (tab === "hero") {
+        if (global.MoaathHeroRoomUI) global.MoaathHeroRoomUI.mount("ma-hub-content");
+        else content.textContent = "جاري تحميل غرفة البطل...";
       } else if (tab === "blacksmith") {
         if (global.MoaathBlacksmithKB) global.MoaathBlacksmithKB.mount("ma-hub-content");
       }

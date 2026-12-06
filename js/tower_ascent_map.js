@@ -634,11 +634,16 @@
               ☠️ <b>درع العدم الأزلي:</b> يمتص <b>82%</b> من ضرر الأسلحة غير الخارقة (+ تجدّد صحة الحارس). سلاحك الحالي (<b>${selectedWeaponMeta.nameAr}</b>) غير خارق — يُنصح بشدة بتجهيز أحد <b>أسلحة الأساطير الأربعة الخارقة (Mythic)</b>!
             </div>
           ` : ""}
-          ${selectedWeaponMeta && Number(selectedWeaponMeta.durability ?? 100) < 30 ? `
-            <div style="font-size:10.5px;color:#fde68a;background:rgba(245,158,11,0.18);border:1px solid #f59e0b;border-radius:9px;padding:6px 9px;margin-bottom:7px;">
-              ⚠️ متانة سلاحك منخفضة (<b>${selectedWeaponMeta.durability}%</b>) — ستبدأ الجولة بعقوبة ضرر ${selectedWeaponMeta.durability <= 20 ? "-40%" : "-20%"}!
-            </div>
-          ` : ""}
+          ${(() => {
+            const recMap = { tower_flame_ash: 100, tower_frost_storm: 320, tower_roots_venom: 680, tower_plague_roots: 680, tower_dawn_eclipse: 1350, tower_four_legends: 2400 };
+            const recPow = recMap[tower.id] || 100;
+            const myPow = Number((selectedWeaponMeta && selectedWeaponMeta.powerScore) || 100);
+            const readyPow = myPow >= recPow;
+            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 9px;margin-bottom:7px;border-radius:9px;background:rgba(2,6,23,0.78);border:1px solid ${readyPow ? "#22c55e66" : "#f59e0b88"};font-size:10.5px;">
+              <span style="color:#cbd5e1;">⚡ القوة الموصى بها: <b style="color:#fde047;">${fmt(recPow)}</b></span>
+              <span style="color:${readyPow ? "#4ade80" : "#fbbf24"};font-weight:900;">قوتك: ⚡${fmt(myPow)} ${readyPow ? "✓" : "⬆️"}</span>
+            </div>`;
+          })()}
           ${isLocked
             ? `<div style="padding:9px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px dashed #64748b;color:#94a3b8;font-size:12px;font-weight:800;text-align:center;">🔒 هذا البرج يُفتح في الموسم القادم</div>`
             : (activeRun && activeRun.tower_id === tower.id

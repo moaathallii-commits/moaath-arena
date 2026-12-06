@@ -712,7 +712,8 @@
                     if (cpRes.new_drops && cpRes.new_drops.length && global.__MOAATH_EXTRACTION_ACTIVE__) {
                       const dropNames = cpRes.new_drops.map((d) => `${global.MoaathForgeHub.getItemNameAr(d.item_id)} ×${d.qty}`).join(" • ");
                       const hotTag = cpRes.hot_tower_bonus_applied ? "🔥 " : "";
-                      global.MoaathForgeHub.showToast(`${hotTag}🎁 طابق ${completedMilestone}: ${dropNames} — متاحة في «الأمان الذهبي»!`);
+                      const xpTag = Number(cpRes.hero_xp_earned || 0) > 0 ? ` • +${cpRes.hero_xp_earned} XP بطل` : "";
+                      global.MoaathForgeHub.showToast(`${hotTag}🎁 طابق ${completedMilestone}: ${dropNames}${xpTag}`);
                     }
                     if ((cpRes.century_whisper_unlocked || completedMilestone % 100 === 0) && global.AnvilCenturyWhispersV3) {
                       const cw = cpRes.century_whisper_unlocked || { tower_id: (fc.activeRun && fc.activeRun.tower_id) || global.__ACTIVE_EXTRACTION_TOWER_ID__, floor: completedMilestone };
@@ -920,26 +921,8 @@
           ? `<div style="font-size:10px;color:#38bdf8;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">⏳ جاري تأمين غنائم الطابق ${cs.highestDefeatedBossFloor}... يمكنك الانسحاب بأمان أو الصعود!</div>`
           : `<div style="font-size:10px;color:#fde047;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🎯 طابق ${curFl} • اهزم زعيم الطابق ${nextCheckpoint} (${floorsLeft > 0 ? `بقي ${floorsLeft}` : "الآن!"}) للحصول على الغنائم</div>${bossAbilityLine}`;
 
-      const curDur = Number(cs.durability ?? 100);
-      const durTier = curDur <= 20 ? 2 : (curDur < 30 ? 1 : 0);
-      if (durTier > Number(cs._durAlertTier || 0)) {
-        cs._durAlertTier = durTier;
-        hub.showToast(
-          durTier === 2
-            ? `🔴 متانة سلاحك حرجة (${curDur}%) — الضرر مخفّض -40% الآن`
-            : `⚠️ متانة سلاحك منخفضة (${curDur}%) — الضرر مخفّض -20%`,
-          durTier === 2
-        );
-      } else if (durTier === 0) {
-        cs._durAlertTier = 0;
-      }
-      const oilTool = (cs.tools || []).find((t) => t.template_id === "tool_field_oil" && Number(t.uses_remaining || 0) > 0);
-      const durWarnHtml = durTier > 0 ? `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px;padding:3px 8px;border-radius:7px;background:${durTier === 2 ? "rgba(220,38,38,0.22)" : "rgba(245,158,11,0.18)"};border:1px solid ${durTier === 2 ? "#ef4444" : "#f59e0b"};color:${durTier === 2 ? "#fecaca" : "#fde68a"};font-size:9.5px;font-weight:900;">
-          <span>${durTier === 2 ? `🔴 متانة ${curDur}% (-40% ضرر)` : `⚠️ متانة ${curDur}% (-20% ضرر)`}</span>
-          ${oilTool ? `<button type="button" class="ma-live-tool-btn" data-inst="${oilTool.instance_id}" style="padding:2px 7px;border:none;border-radius:6px;background:#10b981;color:#fff;font-size:9.5px;font-weight:900;cursor:pointer;">🔧 زيت +50%</button>` : `<span style="font-size:9px;opacity:0.85;">أصلِحه في الورشة</span>`}
-        </div>
-      ` : "";
+      // v2.9.0: Eternal durability — zero durability warning bars!
+      const durWarnHtml = "";
 
       const slotsArr = [0, 1, 2].map((idx) => (cs.tools && cs.tools[idx]) || null);
       const toolsHtml = `${durWarnHtml}
@@ -963,7 +946,7 @@
         ? global.__ACTIVE_TOWER_ENGINE_INSTANCE__.getExtractionCombatStats()
         : null;
       const effMultTxt = liveStats ? `×${liveStats.totalDmgMult.toFixed(2)}` : "";
-      const durBadgeCol = curDur <= 20 ? "#f87171" : (curDur < 30 ? "#fbbf24" : "#86efac");
+      const durBadgeCol = (liveStats && liveStats.overforgeActive) ? "#f97316" : "#fde047";
       const shortStatus = hasLoot
         ? (pendingVal > 0 ? `✅ ${pendingQtyTotal} غنيمة (~${pendingVal} سبيكة)` : `⚒️ ${pendingQtyTotal} غنيمة تدريب`)
         : (bossBeaten ? `🛡️ بوابة ط${cs.highestDefeatedBossFloor} مؤمّنة` : `🎯 زعيم ط${nextCheckpoint}`);
@@ -973,7 +956,7 @@
             <img src="${hub.resolveAssetIcon(cs.weaponTemplateId)}" style="width:16px;height:16px;object-fit:contain;flex-shrink:0;" />
             <span style="font-size:10px;font-weight:900;color:${hasLoot ? "#4ade80" : "#fde047"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${shortStatus}</span>
           </div>
-          <span style="font-size:10px;color:${durBadgeCol};font-weight:900;white-space:nowrap;">⚔️+${cs.weaponLvl}${effMultTxt ? ` (${effMultTxt})` : ""} • ${curDur}%</span>
+          <span style="font-size:10px;color:${durBadgeCol};font-weight:900;white-space:nowrap;">⚔️+${cs.weaponLvl}${effMultTxt ? ` (${effMultTxt})` : ""} • ⚡${cs.powerScore || 100}</span>
         </div>
         ${bossAbilityLine}
         ${toolsHtml}
@@ -987,10 +970,7 @@
           if (res && res.ok) {
             const usedObj = cs.tools.find((x) => x.instance_id === tInst);
             if (usedObj) usedObj.uses_remaining = Math.max(0, Number(usedObj.uses_remaining || 1) - 1);
-            if (res.effect && res.effect.new_durability !== undefined) {
-              cs.durability = Number(res.effect.new_durability);
-              hub.showToast(`🔧 زيت الصيانة: ارتفعت متانة سلاحك إلى ${cs.durability}%!`);
-            } else if (res.status === "extracted") {
+            if (res.status === "extracted") {
               this._removeCombatHud();
               const ov = document.getElementById("moaathTowerOverlay");
               if (ov) ov.style.display = "none";
@@ -1094,11 +1074,15 @@
       const canQuickUpgrade = Boolean(eqWpn && Number(eqWpn.upgrade_level || 0) < 10);
       const nextLvl = eqWpn ? Number(eqWpn.upgrade_level || 0) + 1 : 1;
       const eqWpnName = eqWpn ? hub.getItemNameAr(eqWpn.template_id) : "";
-      const needsRepair = Boolean(eqWpn && Number(eqWpn.durability ?? 100) < 60);
       const quickAnvilCtaHtml = eqWpn ? `
-        <button type="button" id="ma-rep-quick-anvil" style="width:100%;margin-top:10px;padding:11px;border:1.5px solid #fde047;border-radius:11px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-weight:900;font-size:12.5px;cursor:pointer;box-shadow:0 6px 18px rgba(245,158,11,0.38);">
-          ${needsRepair ? `🔧 صيانة وتطوير «${eqWpnName}» فوراً (متانة ${eqWpn.durability}%)` : (canQuickUpgrade ? `🔥 طوّر «${eqWpnName}» الآن إلى +${nextLvl}!` : `⚒️ فتح سندان «${eqWpnName}»`)}
-        </button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px;">
+          <button type="button" id="ma-rep-quick-anvil" style="padding:10px 8px;border:1.5px solid #fde047;border-radius:11px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;">
+            ${canQuickUpgrade ? `🔥 طوّر سلاحك إلى +${nextLvl}` : `⚒️ سندان السلاح`}
+          </button>
+          <button type="button" id="ma-rep-go-hero" style="padding:10px 8px;border:1.5px solid #38bdf8;border-radius:11px;background:linear-gradient(135deg,#0284c7,#4f46e5);color:#fff;font-weight:900;font-size:11.5px;cursor:pointer;">
+            🦸 تطوير البطل والعتاد
+          </button>
+        </div>
       ` : "";
 
       const card = hub.showModal(`
@@ -1118,6 +1102,14 @@
         </div>
       `);
 
+      const goHeroBtn = card.querySelector("#ma-rep-go-hero");
+      if (goHeroBtn) {
+        goHeroBtn.addEventListener("click", () => {
+          hub.closeModal();
+          hub.activeTab = "hero";
+          hub.renderTab("hero");
+        });
+      }
       const qAnvilBtn = card.querySelector("#ma-rep-quick-anvil");
       if (qAnvilBtn && eqWpn) {
         qAnvilBtn.addEventListener("click", () => {
@@ -1306,6 +1298,10 @@
       const tCounterElem = { tower_flame_ash: ["water", "ice"], tower_frost_storm: ["fire", "flame"], tower_roots_venom: ["fire", "lightning", "wind"], tower_plague_roots: ["fire", "lightning"], tower_dawn_eclipse: ["light", "void", "eclipse"], tower_four_legends: ["mythic", "fire", "ice", "lightning", "eclipse"] };
       const towerTierNum = Number((towerMeta && towerMeta.tier) || tTierMap[run.tower_id] || 1);
       const isMythicWpn = Boolean(wpnRarity === "mythic" || String(run.weapon_template_id || "").startsWith("wpn_mythic_"));
+      const heroProf = (hub.playerState && hub.playerState.hero_profile) || null;
+      const heroStatsLive = (heroProf && heroProf.stats) || ((global.FORGE_CATALOG && global.FORGE_CATALOG.computeHeroStats)
+        ? global.FORGE_CATALOG.computeHeroStats(1, {}, wpnInst)
+        : { dmgPct: 0, critPct: 0, startTimeSec: 0, floorTimeSec: 0, skillChargePct: 0, hazardResistPct: 0, bossDelaySec: 0, powerScore: 100 });
       const extractionCombat = {
         towerId: run.tower_id,
         towerTier: towerTierNum,
@@ -1316,7 +1312,9 @@
         weaponElement: wpnElem,
         isMythicWeapon: isMythicWpn,
         elementCounter: Boolean((tCounterElem[run.tower_id] || []).includes(wpnElem)),
-        durability: Number(wpnInst.durability ?? 100)
+        heroStats: heroStatsLive,
+        powerScore: Number((heroProf && heroProf.power_score) || heroStatsLive.powerScore || 100),
+        durability: 100
       };
 
       global.__ACTIVE_EXTRACTION_TOWER_ID__ = run.tower_id;
@@ -1332,8 +1330,8 @@
         weaponTemplateId: run.weapon_template_id,
         weaponName: hub.getItemNameAr(run.weapon_template_id),
         weaponLvl: Number(wpnInst.upgrade_level || 0),
-        durability: Number(wpnInst.durability ?? 100),
-        _durAlertTier: 0,
+        durability: 100,
+        powerScore: extractionCombat.powerScore,
         currentFloor: startFl,
         highestDefeatedBossFloor: savedCp,
         userClickedRetreat: false,
@@ -1665,7 +1663,7 @@
             <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;">
               <img src="${curWpnIco}" alt="" style="width:28px;height:28px;object-fit:contain;border-radius:7px;background:#020617;padding:2px;border:1px solid #facc1566;flex-shrink:0;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
               <div style="min-width:0;">
-                <div style="font-size:11.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${curWpnName} (+${curWpnLvl}) <span style="color:${curWpnDur <= 20 ? "#f87171" : "#4ade80"};">${curWpnDur}%</span></div>
+                <div style="font-size:11.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${curWpnName} (+${curWpnLvl}) <span style="color:#4ade80;">♾️ دائم</span></div>
                 <div style="font-size:10px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                   <b style="color:${activeGateObj.color};">${activeGateObj.name}</b> • 🎫 ${tickets.remaining}/${tickets.max}${this.selectedToolIds.length ? ` • 🧰 ${this.selectedToolIds.length}/3` : ""}
                 </div>
@@ -1687,7 +1685,7 @@
                   <img src="${hub.resolveAssetIcon(ow.template_id)}" style="width:28px;height:28px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
                   <div style="text-align:right;">
                     <div style="font-size:11px;font-weight:800;">${nm} (+${ow.upgrade_level || 0})</div>
-                    <div style="font-size:10px;color:${(ow.durability ?? 100) < 30 ? "#f87171" : "#4ade80"};">متانة ${ow.durability ?? 100}%</div>
+                    <div style="font-size:10px;color:#4ade80;">♾️ سلاح دائم</div>
                   </div>
                 </button>
               `;
@@ -1958,7 +1956,8 @@
             return {
               nameAr: (ow && (tpl.ar || ow.template_id)) || "بلا سلاح",
               upgradeLevel: ow ? Number(ow.upgrade_level || 0) : 0,
-              durability: ow ? Number(ow.durability ?? 100) : 0,
+              durability: 100,
+              powerScore: Number((hub.playerState && hub.playerState.hero_profile && hub.playerState.hero_profile.power_score) || 100),
               rarity: rar,
               isMythic: Boolean(rar === "mythic" || (ow && String(ow.template_id || "").startsWith("wpn_mythic_")))
             };

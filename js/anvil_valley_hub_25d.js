@@ -390,7 +390,7 @@
       /* 3 Gilded Circular Action Orbs (matching approved AAA mockup!) */
       .av25d-orbs-row {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(4, 1fr);
         gap: 8px;
         margin-top: 10px;
         text-align: center;
@@ -602,7 +602,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.8.5</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.9.0</span>
           <div class="av25d-mode-toggle">
             <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ الوادي</button>
             <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>
@@ -707,7 +707,9 @@
             const cid = (global.normalizeAnvilHeroId ? global.normalizeAnvilHeroId(p.activeCharacterId) : (p.activeCharacterId || "hero_kael"));
             const avUrl = (global.ArenaVoice && global.ArenaVoice.getCharImgUrl) ? global.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.webp`;
             const xpVal = fmt(p.xp || 0);
-            return `<div class="av25d-hero-chip242" id="av25d-hero-chip-btn" title="ملف المحارب"><img src="${avUrl}" onerror="this.src='./assets/chars/hero_kael.webp'" alt="" /><span style="font-size:0.65rem;font-weight:900;color:#fde047;">XP ${xpVal}</span></div>`;
+            const myPow290 = fmt((hub && hub.playerState && hub.playerState.hero_profile && hub.playerState.hero_profile.power_score) || 100);
+            const myHLvl = (hub && hub.playerState && hub.playerState.hero_profile && hub.playerState.hero_profile.level) || 1;
+            return `<div class="av25d-hero-chip242" id="av25d-hero-chip-btn" title="غرفة البطل والعتاد"><img src="${avUrl}" onerror="this.src='./assets/chars/hero_kael.webp'" alt="" /><span style="font-size:0.64rem;font-weight:900;color:#fde047;">Lv.${myHLvl} • ⚡${myPow290}</span></div>`;
           })()}
           <button type="button" class="av25d-pan-arrow left" id="av25d-pan-left" aria-label="يسار">‹</button>
           <button type="button" class="av25d-pan-arrow right" id="av25d-pan-right" aria-label="يمين">›</button>
@@ -765,11 +767,12 @@
             let goalMsg = "";
             let goalBtn = "";
             let goalAction = "forge";
-            if (bestWpn && Number(bestWpn.durability ?? 100) < 50) {
-              const nm = hub ? hub.getItemNameAr(bestWpn.template_id) : "سلاحك";
-              goalMsg = `🔧 متانة «${nm}» عند ${bestWpn.durability}% — أصلحه قبل الجولة القادمة لتجنّب خصم الضرر!`;
-              goalBtn = "صيانة ←";
-              goalAction = "forge";
+            const hProf = (hub && hub.playerState && hub.playerState.hero_profile) || null;
+            const eqGearCnt = hProf && hProf.equipped_gear ? Object.keys(hProf.equipped_gear).length : 0;
+            if (eqGearCnt < 4) {
+              goalMsg = `🦸 خطوة سريعة: جهّز عتاد بطلك (${eqGearCnt}/4 خانات) من صناديق غرفة البطل لرفع قوتك!`;
+              goalBtn = "غرفة البطل ←";
+              goalAction = "hero";
             } else if (bestWpn && Number(bestWpn.upgrade_level || 0) < 3) {
               const nm = hub ? hub.getItemNameAr(bestWpn.template_id) : "سلاحك";
               const nxt = Number(bestWpn.upgrade_level || 0) + 1;
@@ -797,13 +800,17 @@
 
         <!-- 3 Gilded Circular Action Orbs (clean, zero duplication) -->
         <div class="av25d-orbs-row">
+          <button type="button" class="av25d-orb-btn" id="av25d-orb-hero">
+            <div class="av25d-orb-circle">🦸</div>
+            <span>غرفة البطل</span>
+          </button>
           <button type="button" class="av25d-orb-btn" id="av25d-orb-towers">
             <div class="av25d-orb-circle">⚔️</div>
             <span>صعود الأبراج</span>
           </button>
           <button type="button" class="av25d-orb-btn" id="av25d-orb-book">
             <div class="av25d-orb-circle">📖</div>
-            <span>كتاب المهارات</span>
+            <span>المهارات</span>
           </button>
           <button type="button" class="av25d-orb-btn" id="av25d-orb-streak">
             <div class="av25d-orb-circle">🏆</div>
@@ -821,6 +828,8 @@
       this._bindInteractions(root);
       const stBtn = root.querySelector("#av25d-story-btn");
       if (stBtn) stBtn.onclick = () => { if (global.AnvilStoryIntroV3) global.AnvilStoryIntroV3.open(0); };
+      const orbHero = root.querySelector("#av25d-orb-hero");
+      if (orbHero) orbHero.onclick = () => { if (global.MoaathForgeHub) global.MoaathForgeHub.open("hero"); };
       const hotBar = root.querySelector("#av25d-hot-tower-bar");
       if (hotBar) {
         hotBar.onclick = () => {
