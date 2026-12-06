@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "3.0.1";
+  const CATALOG_VERSION = "3.0.2";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -397,8 +397,8 @@ const ForgeCatalog = (function () {
     tool_safe_pouch:       { id: "tool_safe_pouch",       kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "حقيبة الجيب الآمن الإضافي", rarity: "rare",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_safe_pouch.webp",       defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 20, blacksmithRecipe: { mat_scrap: 6, mat_steel: 2 },      effectAr: "خانة حماية إضافية في الجيب الآمن طوال الجولة" },
     tool_hunter_charm:     { id: "tool_hunter_charm",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "تميمة حظ الصياد",           rarity: "epic",      maxUses: 1, usableIn: "pre_run",       icon: "assets/forge/tool_hunter_charm.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 25, blacksmithRecipe: { mat_boss_shard: 1, mat_steel: 2 }, effectAr: "+25% فرصة سقوط مواد أندر خلال الجولة" },
     tool_warp_scroll:      { id: "tool_warp_scroll",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مخطوطة القفز (ملغاة)",      rarity: "epic",      maxUses: 1, usableIn: "retired",       icon: "assets/forge/tool_warp_scroll.webp",      defaultStatus: "retired",   defaultSeasonTag: "ملغاة في v3.0", fixedSellPrice: 0,  blacksmithRecipe: { mat_energy_core: 1 }, effectAr: "أُلغيت — الاستئناف الآن مجاني تلقائياً من (أعلى طابق − 10)" },
-    tool_overforge_elixir: { id: "tool_overforge_elixir", kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "إكسير الصهر الفائق",        rarity: "epic",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_field_oil.webp",        defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 18, embersPrice: 24, blacksmithRecipe: { mat_crude_oil: 2, mat_steel: 2 },   effectAr: "يرفع مستوى سلاحك +3 مستويات مؤقتاً (+36% ضرر) لمدة 10 ثوانٍ" },
-    tool_golden_surge:     { id: "tool_golden_surge",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "جرعة الاندفاع الذهبي",      rarity: "epic",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_guild_elixir.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 20, embersPrice: 26, blacksmithRecipe: { mat_steel: 2, mat_energy_core: 1 }, effectAr: "تضاعف شحن المهارة ومضاعف الكومبو ×1.5 لمدة 12 ثانية" },
+    tool_overforge_elixir: { id: "tool_overforge_elixir", kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "إكسير الصهر الفائق",        rarity: "epic",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_overforge_elixir.webp",        defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 18, embersPrice: 24, blacksmithRecipe: { mat_crude_oil: 2, mat_steel: 2 },   effectAr: "يرفع مستوى سلاحك +3 مستويات مؤقتاً (+36% ضرر) لمدة 10 ثوانٍ" },
+    tool_golden_surge:     { id: "tool_golden_surge",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "جرعة الاندفاع الذهبي",      rarity: "epic",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_golden_surge.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 20, embersPrice: 26, blacksmithRecipe: { mat_steel: 2, mat_energy_core: 1 }, effectAr: "تضاعف شحن المهارة ومضاعف الكومبو ×1.5 لمدة 12 ثانية" },
     tool_guild_elixir:     { id: "tool_guild_elixir",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "جرعة الاندفاع الذهبي (قديم)", rarity: "rare",    maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_guild_elixir.webp",     defaultStatus: "retired",   defaultSeasonTag: "محدّث لجرعة الاندفاع", fixedSellPrice: 20, blacksmithRecipe: { mat_crude_oil: 3, mat_steel: 1 }, effectAr: "تعمل كجرعة الاندفاع الذهبي (×1.5 كومبو وشحن لـ 12ث)" },
     tool_field_oil:        { id: "tool_field_oil",        kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "إكسير الصهر الفائق (قديم)", rarity: "rare",      maxUses: 3, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_field_oil.webp",        defaultStatus: "retired",   defaultSeasonTag: "محدّث لإكسير الصهر", fixedSellPrice: 18, blacksmithRecipe: { mat_crude_oil: 2, mat_scrap: 4 }, effectAr: "يعمل كإكسير الصهر الفائق (+3 مستوى سلاح لـ 10ث)" },
     tool_master_temper:    { id: "tool_master_temper",    kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مطرقة التصليد بالبرق",      rarity: "legendary", maxUses: 1, usableIn: "forge_upgrade", upgradeSuccessBonusPct: 15, icon: "assets/forge/tool_master_temper.webp", defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 40, blacksmithRecipe: { mat_boss_shard: 2, mat_energy_core: 1 }, effectAr: "+15% نجاح تطوير بالورشة أو +20% ضرر لـ 3 جولات" },
@@ -556,28 +556,28 @@ const ForgeCatalog = (function () {
 
   const HERO_GEAR_CHESTS = Object.freeze({
     chest_common: {
-      id: "chest_common", ar: "صندوق عتاد عادي", icon: "📦", color: "#94a3b8",
+      id: "chest_common", ar: "صندوق عتاد عادي", icon: "📦", img: "assets/hero_gear/chest_common.webp", color: "#94a3b8",
       priceIngots: 15, priceEmbers: 25, acceptsKey: false,
       odds: { common: 80, rare: 18, epic: 2, legendary: 0 },
       pityRarity: "rare", pityEvery: 5,
       pityNoteAr: "عتاد نادر مضمون كل 5 صناديق"
     },
     chest_rare: {
-      id: "chest_rare", ar: "صندوق عتاد نادر", icon: "💠", color: "#38bdf8",
+      id: "chest_rare", ar: "صندوق عتاد نادر", icon: "💠", img: "assets/hero_gear/chest_rare.webp", color: "#38bdf8",
       priceIngots: 45, priceEmbers: 0, acceptsKey: true,
       odds: { common: 30, rare: 55, epic: 14, legendary: 1 },
       pityRarity: "epic", pityEvery: 6,
       pityNoteAr: "عتاد ملحمي مضمون كل 6 صناديق (يقبل مفتاح المئويات)"
     },
     chest_epic: {
-      id: "chest_epic", ar: "صندوق عتاد ملحمي", icon: "🔮", color: "#a855f7",
+      id: "chest_epic", ar: "صندوق عتاد ملحمي", icon: "🔮", img: "assets/hero_gear/chest_epic.webp", color: "#a855f7",
       priceIngots: 120, priceEmbers: 0, acceptsKey: false,
       odds: { common: 0, rare: 40, epic: 50, legendary: 10 },
       pityRarity: "legendary", pityEvery: 10, secondaryPityRarity: "epic", secondaryPityEvery: 2,
       pityNoteAr: "ملحمي كل صندوقين • أسطوري مضمون عند 10"
     },
     chest_legendary: {
-      id: "chest_legendary", ar: "صندوق عتاد أسطوري", icon: "👑", color: "#facc15",
+      id: "chest_legendary", ar: "صندوق عتاد أسطوري", icon: "👑", img: "assets/hero_gear/chest_legendary.webp", color: "#facc15",
       priceIngots: 300, priceEmbers: 0, acceptsKey: false,
       odds: { common: 0, rare: 0, epic: 65, legendary: 35 },
       pityRarity: "legendary", pityEvery: 3,
@@ -948,8 +948,8 @@ const ForgeCatalog = (function () {
 })();
 
 if (typeof window !== "undefined") {
-  ForgeCatalog.appVersion = "3.0.1";
-  ForgeCatalog.build = 144;
+  ForgeCatalog.appVersion = "3.0.2";
+  ForgeCatalog.build = 145;
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {
       id: "npc_legendary_blacksmith",

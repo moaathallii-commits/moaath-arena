@@ -599,7 +599,7 @@
         ${(() => {
           const th = (towerThronesMap && towerThronesMap[tower.id]) || null;
           const myHi = Math.max(0, Number((towerHighestMap && towerHighestMap[tower.id]) || 0));
-          const pNow = isFour ? Number((fourTreasury && fourTreasury.pool_amount) || 0) : Number((poolObj && poolObj.remaining_loot_pool) || 0);
+          const pNow = isFour ? Number((fourTreasury && fourTreasury.pool_amount) || 0) : Number((poolInfo && poolInfo.remaining_loot_pool) || 0);
           const onePct = pNow >= 100 ? (pNow * 0.01).toFixed(1) : "0";
           return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 9px;border-radius:10px;background:rgba(250,204,21,0.10);border:1px solid #facc1566;margin-bottom:7px;font-size:10.5px;">
             <span style="color:#fde047;font-weight:900;">${th ? `👑 ملك العرش: ${String(th.king_name || "بطل").replace(/[&<>"']/g, "")} (ط${Number(th.floor || 500)})` : "👑 عرش البرج شاغر (يُفتح بعد ط500)"}</span>
@@ -617,7 +617,14 @@
         <div class="tam-ascent-frame" id="tam-ascent-frame" style="--tp-c:${pal.accent};background:${pal.bg};">
           <div class="tam-weather-badge">${pal.weatherLbl}</div>
           <div class="tam-ascent-canvas" style="margin-top:-28px;">
-            <img id="tam-bg-img" class="tam-ascent-bg-img" src="./assets/maps/tower_ascent_bg.webp?v=127" alt="" />
+            <img id="tam-bg-img" class="tam-ascent-bg-img" src="${({
+              tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=145",
+              tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=145",
+              tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=145",
+              tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=145",
+              tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=145",
+              tower_four_legends: "./assets/maps/tower_map_omega.webp?v=145"
+            })[tower.id] || "./assets/maps/tower_map_flame.webp?v=145"}" alt="" />
             <div class="tam-tint-layer" style="background:${pal.bg};"></div>
             <svg class="tam-ascent-svg" viewBox="0 0 360 940" preserveAspectRatio="none">
               <path d="${pathD}" fill="none" stroke="rgba(15,23,42,0.88)" stroke-width="15" stroke-linecap="round"/>
@@ -681,7 +688,15 @@
 
       const bgImg = host.querySelector("#tam-bg-img");
       if (bgImg) {
-        const cands = ["./assets/maps/tower_ascent_bg.webp?v=127", "./assets/maps/tower_ascent_bg.jpg?v=127", "./assets/maps/tower_ascent_bg.png"];
+        const towerMapImg = ({
+          tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=145",
+          tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=145",
+          tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=145",
+          tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=145",
+          tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=145",
+          tower_four_legends: "./assets/maps/tower_map_omega.webp?v=145"
+        })[tower.id] || "./assets/maps/tower_map_flame.webp?v=145";
+        const cands = [towerMapImg, "./assets/maps/tower_ascent_bg.webp?v=127", "./assets/maps/tower_ascent_bg.jpg?v=127"];
         let i = 0;
         bgImg.onload = () => bgImg.classList.add("loaded");
         bgImg.onerror = () => {

@@ -56,9 +56,15 @@
       const host = document.getElementById(containerId);
       const hub = global.MoaathForgeHub;
       if (!host || !hub) return;
+      const myToken = (this._renderToken = (this._renderToken || 0) + 1);
 
       host.innerHTML = `<div class="ma-hub-card" style="text-align:center;color:#94a3b8;padding:18px;">⏳ جاري جلب عروش الأبراج والدفتر الشفاف الحي...</div>`;
       const data = await this.fetchAll(hub);
+      // v3.0.2 (P0 Race Fix): Abort render if user switched rooms or closed modal while fetching!
+      const modalEl = document.getElementById("ma-forge-modal");
+      if (this._renderToken !== myToken || hub.activeTab !== "thrones" || (modalEl && !modalEl.classList.contains("open"))) {
+        return;
+      }
       if (!data) {
         host.innerHTML = `<div class="ma-hub-card" style="text-align:center;color:#fca5a5;">تعذّر تحميل بيانات العروش والدفتر الحي.</div>`;
         return;

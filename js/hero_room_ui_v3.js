@@ -9,6 +9,16 @@
     legendary: { ar: "أسطوري",  color: "#facc15", bg: "rgba(250,204,21,0.18)",  bd: "#eab308" }
   };
 
+  function gearImgPath(slot, rarity) {
+    const s = ["helmet", "armor", "gloves", "boots"].includes(slot) ? slot : "armor";
+    const r = ["common", "rare", "epic", "legendary"].includes(rarity) ? rarity : "common";
+    return `assets/hero_gear/gear_${s}_${r}.webp?v=145`;
+  }
+  function chestImgPath(chestId) {
+    const clean = String(chestId || "chest_common").replace(/[^a-z0-9_]/g, "");
+    return `assets/hero_gear/${clean}.webp?v=145`;
+  }
+
   function fmt(n) {
     return Math.floor(Number(n || 0)).toLocaleString("en-US");
   }
@@ -27,7 +37,7 @@
   }
 
   const HeroRoomUI = {
-    version: "2.9.0",
+    version: "3.0.2",
     _ingotInputVal: 25,
     _busy: false,
 
@@ -67,8 +77,8 @@
       const card = hub.showModal(`
         <div style="text-align:center;padding:6px 2px;">
           <div style="font-size:12px;font-weight:900;color:${rm.color};margin-bottom:4px;">${res.triggered_pity ? "✨ ضمان عدّاد الرحمة!" : "🎁 غنيمة صندوق العتاد"}</div>
-          <div style="width:74px;height:74px;margin:8px auto;border-radius:18px;border:2.5px solid ${rm.bd};background:${rm.bg};display:flex;align-items:center;justify-content:center;font-size:38px;box-shadow:0 0 24px ${rm.color}55;">
-            ${g.icon || "🛡️"}
+          <div style="width:88px;height:88px;margin:8px auto;border-radius:16px;border:2px solid ${rm.bd};background:#050914;display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 24px ${rm.color}55;">
+            <img src="${gearImgPath(g.slot, g.rarity)}" alt="${g.nameAr}" style="width:100%;height:100%;object-fit:cover;" onerror="this.outerHTML='<span style=font-size:38px>${g.icon || "🛡️"}</span>'" />
           </div>
           <div style="font-size:16px;font-weight:900;color:#fff;">${g.nameAr}</div>
           <span style="display:inline-block;margin:5px 0 8px;padding:2px 10px;border-radius:999px;background:${rm.bg};border:1px solid ${rm.bd};color:${rm.color};font-size:11px;font-weight:900;">ندرة: ${rm.ar}</span>
@@ -124,7 +134,9 @@
         return `
           <div style="background:${eq ? rm.bg : "rgba(7,12,24,0.85)"};border:1.5px solid ${eq ? rm.bd : "#334155"};border-radius:11px;padding:8px;text-align:right;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-              <span style="font-size:15px;">${sm.icon}</span>
+              ${eq
+                ? `<img src="${gearImgPath(sKey, eq.rarity)}" alt="${eq.nameAr}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid ${rm.bd};" onerror="this.outerHTML='<span style=font-size:18px>${sm.icon}</span>'" />`
+                : `<img src="${gearImgPath(sKey, "common")}" alt="${sm.ar}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;opacity:0.30;filter:grayscale(1);" onerror="this.outerHTML='<span style=font-size:18px>${sm.icon}</span>'" />`}
               <span style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#020617;color:${eq ? rm.color : "#64748b"};font-weight:900;">${eq ? rm.ar : "فارغ"}</span>
             </div>
             <div style="font-size:11px;font-weight:900;color:${eq ? "#fff" : "#94a3b8"};margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${eq ? eq.nameAr : sm.ar}</div>
@@ -153,9 +165,12 @@
         return `
           <div style="background:#0b1120;border:1.5px solid ${c.color}88;border-radius:12px;padding:9px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
             <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-                <strong style="font-size:12px;color:${c.color};">${c.icon} ${c.ar}</strong>
-                <span style="font-size:9.5px;padding:1px 6px;border-radius:999px;background:#020617;border:1px solid ${c.color}66;color:#cbd5e1;">رحمة ${pityProgress}/${c.pityEvery}</span>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:5px;">
+                <strong style="font-size:11.5px;color:${c.color};">${c.ar}</strong>
+                <span style="font-size:9px;padding:1px 6px;border-radius:999px;background:#020617;border:1px solid ${c.color}66;color:#cbd5e1;">رحمة ${pityProgress}/${c.pityEvery}</span>
+              </div>
+              <div style="text-align:center;margin:2px 0 5px;">
+                <img src="${chestImgPath(cId)}" alt="${c.ar}" style="width:66px;height:66px;border-radius:12px;object-fit:cover;border:1.5px solid ${c.color}88;box-shadow:0 4px 14px ${c.color}33;" onerror="this.outerHTML='<span style=font-size:34px>${c.icon}</span>'" />
               </div>
               <div style="font-size:9.5px;color:#94a3b8;margin-top:3px;">${oddsTxt}</div>
               <div style="font-size:9.5px;color:#fde047;margin-top:2px;">${c.pityNoteAr || ""}</div>
@@ -185,7 +200,7 @@
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:10px;background:#0b1120;border:1px solid ${isEq ? "#22c55e" : rm.bd};margin-bottom:5px;">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
-              <span style="font-size:20px;flex-shrink:0;">${g.icon || "🛡️"}</span>
+              <img src="${gearImgPath(g.slot, g.rarity)}" alt="${g.nameAr}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid ${rm.bd};flex-shrink:0;" onerror="this.outerHTML='<span style=font-size:20px>${g.icon || "🛡️"}</span>'" />
               <div style="min-width:0;">
                 <div style="font-size:11.5px;font-weight:900;color:${rm.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${g.nameAr} ${isEq ? `<span style="color:#4ade80;font-size:10px;">(مجهّز ✓)</span>` : ""}</div>
                 <div style="font-size:10px;color:#cbd5e1;">${formatGearStats(g.stats)}</div>
@@ -256,7 +271,7 @@
         <div class="ma-hub-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong style="color:#fde047;font-size:13px;">🎁 صناديق عتاد البطل الـ 4</strong>
-            ${freeKeys > 0 ? `<span style="font-size:10.5px;color:#4ade80;font-weight:900;">🗝️ مفاتيح نادرة: ${freeKeys}</span>` : ""}
+            ${freeKeys > 0 ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#4ade80;font-weight:900;"><img src="assets/hero_gear/key_rare_chest.webp?v=145" style="width:20px;height:20px;border-radius:5px;object-fit:cover;" onerror="this.style.display='none'" />مفاتيح نادرة: ${freeKeys}</span>` : ""}
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${chestsHtml}</div>
         </div>

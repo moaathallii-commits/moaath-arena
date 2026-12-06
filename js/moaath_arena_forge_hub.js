@@ -64,8 +64,10 @@
     tool_safe_pouch: "assets/forge/tool_safe_pouch.webp",
     tool_hunter_charm: "assets/forge/tool_hunter_charm.webp",
     tool_warp_scroll: "assets/forge/tool_warp_scroll.webp",
-    tool_guild_elixir: "assets/forge/tool_guild_elixir.webp",
-    tool_field_oil: "assets/forge/tool_field_oil.webp",
+    tool_overforge_elixir: "assets/forge/tool_overforge_elixir.webp",
+    tool_golden_surge: "assets/forge/tool_golden_surge.webp",
+    tool_guild_elixir: "assets/forge/tool_golden_surge.webp",
+    tool_field_oil: "assets/forge/tool_overforge_elixir.webp",
     tool_master_temper: "assets/forge/tool_master_temper.webp",
     tool_protect_stone: "assets/forge/tool_protect_stone.webp",
     mat_protect_stone: "assets/forge/tool_protect_stone.webp",
@@ -104,7 +106,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=144";
+      s.src = src + "?v=145";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -286,9 +288,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "3.0.1",
-    build: 144,
-    catalogVersion: "3.0.1",
+    version: "3.0.2",
+    build: 145,
+    catalogVersion: "3.0.2",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -662,28 +664,28 @@
       const allBtns = Array.from(tabsBar.querySelectorAll(".ma-hub-tab"));
       if (isSoloTower || tabName === "hero") {
         tabsBar.style.display = "none";
-        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.0.1" : "🗼 غرفة البرج المستقلة • v3.0.1";
+        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.0.2" : "🗼 غرفة البرج المستقلة • v3.0.2";
       } else if (tabName === "forge" || tabName === "blacksmith") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "forge" || dt === "blacksmith") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.0.1";
+        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.0.2";
       } else if (tabName === "market" || tabName === "thrones") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "market" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.0.1";
+        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.0.2";
       } else {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "towers" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.0.1";
+        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.0.2";
       }
     },
 

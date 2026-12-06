@@ -35,10 +35,10 @@
     { id: "bless_tmp_06", cat: "tempo",    title: "انطلاقة السندان",    icon: "assets/blessings/bless_tmp_06.webp", desc: "تبدأ كل طابق جديد بشحن +25% في المهارة الخاصة",    mod: { startSkillCharge: 25 } },
 
     // 3. Survival (النجاة)
-    { id: "bless_srv_01", cat: "survival", title: "طلاء الفولاذ المصفّح", icon: "assets/blessings/bless_srv_01.webp", desc: "-20% تآكل متانة السلاح بالبوابات (سقف -60%)",     mod: { durabilitySavePct: 0.20 } },
-    { id: "bless_srv_02", cat: "survival", title: "درع الجمر الواقي",   icon: "assets/blessings/bless_srv_02.webp", desc: "-25% تآكل المتانة + تقليل ضرر انفجار القنابل",     mod: { durabilitySavePct: 0.25, bombShield: 1 } },
+    { id: "bless_srv_01", cat: "survival", title: "طلاء الفولاذ المصفّح", icon: "assets/blessings/bless_srv_01.webp", desc: "+1.5ث تأخير إضافي لهجمات الزعماء وحماية الرقعة",  mod: { bossDelaySec: 1.5, hazardResist: 1 } },
+    { id: "bless_srv_02", cat: "survival", title: "درع الجمر الواقي",   icon: "assets/blessings/bless_srv_02.webp", desc: "امتصاص انفجار القنابل الموقوتة + +1ث تأخير للزعيم", mod: { bossDelaySec: 1.0, bombShield: 1 } },
     { id: "bless_srv_03", cat: "survival", title: "قلب الصمود",         icon: "assets/blessings/bless_srv_03.webp", desc: "+1.5ث إضافية عند كل كومبو ×3 فأعلى",              mod: { comboTimeBonusSec: 1.5 } },
-    { id: "bless_srv_04", cat: "survival", title: "مُبدّد الصقيع",      icon: "assets/blessings/bless_srv_04.webp", desc: "-15% تآكل المتانة + مقاومة عوائق الزعماء",         mod: { durabilitySavePct: 0.15, hazardResist: 1 } },
+    { id: "bless_srv_04", cat: "survival", title: "مُبدّد الصقيع",      icon: "assets/blessings/bless_srv_04.webp", desc: "صدّ عوائق الصقيع والأقفال + +1ث بداية لكل طابق",   mod: { floorTimeBonusSec: 1.0, hazardResist: 1 } },
     { id: "bless_srv_05", cat: "survival", title: "ثبات السندان",       icon: "assets/blessings/bless_srv_05.webp", desc: "+1 خلط طوارئ مجاني فوراً + زيادة سرعة الكومبو",    mod: { extraShuffle: 1, comboDmgPct: 0.08 } },
     { id: "bless_srv_06", cat: "survival", title: "نفس الناجي الأخير",  icon: "assets/blessings/bless_srv_06.webp", desc: "إنقاذ تلقائي +6ث مرة واحدة عند هبوط الوقت تحت 5ث", mod: { lastBreathSec: 6 } },
 
@@ -48,7 +48,7 @@
     { id: "bless_grd_03", cat: "greed",    title: "صائد الشظايا",       icon: "assets/blessings/bless_grd_03.webp", desc: "+30% وزن شظايا الزعماء والمخططات النادرة",         mod: { rareWeightPct: 0.30 } },
     { id: "bless_grd_04", cat: "greed",    title: "توهّج الكنز",        icon: "assets/blessings/bless_grd_04.webp", desc: "+10% وزن الخامات النادرة + 20% نقاط إضافية",       mod: { rareWeightPct: 0.10, scorePct: 0.20 } },
     { id: "bless_grd_05", cat: "greed",    title: "سبائك المخاطرة",     icon: "assets/blessings/bless_grd_05.webp", desc: "+20% فرصة سحب خامة إضافية (ضمن سقف الوعاء 20%)",   mod: { extraRollChance: 0.20 } },
-    { id: "bless_grd_06", cat: "greed",    title: "بركة قافلة السندان", icon: "assets/blessings/bless_grd_06.webp", desc: "+20% وزن نادر + -10% تآكل متانة السلاح",          mod: { rareWeightPct: 0.20, durabilitySavePct: 0.10 } }
+    { id: "bless_grd_06", cat: "greed",    title: "بركة قافلة السندان", icon: "assets/blessings/bless_grd_06.webp", desc: "+20% وزن خامات نادرة + +8% ضرر ضد الزعماء",        mod: { rareWeightPct: 0.20, bossDmgPct: 0.08 } }
   ]);
 
   const BLESSING_MAP = {};

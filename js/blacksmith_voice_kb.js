@@ -158,11 +158,7 @@
         return `🔥 أشمّ عبق قمة الطابق 500! أحضرتَ «${hub.getItemNameAr(heldMythicBp)}» يا بطل — افتح جناح «الأسلحة الخارقة» لأصقله لك الآن!`;
       }
 
-      // Priority 2: Low durability weapon warning
-      const damagedWpn = weapons.find((w) => Number(w.durability ?? 100) < 40);
-      if (damagedWpn) {
-        return `⚠️ سلاحك «${hub.getItemNameAr(damagedWpn.template_id)}» متانته ${damagedWpn.durability}%! أصلحه في السندان أو تسلّح بـ «زيت الصيانة الميداني» قبل دخول البرج.`;
-      }
+      // v3.0.2: Eternal weapons — durability warnings removed!
 
       // Priority 3: Player holds sellable standard materials
       let sellVal = 0;
@@ -338,7 +334,7 @@
     _renderMythicWing(hub) {
       const live = hub.liveCatalog || {};
       const allWeapons = Object.values((live && live.weapons) || {});
-      const mythics = allWeapons.filter((w) => w && (w.category === "mythic_four_legends" || w.rarity === "mythic" || w.craftedBy === "npc_legendary_blacksmith"));
+      const mythics = allWeapons.filter((w) => w && (w.category === "mythic_four_legends" || w.rarity === "mythic"));
       const myMats = (hub.playerState && hub.playerState.inventory && hub.playerState.inventory.materials) || {};
       const releases = (live.catalog_releases && live.catalog_releases.items) || {};
       const isSandbox = Boolean(hub.playerState && hub.playerState.is_sandbox);
@@ -627,10 +623,10 @@
               <div style="background:#0b1120;border:1.5px solid ${dc.claimed ? "#334155" : (done ? "#22c55e" : "#38bdf866")};border-radius:12px;padding:9px 10px;margin-bottom:10px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
                   <strong style="font-size:12px;color:#7dd3fc;">📜 العقد اليومي للحداد (قسائم تشغيلية)</strong>
-                  <span style="font-size:10px;color:#fde047;">🎟️ صيانة: ${v.free_repair || 0} • 🍀 حظ +10%: ${v.luck_boost_10 || 0}</span>
+                  <span style="font-size:10px;color:#fde047;">🗝️ مفاتيح نادرة: ${(v.rare_chest_key || 0) + (v.free_repair || 0)} • 🍀 حظ +10%: ${v.luck_boost_10 || 0}</span>
                 </div>
                 <div style="font-size:11px;color:#cbd5e1;margin:4px 0 6px;">
-                  المهمة: اهزم زعيم طابق 5+ مرة واحدة اليوم (${Math.min(dc.progress || 0, dc.target || 1)}/${dc.target || 1}) ← المكافأة: <b>قسيمة صيانة مجانية + قسيمة حظ تطوير +10%</b> (مرتبطة بالحساب).
+                  المهمة: اهزم زعيم طابق 5+ مرة واحدة اليوم (${Math.min(dc.progress || 0, dc.target || 1)}/${dc.target || 1}) ← المكافأة: <b>🗝️ مفتاح صندوق عتاد نادر مجاني + قسيمة حظ تطوير +10%</b> (مرتبطة بالحساب).
                 </div>
                 ${dc.claimed
                   ? `<div style="font-size:11px;color:#4ade80;font-weight:800;">✅ تم استلام قسائم العقد اليومي — عُد غداً لعقد جديد!</div>`

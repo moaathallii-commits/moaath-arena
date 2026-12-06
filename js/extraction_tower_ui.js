@@ -1452,10 +1452,15 @@
             ? "🛡️ جاري فتح بوابة الاستخراج وتأمين غنائمك..."
             : (timedOut ? "⏳ انتهى الوقت — جاري تسجيل نتيجة الجولة..." : "⏳ جاري إنهاء وتسجيل نتيجة الجولة...");
           this._showExtractionLoader(loaderMsg);
+          const withTimeout = (prom, ms = 8000) => Promise.race([
+            Promise.resolve(prom).catch(() => null),
+            new Promise((res) => setTimeout(() => res(null), ms))
+          ]);
+          try {
 
           if (client && typeof client.stopHeartbeatLoop === "function") client.stopHeartbeatLoop();
-          // Wait for any in-flight checkpoint call from Floor 5/10/... FIRST!
-          await client.waitPendingCheckpoints();
+          // Wait for any in-flight checkpoint call from Floor 5/10/... FIRST (bounded to 8s so UI never freezes!)
+          await withTimeout(client.waitPendingCheckpoints(), 8000);
 
           // Determine highest 5-floor milestone cleared
           const clearedMilestone = Math.max(
@@ -1486,25 +1491,36 @@
             }
           }
 
-          await hub.syncLiveData();
+          await withTimeout(hub.syncLiveData(), 7000);
           if (global.ArenaApp && typeof global.ArenaApp.syncProfile === "function") {
             global.ArenaApp.syncProfile().catch(() => {});
           }
 
           const isExtracted = Boolean(finalRes && finalRes.status === "extracted");
           this._hideExtractionLoader();
-          hub.open("towers");
+          try {
+            if (this.soloTowerId || run.tower_id) hub.openTower(this.soloTowerId || run.tower_id);
+            else hub.open("towers");
+          } catch (_) {}
           this.showExtractionSummaryModal({
             extracted: isExtracted,
             towerName: (towerMeta && towerMeta.ar) || "البرج",
             highestFloor,
             loot: (finalRes && finalRes.extracted_loot) || [],
             relicSaved: (finalRes && finalRes.relic_saved_item) || null,
-            earlyExit: !isExtracted && retreatedSafely && clearedMilestone < 5,
+            earlyExit: !isExtracted && retreatedSafely && !clearedAnyBossThisRun,
             timedOut: !isExtracted && timedOut
           });
 
           return { ok: true, won: isExtracted, message: isExtracted ? "استخراج ناجح" : "انتهت الجولة" };
+          } catch (onCompErr) {
+            console.error("[Extraction] onComplete recovery:", onCompErr);
+            this._hideExtractionLoader();
+            try { hub.showToast("⚠️ تم إنهاء الجولة — تحقق من حقيبتك.", true); } catch (_) {}
+            return { ok: false, won: false, message: "انتهت الجولة" };
+          } finally {
+            this._hideExtractionLoader();
+          }
         }
       });
 
@@ -1719,6 +1735,7 @@
             }).join("") : `<div style="font-size:12px;color:#f87171;">لا يوجد سلاح مملوك بعد.</div>`}
           </div>
 
+          ${!this.soloTowerId ? `
           <div style="font-size:11px;color:#94a3b8;margin-bottom:5px;">2. اختر البوابة:</div>
           <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:8px;">
             ${GATE_OPTIONS.map((g) => {
@@ -1731,12 +1748,12 @@
                 </button>
               `;
             }).join("")}
-          </div>
+          </div>` : ""}
 
-          <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:${tickets.remaining > 0 ? "#fde047" : "#64748b"};cursor:pointer;background:#0b1120;padding:7px 9px;border-radius:8px;border:1px solid #1e293b;">
+          ${(!this.soloTowerId || this.soloTowerId === "tower_flame_ash") ? `<label style="display:flex;align-items:center;gap:6px;font-size:11px;color:${tickets.remaining > 0 ? "#fde047" : "#64748b"};cursor:pointer;background:#0b1120;padding:7px 9px;border-radius:8px;border:1px solid #1e293b;">
             <input type="checkbox" id="ma-free-ticket-chk" ${this.useFreeTicket && tickets.remaining > 0 ? "checked" : ""} ${tickets.remaining <= 0 ? "disabled" : ""} style="width:auto;" />
             <span>استخدام تذكرة يومية مجانية للبرج 1 (${tickets.remaining}/${tickets.max} متبقية — خامات تدريب)</span>
-          </label>
+          </label>` : ""}
 
           ${this.selectedGateId === "silver" ? `
           <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:#fb923c;cursor:pointer;background:rgba(249,115,22,0.10);padding:7px 9px;border-radius:8px;border:1px solid rgba(249,115,22,0.45);margin-top:6px;">
@@ -1757,13 +1774,14 @@
         </div>
 
         <div class="ma-panel" dir="rtl">
+          ${!this.soloTowerId ? `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:9px;flex-wrap:wrap;">
             <h3 style="margin:0;color:#38bdf8;font-size:14.5px;">🗼 الأبراج الخمسة (حتى ط500)</h3>
             <div style="display:inline-flex;background:#0b1120;border:1px solid #334155;border-radius:999px;padding:2px;gap:2px;">
               <button type="button" class="ma-tview-btn" data-vmode="ascent" style="border:none;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:800;cursor:pointer;background:${this.towerViewMode === "ascent" ? "#f59e0b" : "transparent"};color:${this.towerViewMode === "ascent" ? "#0b1120" : "#94a3b8"};">🗺️ خريطة الصعود</button>
               <button type="button" class="ma-tview-btn" data-vmode="cards" style="border:none;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:800;cursor:pointer;background:${this.towerViewMode === "cards" ? "#f59e0b" : "transparent"};color:${this.towerViewMode === "cards" ? "#0b1120" : "#94a3b8"};">📋 بطاقات</button>
             </div>
-          </div>
+          </div>` : ""}
           <div id="ma-ascent-map-host" style="display:${this.towerViewMode === "ascent" ? "block" : "none"};"></div>
           <div id="ma-tower-cards-host" style="display:${this.towerViewMode === "cards" ? "flex" : "none"};flex-direction:column;gap:11px;">
             ${towers.map((t) => {
