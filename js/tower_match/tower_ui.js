@@ -629,7 +629,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.8.3 • Build #138</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v2.8.4 • Build #139</div>
         </div>
       </div>
 
@@ -1549,6 +1549,7 @@
       seed: options.seed,
       sessionId: options.sessionId || null,
       towerId: options.towerId || window.__ACTIVE_EXTRACTION_TOWER_ID__ || "tower_flame_ash",
+      extractionCombat: options.extractionCombat || window.__ACTIVE_EXTRACTION_COMBAT__ || null,
       personaId: (window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(options.personaId) : (options.personaId || "hero_kael")),
       activeItem: options.activeItem || null,
       equippedSkillId: options.equippedSkillId || (window.ArenaApp && window.ArenaApp.profile && window.ArenaApp.profile.equippedSkillId) || "",
@@ -1759,11 +1760,60 @@
             </div>
             <div style="font-size:16px;font-weight:900;color:#fde047;margin-bottom:4px;">👑 ${esc(bossName)}</div>
             <div style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#fca5a5;font-size:11.5px;font-weight:900;margin-bottom:8px;">❤️ HP: ${hpVal}</div>
-            <div style="font-size:11.5px;color:#cbd5e1;line-height:1.5;background:rgba(2,6,23,0.65);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:8px;margin-bottom:12px;">${esc(bossAb)}</div>
+            <div style="font-size:11.5px;color:#cbd5e1;line-height:1.5;background:rgba(2,6,23,0.65);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:8px;margin-bottom:10px;">${esc(bossAb)}</div>
+            ${(() => {
+              if (!window.__MOAATH_EXTRACTION_ACTIVE__) return "";
+              const uiRef = window.MoaathExtractionTowerUI;
+              const cs = uiRef && uiRef._combatState;
+              const ec = (engine && typeof engine.getExtractionCombatStats === "function") ? engine.getExtractionCombatStats() : null;
+              let extra = "";
+              if (ec && ec.voidAegisActive) {
+                extra += `<div style="margin-bottom:8px;padding:7px 9px;border-radius:10px;background:rgba(127,29,29,0.34);border:1px solid #ef4444;color:#fecaca;font-size:10.5px;font-weight:800;line-height:1.45;">☠️ درع العدم الأزلي فعّال: ضرر الأسلحة غير الخارقة مُخفّض -82% مع تجدّد صحة الحارس!</div>`;
+              }
+              if (cs && Number(cs.durability ?? 100) < 30) {
+                const dur = Number(cs.durability ?? 0);
+                const pen = dur <= 20 ? "-40%" : "-20%";
+                const oil = (cs.tools || []).find((t) => t.template_id === "tool_field_oil" && Number(t.uses_remaining || 0) > 0);
+                extra += `<div id="tmBossDurWarn284" style="margin-bottom:9px;padding:7px 9px;border-radius:10px;background:${dur <= 20 ? "rgba(220,38,38,0.24)" : "rgba(245,158,11,0.20)"};border:1px solid ${dur <= 20 ? "#ef4444" : "#f59e0b"};color:${dur <= 20 ? "#fecaca" : "#fde68a"};font-size:10.5px;font-weight:900;line-height:1.45;">
+                  <div>⚠️ متانة سلاحك منخفضة (${dur}%) — ضررك مُخفّض ${pen} حالياً</div>
+                  ${oil ? `<button type="button" id="tmBossUseOilBtn284" data-inst="${oil.instance_id}" style="margin-top:6px;padding:5px 11px;border:none;border-radius:8px;background:#10b981;color:#fff;font-size:11px;font-weight:900;cursor:pointer;">🔧 استخدام زيت الصيانة (+50% متانة)</button>` : ""}
+                </div>`;
+              }
+              return extra;
+            })()}
             <button type="button" id="tmBossIntroStartBtn242" style="width:100%;padding:11px;border:none;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(220,38,38,0.45);">⚔️ ابدأ المواجهة!</button>
           </div>
         `;
         modal.style.display = "flex";
+        const oilBtn284 = document.getElementById("tmBossUseOilBtn284");
+        if (oilBtn284) {
+          oilBtn284.onclick = async () => {
+            const instId = oilBtn284.getAttribute("data-inst");
+            const client = window.MoaathForgeTowerClient;
+            const uiRef = window.MoaathExtractionTowerUI;
+            if (!client || !instId) return;
+            oilBtn284.disabled = true;
+            oilBtn284.textContent = "⏳ جاري الترميم...";
+            const r = await client.useTool(instId).catch(() => null);
+            if (r && r.ok && uiRef && uiRef._combatState) {
+              const cs = uiRef._combatState;
+              const uObj = (cs.tools || []).find((x) => x.instance_id === instId);
+              if (uObj) uObj.uses_remaining = Math.max(0, Number(uObj.uses_remaining || 1) - 1);
+              if (r.effect && r.effect.new_durability !== undefined) cs.durability = Number(r.effect.new_durability);
+              uiRef._renderCombatHud();
+              const warnBox = document.getElementById("tmBossDurWarn284");
+              if (warnBox) {
+                warnBox.style.background = "rgba(34,197,94,0.22)";
+                warnBox.style.borderColor = "#22c55e";
+                warnBox.style.color = "#86efac";
+                warnBox.innerHTML = `✅ تم ترميم سلاحك إلى ${cs.durability}% — جاهز للمواجهة بكامل قوتك!`;
+              }
+            } else {
+              oilBtn284.disabled = false;
+              oilBtn284.textContent = "🔧 استخدام زيت الصيانة (+50%)";
+            }
+          };
+        }
         const startBtn = document.getElementById("tmBossIntroStartBtn242");
         if (startBtn) {
           startBtn.onclick = () => {
@@ -1794,6 +1844,10 @@
     engine.on("blessingTriggered", (bt) => {
       if (bt && bt.label) spawnFloatText(bt.label, "#4ade80");
       if (bt && bt.state) updateHUD(bt.state);
+    });
+    engine.on("voidAegisRegen", (va) => {
+      if (va && va.healAmt) spawnFloatText(`☠️ درع العدم (+${va.healAmt} HP)`, "#f87171");
+      if (va && va.state) updateHUD(va.state);
     });
 
     engine.on("bossDecision", (bd) => {

@@ -182,6 +182,9 @@
 
       this.towerBossProfile = config.towerBossProfile || window.__ACTIVE_TOWER_BOSS_PROFILE__ || null;
       this.customStartFloor = Math.max(1, parseInt(config.startFloor || window.__ACTIVE_EXTRACTION_START_FLOOR__ || 1, 10) || 1);
+      const rawExtCombat = config.extractionCombat || (typeof window !== "undefined" && window.__ACTIVE_EXTRACTION_COMBAT__) || null;
+      this.extractionCombat = rawExtCombat ? Object.assign({}, rawExtCombat) : null;
+      this._t5VoidRegenMoves = 0;
       this._towerBossAbilityIdx = 0;
       this._towerBossMoveCounter = 0;
       this._finisherExecutedThisFloor = false;
@@ -222,6 +225,43 @@
       };
     }
 
+    getExtractionCombatStats() {
+      if (!this._isExtractionMode()) {
+        return {
+          towerTier: 1, isTowerFive: false, isMythicWeapon: false, voidAegisActive: false,
+          durability: 100, durMult: 1, upgradeMult: 1, rarityMult: 1, elemMult: 1, towerFiveMult: 1, totalDmgMult: 1
+        };
+      }
+      const ec = this.extractionCombat || (typeof window !== "undefined" && window.__ACTIVE_EXTRACTION_COMBAT__) || {};
+      const tId = String(this.towerId || ec.towerId || "tower_flame_ash");
+      const tierMap = { tower_flame_ash: 1, tower_frost_storm: 2, tower_roots_venom: 3, tower_plague_roots: 3, tower_dawn_eclipse: 4, tower_four_legends: 5 };
+      const towerTier = Math.max(1, Math.min(5, Number(ec.towerTier || tierMap[tId] || 1)));
+      const isTowerFive = towerTier === 5 || tId === "tower_four_legends";
+      const upLvl = Math.max(0, Math.min(11, Math.floor(Number(ec.weaponUpgradeLevel || 0))));
+      const upgradeMult = upLvl >= 11 ? 2.55 : Number((1 + upLvl * 0.12).toFixed(2));
+      const rarityMultMap = { common: 1.00, uncommon: 1.05, rare: 1.10, epic: 1.18, legendary: 1.28, mythic: 1.40 };
+      const rarity = String(ec.weaponRarity || "common").toLowerCase();
+      const rarityMult = rarityMultMap[rarity] || 1.00;
+      const isMythicWeapon = Boolean(ec.isMythicWeapon || rarity === "mythic" || String(ec.weaponTemplateId || "").startsWith("wpn_mythic_"));
+      const elemMult = ec.elementCounter ? 1.15 : 1.00;
+
+      // Read live durability from ExtractionTowerUI so Field Oil or checkpoint wear applies immediately!
+      const liveDur = (typeof window !== "undefined" && window.MoaathExtractionTowerUI && window.MoaathExtractionTowerUI._combatState && window.MoaathExtractionTowerUI._combatState.durability !== undefined)
+        ? Number(window.MoaathExtractionTowerUI._combatState.durability)
+        : Number(ec.durability ?? 100);
+      const durability = Math.max(0, Math.min(100, Math.round(liveDur)));
+      const durMult = durability <= 20 ? 0.60 : (durability <= 30 ? 0.80 : 1.00);
+
+      // Tower 5 "درع العدم الأزلي": -82% dmg for non-Mythic weapons; +25% Mythic Resonance for Mythic weapons!
+      const voidAegisActive = Boolean(isTowerFive && !isMythicWeapon);
+      const towerFiveMult = isTowerFive ? (isMythicWeapon ? 1.25 : 0.18) : 1.00;
+      const totalDmgMult = Number((upgradeMult * rarityMult * elemMult * durMult * towerFiveMult).toFixed(3));
+      return {
+        towerTier, isTowerFive, isMythicWeapon, voidAegisActive,
+        durability, durMult, upgradeMult, rarityMult, elemMult, towerFiveMult, totalDmgMult
+      };
+    }
+
     pauseForBossIntro() {
       if (this.status !== "playing") return false;
       this.stopTimer();
@@ -257,10 +297,14 @@
       this._finisherExecutedThisFloor = false;
       this.bossTheme = this._resolveActiveFloorTheme(this.floor);
 
-      this.maxTimeSec = 50;
+      const isExtStart = this._isExtractionMode();
+      const extStatsStart = isExtStart ? this.getExtractionCombatStats() : null;
+      this.maxTimeSec = isExtStart ? 45 : 50;
       const startBonus = this._effPassive("startTimeBonus", 0);
       const itemTimeBonus = (this.activeItem === "fuel_boost" || this.activeItem === "tower_time10") ? 10 : 0;
-      this.timeLeftSec = Math.min(this.maxTimeSec, 35 + startBonus + itemTimeBonus);
+      const baseStartSec = isExtStart ? 32 : 35;
+      this.timeLeftSec = Math.min(this.maxTimeSec, baseStartSec + startBonus + itemTimeBonus);
+      this._t5VoidRegenMoves = 0;
       this.freezeLeftSec = 0;
       this.activeBlessings = [];
       this._lastBreathUsed = false;
@@ -270,9 +314,9 @@
       this.feverLeftSec = 0;
       this._recentMatchTimes = [];
 
-      // عداد تحذير هجمة الزعيم
-      this.bossAttackMaxSec = 12;
-      this.bossAttackCooldownSec = 12;
+      // عداد تحذير هجمة الزعيم (9ث في البرج الخامس الأسطوري، 12ث في البقية)
+      this.bossAttackMaxSec = (extStatsStart && extStatsStart.isTowerFive) ? 9 : 12;
+      this.bossAttackCooldownSec = this.bossAttackMaxSec;
 
       // صندوق الغنيمة الخاطف (يظهر لمدة 5 ثوانٍ)
       this.flashChestLeftSec = 0;
@@ -587,7 +631,8 @@
       this.finisherReady = false;
       const prevHp = this.guardianHp;
       const rawFinDmg = prevHp + Math.max(40, Math.round(this.guardianMaxHp * 0.12));
-      const finisherDmg = this.supremePhase > 0 ? Math.max(1, Math.round(rawFinDmg * this.getSupremeRate())) : rawFinDmg;
+      const finExtMult = this._isExtractionMode() ? this.getExtractionCombatStats().totalDmgMult : 1.0;
+      const finisherDmg = this.supremePhase > 0 ? Math.max(1, Math.round(rawFinDmg * this.getSupremeRate())) : Math.max(5, Math.round(rawFinDmg * finExtMult));
       const excess = Math.max(0, finisherDmg - prevHp);
       if (excess > 0) this.pendingOverkillDmg += Math.round(excess * 0.30);
 
@@ -833,8 +878,27 @@
     }
 
     _calcFloorHp(floorNum) {
-      const isBoss = floorNum % 5 === 0;
-      const base = 90 + (floorNum - 1) * 28 + Math.floor(Math.pow(floorNum, 1.35) * 6);
+      const f = Math.max(1, Math.min(500, Math.floor(Number(floorNum || 1))));
+      const isBoss = f % 5 === 0;
+      if (this._isExtractionMode()) {
+        // v2.8.4: 3-Stage Logarithmic 500-Floor Curve + 5-Tower Tier Multiplier
+        const isCentury = f % 100 === 0;
+        let base;
+        if (f <= 15) {
+          base = 110 + (f - 1) * 44;
+        } else if (f <= 100) {
+          base = 726 + (f - 15) * 14;
+        } else {
+          base = 1916 + (f - 100) * 2.4 + Math.log2(1 + (f - 100) / 20) * 155;
+        }
+        const st = this.getExtractionCombatStats();
+        const tierMult = ({ 1: 1.00, 2: 1.25, 3: 1.50, 4: 1.80, 5: 2.35 })[st.towerTier] || 1.00;
+        let hp = base * tierMult;
+        if (isCentury) hp *= 1.75;
+        else if (isBoss) hp *= 1.50;
+        return Math.max(90, Math.round(hp));
+      }
+      const base = 90 + (f - 1) * 28 + Math.floor(Math.pow(f, 1.35) * 6);
       const nemesisMult = (isBoss && this.bossTheme && this.bossTheme.isNemesis) ? 1.45 : 1;
       return isBoss ? Math.round(base * 1.65 * nemesisMult) : base;
     }
@@ -919,7 +983,14 @@
       if (this.freezeLeftSec > 0) {
         this.freezeLeftSec = Math.max(0, this.freezeLeftSec - dtSec);
       } else {
-        const drainRate = 1 + Math.min(0.45, (this.floor - 1) * 0.02);
+        let drainRate = 1 + Math.min(0.45, (this.floor - 1) * 0.02);
+        if (this._isExtractionMode()) {
+          const stDrain = this.getExtractionCombatStats();
+          const fl = Math.max(1, Number(this.floor || 1));
+          const flAdd = fl <= 50 ? Math.min(0.55, Math.max(0, fl - 5) * 0.014) : Math.min(0.60, 0.55 + (fl - 50) * 0.00011);
+          const tAdd = ({ 1: 0, 2: 0.05, 3: 0.10, 4: 0.15, 5: 0.25 })[stDrain.towerTier] || 0;
+          drainRate = 1 + flAdd + tAdd;
+        }
         this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate);
         if (this.timeLeftSec > 0 && this.timeLeftSec <= 5.0 && !this._lastBreathUsed) {
           const bModTick = this.getCappedBlessingModifiers();
@@ -1125,16 +1196,23 @@
         t.specialsTriggered * 30 * blessSpecMult + t.locksBroken * 15 + (t.iceBroken || 0) * 14 +
         bombReflectDmg;
 
-      const baseFinalDmg = Math.max(10, Math.round(rawDmg * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
+      const isExtMove = this._isExtractionMode();
+      const extStats = isExtMove ? this.getExtractionCombatStats() : null;
+      const extPowerMult = extStats ? extStats.totalDmgMult : 1.0;
+      const baseFinalDmg = Math.max(4, Math.round(rawDmg * extPowerMult * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
       const effSupRate = (this.supremePhase === 1 && (t.specialsTriggered > 0 || t.maxCombo >= 3)) ? Math.max(0.45, this.getSupremeRate()) : this.getSupremeRate();
       const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * effSupRate)) : baseFinalDmg;
 
       let addedSec = 0;
-      if (byType.clock > 0) addedSec += byType.clock * (0.9 + clockExtra + (bMod.clockTileBonusSec || 0)) * clockModMult;
-      if (t.maxCombo >= 3) addedSec += 1.2 + (bMod.comboTimeBonusSec || 0);
+      if (byType.clock > 0) {
+        const perClock = isExtMove ? 0.55 : 0.9;
+        const clockGain = byType.clock * (perClock + clockExtra + (bMod.clockTileBonusSec || 0)) * clockModMult;
+        addedSec += isExtMove ? Math.min(3.5, clockGain) : clockGain;
+      }
+      if (t.maxCombo >= 3) addedSec += (isExtMove ? 0.8 : 1.2) + (bMod.comboTimeBonusSec || 0);
       if (t.chestsOpened > 0) {
         this.flashChestLeftSec = 0;
-        addedSec += 3.0 * t.chestsOpened;
+        addedSec += (isExtMove ? 2.0 : 3.0) * t.chestsOpened;
       }
 
       // المهمة السريعة داخل الطابق
@@ -1146,7 +1224,7 @@
           if (this.miniObjective.progress >= this.miniObjective.target) {
             this.miniObjective.done = true;
             miniObjCompleted = true;
-            addedSec += 4.0;
+            addedSec += isExtMove ? 2.5 : 4.0;
             this.skillCharge = 100;
           }
         }
@@ -1282,6 +1360,15 @@
       }
 
       // Periodic real board ability trigger on every 3rd move during Tower Supreme Boss battles
+      if (isExtMove && extStats && extStats.voidAegisActive && this.guardianHp > 0) {
+        this._t5VoidRegenMoves = (this._t5VoidRegenMoves || 0) + 1;
+        if (this._t5VoidRegenMoves >= 3) {
+          this._t5VoidRegenMoves = 0;
+          const healAmt = Math.max(15, Math.round(this.guardianMaxHp * 0.05));
+          this.guardianHp = Math.min(this.guardianMaxHp, this.guardianHp + healAmt);
+          this._emit("voidAegisRegen", { healAmt, state: this.getPublicState() });
+        }
+      }
       if (this.guardianHp > 0 && this.towerBossProfile && this.isBossFloor) {
         this._towerBossMoveCounter = (this._towerBossMoveCounter || 0) + 1;
         const cadence = this.towerBossProfile.threatTier === "OMEGA_FINAL" ? 2 : 3;
@@ -1403,6 +1490,7 @@
 
       let directDmg = 65 + Math.min(110, Number(fx.clearedCount || 0) * 10);
       if (this.supremePhase > 0) directDmg = Math.max(1, Math.round(directDmg * this.getSupremeRate()));
+      else if (this._isExtractionMode()) directDmg = Math.max(4, Math.round(directDmg * this.getExtractionCombatStats().totalDmgMult));
       if (this.isBossFloor && this.bossWeakness && this.bossWeakness.type === "star") {
         directDmg = Math.round(directDmg * 1.35);
       }
@@ -1574,7 +1662,10 @@
       }
 
       const bModAdv = this.getCappedBlessingModifiers();
-      const baseRefill = afterBoss ? 18 : (this.floor <= 3 ? 11 : 9);
+      const isExtAdv = this._isExtractionMode();
+      const baseRefill = isExtAdv
+        ? (afterBoss ? 11 : (this.floor <= 5 ? 7 : (this.floor <= 10 ? 5.5 : 4)))
+        : (afterBoss ? 18 : (this.floor <= 3 ? 11 : 9));
       const timeRefill = baseRefill + Math.min(15, Number(bModAdv.floorTimeBonusSec || 0));
       this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + timeRefill);
       if (this.matchStats) this.matchStats.timeFromFloors += timeRefill;
@@ -1589,7 +1680,9 @@
       }
 
       if (this.floor >= 4 && this.floor % 3 === 0) this.board.spawnGoldenProductTile();
-      if (this.floor >= 11 && !this.isBossFloor) {
+      if (isExtAdv && this.floor >= 8 && this.floor < 11 && !this.isBossFloor) {
+        this.board.applyIceObstacles(1, 1);
+      } else if (this.floor >= 11 && !this.isBossFloor) {
         this.board.applyIceObstacles(Math.min(4, 1 + Math.floor((this.floor - 11) / 3)), 2);
       }
 
@@ -1600,8 +1693,8 @@
         const lockCount = this.floor <= 5 ? 1 : Math.min(4, 2 + Math.floor(this.floor / 6));
         bossLocks = this.board.applyBossLocks(lockCount);
         if (this.floor >= 10) this.board.spawnChainBarrel();
-        // v87: زرع قنبلة موقوتة للزعيم عند الدخول للطابق 5+ (وقنبلتين في طوابق 15+)
-        const bCnt = this.floor >= 15 ? 2 : 1;
+        // v2.8.4: قنبلتان في زعيم ط10+ في وضع الاستخراج (وقنبلة واحدة في ط5)
+        const bCnt = (isExtAdv ? this.floor >= 10 : this.floor >= 15) ? 2 : 1;
         for (let bi = 0; bi < bCnt; bi++) {
           if (this.board.spawnTickingBomb(4)) tickingBombsPlanted++;
         }
