@@ -1008,7 +1008,7 @@
       });
     },
 
-    showExtractionSummaryModal({ extracted, towerName, highestFloor, loot = [], relicSaved = null, viaInstantKey = false, earlyExit = false, timedOut = false }) {
+    showExtractionSummaryModal({ extracted, towerName, highestFloor, nextRequiredBoss = 5, loot = [], relicSaved = null, viaInstantKey = false, earlyExit = false, timedOut = false }) {
       const hub = global.MoaathForgeHub;
       const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const totalVal = loot.reduce((s, d) => {
@@ -1062,7 +1062,7 @@
         bodyHtml = `
           <div style="margin:10px 0;padding:10px;border-radius:10px;background:#0b1120;border:1px solid #334155;font-size:12px;color:#cbd5e1;line-height:1.6;">
             ${earlyExit
-              ? `انسحبت عند <b>الطابق ${highestFloor}</b> قبل هزيمة زعيم <b>الطابق 5</b>، لذلك أُغلقت الجولة بدون غنائم. اهزم زعيم الطابق 5 ثم اضغط «الانسحاب الآمن» لحفظ غنائمك!`
+              ? `انسحبت عند <b>الطابق ${highestFloor}</b> قبل هزيمة زعيم <b>الطابق ${nextRequiredBoss}</b>، لذلك أُغلقت الجولة بدون غنائم. اهزم زعيم الطابق ${nextRequiredBoss} ثم اضغط «الانسحاب الآمن» لحفظ غنائمك!`
               : (timedOut
                 ? `انتهى مؤقت المعركة عند <b>الطابق ${highestFloor}</b> قبل الانسحاب الآمن، فاحترقت الغنائم غير المستخرجة.`
                 : `أُغلقت الجولة عند <b>الطابق ${highestFloor}</b> واحترقت الغنائم غير المستخرجة.`)}
@@ -1090,22 +1090,20 @@
       ` : "";
 
       const card = hub.showModal(`
-        <div style="text-align:center;margin-bottom:8px;">
-          <div style="font-size:16px;font-weight:900;color:${accent};">${title}</div>
-          <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${towerName} • أعلى طابق: ${highestFloor}</div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
+          <div style="text-align:right;flex:1;">
+            <div style="font-size:16px;font-weight:900;color:${accent};">${title}</div>
+            <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${towerName} • أعلى طابق: ${highestFloor}</div>
+          </div>
+          ${highestFloor >= 5 ? `<button type="button" id="ma-rep-share-wa" style="padding:6px 10px;border:1px solid #22c55e88;border-radius:9px;background:rgba(21,128,61,0.24);color:#86efac;font-weight:900;font-size:11px;cursor:pointer;white-space:nowrap;">📤 مشاركة</button>` : ""}
         </div>
         ${bodyHtml}
-        ${quickAnvilCtaHtml}
-        ${highestFloor >= 5 ? `
-        <button type="button" id="ma-rep-share-wa" style="width:100%;margin-top:8px;padding:9px;border:1px solid #22c55e88;border-radius:10px;background:rgba(21,128,61,0.24);color:#86efac;font-weight:900;font-size:12px;cursor:pointer;">
-          📤 مشاركة بطاقة إنجازك (ط${highestFloor}) على واتساب
-        </button>` : ""}
-        <button type="button" id="ma-rep-reclimb-now" style="width:100%;margin-top:9px;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(21,128,61,0.4);">
+        <button type="button" id="ma-rep-reclimb-now" style="width:100%;margin-top:10px;padding:12px;border:none;border-radius:11px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;box-shadow:0 4px 16px rgba(21,128,61,0.45);">
           🔁 صعود مجدداً في ${towerName}
         </button>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:7px;">
-          <button type="button" id="ma-rep-go-towers" style="padding:9px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">🗼 غرفة البرج</button>
-          <button type="button" id="ma-rep-go-forge" style="padding:9px;border:none;border-radius:9px;background:#334155;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">⚒️ ورشة الحدادة</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+          <button type="button" id="ma-rep-go-towers" style="padding:9px;border:1px solid #475569;border-radius:10px;background:#0f172a;color:#e2e8f0;font-weight:800;font-size:12px;cursor:pointer;">← غرفة البرج</button>
+          <button type="button" id="ma-rep-quick-anvil" style="padding:9px;border:1px solid #f59e0b88;border-radius:10px;background:rgba(245,158,11,0.14);color:#fde047;font-weight:900;font-size:12px;cursor:pointer;">${canQuickUpgrade ? `🔥 طوّر إلى +${nextLvl}` : "⚒️ الحدادة"}</button>
         </div>
       `);
 
@@ -1160,7 +1158,7 @@
         hub.activeTab = "towers";
         hub.renderTab("towers");
       });
-      card.querySelector("#ma-rep-go-forge").addEventListener("click", () => {
+      const goFBtn = card.querySelector("#ma-rep-go-forge"); if (goFBtn) goFBtn.addEventListener("click", () => {
         hub.closeModal();
         hub.activeTab = "forge";
         hub.renderTab("forge");
@@ -1508,6 +1506,7 @@
             highestFloor,
             loot: (finalRes && finalRes.extracted_loot) || [],
             relicSaved: (finalRes && finalRes.relic_saved_item) || null,
+            nextRequiredBoss: (runBaseCp || 0) + 5,
             earlyExit: !isExtracted && retreatedSafely && !clearedAnyBossThisRun,
             timedOut: !isExtracted && timedOut
           });
@@ -1686,7 +1685,7 @@
       ` : "";
 
       host.innerHTML = `
-        ${Math.floor(Number(stabReserve.balance || 0)) > 0 ? `
+        ${(!this.soloTowerId && Math.floor(Number(stabReserve.balance || 0)) > 0) ? `
           <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.92);border:1px solid #38bdf866;margin-bottom:8px;font-size:11px;">
             <span style="color:#7dd3fc;font-weight:800;">🛡️ احتياطي تثبيت الأبراج (من الحداد والسوق)</span>
             <strong style="color:#fde047;">🪙 ${Math.floor(Number(stabReserve.balance || 0)).toLocaleString("en-US")} سبيكة</strong>

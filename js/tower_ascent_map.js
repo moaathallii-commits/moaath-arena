@@ -618,13 +618,13 @@
           <div class="tam-weather-badge">${pal.weatherLbl}</div>
           <div class="tam-ascent-canvas" style="margin-top:-28px;">
             <img id="tam-bg-img" class="tam-ascent-bg-img" src="${({
-              tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=146",
-              tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=146",
-              tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=146",
-              tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=146",
-              tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=146",
-              tower_four_legends: "./assets/maps/tower_map_omega.webp?v=146"
-            })[tower.id] || "./assets/maps/tower_map_flame.webp?v=146"}" alt="" />
+              tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=147",
+              tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=147",
+              tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=147",
+              tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=147",
+              tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=147",
+              tower_four_legends: "./assets/maps/tower_map_omega.webp?v=147"
+            })[tower.id] || "./assets/maps/tower_map_flame.webp?v=147"}" alt="" />
             <div class="tam-tint-layer" style="background:${pal.bg};"></div>
             <svg class="tam-ascent-svg" viewBox="0 0 360 940" preserveAspectRatio="none">
               <path d="${pathD}" fill="none" stroke="rgba(15,23,42,0.88)" stroke-width="15" stroke-linecap="round"/>
@@ -671,7 +671,7 @@
             : (activeRun && activeRun.tower_id === tower.id
               ? `<button type="button" id="tam-resume-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">▶️ متابعة جولتك النشطة في ${pal.shortAr} (ط${activeFloorHere})</button>`
               : `<button type="button" id="tam-start-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,${pal.accent},#1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);">⚔️ ابدأ الصعود في ${pal.shortAr} (${useFreeTicket && tower.id === "tower_flame_ash" && activeGate.id === "bronze" && tickets.remaining > 0 ? "🎫 تذكرة مجانية" : activeGate.fee})</button>`)}
-          ${(!isLocked && (Number((towerHighestMap && towerHighestMap[tower.id]) || 0) >= 400 || isSandbox)) ? `
+          ${(!isLocked && Number((towerHighestMap && towerHighestMap[tower.id]) || 0) >= 400) ? `
             <button type="button" id="tam-endless-btn" style="width:100%;padding:9px;margin-top:6px;border:1.5px solid #facc15;border-radius:11px;background:linear-gradient(135deg,#b45309,#7e22ce);color:#fef08a;font-weight:900;font-size:12px;cursor:pointer;">
               ⚔️ معركة البقاء اللانهائي (ط501+) — ساحة العرش القادمة
             </button>
@@ -689,13 +689,13 @@
       const bgImg = host.querySelector("#tam-bg-img");
       if (bgImg) {
         const towerMapImg = ({
-          tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=146",
-          tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=146",
-          tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=146",
-          tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=146",
-          tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=146",
-          tower_four_legends: "./assets/maps/tower_map_omega.webp?v=146"
-        })[tower.id] || "./assets/maps/tower_map_flame.webp?v=146";
+          tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=147",
+          tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=147",
+          tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=147",
+          tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=147",
+          tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=147",
+          tower_four_legends: "./assets/maps/tower_map_omega.webp?v=147"
+        })[tower.id] || "./assets/maps/tower_map_flame.webp?v=147";
         const cands = [towerMapImg, "./assets/maps/tower_ascent_bg.webp?v=127", "./assets/maps/tower_ascent_bg.jpg?v=127"];
         let i = 0;
         if (bgImg.complete && bgImg.naturalWidth > 0) bgImg.classList.add("loaded");

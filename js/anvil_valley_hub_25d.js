@@ -607,8 +607,8 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v3.0.3</span>
-          <button type="button" id="av25d-thrones-top-btn" style="padding:5px 10px;border-radius:999px;border:1px solid #facc1588;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.68rem;font-weight:900;cursor:pointer;">👑 العروش والدفتر</button>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان • v3.1.0</span>
+          <button type="button" id="av25d-codex-top-btn" style="padding:5px 11px;border-radius:999px;border:1px solid #facc1588;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.70rem;font-weight:900;cursor:pointer;">📜 السجل والأحداث</button>
         </div>
       `;
 
@@ -724,99 +724,27 @@
           <canvas class="av25d-embers" id="av25d-embers"></canvas>
         </div>
 
-        <!-- Smart Drop-Value Motivator & 5th-Tower Progression Ladder -->
-        <div class="av25d-loot-card" style="--lc-c:${selMeta.accent};">
+        <!-- Clean Single Selected-Tower Launch Card (v3.1.0 Zero-Clutter Valley) -->
+        <div class="av25d-loot-card" style="--lc-c:${selMeta.accent};padding:10px 11px;margin-top:8px;">
           ${(() => {
             const hotOrder = ["tower_flame_ash", "tower_frost_storm", "tower_roots_venom", "tower_dawn_eclipse"];
             const hotId = (client && client.poolsData && client.poolsData.hot_tower_id) || hotOrder[Math.floor(Date.now() / (6 * 3600 * 1000)) % 4];
+            const isSelHot = hotId === selTid;
             const hotMeta = TOWER_DROP_TIERS[hotId] || TOWER_DROP_TIERS.tower_flame_ash;
             const remMs = (Math.floor(Date.now() / (6 * 3600 * 1000)) + 1) * 6 * 3600 * 1000 - Date.now();
             const rh = Math.floor(remMs / 3600000);
             const rm = Math.floor((remMs % 3600000) / 60000);
-            return `<div id="av25d-hot-tower-bar" data-hot-tid="${hotId}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;margin-bottom:6px;border-radius:9px;background:linear-gradient(90deg,rgba(234,88,12,0.24),rgba(15,23,42,0.88));border:1px solid #f9731688;cursor:pointer;">
-              <span style="font-size:0.68rem;font-weight:900;color:#fde047;">🔥 البرج المتوهّج الآن: <b style="color:#fff;">${hotMeta.shortAr}</b> (+20% خامات نادرة)</span>
-              <span style="font-size:0.63rem;color:#fdba74;font-weight:800;white-space:nowrap;">⏳ ${rh}س ${rm}د</span>
-            </div>`;
+            return isSelHot
+              ? `<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px;margin-bottom:6px;border-radius:8px;background:rgba(234,88,12,0.22);border:1px solid #f9731688;font-size:0.68rem;color:#fde047;font-weight:900;"><span>🔥 هذا البرج متوهّج الآن (+20% خامات نادرة)</span><span>⏳ ${rh}س ${rm}د</span></div>`
+              : `<div id="av25d-hot-tower-bar" data-hot-tid="${hotId}" style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px;margin-bottom:6px;border-radius:8px;background:rgba(234,88,12,0.14);border:1px solid #f9731655;font-size:0.66rem;color:#fdba74;font-weight:800;cursor:pointer;"><span>🔥 البرج المتوهّج: <b style="color:#fff;">${hotMeta.shortAr}</b> (+20%)</span><span>⏳ ${rh}س ${rm}د</span></div>`;
           })()}
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <strong style="color:#fde047;font-size:0.78rem;">💎 سلّم قيمة الغنائم نحو البرج الخامس</strong>
-            <span style="font-size:0.65rem;color:#7dd3fc;font-weight:800;">جاهزيتك للبرج 5: <b>${fifthPct}%</b> <span dir="ltr">(+${bestLvl}/+10)</span></span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+            <div style="font-size:0.86rem;font-weight:900;color:#fff;">${selMeta.icon} ${selMeta.shortAr}</div>
+            <span style="font-size:0.74rem;font-weight:900;color:#4ade80;">${selLoot.label}</span>
           </div>
-          <div class="av25d-tier-ladder">${ladderSteps}</div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-            <div style="font-size:0.76rem;font-weight:900;color:#fff;">
-              ${selMeta.icon} ${selMeta.shortAr}
-              <span style="font-size:0.66rem;color:#94a3b8;font-weight:700;">(سلاح موصى: ${selMeta.recommendedWpn})</span>
-            </div>
-            <span style="font-size:0.72rem;font-weight:900;color:#4ade80;">${selLoot.label}</span>
-          </div>
-          <div class="av25d-mats-row">${matChipsHtml}</div>
-          <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:6px;">
-            <button type="button" id="av25d-enter-sel-tower" style="padding:9px;border:none;border-radius:11px;background:linear-gradient(135deg,${selMeta.accent},#1d4ed8);color:#fff;font-size:0.76rem;font-weight:900;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.45);">
-              ${selLocked ? "🗺️ معاينة خريطة البرج" : `⚔️ اصعد ${selMeta.shortAr} الآن`}
-            </button>
-            <button type="button" id="av25d-go-blacksmith" style="padding:9px;border:1px solid #f59e0b;border-radius:11px;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.74rem;font-weight:900;cursor:pointer;">
-              ⚒️ مسرح غورون الحيّ
-            </button>
-          </div>
-          ${(() => {
-            const inv = (hub && hub.playerState && hub.playerState.inventory) || {};
-            const wpns = Object.values(inv.weapons || {});
-            const bestWpn = wpns.sort((a, b) => Number(b.upgrade_level || 0) - Number(a.upgrade_level || 0))[0] || null;
-            const cps = (hub && hub.playerState && hub.playerState.tower_checkpoints) || {};
-            const t1Cps = Object.keys(cps.tower_flame_ash || {}).map(Number).filter((n) => n > 0);
-            const t1Max = t1Cps.length ? Math.max(...t1Cps) : 0;
-            let goalMsg = "";
-            let goalBtn = "";
-            let goalAction = "forge";
-            const hProf = (hub && hub.playerState && hub.playerState.hero_profile) || null;
-            const eqGearCnt = hProf && hProf.equipped_gear ? Object.keys(hProf.equipped_gear).length : 0;
-            if (eqGearCnt < 4) {
-              goalMsg = `🦸 خطوة سريعة: جهّز عتاد بطلك (${eqGearCnt}/4 خانات) من صناديق غرفة البطل لرفع قوتك!`;
-              goalBtn = "غرفة البطل ←";
-              goalAction = "hero";
-            } else if (bestWpn && Number(bestWpn.upgrade_level || 0) < 3) {
-              const nm = hub ? hub.getItemNameAr(bestWpn.template_id) : "سلاحك";
-              const nxt = Number(bestWpn.upgrade_level || 0) + 1;
-              goalMsg = `🎯 خطوة واحدة: طوّر «${nm}» إلى +${nxt} (نجاح مضمون 100% +12% ضرر)`;
-              goalBtn = "طوّر الآن ←";
-              goalAction = "forge";
-            } else if (t1Max < 25) {
-              goalMsg = `🎯 خطوة واحدة للهدف: ابلغ الطابق 25 في «الرماد والحديد» لفتح «برج الصقيع الساكن»!`;
-              goalBtn = "اصعد ←";
-              goalAction = "towers";
-            } else if (bestWpn && Number(bestWpn.upgrade_level || 0) < 10) {
-              const nm = hub ? hub.getItemNameAr(bestWpn.template_id) : "سلاحك";
-              const nxt = Number(bestWpn.upgrade_level || 0) + 1;
-              goalMsg = `🎯 هدفك التالي: رفع «${nm}» إلى +${nxt} لتعزيز جاهزيتك للبرج الخامس`;
-              goalBtn = "السندان ←";
-              goalAction = "forge";
-            }
-            if (!goalMsg) return "";
-            return `<div id="av25d-nearmiss-bar" data-action="${goalAction}" style="margin-top:7px;padding:6px 9px;border-radius:9px;background:rgba(14,165,233,0.12);border:1px solid rgba(56,189,248,0.45);display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;">
-              <span style="font-size:0.67rem;color:#e0f2fe;font-weight:800;line-height:1.35;">${goalMsg}</span>
-              <span style="flex:0 0 auto;font-size:0.66rem;padding:3px 8px;border-radius:999px;background:#0284c7;color:#fff;font-weight:900;">${goalBtn}</span>
-            </div>`;
-          })()}
-        </div>
-
-        <!-- Clean Compact 4-Utility Strip (Zero Duplication with Bottom Dock v3.0.3) -->
-        <div class="av25d-orbs-row" style="margin-top:8px;">
-          <button type="button" class="av25d-orb-btn" id="av25d-orb-book">
-            <div class="av25d-orb-circle">📖</div>
-            <span>المهارات</span>
-          </button>
-          <button type="button" class="av25d-orb-btn" id="av25d-orb-streak">
-            <div class="av25d-orb-circle">🏆</div>
-            <span>مسار 360</span>
-          </button>
-          <button type="button" class="av25d-orb-btn" id="av25d-story-btn">
-            <div class="av25d-orb-circle">📜</div>
-            <span>القصة</span>
-          </button>
-          <button type="button" class="av25d-orb-btn" id="av25d-whispers-btn">
-            <div class="av25d-orb-circle">🔑</div>
-            <span>همسات (${(global.AnvilCenturyWhispersV3 ? global.AnvilCenturyWhispersV3.getUnlockedCount() : 0)}/175)</span>
+          <div class="av25d-mats-row" style="margin-bottom:8px;">${matChipsHtml}</div>
+          <button type="button" id="av25d-enter-sel-tower" style="width:100%;padding:11px;border:none;border-radius:12px;background:linear-gradient(135deg,${selMeta.accent},#1d4ed8);color:#fff;font-size:0.86rem;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.48);">
+            ${selLocked ? "🗺️ معاينة خريطة البرج" : `⚔️ دخول ${selMeta.shortAr} الآن`}
           </button>
         </div>
       `;
@@ -826,8 +754,33 @@
       this._bindInteractions(root);
       const stBtn = root.querySelector("#av25d-story-btn");
       if (stBtn) stBtn.onclick = () => { if (global.AnvilStoryIntroV3) global.AnvilStoryIntroV3.open(0); };
-      const thTopBtn = root.querySelector("#av25d-thrones-top-btn");
-      if (thTopBtn) thTopBtn.onclick = () => { if (global.MoaathForgeHub) global.MoaathForgeHub.open("thrones"); };
+      const codexBtn = root.querySelector("#av25d-codex-top-btn");
+      if (codexBtn) {
+        codexBtn.onclick = () => {
+          if (!global.MoaathForgeHub || typeof global.MoaathForgeHub.showModal !== "function") return;
+          const wCnt = global.AnvilCenturyWhispersV3 ? global.AnvilCenturyWhispersV3.getUnlockedCount() : 0;
+          const wKeys = global.AnvilCenturyWhispersV3 ? global.AnvilCenturyWhispersV3.getPendingKeysCount() : 0;
+          const c = global.MoaathForgeHub.showModal(`
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <strong style="color:#fde047;font-size:15px;">📜 سجل وادي السندان والأحداث</strong>
+              <button type="button" id="av25d-cx-close" style="padding:4px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <button type="button" id="av25d-cx-thrones" style="padding:12px 8px;border:1px solid #facc1588;border-radius:12px;background:rgba(250,204,21,0.12);color:#fde047;font-weight:900;font-size:12px;cursor:pointer;">👑 العروش والدفتر الحي</button>
+              <button type="button" id="av25d-cx-book" style="padding:12px 8px;border:1px solid #38bdf888;border-radius:12px;background:rgba(56,189,248,0.12);color:#bae6fd;font-weight:900;font-size:12px;cursor:pointer;">📖 كتاب المهارات (15)</button>
+              <button type="button" id="av25d-cx-streak" style="padding:12px 8px;border:1px solid #22c55e88;border-radius:12px;background:rgba(34,197,94,0.12);color:#86efac;font-weight:900;font-size:12px;cursor:pointer;">🏆 مسار 360 يوماً</button>
+              <button type="button" id="av25d-cx-whispers" style="padding:12px 8px;border:1px solid #a855f788;border-radius:12px;background:rgba(168,85,247,0.12);color:#e9d5ff;font-weight:900;font-size:12px;cursor:pointer;">🔑 همسات الحراس (${wCnt}/175${wKeys > 0 ? ` • ${wKeys}🔑` : ""})</button>
+              <button type="button" id="av25d-cx-story" style="grid-column:1/-1;padding:10px;border:1px solid #f59e0b88;border-radius:12px;background:#0b1120;color:#fde047;font-weight:900;font-size:12px;cursor:pointer;">📜 إعادة مشاهدة قصة أبراج السندان</button>
+            </div>
+          `);
+          const cl = c.querySelector("#av25d-cx-close"); if (cl) cl.onclick = () => global.MoaathForgeHub.closeModal();
+          const bTh = c.querySelector("#av25d-cx-thrones"); if (bTh) bTh.onclick = () => { global.MoaathForgeHub.closeModal(); global.MoaathForgeHub.open("thrones"); };
+          const bBk = c.querySelector("#av25d-cx-book"); if (bBk) bBk.onclick = () => { global.MoaathForgeHub.closeModal(); if (global.ArenaSkillBook && typeof global.ArenaSkillBook.open === "function") global.ArenaSkillBook.open(); };
+          const bSt = c.querySelector("#av25d-cx-streak"); if (bSt) bSt.onclick = () => { global.MoaathForgeHub.closeModal(); if (global.ArenaApp && typeof global.ArenaApp.openStreakModal === "function") global.ArenaApp.openStreakModal(); };
+          const bWh = c.querySelector("#av25d-cx-whispers"); if (bWh) bWh.onclick = () => { global.MoaathForgeHub.closeModal(); if (global.AnvilCenturyWhispersV3 && typeof global.AnvilCenturyWhispersV3.openArchive === "function") global.AnvilCenturyWhispersV3.openArchive(); };
+          const bSr = c.querySelector("#av25d-cx-story"); if (bSr) bSr.onclick = () => { global.MoaathForgeHub.closeModal(); if (global.AnvilStoryIntroV3) global.AnvilStoryIntroV3.open(0); };
+        };
+      }
       const orbHero = root.querySelector("#av25d-orb-hero");
       if (orbHero) orbHero.onclick = () => { if (global.MoaathForgeHub) global.MoaathForgeHub.open("hero"); };
       const hotBar = root.querySelector("#av25d-hot-tower-bar");

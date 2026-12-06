@@ -351,20 +351,38 @@
       const upBtn = card.querySelector("#ma-anvil-upgrade-btn");
       if (upBtn) {
         upBtn.addEventListener("click", async () => {
+          // v3.1.0 Proactive Balance Pre-Check (instant feedback — never hangs on "جاري الطرق"!)
+          const wObj = (hub.playerState && hub.playerState.wallet) || {};
+          const availTotal = Number(wObj.withdrawable_balance || 0) + Number(wObj.bonus_balance || 0);
+          if (availTotal < costAmt) {
+            if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playFail();
+            hub.showToast(`⚠️ رصيدك غير كافٍ للتطوير — المطلوب ${costAmt.toLocaleString("en-US")} 🔥 جمر أو سبيكة (المتاح ${Math.floor(availTotal).toLocaleString("en-US")}).`, true);
+            return;
+          }
           upBtn.disabled = true;
           upBtn.textContent = "⚒️ جاري الطرق على السندان...";
           const wpnImg = card.querySelector("#ma-anvil-wpn-img");
           if (wpnImg) { wpnImg.classList.remove("ma-anvil-hit"); void wpnImg.offsetWidth; wpnImg.classList.add("ma-anvil-hit"); }
           if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playAnvilHit();
 
-          const res = await this.upgrade(
-            instId,
-            this._anvilState.useProtect,
-            this._anvilState.useTemper && temperTool ? temperTool.instance_id : null,
-            this._anvilState.useLuckVoucher,
-            this._anvilState.sacrificeIds || [],
-            this._anvilState.useCelestial && celestialTool ? celestialTool.instance_id : null
-          );
+          let res = null;
+          try {
+            res = await this.upgrade(
+              instId,
+              this._anvilState.useProtect,
+              this._anvilState.useTemper && temperTool ? temperTool.instance_id : null,
+              this._anvilState.useLuckVoucher,
+              this._anvilState.sacrificeIds || [],
+              this._anvilState.useCelestial && celestialTool ? celestialTool.instance_id : null
+            );
+          } catch (_) {
+            res = { ok: false, messageAr: "تعذّر الاتصال بخادم السندان." };
+          } finally {
+            if (upBtn.isConnected) {
+              upBtn.disabled = false;
+              upBtn.textContent = `⚒️ اطرق السندان الآن (${costAmt.toLocaleString("en-US")} 🔥/سبيكة)`;
+            }
+          }
 
           if (res && res.ok) {
             if (res.succeeded) {
@@ -588,7 +606,7 @@
               <button type="button" class="ma-wpn-flt" data-f="${k}" style="flex:0 0 auto;padding:5px 11px;border-radius:999px;border:1px solid ${this.filterCat === k ? "#facc15" : "#334155"};background:${this.filterCat === k ? "rgba(250,204,21,0.18)" : "#0b1120"};color:${this.filterCat === k ? "#fde047" : "#cbd5e1"};font-size:11px;font-weight:800;cursor:pointer;">${lbl}</button>
             `).join("")}
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:10px;">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;">
             ${filteredWeapons.length ? filteredWeapons.map((w) => {
               const name = w.ar || w.nameAr || w.id;
               const icon = hub.resolveAssetIcon(w.id);
@@ -608,24 +626,16 @@
               const bpReady = !isExclusive && bpEntries.length > 0 && bpHaveOk === bpEntries.length;
               const bpAura = bpRar === "mythic" ? "upg-t4" : (bpRar === "legendary" ? "upg-t3" : (bpRar === "epic" ? "upg-t2" : ""));
               return `
-                <div class="ma-wpn-card303 rar-${bpRar} ${bpRar === "legendary" || bpRar === "mythic" ? "has-shine" : ""}" style="border-radius:12px;padding:9px;text-align:center;display:flex;flex-direction:column;justify-content:space-between;">
-                  <div>
-                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:9.5px;margin-bottom:2px;">
-                      <span style="padding:1px 6px;border-radius:999px;background:#020617;color:#4ade80;font-weight:900;">⚔️ ${bpDmgM}×</span>
-                      ${bpReady ? `<span style="padding:1px 6px;border-radius:999px;background:rgba(34,197,94,0.22);color:#86efac;font-weight:900;">جاهز ✓</span>` : `<span style="padding:1px 6px;border-radius:999px;background:#020617;color:#cbd5e1;font-weight:800;">${RARITY_AR[w.rarity] || w.rarity || ""}</span>`}
-                    </div>
-                    <div class="ma-wpn-art-wrap303">
-                      ${bpAura ? `<div class="ma-wpn-aura303 ${bpAura}"></div>` : ""}
-                      ${bpRar === "mythic" ? `<span class="ma-wpn-spark303" style="left:6px;bottom:8px;"></span><span class="ma-wpn-spark303" style="right:6px;bottom:14px;animation-delay:0.8s;"></span>` : ""}
-                      <img src="${icon}" alt="${name}" loading="lazy" style="width:66px;height:66px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
-                    </div>
-                    <div style="font-size:12px;font-weight:900;color:#f8fafc;margin-top:2px;">${name}</div>
-                    <div style="font-size:10px;color:#fde047;margin-bottom:5px;">${goldStr || "حصري عند غورون"}</div>
-                    <div style="margin-bottom:6px;line-height:1.4;">${recipeChips}</div>
+                <div class="ma-wpn-card303 ma-bp-inspect-tile rar-${bpRar} ${bpRar === "legendary" || bpRar === "mythic" ? "has-shine" : ""}" data-wid="${w.id}" style="border-radius:11px;padding:6px 5px;text-align:center;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:8.5px;gap:2px;">
+                    <span style="padding:1px 4px;border-radius:999px;background:#020617;color:#4ade80;font-weight:900;">${bpDmgM}×</span>
+                    ${bpReady ? `<span style="padding:1px 4px;border-radius:999px;background:rgba(34,197,94,0.28);color:#86efac;font-weight:900;">✓</span>` : `<span style="color:#94a3b8;font-weight:800;">${isExclusive ? "غورون" : (goldStr || "")}</span>`}
                   </div>
-                  <button type="button" data-craft="${w.id}" data-exclusive="${isExclusive ? "1" : "0"}" data-wing="${w.rarity === "mythic" ? "mythic" : "rare10"}" class="ma-craft-btn" style="width:100%;padding:7px;border:none;border-radius:7px;background:${isExclusive ? (w.rarity === "mythic" ? "#7c3aed" : "#0284c7") : "#d97706"};color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">
-                    ${isExclusive ? (w.rarity === "mythic" ? "عند غورون (+SS) ←" : "عند غورون (النادرة) ←") : "تصنيع الآن"}
-                  </button>
+                  <div class="ma-wpn-art-wrap303" style="width:52px;height:52px;margin:3px auto;">
+                    ${bpAura ? `<div class="ma-wpn-aura303 ${bpAura}"></div>` : ""}
+                    <img src="${icon}" alt="${name}" loading="lazy" style="width:48px;height:48px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
+                  </div>
+                  <div style="font-size:10px;font-weight:900;color:#f8fafc;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${name}</div>
                 </div>
               `;
             }).join("") : `<div style="grid-column:1/-1;text-align:center;padding:18px;color:#94a3b8;font-size:12.5px;">لا توجد أسلحة مطابقة لهذا الفلتر حالياً — اجمع خامات من الأبراج أولاً!</div>`}
@@ -682,6 +692,56 @@
         b.addEventListener("click", () => {
           this.filterCat = b.getAttribute("data-f");
           this.mount(containerId);
+        });
+      });
+
+      host.querySelectorAll(".ma-bp-inspect-tile").forEach((tile) => {
+        tile.addEventListener("click", () => {
+          const wid = tile.getAttribute("data-wid");
+          const w = filteredWeapons.find((x) => x && x.id === wid);
+          if (!w) return;
+          const nm = w.ar || w.nameAr || w.id;
+          const ic = hub.resolveAssetIcon(w.id);
+          const bpRar = String(w.rarity || "common").toLowerCase();
+          const dmgM = calcWpnDmgMult303(bpRar, 0);
+          const isExcl = w.playerCraftable === false;
+          const rec = w.recipe || w.blacksmithRecipe || {};
+          const chips = Object.entries(rec).map(([mId, need]) => {
+            const have = this._getMatQty(mId, this.craftStandardOnly);
+            const mNm = (liveMats[mId] && liveMats[mId].ar) || mId.replace("mat_", "");
+            const ok = have >= need;
+            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:8px;background:#0b1120;border:1px solid ${ok ? "#22c55e66" : "#ef444466"};font-size:11.5px;margin-bottom:4px;"><span>${mNm}</span><b style="color:${ok ? "#86efac" : "#fca5a5"};">${have} / ${need} ${ok ? "✓" : ""}</b></div>`;
+          }).join("");
+          const c = hub.showModal(`
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="color:#fde047;font-size:14.5px;">⚒️ ${nm}</strong>
+              <button type="button" id="ma-bp-close" style="padding:4px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+            </div>
+            <div class="ma-wpn-card303 rar-${bpRar} ${bpRar === "legendary" || bpRar === "mythic" ? "has-shine" : ""}" style="text-align:center;padding:12px;border-radius:14px;margin-bottom:10px;">
+              <img src="${ic}" alt="${nm}" style="width:82px;height:82px;object-fit:contain;" onerror="this.src='assets/forge/wpn_iron_blade.webp'" />
+              <div style="margin-top:6px;font-size:12px;font-weight:900;color:#4ade80;">⚔️ قوة الضرر الأساسية: ${dmgM}× • ${RARITY_AR[w.rarity] || w.rarity || ""}</div>
+              ${w.craftGold !== undefined ? `<div style="font-size:11px;color:#fde047;margin-top:2px;">التكلفة: 🪙 ${w.craftGold} سبيكة/جمر • ♾️ سلاح دائم</div>` : `<div style="font-size:11px;color:#c084fc;margin-top:2px;">حصري من صياغة الحداد الأسطوري غورون</div>`}
+            </div>
+            <div style="margin-bottom:10px;">${chips || '<div style="font-size:11.5px;color:#94a3b8;text-align:center;">يُصاغ مباشرة عند غورون</div>'}</div>
+            <button type="button" id="ma-bp-do-craft" style="width:100%;padding:11px;border:none;border-radius:10px;background:${isExcl ? (bpRar === "mythic" ? "linear-gradient(135deg,#7c3aed,#db2777)" : "linear-gradient(135deg,#0284c7,#2563eb)") : "linear-gradient(135deg,#f59e0b,#d97706)"};color:#fff;font-weight:900;font-size:13px;cursor:pointer;">
+              ${isExcl ? (bpRar === "mythic" ? "🔥 انتقل لغورون — الأسلحة الخارقة ←" : "⚒️ انتقل لغورون — النادرة ←") : "⚒️ تصنيع هذا السلاح الآن"}
+            </button>
+          `);
+          const cl = c.querySelector("#ma-bp-close"); if (cl) cl.onclick = () => hub.closeModal();
+          const doBtn = c.querySelector("#ma-bp-do-craft");
+          if (doBtn) {
+            doBtn.onclick = async () => {
+              hub.closeModal();
+              if (isExcl) {
+                const targetWing = bpRar === "mythic" ? "mythic" : "rare10";
+                if (global.MoaathBlacksmithKB && typeof global.MoaathBlacksmithKB.setWing === "function") global.MoaathBlacksmithKB.setWing(targetWing);
+                hub.open("blacksmith", targetWing);
+                return;
+              }
+              const res = await this.craft(w.id, this.craftStandardOnly);
+              global.dispatchEvent(new CustomEvent("moaath:forge:craft", { detail: res }));
+            };
+          }
         });
       });
 
