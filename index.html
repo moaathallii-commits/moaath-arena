@@ -1541,13 +1541,21 @@
     </section>
   </main>
 
-  <!-- شريط التنقل السفلي الزجاجي الثابت (5 أقسام رئيسية نظيفة v94) -->
+  <!-- شريط التنقل الفرعي للساحة والسوق (يظهر فقط داخل غرفة الساحة والسوق v3.0.0) -->
+  <div id="arenaRoomSubBar300" class="hidden" style="position:fixed;left:8px;right:8px;bottom:68px;z-index:1190;display:flex;gap:5px;padding:5px;border-radius:14px;background:rgba(7,12,24,0.95);border:1px solid rgba(250,204,21,0.35);backdrop-filter:blur(8px);overflow-x:auto;">
+    <button type="button" class="ws-back-btn" style="flex:1;font-size:0.72rem;padding:6px 4px;white-space:nowrap;" onclick="ArenaApp.switchTab('weekly')">🏆 الأسبوعية</button>
+    <button type="button" class="ws-back-btn" style="flex:1;font-size:0.72rem;padding:6px 4px;white-space:nowrap;" onclick="ArenaApp.switchTab('pvp')">⚔️ PvP</button>
+    <button type="button" class="ws-back-btn" style="flex:1;font-size:0.72rem;padding:6px 4px;white-space:nowrap;" onclick="if(window.MoaathForgeHub)MoaathForgeHub.open('market')">🏪 السوق</button>
+    <button type="button" class="ws-back-btn" style="flex:1;font-size:0.72rem;padding:6px 4px;white-space:nowrap;" onclick="if(window.MoaathForgeHub)MoaathForgeHub.open('thrones')">👑 العروش</button>
+    <button type="button" class="ws-back-btn" style="flex:1;font-size:0.72rem;padding:6px 4px;white-space:nowrap;" onclick="ArenaApp.switchTab('profile')">👤 حسابي</button>
+  </div>
+
+  <!-- شريط التنقل السفلي المبسّط (4 غرف مستقلة نظيفة v3.0.0) -->
   <nav id="bottomDock" class="bottom-dock hidden">
-    <button class="dock-btn active" data-tab="home" onclick="ArenaApp.switchTab('home')"><span class="dock-ico">🏠</span><span>الرئيسية</span></button>
-    <button class="dock-btn" data-tab="weekly" onclick="ArenaApp.switchTab('weekly')"><span class="dock-ico">🏆</span><span>الأسبوعية</span></button>
-    <button class="dock-btn" data-tab="pvp" onclick="ArenaApp.switchTab('pvp')"><span class="dock-ico">⚔️</span><span>PvP</span><span id="pvpCountBadge" class="dock-badge hidden">0</span></button>
-    <button class="dock-btn" data-tab="shop" onclick="ArenaApp.switchTab('shop')"><span class="dock-ico">🛒</span><span>المتجر</span></button>
-    <button class="dock-btn" data-tab="profile" onclick="ArenaApp.switchTab('profile')"><span class="dock-ico">👤</span><span>ملفي</span></button>
+    <button class="dock-btn active" data-tab="home" onclick="ArenaApp.switchTab('home')"><span class="dock-ico">🗺️</span><span>الوادي</span></button>
+    <button class="dock-btn" data-tab="hero" onclick="if(window.MoaathForgeHub)MoaathForgeHub.open('hero')" style="position:relative;"><span class="dock-ico">🦸</span><span>البطل</span><span id="dockDotHero" style="display:none;position:absolute;top:5px;right:22%;width:8px;height:8px;border-radius:50%;background:#facc15;box-shadow:0 0 8px #facc15;"></span></button>
+    <button class="dock-btn" data-tab="forge" onclick="if(window.MoaathForgeHub)MoaathForgeHub.open('forge')" style="position:relative;"><span class="dock-ico">⚒️</span><span>الحدادة</span><span id="dockDotForge" style="display:none;position:absolute;top:5px;right:22%;width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;"></span></button>
+    <button class="dock-btn" data-tab="arena" onclick="ArenaApp.switchTab('weekly')"><span class="dock-ico">🏆</span><span>السوق والساحة</span><span id="pvpCountBadge" class="dock-badge hidden">0</span></button>
   </nav>
 
   <!-- شاشة اللعب الأفقية -->
@@ -1781,12 +1789,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=141"></script>
+  <script src="./js/tower_match/tower_engine.js?v=143"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=140"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=141"></script>
+  <script src="./js/tower_match/tower_ui.js?v=143"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -1977,7 +1985,13 @@
           const el = document.getElementById(`tab-${t}`);
           if (el) el.classList.toggle('hidden', t !== tab);
         });
-        document.querySelectorAll('.dock-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        const isArenaSub = ['weekly', 'pvp', 'shop', 'profile'].includes(tab);
+        const subBar = document.getElementById('arenaRoomSubBar300');
+        if (subBar) subBar.classList.toggle('hidden', !isArenaSub);
+        document.querySelectorAll('.dock-btn').forEach((b) => {
+          const dt = b.dataset.tab;
+          b.classList.toggle('active', dt === tab || (isArenaSub && dt === 'arena'));
+        });
         if (tab === 'weekly') this.loadWeeklyStatus();
         if (tab === 'pvp') this.loadPvpList();
         if (tab === 'shop') this.renderShop();
@@ -8996,11 +9010,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=142" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=143" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 142;
+  const CURRENT_BUILD_CODE = 143;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9073,7 +9087,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '2.9.1',
+            appVersion: '3.0.0',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
