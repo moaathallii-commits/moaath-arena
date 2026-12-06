@@ -1783,10 +1783,10 @@
   <script src="./js/tower_match/tower_board.js?v=103"></script>
   <script src="./js/tower_match/tower_engine.js?v=139"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
-  <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
+  <script src="./js/tower_match/tower_pixi_board.js?v=140"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=139"></script>
+  <script src="./js/tower_match/tower_ui.js?v=140"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -8996,11 +8996,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=139" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=140" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 139;
+  const CURRENT_BUILD_CODE = 140;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9073,7 +9073,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '2.8.4',
+            appVersion: '2.8.5',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
