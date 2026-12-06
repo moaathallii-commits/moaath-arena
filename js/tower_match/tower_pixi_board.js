@@ -246,6 +246,7 @@
       sp.height = cellW;
       sp.x = c * step + cellW * 0.5;
       sp.y = r * step + cellW * 0.5;
+      sp.alpha = ((r + c) % 2 === 0) ? 0.88 : 0.64;
     }
   }
 
@@ -393,10 +394,63 @@
     }
   }
 
+  // v3.1.0: Internal WebGL Micro-Shake (zero CSS shake!) & Glowing Attack Projectiles
+  let boardShakeLeft = 0;
+  let boardShakeAmp = 0;
+  const activeProjectiles310 = [];
+
+  function triggerBoardShake(ampPx = 3.5, durSec = 0.14) {
+    boardShakeAmp = Math.max(boardShakeAmp, Math.min(6, Number(ampPx || 3.5)));
+    boardShakeLeft = Math.max(boardShakeLeft, Math.min(0.24, Number(durSec || 0.14)));
+  }
+
+  function launchAttackProjectiles(count = 3, colorHex = 0xf97316) {
+    if (!isActive || !vfxLayer || !app || !window.PIXI) return;
+    const w = app.renderer.width / app.renderer.resolution;
+    const h = app.renderer.height / app.renderer.resolution;
+    const n = Math.max(1, Math.min(6, Math.floor(Number(count || 3))));
+    for (let i = 0; i < n; i++) {
+      const g = new window.PIXI.Graphics();
+      g.beginFill(colorHex, 0.95);
+      g.drawCircle(0, 0, 6.5);
+      g.beginFill(0xffffff, 0.95);
+      g.drawCircle(0, 0, 3.0);
+      g.endFill();
+      g.blendMode = window.PIXI.BLEND_MODES.ADD;
+      const sx = w * (0.2 + Math.random() * 0.6);
+      const sy = h * (0.35 + Math.random() * 0.45);
+      g.x = sx;
+      g.y = sy;
+      vfxLayer.addChild(g);
+      activeProjectiles310.push({
+        g, sx, sy,
+        tx: w * 0.72 + (Math.random() - 0.5) * 32,
+        ty: -28,
+        ctrlX: sx + (Math.random() - 0.5) * 90,
+        ctrlY: sy * 0.45,
+        t: -i * 0.045,
+        dur: 0.30 + Math.random() * 0.08
+      });
+    }
+  }
+
   function tickPhysics(deltaFrames) {
     if (!isActive || isPaused || !app) return;
-    const dt = Math.min(0.05, (deltaFrames || 1) / 60);
+    const dt = Math.min(0.033, Math.max(0.004, (deltaFrames || 1) / 60));
     elapsedSec += dt;
+    if (worldContainer) {
+      if (boardShakeLeft > 0) {
+        boardShakeLeft = Math.max(0, boardShakeLeft - dt);
+        const k = boardShakeLeft > 0 ? (boardShakeLeft / 0.16) : 0;
+        const mag = boardShakeAmp * Math.min(1, k);
+        worldContainer.x = Math.round((Math.random() * 2 - 1) * mag);
+        worldContainer.y = Math.round((Math.random() * 2 - 1) * mag * 0.7);
+      } else if (worldContainer.x !== 0 || worldContainer.y !== 0) {
+        worldContainer.x = 0;
+        worldContainer.y = 0;
+        boardShakeAmp = 0;
+      }
+    }
     const { cellW, gap } = currentMetrics;
     const step = cellW + gap;
     let anyFalling = false;
@@ -450,14 +504,13 @@
         slot.root.x = slot.baseX + slot.ox + extraX;
         slot.root.y = slot.baseY + slot.oy + extraY;
 
-        // نابض مرن لاستعادة الحجم الطبيعي (1, 1)
+        // v3.1.0: Unconditionally stable exponential scale recovery (zero frame-drop oscillation/jitter!)
         const targetScale = isDragged ? 1.09 : 1.0;
-        const stiffness = 260;
-        const damping = 18;
-        slot.vsx += ((targetScale - slot.sx) * stiffness - slot.vsx * damping) * dt;
-        slot.vsy += ((targetScale - slot.sy) * stiffness - slot.vsy * damping) * dt;
-        slot.sx += slot.vsx * dt;
-        slot.sy += slot.vsy * dt;
+        const kSmooth = 1 - Math.exp(-18 * dt);
+        slot.sx += (targetScale - slot.sx) * kSmooth;
+        slot.sy += (targetScale - slot.sy) * kSmooth;
+        if (Math.abs(targetScale - slot.sx) < 0.002) slot.sx = targetScale;
+        if (Math.abs(targetScale - slot.sy) < 0.002) slot.sy = targetScale;
 
         let pulse = 1;
         if (slot.bombTimer === 1) {
@@ -498,6 +551,25 @@
         if (popPool.length < 64) popPool.push(item.sp);
         poppingSprites.splice(i, 1);
       }
+    }
+
+    for (let i = activeProjectiles310.length - 1; i >= 0; i--) {
+      const pr = activeProjectiles310[i];
+      pr.t += dt / pr.dur;
+      if (pr.t < 0) continue;
+      if (pr.t >= 1) {
+        if (pr.g.parent) pr.g.parent.removeChild(pr.g);
+        pr.g.destroy();
+        activeProjectiles310.splice(i, 1);
+        continue;
+      }
+      const u = pr.t;
+      const inv = 1 - u;
+      pr.g.x = inv * inv * pr.sx + 2 * inv * u * pr.ctrlX + u * u * pr.tx;
+      pr.g.y = inv * inv * pr.sy + 2 * inv * u * pr.ctrlY + u * u * pr.ty;
+      const sc = 1.25 - u * 0.45;
+      pr.g.scale.set(sc, sc * 1.45);
+      pr.g.alpha = u > 0.8 ? (1 - u) * 5 : 1;
     }
 
     // 3. تحديث هالات التحديد والتلميح والسحب
@@ -592,7 +664,7 @@
           antialias: true,
           autoDensity: true,
           roundPixels: true,
-          resolution: Math.min(window.devicePixelRatio || 1, document.body.classList.contains('gfx-balanced86') ? 2 : 3),
+          resolution: Math.min(window.devicePixelRatio || 1, 2),
           powerPreference: 'high-performance'
         });
       } catch (_) {
@@ -889,8 +961,10 @@
   }
 
   window.TowerPixiBoard99 = {
-    version: '2.2',
+    version: '3.1.0',
     playBossAbilityFx,
+    triggerBoardShake,
+    launchAttackProjectiles,
     isEnabled: () => isActive,
     setLiveBoardGetter: (fn) => { liveBoardGetter = typeof fn === 'function' ? fn : null; },
     getRuntime: () => ({
