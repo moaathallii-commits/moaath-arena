@@ -309,11 +309,11 @@
 
       const isExtStart = this._isExtractionMode();
       const extStatsStart = isExtStart ? this.getExtractionCombatStats() : null;
-      this.maxTimeSec = isExtStart ? 45 : 50;
+      this.maxTimeSec = isExtStart ? 35 : 50;
       const startBonus = this._effPassive("startTimeBonus", 0);
       const itemTimeBonus = (this.activeItem === "fuel_boost" || this.activeItem === "tower_time10") ? 10 : 0;
       const heroStartAdd = (extStatsStart && extStatsStart.heroStartTimeBonus) || 0;
-      const baseStartSec = isExtStart ? 32 : 35;
+      const baseStartSec = isExtStart ? 26 : 35;
       this.timeLeftSec = Math.min(this.maxTimeSec, baseStartSec + startBonus + itemTimeBonus + heroStartAdd);
       this._t5VoidRegenMoves = 0;
       this.overforgeLeftSec = 0;
@@ -916,17 +916,21 @@
         const isSummit = f === 500;
         const isCentury = f % 100 === 0 && f <= 400;
         let base;
-        if (f <= 15) {
-          base = 110 + (f - 1) * 42;
+        if (f <= 5) {
+          base = 150 + (f - 1) * 55;          // F1=150, F5 boss ~536 HP (fun onboarding)
+        } else if (f <= 15) {
+          base = 370 + (f - 5) * 78;          // F10 boss ~1,102 HP, F15 boss ~1,668 HP (tension for +0!)
+        } else if (f <= 25) {
+          base = 1150 + (f - 15) * 36;        // F25 boss ~2,190 HP (upgrade wall for +0!)
         } else if (f <= 100) {
-          base = 698 + (f - 15) * 14;
+          base = 1510 + (f - 25) * 8.5;       // Smoothly climbs to F100 base 2,148
         } else if (f <= 300) {
-          base = 1888 + (f - 100) * 5.0;
+          base = 2148 + (f - 100) * 5.0;
         } else if (f <= 450) {
-          base = 2888 + (f - 300) * 7.5;
+          base = 3148 + (f - 300) * 7.5;
         } else if (f <= 500) {
           const d = f - 450;
-          base = 4013 + d * 36 + Math.pow(d, 1.45) * 2.4;
+          base = 4273 + d * 36 + Math.pow(d, 1.45) * 2.4;
         } else {
           const ex = f - 500;
           base = 6511 + ex * 55 + Math.pow(ex, 1.35) * 8;
@@ -1253,9 +1257,9 @@
 
       let addedSec = 0;
       if (byType.clock > 0) {
-        const perClock = isExtMove ? 0.55 : 0.9;
+        const perClock = isExtMove ? 0.35 : 0.9;
         const clockGain = byType.clock * (perClock + clockExtra + (bMod.clockTileBonusSec || 0)) * clockModMult;
-        addedSec += isExtMove ? Math.min(3.5, clockGain) : clockGain;
+        addedSec += isExtMove ? Math.min(2.0, clockGain) : clockGain;
       }
       if (t.maxCombo >= 3) addedSec += (isExtMove ? 0.8 : 1.2) + (bMod.comboTimeBonusSec || 0);
       if (t.chestsOpened > 0) {
@@ -1272,7 +1276,7 @@
           if (this.miniObjective.progress >= this.miniObjective.target) {
             this.miniObjective.done = true;
             miniObjCompleted = true;
-            addedSec += isExtMove ? 2.5 : 4.0;
+            addedSec += isExtMove ? 1.5 : 4.0;
             this.skillCharge = 100;
           }
         }
@@ -1723,7 +1727,7 @@
       const bModAdv = this.getCappedBlessingModifiers();
       const isExtAdv = this._isExtractionMode();
       const baseRefill = isExtAdv
-        ? (afterBoss ? (this.floor >= 451 ? 9 : 11) : (this.floor <= 5 ? 7 : (this.floor <= 10 ? 5.5 : (this.floor >= 451 ? 3 : 4))))
+        ? (afterBoss ? (this.floor >= 451 ? 5.5 : 6.5) : (this.floor <= 5 ? 4.5 : (this.floor <= 10 ? 3.5 : (this.floor >= 451 ? 1.8 : 2.5))))
         : (afterBoss ? 18 : (this.floor <= 3 ? 11 : 9));
       if (isExtAdv) {
         const extAdvSt = this.getExtractionCombatStats();

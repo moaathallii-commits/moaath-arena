@@ -255,7 +255,9 @@
     const rect = boardInner ? boardInner.getBoundingClientRect() : boardBoxRef.getBoundingClientRect();
     const w = Math.max(120, Math.round(rect.width));
     const h = Math.max(160, Math.round(rect.height));
-    if (app.renderer.width !== w * app.renderer.resolution || app.renderer.height !== h * app.renderer.resolution) {
+    const targetW = Math.round(w * app.renderer.resolution);
+    const targetH = Math.round(h * app.renderer.resolution);
+    if (Math.abs(app.renderer.width - targetW) > 2 || Math.abs(app.renderer.height - targetH) > 2) {
       app.renderer.resize(w, h);
     }
   }
@@ -846,8 +848,11 @@
     }
   }
 
+  let _resizeDebounceTimer = null;
   window.addEventListener('resize', () => {
-    if (isActive) syncCanvasSize();
+    if (!isActive) return;
+    if (_resizeDebounceTimer) clearTimeout(_resizeDebounceTimer);
+    _resizeDebounceTimer = setTimeout(() => { if (isActive) syncCanvasSize(); }, 120);
   }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {

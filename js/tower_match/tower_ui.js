@@ -108,7 +108,7 @@
         user-select: none; -webkit-user-select: none; touch-action: manipulation; overflow: hidden;
         transition: background 0.4s ease;
       }
-      #moaathTowerOverlay.is-shake-screen { animation: tmScreenShake 0.22s ease; }
+      #moaathTowerOverlay.is-shake-screen #tmBoardBox { animation: tmScreenShake 0.18s ease; }
       #moaathTowerOverlay.is-fever { box-shadow: inset 0 0 38px rgba(250, 204, 21, 0.58); }
       #moaathTowerOverlay.is-overdrive { box-shadow: inset 0 0 52px rgba(249, 115, 22, 0.82); }
       #moaathTowerOverlay.is-last-stand { box-shadow: inset 0 0 54px rgba(239, 68, 68, 0.78); }
@@ -178,7 +178,7 @@
       body.ma-in-extraction-mode .tm-shell { padding: 3px 6px 70px 6px !important; box-sizing: border-box !important; }
       body.ma-in-extraction-mode .tm-hud { margin-bottom: 2px !important; }
       body.ma-in-extraction-mode .tm-map-row { margin-bottom: 2px !important; }
-      body.ma-in-extraction-mode .tm-buffs-row:empty { display: none !important; height: 0 !important; min-height: 0 !important; }
+      body.ma-in-extraction-mode .tm-buffs-row { height: 22px !important; min-height: 22px !important; overflow: hidden !important; }
       body.ma-in-extraction-mode .tm-stage { padding: 4px 7px !important; margin-bottom: 3px !important; }
       body.ma-in-extraction-mode .tm-avatar { width: 40px !important; height: 40px !important; }
       body.ma-in-extraction-mode .tm-board-wrap { padding: 1px 0 !important; }
@@ -629,7 +629,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.0.1 • Build #144</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.0.2 • Build #145</div>
         </div>
       </div>
 
