@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.8.5</title>
+  <title>غرفة قيادة أبراج السندان — Anvil Command Center v2.9.0</title>
   <link rel="icon" type="image/png" href="./assets/branding/anvil_towers_icon_192.png" />
   <style>
     :root {
@@ -122,7 +122,7 @@
         <img src="./assets/branding/anvil_towers_icon_192.png" alt="أبراج السندان" onerror="this.style.display='none'" />
         <div>
           <h1>🛡️ غرفة قيادة أبراج السندان — Command Center</h1>
-          <div class="adm-sub">Phase 2-3 • v2.8.5 (Build #140 — Full 8-Tab War Room) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
+          <div class="adm-sub">Phase 2-3 • v2.9.0 (Build #141 — Full 8-Tab War Room) • 100 سبيكة = $1.00 • Tab 1 / 2 / 8 + Forge LiveOps</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -504,12 +504,12 @@
         <label style="margin-top:6px;">رابط التحميل المباشر من GitHub Releases (APK URL):</label>
         <input id="t7ApkUrl" type="text" dir="ltr" placeholder="https://github.com/moaathallii-commits/moaath-arena/releases/download/..." />
         <label style="margin-top:6px;">ملاحظات التحديث (Changelog):</label>
-        <input id="t7Changelog" type="text" value="إصدار v2.8.5: تحسين 60 FPS + Input Buffering 180ms + غرفة القيادة الكاملة" />
+        <input id="t7Changelog" type="text" value="إصدار v2.9.0: تحسين 60 FPS + Input Buffering 180ms + غرفة القيادة الكاملة" />
         <div class="row">
           <label style="display:flex;align-items:center;gap:6px;margin:0;color:#fca5a5;">
             <input id="t7ForceUpd" type="checkbox" style="width:auto;" /> إجبار التحديث (Force Update)
           </label>
-          <button type="button" class="btn outline" onclick="document.getElementById('t7VerCode').value='140';document.getElementById('t7VerName').value='2.8.1';document.getElementById('t7Changelog').value='إصدار v2.8.5: فتح الأبراج السريع + Input Buffering 180ms + الأبطال الـ 18';showToast('تمت تعبئة بيانات v2.8.5 (#140) — أضف رابط الـ APK واضغط نشر.');">✨ تعبئة v2.8.5 (#140)</button>
+          <button type="button" class="btn outline" onclick="document.getElementById('t7VerCode').value='141';document.getElementById('t7VerName').value='2.8.1';document.getElementById('t7Changelog').value='إصدار v2.9.0: فتح الأبراج السريع + Input Buffering 180ms + الأبطال الـ 18';showToast('تمت تعبئة بيانات v2.9.0 (#141) — أضف رابط الـ APK واضغط نشر.');">✨ تعبئة v2.9.0 (#141)</button>
           <button type="button" class="btn gold" onclick="t7SaveRelease()">🚀 نشر تنبيه التحديث للتطبيقات</button>
         </div>
       </div>
@@ -585,7 +585,7 @@
           <span>الاحتفاظ بحسابات المختبرين وترقيتهم إلى Founder + 200 🔥 جمر</span>
         </label>
         <div class="row">
-          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.8.5</button>
+          <button type="button" class="btn danger" onclick="runCleanAlphaReset()">⚠️ تنفيذ التصفير النظيف لإطلاق v2.9.0</button>
         </div>
       </div>
     </section>
@@ -779,7 +779,7 @@
         fetch(fUrl + "/api/health").then((r) => r.json()).catch((e) => ({ error: String(e) }))
       ]);
       logOut({ arena_worker: aRes, forge_worker: fRes });
-      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.8.5)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
+      showToast(aRes.ok && fRes.ok ? "✅ كلا الخادمين يعملان بنجاح (v2.9.0)!" : "⚠️ راجع سجل JSON أدناه", !(aRes.ok && fRes.ok));
     }
 
     async function refreshAll() {
@@ -1026,8 +1026,8 @@
       }
     }
 
-    // v2.8.5 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
-    // v2.8.5 (P0): Direct Browser-to-Forge Auth via shared RTDB Admin Session (avoids Cloudflare Error 1042 HTTP 404!)
+    // v2.9.0 (P0): Unified Forge Worker Admin Actions — automatically proxied via Arena Worker when logged in!
+    // v2.9.0 (P0): Direct Browser-to-Forge Auth via shared RTDB Admin Session (avoids Cloudflare Error 1042 HTTP 404!)
     async function forgeAdminAction(action, extra = {}) {
       const payload = Object.assign({ action }, extra);
       if (payload.target_uid && /^09\d{7,10}$/.test(String(payload.target_uid).trim())) {
@@ -1264,7 +1264,7 @@
         const h = hRes.health;
         hBox.innerHTML = `
           <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));">
-            <div class="kpi"><div class="kpi-lbl">إصدار الخادم</div><div class="kpi-val" style="color:#fde047;">${h.workerVersion || "v2.8.5"}</div></div>
+            <div class="kpi"><div class="kpi-lbl">إصدار الخادم</div><div class="kpi-val" style="color:#fde047;">${h.workerVersion || "v2.9.0"}</div></div>
             <div class="kpi"><div class="kpi-lbl">زمن Firebase</div><div class="kpi-val" style="color:${h.firebaseConnected ? "#4ade80" : "#ef4444"};">${fmt(h.firebaseLatencyMs)}ms</div></div>
             <div class="kpi"><div class="kpi-lbl">كاش الأصوات</div><div class="kpi-val">${h.voiceCachedCount}/${h.voiceQueueSize}</div></div>
             <div class="kpi"><div class="kpi-lbl">جلسات نشطة</div><div class="kpi-val">${fmt(h.activeSessionsCount)}</div></div>
