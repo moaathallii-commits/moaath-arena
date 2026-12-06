@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '3.0.2';
+const ARENA_VERSION = '3.1.0';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -2577,7 +2577,7 @@ async function handleSessionSubmit(env, player, { sessionId, score, telemetry },
         type: 'promo',
         expiresAt: now + 12 * 3600000
       });
-      outcomeMsg = `🔥 مبروك! كسرت الرقم القياسي وربحت الجائزة الكبرى (${rewardPts} عملة معاذ)!`;
+      outcomeMsg = `🔥 مبروك! كسرت الرقم القياسي وربحت الجائزة الكبرى (${rewardPts} سبيكة سندان)!`;
     } else {
       const curRec = Number(rec ? rec.currentRecord : 0);
       const diff = Math.max(0, curRec - score);
@@ -3321,7 +3321,7 @@ async function settleWeeklyTournamentIfDue(env, gameId, force = false) {
       gameId,
       contestName: `البطولة الأسبوعية — ${wkGameAr}`,
       title: `🏆 مبارك! فزت بالمركز #${i + 1} في البطولة الأسبوعية!`,
-      body: `تم تسليم جائزتك (+${prize.toLocaleString()} عملة معاذ) في محفظتك عن نتيجتك (${Number(entry.bestScore || 0).toLocaleString()} نقطة).`
+      body: `تم تسليم جائزتك (+${prize.toLocaleString()} سبيكة سندان) في محفظتك عن نتيجتك (${Number(entry.bestScore || 0).toLocaleString()} نقطة).`
     });
     distributed += prize;
     winners.push({ rank: i + 1, phone: entry.phone, displayName: entry.displayName, score: entry.bestScore, prize });
@@ -3785,30 +3785,20 @@ async function handleShamCashTopupRequest(env, player, { sypAmount, txRef, recei
   if (!syp || syp < minTopup || syp > 5000000) {
     return jsonResponse({ code: 'ERR_AMT', message: `الحد الأدنى للشحن هو ${minTopup.toLocaleString('en-US')} سبيكة ($0.25).` }, 400);
   }
+  // v3.0.3: TX Reference is NOT required — compressed receipt screenshot IS required!
   const cleanTxRef = String(txRef || '').trim().slice(0, 64);
-  if (cleanTxRef.length < 3) {
-    return jsonResponse({ code: 'ERR_TX_REF', message: 'يرجى إدخال رقم عملية التحويل في شام كاش (3 أحرف/أرقام على الأقل).' }, 400);
-  }
-  // Validate optional compressed receipt image strictly (<= 75 KB base64)
-  let cleanReceipt = '';
   const rawReceipt = String(receiptDataUrl || '').trim();
-  if (rawReceipt) {
-    if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rawReceipt) || rawReceipt.length > 76000) {
-      return jsonResponse({ code: 'ERR_RECEIPT_INVALID', message: 'صورة الإيصال غير صالحة أو كبيرة جداً — أعد اختيارها ليتم ضغطها تلقائياً.' }, 400);
-    }
-    cleanReceipt = rawReceipt;
+  if (!rawReceipt || !/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(rawReceipt) || rawReceipt.length > 76000) {
+    return jsonResponse({ code: 'ERR_RECEIPT_REQUIRED', message: '📸 يرجى إرفاق لقطة شاشة إيصال شام كاش صالحة (مضغوطة تلقائياً).' }, 400);
   }
+  const cleanReceipt = rawReceipt;
 
-  // حماية ضد الإغراق: حد أقصى طلبين معلقين لكل لاعب + منع تكرار نفس رقم العملية
+  // حماية ضد الإغراق: حد أقصى طلبين معلقين لكل لاعب
   const existing = (await fbGet(env, 'arena_world/pending_topups')) || {};
   const allTopups = Object.values(existing).filter(Boolean);
   const myPending = allTopups.filter((t) => t.phone === player.phone && t.status === 'pending');
   if (myPending.length >= 2) {
     return jsonResponse({ code: 'ERR_LIMIT', message: 'لديك طلبان معلقان بالفعل. يرجى انتظار اعتماد الإدارة.' }, 429);
-  }
-  const dupRef = allTopups.find((t) => t.txRef && String(t.txRef).toLowerCase() === cleanTxRef.toLowerCase() && t.status !== 'rejected');
-  if (dupRef) {
-    return jsonResponse({ code: 'ERR_DUP_REF', message: 'رقم عملية التحويل هذا مُسجّل مسبقاً.' }, 409);
   }
 
   const buyRate = Math.max(1, Number(config.buyRateSYP || 1));
@@ -4548,7 +4538,7 @@ async function handleAdminPlayerUpdate(env, body) {
           amountPts: delta,
           contestName: adjNote || 'مكافأة / شحن من الإدارة',
           title: '💎 تم إضافة رصيد إلى محفظتك!',
-          body: `تمت إضافة +${delta.toLocaleString()} عملة معاذ إلى رصيدك${adjNote ? ' (' + adjNote + ')' : ''}.`
+          body: `تمت إضافة +${delta.toLocaleString()} سبيكة سندان إلى رصيدك${adjNote ? ' (' + adjNote + ')' : ''}.`
         });
       }
     }
@@ -5665,7 +5655,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v3.0.2',
+      workerVersion: 'v3.1.0',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
