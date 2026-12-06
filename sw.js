@@ -1,94 +1,91 @@
-// Anvil Towers (أبراج السندان) — Lightweight Offline-First Service Worker v2.5.0 (Build #129)
-// Core App Shell precache < 3 MB + Resilient Runtime Cache-First for WebP/Audio assets
-const CACHE_NAME = "anvil-towers-v2.5.0-b129";
+// Anvil Towers (أبراج السندان) — Production Offline-First Service Worker v3.0.1 (Build #144)
+const CACHE_NAME = "anvil-towers-v301-b144";
 const CORE_SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./assets/branding/anvil_towers_icon_192.png",
-  "./assets/branding/anvil_towers_icon.webp",
-  "./assets/ui/anvil_ingot.png",
-  "./assets/ui/forge_embers.png",
-  "./assets/ui/glory_shard.png",
-  "./js/moaath_arena_forge_hub.js",
   "./js/forge_catalog.js",
-  "./js/local_cache_manager.js",
-  "./js/forge_vfx_sfx.js",
-  "./js/tower_weapon_engine.js",
-  "./js/tower_ascent_map.js",
+  "./js/moaath_arena_forge_hub.js",
+  "./js/anvil_valley_hub_25d.js",
   "./js/extraction_tower_ui.js",
-  "./js/blacksmith_voice_engine.js",
-  "./js/blacksmith_3d_stage.js",
-  "./js/blacksmith_voice_kb.js",
-  "./js/blacksmith_rare_weapons_v250.js",
-  "./js/forge_embers_wallet_v250.js",
+  "./js/tower_ascent_map.js",
+  "./js/tower_weapon_engine.js",
   "./js/forge_workshop_ui.js",
-  "./js/marketplace_ui.js",
-  "./js/anvil_valley_hub_25d.js"
+  "./js/hero_room_ui_v3.js",
+  "./js/anvil_thrones_ledger_v3.js",
+  "./js/endless_survival_battle.js",
+  "./js/anvil_share_card_v3.js",
+  "./js/anvil_story_intro_v3.js",
+  "./js/tower_roguelike_blessings_v3.js",
+  "./js/blacksmith_voice_kb.js",
+  "./js/skill_book_ui.js",
+  "./js/tower_match/tower_engine.js",
+  "./js/tower_match/tower_ui.js",
+  "./js/tower_match/tower_pixi_board.js"
 ];
 
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      // Resilient precache: a single missing file will NEVER block SW activation
-      Promise.allSettled(CORE_SHELL_ASSETS.map((url) => cache.add(url).catch(() => null)))
-    ).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => {
+      return Promise.allSettled(
+        CORE_SHELL_ASSETS.map((url) => cache.add(url).catch(() => null))
+      );
+    })
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
-});
-
-self.addEventListener("message", (event) => {
-  if (event && event.data && event.data.type === "SKIP_WAITING") {
-    self.skipWaiting();
-  }
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // Never intercept live API / Firebase / Telegram calls
+
+  // Never cache Worker API or Firebase live endpoints
   if (
-    url.hostname.endsWith(".workers.dev") ||
+    url.hostname.includes("workers.dev") ||
     url.hostname.includes("firebaseio.com") ||
-    url.hostname.includes("googleapis.com") ||
-    url.hostname.includes("telegram.org")
+    url.pathname.startsWith("/api/")
   ) {
     return;
   }
 
-  // Network-First for HTML navigations so updates propagate cleanly
+  // Network-first for HTML navigation so updates arrive immediately
   if (req.mode === "navigate" || url.pathname.endsWith(".html")) {
     event.respondWith(
-      fetch(req).then((res) => {
-        if (res && res.status === 200) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
-        }
-        return res;
-      }).catch(() => caches.match(req).then((c) => c || caches.match("./index.html")))
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
     );
     return;
   }
 
-  // Runtime Cache-First for all static JS/CSS/WebP/PNG/Audio assets
+  // Stale-while-revalidate for JS / CSS / WebP assets (fast offline start + silent background refresh)
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
-        }
-        return res;
-      });
+      const netFetch = fetch(req)
+        .then((res) => {
+          if (res && res.ok && res.type === "basic") {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || netFetch;
     })
   );
 });

@@ -197,7 +197,7 @@
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 600;
       background: rgba(9, 15, 30, 0.92); backdrop-filter: blur(14px);
       border-top: 1px solid rgba(212, 175, 55, 0.4);
-      display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
       padding: 6px 6px 9px; max-width: 600px; margin: 0 auto;
     }
     .dock-btn {
@@ -1045,7 +1045,7 @@
   
     /* === v94: شريط تنقل سفلي أصلي مبسّط (5 تبويبات مريحة) + تخطيط الرئيسية فوق خط التمرير === */
     #bottomDock {
-      grid-template-columns: repeat(5, 1fr) !important;
+      grid-template-columns: repeat(4, 1fr) !important;
       max-width: 560px !important;
       padding: 6px 8px 8px !important;
       gap: 4px !important;
@@ -1057,6 +1057,9 @@
     }
     #bottomDock .dock-btn .dock-ico {
       font-size: 1.24rem !important;
+    }
+    body.arena-subbar-open main {
+      padding-bottom: 138px !important;
     }
     #tab-home .companion-bar {
       padding: 8px 10px !important;
@@ -1789,12 +1792,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=143"></script>
+  <script src="./js/tower_match/tower_engine.js?v=144"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=140"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=143"></script>
+  <script src="./js/tower_match/tower_ui.js?v=144"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -1988,6 +1991,7 @@
         const isArenaSub = ['weekly', 'pvp', 'shop', 'profile'].includes(tab);
         const subBar = document.getElementById('arenaRoomSubBar300');
         if (subBar) subBar.classList.toggle('hidden', !isArenaSub);
+        document.body.classList.toggle('arena-subbar-open', isArenaSub);
         document.querySelectorAll('.dock-btn').forEach((b) => {
           const dt = b.dataset.tab;
           b.classList.toggle('active', dt === tab || (isArenaSub && dt === 'arena'));
@@ -9010,11 +9014,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=143" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=144" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 143;
+  const CURRENT_BUILD_CODE = 144;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9087,7 +9091,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '3.0.0',
+            appVersion: '3.0.1',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
