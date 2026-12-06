@@ -1003,7 +1003,7 @@
       font-size: 0.72rem; font-weight: 900; cursor: pointer;
       box-shadow: 0 6px 18px rgba(0,0,0,0.45);
     }
-    body.beginner-ui .support-fab22 { display: none !important; }
+    .support-fab22 { display: none !important; }
 
   
     /* === Phase 23: Slower Clearer VFX, 7-Tab Bottom Dock & Clean Tower Workspace === */
@@ -1176,7 +1176,7 @@
     </div>
   </header>
   <!-- قائمة سريعة موحّدة نظيفة (v3.1.0) -->
-  <div id="hdrMenuDrawer310" class="hidden" onclick="if(event.target===this)this.classList.add('hidden')" style="position:fixed;inset:0;z-index:99995;background:rgba(2,6,23,0.55);">
+  <div id="hdrMenuDrawer310" class="hidden" onclick="if(event.target===this)this.classList.add('hidden')" style="position:fixed;inset:0;z-index:100025;background:rgba(2,6,23,0.55);">
     <div style="position:fixed;top:58px;left:12px;width:236px;background:rgba(11,18,36,0.98);border:1.5px solid rgba(250,204,21,0.45);border-radius:16px;padding:8px;box-shadow:0 16px 40px rgba(0,0,0,0.75);display:flex;flex-direction:column;gap:5px;direction:rtl;">
       <button type="button" class="ws-back-btn" style="text-align:right;padding:9px 11px;font-size:0.8rem;" onclick="ArenaApp.toggleHeaderMenu310(false);ArenaApp.openTopupVault()">💳 شحن سبائك (شام كاش)</button>
       <button type="button" class="ws-back-btn" style="text-align:right;padding:9px 11px;font-size:0.8rem;border-color:#22c55e66;color:#86efac;" onclick="ArenaApp.toggleHeaderMenu310(false);ArenaApp.openWithdrawVault()">💸 سحب الأرباح</button>
@@ -1493,9 +1493,9 @@
     <div id="adminEntryBox25" class="card hidden" style="border-color:#fde047; background:linear-gradient(135deg, rgba(250,204,21,0.14), rgba(15,23,42,0.95)); text-align:center;">
       <button type="button" class="btn btn-gold" style="margin:0;" onclick="ArenaApp.openAdminPanel961()">🛡️ دخول الإدارة</button>
     </div>
-        <div class="filter-row">
-          <button class="filter-pill active" onclick="ArenaApp.setProfileSub('chars', this)">🎭 الشخصيات (18)</button>
-          <button class="filter-pill" onclick="ArenaApp.setProfileSub('wallet', this)">💰 المحفظة والسحب (ل.س)</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding:9px 12px;border-radius:14px;background:rgba(15,23,42,0.92);border:1px solid rgba(250,204,21,0.35);">
+          <strong style="color:#fde047;font-size:0.88rem;">👤 حسابي والمحفظة والإحالة</strong>
+          <button type="button" class="ws-back-btn" style="padding:5px 10px;font-size:0.74rem;border-color:#38bdf888;color:#bae6fd;" onclick="if(window.MoaathForgeHub)MoaathForgeHub.open('hero')">🦸 غرفة البطل ←</button>
         </div>
 
 
@@ -1507,7 +1507,7 @@
           <div id="myRefLinkBox" style="background:#070c18; border:1.5px dashed #38bdf8; border-radius:12px; padding:10px; font-family:monospace; font-size:1.15rem; letter-spacing:2px; font-weight:900; color:#fde047; text-align:center; margin-bottom:8px;">—</div>
           <div class="stat-row" style="margin-bottom:8px;">
             <span>👥 المدعوون: <b id="refCountSpan" style="color:#fff;">0</b></span>
-            <span>🪙 أرباح اللعب (2.5%): <b id="refEarnedSpan" style="color:#4ade80;">0 عملة</b></span>
+            <span>🪙 أرباح اللعب (2.5%): <b id="refEarnedSpan" style="color:#4ade80;">0 سبيكة</b></span>
           </div>
           <button type="button" class="btn btn-gold btn-sm" style="margin:0;" onclick="ArenaApp.copyRefLink()">📋 نسخ كود الإحالة</button>
         </div>
@@ -1517,7 +1517,7 @@
           <div id="pvpPrestigeBadgesBox"></div>
         </div>
 
-        <div id="profile-chars">
+        <div id="profile-chars" class="hidden">
           <div class="filter-row">
             <button class="filter-pill active" onclick="ArenaApp.setCharFilter('all', this)">الكل (18)</button>
             <button class="filter-pill" onclick="ArenaApp.setCharFilter('basic', this)">الأساسية (9)</button>
@@ -1526,7 +1526,7 @@
           <div id="charactersGrid" class="char-grid"></div>
         </div>
 
-        <div id="profile-wallet" class="hidden">
+        <div id="profile-wallet">
           <div class="card">
             <h3>💰 سحب الأرباح عبر شام كاش</h3>
             <p style="color:var(--silver); font-size:0.82rem; line-height:1.55; margin-bottom:10px;">
@@ -1673,7 +1673,7 @@
 
 
   <!-- نافذة السحب المستقلة المستقبلية (Withdraw Vault) -->
-  <div id="withdrawVaultModal" class="overlay hidden" style="z-index:2600;">
+  <div id="withdrawVaultModal" class="overlay hidden" style="z-index:100020;">
     <div class="vault-modal-box">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <div style="display:flex; align-items:center; gap:8px;">
@@ -1733,7 +1733,7 @@
   </div>
 
   <!-- نافذة الشحن المستقلة المستقبلية (Top-Up Vault) -->
-  <div id="topupVaultModal" class="overlay hidden" style="z-index:2600;">
+  <div id="topupVaultModal" class="overlay hidden" style="z-index:100020;">
     <div class="vault-modal-box" style="border-color:rgba(245,197,66,0.55);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <div style="display:flex; align-items:center; gap:8px;">
@@ -1789,7 +1789,7 @@
 
 
   <!-- جولة الشرح التوضيحية الأنيقة للدخول الأول (3 بطاقات) -->
-  <div id="onboardingOverlay" class="overlay hidden" style="z-index:2700;">
+  <div id="onboardingOverlay" class="overlay hidden" style="z-index:100020;">
     <div class="vault-modal-box" style="text-align:center; border-color:#fde047;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <span style="font-size:0.74rem; color:#7dd3fc; font-weight:900;">📖 دليل البطل السريع</span>
@@ -1828,12 +1828,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=147"></script>
+  <script src="./js/tower_match/tower_engine.js?v=148"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
-  <script src="./js/tower_match/tower_pixi_board.js?v=147"></script>
+  <script src="./js/tower_match/tower_pixi_board.js?v=148"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=147"></script>
+  <script src="./js/tower_match/tower_ui.js?v=148"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -3646,6 +3646,55 @@
           img.src = String(reader.result || '');
         };
         reader.readAsDataURL(file);
+      };
+
+      ArenaApp.openHeroSwitcherFromRoom311 = function() {
+        const hub = window.MoaathForgeHub;
+        const p = this.profile || {};
+        const chars = (window.ARENA_CHARACTERS && Array.isArray(window.ARENA_CHARACTERS))
+          ? window.ARENA_CHARACTERS
+          : (typeof CHARACTERS !== 'undefined' && Array.isArray(CHARACTERS) ? CHARACTERS : []);
+        if (!hub || typeof hub.showModal !== 'function' || !chars.length) {
+          if (hub) hub.close();
+          this.switchTab('profile');
+          const pc = document.getElementById('profile-chars'); if (pc) pc.classList.remove('hidden');
+          return;
+        }
+        const unlocked = new Set((p.unlockedCharacters || ['hero_kael']).map((id) => window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(id) : id));
+        const activeId = window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(p.activeCharacterId) : (p.activeCharacterId || 'hero_kael');
+        const listHtml = chars.map((ch) => {
+          const cid = window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(ch.id) : ch.id;
+          const isUnl = unlocked.has(cid) || unlocked.has(ch.id) || ch.id === 'hero_kael' || ch.id === 'buddy';
+          const isAct = cid === activeId;
+          const img = (window.ArenaVoice && window.ArenaVoice.getCharImgUrl) ? window.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.webp`;
+          return `<button type="button" class="ma-hs311-btn" data-cid="${ch.id}" data-unl="${isUnl ? '1' : '0'}" style="padding:8px 6px;border-radius:11px;border:1.5px solid ${isAct ? '#facc15' : (isUnl ? '#38bdf866' : '#334155')};background:${isAct ? 'rgba(250,204,21,0.16)' : '#0b1120'};color:#fff;text-align:center;cursor:pointer;opacity:${isUnl ? '1' : '0.68'};">
+            <img src="${img}" alt="${ch.name}" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:1.5px solid ${isAct ? '#fde047' : '#475569'};" onerror="this.src='./assets/chars/hero_kael.webp'" />
+            <div style="font-size:10.5px;font-weight:900;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ch.name}</div>
+            <div style="font-size:9px;color:${isAct ? '#fde047' : (isUnl ? '#4ade80' : '#94a3b8')};font-weight:800;">${isAct ? '✓ نشط' : (isUnl ? 'اختيار' : (ch.costPts ? `🔒 ${ch.costPts} 🔥/🪙` : `🔒 ${ch.unlockXp || 500} XP`))}</div>
+          </button>`;
+        }).join('');
+        const card = hub.showModal(`
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="color:#fde047;font-size:14.5px;">🎭 اختيار وتبديل البطل (18 بطلاً)</strong>
+            <button type="button" id="ma-hs311-close" style="padding:4px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;">${listHtml}</div>
+        `);
+        const cl = card.querySelector('#ma-hs311-close'); if (cl) cl.onclick = () => hub.closeModal();
+        card.querySelectorAll('.ma-hs311-btn').forEach((b) => {
+          b.onclick = async () => {
+            const cid = b.getAttribute('data-cid');
+            const isUnl = b.getAttribute('data-unl') === '1';
+            hub.closeModal();
+            if (isUnl && typeof this.selectCharacter === 'function') {
+              await this.selectCharacter(cid);
+              hub.renderTab('hero');
+            } else if (typeof this.buyCharacter === 'function') {
+              await this.buyCharacter(cid);
+              hub.renderTab('hero');
+            }
+          };
+        });
       };
 
       ArenaApp.contactAdminSupport = function(topic = 'دعم فني') {
@@ -9162,11 +9211,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=147" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=148" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 147;
+  const CURRENT_BUILD_CODE = 148;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9239,7 +9288,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '3.1.0',
+            appVersion: '3.1.1',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
