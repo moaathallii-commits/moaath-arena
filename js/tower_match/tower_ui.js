@@ -629,7 +629,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.0.0 • Build #143</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.0.1 • Build #144</div>
         </div>
       </div>
 
@@ -1129,6 +1129,10 @@
     if (st.mode === "daily_boss") buffs.push("📅 الزعيم اليومي");
     if (st.overforgeLeftSec > 0) buffs.push(`🔥 صهر فائق +3 (${Math.ceil(st.overforgeLeftSec)}ث)`);
     if (st.goldenSurgeLeftSec > 0) buffs.push(`⚡ اندفاع ×1.5 (${Math.ceil(st.goldenSurgeLeftSec)}ث)`);
+    if (ov) {
+      ov.classList.toggle("is-overforge-active", Number(st.overforgeLeftSec || 0) > 0);
+      ov.classList.toggle("is-golden-surge-active", Number(st.goldenSurgeLeftSec || 0) > 0);
+    }
     if (st.mode === "hardcore") buffs.push("💀 النخبة الصعب");
     if (st.feverTier === 2) buffs.push(`💥 انفجار أقصى ×2.0 (${st.feverLeftSec}ث)`);
     else if (st.feverTier === 1) buffs.push(`🔥 حماس ذهبي ×1.5 (${st.feverLeftSec}ث)`);
@@ -1853,6 +1857,11 @@
       SFX.heartbeat();
       spawnFloatText("🔥 غضب الزعيم النهائي — المرحلة الثانية!", "#f87171");
       if (sr && sr.state) updateHUD(sr.state);
+    });
+    engine.on("finalFiftyEntered", () => {
+      triggerShockwave();
+      SFX.fever();
+      spawnFloatText("☠️ دخلت الجحيم الأخير — آخر 50 طابقاً!", "#fb923c");
     });
 
     engine.on("bossDecision", (bd) => {

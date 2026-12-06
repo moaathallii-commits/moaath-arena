@@ -255,6 +255,7 @@
       const heroStartTimeBonus = Math.min(8, Math.max(0, Number(hs.startTimeSec || 0)));
       const heroFloorTimeBonus = Math.min(2.5, Math.max(0, Number(hs.floorTimeSec || 0)));
       const heroBossDelaySec = Math.min(3.5, Math.max(0, Number(hs.bossDelaySec || 0)));
+      const heroHazardResistPct = Math.min(0.45, Math.max(0, Number(hs.hazardResistPct || 0)) / 100);
 
       const durability = 100;
       const durMult = 1.00;
@@ -266,7 +267,7 @@
       return {
         towerTier, isTowerFive, isMythicWeapon, voidAegisActive,
         durability, durMult, upgradeMult, rarityMult, heroDmgMult, elemMult, towerFiveMult, totalDmgMult,
-        heroCritBonus, heroSkillChargeBonus, heroStartTimeBonus, heroFloorTimeBonus, heroBossDelaySec,
+        heroCritBonus, heroSkillChargeBonus, heroStartTimeBonus, heroFloorTimeBonus, heroBossDelaySec, heroHazardResistPct,
         overforgeActive: this.overforgeLeftSec > 0, goldenSurgeActive: this.goldenSurgeLeftSec > 0
       };
     }
@@ -327,8 +328,10 @@
       this._recentMatchTimes = [];
 
       // عداد تحذير هجمة الزعيم (9ث في البرج الخامس الأسطوري، 12ث في البقية)
-      this.bossAttackMaxSec = (extStatsStart && extStatsStart.isTowerFive) ? 9 : 12;
+      const heroDelayInit = (extStatsStart && extStatsStart.heroBossDelaySec) || 0;
+      this.bossAttackMaxSec = Number((((extStatsStart && extStatsStart.isTowerFive) ? 9 : 12) + heroDelayInit).toFixed(1));
       this.bossAttackCooldownSec = this.bossAttackMaxSec;
+      this._finalFiftyNotified = this.floor >= 451;
 
       // صندوق الغنيمة الخاطف (يظهر لمدة 5 ثوانٍ)
       this.flashChestLeftSec = 0;
@@ -1724,10 +1727,16 @@
         : (afterBoss ? 18 : (this.floor <= 3 ? 11 : 9));
       if (isExtAdv) {
         const extAdvSt = this.getExtractionCombatStats();
-        this.bossAttackMaxSec = this.floor >= 451
+        const baseBossMax = this.floor >= 451
           ? (extAdvSt.isTowerFive ? 7.0 : 7.5)
           : (this.floor >= 301 ? (extAdvSt.isTowerFive ? 8.5 : 10.0) : (extAdvSt.isTowerFive ? 9.0 : 12.0));
+        this.bossAttackMaxSec = Number((baseBossMax + (extAdvSt.heroBossDelaySec || 0)).toFixed(1));
+        this.bossAttackCooldownSec = this.bossAttackMaxSec;
         this._summitRageTriggered = false;
+        if (this.floor >= 451 && !this._finalFiftyNotified) {
+          this._finalFiftyNotified = true;
+          this._emit("finalFiftyEntered", { floor: this.floor, state: this.getPublicState() });
+        }
       }
       const heroFlTime = isExtAdv ? (this.getExtractionCombatStats().heroFloorTimeBonus || 0) : 0;
       const timeRefill = Number((baseRefill + heroFlTime + Math.min(15, Number(bModAdv.floorTimeBonusSec || 0))).toFixed(1));
@@ -1744,7 +1753,11 @@
       }
 
       if (this.floor >= 4 && this.floor % 3 === 0) this.board.spawnGoldenProductTile();
-      if (isExtAdv && this.floor >= 8 && this.floor < 11 && !this.isBossFloor) {
+      const heroHazRes = isExtAdv ? (this.getExtractionCombatStats().heroHazardResistPct || 0) : 0;
+      const armorResistedIce = heroHazRes > 0 && Math.random() < heroHazRes;
+      if (armorResistedIce && this.floor >= 8 && !this.isBossFloor) {
+        this._emit("blessingTriggered", { label: "🛡️ درع البطل صدّ تجميد الطابق!", state: this.getPublicState() });
+      } else if (isExtAdv && this.floor >= 8 && this.floor < 11 && !this.isBossFloor) {
         this.board.applyIceObstacles(1, 1);
       } else if (this.floor >= 11 && !this.isBossFloor) {
         this.board.applyIceObstacles(Math.min(4, 1 + Math.floor((this.floor - 11) / 3)), 2);
@@ -1754,8 +1767,12 @@
       let tickingBombsPlanted = 0;
       this.board.clearAllTickingBombs();
       if (this.isBossFloor) {
-        const lockCount = this.floor <= 5 ? 1 : Math.min(4, 2 + Math.floor(this.floor / 6));
-        bossLocks = this.board.applyBossLocks(lockCount);
+        let lockCount = this.floor <= 5 ? 1 : Math.min(4, 2 + Math.floor(this.floor / 6));
+        if (heroHazRes > 0 && lockCount > 0 && Math.random() < heroHazRes) {
+          lockCount = Math.max(0, lockCount - 1);
+          this._emit("blessingTriggered", { label: "🛡️ درع البطل قلّص أقفال الزعيم!", state: this.getPublicState() });
+        }
+        bossLocks = lockCount > 0 ? this.board.applyBossLocks(lockCount) : [];
         if (this.floor >= 10) this.board.spawnChainBarrel();
         // v2.8.4: قنبلتان في زعيم ط10+ في وضع الاستخراج (وقنبلة واحدة في ط5)
         const bCnt = (isExtAdv ? this.floor >= 10 : this.floor >= 15) ? 2 : 1;
