@@ -10,8 +10,8 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'www');
-const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '145', 10) || 129);
-const VERSION_NAME = String(process.env.APP_VERSION_NAME || '3.0.2').trim();
+const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '146', 10) || 129);
+const VERSION_NAME = String(process.env.APP_VERSION_NAME || '3.0.3').trim();
 
 const EXCLUDE_DIRS = new Set([
   '.git', '.github', 'android', 'ios', 'node_modules', 'scripts', 'worker', 'www', '.vscode'
