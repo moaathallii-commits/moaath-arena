@@ -349,7 +349,7 @@
             const lore = MYTHIC_LORE_MAP[w.id] || { towerAr: "قمة الطابق 500", elemLabel: "👑 خارق", color: "#a855f7", perkAr: "سلاح أسطوري حصري لبرج الأساطير الأربعة." };
             const recipe = w.blacksmithRecipe || {};
             const bpId = Object.keys(recipe).find((k) => k.startsWith("bp_mythic_")) || "";
-            const bpHave = bpId ? Number((myMats[bpId] && myMats[bpId].standard) || 0) : 0;
+            const bpHave = bpId ? Number((myMats[bpId] && (isSandbox ? (Number(myMats[bpId].standard || 0) + Number(myMats[bpId].low_grade || 0)) : myMats[bpId].standard)) || 0) : 0;
             const hasBp = !bpId || bpHave >= 1;
             const price = hub.getBlacksmithPrice(w);
             const itemRel = releases[w.id];
@@ -798,13 +798,17 @@
           if (!jobId) return;
           btn.disabled = true;
           btn.textContent = "⏳...";
+          let r = null;
           if (global.MoaathForgeWorkshopUI && typeof global.MoaathForgeWorkshopUI.claimJob === "function") {
-            await global.MoaathForgeWorkshopUI.claimJob(jobId);
+            r = await global.MoaathForgeWorkshopUI.claimJob(jobId);
           } else {
-            const r = await hub.apiPost("/api/forge/claim", { job_id: jobId }, { idempotent: true });
-            hub.showToast((r && (r.messageAr || (r.ok ? "✅ تم استلام السلاح!" : "تعذّر الاستلام."))), !(r && r.ok));
-            if (r && r.ok) await hub.syncLiveData();
+            r = await hub.apiPost("/api/forge/claim", { job_id: jobId }, { idempotent: true });
           }
+          if (global.MoaathForgeVfxSfx) {
+            r && r.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
+          }
+          hub.showToast((r && (r.messageAr || r.message || (r.ok ? "✅ تم استلام السلاح وإضافته لترسانتك!" : "تعذّر استلام السلاح."))), !(r && r.ok));
+          if (r && r.ok) await hub.syncLiveData();
           this.mount(containerId);
         });
       });
@@ -816,12 +820,19 @@
           btn.disabled = true;
           const prevTxt = btn.textContent;
           btn.textContent = "🔥 جاري الصياغة...";
+          let r = null;
           if (global.MoaathForgeWorkshopUI && typeof global.MoaathForgeWorkshopUI.craft === "function") {
-            await global.MoaathForgeWorkshopUI.craft(wid, Boolean(this.commissionStdOnly));
+            r = await global.MoaathForgeWorkshopUI.craft(wid, Boolean(this.commissionStdOnly));
           } else {
-            const r = await hub.apiPost("/api/forge/craft", { weapon_id: wid, use_standard_only: Boolean(this.commissionStdOnly) }, { idempotent: true });
-            hub.showToast((r && (r.messageAr || (r.ok ? "🔥 بدأ الصهر على السندان!" : "تحتاج خامات أو رصيداً إضافياً."))), !(r && r.ok));
-            if (r && r.ok) await hub.syncLiveData();
+            r = await hub.apiPost("/api/forge/craft", { weapon_id: wid, use_standard_only: Boolean(this.commissionStdOnly) }, { idempotent: true });
+          }
+          hub.showToast((r && (r.messageAr || r.message || (r.ok ? "🔥 بدأ الصهر على سندان غورون! راجع شريط الفرن بالأعلى." : "تحتاج خامات أو رصيداً إضافياً."))), !(r && r.ok));
+          if (r && r.ok) {
+            await hub.syncLiveData();
+            if (global.MoaathBlacksmithVoice) {
+              global.MoaathBlacksmithVoice.bumpInteraction(2);
+              global.MoaathBlacksmithVoice.playCategory("craft_forge", { mood: "hammer" });
+            }
           }
           if (btn.isConnected) { btn.disabled = false; btn.textContent = prevTxt; }
           this.mount(containerId);

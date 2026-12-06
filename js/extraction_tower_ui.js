@@ -772,49 +772,57 @@
     },
 
     _sanitizeExtractionOverlayDom() {
-      const overlay = document.getElementById("moaathTowerOverlay");
-      if (!overlay || !this._isTowerOverlayOpen()) {
-        if (this._combatState && !this._combatState._launching) {
-          this._removeCombatHud();
+      if (this._sanitizingDom283) return;
+      this._sanitizingDom283 = true;
+      try {
+        const overlay = document.getElementById("moaathTowerOverlay");
+        if (!overlay || !this._isTowerOverlayOpen()) {
+          if (this._combatState && !this._combatState._launching) {
+            this._removeCombatHud();
+          }
+          return;
         }
-        return;
-      }
 
-      overlay.querySelectorAll("div, span, p").forEach((el) => {
-        if (el.closest && el.closest("#ma-extraction-hud")) return;
-        // Safety guard: NEVER touch the board container, canvas, or any layout wrapper!
-        if (el.id === "tmBoard" || el.classList.contains("tm-board-box")) return;
-        if (el.querySelector && el.querySelector("#tmBoard, .tm-board-box, canvas")) return;
+        overlay.querySelectorAll("div, span, p").forEach((el) => {
+          if (el.closest && el.closest("#ma-extraction-hud")) return;
+          if (el.id === "tmBoard" || el.classList.contains("tm-board-box")) return;
+          if (el.querySelector && el.querySelector("#tmBoard, .tm-board-box, canvas")) return;
 
-        const txt = (el.textContent || "").trim();
-        if (!txt || txt.length > 85) return;
+          const txt = (el.textContent || "").trim();
+          if (!txt || txt.length > 85) return;
 
-        // Hide ONLY leaf/pill Record-Breaker chase elements (never containers!)
-        if (
-          txt.includes("الرقم القياسي") ||
-          txt.includes("القياسي:") ||
-          txt.includes("999,999") ||
-          txt.includes("999999")
-        ) {
-          if (el.children && el.children.length <= 3 && !el.classList.contains("ma-ext-hidden")) {
-            el.classList.add("ma-ext-hidden");
+          if (
+            txt.includes("الرقم القياسي") ||
+            txt.includes("القياسي:") ||
+            txt.includes("999,999") ||
+            txt.includes("999999")
+          ) {
+            if (el.children && el.children.length <= 3 && !el.classList.contains("ma-ext-hidden")) {
+              el.classList.add("ma-ext-hidden");
+            }
+          }
+        });
+
+        document.querySelectorAll("#supremeGuardianOverlay38, #supremeGuardianHud38, #tm103SupremeModal, #tm103RageCutscene").forEach((el) => el.remove());
+
+        // v2.8.3 (P0): Only write textContent/style when actually different to prevent infinite MutationObserver microtask loops!
+        if (this._combatState && Number(this._combatState.highestDefeatedBossFloor || 0) < 5) {
+          const wantSub = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
+          const subEl = document.querySelector("#tmRetreatConfirmModal85 .tm-modal-sub");
+          if (subEl && subEl.children.length === 0) {
+            if (subEl.textContent !== wantSub) subEl.textContent = wantSub;
+            if (subEl.style.color !== "rgb(252, 165, 165)" && subEl.style.color !== "#fca5a5") {
+              subEl.style.color = "#fca5a5";
+            }
+          }
+          const wantYes = "⚠️ نعم، إنهاء الجولة بدون غنائم";
+          const yesBtn = document.getElementById("tmConfirmRetreatYes85");
+          if (yesBtn && yesBtn.children.length === 0 && yesBtn.textContent !== wantYes) {
+            yesBtn.textContent = wantYes;
           }
         }
-      });
-
-      // Remove any stray Record-Breaker Supreme Guardian overlays if injected externally
-      document.querySelectorAll("#supremeGuardianOverlay38, #supremeGuardianHud38, #tm103SupremeModal, #tm103RageCutscene").forEach((el) => el.remove());
-
-      if (this._combatState && Number(this._combatState.highestDefeatedBossFloor || 0) < 5) {
-        const subEl = document.querySelector("#tmRetreatConfirmModal85 .tm-modal-sub");
-        if (subEl && subEl.children.length === 0) {
-          subEl.textContent = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
-          subEl.style.color = "#fca5a5";
-        }
-        const yesBtn = document.getElementById("tmConfirmRetreatYes85");
-        if (yesBtn && yesBtn.children.length === 0) {
-          yesBtn.textContent = "⚠️ نعم، إنهاء الجولة بدون غنائم";
-        }
+      } finally {
+        this._sanitizingDom283 = false;
       }
     },
 
@@ -823,19 +831,24 @@
         try { this._overlayObserver.disconnect(); } catch (_) {}
         this._overlayObserver = null;
       }
+      clearTimeout(this._sanitizeDebounce283);
       this._sanitizeExtractionOverlayDom();
-      const target = document.getElementById("moaathTowerOverlay") || document.body;
-      try {
-        this._overlayObserver = new MutationObserver(() => {
-          if (global.__MOAATH_EXTRACTION_ACTIVE__) {
-            this._sanitizeExtractionOverlayDom();
-          }
-        });
-        this._overlayObserver.observe(target, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
-      } catch (_) {}
-      // Light fallback check once per second
+      const target = document.getElementById("moaathTowerOverlay");
+      if (target) {
+        try {
+          this._overlayObserver = new MutationObserver(() => {
+            if (!global.__MOAATH_EXTRACTION_ACTIVE__ || this._sanitizingDom283) return;
+            clearTimeout(this._sanitizeDebounce283);
+            this._sanitizeDebounce283 = setTimeout(() => {
+              if (global.__MOAATH_EXTRACTION_ACTIVE__) this._sanitizeExtractionOverlayDom();
+            }, 140);
+          });
+          // Observe ONLY childList (never style attributes!) + debounced 140ms to keep 60 FPS rock-solid
+          this._overlayObserver.observe(target, { childList: true, subtree: true });
+        } catch (_) {}
+      }
       clearInterval(this._recordSanitizerTimer);
-      this._recordSanitizerTimer = setInterval(() => this._sanitizeExtractionOverlayDom(), 1000);
+      this._recordSanitizerTimer = setInterval(() => this._sanitizeExtractionOverlayDom(), 1200);
     },
 
     _isTowerOverlayOpen() {
@@ -1047,18 +1060,46 @@
         `;
       }
 
+      // v2.8.3 Core-Loop Boost: Detect if player's active weapon can be upgraded or repaired right now!
+      const stInv = (hub.playerState && hub.playerState.inventory) || {};
+      const stWpns = Object.values(stInv.weapons || {});
+      const eqWpn = stWpns.find((w) => w && w.instance_id === this.selectedWeaponId) || stWpns[0] || null;
+      const canQuickUpgrade = Boolean(eqWpn && Number(eqWpn.upgrade_level || 0) < 10);
+      const nextLvl = eqWpn ? Number(eqWpn.upgrade_level || 0) + 1 : 1;
+      const eqWpnName = eqWpn ? hub.getItemNameAr(eqWpn.template_id) : "";
+      const needsRepair = Boolean(eqWpn && Number(eqWpn.durability ?? 100) < 60);
+      const quickAnvilCtaHtml = eqWpn ? `
+        <button type="button" id="ma-rep-quick-anvil" style="width:100%;margin-top:10px;padding:11px;border:1.5px solid #fde047;border-radius:11px;background:linear-gradient(135deg,#f59e0b,#dc2626);color:#fff;font-weight:900;font-size:12.5px;cursor:pointer;box-shadow:0 6px 18px rgba(245,158,11,0.38);">
+          ${needsRepair ? `🔧 صيانة وتطوير «${eqWpnName}» فوراً (متانة ${eqWpn.durability}%)` : (canQuickUpgrade ? `🔥 طوّر «${eqWpnName}» الآن إلى +${nextLvl}!` : `⚒️ فتح سندان «${eqWpnName}»`)}
+        </button>
+      ` : "";
+
       const card = hub.showModal(`
         <div style="text-align:center;margin-bottom:8px;">
           <div style="font-size:16px;font-weight:900;color:${accent};">${title}</div>
           <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${towerName} • أعلى طابق: ${highestFloor}</div>
         </div>
         ${bodyHtml}
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;">
+        ${quickAnvilCtaHtml}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px;">
           <button type="button" id="ma-rep-go-towers" style="padding:10px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">🗼 العودة للأبراج</button>
-          <button type="button" id="ma-rep-go-forge" style="padding:10px;border:none;border-radius:9px;background:#d97706;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">⚒️ ورشة الحدادة</button>
+          <button type="button" id="ma-rep-go-forge" style="padding:10px;border:none;border-radius:9px;background:#334155;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">⚒️ ورشة الحدادة</button>
         </div>
       `);
 
+      const qAnvilBtn = card.querySelector("#ma-rep-quick-anvil");
+      if (qAnvilBtn && eqWpn) {
+        qAnvilBtn.addEventListener("click", () => {
+          hub.closeModal();
+          hub.activeTab = "forge";
+          hub.renderTab("forge");
+          setTimeout(() => {
+            if (global.MoaathForgeWorkshopUI && typeof global.MoaathForgeWorkshopUI.openAnvilModal === "function") {
+              global.MoaathForgeWorkshopUI.openAnvilModal(eqWpn.instance_id);
+            }
+          }, 90);
+        });
+      }
       card.querySelector("#ma-rep-go-towers").addEventListener("click", () => {
         hub.closeModal();
         hub.activeTab = "towers";

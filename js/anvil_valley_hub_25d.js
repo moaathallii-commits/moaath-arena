@@ -602,7 +602,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.8.2</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.8.3</span>
           <div class="av25d-mode-toggle">
             <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ الوادي</button>
             <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>
@@ -674,12 +674,17 @@
       const matChipsHtml = selMeta.mats.map((mId) => {
         const lm = liveMats[mId] || {};
         const fallbackNames = {
-          mat_scrap: ["خردة معدنية", 10],
-          mat_steel: ["فولاذ مصهور", 25],
-          mat_boss_shard: ["شظية زعيم", 60],
-          mat_energy_core: ["نواة طاقة", 120],
-          mat_protect_stone: ["حجر حماية", 150],
-          mat_blueprint: ["مخطط أسطوري", 300]
+          mat_scrap: ["خردة السندان", 2],
+          mat_crude_oil: ["زيت خام", 4],
+          mat_steel: ["فولاذ خام", 6],
+          mat_volcanic_ash: ["رماد بركاني", 7],
+          mat_frost_shard: ["شظايا جليد خام", 9],
+          mat_energy_core: ["قلب طاقة مستقر", 22],
+          mat_storm_crystal: ["بلور البرق المركّز", 28],
+          mat_chrono_gears: ["مسننات الزمن", 32],
+          mat_boss_shard: ["شظية زعيم", 24],
+          mat_protect_stone: ["حجر حماية", 45],
+          mat_blueprint: ["مخطط صياغة", 65]
         };
         const fb = fallbackNames[mId] || [mId, 20];
         const mName = lm.ar || fb[0];
@@ -719,7 +724,7 @@
         <div class="av25d-loot-card" style="--lc-c:${selMeta.accent};">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <strong style="color:#fde047;font-size:0.78rem;">💎 سلّم قيمة الغنائم نحو البرج الخامس</strong>
-            <span style="font-size:0.65rem;color:#7dd3fc;font-weight:800;">جاهزيتك للبرج 5: <b>${fifthPct}%</b> (+${bestLvl}/+10)</span>
+            <span style="font-size:0.65rem;color:#7dd3fc;font-weight:800;">جاهزيتك للبرج 5: <b>${fifthPct}%</b> <span dir="ltr">(+${bestLvl}/+10)</span></span>
           </div>
           <div class="av25d-tier-ladder">${ladderSteps}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">

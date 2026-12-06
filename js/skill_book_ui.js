@@ -40,15 +40,15 @@
       { id: 'sk_wind_slash',       name: 'ضربة الريح',      rarity: 'common',    icon: '🌪️', color: '#2dd4bf', g1: '#0f766e', g2: '#134e4a', pat: 'row',     desc: 'تفجير صف أفقي واحد لفتح الرقعة (مرة/جولة، بلا نقاط إضافية)' },
       { id: 'sk_fire_burst',       name: 'ضربة النار',      rarity: 'common',    icon: '🔥', color: '#fb923c', g1: '#9a3412', g2: '#431407', pat: 'box3',    desc: 'تفجير مربع 3×3 في منتصف الرقعة (مرة/جولة، بلا نقاط إضافية)' },
       { id: 'sk_ice_lance',        name: 'رمح الجليد',      rarity: 'common',    icon: '❄️', color: '#38bdf8', g1: '#075985', g2: '#0c4a6e', pat: 'col',     desc: 'تفجير عمود رأسي وفك تجميد حجرين (مرة/جولة، بلا نقاط إضافية)' },
-      { id: 'sk_earth_quake',      name: 'رجفة الأرض',      rarity: 'common',    icon: '🪨', color: '#d97706', g1: '#78350f', g2: '#451a03', pat: 'locks',   desc: 'كسر الأقفال عن 3 أحجار مقفلة (مرة/جولة، بلا نقاط إضافية)' },
+      { id: 'sk_earth_quake',      name: 'رجفة الأرض',      rarity: 'common',    icon: '🪨', color: '#fbbf24', g1: '#78350f', g2: '#451a03', pat: 'locks',   desc: 'كسر الأقفال عن 3 أحجار مقفلة (مرة/جولة، بلا نقاط إضافية)' },
       { id: 'sk_spark_bolt',       name: 'شرارة البرق',     rarity: 'common',    icon: '⚡', color: '#facc15', g1: '#854d0e', g2: '#422006', pat: 'corners', desc: 'تدمير 4 أحجار متفرقة لفتح مسار سقوط (مرة/جولة، بلا نقاط إضافية)' },
       { id: 'sk_order_pulse',      name: 'نبضة الترتيب',    rarity: 'common',    icon: '🧭', color: '#eab308', g1: '#713f12', g2: '#3f2305', pat: 'shuffle', desc: 'إعادة ترتيب ذكية لتهيئة مطابقة قوية (مرة/جولة، بلا نقاط إضافية)' },
-      { id: 'sk_flame_cross',      name: 'صليب اللهب',      rarity: 'rare',      icon: '⚔️', color: '#ef4444', g1: '#991b1b', g2: '#450a0a', pat: 'plus',    desc: 'تفجير تقاطع + (9 مكعبات) وفك أقفالها (مرة/جولة، بلا نقاط إضافية)' },
+      { id: 'sk_flame_cross',      name: 'صليب اللهب',      rarity: 'rare',      icon: '⚔️', color: '#fca5a5', g1: '#991b1b', g2: '#450a0a', pat: 'plus',    desc: 'تفجير تقاطع + (9 مكعبات) وفك أقفالها (مرة/جولة، بلا نقاط إضافية)' },
       { id: 'sk_frost_nova',       name: 'عاصفة الصقيع',    rarity: 'rare',      icon: '💠', color: '#22d3ee', g1: '#155e75', g2: '#083344', pat: 'box3',    desc: 'إزالة التجميد في 3×3 وإبراز أفضل مطابقة (مرة/جولة، بلا نقاط إضافية)' },
-      { id: 'sk_shadow_veil',      name: 'عباءة الظل',      rarity: 'rare',      icon: '🌑', color: '#9333ea', g1: '#581c87', g2: '#2e1065', pat: 'shield',  desc: 'صد هجمة التشتيت القادمة من الزعيم أو الحارس (مرة/جولة، بلا نقاط إضافية)' },
-      { id: 'sk_storm_chain',      name: 'سلسلة العاصفة',   rarity: 'rare',      icon: '⛈️', color: '#60a5fa', g1: '#1e40af', g2: '#172554', pat: 'chain',   desc: 'صاعقة ترتد بين 6 أحجار لفتح مسار نظيف (مرة/جولة، بلا نقاط إضافية)' },
+      { id: 'sk_shadow_veil',      name: 'عباءة الظل',      rarity: 'rare',      icon: '🌑', color: '#d8b4fe', g1: '#581c87', g2: '#2e1065', pat: 'shield',  desc: 'صد هجمة التشتيت القادمة من الزعيم أو الحارس (مرة/جولة، بلا نقاط إضافية)' },
+      { id: 'sk_storm_chain',      name: 'سلسلة العاصفة',   rarity: 'rare',      icon: '⛈️', color: '#7dd3fc', g1: '#1e40af', g2: '#172554', pat: 'chain',   desc: 'صاعقة ترتد بين 6 أحجار لفتح مسار نظيف (مرة/جولة، بلا نقاط إضافية)' },
       { id: 'sk_phoenix_wing',     name: 'جناح العنقاء',    rarity: 'epic',      icon: '🦅', color: '#f97316', g1: '#9a3412', g2: '#3b0764', pat: 'diagX',   desc: 'مسح قطري X من 9 مكعبات + حماية الكومبو لحركة (بلا نقاط إضافية)' },
-      { id: 'sk_crystal_prism',    name: 'منشور الكريستال', rarity: 'epic',      icon: '💎', color: '#a855f7', g1: '#6b21a8', g2: '#1e1b4b', pat: 'prism',   desc: 'فك أقفال 3 أحجار ومواءمة لونها (بلا نقاط إضافية)' },
+      { id: 'sk_crystal_prism',    name: 'منشور الكريستال', rarity: 'epic',      icon: '💎', color: '#e9d5ff', g1: '#6b21a8', g2: '#1e1b4b', pat: 'prism',   desc: 'فك أقفال 3 أحجار ومواءمة لونها (بلا نقاط إضافية)' },
       { id: 'sk_titan_seal',       name: 'ختم الجبابرة',    rarity: 'epic',      icon: '🛡️', color: '#f59e0b', g1: '#92400e', g2: '#1c1917', pat: 'box3',    desc: 'تدمير 3×3 + إلغاء تشويش الحارس في الطابق (بلا نقاط إضافية)' },
       { id: 'sk_galaxy_rift',      name: 'صدع المجرة',      rarity: 'legendary', icon: '🌌', color: '#c084fc', g1: '#4c1d95', g2: '#090d16', pat: 'star11',  desc: 'مسح 11 مكعباً بنمط نجمة كونية + فك الأقفال وحماية الكومبو' },
       { id: 'sk_emperor_judgment', name: 'حكم الإمبراطور',  rarity: 'legendary', icon: '👑', color: '#fde047', g1: '#854d0e', g2: '#1e1b4b', pat: 'swords3', desc: 'إنزال 3 سيوف ضوئية ملكية تمسح 11 مكعباً + صد تشتيت الحارس' }
@@ -208,7 +208,7 @@
         <div class="sb-header59">
           <div>
             <strong style="color:#fde047;font-size:1rem;display:block;">📖 مكتبة المهارات السحرية</strong>
-            <span style="font-size:0.68rem;color:#94a3b8;">15 كتاباً • 10 صفحات لكل كتاب • سوق اللاعبين (2%)</span>
+            <span style="font-size:0.68rem;color:#94a3b8;">15 كتاباً • 10 صفحات لكل كتاب • سوق اللاعبين</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <span class="sb-wallet-pill59" id="sbWalletPts59">🪙 0</span>
@@ -477,7 +477,7 @@
                   <div style="min-width:0;">
                     <div style="font-weight:900;color:${meta.color};font-size:0.84rem;">${meta.name}</div>
                     <div style="font-size:0.67rem;color:${rl.trim};margin-top:2px;">ندرة: ${rl.ar} • لديك: <b>${myCnt}/10</b></div>
-                    <div style="font-size:0.76rem;color:#fde047;font-weight:900;margin-top:3px;">🪙 ${l.price} عملة</div>
+                    <div style="font-size:0.76rem;color:#fde047;font-weight:900;margin-top:3px;">🪙 ${l.price} سبيكة</div>
                   </div>
                 </div>
                 ${l.isMine
