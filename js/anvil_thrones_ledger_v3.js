@@ -10,6 +10,10 @@
     { id: "tower_four_legends", ar: "برج السندان المطلق",   icon: "👑", color: "#facc15", throneAr: "عرش السندان المطلق" }
   ];
 
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  }
+
   function fmt(n) {
     return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
   }
@@ -82,11 +86,11 @@
               </span>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#e2e8f0;margin-bottom:6px;">
-              <span>${th ? `👑 الملك: <b style="color:#fde047;">${th.king_name || "بطل السندان"}</b>${isMe ? " (أنت!)" : ""} • ط${th.floor}` : "🪑 العرش شاغر — كن أول من يختم ط500!"}</span>
+              <span>${th ? `👑 الملك: <b style="color:#fde047;">${escHtml(th.king_name || "بطل السندان")}</b>${isMe ? " (أنت!)" : ""} • ط${th.floor}` : "🪑 العرش شاغر — كن أول من يختم ط500!"}</span>
               <span style="color:#4ade80;font-weight:900;">خزينة: ${fmt(poolAmt)} 🪙</span>
             </div>
             <button type="button" class="ma-throne-go-btn" data-tid="${tm.id}" style="width:100%;padding:7px;border:none;border-radius:8px;background:${canChallengeEndless ? "linear-gradient(135deg,#f59e0b,#dc2626)" : "#1e293b"};color:#fff;font-size:11px;font-weight:900;cursor:pointer;">
-              ${canChallengeEndless ? `⚔️ تحدّي البرج اللانهائي لانتزاع العرش (ط501+)` : `🗼 دخول ${tm.ar} (أعلى طابق لك: ${myHi}/500)`}
+              ${canChallengeEndless ? `⚔️ معركة البقاء اللانهائي (ط501+ — ساحة العرش القادمة)` : `🗼 دخول ${tm.ar} (أعلى طابق لك: ${myHi}/500)`}
             </button>
           </div>
         `;
@@ -95,7 +99,7 @@
       const payoutsHtml = data.recent_payouts.length
         ? data.recent_payouts.slice(0, 6).map((p) => `
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;padding:5px 0;border-bottom:1px solid #1e293b;color:#cbd5e1;">
-              <span>👑 ${p.king_name || "ملك"} • ${p.throne_name_ar || p.tower_id} (ط${p.floor || 500})</span>
+              <span>👑 ${escHtml(p.king_name || "ملك")} • ${escHtml(p.throne_name_ar || p.tower_id)} (ط${p.floor || 500})</span>
               <b style="color:#4ade80;">+${fmt(p.payout_ingots)} 🪙</b>
             </div>
           `).join("")
@@ -164,6 +168,11 @@
       host.querySelectorAll(".ma-throne-go-btn").forEach((b) => {
         b.onclick = () => {
           const tid = b.getAttribute("data-tid");
+          const hi = Number((myHighestMap && myHighestMap[tid]) || 0);
+          if (hi >= 500 && global.AnvilEndlessSurvivalBattle) {
+            global.AnvilEndlessSurvivalBattle.openArenaPreviewModal(tid);
+            return;
+          }
           if (tid && typeof hub.openTower === "function") hub.openTower(tid);
         };
       });

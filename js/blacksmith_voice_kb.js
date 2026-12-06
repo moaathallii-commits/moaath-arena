@@ -29,9 +29,13 @@
       scope: "🗼 داخل البرج",
       desc: "يجمّد مؤقت القتال مؤقتاً لتنفيذ كومبو متتابع وهزيمة الزعيم."
     },
-    tool_field_oil: {
-      scope: "🗼 داخل البرج",
-      desc: "يرمّم +40% من متانة سلاحك ميدانياً أثناء الصعود دون مغادرة البرج."
+    tool_overforge_elixir: {
+      scope: "🔥 رفع مؤقت (حد 2/جولة)",
+      desc: "يرفع مستوى سلاحك +3 مستويات (+36% ضرر) لمدة 10 ثوانٍ لحسم الزعماء."
+    },
+    tool_golden_surge: {
+      scope: "⚡ اندفاع مؤقت (حد 2/جولة)",
+      desc: "يضاعف شحن المهارة ومضاعف الكومبو ×1.5 لمدة 12 ثانية مع شحن فوري +35%."
     },
     tool_arcane_charge: {
       scope: "🗼 داخل البرج",
@@ -284,9 +288,11 @@
 
     _renderToolsWing(hub) {
       const live = hub.liveCatalog || {};
-      const tools = live.limited_tools
+      const rawTools = live.limited_tools
         ? Object.values(live.limited_tools)
         : Object.values((global.FORGE_CATALOG && global.FORGE_CATALOG.LIMITED_TOOLS) || {});
+      // v3.0.1 (P1): Strictly hide retired tools (tool_warp_scroll, old oil/guild elixir)!
+      const tools = rawTools.filter((t) => t && t.defaultStatus !== "retired" && t.usableIn !== "retired");
       const myTools = Object.values((hub.playerState && hub.playerState.inventory && hub.playerState.inventory.tools) || {});
 
       const chargesByTemplate = {};
@@ -318,9 +324,10 @@
                   <img src="${icon}" alt="${name}" style="width:60px;height:60px;object-fit:contain;border-radius:10px;background:#070c18;padding:3px;" onerror="this.onerror=null;this.src=window.MoaathForgeHub.resolveAssetFallback('${id}');" />
                   <div style="font-size:12px;font-weight:900;color:#fff;">${name}</div>
                   <div style="font-size:10px;color:#94a3b8;margin:4px 0;line-height:1.45;">${meta.desc}</div>
-                  <div style="font-size:11px;color:#fde047;font-weight:800;">شحنات: ${uses} • 🪙 ${price.toLocaleString("en-US")} سبيكة</div>
+                  <div style="font-size:11px;color:#fde047;font-weight:800;">شحنات: ${uses} • 🪙 ${price.toLocaleString("en-US")} سبيكة${t.embersPrice ? ` أو 🔥 ${t.embersPrice}` : ""}</div>
                 </div>
-                <button type="button" class="ma-bs-buy-btn" data-item="${id}" style="width:100%;margin-top:7px;padding:7px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">شراء (${price.toLocaleString("en-US")} سبيكة)</button>
+                <button type="button" class="ma-bs-buy-btn" data-item="${id}" data-embers="0" style="width:100%;margin-top:7px;padding:7px;border:none;border-radius:8px;background:linear-gradient(135deg,#f59e0b,#b45309);color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">🪙 شراء (${price.toLocaleString("en-US")} سبيكة)</button>
+                ${t.embersPrice ? `<button type="button" class="ma-bs-buy-btn" data-item="${id}" data-embers="1" style="width:100%;margin-top:4px;padding:6px;border:1px solid #f97316;border-radius:8px;background:rgba(249,115,22,0.16);color:#fdba74;font-size:10.5px;font-weight:900;cursor:pointer;">🔥 أو بـ ${Number(t.embersPrice).toLocaleString("en-US")} جمر سندان</button>` : ""}
               </div>
             `;
           }).join("")}
@@ -855,7 +862,8 @@
           const itemId = btn.getAttribute("data-item");
           btn.disabled = true;
           if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playAnvilHit();
-          const res = await hub.apiPost("/api/blacksmith/buy-item", { item_id: itemId }, { idempotent: true });
+          const payWithEmbers = btn.getAttribute("data-embers") === "1";
+          const res = await hub.apiPost("/api/blacksmith/buy-item", { item_id: itemId, pay_with_embers: payWithEmbers }, { idempotent: true });
           if (global.MoaathForgeVfxSfx) {
             res && res.ok ? global.MoaathForgeVfxSfx.playSuccess() : global.MoaathForgeVfxSfx.playFail();
           }

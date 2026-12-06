@@ -602,7 +602,7 @@
           const pNow = isFour ? Number((fourTreasury && fourTreasury.pool_amount) || 0) : Number((poolObj && poolObj.remaining_loot_pool) || 0);
           const onePct = pNow >= 100 ? (pNow * 0.01).toFixed(1) : "0";
           return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 9px;border-radius:10px;background:rgba(250,204,21,0.10);border:1px solid #facc1566;margin-bottom:7px;font-size:10.5px;">
-            <span style="color:#fde047;font-weight:900;">${th ? `👑 ملك العرش: ${th.king_name || "بطل"} (ط${th.floor})` : "👑 عرش البرج شاغر (يُفتح بعد ط500)"}</span>
+            <span style="color:#fde047;font-weight:900;">${th ? `👑 ملك العرش: ${String(th.king_name || "بطل").replace(/[&<>"']/g, "")} (ط${Number(th.floor || 500)})` : "👑 عرش البرج شاغر (يُفتح بعد ط500)"}</span>
             <span style="color:#4ade80;font-weight:800;white-space:nowrap;">1% ليلاً: ${onePct} 🪙 • قمتك: ط${myHi}</span>
           </div>`;
         })()}
@@ -666,7 +666,7 @@
               : `<button type="button" id="tam-start-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,${pal.accent},#1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);">⚔️ ابدأ الصعود في ${pal.shortAr} (${useFreeTicket && tower.id === "tower_flame_ash" && activeGate.id === "bronze" && tickets.remaining > 0 ? "🎫 تذكرة مجانية" : activeGate.fee})</button>`)}
           ${(!isLocked && (Number((towerHighestMap && towerHighestMap[tower.id]) || 0) >= 500 || isSandbox)) ? `
             <button type="button" id="tam-endless-btn" style="width:100%;padding:9px;margin-top:6px;border:1.5px solid #facc15;border-radius:11px;background:linear-gradient(135deg,#b45309,#7e22ce);color:#fef08a;font-weight:900;font-size:12px;cursor:pointer;">
-              👑 صعود البرج اللانهائي (ط501+) — التنافس على العرش و1% ليلاً
+              ⚔️ معركة البقاء اللانهائي (ط501+) — ساحة العرش القادمة
             </button>
           ` : ""}
         </div>

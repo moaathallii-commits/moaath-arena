@@ -15,6 +15,7 @@
     "js/anvil_share_card_v3.js",
     "js/hero_room_ui_v3.js",
     "js/anvil_thrones_ledger_v3.js",
+    "js/endless_survival_battle.js",
     "js/extraction_tower_ui.js",
     "js/blacksmith_voice_engine.js",
     "js/blacksmith_3d_stage.js",
@@ -103,7 +104,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=143";
+      s.src = src + "?v=144";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -285,9 +286,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "3.0.0",
-    build: 143,
-    catalogVersion: "3.0.0",
+    version: "3.0.1",
+    build: 144,
+    catalogVersion: "3.0.1",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -569,6 +570,11 @@
         }
       } catch (_) {}
       this._refreshHeaderStatus();
+      this._updateSmartActionDots();
+      const modalOpenNow = Boolean(document.getElementById("ma-forge-modal") && document.getElementById("ma-forge-modal").classList.contains("open"));
+      if (!modalOpenNow && global.AnvilValleyHub && typeof global.AnvilValleyHub.render === "function") {
+        try { global.AnvilValleyHub.render(); } catch (_) {}
+      }
     },
 
     _refreshHeaderStatus() {
@@ -656,28 +662,28 @@
       const allBtns = Array.from(tabsBar.querySelectorAll(".ma-hub-tab"));
       if (isSoloTower || tabName === "hero") {
         tabsBar.style.display = "none";
-        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.0.0" : "🗼 غرفة البرج المستقلة • v3.0.0";
+        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.0.1" : "🗼 غرفة البرج المستقلة • v3.0.1";
       } else if (tabName === "forge" || tabName === "blacksmith") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "forge" || dt === "blacksmith") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.0.0";
+        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.0.1";
       } else if (tabName === "market" || tabName === "thrones") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "market" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.0.0";
+        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.0.1";
       } else {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "towers" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.0.0";
+        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.0.1";
       }
     },
 
@@ -716,6 +722,7 @@
       }
       modal.style.display = "";
       modal.classList.add("open");
+      if (global.AnvilValleyHub && typeof global.AnvilValleyHub.stopEmbers === "function") global.AnvilValleyHub.stopEmbers();
         // v2.4.2: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
         if (global.ArenaApp && global.ArenaApp.profile && typeof global.ArenaApp.profile.points === "number") {
           if (this.playerState && typeof this.playerState === "object") {
@@ -741,6 +748,7 @@
       if (global.MoaathBlacksmith3D && typeof global.MoaathBlacksmith3D.destroy === "function") global.MoaathBlacksmith3D.destroy();
       if (global.MoaathBlacksmithVoice && typeof global.MoaathBlacksmithVoice.stop === "function") global.MoaathBlacksmithVoice.stop();
       if (global.MoaathTowerAscentMap && typeof global.MoaathTowerAscentMap.stopWeather === "function") global.MoaathTowerAscentMap.stopWeather();
+      if (global.AnvilValleyHub && typeof global.AnvilValleyHub.render === "function") { try { global.AnvilValleyHub.render(); } catch (_) {} }
       if (global.ArenaApp && typeof global.ArenaApp.syncProfile === "function") {
         global.ArenaApp.syncProfile().catch(() => {});
       }

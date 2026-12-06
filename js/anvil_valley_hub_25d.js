@@ -607,7 +607,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v3.0.0</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v3.0.1</span>
           <button type="button" id="av25d-thrones-top-btn" style="padding:5px 10px;border-radius:999px;border:1px solid #facc1588;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.68rem;font-weight:900;cursor:pointer;">👑 العروش والدفتر</button>
         </div>
       `;

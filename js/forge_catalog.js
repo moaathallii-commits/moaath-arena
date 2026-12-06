@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "3.0.0";
+  const CATALOG_VERSION = "3.0.1";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -389,8 +389,8 @@ const ForgeCatalog = (function () {
   // Full 14 Tactical Tools (v3.2.1) — Syria reduced pricing
   const LIMITED_TOOLS = Object.freeze({
     tool_instant_extract:  { id: "tool_instant_extract",  kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مفتاح الاستخراج المجنّح",   rarity: "epic",      maxUses: 3, usableIn: "tower_run",     icon: "assets/forge/tool_instant_extract.webp",  defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 35, blacksmithRecipe: { mat_steel: 3, mat_boss_shard: 1 }, effectAr: "استخراج فوري آمن من داخل الطابق بحفظ 100% من الحقيبة" },
-    tool_bomb_defuser:     { id: "tool_bomb_defuser",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مبطل القنابل الروني",       rarity: "rare",      maxUses: 5, usableIn: "tower_run",     icon: "assets/forge/tool_bomb_defuser.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 18, blacksmithRecipe: { mat_scrap: 5, mat_steel: 2 },      effectAr: "يفكّك القنابل الموقوتة في الرقعة فوراً" },
-    tool_chrono_vial:      { id: "tool_chrono_vial",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "قارورة الزمن السديمية",     rarity: "epic",      maxUses: 4, usableIn: "tower_run",     icon: "assets/forge/tool_chrono_vial.webp",      defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 22, blacksmithRecipe: { mat_steel: 2, mat_energy_core: 1 }, effectAr: "تضيف +8 ثوانٍ وتجمّد مؤقت الطابق" },
+    tool_bomb_defuser:     { id: "tool_bomb_defuser",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "مبطل القنابل والتطهير",     rarity: "rare",      maxUses: 4, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_bomb_defuser.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 18, embersPrice: 24, blacksmithRecipe: { mat_scrap: 5, mat_steel: 2 },      effectAr: "يفكّك القنابل الموقوتة في الرقعة فوراً" },
+    tool_chrono_vial:      { id: "tool_chrono_vial",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "قارورة الزمن السديمية",     rarity: "epic",      maxUses: 4, maxPerRun: 2, usableIn: "tower_run", icon: "assets/forge/tool_chrono_vial.webp",      defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 22, embersPrice: 28, blacksmithRecipe: { mat_steel: 2, mat_energy_core: 1 }, effectAr: "تضيف +8 ثوانٍ وتجمّد مؤقت الطابق" },
     tool_purify_bomb:      { id: "tool_purify_bomb",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "قنبلة التطهير الضوئي",      rarity: "rare",      maxUses: 4, usableIn: "tower_run",     icon: "assets/forge/tool_purify_bomb.webp",      defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 20, blacksmithRecipe: { mat_steel: 2, mat_volcanic_ash: 2 }, effectAr: "تزيل الضباب والجليد والأقفال عن الرقعة" },
     tool_fury_draught:     { id: "tool_fury_draught",     kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "جرعة الغضب الفوري",         rarity: "epic",      maxUses: 3, usableIn: "tower_run",     icon: "assets/forge/tool_fury_draught.webp",     defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 25, blacksmithRecipe: { mat_boss_shard: 1, mat_energy_core: 1 }, effectAr: "تشحن الضربة الخاصة والتبديل التكتيكي 100%" },
     tool_runic_aegis:      { id: "tool_runic_aegis",      kind: "limited_tool", craftedBy: "npc_legendary_blacksmith", playerCraftable: false, ar: "درع الصدّ الروني",          rarity: "epic",      maxUses: 3, usableIn: "tower_run",     icon: "assets/forge/tool_runic_aegis.webp",      defaultStatus: "available", defaultSeasonTag: "حصري — غورون", fixedSellPrice: 24, blacksmithRecipe: { mat_steel: 3, mat_boss_shard: 1 }, effectAr: "يمتص هجمة زعيم ويعكس 20% من ضررها" },
@@ -484,6 +484,16 @@ const ForgeCatalog = (function () {
 
   function getHeroNextLevelXp(lvl) {
     return getHeroNextLevelIngots(lvl) * HERO_LEVEL_CONFIG.xpPerIngot;
+  }
+
+  function getRemainingIngotsToMaxHero(curLevel, curXp) {
+    const L = Math.max(1, Math.min(HERO_LEVEL_CONFIG.maxLevel, Math.floor(Number(curLevel || 1))));
+    if (L >= HERO_LEVEL_CONFIG.maxLevel) return 0;
+    let totalXpRem = Math.max(0, getHeroNextLevelXp(L) - Math.max(0, Math.floor(Number(curXp || 0))));
+    for (let k = L + 1; k < HERO_LEVEL_CONFIG.maxLevel; k++) {
+      totalXpRem += getHeroNextLevelXp(k);
+    }
+    return Math.ceil(totalXpRem / Math.max(1, HERO_LEVEL_CONFIG.xpPerIngot));
   }
 
   function applyHeroXpGain(curLevel, curXp, addedXp) {
@@ -619,15 +629,27 @@ const ForgeCatalog = (function () {
   }
 
 
+  // v3.0.1 Foundation: Endless Survival Battle («معركة البقاء اللانهائي» — F501+, dedicated arena in upcoming update)
+  const ENDLESS_SURVIVAL_CONFIG = Object.freeze({
+    enabled: false,
+    status: "coming_soon_foundation",
+    titleAr: "معركة البقاء اللانهائي",
+    moduleFile: "js/endless_survival_battle.js",
+    unlockRequirementFloor: 500,
+    startFloor: 501,
+    resetFloorOnExitOrDefeat: 500,
+    singlePushOnly: true,
+    noteAr: "ساحة خاصة فوق الطابق 500 تبدأ من ط501 بتصاعد مستمر وزعماء جدد لتحقيق أعلى طابق دفعة واحدة؛ وعند الانسحاب أو الخسارة يعود اللاعب للطابق 500."
+  });
+
   function getResumeStartFloor(highestFloor, wantEndless = false) {
     const hi = Math.max(0, Math.floor(Number(highestFloor || 0)));
-    if (wantEndless && hi >= 500) {
-      if (hi <= 510) return 501;
-      return Math.max(501, Math.floor((hi - 10) / 5) * 5 + 1);
-    }
+    // Endless Survival always begins fresh at F501 (resets to F500 on retreat or defeat!)
+    if (wantEndless && hi >= 500) return ENDLESS_SURVIVAL_CONFIG.startFloor;
     if (hi <= 10) return 1;
-    // Start at highest - 10 aligned down to nearest multiple of 5 (e.g., highest 100 -> 90; highest 25 -> 15)
-    return Math.max(1, Math.min(490, Math.floor((hi - 10) / 5) * 5));
+    // Standard Towers (1..500): start at highest - 10 aligned down to nearest multiple of 5 (max 490)
+    const clampedHi = Math.min(500, hi);
+    return Math.max(1, Math.min(490, Math.floor((clampedHi - 10) / 5) * 5));
   }
 
   const MATERIAL_ALIASES = Object.freeze({
@@ -918,14 +940,16 @@ const ForgeCatalog = (function () {
     getHeroNextLevelXp,
     applyHeroXpGain,
     computeHeroStats,
+    ENDLESS_SURVIVAL_CONFIG,
+    getRemainingIngotsToMaxHero,
     getResumeStartFloor,
     getElementMultiplier
   };
 })();
 
 if (typeof window !== "undefined") {
-  ForgeCatalog.appVersion = "3.0.0";
-  ForgeCatalog.build = 143;
+  ForgeCatalog.appVersion = "3.0.1";
+  ForgeCatalog.build = 144;
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {
       id: "npc_legendary_blacksmith",

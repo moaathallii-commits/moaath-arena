@@ -820,7 +820,7 @@
         document.querySelectorAll("#supremeGuardianOverlay38, #supremeGuardianHud38, #tm103SupremeModal, #tm103RageCutscene").forEach((el) => el.remove());
 
         // v2.8.3 (P0): Only write textContent/style when actually different to prevent infinite MutationObserver microtask loops!
-        if (this._combatState && Number(this._combatState.highestDefeatedBossFloor || 0) < 5) {
+        if (this._combatState && Number(this._combatState.highestDefeatedBossFloor || 0) <= Number(this._combatState.runBaseCheckpoint || 0)) {
           const wantSub = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
           const subEl = document.querySelector("#tmRetreatConfirmModal85 .tm-modal-sub");
           if (subEl && subEl.children.length === 0) {
@@ -910,7 +910,7 @@
       const nextCheckpoint = Math.max(5, Math.ceil(curFl / 5) * 5);
       const floorsLeft = Math.max(0, nextCheckpoint - curFl);
       const hasLoot = pending.length > 0;
-      const bossBeaten = Number(cs.highestDefeatedBossFloor || 0) >= 5;
+      const bossBeaten = Number(cs.highestDefeatedBossFloor || 0) > Number(cs.runBaseCheckpoint || 0);
 
       const boss = cs.supremeBoss;
       const onBossFloor = curFl % 5 === 0 || (boss && boss.threatTier === "OMEGA_FINAL");
@@ -1100,9 +1100,12 @@
         <button type="button" id="ma-rep-share-wa" style="width:100%;margin-top:8px;padding:9px;border:1px solid #22c55e88;border-radius:10px;background:rgba(21,128,61,0.24);color:#86efac;font-weight:900;font-size:12px;cursor:pointer;">
           📤 مشاركة بطاقة إنجازك (ط${highestFloor}) على واتساب
         </button>` : ""}
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px;">
-          <button type="button" id="ma-rep-go-towers" style="padding:10px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">🗼 العودة للأبراج</button>
-          <button type="button" id="ma-rep-go-forge" style="padding:10px;border:none;border-radius:9px;background:#334155;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">⚒️ ورشة الحدادة</button>
+        <button type="button" id="ma-rep-reclimb-now" style="width:100%;margin-top:9px;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(21,128,61,0.4);">
+          🔁 صعود مجدداً في ${towerName}
+        </button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:7px;">
+          <button type="button" id="ma-rep-go-towers" style="padding:9px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">🗼 غرفة البرج</button>
+          <button type="button" id="ma-rep-go-forge" style="padding:9px;border:none;border-radius:9px;background:#334155;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">⚒️ ورشة الحدادة</button>
         </div>
       `);
 
@@ -1142,6 +1145,14 @@
               lootVal: totalVal
             });
           }
+        });
+      }
+      const reclimbBtn = card.querySelector("#ma-rep-reclimb-now");
+      if (reclimbBtn) {
+        reclimbBtn.addEventListener("click", () => {
+          hub.closeModal();
+          const lastTid = this.soloTowerId || global.__ACTIVE_EXTRACTION_TOWER_ID__ || "tower_flame_ash";
+          hub.openTower(lastTid);
         });
       }
       card.querySelector("#ma-rep-go-towers").addEventListener("click", () => {
@@ -1290,9 +1301,11 @@
         .filter((t) => t && Number(t.uses_remaining || 0) > 0)
         .map((t) => Object.assign({}, t));
 
-      // v2.8.4 (P0 Resume Fix): Always resume from next uncompleted floor after current_checkpoint (e.g., checkpoint 10 -> Floor 11)!
+      // v3.0.1 (P0 Resume Fix): Clean resume after current_checkpoint without capping future endless modes!
       const savedCp = Math.max(0, Math.floor(Number(run.current_checkpoint || 0)));
-      const startFl = Math.max(Number(run.start_floor || 1), savedCp > 0 ? Math.min(500, savedCp + 1) : 1);
+      const maxResumeCap = run.endless_mode ? 5000 : 500;
+      const startFl = Math.max(Number(run.start_floor || 1), savedCp > 0 ? Math.min(maxResumeCap, savedCp + 1) : 1);
+      const runBaseCp = Number(run.start_floor || 1) > 1 ? (Number(run.start_floor) % 5 === 0 ? Number(run.start_floor) : Number(run.start_floor) - 1) : 0;
       const activeBossProfile = this.getBossForFloor(run.tower_id, startFl);
       const liveWpnCatalog = (hub.liveCatalog && hub.liveCatalog.weapons) || (global.FORGE_CATALOG && global.FORGE_CATALOG.WEAPONS) || {};
       const wpnMeta = liveWpnCatalog[run.weapon_template_id] || {};
@@ -1336,7 +1349,9 @@
         weaponLvl: Number(wpnInst.upgrade_level || 0),
         durability: 100,
         powerScore: extractionCombat.powerScore,
+        towerId: run.tower_id,
         currentFloor: startFl,
+        runBaseCheckpoint: runBaseCp,
         highestDefeatedBossFloor: savedCp,
         userClickedRetreat: false,
         _launching: true,
@@ -1344,7 +1359,7 @@
       };
 
       const patchEarlyRetreatPrompt = () => {
-        if (!this._combatState || Number(this._combatState.highestDefeatedBossFloor || 0) >= 5) return;
+        if (!this._combatState || Number(this._combatState.highestDefeatedBossFloor || 0) > Number(this._combatState.runBaseCheckpoint || 0)) return;
         const subEl = document.querySelector("#tmRetreatConfirmModal85 .tm-modal-sub");
         if (subEl && subEl.children.length === 0) {
           subEl.textContent = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
@@ -1433,7 +1448,7 @@
           const retreatedSafely = Boolean(!defeated && isExplicitRetreat);
 
           // v2.8.5 (P2 #2): Accurate loader message — never promise loot extraction on timeout/defeat!
-          const loaderMsg = (retreatedSafely && (client.lastReportedCheckpoint >= 5 || defeatedBossFl >= 5))
+          const loaderMsg = (retreatedSafely && (client.lastReportedCheckpoint > runBaseCp || defeatedBossFl > runBaseCp))
             ? "🛡️ جاري فتح بوابة الاستخراج وتأمين غنائمك..."
             : (timedOut ? "⏳ انتهى الوقت — جاري تسجيل نتيجة الجولة..." : "⏳ جاري إنهاء وتسجيل نتيجة الجولة...");
           this._showExtractionLoader(loaderMsg);
@@ -1459,8 +1474,10 @@
             }
           }
 
+          const runPendingNow = (client.activeRun && Array.isArray(client.activeRun.pending_loot)) ? client.activeRun.pending_loot : [];
+          const clearedAnyBossThisRun = (client.lastReportedCheckpoint > runBaseCp) || runPendingNow.length > 0;
           let finalRes = null;
-          if (retreatedSafely && client.lastReportedCheckpoint >= 5) {
+          if (retreatedSafely && clearedAnyBossThisRun) {
             finalRes = await client.extractRun();
           } else {
             finalRes = await client.failRun();
@@ -1574,7 +1591,7 @@
       const autoResumeFl = Number(recStartsMap[activeSoloTid] || (global.FORGE_CATALOG && global.FORGE_CATALOG.getResumeStartFloor ? global.FORGE_CATALOG.getResumeStartFloor(myTowerHi, false) : (myTowerHi > 10 ? Math.floor((myTowerHi - 10) / 5) * 5 : 1)));
       const unlockedFloorsSet = new Set([1]);
       if (autoResumeFl > 1) unlockedFloorsSet.add(autoResumeFl);
-      if (myTowerHi >= 500 || isSandbox) unlockedFloorsSet.add(501);
+      // Endless F501+ lives in dedicated js/endless_survival_battle.js arena!
       const unlockedFloorsList = Array.from(unlockedFloorsSet).sort((a, b) => a - b);
       if (!this.selectedStartFloor || !unlockedFloorsSet.has(Number(this.selectedStartFloor))) {
         this.selectedStartFloor = autoResumeFl > 1 ? autoResumeFl : 1;
@@ -2001,6 +2018,14 @@
           onStartTower: async (tMeta, btnEl) => {
             try {
               const towerId = tMeta.id;
+              if (tMeta && tMeta.forceEndless) {
+                if (global.AnvilEndlessSurvivalBattle) {
+                  global.AnvilEndlessSurvivalBattle.openArenaPreviewModal(towerId);
+                } else {
+                  hub.showToast("⚔️ ساحة «معركة البقاء اللانهائي» (ط501+) قادمة في التحديث القادم!", true);
+                }
+                return;
+              }
               const selWpnObj = ownedWeapons.find((w) => w.instance_id === this.selectedWeaponId) || ownedWeapons[0] || null;
               const selWpnTpl = selWpnObj ? (liveWeapons[selWpnObj.template_id] || {}) : {};
               const isSelMythic = Boolean(selWpnObj && (String(selWpnObj.rarity || selWpnTpl.rarity || "").toLowerCase() === "mythic" || String(selWpnObj.template_id || "").startsWith("wpn_mythic_")));
