@@ -222,9 +222,9 @@
           <div style="background:linear-gradient(155deg,rgba(245,158,11,0.16),rgba(15,23,42,0.95));border:1.5px solid #f59e0b;border-radius:14px;padding:10px;text-align:right;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
               <strong style="color:#fde047;font-size:12.5px;">🛡️ الأمان الذهبي (استخراج فوري)</strong>
-              <span style="font-size:11px;font-weight:900;color:#4ade80;">${totalIngots > 0 ? `~${totalIngots.toLocaleString("en-US")} سبيكة` : `${groupedLoot.length} غنيمة`}</span>
+              <span id="ma-split-loot-val" style="font-size:11px;font-weight:900;color:#4ade80;">${totalIngots > 0 ? `~${totalIngots.toLocaleString("en-US")} سبيكة` : (groupedLoot.length ? `⚒️ ${groupedLoot.reduce((s, d) => s + Number(d.qty || 1), 0)} غنيمة تدريب` : "⏳ جاري التثبيت...")}</span>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">${lootChipsHtml}</div>
+            <div id="ma-split-loot-chips" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">${lootChipsHtml}</div>
             <button type="button" id="ma-split-extract-btn" style="width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 14px rgba(21,128,61,0.45);">
               🛡️ استخراج آمن وتأمين الغنائم الآن
             </button>
@@ -279,8 +279,44 @@
     return true;
   }
 
+  function refreshPendingLootIfOpen() {
+    const chipsEl = document.getElementById("ma-split-loot-chips");
+    const valEl = document.getElementById("ma-split-loot-val");
+    if (!chipsEl && !valEl) return;
+    const hub = global.MoaathForgeHub;
+    const client = global.MoaathForgeTowerClient;
+    const rawPending = (client && client.activeRun && client.activeRun.pending_loot) || [];
+    const groupedLoot = aggregateLoot(rawPending);
+    const matsMap = (hub && hub.liveCatalog && hub.liveCatalog.materials) || (global.FORGE_CATALOG && global.FORGE_CATALOG.MATERIALS) || {};
+    const totalIngots = groupedLoot.reduce((sum, d) => {
+      if (d.quality === "low_grade") return sum;
+      const p = Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0);
+      return sum + p * Number(d.qty || 1);
+    }, 0);
+    if (valEl) {
+      valEl.textContent = totalIngots > 0
+        ? `~${totalIngots.toLocaleString("en-US")} سبيكة`
+        : (groupedLoot.length ? `⚒️ ${groupedLoot.reduce((s, d) => s + Number(d.qty || 1), 0)} غنيمة تدريب` : "⏳ جاري التثبيت...");
+    }
+    if (chipsEl && groupedLoot.length) {
+      chipsEl.innerHTML = groupedLoot.map((d) => {
+        const icon = hub ? hub.resolveAssetIcon(d.item_id) : "assets/forge/mat_scrap.webp";
+        const nm = hub ? hub.getItemNameAr(d.item_id) : d.item_id;
+        const isStd = d.quality !== "low_grade";
+        return `
+          <div style="display:flex;align-items:center;gap:5px;padding:4px 7px;border-radius:8px;background:rgba(2,6,23,0.82);border:1px solid ${isStd ? "#f59e0b88" : "#475569"};font-size:10px;color:#f8fafc;">
+            <img src="${icon}" alt="" style="width:20px;height:20px;object-fit:contain;" />
+            <span style="font-weight:800;">${nm}</span>
+            <b style="color:#fde047;">×${Number(d.qty).toLocaleString("en-US")}</b>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
   global.AnvilRoguelikeBlessingsV3 = {
-    version: "2.6.0",
+    version: "2.8.4",
+    refreshPendingLootIfOpen,
     HARD_CAPS,
     CATEGORY_META,
     BLESSINGS_24,

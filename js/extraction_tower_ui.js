@@ -706,9 +706,12 @@
                       ui._combatState.durability = Math.max(0, ui._combatState.durability - Number(cpRes.durability_lost));
                     }
                     if (ui._combatState) ui._renderCombatHud();
+                    if (global.AnvilRoguelikeBlessingsV3 && typeof global.AnvilRoguelikeBlessingsV3.refreshPendingLootIfOpen === "function") {
+                      global.AnvilRoguelikeBlessingsV3.refreshPendingLootIfOpen();
+                    }
                     if (cpRes.new_drops && cpRes.new_drops.length && global.__MOAATH_EXTRACTION_ACTIVE__) {
                       const dropNames = cpRes.new_drops.map((d) => `${global.MoaathForgeHub.getItemNameAr(d.item_id)} ×${d.qty}`).join(" • ");
-                      global.MoaathForgeHub.showToast(`🎁 طابق ${completedMilestone}: ${dropNames} — اضغط «الانسحاب الآمن» لحفظها!`);
+                      global.MoaathForgeHub.showToast(`🎁 طابق ${completedMilestone}: ${dropNames} — متاحة في «الأمان الذهبي»!`);
                     }
                     if ((cpRes.century_whisper_unlocked || completedMilestone % 100 === 0) && global.AnvilCenturyWhispersV3) {
                       const cw = cpRes.century_whisper_unlocked || { tower_id: (fc.activeRun && fc.activeRun.tower_id) || global.__ACTIVE_EXTRACTION_TOWER_ID__, floor: completedMilestone };
@@ -890,7 +893,8 @@
 
       const pending = (client && client.activeRun && client.activeRun.pending_loot) || [];
       const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
-      const pendingVal = pending.reduce((sum, d) => sum + Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 10) * Number(d.qty || 1), 0);
+      const pendingVal = pending.reduce((sum, d) => d.quality === "low_grade" ? sum : sum + Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0) * Number(d.qty || 1), 0);
+      const pendingQtyTotal = pending.reduce((sum, d) => sum + Number(d.qty || 1), 0);
       const curFl = Number(cs.currentFloor || (client && client.activeRun && client.activeRun.start_floor) || 1);
       const nextCheckpoint = Math.max(5, Math.ceil(curFl / 5) * 5);
       const floorsLeft = Math.max(0, nextCheckpoint - curFl);
@@ -910,12 +914,24 @@
           ? `<div style="font-size:10px;color:#38bdf8;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">⏳ جاري تأمين غنائم الطابق ${cs.highestDefeatedBossFloor}... يمكنك الانسحاب بأمان أو الصعود!</div>`
           : `<div style="font-size:10px;color:#fde047;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🎯 طابق ${curFl} • اهزم زعيم الطابق ${nextCheckpoint} (${floorsLeft > 0 ? `بقي ${floorsLeft}` : "الآن!"}) للحصول على الغنائم</div>${bossAbilityLine}`;
 
-      const durLow = Number(cs.durability ?? 100) <= 20;
+      const curDur = Number(cs.durability ?? 100);
+      const durTier = curDur <= 20 ? 2 : (curDur < 30 ? 1 : 0);
+      if (durTier > Number(cs._durAlertTier || 0)) {
+        cs._durAlertTier = durTier;
+        hub.showToast(
+          durTier === 2
+            ? `🔴 متانة سلاحك حرجة (${curDur}%) — الضرر مخفّض -40% الآن`
+            : `⚠️ متانة سلاحك منخفضة (${curDur}%) — الضرر مخفّض -20%`,
+          durTier === 2
+        );
+      } else if (durTier === 0) {
+        cs._durAlertTier = 0;
+      }
       const oilTool = (cs.tools || []).find((t) => t.template_id === "tool_field_oil" && Number(t.uses_remaining || 0) > 0);
-      const durWarnHtml = durLow ? `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;padding:4px 8px;border-radius:8px;background:rgba(220,38,38,0.24);border:1px solid #ef4444;color:#fecaca;font-size:10px;font-weight:900;animation:pulse 1.1s infinite;">
-          <span>⚠️ متانة السلاح حرجة (${cs.durability}%) — عقوبة ضرر -40%!</span>
-          ${oilTool ? `<button type="button" class="ma-live-tool-btn" data-inst="${oilTool.instance_id}" style="padding:3px 7px;border:none;border-radius:6px;background:#10b981;color:#fff;font-size:10px;font-weight:900;cursor:pointer;">🔧 زيت +50%</button>` : ""}
+      const durWarnHtml = durTier > 0 ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:3px;padding:3px 8px;border-radius:7px;background:${durTier === 2 ? "rgba(220,38,38,0.22)" : "rgba(245,158,11,0.18)"};border:1px solid ${durTier === 2 ? "#ef4444" : "#f59e0b"};color:${durTier === 2 ? "#fecaca" : "#fde68a"};font-size:9.5px;font-weight:900;">
+          <span>${durTier === 2 ? `🔴 متانة ${curDur}% (-40% ضرر)` : `⚠️ متانة ${curDur}% (-20% ضرر)`}</span>
+          ${oilTool ? `<button type="button" class="ma-live-tool-btn" data-inst="${oilTool.instance_id}" style="padding:2px 7px;border:none;border-radius:6px;background:#10b981;color:#fff;font-size:9.5px;font-weight:900;cursor:pointer;">🔧 زيت +50%</button>` : `<span style="font-size:9px;opacity:0.85;">أصلِحه في الورشة</span>`}
         </div>
       ` : "";
 
@@ -937,8 +953,13 @@
         </div>
       `;
 
+      const liveStats = (global.__ACTIVE_TOWER_ENGINE_INSTANCE__ && typeof global.__ACTIVE_TOWER_ENGINE_INSTANCE__.getExtractionCombatStats === "function")
+        ? global.__ACTIVE_TOWER_ENGINE_INSTANCE__.getExtractionCombatStats()
+        : null;
+      const effMultTxt = liveStats ? `×${liveStats.totalDmgMult.toFixed(2)}` : "";
+      const durBadgeCol = curDur <= 20 ? "#f87171" : (curDur < 30 ? "#fbbf24" : "#86efac");
       const shortStatus = hasLoot
-        ? `✅ ${pending.length} غنيمة (~${pendingVal} سبيكة)`
+        ? (pendingVal > 0 ? `✅ ${pendingQtyTotal} غنيمة (~${pendingVal} سبيكة)` : `⚒️ ${pendingQtyTotal} غنيمة تدريب`)
         : (bossBeaten ? `🛡️ بوابة ط${cs.highestDefeatedBossFloor} مؤمّنة` : `🎯 زعيم ط${nextCheckpoint}`);
       hud.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;margin-bottom:2px;">
@@ -946,7 +967,7 @@
             <img src="${hub.resolveAssetIcon(cs.weaponTemplateId)}" style="width:16px;height:16px;object-fit:contain;flex-shrink:0;" />
             <span style="font-size:10px;font-weight:900;color:${hasLoot ? "#4ade80" : "#fde047"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${shortStatus}</span>
           </div>
-          <span style="font-size:10px;color:${cs.durability <= 20 ? "#f87171" : "#86efac"};font-weight:900;white-space:nowrap;">⚔️+${cs.weaponLvl} • ${cs.durability}%</span>
+          <span style="font-size:10px;color:${durBadgeCol};font-weight:900;white-space:nowrap;">⚔️+${cs.weaponLvl}${effMultTxt ? ` (${effMultTxt})` : ""} • ${curDur}%</span>
         </div>
         ${bossAbilityLine}
         ${toolsHtml}
@@ -1246,11 +1267,35 @@
         .filter((t) => t && Number(t.uses_remaining || 0) > 0)
         .map((t) => Object.assign({}, t));
 
-      const startFl = Number(run.start_floor || 1);
+      // v2.8.4 (P0 Resume Fix): Always resume from next uncompleted floor after current_checkpoint (e.g., checkpoint 10 -> Floor 11)!
+      const savedCp = Math.max(0, Math.floor(Number(run.current_checkpoint || 0)));
+      const startFl = Math.max(Number(run.start_floor || 1), savedCp > 0 ? Math.min(500, savedCp + 1) : 1);
       const activeBossProfile = this.getBossForFloor(run.tower_id, startFl);
+      const liveWpnCatalog = (hub.liveCatalog && hub.liveCatalog.weapons) || (global.FORGE_CATALOG && global.FORGE_CATALOG.WEAPONS) || {};
+      const wpnMeta = liveWpnCatalog[run.weapon_template_id] || {};
+      const wpnRarity = String(wpnInst.rarity || wpnMeta.rarity || "common").toLowerCase();
+      const wpnElem = String(wpnInst.element || wpnMeta.element || "physical").toLowerCase();
+      const tTierMap = { tower_flame_ash: 1, tower_frost_storm: 2, tower_roots_venom: 3, tower_plague_roots: 3, tower_dawn_eclipse: 4, tower_four_legends: 5 };
+      const tCounterElem = { tower_flame_ash: ["water", "ice"], tower_frost_storm: ["fire", "flame"], tower_roots_venom: ["fire", "lightning", "wind"], tower_plague_roots: ["fire", "lightning"], tower_dawn_eclipse: ["light", "void", "eclipse"], tower_four_legends: ["mythic", "fire", "ice", "lightning", "eclipse"] };
+      const towerTierNum = Number((towerMeta && towerMeta.tier) || tTierMap[run.tower_id] || 1);
+      const isMythicWpn = Boolean(wpnRarity === "mythic" || String(run.weapon_template_id || "").startsWith("wpn_mythic_"));
+      const extractionCombat = {
+        towerId: run.tower_id,
+        towerTier: towerTierNum,
+        isTowerFive: towerTierNum === 5 || run.tower_id === "tower_four_legends",
+        weaponTemplateId: run.weapon_template_id,
+        weaponUpgradeLevel: Number(wpnInst.upgrade_level || 0),
+        weaponRarity: wpnRarity,
+        weaponElement: wpnElem,
+        isMythicWeapon: isMythicWpn,
+        elementCounter: Boolean((tCounterElem[run.tower_id] || []).includes(wpnElem)),
+        durability: Number(wpnInst.durability ?? 100)
+      };
+
       global.__ACTIVE_EXTRACTION_TOWER_ID__ = run.tower_id;
       global.__ACTIVE_TOWER_BOSS_PROFILE__ = activeBossProfile;
       global.__ACTIVE_EXTRACTION_START_FLOOR__ = startFl;
+      global.__ACTIVE_EXTRACTION_COMBAT__ = extractionCombat;
 
       this._combatState = {
         towerName: (towerMeta && towerMeta.ar) || run.tower_id,
@@ -1261,8 +1306,9 @@
         weaponName: hub.getItemNameAr(run.weapon_template_id),
         weaponLvl: Number(wpnInst.upgrade_level || 0),
         durability: Number(wpnInst.durability ?? 100),
-        currentFloor: Number(run.start_floor || 1),
-        highestDefeatedBossFloor: Number(run.current_checkpoint || 0),
+        _durAlertTier: 0,
+        currentFloor: startFl,
+        highestDefeatedBossFloor: savedCp,
         userClickedRetreat: false,
         _launching: true,
         tools: equippedToolsObjs
@@ -1315,6 +1361,7 @@
         personaId,
         towerId: run.tower_id,
         startFloor: startFl,
+        extractionCombat,
         towerBossProfile: activeBossProfile,
         nemesisBoss: null,
         opponentTargetScore: 0,
@@ -1873,6 +1920,18 @@
           activeRun, liveMats, gateOptions: GATE_OPTIONS,
           selectedGateId: this.selectedGateId,
           useFreeTicket: this.useFreeTicket,
+          selectedWeaponMeta: (() => {
+            const ow = ownedWeapons.find((w) => w.instance_id === this.selectedWeaponId) || ownedWeapons[0] || null;
+            const tpl = ow ? (liveWeapons[ow.template_id] || {}) : {};
+            const rar = String((ow && ow.rarity) || tpl.rarity || "common").toLowerCase();
+            return {
+              nameAr: (ow && (tpl.ar || ow.template_id)) || "بلا سلاح",
+              upgradeLevel: ow ? Number(ow.upgrade_level || 0) : 0,
+              durability: ow ? Number(ow.durability ?? 100) : 0,
+              rarity: rar,
+              isMythic: Boolean(rar === "mythic" || (ow && String(ow.template_id || "").startsWith("wpn_mythic_")))
+            };
+          })(),
           tickets,
           getSupremeBossForTower: (tid) => this.getSupremeBossForTower(tid),
           formatCountdown,
@@ -1901,6 +1960,17 @@
           onStartTower: async (tMeta, btnEl) => {
             try {
               const towerId = tMeta.id;
+              const selWpnObj = ownedWeapons.find((w) => w.instance_id === this.selectedWeaponId) || ownedWeapons[0] || null;
+              const selWpnTpl = selWpnObj ? (liveWeapons[selWpnObj.template_id] || {}) : {};
+              const isSelMythic = Boolean(selWpnObj && (String(selWpnObj.rarity || selWpnTpl.rarity || "").toLowerCase() === "mythic" || String(selWpnObj.template_id || "").startsWith("wpn_mythic_")));
+              if (towerId === "tower_four_legends" && !isSelMythic && !btnEl.getAttribute("data-confirmed-void-aegis")) {
+                btnEl.setAttribute("data-confirmed-void-aegis", "1");
+                btnEl.style.opacity = "1";
+                btnEl.textContent = "☠️ بلا سلاح خارق (-82% ضرر) — اضغط مجدداً للدخول رغم التحذير";
+                hub.showToast("☠️ تحذير البرج الخامس: «درع العدم الأزلي» يمتص 82% من ضرر الأسلحة غير الخارقة!", true);
+                return;
+              }
+              btnEl.removeAttribute("data-confirmed-void-aegis");
               if (client.activeRun && !btnEl.getAttribute("data-confirmed-overwrite")) {
                 btnEl.setAttribute("data-confirmed-overwrite", "1");
                 btnEl.style.opacity = "1";

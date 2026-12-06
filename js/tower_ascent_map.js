@@ -478,7 +478,7 @@
 
       const {
         hub, towers, releases, isSandbox, pools, fourTreasury,
-        activeRun, liveMats, gateOptions, selectedGateId, useFreeTicket,
+        activeRun, liveMats, gateOptions, selectedGateId, useFreeTicket, selectedWeaponMeta,
         tickets, getSupremeBossForTower, formatCountdown, onSelectGate,
         onStartTower, onResumeRun, onOpenBossRoadmap
       } = ctx;
@@ -622,6 +622,16 @@
           ${selectedNode.floor >= 100 ? `
             <div style="font-size:10.5px;color:#fca5a5;background:rgba(127,29,29,0.28);border:1px solid rgba(248,113,113,0.45);border-radius:9px;padding:6px 8px;margin-bottom:8px;">
               ☠️ زعيم القمة: <b>${supremeBoss.nameAr}</b> — ${supremeBoss.counterTipAr || ""}
+            </div>
+          ` : ""}
+          ${isFour && selectedWeaponMeta && !selectedWeaponMeta.isMythic ? `
+            <div style="font-size:10.5px;color:#fecaca;background:rgba(127,29,29,0.34);border:1.5px solid #ef4444;border-radius:10px;padding:7px 9px;margin-bottom:8px;line-height:1.45;">
+              ☠️ <b>درع العدم الأزلي:</b> يمتص <b>82%</b> من ضرر الأسلحة غير الخارقة (+ تجدّد صحة الحارس). سلاحك الحالي (<b>${selectedWeaponMeta.nameAr}</b>) غير خارق — يُنصح بشدة بتجهيز أحد <b>أسلحة الأساطير الأربعة الخارقة (Mythic)</b>!
+            </div>
+          ` : ""}
+          ${selectedWeaponMeta && Number(selectedWeaponMeta.durability ?? 100) < 30 ? `
+            <div style="font-size:10.5px;color:#fde68a;background:rgba(245,158,11,0.18);border:1px solid #f59e0b;border-radius:9px;padding:6px 9px;margin-bottom:7px;">
+              ⚠️ متانة سلاحك منخفضة (<b>${selectedWeaponMeta.durability}%</b>) — ستبدأ الجولة بعقوبة ضرر ${selectedWeaponMeta.durability <= 20 ? "-40%" : "-20%"}!
             </div>
           ` : ""}
           ${isLocked

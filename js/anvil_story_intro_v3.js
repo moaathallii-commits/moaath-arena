@@ -132,14 +132,16 @@
         };
       }
     },
+    _autoScheduled: false,
     autoShowOnce() {
       try {
-        if (localStorage.getItem(SEEN_KEY) === "1") return;
+        if (this._autoScheduled || localStorage.getItem(SEEN_KEY) === "1") return;
         const loggedIn = Boolean(global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.phone);
         if (!loggedIn) return;
+        this._autoScheduled = true;
         setTimeout(() => {
           if (localStorage.getItem(SEEN_KEY) !== "1") this.open(0);
-        }, 1200);
+        }, 900);
       } catch (_) {}
     }
   };
