@@ -1781,12 +1781,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=138"></script>
+  <script src="./js/tower_match/tower_engine.js?v=139"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=138"></script>
+  <script src="./js/tower_match/tower_ui.js?v=139"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -3817,7 +3817,7 @@
           this.renderReferralAndPrestige();
           if (!onboardChecked) {
             onboardChecked = true;
-            setTimeout(() => this.openOnboarding(false), 600);
+            setTimeout(() => { if (!window.AnvilStoryIntroV3) this.openOnboarding(false); }, 600);
           }
         }
         return res;
@@ -7327,6 +7327,8 @@ ${shareUrl}`;
   function showSmartHint43() {
     if (!gameActive43) return;
     clearSmartHint43();
+    // v2.8.4: TowerUI already renders an exact native 2.5s tile hint on #tmBoard/PixiJS — avoid misaligned canvas box!
+    if (document.getElementById('tmBoard')) return;
     const grid = extractGridFromEngine(activeTowerEngine43);
     const move = findValidSwap43(grid);
     if (!move) return;
@@ -8994,11 +8996,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=138" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=139" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 138;
+  const CURRENT_BUILD_CODE = 139;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9071,7 +9073,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '2.8.3',
+            appVersion: '2.8.4',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
