@@ -928,8 +928,9 @@
       // v2.9.0: Eternal durability — zero durability warning bars!
       const durWarnHtml = "";
 
-      const slotsArr = [0, 1, 2].map((idx) => (cs.tools && cs.tools[idx]) || null);
-      const toolsHtml = `${durWarnHtml}
+      const activeToolsList = (cs.tools || []).filter(Boolean);
+      const slotsArr = [0, 1, 2].map((idx) => activeToolsList[idx] || null);
+      const toolsHtml = activeToolsList.length === 0 ? "" : `${durWarnHtml}
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px;">
           ${slotsArr.map((t, sIdx) => {
             if (!t) {

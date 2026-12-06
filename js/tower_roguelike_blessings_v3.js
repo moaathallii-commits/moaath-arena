@@ -178,7 +178,7 @@
       <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin:6px 0 8px;">
         <span style="font-size:9.5px;padding:2px 7px;border-radius:999px;background:#0b1120;border:1px solid #ef444466;color:#fca5a5;">⚔️ حرجة: ${Math.round(curMods.critChance * 100)}%/65%</span>
         <span style="font-size:9.5px;padding:2px 7px;border-radius:999px;background:#0b1120;border:1px solid #38bdf866;color:#7dd3fc;">⏳ وقت: +${curMods.floorTimeBonusSec}ث/+15ث</span>
-        <span style="font-size:9.5px;padding:2px 7px;border-radius:999px;background:#0b1120;border:1px solid #22c55e66;color:#86efac;">🛡️ صيانة: -${Math.round(curMods.durabilitySavePct * 100)}%/-60%</span>
+        <span style="font-size:9.5px;padding:2px 7px;border-radius:999px;background:#0b1120;border:1px solid #22c55e66;color:#86efac;">🛡️ صمود: ${curMods.hazardResist || 0} عوائق • ${curMods.bombShield || 0} قنابل</span>
       </div>
     `;
 
@@ -187,7 +187,7 @@
       const isSel = b.id === selectedId;
       return `
         <button type="button" class="ma-rl-card-v3" data-bid="${b.id}" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:12px;border:2px solid ${isSel ? cm.color : "#334155"};background:${isSel ? cm.bg : "rgba(7,12,24,0.88)"};color:#f8fafc;text-align:right;cursor:pointer;transition:transform 0.12s ease;box-shadow:${isSel ? `0 0 14px ${cm.color}55` : "none"};">
-          <img src="${b.icon}" alt="${b.title}" style="width:46px;height:46px;border-radius:10px;object-fit:cover;border:1.5px solid ${cm.color};background:#020617;flex-shrink:0;" />
+          <img src="${b.icon}" alt="${b.title}" style="width:46px;height:46px;border-radius:10px;object-fit:cover;border:1.5px solid ${cm.color};background:#020617;flex-shrink:0;" onerror="this.outerHTML='<div style=width:46px;height:46px;border-radius:10px;border:1.5px solid ${cm.color};background:${cm.bg};display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;>${cm.icon}</div>'" />
           <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
               <strong style="font-size:12px;color:#fff;">${b.title}</strong>

@@ -50,10 +50,10 @@
     wpn_mythic_tempest: "assets/forge/wpn_mythic_glacier.webp",
     wpn_mythic_plague: "assets/forge/wpn_mythic_worldtree.webp",
     wpn_mythic_eclipse: "assets/forge/wpn_mythic_celestial.webp",
-    bp_mythic_inferno: "assets/forge/mat_blueprint.webp",
-    bp_mythic_tempest: "assets/forge/mat_blueprint.webp",
-    bp_mythic_plague: "assets/forge/mat_blueprint.webp",
-    bp_mythic_eclipse: "assets/forge/mat_blueprint.webp",
+    bp_mythic_inferno: "assets/forge/mat_mythic_blueprint.webp",
+    bp_mythic_tempest: "assets/forge/mat_mythic_blueprint.webp",
+    bp_mythic_plague: "assets/forge/mat_mythic_blueprint.webp",
+    bp_mythic_eclipse: "assets/forge/mat_mythic_blueprint.webp",
     tool_instant_extract: "assets/forge/tool_instant_extract.webp",
     tool_bomb_defuser: "assets/forge/tool_bomb_defuser.webp",
     tool_bomb_detector: "assets/forge/tool_bomb_defuser.webp",
@@ -82,6 +82,8 @@
     mat_chrono_gears: "assets/forge/mat_chrono_gears.webp",
     mat_anvil_essence: "assets/forge/mat_anvil_essence.webp",
     mat_guardian_heart: "assets/forge/mat_guardian_heart.webp",
+    mat_blueprint: "assets/forge/mat_goron_blueprint.webp",
+    mat_boss_shard: "assets/forge/mat_guardian_heart.webp",
     mat_goron_blueprint: "assets/forge/mat_goron_blueprint.webp",
     mat_mythic_blueprint: "assets/forge/mat_mythic_blueprint.webp",
     mat_blank_rune: "assets/forge/mat_blank_rune.webp",
@@ -106,7 +108,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=147";
+      s.src = src + "?v=148";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -189,7 +191,7 @@
       }
       /* Dedicated RPG Sub-Modal (Anvil, Extraction Report, Dismantle) */
       #ma-sub-modal {
-        position: fixed; inset: 0; z-index: 99985; display: none; align-items: center; justify-content: center;
+        position: fixed; inset: 0; z-index: 100020; display: none; align-items: center; justify-content: center;
         padding: 14px; background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(5px); direction: rtl;
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
       }
@@ -290,9 +292,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "3.1.0",
-    build: 147,
-    catalogVersion: "3.1.0",
+    version: "3.1.1",
+    build: 148,
+    catalogVersion: "3.1.1",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -430,7 +432,7 @@
       if (!clean) return "assets/forge/mat_scrap.webp";
       if (ICON_ALIAS_MAP[clean]) return ICON_ALIAS_MAP[clean];
       if (TOOL_SVG_FALLBACKS[clean]) return TOOL_SVG_FALLBACKS[clean];
-      if (clean.startsWith("bp_")) return "assets/forge/mat_blueprint.webp";
+      if (clean.startsWith("bp_")) return "assets/forge/mat_mythic_blueprint.webp";
       return `assets/forge/${clean}.webp`;
     },
 
@@ -689,28 +691,28 @@
 
       if (isSoloTower || tabName === "hero" || inArenaHubRoom) {
         tabsBar.style.display = "none";
-        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.1.0" : "🗼 غرفة البرج المستقلة • v3.1.0";
+        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.1.1" : "🗼 غرفة البرج المستقلة • v3.1.1";
       } else if (tabName === "forge" || tabName === "blacksmith") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "forge" || dt === "blacksmith") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.1.0";
+        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.1.1";
       } else if (tabName === "market" || tabName === "thrones") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "market" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.1.0";
+        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.1.1";
       } else {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "towers" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.1.0";
+        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.1.1";
       }
     },
 

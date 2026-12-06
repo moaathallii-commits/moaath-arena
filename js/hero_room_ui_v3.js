@@ -12,11 +12,11 @@
   function gearImgPath(slot, rarity) {
     const s = ["helmet", "armor", "gloves", "boots"].includes(slot) ? slot : "armor";
     const r = ["common", "rare", "epic", "legendary"].includes(rarity) ? rarity : "common";
-    return `assets/hero_gear/gear_${s}_${r}.webp?v=146`;
+    return `assets/hero_gear/gear_${s}_${r}.webp?v=148`;
   }
   function chestImgPath(chestId) {
     const clean = String(chestId || "chest_common").replace(/[^a-z0-9_]/g, "");
-    return `assets/hero_gear/${clean}.webp?v=146`;
+    return `assets/hero_gear/${clean}.webp?v=148`;
   }
 
   function fmt(n) {
@@ -37,7 +37,7 @@
   }
 
   const HeroRoomUI = {
-    version: "3.0.3",
+    version: "3.1.1",
     _ingotInputVal: 25,
     _busy: false,
 
@@ -231,6 +231,7 @@
                 <strong style="font-size:13.5px;color:#fff;">${heroObj.name}</strong>
                 <span style="padding:3px 9px;border-radius:999px;background:rgba(250,204,21,0.18);border:1px solid #facc15;color:#fde047;font-size:11.5px;font-weight:900;">⚡ القوة: ${fmt(hp.power_score)}</span>
               </div>
+              <button type="button" id="ma-hr-switch-hero-btn" style="margin-top:5px;padding:4px 10px;border-radius:8px;border:1px solid #38bdf888;background:rgba(56,189,248,0.14);color:#bae6fd;font-size:10.5px;font-weight:900;cursor:pointer;">🎭 تبديل البطل (18 بطلاً)</button>
               <div style="font-size:10.5px;color:#7dd3fc;margin-top:3px;">
                 المستوى <b style="color:#fde047;">Lv.${hp.level}/${hp.max_level || 50}</b> • ⚔️ +${st.dmgPct || 0}% ضرر • 💥 +${st.critPct || 0}% حرجة • ⏱️ +${st.startTimeSec || 0}ث
               </div>
@@ -271,7 +272,7 @@
         <div class="ma-hub-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong style="color:#fde047;font-size:13px;">🎁 صناديق عتاد البطل الـ 4</strong>
-            ${freeKeys > 0 ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#4ade80;font-weight:900;"><img src="assets/hero_gear/key_rare_chest.webp?v=146" style="width:20px;height:20px;border-radius:5px;object-fit:cover;" onerror="this.style.display='none'" />مفاتيح نادرة: ${freeKeys}</span>` : ""}
+            ${freeKeys > 0 ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#4ade80;font-weight:900;"><img src="assets/hero_gear/key_rare_chest.webp?v=148" style="width:20px;height:20px;border-radius:5px;object-fit:cover;" onerror="this.style.display='none'" />مفاتيح نادرة: ${freeKeys}</span>` : ""}
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${chestsHtml}</div>
         </div>
@@ -319,6 +320,17 @@
         };
       });
 
+      const swHeroBtn = host.querySelector("#ma-hr-switch-hero-btn");
+      if (swHeroBtn) {
+        swHeroBtn.onclick = () => {
+          if (global.ArenaApp && typeof global.ArenaApp.openHeroSwitcherFromRoom311 === "function") {
+            global.ArenaApp.openHeroSwitcherFromRoom311();
+          } else {
+            hub.close();
+            if (global.ArenaApp && typeof global.ArenaApp.switchTab === "function") global.ArenaApp.switchTab("profile");
+          }
+        };
+      }
       const upBtn = host.querySelector("#ma-hr-upgrade-btn");
       if (upBtn) {
         upBtn.onclick = async () => {
