@@ -1708,7 +1708,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <div style="display:flex; align-items:center; gap:8px;">
           <img src="./assets/ui/coin_moaath.png" style="width:28px;height:28px;object-fit:contain;" alt="" />
-          <h3 style="color:#fde047; margin:0; font-size:1.05rem;">خزينة شحن العملات</h3>
+          <h3 style="color:#fde047; margin:0; font-size:1.05rem;">خزينة شحن سبائك السندان</h3>
         </div>
         <button type="button" class="ws-back-btn" style="padding:4px 10px;" onclick="document.getElementById('topupVaultModal').classList.add('hidden')">✕</button>
       </div>
@@ -1726,12 +1726,13 @@
           <div id="tvAdminShamId" style="font-family:monospace; color:#fde047; margin:4px 0;">—</div>
         </div>
         <div class="vault-presets">
-          <button type="button" class="vault-preset-btn" onclick="document.getElementById('tvSypInput').value=1000">1,000</button>
-          <button type="button" class="vault-preset-btn" onclick="document.getElementById('tvSypInput').value=5000">5,000</button>
-          <button type="button" class="vault-preset-btn" onclick="document.getElementById('tvSypInput').value=10000">10,000</button>
-          <button type="button" class="vault-preset-btn" onclick="document.getElementById('tvSypInput').value=25000">25,000</button>
+          <button type="button" class="vault-preset-btn" onclick="ArenaApp.setTopupPreset(25)">25 سبيكة</button>
+          <button type="button" class="vault-preset-btn" onclick="ArenaApp.setTopupPreset(100)">100 ($1)</button>
+          <button type="button" class="vault-preset-btn" onclick="ArenaApp.setTopupPreset(250)">250 ($2.5)</button>
+          <button type="button" class="vault-preset-btn" onclick="ArenaApp.setTopupPreset(500)">500 ($5)</button>
         </div>
-        <input type="tel" id="tvSypInput" lang="en" dir="ltr" inputmode="numeric" pattern="[0-9]*" value="5000" oninput="this.value=this.value.replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/[^0-9]/g,'')" placeholder="المبلغ بالليرة السورية (ل.س)" />
+        <input type="tel" id="tvSypInput" lang="en" dir="ltr" inputmode="numeric" pattern="[0-9]*" value="100" oninput="this.value=this.value.replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/[^0-9]/g,'');if(window.ArenaApp&&ArenaApp.updateTopupPreview)ArenaApp.updateTopupPreview();" placeholder="عدد السبائك المطلوبة (الحد الأدنى 25 سبيكة)" />
+        <div id="tvCalcPreview" style="text-align:center;font-size:0.78rem;font-weight:900;color:#fde047;margin:5px 0 8px;">المقابل التقريبي: $1.00 ≈ 11,000 ل.س</div>
         <button id="tvShamSubmitBtn" type="button" class="btn btn-gold" onclick="ArenaApp.submitTopupVaultSham()">📋 نسخ المعرّف وتأكيد الطلب عبر واتساب</button>
       </div>
 
@@ -1780,12 +1781,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=133"></script>
+  <script src="./js/tower_match/tower_engine.js?v=138"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_board.js?v=103"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=137"></script>
+  <script src="./js/tower_match/tower_ui.js?v=138"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -3473,20 +3474,41 @@
         };
       }
 
+      ArenaApp.setTopupPreset = function(ingots) {
+        const inp = document.getElementById('tvSypInput');
+        if (inp) inp.value = String(ingots);
+        if (typeof this.updateTopupPreview === 'function') this.updateTopupPreview();
+      };
+
+      ArenaApp.updateTopupPreview = function() {
+        const eco = this.profile?.economy || {};
+        const usdSyp = Math.max(1000, Number(eco.usdToSypRate || 11000));
+        const ingots = Math.max(0, Math.floor(Number(document.getElementById('tvSypInput')?.value || 0)));
+        const usd = (ingots / 100).toFixed(2);
+        const syp = Math.round((ingots / 100) * usdSyp);
+        const prev = document.getElementById('tvCalcPreview');
+        if (prev) {
+          prev.textContent = ingots > 0
+            ? `🪙 ${ingots.toLocaleString('en-US')} سبيكة = $${usd} ≈ ${syp.toLocaleString('en-US')} ل.س (سعر الصرف ${usdSyp.toLocaleString('en-US')})`
+            : 'أدخل عدد السبائك المطلوبة (الحد الأدنى 25 سبيكة = $0.25)';
+        }
+      };
+
       ArenaApp.openTopupVault = function() {
         const eco = this.profile?.economy || {};
         const shamOn = Boolean(eco.shamCashTopupEnabled);
-        const minT = Number(eco.minTopupSYP || 100);
+        const minT = Math.max(25, Number(eco.minTopupSYP || 25));
         const adminId = eco.adminShamCashId || 'غير مضاف بعد في لوحة الإدارة';
         document.getElementById('tvAdminShamId').textContent = adminId;
         const inp = document.getElementById('tvSypInput');
-        if (inp) { inp.min = minT; if (Number(inp.value) < minT) inp.value = minT; }
+        if (inp) { inp.min = minT; if (Number(inp.value) < minT) inp.value = Math.max(minT, 100); }
         const stLine = document.getElementById('tvShamStatusLine');
         const subBtn = document.getElementById('tvShamSubmitBtn');
         if (stLine) stLine.textContent = shamOn
-          ? `100 سبيكة = 1$ • الحد الأدنى ${minT.toLocaleString('en-US')} ل.س`
+          ? `100 سبيكة = $1.00 • الحد الأدنى ${minT.toLocaleString('en-US')} سبيكة ($${(minT / 100).toFixed(2)})`
           : '⚠️ شحن شام كاش متوقف مؤقتاً من لوحة الإدارة';
         if (subBtn) { subBtn.disabled = !shamOn; subBtn.style.opacity = shamOn ? '1' : '0.45'; }
+        this.updateTopupPreview();
         document.getElementById('topupVaultModal')?.classList.remove('hidden');
       };
 
@@ -8469,7 +8491,7 @@ ${shareUrl}`;
 
   if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
 </script>
-  <script src="./js/skill_book_ui.js?v=71"></script>
+  <script src="./js/skill_book_ui.js?v=138"></script>
   <script src="./js/arena_vfx_pro.js?v=102"></script>
   <script src="./js/arena_audio_pro.js?v=89"></script>
   <script src="./js/leaderboard_pro.js?v=74"></script>
@@ -8972,11 +8994,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=137" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=138" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 137;
+  const CURRENT_BUILD_CODE = 138;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9049,7 +9071,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '2.8.2',
+            appVersion: '2.8.3',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
