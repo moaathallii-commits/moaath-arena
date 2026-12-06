@@ -699,7 +699,7 @@
                 ui._combatState.highestDefeatedBossFloor = completedMilestone;
               }
 
-              if (completedMilestone >= 5 && completedMilestone > fc.lastReportedCheckpoint) {
+              if (completedMilestone >= 5 && completedMilestone > fc.lastReportedCheckpoint && (!fc.isCheckpointPending || !fc.isCheckpointPending(completedMilestone))) {
                 fc.reportCheckpoint(completedMilestone, Array.isArray(this.activeBlessings) ? this.activeBlessings : []).then((cpRes) => {
                   if (cpRes && cpRes.ok && !cpRes.already_reported) {
                     if (cpRes.durability_lost && ui._combatState) {
@@ -711,7 +711,8 @@
                     }
                     if (cpRes.new_drops && cpRes.new_drops.length && global.__MOAATH_EXTRACTION_ACTIVE__) {
                       const dropNames = cpRes.new_drops.map((d) => `${global.MoaathForgeHub.getItemNameAr(d.item_id)} ×${d.qty}`).join(" • ");
-                      global.MoaathForgeHub.showToast(`🎁 طابق ${completedMilestone}: ${dropNames} — متاحة في «الأمان الذهبي»!`);
+                      const hotTag = cpRes.hot_tower_bonus_applied ? "🔥 " : "";
+                      global.MoaathForgeHub.showToast(`${hotTag}🎁 طابق ${completedMilestone}: ${dropNames} — متاحة في «الأمان الذهبي»!`);
                     }
                     if ((cpRes.century_whisper_unlocked || completedMilestone % 100 === 0) && global.AnvilCenturyWhispersV3) {
                       const cw = cpRes.century_whisper_unlocked || { tower_id: (fc.activeRun && fc.activeRun.tower_id) || global.__ACTIVE_EXTRACTION_TOWER_ID__, floor: completedMilestone };
@@ -764,12 +765,17 @@
       const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const val = pending.reduce((s, d) => s + (d.quality === "low_grade" ? 0 : Number((matsMap[d.item_id] && matsMap[d.item_id].refPrice) || 0) * Number(d.qty || 1)), 0);
 
+      const totalQty = pending.reduce((s, d) => s + Number(d.qty || 1), 0);
       document.querySelectorAll("button").forEach((b) => {
         const t = (b.textContent || "").trim();
         if (t.includes("الانسحاب الآمن وحفظ") || t.includes("انسحاب آمن")) {
-          b.textContent = pending.length
-            ? `🚁 انسحاب آمن وحفظ غنائمك (${pending.length} عنصر • ${val} سبيكة)`
-            : "🚁 انسحاب آمن وحفظ غنائم الطابق 5 الآن";
+          if (pending.length) {
+            b.textContent = val > 0
+              ? `🚁 انسحاب آمن وحفظ غنائمك (${totalQty} غنيمة • ~${val} سبيكة)`
+              : `🚁 انسحاب آمن وحفظ غنائمك (${totalQty} غنيمة تدريب)`;
+          } else {
+            b.textContent = "🚁 انسحاب آمن وحفظ غنائم الطابق 5 الآن";
+          }
         }
       });
     },
@@ -1102,6 +1108,10 @@
         </div>
         ${bodyHtml}
         ${quickAnvilCtaHtml}
+        ${highestFloor >= 5 ? `
+        <button type="button" id="ma-rep-share-wa" style="width:100%;margin-top:8px;padding:9px;border:1px solid #22c55e88;border-radius:10px;background:rgba(21,128,61,0.24);color:#86efac;font-weight:900;font-size:12px;cursor:pointer;">
+          📤 مشاركة بطاقة إنجازك (ط${highestFloor}) على واتساب
+        </button>` : ""}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px;">
           <button type="button" id="ma-rep-go-towers" style="padding:10px;border:none;border-radius:9px;background:#2563eb;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">🗼 العودة للأبراج</button>
           <button type="button" id="ma-rep-go-forge" style="padding:10px;border:none;border-radius:9px;background:#334155;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">⚒️ ورشة الحدادة</button>
@@ -1119,6 +1129,23 @@
               global.MoaathForgeWorkshopUI.openAnvilModal(eqWpn.instance_id);
             }
           }, 90);
+        });
+      }
+      const shareWaBtn = card.querySelector("#ma-rep-share-wa");
+      if (shareWaBtn) {
+        shareWaBtn.addEventListener("click", () => {
+          if (global.AnvilShareCardV3 && typeof global.AnvilShareCardV3.shareExtractionCard === "function") {
+            global.AnvilShareCardV3.shareExtractionCard({
+              extracted,
+              towerName,
+              highestFloor,
+              weaponName: eqWpnName || "نصل الحديد الخام",
+              weaponLvl: eqWpn ? Number(eqWpn.upgrade_level || 0) : 0,
+              weaponImgUrl: eqWpn ? hub.resolveAssetIcon(eqWpn.template_id) : "assets/forge/wpn_iron_blade.webp",
+              lootCount: totalItemsCount,
+              lootVal: totalVal
+            });
+          }
         });
       }
       card.querySelector("#ma-rep-go-towers").addEventListener("click", () => {
@@ -1385,8 +1412,6 @@
             return { ok: true, won: true, message: "انتهى اختبار الزعيم المطلق" };
           }
 
-          this._showExtractionLoader("🛡️ جاري فتح بوابة الاستخراج وتأمين غنائمك...");
-
           const highestFloor = Math.max(Number((summary && summary.highestFloor) || 1), trackedFloor, defeatedBossFl);
           const floorsCleared = Number((summary && summary.floorsCleared) || 0);
           const bossesDefeated = Number((summary && summary.bossesDefeated) || 0);
@@ -1404,6 +1429,12 @@
           );
           const defeated = Boolean(!isExplicitRetreat && (reason.includes("defeat") || reason.includes("fail") || reason.includes("loss") || timedOut));
           const retreatedSafely = Boolean(!defeated && isExplicitRetreat);
+
+          // v2.8.5 (P2 #2): Accurate loader message — never promise loot extraction on timeout/defeat!
+          const loaderMsg = (retreatedSafely && (client.lastReportedCheckpoint >= 5 || defeatedBossFl >= 5))
+            ? "🛡️ جاري فتح بوابة الاستخراج وتأمين غنائمك..."
+            : (timedOut ? "⏳ انتهى الوقت — جاري تسجيل نتيجة الجولة..." : "⏳ جاري إنهاء وتسجيل نتيجة الجولة...");
+          this._showExtractionLoader(loaderMsg);
 
           if (client && typeof client.stopHeartbeatLoop === "function") client.stopHeartbeatLoop();
           // Wait for any in-flight checkpoint call from Floor 5/10/... FIRST!

@@ -602,7 +602,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.8.4</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ • v2.8.5</span>
           <div class="av25d-mode-toggle">
             <button type="button" class="av25d-mode-btn ${is25d ? "active" : ""}" data-avm="25d">🗺️ الوادي</button>
             <button type="button" class="av25d-mode-btn ${!is25d ? "active" : ""}" data-avm="classic">📋 كلاسيكي</button>
@@ -722,6 +722,18 @@
 
         <!-- Smart Drop-Value Motivator & 5th-Tower Progression Ladder -->
         <div class="av25d-loot-card" style="--lc-c:${selMeta.accent};">
+          ${(() => {
+            const hotOrder = ["tower_flame_ash", "tower_frost_storm", "tower_roots_venom", "tower_dawn_eclipse"];
+            const hotId = (client && client.poolsData && client.poolsData.hot_tower_id) || hotOrder[Math.floor(Date.now() / (6 * 3600 * 1000)) % 4];
+            const hotMeta = TOWER_META.find((t) => t.id === hotId) || TOWER_META[0];
+            const remMs = (Math.floor(Date.now() / (6 * 3600 * 1000)) + 1) * 6 * 3600 * 1000 - Date.now();
+            const rh = Math.floor(remMs / 3600000);
+            const rm = Math.floor((remMs % 3600000) / 60000);
+            return `<div id="av25d-hot-tower-bar" data-hot-tid="${hotId}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;margin-bottom:6px;border-radius:9px;background:linear-gradient(90deg,rgba(234,88,12,0.24),rgba(15,23,42,0.88));border:1px solid #f9731688;cursor:pointer;">
+              <span style="font-size:0.68rem;font-weight:900;color:#fde047;">🔥 البرج المتوهّج الآن: <b style="color:#fff;">${hotMeta.shortAr}</b> (+20% خامات نادرة)</span>
+              <span style="font-size:0.63rem;color:#fdba74;font-weight:800;white-space:nowrap;">⏳ ${rh}س ${rm}د</span>
+            </div>`;
+          })()}
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <strong style="color:#fde047;font-size:0.78rem;">💎 سلّم قيمة الغنائم نحو البرج الخامس</strong>
             <span style="font-size:0.65rem;color:#7dd3fc;font-weight:800;">جاهزيتك للبرج 5: <b>${fifthPct}%</b> <span dir="ltr">(+${bestLvl}/+10)</span></span>
@@ -743,6 +755,44 @@
               ⚒️ مسرح غورون الحيّ
             </button>
           </div>
+          ${(() => {
+            const inv = (hub && hub.playerState && hub.playerState.inventory) || {};
+            const wpns = Object.values(inv.weapons || {});
+            const bestWpn = wpns.sort((a, b) => Number(b.upgrade_level || 0) - Number(a.upgrade_level || 0))[0] || null;
+            const cps = (hub && hub.playerState && hub.playerState.tower_checkpoints) || {};
+            const t1Cps = Object.keys(cps.tower_flame_ash || {}).map(Number).filter((n) => n > 0);
+            const t1Max = t1Cps.length ? Math.max(...t1Cps) : 0;
+            let goalMsg = "";
+            let goalBtn = "";
+            let goalAction = "forge";
+            if (bestWpn && Number(bestWpn.durability ?? 100) < 50) {
+              const nm = hub ? hub.getItemNameAr(bestWpn.template_id) : "سلاحك";
+              goalMsg = `🔧 متانة «${nm}» عند ${bestWpn.durability}% — أصلحه قبل الجولة القادمة لتجنّب خصم الضرر!`;
+              goalBtn = "صيانة ←";
+              goalAction = "forge";
+            } else if (bestWpn && Number(bestWpn.upgrade_level || 0) < 3) {
+              const nm = hub ? hub.getItemNameAr(bestWpn.template_id) : "سلاحك";
+              const nxt = Number(bestWpn.upgrade_level || 0) + 1;
+              goalMsg = `🎯 خطوة واحدة: طوّر «${nm}» إلى +${nxt} (نجاح مضمون 100% +12% ضرر)`;
+              goalBtn = "طوّر الآن ←";
+              goalAction = "forge";
+            } else if (t1Max < 25) {
+              goalMsg = `🎯 خطوة واحدة للهدف: ابلغ الطابق 25 في «الرماد والحديد» لفتح «برج الصقيع الساكن»!`;
+              goalBtn = "اصعد ←";
+              goalAction = "towers";
+            } else if (bestWpn && Number(bestWpn.upgrade_level || 0) < 10) {
+              const nm = hub ? hub.getItemNameAr(bestWpn.template_id) : "سلاحك";
+              const nxt = Number(bestWpn.upgrade_level || 0) + 1;
+              goalMsg = `🎯 هدفك التالي: رفع «${nm}» إلى +${nxt} لتعزيز جاهزيتك للبرج الخامس`;
+              goalBtn = "السندان ←";
+              goalAction = "forge";
+            }
+            if (!goalMsg) return "";
+            return `<div id="av25d-nearmiss-bar" data-action="${goalAction}" style="margin-top:7px;padding:6px 9px;border-radius:9px;background:rgba(14,165,233,0.12);border:1px solid rgba(56,189,248,0.45);display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;">
+              <span style="font-size:0.67rem;color:#e0f2fe;font-weight:800;line-height:1.35;">${goalMsg}</span>
+              <span style="flex:0 0 auto;font-size:0.66rem;padding:3px 8px;border-radius:999px;background:#0284c7;color:#fff;font-weight:900;">${goalBtn}</span>
+            </div>`;
+          })()}
         </div>
 
         <!-- 3 Gilded Circular Action Orbs (clean, zero duplication) -->
@@ -771,6 +821,24 @@
       this._bindInteractions(root);
       const stBtn = root.querySelector("#av25d-story-btn");
       if (stBtn) stBtn.onclick = () => { if (global.AnvilStoryIntroV3) global.AnvilStoryIntroV3.open(0); };
+      const hotBar = root.querySelector("#av25d-hot-tower-bar");
+      if (hotBar) {
+        hotBar.onclick = () => {
+          const hTid = hotBar.getAttribute("data-hot-tid") || "tower_flame_ash";
+          if (global.MoaathForgeHub && typeof global.MoaathForgeHub.openTower === "function") {
+            global.MoaathForgeHub.openTower(hTid);
+          }
+        };
+      }
+      const nmBar = root.querySelector("#av25d-nearmiss-bar");
+      if (nmBar) {
+        nmBar.onclick = () => {
+          const act = nmBar.getAttribute("data-action") || "forge";
+          if (global.MoaathForgeHub && typeof global.MoaathForgeHub.open === "function") {
+            global.MoaathForgeHub.open(act);
+          }
+        };
+      }
       const whBtn = root.querySelector("#av25d-whispers-btn");
       if (whBtn) whBtn.onclick = () => { if (global.AnvilCenturyWhispersV3) global.AnvilCenturyWhispersV3.openArchive(); };
       this.startEmbers();

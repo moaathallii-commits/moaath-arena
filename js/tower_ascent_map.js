@@ -551,15 +551,20 @@
         </span>`;
       }).join("");
 
+      const hotTowerId = (ctx.client && ctx.client.poolsData && ctx.client.poolsData.hot_tower_id)
+        || (["tower_flame_ash", "tower_frost_storm", "tower_roots_venom", "tower_dawn_eclipse"][Math.floor(Date.now() / (6 * 3600 * 1000)) % 4]);
+      const isHotHere = tower.id === hotTowerId;
       const towerTabsHtml = towers.map((t) => {
         const tp = TOWER_PALETTES[t.id] || TOWER_PALETTES.tower_flame_ash;
         const tStat = (releases[t.id] && releases[t.id].status) || t.defaultStatus || "available";
         const tLocked = tStat !== "available" && !isSandbox;
         const active = t.id === tower.id;
+        const isHot = t.id === hotTowerId;
         return `
           <button type="button" class="tam-tower-pill ${active ? "active" : ""}" data-tid="${t.id}" style="--tp-c:${tp.accent};--tp-glow:${tp.glow};opacity:${tLocked ? "0.68" : "1"};">
-            <span>${tp.icon}</span>
+            <span>${isHot ? "🔥" : tp.icon}</span>
             <span>${tp.shortAr}</span>
+            ${isHot ? `<span style="font-size:9px;color:#fde047;">+20%</span>` : ""}
             ${tLocked ? `<span>🔒</span>` : ""}
           </button>
         `;
@@ -588,7 +593,7 @@
         <div class="tam-tower-tabs">${towerTabsHtml}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 10px;border-radius:11px;background:rgba(15,23,42,0.92);border:1px solid ${pal.accent}66;margin-bottom:8px;font-size:11px;">
           <div>
-            <div style="font-weight:900;color:#fff;">${pal.icon} ${tower.ar || tower.nameAr || tower.id}</div>
+            <div style="font-weight:900;color:#fff;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span>${pal.icon} ${tower.ar || tower.nameAr || tower.id}</span>${isHotHere ? `<span style="font-size:9.5px;padding:1px 7px;border-radius:999px;background:rgba(249,115,22,0.22);border:1px solid #f97316;color:#fde047;">🔥 برج متوهّج (+20% خامات نادرة)</span>` : ""}</div>
             <div style="color:#cbd5e1;font-size:10.5px;margin-top:2px;">${poolLine}</div>
           </div>
           <button type="button" id="tam-roadmap-btn" style="padding:5px 9px;border-radius:9px;border:1px solid ${pal.accent};background:#0b1120;color:#fde047;font-size:10.5px;font-weight:800;cursor:pointer;">🗺️ الزعماء</button>
@@ -638,7 +643,7 @@
             ? `<div style="padding:9px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px dashed #64748b;color:#94a3b8;font-size:12px;font-weight:800;text-align:center;">🔒 هذا البرج يُفتح في الموسم القادم</div>`
             : (activeRun && activeRun.tower_id === tower.id
               ? `<button type="button" id="tam-resume-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-weight:900;font-size:13px;cursor:pointer;">▶️ متابعة جولتك النشطة في ${pal.shortAr} (ط${activeFloorHere})</button>`
-              : `<button type="button" id="tam-start-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,${pal.accent},#1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);">⚔️ ابدأ الصعود في ${pal.shortAr} (${useFreeTicket && selectedGateId === "bronze" && tickets.remaining > 0 ? "🎫 تذكرة مجانية" : activeGate.fee})</button>`)}
+              : `<button type="button" id="tam-start-btn" style="width:100%;padding:11px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,${pal.accent},#1d4ed8);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.45);">⚔️ ابدأ الصعود في ${pal.shortAr} (${useFreeTicket && tower.id === "tower_flame_ash" && activeGate.id === "bronze" && tickets.remaining > 0 ? "🎫 تذكرة مجانية" : activeGate.fee})</button>`)}
         </div>
       `;
 

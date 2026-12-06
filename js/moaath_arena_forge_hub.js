@@ -12,6 +12,7 @@
     "js/anvil_story_intro_v3.js",
     "js/tower_century_whispers_v3.js",
     "js/tower_roguelike_blessings_v3.js",
+    "js/anvil_share_card_v3.js",
     "js/extraction_tower_ui.js",
     "js/blacksmith_voice_engine.js",
     "js/blacksmith_3d_stage.js",
@@ -100,7 +101,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=139";
+      s.src = src + "?v=140";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -282,9 +283,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "2.8.4",
-    build: 139,
-    catalogVersion: "2.8.4",
+    version: "2.8.5",
+    build: 140,
+    catalogVersion: "2.8.5",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -515,7 +516,9 @@
     async apiPost(path, body = {}, opts = {}) {
       const extra = {};
       if (opts && opts.idempotent) {
-        extra["Idempotency-Key"] = `ma_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        extra["Idempotency-Key"] = opts.idempotencyKey
+          ? String(opts.idempotencyKey).slice(0, 80)
+          : `ma_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       }
       const timeoutMs = Number((opts && opts.timeoutMs) || 15000);
       const headers = await this._getAuthHeaders(extra);

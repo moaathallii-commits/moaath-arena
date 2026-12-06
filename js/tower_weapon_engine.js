@@ -5,8 +5,10 @@
   const TowerClient = {
     activeRun: null,
     poolsData: null,
+    hotTowerId: null,
     lastReportedCheckpoint: 0,
     _pendingCpPromises: [],
+    _inFlightCheckpoints: {},
     _hbTimer: null,
 
     getTowers() {
@@ -22,7 +24,7 @@
       if (!hub) return null;
       try {
         const res = await hub.apiGet("/api/towers/pools");
-        if (res && res.ok) this.poolsData = res;
+        if (res && res.ok) { this.poolsData = res; this.hotTowerId = res.hot_tower_id || null; }
         return res;
       } catch (_) {
         return null;
@@ -52,6 +54,13 @@
       return res;
     },
 
+    isCheckpointPending(floor) {
+      const runId = this.activeRun && this.activeRun.run_id;
+      const fl = Math.floor(Number(floor || 0));
+      if (!runId || fl <= 0) return false;
+      return Boolean(this._inFlightCheckpoints[`${runId}::${fl}`]);
+    },
+
     reportCheckpoint(floor, blessings = null) {
       const hub = global.MoaathForgeHub;
       const runId = this.activeRun && this.activeRun.run_id;
@@ -59,12 +68,24 @@
       if (!hub || !runId || fl <= 0 || fl % 5 !== 0) {
         return Promise.resolve({ ok: false, reason: "INVALID_CP" });
       }
+      // v2.8.5 (P0 #2): Synchronous deduplication + deterministic per-floor Idempotency-Key
+      if (fl <= this.lastReportedCheckpoint) {
+        return Promise.resolve({ ok: true, already_reported: true, floor: fl, pending_loot: (this.activeRun && this.activeRun.pending_loot) || [] });
+      }
+      const lockKey = `${runId}::${fl}`;
+      if (this._inFlightCheckpoints[lockKey]) {
+        return this._inFlightCheckpoints[lockKey].then((r) => Object.assign({}, r || {}, { already_reported: true }));
+      }
       const activeB = Array.isArray(blessings)
         ? blessings
         : ((global.__ACTIVE_TOWER_ENGINE_INSTANCE__ && Array.isArray(global.__ACTIVE_TOWER_ENGINE_INSTANCE__.activeBlessings))
             ? global.__ACTIVE_TOWER_ENGINE_INSTANCE__.activeBlessings
             : []);
-      const p = hub.apiPost("/api/tower/checkpoint", { run_id: runId, floor: fl, blessings: activeB }, { idempotent: true })
+      const p = hub.apiPost(
+        "/api/tower/checkpoint",
+        { run_id: runId, floor: fl, blessings: activeB },
+        { idempotent: true, idempotencyKey: `cp_${runId}_${fl}` }
+      )
         .then((res) => {
           if (res && res.ok) {
             this.lastReportedCheckpoint = Math.max(this.lastReportedCheckpoint, fl);
@@ -76,8 +97,10 @@
           return res;
         })
         .catch(() => ({ ok: false }));
+      this._inFlightCheckpoints[lockKey] = p;
       this._pendingCpPromises.push(p);
       p.finally(() => {
+        delete this._inFlightCheckpoints[lockKey];
         const idx = this._pendingCpPromises.indexOf(p);
         if (idx >= 0) this._pendingCpPromises.splice(idx, 1);
       });
