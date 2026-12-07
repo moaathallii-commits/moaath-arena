@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '3.1.2';
+const ARENA_VERSION = '3.2.0';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -977,7 +977,7 @@ async function handleAdminSolvency(env, config) {
     },
     population: { totalPlayers, verifiedF2P, foundersCount },
     launchSeed: seedObj,
-    usdToSypRate: Number((config && config.usdToSypRate) || 11000),
+    usdToSypRate: (Number(config && config.usdToSypRate) >= 1000 ? Number(config.usdToSypRate) : 11000),
     quotaMonitor: Object.assign({ day: dayKey, worker_req: 0, gemini_tts: 0, firebase_writes: 0 }, quotaDaily || {}),
     killSwitches
   });
@@ -1765,7 +1765,7 @@ async function handleAdminDashboard(env, config) {
       coinToUsdRate: Number(config.coinToUsdRate || (1 / Number(config.usdToSypRate || 11000))),
       buyRateSYP: Number(config.buyRateSYP || 1),
       cashoutRateSYP: Number(config.cashoutRateSYP || 1),
-      usdToSypRate: Number(config.usdToSypRate || 11000),
+      usdToSypRate: (Number(config.usdToSypRate) >= 1000 ? Number(config.usdToSypRate) : 11000),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
       weeklyEntryCostPts: Number(config.weeklyEntryCostPts || 15),
       ...getEffectiveEconomyRatios(config),
@@ -2123,7 +2123,7 @@ async function handleProfile(env, player, config = {}, request = null) {
     economy: {
       buyRateSYP: Number(config.buyRateSYP || 1),
       cashoutRateSYP: Number(config.cashoutRateSYP || 1),
-      usdToSypRate: Number(config.usdToSypRate || 11000),
+      usdToSypRate: (Number(config.usdToSypRate) >= 1000 ? Number(config.usdToSypRate) : 11000),
       coinToUsdRate: Number(config.coinToUsdRate || (1 / Number(config.usdToSypRate || 11000))),
       recordEntryCostPts: Number(config.recordEntryCostPts || 10),
       dynamicBoostEnabled: config.dynamicBoostEnabled !== false,
@@ -3870,10 +3870,13 @@ async function handleAdminResolveTopup(env, { txId, action }) {
     await pushPlayerNotification(env, player.phone, {
       kind: 'topup_approved',
       amountPts: addedCoins,
+      coins: addedCoins,
+      pts: addedCoins,
+      amount: addedCoins,
       sypAmount: paidSyp,
       txId,
       title: '💳 تم شحن رصيدك بنجاح!',
-      body: `تم اعتماد طلب شحن شام كاش وإضافة +${addedCoins.toLocaleString()} سبيكة سندان إلى محفظتك فوراً.`
+      body: `تم اعتماد طلب شحن شام كاش وإضافة +${addedCoins.toLocaleString('en-US')} سبيكة سندان إلى محفظتك فوراً.`
     });
     await creditReferralFromApprovedTopup(env, player, addedCoins, txId);
     return jsonResponse({ ok: true, message: `✅ تم اعتماد الشحن وإضافة ${topup.coins} سبيكة للاعب ${topup.phone}.` });
@@ -5654,7 +5657,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v3.1.2',
+      workerVersion: 'v3.2.0',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
