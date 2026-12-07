@@ -1219,7 +1219,7 @@
               <div id="tmComboBadge" class="tm-combo-badge"></div>
             </div>
             <div class="tm-fighter">
-              <img id="tmBossImg" class="tm-avatar" src="./assets/tower_match/boss_1_bronze.png" alt="زعيم">
+              <img id="tmBossImg" class="tm-avatar" src="./assets/tower_match/boss_1_gate.png" alt="زعيم">
               <div id="tmBossTag" class="tm-fighter-name">حارس البرج</div>
               <div id="tmBossAtkBar" class="tm-boss-atk-bar"><div id="tmBossAtkFill" class="tm-boss-atk-fill"></div></div>
               <div id="tmBossAtkTxt94" class="tm-boss-atk-txt94">⚔️ هجمة: 12ث</div>
@@ -1261,7 +1261,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v4.0.0 • Build #155</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v4.1.1 • Build #157</div>
         </div>
       </div>
 
@@ -1774,7 +1774,7 @@
     if (st.bossTheme?.src) {
       const bImg = document.getElementById("tmBossImg");
       if (bImg.getAttribute("src") !== st.bossTheme.src) {
-        const fbSrc = st.bossTheme.fallbackSrc || "./assets/chars/buddy.jpg";
+        const fbSrc = st.bossTheme.fallbackSrc || "./assets/tower_match/boss_1_gate.png";
         bImg.onerror = () => { bImg.onerror = null; bImg.src = fbSrc; };
         bImg.src = st.bossTheme.src;
       }
@@ -2569,13 +2569,13 @@
         const acc = bt.accent || "#f59e0b";
         const bossName = bt.name || `زعيم الطابق ${fc.newFloor}`;
         const bossAb = bt.ability || "استعدّ لضربات الزعيم الخاصة واستعمل الكومبو ×3 لإذهاله!";
-        const bossImg = bt.src || "./assets/tower_match/boss_1_bronze.png";
+        const bossImg = bt.src || "./assets/tower_match/boss_1_gate.png";
         const hpVal = Number((fc.state && fc.state.guardianMaxHp) || engine.guardianMaxHp || 0).toLocaleString("en-US");
         modal.innerHTML = `
           <div style="width:100%;max-width:340px;background:linear-gradient(160deg,${bt.bgTop || "#1e1b4b"},#070b14);border:2px solid ${acc};border-radius:18px;padding:16px;text-align:center;box-shadow:0 16px 44px rgba(0,0,0,0.85);color:#f8fafc;">
             <div style="font-size:11px;font-weight:900;color:${acc};letter-spacing:0.5px;margin-bottom:6px;">⚠️ مواجهة زعيم البوابة — طابق ${fc.newFloor}</div>
             <div style="width:96px;height:96px;margin:6px auto 10px;border-radius:50%;border:2.5px solid ${acc};overflow:hidden;background:#020617;box-shadow:0 0 24px ${acc}66;">
-              <img src="${bossImg}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.style.display='none'" />
+              <img src="${bossImg}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='./assets/tower_match/boss_1_gate.png';" />
             </div>
             <div style="font-size:16px;font-weight:900;color:#fde047;margin-bottom:4px;">👑 ${esc(bossName)}</div>
             <div style="display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(239,68,68,0.2);border:1px solid #ef4444;color:#fca5a5;font-size:11.5px;font-weight:900;margin-bottom:8px;">❤️ HP: ${hpVal}</div>
@@ -2651,7 +2651,8 @@
       if (fc.isBossFloor) SFX.startBeat(true);
       const fwEl = document.getElementById("tmFloorWipe311");
       if (fwEl) {
-        fwEl.textContent = fc.isBossFloor ? `👑 زعيم الطابق ${fc.newFloor}! (+${fc.timeRefill}ث)` : `🏰 الطابق ${fc.newFloor} (+${fc.timeRefill}ث)`;
+        const gainLbl410 = (engine && engine.isTurnBased) ? `+${fc.isBossFloor ? (fc.newFloor >= 451 ? 3 : 4) : (fc.newFloor >= 451 ? 1 : 2)} حركات` : `+${fc.timeRefill}ث`;
+        fwEl.textContent = fc.isBossFloor ? `👑 زعيم الطابق ${fc.newFloor}! (${gainLbl410})` : `🏰 الطابق ${fc.newFloor} (${gainLbl410})`;
         fwEl.style.color = fc.isBossFloor ? "#fde047" : "#86efac";
         fwEl.style.borderColor = fc.isBossFloor ? "#facc15" : "#4ade80";
         fwEl.classList.add("show");
