@@ -315,6 +315,9 @@
     slot.main.texture = textures[texKey] || textures.sword;
     slot.main.width = cellW;
     slot.main.height = cellW;
+    // v3.4.0 Visual Clarity: Electric Cyan Bolt vs Warm Gold Coin (zero peripheral confusion!)
+    slot.baseTint = (texKey === 'bolt' && !cell.special) ? 0x67e8f9 : 0xffffff;
+    if (slot.bounceT <= 0) slot.main.tint = slot.baseTint;
 
     const isSpecial = Boolean(cell.special);
     const isShiny = Boolean(isSpecial || cell.golden || cell.wildcard);
@@ -511,9 +514,11 @@
           const s = Math.sin(slot.bounceT * Math.PI);
           extraX += slot.bounceDx * s;
           extraY += slot.bounceDy * s;
-          slot.main.tint = slot.bounceT > 0.2 ? 0xff9999 : 0xffffff;
-        } else if (slot.main.tint !== 0xffffff) {
-          slot.main.tint = 0xffffff;
+          const baseT = slot.baseTint || 0xffffff;
+          slot.main.tint = slot.bounceT > 0.2 ? 0xff9999 : baseT;
+        } else {
+          const baseT = slot.baseTint || 0xffffff;
+          if (slot.main.tint !== baseT) slot.main.tint = baseT;
         }
 
         if (slot.falling && !isDragged) {
@@ -1031,7 +1036,7 @@
   }
 
   window.TowerPixiBoard99 = {
-    version: '3.2.0',
+    version: '3.4.0',
     playBossAbilityFx,
     triggerBoardShake,
     launchAttackProjectiles,

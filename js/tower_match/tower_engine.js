@@ -339,6 +339,10 @@
       this.overforgeLeftSec = 0;
       this.goldenSurgeLeftSec = 0;
       this.freezeLeftSec = 0;
+      this.emeraldMarkLeftSec = 0;
+      this.clockSlowLeftSec = 0;
+      this.clutchSlowLeftSec = 0;
+      this._clutchUsedThisFloor = false;
       this.activeBlessings = [];
       this._lastBreathUsed = false;
 
@@ -385,6 +389,9 @@
       this._finisherExecutedThisFloor = false;
       this._towerBossMoveCounter = 0;
       this.finisherReady = false;
+      this._clutchUsedThisFloor = false;
+      this.emeraldMarkLeftSec = 0;
+      this.clutchSlowLeftSec = 0;
       this.bossTheme = this._resolveActiveFloorTheme(this.floor);
       this.isBossFloor = (this.floor % 5 === 0) || Boolean(this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL");
       this.bossWeakness = this._pickBossWeakness(this.floor, this.bossTheme);
@@ -983,6 +990,7 @@
           hp *= centMult;
         }
         else if (isBoss) hp *= 1.60;
+        else hp *= 0.70; // v3.4.0 Wave Rhythm: Snappy 8-14s regular floors before high-stakes Boss duels!
         return Math.max(90, Math.round(hp));
       }
       const base = 90 + (f - 1) * 28 + Math.floor(Math.pow(f, 1.35) * 6);
@@ -1049,6 +1057,9 @@
       }
       if (this.overforgeLeftSec > 0) this.overforgeLeftSec = Math.max(0, this.overforgeLeftSec - dtSec);
       if (this.goldenSurgeLeftSec > 0) this.goldenSurgeLeftSec = Math.max(0, this.goldenSurgeLeftSec - dtSec);
+      if (this.emeraldMarkLeftSec > 0) this.emeraldMarkLeftSec = Math.max(0, this.emeraldMarkLeftSec - dtSec);
+      if (this.clockSlowLeftSec > 0) this.clockSlowLeftSec = Math.max(0, this.clockSlowLeftSec - dtSec);
+      if (this.clutchSlowLeftSec > 0) this.clutchSlowLeftSec = Math.max(0, this.clutchSlowLeftSec - dtSec);
 
       // صندوق الغنيمة الخاطف
       if (this.flashChestLeftSec > 0) {
@@ -1084,7 +1095,14 @@
           const tAdd = ({ 1: 0, 2: 0.05, 3: 0.10, 4: 0.15, 5: 0.25 })[stDrain.towerTier] || 0;
           drainRate = (1 + flAdd + tAdd) * (this._summitRageTriggered ? 1.25 : 1.0);
         }
-        this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate);
+        // v3.4.0 Clutch Moment («الرمق الأخير»): once/floor when enemy <=10% HP & time <=3.0s -> 50% time slow-mo for 2.0s!
+        if (!this._clutchUsedThisFloor && this.guardianHp > 0 && this.guardianMaxHp > 0 && this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.10) && this.timeLeftSec > 0 && this.timeLeftSec <= 3.0) {
+          this._clutchUsedThisFloor = true;
+          this.clutchSlowLeftSec = 2.0;
+          this._emit("clutchSlowMo", { durationSec: 2.0, state: this.getPublicState() });
+        }
+        const slowFactor340 = (this.clutchSlowLeftSec > 0 ? 0.50 : 1.0) * (this.clockSlowLeftSec > 0 ? 0.70 : 1.0);
+        this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate * slowFactor340);
         if (this.timeLeftSec > 0 && this.timeLeftSec <= 5.0 && !this._lastBreathUsed) {
           const bModTick = this.getCappedBlessingModifiers();
           if (bModTick.lastBreathSec > 0) {
@@ -1256,14 +1274,7 @@
       const critNeed = this.activeSynergies.sword ? 3 : 4;
       const isCrit = byType.sword >= critNeed || (bMod.critChance > 0 && byType.sword > 0 && Math.random() < bMod.critChance);
 
-      // مقاطعة هجمة الزعيم (Boss Stun / Counter-Break)
-      let bossStunned = false;
-      if (this.isBossFloor && this.bossAttackCooldownSec <= 4.0 && (t.maxCombo >= 3 || t.specialsTriggered > 0)) {
-        bossStunned = true;
-        this.bossAttackCooldownSec = this.bossAttackMaxSec;
-      }
-
-      // v87: نقاط ضعف الزعماء (+35%) + دمج القطع الخارقة + عكس القنابل الموقوتة
+      // v87 + v3.4.0: نقاط ضعف الزعماء (+35%) + مقاطعة تكتيكية أوسع لهجمة الزعيم
       const spComboMeta = t.specialComboType ? SPECIAL_COMBO_META_87[t.specialComboType] : null;
       const spComboMult = spComboMeta ? spComboMeta.dmgMult : 1.0;
 
@@ -1273,6 +1284,52 @@
       const weakType = (this.isBossFloor && this.bossWeakness) ? this.bossWeakness.type : null;
       const weaknessHit = Boolean(weakType && (byType[weakType] || 0) > 0);
       const weaknessMult = weaknessHit ? 1.35 : 1.0;
+
+      // v3.4.0 Tactical Boss Counter: interrupt windup (<=4.5s) via 4+ match, weakness combo x2, combo x3, or special!
+      let bossStunned = false;
+      const matchedFourPlus = Number(t.clearedCount || 0) >= 4;
+      if (this.isBossFloor && this.bossAttackCooldownSec <= 4.5 && (t.maxCombo >= 3 || t.specialsTriggered > 0 || matchedFourPlus || (weaknessHit && t.maxCombo >= 2))) {
+        bossStunned = true;
+        this.bossAttackCooldownSec = this.bossAttackMaxSec;
+      }
+
+      // v3.4.0 6 Distinct Tile Roles:
+      // 1) Emerald applies +25% Weakness Mark for 3.5s (already active mark boosts THIS move!)
+      const emeraldMarkMult = (this.emeraldMarkLeftSec > 0) ? 1.25 : 1.0;
+      let emeraldMarkApplied = false;
+      if ((byType.emerald || 0) >= 3) {
+        this.emeraldMarkLeftSec = 3.5;
+        emeraldMarkApplied = true;
+      }
+      // 2) Bolt (>=3) auto-cracks 1 Lock or 1 Ice obstacle on the board!
+      let boltCrackedHazard = false;
+      if ((byType.bolt || 0) >= 3 && this.board && Array.isArray(this.board.grid)) {
+        outerBolt:
+        for (let br = 0; br < this.board.rows; br++) {
+          for (let bc = 0; bc < this.board.cols; bc++) {
+            const cObj = this.board.grid[br] && this.board.grid[br][bc];
+            if (cObj && (cObj.locked || (cObj.ice || 0) > 0)) {
+              if (cObj.locked) cObj.locked = false;
+              else cObj.ice = Math.max(0, (cObj.ice || 1) - 1);
+              boltCrackedHazard = true;
+              break outerBolt;
+            }
+          }
+        }
+      }
+      // 3) Clock (>=3) slows timer drain by 30% for 1.2s!
+      if ((byType.clock || 0) >= 3) {
+        this.clockSlowLeftSec = Math.max(this.clockSlowLeftSec || 0, 1.2);
+      }
+      // 4) Coin (>=3) accelerates Golden Fever activation or extends active Fever by +0.9s!
+      if ((byType.coin || 0) >= 3) {
+        if (this.feverTier > 0) {
+          this.feverLeftSec = Math.min(7.5, Number(this.feverLeftSec || 0) + 0.9);
+        } else {
+          this._recentMatchTimes.push(Date.now());
+          this._checkFeverActivation();
+        }
+      }
 
       const bombsDefused = Number(t.bombsDefused || 0);
       // v3.2.0 Fix: Cap bomb defuse bonus strictly so bombs NEVER one-shot Century/Summit bosses!
@@ -1286,7 +1343,7 @@
         byType.sword * 14 * swordMult * blessSwordMult * (isCrit ? 1.4 : 1) +
         byType.bolt * 12 +
         byType.emerald * (this.isBossFloor ? 16 : 10) +
-        byType.coin * 4 + byType.star * 5 + byType.clock * 4 +
+        byType.coin * 7 + byType.star * 9 + byType.clock * 6 +
         t.specialsTriggered * 30 * blessSpecMult + t.locksBroken * 15 + (t.iceBroken || 0) * 14 +
         bombReflectDmg;
 
@@ -1298,7 +1355,7 @@
       const isEpicBossShield = Boolean(isExtMove && this.isBossFloor && (this.floor >= 100 && (this.floor % 100 === 0 || this.floor >= 500)));
       const simpleMatchShieldMult = (isEpicBossShield && t.maxCombo < 2 && t.specialsTriggered === 0) ? 0.60 : 1.0;
       const sovArmorMult = (isExtMove && extStats && extStats.sovereignArmorActive) ? Number(extStats.sovereignArmorMult || 0.25) : 1.0;
-      const baseFinalDmg = Math.max(4, Math.round(rawDmg * extPowerMult * sovArmorMult * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * simpleMatchShieldMult * (bossStunned ? 1.5 : 1)));
+      const baseFinalDmg = Math.max(4, Math.round(rawDmg * extPowerMult * sovArmorMult * emeraldMarkMult * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * simpleMatchShieldMult * (bossStunned ? 1.5 : 1)));
       const effSupRate = (this.supremePhase === 1 && (t.specialsTriggered > 0 || t.maxCombo >= 3)) ? Math.max(0.45, this.getSupremeRate()) : this.getSupremeRate();
       const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * effSupRate)) : baseFinalDmg;
 
@@ -1444,6 +1501,7 @@
         swap: res.swap, steps: res.steps, totals: t, damage: finalDmg,
         addedSec: Number(addedSec.toFixed(1)), gainedScore, isCrit, bossStunned,
         weaknessHit, weaknessLabel: weaknessHit && this.bossWeakness ? this.bossWeakness.label : "",
+        emeraldMarkApplied, boltCrackedHazard,
         specialComboType: t.specialComboType || null,
         specialComboLabel: spComboMeta ? spComboMeta.label : "",
         bombsDefused, bombReflectDmg, bombsExploded,
@@ -1582,6 +1640,11 @@
           if (cleaned > 0) boardUpdate = this.board.getSnapshot();
         }
       } else if (p.skillType === "hint_and_time") {
+        // v3.4.0: Spawn a ready Flame Bomb on the board so Kael/Darius/Orion skills create explosive tactical follow-ups!
+        if (this.board && typeof this.board.spawnStartingSpecial === "function") {
+          this.board.spawnStartingSpecial("bomb_3x3");
+          boardUpdate = this.board.getSnapshot();
+        }
         hint = this.board.findBestHint();
       }
 
@@ -1591,7 +1654,10 @@
       if (directDmg > 0 && this._isExtractionMode()) {
         const extSkSt = this.getExtractionCombatStats();
         const sovSkMult = (extSkSt && extSkSt.sovereignArmorActive) ? Number(extSkSt.sovereignArmorMult || 0.25) : 1.0;
-        directDmg = Math.max(4, Math.round(directDmg * Math.max(1.0, Number((extSkSt && extSkSt.totalDmgMult) || 1.0)) * sovSkMult));
+        const scaledRawSk = Math.round(directDmg * 1.45 * Math.max(1.0, Number((extSkSt && extSkSt.totalDmgMult) || 1.0)));
+        const minImpactFloor = Math.round((this.guardianMaxHp || 200) * (this.isBossFloor ? 0.09 : 0.20));
+        const markSkMult = (this.emeraldMarkLeftSec > 0) ? 1.25 : 1.0;
+        directDmg = Math.max(12, Math.round(Math.max(scaledRawSk, minImpactFloor) * markSkMult * sovSkMult));
       }
       if (directDmg > 0 && this.activeSynergies.skill) {
         directDmg = Math.round(directDmg * 1.35);
@@ -1929,6 +1995,9 @@
         timeLeftSec: Number(this.timeLeftSec.toFixed(1)), maxTimeSec: this.maxTimeSec,
         freezeLeftSec: Number(this.freezeLeftSec.toFixed(1)),
         overforgeLeftSec: Number((this.overforgeLeftSec || 0).toFixed(1)),
+        emeraldMarkLeftSec: Number((this.emeraldMarkLeftSec || 0).toFixed(1)),
+        clockSlowLeftSec: Number((this.clockSlowLeftSec || 0).toFixed(1)),
+        clutchSlowLeftSec: Number((this.clutchSlowLeftSec || 0).toFixed(1)),
         goldenSurgeLeftSec: Number((this.goldenSurgeLeftSec || 0).toFixed(1)), feverLeftSec: Number(this.feverLeftSec.toFixed(1)),
         feverTier: this.feverTier, bossAttackCooldownSec: Number(this.bossAttackCooldownSec.toFixed(1)),
         bossAttackMaxSec: this.bossAttackMaxSec, floorModifier: this.floorModifier,

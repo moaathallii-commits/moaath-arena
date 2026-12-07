@@ -552,11 +552,12 @@
   function resetIdleHintTimer() {
     clearTimeout(idleHintTimer);
     if (!engine || engine.status !== "playing") return;
+    const delayMs = (Number(engine.timeLeftSec || 20) < 9.0) ? 1700 : 2500;
     idleHintTimer = setTimeout(() => {
       if (!engine || engine.status !== "playing" || isAnimating) return;
       hintPair = engine.board.findBestHint();
       if (hintPair) renderBoard(engine.board.getSnapshot(), false);
-    }, 2500);
+    }, delayMs);
   }
 
 
@@ -1095,7 +1096,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.3.0 • Build #152</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.4.0 • Build #153</div>
         </div>
       </div>
 
@@ -1597,6 +1598,9 @@
 
     const buffs = [];
     if (st.sovereignArmor) buffs.push(`👑 درع السيادة (-${st.sovereignArmor.penPct}% • مطلوب سلاح +${st.sovereignArmor.req})`);
+    if (st.clutchSlowLeftSec > 0) buffs.push(`⚡ الرمق الأخير: تباطؤ 50%!`);
+    if (st.emeraldMarkLeftSec > 0) buffs.push(`💚 وسم الضعف +25% (${Math.ceil(st.emeraldMarkLeftSec)}ث)`);
+    if (st.isBossFloor && st.bossWeakness && st.bossWeakness.label) buffs.push(`🎯 ضعف الزعيم: ${st.bossWeakness.label}`);
     if (st.mode === "practice") buffs.push("🎓 تدريب مجاني");
     if (Array.isArray(st.activeBlessings) && st.activeBlessings.length && window.AnvilRoguelikeBlessingsV3) {
       const bm = window.AnvilRoguelikeBlessingsV3.BLESSING_MAP || {};
@@ -1741,13 +1745,13 @@
       if (isBoss) {
         const chargePct = Math.max(0, Math.min(100, ((bossMax - bossCd) / Math.max(1, bossMax)) * 100));
         atkFill.style.width = `${chargePct}%`;
-        const inStunWin = bossCd <= 4.0;
+        const inStunWin = bossCd <= 4.5;
         atkFill.classList.toggle("is-danger", inStunWin);
         if (atkTxt) {
           const secsLeft = Math.max(1, Math.ceil(bossCd));
           atkTxt.classList.toggle("is-stun-window94", inStunWin);
           atkTxt.textContent = inStunWin
-            ? `⚡ ${secsLeft}ث! كومبو ×3`
+            ? `⚡ ${secsLeft}ث! 4+ / خارقة / ضعف×2`
             : `⚔️ هجمة: ${secsLeft}ث`;
         }
       }
@@ -2215,6 +2219,8 @@
       if (mv.addedSec > 0) txt += ` +${mv.addedSec}ث`;
       if (mv.chestsOpened > 0) txt += ` 🎁+250`;
       if (mv.wildcardSpawned) txt += ` 🃏 جوكر!`;
+      if (mv.emeraldMarkApplied) txt += ` 💚+25%`;
+      if (mv.boltCrackedHazard) txt += ` ⚡فك عائق!`;
       spawnFloatText(txt, mv.bossStunned || mv.isCrit ? "#facc15" : "#fca5a5");
 
       if (mv.miniObjCompleted) {
@@ -2370,6 +2376,16 @@
     engine.on("sovereignArmorRegen", (sa) => {
       if (sa && sa.healAmt) spawnFloatText(`👑 درع السيادة (+${sa.healAmt} HP • مطلوب +${sa.reqWeaponLvl})`, "#f43f5e");
       if (sa && sa.state) updateHUD(sa.state);
+    });
+    engine.on("clutchSlowMo", (cl) => {
+      spawnFloatText("⚡ الرمق الأخير! تباطؤ الوقت 50%!", "#fde047");
+      const bcEl = document.getElementById("tmBigCombo310");
+      if (bcEl) {
+        bcEl.textContent = "⚡ الرمق الأخير! اضرب الآن!";
+        bcEl.classList.add("show");
+        setTimeout(() => bcEl.classList.remove("show"), 950);
+      }
+      if (cl && cl.state) updateHUD(cl.state);
     });
     engine.on("summitPhase2Rage", (sr) => {
       triggerShockwave();
