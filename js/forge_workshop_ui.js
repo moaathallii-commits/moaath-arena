@@ -364,6 +364,7 @@
           const wpnImg = card.querySelector("#ma-anvil-wpn-img");
           if (wpnImg) { wpnImg.classList.remove("ma-anvil-hit"); void wpnImg.offsetWidth; wpnImg.classList.add("ma-anvil-hit"); }
           if (global.MoaathForgeVfxSfx) global.MoaathForgeVfxSfx.playAnvilHit();
+          if (global.AnvilAudioStudio) global.AnvilAudioStudio.playAnvilClang(true);
 
           let res = null;
           try {

@@ -3,11 +3,11 @@
   "use strict";
 
   const TOWER_META_V3 = [
-    { id: "tower_flame_ash",    ar: "برج الرماد والحديد",   icon: "🔥", color: "#f97316", throneAr: "عرش الرماد والحديد" },
-    { id: "tower_frost_storm",  ar: "برج الصقيع الساكن",    icon: "❄️", color: "#38bdf8", throneAr: "عرش الصقيع الساكن" },
-    { id: "tower_roots_venom",  ar: "برج العاصفة المسنّنة", icon: "⚡", color: "#22c55e", throneAr: "عرش العاصفة المسنّنة" },
-    { id: "tower_dawn_eclipse", ar: "برج السموم والكسوف",   icon: "🌑", color: "#a855f7", throneAr: "عرش السموم والكسوف" },
-    { id: "tower_four_legends", ar: "برج السندان المطلق",   icon: "👑", color: "#facc15", throneAr: "عرش السندان المطلق" }
+    { id: "tower_flame_ash",    ar: "برج الرماد والحديد",   icon: "🔥", img: "assets/thrones/throne_flame.webp?v=152",   color: "#f97316", throneAr: "عرش الرماد والحديد" },
+    { id: "tower_frost_storm",  ar: "برج الصقيع الساكن",    icon: "❄️", img: "assets/thrones/throne_frost.webp?v=152",   color: "#38bdf8", throneAr: "عرش الصقيع الساكن" },
+    { id: "tower_roots_venom",  ar: "برج العاصفة المسنّنة", icon: "⚡", img: "assets/thrones/throne_storm.webp?v=152",   color: "#22c55e", throneAr: "عرش العاصفة المسنّنة" },
+    { id: "tower_dawn_eclipse", ar: "برج السموم والكسوف",   icon: "🌑", img: "assets/thrones/throne_eclipse.webp?v=152", color: "#a855f7", throneAr: "عرش السموم والكسوف" },
+    { id: "tower_four_legends", ar: "برج السندان المطلق",   icon: "👑", img: "assets/thrones/throne_omega.webp?v=152",   color: "#facc15", throneAr: "عرش السندان المطلق" }
   ];
 
   function escHtml(s) {
@@ -105,15 +105,23 @@
 
         return `
           <div style="background:linear-gradient(145deg,rgba(15,23,42,0.95),rgba(7,12,24,0.98));border:1.5px solid ${isMe ? "#facc15" : tm.color + "88"};border-radius:13px;padding:10px;margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;">
-              <strong style="color:${tm.color};font-size:12.5px;">${tm.icon} ${tm.throneAr}</strong>
-              <span style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(250,204,21,0.16);border:1px solid #facc1566;color:#fde047;font-weight:900;">
-                1% الليلة: ${dailyOnePct > 0 ? `${fmt(dailyOnePct)} 🪙` : "أقل من 100"}
-              </span>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#e2e8f0;margin-bottom:6px;">
-              <span>${th ? `👑 الملك: <b style="color:#fde047;">${escHtml(th.king_name || "بطل السندان")}</b>${isMe ? " (أنت!)" : ""} • ط${th.floor}` : "🪑 العرش شاغر — كن أول من يختم ط500!"}</span>
-              <span style="color:#4ade80;font-weight:900;">خزينة: ${fmt(poolAmt)} 🪙</span>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:7px;">
+              <div style="position:relative;width:54px;height:54px;flex-shrink:0;">
+                <img src="${tm.img}" alt="${tm.throneAr}" style="width:54px;height:54px;border-radius:11px;object-fit:cover;border:1.5px solid ${tm.color};box-shadow:0 4px 14px ${tm.color}44;" onerror="this.style.display='none'" />
+                ${th ? `<img src="assets/frames/frame_tower_throne.webp?v=152" alt="" style="position:absolute;inset:-6px;width:66px;height:66px;object-fit:contain;pointer-events:none;" onerror="this.style.display='none'" />` : ""}
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                  <strong style="color:${tm.color};font-size:12.5px;">${tm.throneAr}</strong>
+                  <span style="font-size:10px;padding:2px 8px;border-radius:999px;background:rgba(250,204,21,0.16);border:1px solid #facc1566;color:#fde047;font-weight:900;">
+                    1% الليلة: ${dailyOnePct > 0 ? `${fmt(dailyOnePct)} 🪙` : "أقل من 100"}
+                  </span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;color:#e2e8f0;">
+                  <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${th ? `👑 الملك: <b style="color:#fde047;">${escHtml(th.king_name || "بطل السندان")}</b>${isMe ? " (أنت!)" : ""} • ط${th.floor}` : "العرش شاغر — اختم ط500!"}</span>
+                  <span style="color:#4ade80;font-weight:900;flex-shrink:0;">${fmt(poolAmt)} 🪙</span>
+                </div>
+              </div>
             </div>
             <button type="button" class="ma-throne-go-btn" data-tid="${tm.id}" style="width:100%;padding:7px;border:none;border-radius:8px;background:${canChallengeEndless ? "linear-gradient(135deg,#f59e0b,#dc2626)" : "#1e293b"};color:#fff;font-size:11px;font-weight:900;cursor:pointer;">
               ${canChallengeEndless ? `⚔️ معركة البقاء اللانهائي (ط501+ — ساحة العرش القادمة)` : `🗼 دخول ${tm.ar} (أعلى طابق لك: ${myHi}/500)`}

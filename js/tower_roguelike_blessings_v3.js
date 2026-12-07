@@ -21,36 +21,36 @@
 
   const BLESSINGS_24 = Object.freeze([
     // 1. Offense (الفتك)
-    { id: "bless_off_01", cat: "offense",  title: "نصل اللهب الحارق",   icon: "assets/blessings/bless_off_01.webp", desc: "+15% ضرر السيوف في جميع الطوابق",                  mod: { swordDmgPct: 0.15 } },
-    { id: "bless_off_02", cat: "offense",  title: "عين الصقر الحاسمة",  icon: "assets/blessings/bless_off_02.webp", desc: "+15% فرصة ضربة حرجة CRIT (سقف 65%)",               mod: { critChance: 0.15 } },
-    { id: "bless_off_03", cat: "offense",  title: "زخم الكومبو الفتّاك", icon: "assets/blessings/bless_off_03.webp", desc: "+18% ضرر إضافي عند تحقيق كومبو ×2 فأعلى",          mod: { comboDmgPct: 0.18 } },
-    { id: "bless_off_04", cat: "offense",  title: "ساحق الدروع الملكية", icon: "assets/blessings/bless_off_04.webp", desc: "+25% ضرر مباشر ضد زعماء البوابات والمئويات",        mod: { bossDmgPct: 0.25 } },
-    { id: "bless_off_05", cat: "offense",  title: "فيض الضرر الفائض",   icon: "assets/blessings/bless_off_05.webp", desc: "+20% نقل للضرر الفائض كضربة افتتاحية للطابق التالي", mod: { overkillPct: 0.20 } },
-    { id: "bless_off_06", cat: "offense",  title: "مطرقة السندان الخارقة", icon: "assets/blessings/bless_off_06.webp", desc: "+22% ضرر القطع الخارقة والمهارات",                mod: { specialDmgPct: 0.22 } },
+    { id: "bless_off_01", cat: "offense",  title: "نصل اللهب الحارق",   icon: "assets/blessings/bless_off_01.webp?v=152", desc: "+15% ضرر السيوف في جميع الطوابق",                  mod: { swordDmgPct: 0.15 } },
+    { id: "bless_off_02", cat: "offense",  title: "عين الصقر الحاسمة",  icon: "assets/blessings/bless_off_02.webp?v=152", desc: "+15% فرصة ضربة حرجة CRIT (سقف 65%)",               mod: { critChance: 0.15 } },
+    { id: "bless_off_03", cat: "offense",  title: "زخم الكومبو الفتّاك", icon: "assets/blessings/bless_off_03.webp?v=152", desc: "+18% ضرر إضافي عند تحقيق كومبو ×2 فأعلى",          mod: { comboDmgPct: 0.18 } },
+    { id: "bless_off_04", cat: "offense",  title: "ساحق الدروع الملكية", icon: "assets/blessings/bless_off_04.webp?v=152", desc: "+25% ضرر مباشر ضد زعماء البوابات والمئويات",        mod: { bossDmgPct: 0.25 } },
+    { id: "bless_off_05", cat: "offense",  title: "فيض الضرر الفائض",   icon: "assets/blessings/bless_off_05.webp?v=152", desc: "+20% نقل للضرر الفائض كضربة افتتاحية للطابق التالي", mod: { overkillPct: 0.20 } },
+    { id: "bless_off_06", cat: "offense",  title: "مطرقة السندان الخارقة", icon: "assets/blessings/bless_off_06.webp?v=152", desc: "+22% ضرر القطع الخارقة والمهارات",                mod: { specialDmgPct: 0.22 } },
 
     // 2. Tempo (الزمن)
-    { id: "bless_tmp_01", cat: "tempo",    title: "رمل السندان الذهبي",  icon: "assets/blessings/bless_tmp_01.webp", desc: "+3ث وقت إضافي عند عبور كل طابق (سقف +15ث)",        mod: { floorTimeBonusSec: 3 } },
-    { id: "bless_tmp_02", cat: "tempo",    title: "ساعة الصقيع الساكن",  icon: "assets/blessings/bless_tmp_02.webp", desc: "تجميد المؤقت +3ث تلقائياً في بداية كل طابق",       mod: { floorFreezeSec: 3 } },
-    { id: "bless_tmp_03", cat: "tempo",    title: "تسارع الساعات",      icon: "assets/blessings/bless_tmp_03.webp", desc: "+0.5ث إضافية عند كل مطابقة لقطع الساعة",           mod: { clockTileBonusSec: 0.5 } },
-    { id: "bless_tmp_04", cat: "tempo",    title: "شحنة البرق السريع",  icon: "assets/blessings/bless_tmp_04.webp", desc: "+25% سرعة شحن المهارة الخاصة للشخصية",             mod: { skillChargePct: 0.25 } },
-    { id: "bless_tmp_05", cat: "tempo",    title: "إبطاء الحارس",       icon: "assets/blessings/bless_tmp_05.webp", desc: "+2.5ث إبطاء لعدّاد هجمة الزعيم الخاصة",            mod: { bossDelaySec: 2.5 } },
-    { id: "bless_tmp_06", cat: "tempo",    title: "انطلاقة السندان",    icon: "assets/blessings/bless_tmp_06.webp", desc: "تبدأ كل طابق جديد بشحن +25% في المهارة الخاصة",    mod: { startSkillCharge: 25 } },
+    { id: "bless_tmp_01", cat: "tempo",    title: "رمل السندان الذهبي",  icon: "assets/blessings/bless_tmp_01.webp?v=152", desc: "+3ث وقت إضافي عند عبور كل طابق (سقف +15ث)",        mod: { floorTimeBonusSec: 3 } },
+    { id: "bless_tmp_02", cat: "tempo",    title: "ساعة الصقيع الساكن",  icon: "assets/blessings/bless_tmp_02.webp?v=152", desc: "تجميد المؤقت +3ث تلقائياً في بداية كل طابق",       mod: { floorFreezeSec: 3 } },
+    { id: "bless_tmp_03", cat: "tempo",    title: "تسارع الساعات",      icon: "assets/blessings/bless_tmp_03.webp?v=152", desc: "+0.5ث إضافية عند كل مطابقة لقطع الساعة",           mod: { clockTileBonusSec: 0.5 } },
+    { id: "bless_tmp_04", cat: "tempo",    title: "شحنة البرق السريع",  icon: "assets/blessings/bless_tmp_04.webp?v=152", desc: "+25% سرعة شحن المهارة الخاصة للشخصية",             mod: { skillChargePct: 0.25 } },
+    { id: "bless_tmp_05", cat: "tempo",    title: "إبطاء الحارس",       icon: "assets/blessings/bless_tmp_05.webp?v=152", desc: "+2.5ث إبطاء لعدّاد هجمة الزعيم الخاصة",            mod: { bossDelaySec: 2.5 } },
+    { id: "bless_tmp_06", cat: "tempo",    title: "انطلاقة السندان",    icon: "assets/blessings/bless_tmp_06.webp?v=152", desc: "تبدأ كل طابق جديد بشحن +25% في المهارة الخاصة",    mod: { startSkillCharge: 25 } },
 
     // 3. Survival (النجاة)
-    { id: "bless_srv_01", cat: "survival", title: "طلاء الفولاذ المصفّح", icon: "assets/blessings/bless_srv_01.webp", desc: "+1.5ث تأخير إضافي لهجمات الزعماء وحماية الرقعة",  mod: { bossDelaySec: 1.5, hazardResist: 1 } },
-    { id: "bless_srv_02", cat: "survival", title: "درع الجمر الواقي",   icon: "assets/blessings/bless_srv_02.webp", desc: "امتصاص انفجار القنابل الموقوتة + +1ث تأخير للزعيم", mod: { bossDelaySec: 1.0, bombShield: 1 } },
-    { id: "bless_srv_03", cat: "survival", title: "قلب الصمود",         icon: "assets/blessings/bless_srv_03.webp", desc: "+1.5ث إضافية عند كل كومبو ×3 فأعلى",              mod: { comboTimeBonusSec: 1.5 } },
-    { id: "bless_srv_04", cat: "survival", title: "مُبدّد الصقيع",      icon: "assets/blessings/bless_srv_04.webp", desc: "صدّ عوائق الصقيع والأقفال + +1ث بداية لكل طابق",   mod: { floorTimeBonusSec: 1.0, hazardResist: 1 } },
-    { id: "bless_srv_05", cat: "survival", title: "ثبات السندان",       icon: "assets/blessings/bless_srv_05.webp", desc: "+1 خلط طوارئ مجاني فوراً + زيادة سرعة الكومبو",    mod: { extraShuffle: 1, comboDmgPct: 0.08 } },
-    { id: "bless_srv_06", cat: "survival", title: "نفس الناجي الأخير",  icon: "assets/blessings/bless_srv_06.webp", desc: "إنقاذ تلقائي +6ث مرة واحدة عند هبوط الوقت تحت 5ث", mod: { lastBreathSec: 6 } },
+    { id: "bless_srv_01", cat: "survival", title: "طلاء الفولاذ المصفّح", icon: "assets/blessings/bless_srv_01.webp?v=152", desc: "+1.5ث تأخير إضافي لهجمات الزعماء وحماية الرقعة",  mod: { bossDelaySec: 1.5, hazardResist: 1 } },
+    { id: "bless_srv_02", cat: "survival", title: "درع الجمر الواقي",   icon: "assets/blessings/bless_srv_02.webp?v=152", desc: "امتصاص انفجار القنابل الموقوتة + +1ث تأخير للزعيم", mod: { bossDelaySec: 1.0, bombShield: 1 } },
+    { id: "bless_srv_03", cat: "survival", title: "قلب الصمود",         icon: "assets/blessings/bless_srv_03.webp?v=152", desc: "+1.5ث إضافية عند كل كومبو ×3 فأعلى",              mod: { comboTimeBonusSec: 1.5 } },
+    { id: "bless_srv_04", cat: "survival", title: "مُبدّد الصقيع",      icon: "assets/blessings/bless_srv_04.webp?v=152", desc: "صدّ عوائق الصقيع والأقفال + +1ث بداية لكل طابق",   mod: { floorTimeBonusSec: 1.0, hazardResist: 1 } },
+    { id: "bless_srv_05", cat: "survival", title: "ثبات السندان",       icon: "assets/blessings/bless_srv_05.webp?v=152", desc: "+1 خلط طوارئ مجاني فوراً + زيادة سرعة الكومبو",    mod: { extraShuffle: 1, comboDmgPct: 0.08 } },
+    { id: "bless_srv_06", cat: "survival", title: "نفس الناجي الأخير",  icon: "assets/blessings/bless_srv_06.webp?v=152", desc: "إنقاذ تلقائي +6ث مرة واحدة عند هبوط الوقت تحت 5ث", mod: { lastBreathSec: 6 } },
 
     // 4. Greed (الجشع)
-    { id: "bless_grd_01", cat: "greed",    title: "عين المنقّب",        icon: "assets/blessings/bless_grd_01.webp", desc: "+25% وزن سقوط الخامات النادرة في البوابات القادمة", mod: { rareWeightPct: 0.25 } },
-    { id: "bless_grd_02", cat: "greed",    title: "حقيبة الجشع",        icon: "assets/blessings/bless_grd_02.webp", desc: "+15% فرصة سحب خامة إضافية (ضمن سقف الوعاء 20%)",   mod: { extraRollChance: 0.15 } },
-    { id: "bless_grd_03", cat: "greed",    title: "صائد الشظايا",       icon: "assets/blessings/bless_grd_03.webp", desc: "+30% وزن شظايا الزعماء والمخططات النادرة",         mod: { rareWeightPct: 0.30 } },
-    { id: "bless_grd_04", cat: "greed",    title: "توهّج الكنز",        icon: "assets/blessings/bless_grd_04.webp", desc: "+10% وزن الخامات النادرة + 20% نقاط إضافية",       mod: { rareWeightPct: 0.10, scorePct: 0.20 } },
-    { id: "bless_grd_05", cat: "greed",    title: "سبائك المخاطرة",     icon: "assets/blessings/bless_grd_05.webp", desc: "+20% فرصة سحب خامة إضافية (ضمن سقف الوعاء 20%)",   mod: { extraRollChance: 0.20 } },
-    { id: "bless_grd_06", cat: "greed",    title: "بركة قافلة السندان", icon: "assets/blessings/bless_grd_06.webp", desc: "+20% وزن خامات نادرة + +8% ضرر ضد الزعماء",        mod: { rareWeightPct: 0.20, bossDmgPct: 0.08 } }
+    { id: "bless_grd_01", cat: "greed",    title: "عين المنقّب",        icon: "assets/blessings/bless_grd_01.webp?v=152", desc: "+25% وزن سقوط الخامات النادرة في البوابات القادمة", mod: { rareWeightPct: 0.25 } },
+    { id: "bless_grd_02", cat: "greed",    title: "حقيبة الجشع",        icon: "assets/blessings/bless_grd_02.webp?v=152", desc: "+15% فرصة سحب خامة إضافية (ضمن سقف الوعاء 20%)",   mod: { extraRollChance: 0.15 } },
+    { id: "bless_grd_03", cat: "greed",    title: "صائد الشظايا",       icon: "assets/blessings/bless_grd_03.webp?v=152", desc: "+30% وزن شظايا الزعماء والمخططات النادرة",         mod: { rareWeightPct: 0.30 } },
+    { id: "bless_grd_04", cat: "greed",    title: "توهّج الكنز",        icon: "assets/blessings/bless_grd_04.webp?v=152", desc: "+10% وزن الخامات النادرة + 20% نقاط إضافية",       mod: { rareWeightPct: 0.10, scorePct: 0.20 } },
+    { id: "bless_grd_05", cat: "greed",    title: "سبائك المخاطرة",     icon: "assets/blessings/bless_grd_05.webp?v=152", desc: "+20% فرصة سحب خامة إضافية (ضمن سقف الوعاء 20%)",   mod: { extraRollChance: 0.20 } },
+    { id: "bless_grd_06", cat: "greed",    title: "بركة قافلة السندان", icon: "assets/blessings/bless_grd_06.webp?v=152", desc: "+20% وزن خامات نادرة + +8% ضرر ضد الزعماء",        mod: { rareWeightPct: 0.20, bossDmgPct: 0.08 } }
   ]);
 
   const BLESSING_MAP = {};
