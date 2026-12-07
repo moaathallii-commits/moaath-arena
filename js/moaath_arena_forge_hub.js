@@ -40,13 +40,13 @@
   };
 
   const ICON_ALIAS_MAP = {
-    wpn_brass_hourglass: "assets/forge/wpn_tome_scepter.webp",
+    wpn_brass_hourglass: "assets/forge/wpn_brass_hourglass.webp?v=157",
     wpn_combo_spark: "assets/forge/wpn_spark_sword.webp",
     wpn_silver_harvester: "assets/forge/wpn_hunter_dagger.webp",
     wpn_crimson_staff: "assets/forge/wpn_tome_scepter.webp",
     wpn_abyssal_cleaver: "assets/forge/wpn_guardian_axe.webp",
-    wpn_chrono_frost: "assets/forge/wpn_bs_rare_glacier_halberd.webp",
-    wpn_phantom_relic: "assets/hero_gear/gear_armor_rare.webp",
+    wpn_chrono_frost: "assets/forge/wpn_chrono_blade.webp?v=157",
+    wpn_phantom_relic: "assets/forge/wpn_survivor_amulet.webp?v=157",
     wpn_mythic_tempest: "assets/forge/wpn_mythic_glacier.webp",
     wpn_mythic_plague: "assets/forge/wpn_mythic_worldtree.webp",
     wpn_mythic_eclipse: "assets/forge/wpn_mythic_celestial.webp",
@@ -108,7 +108,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=155";
+      s.src = src + "?v=157";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -292,9 +292,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "4.0.0",
-    build: 155,
-    catalogVersion: "4.0.0",
+    version: "4.1.1",
+    build: 157,
+    catalogVersion: "4.1.1",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -430,10 +430,13 @@
     resolveAssetIcon(itemId) {
       const clean = String(itemId || "").replace(/[^a-zA-Z0-9_-]/g, "");
       if (!clean) return "assets/forge/mat_scrap.webp";
-      if (ICON_ALIAS_MAP[clean]) return ICON_ALIAS_MAP[clean];
+      if (ICON_ALIAS_MAP[clean]) {
+        const aliased = ICON_ALIAS_MAP[clean];
+        return (clean.startsWith("wpn_") && !aliased.includes("?v=")) ? `${aliased}?v=157` : aliased;
+      }
       if (TOOL_SVG_FALLBACKS[clean]) return TOOL_SVG_FALLBACKS[clean];
       if (clean.startsWith("bp_")) return "assets/forge/mat_mythic_blueprint.webp";
-      return `assets/forge/${clean}.webp`;
+      return clean.startsWith("wpn_") ? `assets/forge/${clean}.webp?v=157` : `assets/forge/${clean}.webp`;
     },
 
     resolveAssetFallback(itemId) {
@@ -581,8 +584,8 @@
       this._refreshHeaderStatus();
       this._updateSmartActionDots();
       const modalOpenNow = Boolean(document.getElementById("ma-forge-modal") && document.getElementById("ma-forge-modal").classList.contains("open"));
-      if (!modalOpenNow && global.AnvilValleyHub && typeof global.AnvilValleyHub.render === "function") {
-        try { global.AnvilValleyHub.render(); } catch (_) {}
+      if (!modalOpenNow && global.MoaathAnvilValley25D && typeof global.MoaathAnvilValley25D.render === "function") {
+        try { global.MoaathAnvilValley25D.render(); } catch (_) {}
       }
     },
 
@@ -691,28 +694,28 @@
 
       if (isSoloTower || tabName === "hero" || inArenaHubRoom) {
         tabsBar.style.display = "none";
-        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v4.0.0" : "🗼 غرفة البرج المستقلة • v4.0.0";
+        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v4.1.1" : "🗼 غرفة البرج المستقلة • v4.1.1";
       } else if (tabName === "forge" || tabName === "blacksmith") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "forge" || dt === "blacksmith") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v4.0.0";
+        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v4.1.1";
       } else if (tabName === "market" || tabName === "thrones") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "market" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v4.0.0";
+        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v4.1.1";
       } else {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "towers" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v4.0.0";
+        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v4.1.1";
       }
     },
 
@@ -751,7 +754,7 @@
       }
       modal.style.display = "";
       modal.classList.add("open");
-      if (global.AnvilValleyHub && typeof global.AnvilValleyHub.stopEmbers === "function") global.AnvilValleyHub.stopEmbers();
+      if (global.MoaathAnvilValley25D && typeof global.MoaathAnvilValley25D.stopEmbers === "function") global.MoaathAnvilValley25D.stopEmbers();
         // v2.4.2: Immediately sync freshest wallet coins from ArenaApp to prevent stale balance flash
         if (global.ArenaApp && global.ArenaApp.profile && typeof global.ArenaApp.profile.points === "number") {
           if (this.playerState && typeof this.playerState === "object") {
@@ -784,7 +787,7 @@
       if (global.MoaathBlacksmith3D && typeof global.MoaathBlacksmith3D.destroy === "function") global.MoaathBlacksmith3D.destroy();
       if (global.MoaathBlacksmithVoice && typeof global.MoaathBlacksmithVoice.stop === "function") global.MoaathBlacksmithVoice.stop();
       if (global.MoaathTowerAscentMap && typeof global.MoaathTowerAscentMap.stopWeather === "function") global.MoaathTowerAscentMap.stopWeather();
-      if (global.AnvilValleyHub && typeof global.AnvilValleyHub.render === "function") { try { global.AnvilValleyHub.render(); } catch (_) {} }
+      if (global.MoaathAnvilValley25D && typeof global.MoaathAnvilValley25D.render === "function") { try { global.MoaathAnvilValley25D.render(); } catch (_) {} }
       if (global.ArenaApp && typeof global.ArenaApp.syncProfile === "function") {
         global.ArenaApp.syncProfile().catch(() => {});
       }
@@ -1011,10 +1014,19 @@
           });
         });
       } else if (tab === "market") {
+        content.innerHTML = `<div id="ma-caravan-host410"></div><div id="ma-p2p-market-host410"></div>`;
+        if (global.AnvilJourneyV410) {
+          const cvHost = content.querySelector("#ma-caravan-host410");
+          if (cvHost) {
+            cvHost.innerHTML = global.AnvilJourneyV410.renderCaravanSectionHtml(this);
+            global.AnvilJourneyV410.bindCaravanButtons(cvHost, () => this.renderTab("market"));
+          }
+        }
         if (global.MoaathMarketplaceUI && typeof global.MoaathMarketplaceUI.mount === "function") {
-          global.MoaathMarketplaceUI.mount("ma-hub-content");
+          global.MoaathMarketplaceUI.mount("ma-p2p-market-host410");
         } else {
-          content.textContent = "جاري تحميل سوق اللاعبين...";
+          const mHost = content.querySelector("#ma-p2p-market-host410");
+          if (mHost) mHost.textContent = "جاري تحميل سوق اللاعبين...";
         }
       } else if (tab === "hero") {
         if (global.MoaathHeroRoomUI) global.MoaathHeroRoomUI.mount("ma-hub-content");
