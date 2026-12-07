@@ -1095,7 +1095,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.2.1 • Build #151</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.3.0 • Build #152</div>
         </div>
       </div>
 
@@ -2196,6 +2196,7 @@
 
       if (mv.totals.clearedByType.sword > 0 || mv.damage >= 18) {
         launchCrossScreenBossStrike311(mv.damage, mv.isCrit, mv.bossStunned, mv.totals.maxCombo);
+        if (window.AnvilAudioStudio) { window.AnvilAudioStudio.playCrystalPop(mv.totals.maxCombo); window.AnvilAudioStudio.playSlashStrike(mv.isCrit); }
       }
       if (mv.totals.maxCombo >= 3) {
         const bcEl = document.getElementById("tmBigCombo310");
@@ -2352,6 +2353,7 @@
         window.__TM_FLOOR_WIPE_T311__ = setTimeout(() => fwEl.classList.remove("show"), 620);
       }
       if (typeof applyTowerVisualTheme270 === "function") applyTowerVisualTheme270(engine && engine.towerId, fc.newFloor);
+      if (window.AnvilAudioStudio && engine && engine.towerId) window.AnvilAudioStudio.startMusic(engine.towerId);
       renderBoard(fc.boardAfter, true); updateHUD(fc.state);
       if (fc.isBossFloor) {
         setTimeout(() => showBossIntroModal242(fc), 260);
