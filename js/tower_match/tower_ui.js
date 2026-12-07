@@ -185,6 +185,9 @@
       body.ma-in-extraction-mode .tm-hud { margin-bottom: 2px !important; }
       body.ma-in-extraction-mode .tm-map-row { margin-bottom: 2px !important; }
       body.ma-in-extraction-mode .tm-buffs-row { height: 22px !important; min-height: 22px !important; overflow: hidden !important; }
+      body.ma-in-extraction-mode #tmGhostBar { display: none !important; height: 0 !important; margin: 0 !important; padding: 0 !important; border: none !important; }
+      .tm-stage.is-boss-rage320 { border-color: #ef4444 !important; box-shadow: 0 0 28px rgba(239,68,68,0.75), inset 0 0 18px rgba(220,38,38,0.35) !important; }
+      .tm-stage.is-boss-rage320 #tmBossImg { border-color: #ef4444 !important; box-shadow: 0 0 20px rgba(239,68,68,0.95), 0 0 10px rgba(250,204,21,0.7) !important; }
       body.ma-in-extraction-mode .tm-stage { padding: 6px 9px !important; margin-bottom: 4px !important; min-height: 104px !important; max-height: 112px !important; overflow: visible !important; }
       body.ma-in-extraction-mode .tm-avatar { width: 52px !important; height: 52px !important; box-shadow: 0 4px 14px rgba(0,0,0,0.65); }
       body.ma-in-extraction-mode #tmBossImg { width: 56px !important; height: 56px !important; border-width: 2.5px !important; }
@@ -422,7 +425,7 @@
       @keyframes tmPulseHint { from { filter: brightness(1); } to { filter: brightness(1.3); } }
       @keyframes tmFloatUp { 0% { opacity: 1; transform: translate(-50%, -15%) scale(0.92); } 100% { opacity: 0; transform: translate(-50%, -135%) scale(1.12); } }
       @keyframes tmScreenShake { 0%,100% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-4px, 2px, 0); } 50% { transform: translate3d(4px, -2px, 0); } 75% { transform: translate3d(-2px, -1px, 0); } }
-      @keyframes tmTowerClimb { 0% { transform: translate3d(0, 14px, 0); opacity: 0.45; } 100% { transform: translate3d(0, 0, 0); opacity: 1; } }
+      @keyframes tmTowerClimb { 0% { opacity: 0.55; filter: brightness(1.35); } 100% { opacity: 1; filter: brightness(1); } }
       @keyframes tmShock { from { transform: scale(0.86); opacity: 0.9; } to { transform: scale(1.05); opacity: 0; } }
     `;
     document.head.appendChild(st);
@@ -584,7 +587,8 @@
     const br = bEl.getBoundingClientRect();
     const pop = document.createElement("div");
     pop.className = "tm-boss-dmg-pop311";
-    pop.style.left = `${Math.round(br.left + br.width * 0.5 + (Math.random() - 0.5) * 26)}px`;
+    const rawPopX = Math.round(br.left + br.width * 0.5 + (Math.random() - 0.5) * 22);
+    pop.style.left = `${Math.max(54, Math.min((window.innerWidth || 360) - 54, rawPopX))}px`;
     pop.style.top = `${Math.round(br.top + br.height * 0.35)}px`;
     pop.style.fontSize = isCrit ? "22px" : (bossStunned ? "20px" : "17px");
     pop.style.color = isCrit ? "#fde047" : (bossStunned ? "#38bdf8" : "#ff8a8a");
@@ -1091,7 +1095,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.1.2 • Build #149</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.2.0 • Build #150</div>
         </div>
       </div>
 
@@ -1568,6 +1572,8 @@
     const isSup = Boolean(st.bossTheme && st.bossTheme.isSupreme);
     stage.classList.toggle("is-boss", !!st.isBossFloor);
     stage.classList.toggle("is-supreme-boss851", isSup);
+    const isBossRage320 = Boolean(st.isBossFloor && st.guardianMaxHp > 0 && (st.guardianHp / st.guardianMaxHp) <= 0.35);
+    stage.classList.toggle("is-boss-rage320", isBossRage320);
 
     const hpPct = Math.max(0, Math.min(100, (st.guardianHp / Math.max(1, st.guardianMaxHp)) * 100));
     const hpFillEl = document.getElementById("tmHpFill");
@@ -1591,6 +1597,14 @@
 
     const buffs = [];
     if (st.mode === "practice") buffs.push("🎓 تدريب مجاني");
+    if (Array.isArray(st.activeBlessings) && st.activeBlessings.length && window.AnvilRoguelikeBlessingsV3) {
+      const bm = window.AnvilRoguelikeBlessingsV3.BLESSING_MAP || {};
+      const cm = window.AnvilRoguelikeBlessingsV3.CATEGORY_META || {};
+      st.activeBlessings.slice(0, 3).forEach((bid) => {
+        const b = bm[bid];
+        if (b) buffs.push(`${(cm[b.cat] && cm[b.cat].icon) || "✨"} ${b.title}`);
+      });
+    }
     if (st.mode === "daily_boss") buffs.push("📅 الزعيم اليومي");
     if (st.overforgeLeftSec > 0) buffs.push(`🔥 صهر فائق +3 (${Math.ceil(st.overforgeLeftSec)}ث)`);
     if (st.goldenSurgeLeftSec > 0) buffs.push(`⚡ اندفاع ×1.5 (${Math.ceil(st.goldenSurgeLeftSec)}ث)`);
@@ -1643,6 +1657,8 @@
           stEl.textContent += ` • 👑 ${recVal103.toLocaleString("en-US")}`;
         }
       }
+    } else if (window.__MOAATH_EXTRACTION_ACTIVE__) {
+      if (ghostBar && ghostBar.style.display !== "none") ghostBar.style.display = "none";
     } else {
       ghostBar.style.display = "flex";
       const lbl = document.getElementById("tmGhostLabel85");
@@ -1660,9 +1676,12 @@
     const ready = st.skillCharge >= 100;
     skBtn.classList.toggle("is-ready", ready);
     document.getElementById("tmSkillFill").style.width = `${st.skillCharge}%`;
+    const cProg = Number(st.skillCubesProgress || 0);
+    const cReq = Math.max(1, Number(st.skillCubesRequired || 30));
+    const useNum = Number(st.skillUsesThisRun || 0) + 1;
     document.getElementById("tmSkillTxt").textContent = ready
       ? `⚡ فعّل «${st.persona?.skillName || "المهارة"}» الآن!`
-      : `⭐ ${st.persona?.skillName || "المهارة"}: ${st.skillCharge}%`;
+      : `⭐ ${st.persona?.skillName || "المهارة"}: ${cProg}/${cReq} مكعب (#${useNum})`;
 
     const bkBtn = document.getElementById("tmBookSkillBtn92");
     if (bkBtn) {
@@ -2372,10 +2391,10 @@
             }
             if (engine) engine.retreatSafely();
           },
-          onContinueWithBlessing: (chosenId, chosenObj) => {
+          onContinueWithBlessing: (chosenId, chosenObj, replaceIdx = -1) => {
             if (chosenObj) spawnFloatText(`🔥 ${chosenObj.title}`, "#fde047");
             if (engine) {
-              engine.continueClimbing(chosenId || null);
+              engine.continueClimbing(chosenId || null, Number.isInteger(replaceIdx) ? replaceIdx : -1);
               resetIdleHintTimer();
             }
           }

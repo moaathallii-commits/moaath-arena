@@ -162,10 +162,10 @@
       const scfg = (config.supremeConfig && typeof config.supremeConfig === "object") ? config.supremeConfig : {};
       // v2.8.3: Balanced Supreme Guardian HP (420 default) & 35% phase-1 damage rate for exciting, winnable boss duels
       this.supremeConfig = {
-        baseHp: Math.max(200, Math.min(50000, Math.round(Number(scfg.baseHp || 420)))),
+        baseHp: Math.max(400, Math.min(50000, Math.round(Number(scfg.baseHp || 1400)))),
         phase1RatePct: Math.max(1, Math.min(100, Number(scfg.phase1RatePct ?? 35))),
         rageTriggerPct: Math.max(5, Math.min(60, Number(scfg.rageTriggerPct ?? 12))),
-        phase2RatePct: Math.max(1, Math.min(50, Number(scfg.phase2RatePct ?? 12))),
+        phase2RatePct: Math.max(1, Math.min(50, Number(scfg.phase2RatePct ?? 8))),
         rageHazardSec: Math.max(1.0, Math.min(10.0, Number(scfg.rageHazardSec ?? 2.5)))
       };
       this.supremeRageThresholdHp = Math.max(1, Math.round(this.supremeConfig.baseHp * (this.supremeConfig.rageTriggerPct / 100)));
@@ -309,11 +309,11 @@
 
       const isExtStart = this._isExtractionMode();
       const extStatsStart = isExtStart ? this.getExtractionCombatStats() : null;
-      this.maxTimeSec = isExtStart ? 35 : 50;
+      this.maxTimeSec = isExtStart ? 32 : 50;
       const startBonus = this._effPassive("startTimeBonus", 0);
       const itemTimeBonus = (this.activeItem === "fuel_boost" || this.activeItem === "tower_time10") ? 10 : 0;
       const heroStartAdd = (extStatsStart && extStatsStart.heroStartTimeBonus) || 0;
-      const baseStartSec = isExtStart ? 26 : 35;
+      const baseStartSec = isExtStart ? 24 : 35;
       this.timeLeftSec = Math.min(this.maxTimeSec, baseStartSec + startBonus + itemTimeBonus + heroStartAdd);
       this._t5VoidRegenMoves = 0;
       this.overforgeLeftSec = 0;
@@ -379,6 +379,9 @@
       this.bankedSafeScore = 0;
       this.riskMultiplier = this.mode === "hardcore" ? 1.5 : 1.0;
 
+      this.skillUsesThisRun = 0;
+      this.skillCubesRequired = this._calcSkillCubesRequired(0);
+      this.skillCubesProgress = (this.activeItem === "tower_skill50") ? Math.round(this.skillCubesRequired * 0.5) : 0;
       this.skillCharge = (this.activeItem === "tower_skill50") ? 50 : 0;
       this.maxCombo = 0;
       this.totalMoves = 0;
@@ -602,7 +605,7 @@
         this.bossAttackCooldownSec = Math.min(this.bossAttackMaxSec, this.bossAttackCooldownSec + 4.0);
         label = "⏳ قارورة الزمن: تجميد الوقت وهجمات الزعيم لمدة 6 ثوانٍ!";
       } else if (id === "tool_arcane_charge") {
-        this.skillCharge = 100;
+        this.skillCubesProgress = this.skillCubesRequired || 30; this.skillCharge = 100;
         this.bookSkillUsed = false;
         this._emit("skillReady", { persona: this.persona });
         label = "🔮 الشحنة السحرية: امتلأت طاقة مهارتك بالكامل (100%)!";
@@ -611,14 +614,14 @@
         label = "🔥 إكسير الصهر الفائق: +3 مستويات سلاح (+36% ضرر) لمدة 10 ثوانٍ!";
       } else if (id === "tool_golden_surge" || id === "tool_guild_elixir") {
         this.goldenSurgeLeftSec = 12.0;
-        this.skillCharge = Math.min(100, this.skillCharge + 35);
+        this.skillCubesProgress = Math.min(this.skillCubesRequired || 30, Math.round(Number(this.skillCubesProgress || 0) + (this.skillCubesRequired || 30) * 0.35)); this.skillCharge = Math.min(100, Math.round((this.skillCubesProgress / Math.max(1, this.skillCubesRequired || 30)) * 100));
         label = "⚡ جرعة الاندفاع الذهبي: ×1.5 كومبو وشحن لمدة 12 ثانية!";
       } else if (id === "tool_bomb_defuser" || id === "tool_purify_bomb") {
         const bc = typeof this.board.clearAllTickingBombs === "function" ? this.board.clearAllTickingBombs() : 0;
         const hr = typeof this.board.revealAllHiddenTiles === "function" ? this.board.revealAllHiddenTiles() : 0;
         label = `💣 تطهير الرقعة: تفكيك ${bc} قنبلة وكشف ${hr} حجر!`;
       } else if (id === "tool_fury_draught") {
-        this.skillCharge = 100;
+        this.skillCubesProgress = this.skillCubesRequired || 30; this.skillCharge = 100;
         this.bookSkillUsed = false;
         this._emit("skillReady", { persona: this.persona });
         label = "⚡ جرعة الغضب: شحن كامل 100% للمهارة والكتاب!";
@@ -842,7 +845,7 @@
       // v104: حفظ كامل النقاط المكسورة دون أي خصم لاحق وتفعيل صحة وبوابة الغضب من إعدادات الإدارة
       this.bankedSafeScore = Math.max(this.bankedSafeScore, this.score);
       const scfg = this.supremeConfig || { baseHp: 420, phase1RatePct: 35, rageTriggerPct: 12, phase2RatePct: 12, rageHazardSec: 2.5 };
-      this.guardianMaxHp = Math.max(200, Math.round(Number(scfg.baseHp || 420)));
+      this.guardianMaxHp = Math.max(400, Math.round(Number(scfg.baseHp || 1400)));
       this.guardianHp = this.guardianMaxHp;
       this.supremeRageThresholdHp = Math.max(1, Math.round(this.guardianMaxHp * (Number(scfg.rageTriggerPct || 10) / 100)));
       this._supremeRageHazardTimer = Number(scfg.rageHazardSec || 2.0);
@@ -908,6 +911,16 @@
       }, 2100);
     }
 
+    // v3.2.0: Escalating Cube-Based Special Skill Charge (30 -> 45 -> 60 -> 75 -> 90... within a single run!)
+    _calcSkillCubesRequired(useIndex = this.skillUsesThisRun) {
+      const n = Math.max(0, Math.floor(Number(useIndex || 0)));
+      const baseNeed = 30 * (1 + 0.5 * n); // 30, 45, 60, 75, 90...
+      const isFastHero = this._effPassive("skillChargeMult", 1.0) > 1.05;
+      const heroFactor = isFastHero ? 0.90 : 1.00;
+      const helmetPct = this._isExtractionMode() ? Math.min(0.15, (this.getExtractionCombatStats().heroSkillChargeBonus || 0) * 0.5) : 0;
+      return Math.max(24, Math.round(baseNeed * heroFactor * (1 - helmetPct)));
+    }
+
     _calcFloorHp(floorNum) {
       const f = Math.max(1, Math.min(5000, Math.floor(Number(floorNum || 1))));
       const isBoss = f % 5 === 0;
@@ -917,30 +930,32 @@
         const isCentury = f % 100 === 0 && f <= 400;
         let base;
         if (f <= 5) {
-          base = 150 + (f - 1) * 55;          // F1=150, F5 boss ~536 HP (fun onboarding)
+          base = 175 + (f - 1) * 65;          // F1=175, F5 boss ~674 HP
         } else if (f <= 15) {
-          base = 370 + (f - 5) * 78;          // F10 boss ~1,102 HP, F15 boss ~1,668 HP (tension for +0!)
+          base = 500 + (f - 5) * 105;         // +35%: F10 boss ~1,589 HP, F15 boss ~2,402 HP
         } else if (f <= 25) {
-          base = 1150 + (f - 15) * 36;        // F25 boss ~2,190 HP (upgrade wall for +0!)
+          base = 1550 + (f - 15) * 55;        // F25 boss ~3,255 HP (real upgrade wall!)
+        } else if (f <= 50) {
+          base = 2100 + (f - 25) * 24;        // F50 boss ~4,185 HP
         } else if (f <= 100) {
-          base = 1510 + (f - 25) * 8.5;       // Smoothly climbs to F100 base 2,148
+          base = 2700 + (f - 50) * 15;        // F100 base 3,450 -> Century 2.2x = 7,590 HP
         } else if (f <= 300) {
-          base = 2148 + (f - 100) * 5.0;
+          base = 3450 + (f - 100) * 7.5;      // F300 base 4,950 -> Century 2.2x = 10,890 HP
         } else if (f <= 450) {
-          base = 3148 + (f - 300) * 7.5;
+          base = 4950 + (f - 300) * 11.0;     // F400 base 6,050 -> Century 2.2x = 13,310 HP!
         } else if (f <= 500) {
           const d = f - 450;
-          base = 4273 + d * 36 + Math.pow(d, 1.45) * 2.4;
+          base = 6600 + d * 48 + Math.pow(d, 1.48) * 3.0; // F500 base ~9,980 -> Summit 3.0x = ~29,940 HP!
         } else {
           const ex = f - 500;
-          base = 6511 + ex * 55 + Math.pow(ex, 1.35) * 8;
+          base = 10200 + ex * 85 + Math.pow(ex, 1.38) * 12;
         }
         const st = this.getExtractionCombatStats();
-        const tierMult = ({ 1: 1.00, 2: 1.30, 3: 1.65, 4: 2.05, 5: 2.65 })[st.towerTier] || 1.00;
+        const tierMult = ({ 1: 1.00, 2: 1.35, 3: 1.75, 4: 2.20, 5: 2.85 })[st.towerTier] || 1.00;
         let hp = base * tierMult;
-        if (isSummit) hp *= 2.00;
-        else if (isCentury) hp *= 1.70;
-        else if (isBoss) hp *= 1.45;
+        if (isSummit) hp *= 3.00;
+        else if (isCentury) hp *= 2.20;
+        else if (isBoss) hp *= 1.55;
         return Math.max(90, Math.round(hp));
       }
       const base = 90 + (f - 1) * 28 + Math.floor(Math.pow(f, 1.35) * 6);
@@ -1035,10 +1050,10 @@
           const stDrain = this.getExtractionCombatStats();
           const fl = Math.max(1, Number(this.floor || 1));
           let flAdd;
-          if (fl <= 50) flAdd = Math.min(0.40, Math.max(0, fl - 5) * 0.009);
-          else if (fl <= 450) flAdd = 0.40 + ((fl - 50) / 400) * 0.35;
-          else if (fl <= 500) flAdd = 0.75 + ((fl - 450) / 50) * 0.35;
-          else flAdd = Math.min(1.45, 1.10 + ((fl - 500) / 100) * 0.25);
+          if (fl <= 25) flAdd = Math.min(0.40, Math.max(0, fl - 3) * 0.018);
+          else if (fl <= 450) flAdd = 0.40 + ((fl - 25) / 425) * 0.65;
+          else if (fl <= 500) flAdd = 1.05 + ((fl - 450) / 50) * 0.45;
+          else flAdd = Math.min(1.85, 1.50 + ((fl - 500) / 100) * 0.30);
           const tAdd = ({ 1: 0, 2: 0.05, 3: 0.10, 4: 0.15, 5: 0.25 })[stDrain.towerTier] || 0;
           drainRate = 1 + flAdd + tAdd;
         }
@@ -1233,7 +1248,8 @@
       const weaknessMult = weaknessHit ? 1.35 : 1.0;
 
       const bombsDefused = Number(t.bombsDefused || 0);
-      const bombReflectDmg = bombsDefused > 0 ? bombsDefused * (110 + this.floor * 8) : 0;
+      // v3.2.0 Fix: Cap bomb defuse bonus strictly so bombs NEVER one-shot Century/Summit bosses!
+      const bombReflectDmg = bombsDefused > 0 ? bombsDefused * Math.min(180, Math.max(45, Math.round((this.guardianMaxHp || 500) * 0.04))) : 0;
 
       const blessSwordMult = 1 + (bMod.swordDmgPct || 0);
       const blessSpecMult = 1 + (bMod.specialDmgPct || 0);
@@ -1251,7 +1267,10 @@
       const extStats = isExtMove ? this.getExtractionCombatStats() : null;
       const surgeComboBoost = (this.goldenSurgeLeftSec > 0) ? 1.5 : 1.0;
       const extPowerMult = (extStats ? extStats.totalDmgMult : 1.0) * surgeComboBoost;
-      const baseFinalDmg = Math.max(4, Math.round(rawDmg * extPowerMult * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * (bossStunned ? 1.5 : 1)));
+      // v3.2.0 Century/Summit Boss Armor: Simple 1-combo 3-matches deal 60% damage; Combos x2+ & Specials pierce 100%!
+      const isEpicBossShield = Boolean(isExtMove && this.isBossFloor && (this.floor >= 100 && (this.floor % 100 === 0 || this.floor >= 500)));
+      const simpleMatchShieldMult = (isEpicBossShield && t.maxCombo < 2 && t.specialsTriggered === 0) ? 0.60 : 1.0;
+      const baseFinalDmg = Math.max(4, Math.round(rawDmg * extPowerMult * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * simpleMatchShieldMult * (bossStunned ? 1.5 : 1)));
       const effSupRate = (this.supremePhase === 1 && (t.specialsTriggered > 0 || t.maxCombo >= 3)) ? Math.max(0.45, this.getSupremeRate()) : this.getSupremeRate();
       const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * effSupRate)) : baseFinalDmg;
 
@@ -1277,8 +1296,7 @@
             this.miniObjective.done = true;
             miniObjCompleted = true;
             addedSec += isExtMove ? 1.5 : 4.0;
-            // v3.1.2: +22% bonus charge instead of instant 100% spam every floor!
-            this.skillCharge = Math.min(100, Math.round(this.skillCharge + 22));
+            // v3.2.0: Mini-objective grants time only — Special Skill charges strictly via destroyed cubes!
           }
         }
       }
@@ -1330,11 +1348,13 @@
         justAwakenedSupreme = true;
       }
 
+      // v3.2.0: Escalating Cube-Based Special Skill Charge (30 -> 45 -> 60 -> 75... within single run!)
       const prevReady = this.skillCharge >= 100;
-      const heroChgAdd = this._isExtractionMode() ? (this.getExtractionCombatStats().heroSkillChargeBonus || 0) : 0;
+      this.skillCubesRequired = this._calcSkillCubesRequired(this.skillUsesThisRun || 0);
       const surgeChgMult = (this.goldenSurgeLeftSec > 0) ? 1.5 : 1.0;
-      const chargeGain = Math.max(7, (byType.star * 8.0 + t.clearedCount * 1.65)) * (chargeMult + (bMod.skillChargePct || 0) + heroChgAdd) * surgeChgMult;
-      this.skillCharge = Math.min(100, Math.round(this.skillCharge + chargeGain));
+      const cubesGained = Math.max(1, Math.round((Number(t.clearedCount || 0) + Number(byType.star || 0)) * surgeChgMult));
+      this.skillCubesProgress = Math.min(this.skillCubesRequired, Number(this.skillCubesProgress || 0) + cubesGained);
+      this.skillCharge = Math.min(100, Math.round((this.skillCubesProgress / Math.max(1, this.skillCubesRequired)) * 100));
       if (!prevReady && this.skillCharge >= 100) this._emit("skillReady", { persona: this.persona });
 
       const wasFinisherReady = this.finisherReady;
@@ -1417,7 +1437,7 @@
       // Periodic real board ability trigger on every 3rd move during Tower Supreme Boss battles
       if (isExtMove && this.floor >= 500 && this.isBossFloor && !this._summitRageTriggered && this.guardianHp > 0 && this.guardianHp <= Math.round(this.guardianMaxHp * 0.35)) {
         this._summitRageTriggered = true;
-        this.bossAttackMaxSec = 6.5;
+        this.bossAttackMaxSec = 6.0;
         this.bossAttackCooldownSec = Math.min(this.bossAttackCooldownSec, 5.0);
         this.board.applyBossLocks(2);
         this.board.spawnTickingBomb(4);
@@ -1472,6 +1492,9 @@
 
     activateSkill() {
       if (this.status !== "playing" || this.skillCharge < 100) return { ok: false };
+      this.skillUsesThisRun = Number(this.skillUsesThisRun || 0) + 1;
+      this.skillCubesProgress = 0;
+      this.skillCubesRequired = this._calcSkillCubesRequired(this.skillUsesThisRun);
       this.skillCharge = 0;
       const p = this.persona, sp = p.skillPower || {};
       let boardUpdate = null, hint = null, blastRow = null, convertedCells = [];
@@ -1664,11 +1687,16 @@
       }
     }
 
-    continueClimbing(selectedPerkId = null) {
+    continueClimbing(selectedPerkId = null, replaceSlotIndex = -1) {
       if (this.status !== "boss_decision") return false;
       if (selectedPerkId && /^bless_(off|tmp|srv|grd)_0[1-6]$/.test(String(selectedPerkId))) {
         if (!Array.isArray(this.activeBlessings)) this.activeBlessings = [];
-        this.activeBlessings.push(String(selectedPerkId));
+        const MAX_BLESSINGS = 3;
+        if (this.activeBlessings.length < MAX_BLESSINGS) {
+          this.activeBlessings.push(String(selectedPerkId));
+        } else if (Number.isInteger(replaceSlotIndex) && replaceSlotIndex >= 0 && replaceSlotIndex < MAX_BLESSINGS) {
+          this.activeBlessings[replaceSlotIndex] = String(selectedPerkId);
+        }
         if (selectedPerkId === "bless_srv_05") {
           this.emergencyShufflesLeft = Math.min(5, Number(this.emergencyShufflesLeft || 0) + 1);
         }
@@ -1751,13 +1779,14 @@
       const bModAdv = this.getCappedBlessingModifiers();
       const isExtAdv = this._isExtractionMode();
       const baseRefill = isExtAdv
-        ? (afterBoss ? (this.floor >= 451 ? 5.5 : 6.5) : (this.floor <= 5 ? 4.5 : (this.floor <= 10 ? 3.5 : (this.floor >= 451 ? 1.8 : 2.5))))
+        ? (afterBoss ? (this.floor >= 451 ? 3.8 : 4.5) : (this.floor <= 5 ? 3.5 : (this.floor <= 10 ? 2.4 : (this.floor >= 451 ? 1.2 : 1.6))))
         : (afterBoss ? 18 : (this.floor <= 3 ? 11 : 9));
       if (isExtAdv) {
         const extAdvSt = this.getExtractionCombatStats();
-        const baseBossMax = this.floor >= 451
-          ? (extAdvSt.isTowerFive ? 7.0 : 7.5)
-          : (this.floor >= 301 ? (extAdvSt.isTowerFive ? 8.5 : 10.0) : (extAdvSt.isTowerFive ? 9.0 : 12.0));
+        const isCentOrSum = (this.floor >= 100 && this.floor % 100 === 0) || this.floor >= 451;
+        const baseBossMax = isCentOrSum
+          ? (extAdvSt.isTowerFive ? 6.5 : 7.5)
+          : (this.floor >= 50 ? (extAdvSt.isTowerFive ? 8.0 : 9.5) : (extAdvSt.isTowerFive ? 8.5 : 11.0));
         this.bossAttackMaxSec = Number((baseBossMax + (extAdvSt.heroBossDelaySec || 0)).toFixed(1));
         this.bossAttackCooldownSec = this.bossAttackMaxSec;
         this._summitRageTriggered = false;
@@ -1783,9 +1812,9 @@
       if (this.floor >= 4 && this.floor % 3 === 0) this.board.spawnGoldenProductTile();
       const heroHazRes = isExtAdv ? (this.getExtractionCombatStats().heroHazardResistPct || 0) : 0;
       const armorResistedIce = heroHazRes > 0 && Math.random() < heroHazRes;
-      if (armorResistedIce && this.floor >= 8 && !this.isBossFloor) {
+      if (armorResistedIce && this.floor >= 6 && !this.isBossFloor) {
         this._emit("blessingTriggered", { label: "🛡️ درع البطل صدّ تجميد الطابق!", state: this.getPublicState() });
-      } else if (isExtAdv && this.floor >= 8 && this.floor < 11 && !this.isBossFloor) {
+      } else if (isExtAdv && this.floor >= 6 && this.floor < 11 && !this.isBossFloor) {
         this.board.applyIceObstacles(1, 1);
       } else if (this.floor >= 11 && !this.isBossFloor) {
         this.board.applyIceObstacles(Math.min(4, 1 + Math.floor((this.floor - 11) / 3)), 2);
@@ -1859,7 +1888,7 @@
         feverTier: this.feverTier, bossAttackCooldownSec: Number(this.bossAttackCooldownSec.toFixed(1)),
         bossAttackMaxSec: this.bossAttackMaxSec, floorModifier: this.floorModifier,
         miniObjective: this.miniObjective, score: this.score, bankedSafeScore: this.bankedSafeScore,
-        riskMultiplier: this.riskMultiplier, skillCharge: this.skillCharge, persona: this.persona,
+        riskMultiplier: this.riskMultiplier, skillCharge: this.skillCharge, skillCubesProgress: this.skillCubesProgress || 0, skillCubesRequired: this.skillCubesRequired || 30, skillUsesThisRun: this.skillUsesThisRun || 0, persona: this.persona,
         maxCombo: this.maxCombo, totalMoves: this.totalMoves, floorsCleared: this.floorsCleared,
         bossesDefeated: this.bossesDefeated, emergencyShufflesLeft: this.emergencyShufflesLeft,
         activeItem: this.activeItem, opponentTargetScore: this.opponentTargetScore,

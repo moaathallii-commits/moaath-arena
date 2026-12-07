@@ -198,6 +198,13 @@
     }
   }
 
+  const SHARD_COLORS_320 = {
+    sword: 0xef4444, clock: 0x38bdf8, emerald: 0x22c55e,
+    star: 0xc084fc, coin: 0xfacc15, bolt: 0xfde047,
+    wild: 0xffffff, bomb: 0xf97316, row_blast: 0xfb923c, col_blast: 0x60a5fa
+  };
+  const shatterShards320 = [];
+
   function spawnPopBurst(texKey, x, y, cellW) {
     if (!popLayer || !textures) return;
     const sp = popPool.length ? popPool.pop() : new window.PIXI.Sprite();
@@ -207,10 +214,42 @@
     sp.height = cellW;
     sp.x = x;
     sp.y = y;
-    sp.alpha = 0.92;
+    sp.alpha = 0.95;
     sp.visible = true;
     popLayer.addChild(sp);
-    poppingSprites.push({ sp, baseW: cellW, life: 0, maxLife: 0.15 });
+    poppingSprites.push({ sp, baseW: cellW, life: 0, maxLife: 0.16 });
+
+    // v3.2.0 AAA++ Elemental Shatter Shards + Mini Shockwave Ring (capped for solid 60fps!)
+    if (vfxLayer && window.PIXI && shatterShards320.length < 72 && !document.body.classList.contains('lite-fx')) {
+      const colHex = SHARD_COLORS_320[texKey] || 0xfacc15;
+      const ringG = new window.PIXI.Graphics();
+      ringG.lineStyle(2.5, colHex, 0.95);
+      ringG.drawCircle(0, 0, cellW * 0.24);
+      ringG.x = x;
+      ringG.y = y;
+      ringG.blendMode = window.PIXI.BLEND_MODES.ADD;
+      vfxLayer.addChild(ringG);
+      shatterShards320.push({ g: ringG, isRing: true, vx: 0, vy: 0, rot: 0, life: 0, maxLife: 0.22 });
+      for (let s = 0; s < 4; s++) {
+        const ang = (s / 4) * Math.PI * 2 + (Math.random() - 0.5) * 0.7;
+        const spd = 95 + Math.random() * 115;
+        const sh = new window.PIXI.Graphics();
+        sh.beginFill(s === 0 ? 0xffffff : colHex, 0.96);
+        sh.drawPolygon([-3.5, 0, 0, -5.5, 3.5, 0, 0, 4.5]);
+        sh.endFill();
+        sh.x = x;
+        sh.y = y;
+        sh.blendMode = window.PIXI.BLEND_MODES.ADD;
+        vfxLayer.addChild(sh);
+        shatterShards320.push({
+          g: sh, isRing: false,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 35,
+          rot: (Math.random() - 0.5) * 14,
+          life: 0, maxLife: 0.26 + Math.random() * 0.10
+        });
+      }
+    }
   }
 
   function clearPopSprites() {
@@ -550,6 +589,30 @@
         item.sp.visible = false;
         if (popPool.length < 64) popPool.push(item.sp);
         poppingSprites.splice(i, 1);
+      }
+    }
+
+    for (let i = shatterShards320.length - 1; i >= 0; i--) {
+      const sh = shatterShards320[i];
+      sh.life += dt;
+      const u = sh.life / sh.maxLife;
+      if (u >= 1) {
+        if (sh.g.parent) sh.g.parent.removeChild(sh.g);
+        sh.g.destroy();
+        shatterShards320.splice(i, 1);
+        continue;
+      }
+      if (sh.isRing) {
+        const sc = 1 + u * 2.1;
+        sh.g.scale.set(sc);
+        sh.g.alpha = (1 - u) * 0.85;
+      } else {
+        sh.g.x += sh.vx * dt;
+        sh.g.y += sh.vy * dt;
+        sh.vy += 320 * dt;
+        sh.g.rotation += sh.rot * dt;
+        sh.g.scale.set(1 - u * 0.45);
+        sh.g.alpha = 1 - u;
       }
     }
 
@@ -968,7 +1031,7 @@
   }
 
   window.TowerPixiBoard99 = {
-    version: '3.1.2',
+    version: '3.2.0',
     playBossAbilityFx,
     triggerBoardShake,
     launchAttackProjectiles,
