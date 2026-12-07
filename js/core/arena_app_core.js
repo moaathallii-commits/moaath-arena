@@ -1859,39 +1859,94 @@ const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
           const pc = document.getElementById('profile-chars'); if (pc) pc.classList.remove('hidden');
           return;
         }
-        const unlocked = new Set((p.unlockedCharacters || ['hero_kael']).map((id) => window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(id) : id));
+        const unlockedVips = Array.isArray(p.unlockedVips) ? p.unlockedVips : [];
+        const unlockedMap = p.unlockedChars || {};
+        const unlockedList = Array.isArray(p.unlockedCharacters) ? p.unlockedCharacters : [];
+        const prices = p.charPrices || (p.config && p.config.charPrices) || {};
         const activeId = window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(p.activeCharacterId) : (p.activeCharacterId || 'hero_kael');
-        const listHtml = chars.map((ch) => {
+
+        const isHeroUnlocked = (ch) => {
           const cid = window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(ch.id) : ch.id;
-          const isUnl = unlocked.has(cid) || unlocked.has(ch.id) || ch.id === 'hero_kael' || ch.id === 'buddy';
+          if (ch.tier !== 'vip') return true;
+          return unlockedVips.includes(ch.id) || unlockedVips.includes(cid) || Boolean(unlockedMap[ch.id] || unlockedMap[cid]) || unlockedList.includes(ch.id) || unlockedList.includes(cid);
+        };
+
+        const openHeroPreview410 = (ch) => {
+          const cid = window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(ch.id) : ch.id;
+          const isUnl = isHeroUnlocked(ch);
           const isAct = cid === activeId;
           const img = (window.ArenaVoice && window.ArenaVoice.getCharImgUrl) ? window.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.webp`;
-          return `<button type="button" class="ma-hs311-btn" data-cid="${ch.id}" data-unl="${isUnl ? '1' : '0'}" style="padding:8px 6px;border-radius:11px;border:1.5px solid ${isAct ? '#facc15' : (isUnl ? '#38bdf866' : '#334155')};background:${isAct ? 'rgba(250,204,21,0.16)' : '#0b1120'};color:#fff;text-align:center;cursor:pointer;opacity:${isUnl ? '1' : '0.68'};">
-            <img src="${img}" alt="${ch.name}" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:1.5px solid ${isAct ? '#fde047' : '#475569'};" onerror="this.src='./assets/chars/hero_kael.webp'" />
-            <div style="font-size:10.5px;font-weight:900;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ch.name}</div>
-            <div style="font-size:9px;color:${isAct ? '#fde047' : (isUnl ? '#4ade80' : '#94a3b8')};font-weight:800;">${isAct ? '✓ نشط' : (isUnl ? 'اختيار' : (ch.costPts ? `🔒 ${ch.costPts} 🔥/🪙` : `🔒 ${ch.unlockXp || 500} XP`))}</div>
+          const vipPrice = ch.tier === 'vip' ? Math.max(0, Number(prices[ch.id] ?? ch.price ?? 0)) : 0;
+          const ab = (window.ArenaWarriorAbilities45 && window.ArenaWarriorAbilities45.catalog && (window.ArenaWarriorAbilities45.catalog[cid] || window.ArenaWarriorAbilities45.catalog[ch.id])) || null;
+          const previewCard = hub.showModal(`
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <button type="button" id="ma-hp410-back" style="padding:4px 10px;border-radius:8px;border:1px solid #38bdf888;background:#0b1120;color:#bae6fd;font-size:11px;font-weight:800;cursor:pointer;">→ الأبطال الـ 18</button>
+              <span style="font-size:10.5px;padding:2px 8px;border-radius:999px;background:${ch.tier === 'vip' ? 'rgba(250,204,21,0.2)' : 'rgba(56,189,248,0.16)'};color:${ch.tier === 'vip' ? '#fde047' : '#7dd3fc'};font-weight:900;">${ch.tier === 'vip' ? '👑 بطل نخبة VIP' : '⚔️ بطل أساسي مفتوح'}</span>
+              <button type="button" id="ma-hp410-close" style="padding:4px 9px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
+            </div>
+            <div style="text-align:center;padding:8px 4px;">
+              <img src="${img}" alt="${ch.name}" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid ${ch.tier === 'vip' ? '#facc15' : '#38bdf8'};box-shadow:0 0 24px ${ch.tier === 'vip' ? 'rgba(250,204,21,0.45)' : 'rgba(56,189,248,0.4)'};" onerror="this.src='./assets/chars/hero_kael.webp'" />
+              <div style="font-size:15px;font-weight:900;color:#fff;margin-top:8px;">${ch.name}</div>
+              <div style="margin:8px 0;padding:9px;border-radius:12px;background:#0b1120;border:1px solid #334155;text-align:right;">
+                <div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:3px;">⚡ المهارة: ${(ab && ab.title) || 'الضربة الخاصة'}</div>
+                <div style="font-size:11px;color:#cbd5e1;line-height:1.55;">${ch.skillDesc || (ab && ab.effect) || 'مهارة قتالية خاصة تُشحن بالمكعبات داخل البرج.'}</div>
+              </div>
+              <button type="button" id="ma-hp410-voice" style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #38bdf888;border-radius:10px;background:rgba(56,189,248,0.14);color:#bae6fd;font-size:11.5px;font-weight:900;cursor:pointer;">🔊 جرّب صوت البطل الآن</button>
+              ${isAct
+                ? `<button type="button" disabled style="width:100%;padding:11px;border:1px solid #22c55e88;border-radius:10px;background:rgba(34,197,94,0.18);color:#86efac;font-size:12.5px;font-weight:900;">✅ هذا هو بطلك النشط حالياً</button>`
+                : isUnl
+                  ? `<button type="button" id="ma-hp410-select" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0b1120;font-size:12.5px;font-weight:900;cursor:pointer;">⚔️ تفعيل هذا البطل الآن</button>`
+                  : vipPrice > 0
+                    ? `<button type="button" id="ma-hp410-buy" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#facc15,#d97706);color:#0b1120;font-size:12.5px;font-weight:900;cursor:pointer;">🛒 فتح بطل VIP (${vipPrice.toLocaleString('en-US')} سبيكة)</button>`
+                    : `<div style="padding:10px;border-radius:10px;background:rgba(250,204,21,0.1);border:1px dashed #facc1588;color:#fde047;font-size:11.5px;font-weight:800;">🎁 بطل نخبة حصري — يُفتح عبر أحداث ومكافآت الإدارة!</div>`}
+            </div>
+          `);
+          const backBtn = previewCard.querySelector('#ma-hp410-back'); if (backBtn) backBtn.onclick = () => this.openHeroSwitcherFromRoom311();
+          const clBtn = previewCard.querySelector('#ma-hp410-close'); if (clBtn) clBtn.onclick = () => hub.closeModal();
+          const vBtn = previewCard.querySelector('#ma-hp410-voice');
+          if (vBtn) vBtn.onclick = () => { if (window.ArenaVoice && window.ArenaVoice.preview) window.ArenaVoice.preview(ch.id, 'welcome'); };
+          const selBtn = previewCard.querySelector('#ma-hp410-select');
+          if (selBtn) selBtn.onclick = async () => {
+            selBtn.disabled = true; selBtn.textContent = '⏳ جاري التفعيل...';
+            if (typeof this.selectCharacter === 'function') await this.selectCharacter(ch.id);
+            hub.closeModal();
+            hub.renderTab('hero');
+          };
+          const buyBtn = previewCard.querySelector('#ma-hp410-buy');
+          if (buyBtn) buyBtn.onclick = async () => {
+            buyBtn.disabled = true; buyBtn.textContent = '⏳ جاري الفتح...';
+            if (typeof this.buyCharacter === 'function') await this.buyCharacter(ch.id);
+            hub.closeModal();
+            hub.renderTab('hero');
+          };
+        };
+
+        const listHtml = chars.map((ch) => {
+          const cid = window.normalizeAnvilHeroId ? window.normalizeAnvilHeroId(ch.id) : ch.id;
+          const isUnl = isHeroUnlocked(ch);
+          const isAct = cid === activeId;
+          const vipPrice = ch.tier === 'vip' ? Math.max(0, Number(prices[ch.id] ?? ch.price ?? 0)) : 0;
+          const img = (window.ArenaVoice && window.ArenaVoice.getCharImgUrl) ? window.ArenaVoice.getCharImgUrl(cid) : `./assets/chars/${cid}.webp`;
+          return `<button type="button" class="ma-hs311-btn" data-cid="${ch.id}" style="padding:8px 5px;border-radius:11px;border:1.5px solid ${isAct ? '#facc15' : (isUnl ? '#38bdf866' : '#334155')};background:${isAct ? 'rgba(250,204,21,0.16)' : '#0b1120'};color:#fff;text-align:center;cursor:pointer;opacity:${isUnl ? '1' : '0.82'};">
+            <img src="${img}" alt="${ch.name}" style="width:46px;height:46px;border-radius:50%;object-fit:cover;border:1.5px solid ${isAct ? '#fde047' : (ch.tier === 'vip' ? '#f59e0b' : '#38bdf8')};" onerror="this.src='./assets/chars/hero_kael.webp'" />
+            <div style="font-size:10px;font-weight:900;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ch.name.split('-')[0].trim()}</div>
+            <div style="font-size:8.8px;color:${isAct ? '#fde047' : (isUnl ? '#4ade80' : '#fbbf24')};font-weight:800;">${isAct ? '✓ نشط' : (isUnl ? 'معاينة واختيار' : (vipPrice > 0 ? `🔒 ${vipPrice} 🪙` : '🎁 VIP حصري'))}</div>
           </button>`;
         }).join('');
         const card = hub.showModal(`
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong style="color:#fde047;font-size:14.5px;">🎭 اختيار وتبديل البطل (18 بطلاً)</strong>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="color:#fde047;font-size:14.5px;">🎭 أبطال السندان (18 بطلاً)</strong>
             <button type="button" id="ma-hs311-close" style="padding:4px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;cursor:pointer;">✕</button>
           </div>
+          <div style="font-size:10.5px;color:#94a3b8;margin-bottom:8px;">اضغط على أي بطل لمعاينة مهارته وسماع صوته أو تفعيله فوراً (9 أبطال أساسيين مفتوحون مجاناً!).</div>
           <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;">${listHtml}</div>
         `);
         const cl = card.querySelector('#ma-hs311-close'); if (cl) cl.onclick = () => hub.closeModal();
         card.querySelectorAll('.ma-hs311-btn').forEach((b) => {
-          b.onclick = async () => {
+          b.onclick = () => {
             const cid = b.getAttribute('data-cid');
-            const isUnl = b.getAttribute('data-unl') === '1';
-            hub.closeModal();
-            if (isUnl && typeof this.selectCharacter === 'function') {
-              await this.selectCharacter(cid);
-              hub.renderTab('hero');
-            } else if (typeof this.buyCharacter === 'function') {
-              await this.buyCharacter(cid);
-              hub.renderTab('hero');
-            }
+            const found = chars.find((x) => x.id === cid);
+            if (found) openHeroPreview410(found);
           };
         });
       };
@@ -2759,8 +2814,8 @@ const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
 
       // 1. Hide header wallet buttons before login; show them after login
       function updateHeaderAuthVisibility() {
-        const loggedIn = Boolean(ArenaApp.token && ArenaApp.profile);
-        document.querySelectorAll('header .wallet-badge, header .hdr-act-btn:not([title="دليل اللعبة"])').forEach((el) => {
+        const loggedIn = Boolean(ArenaApp.token || ArenaApp.profile);
+        document.querySelectorAll('header .wallet-badge, header .hdr-act-btn').forEach((el) => {
           el.classList.toggle('hidden', !loggedIn);
         });
       }
@@ -5579,7 +5634,8 @@ ${shareUrl}`;
         z-index: 12 !important;
         border-radius: 10px;
       }
-      #smartHintCanvasOverlay43 {
+      #smartHintCanvasOverlay43, #smartHintToast43 { display: none !important; opacity: 0 !important; pointer-events: none !important; }
+      #smartHintCanvasOverlay43_legacy {
         position: fixed;
         pointer-events: none;
         z-index: 940;

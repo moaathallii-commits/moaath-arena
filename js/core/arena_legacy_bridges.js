@@ -1,10 +1,10 @@
 // Anvil Towers v3.3.0 — Consolidated Core Bridges & Init Module
 // v1.6.0 (Build #105) Version Metadata — prevents legacy #96 (v1.0.0) false update prompt
-    window.MOAATH_ARENA_VERSION = { versionName: '4.1.1', versionCode: 157, build: 157, catalogVersion: '4.1.1' };
-    window.ARENA_APP_VERSION_NAME = '4.1.1';
-    window.ARENA_APP_VERSION_CODE = 157;
-    window.APP_VERSION_NAME = '4.1.1';
-    window.APP_VERSION_CODE = 157;
+    window.MOAATH_ARENA_VERSION = { versionName: '4.2.0', versionCode: 158, build: 158, catalogVersion: '4.2.0' };
+    window.ARENA_APP_VERSION_NAME = '4.2.0';
+    window.ARENA_APP_VERSION_CODE = 158;
+    window.APP_VERSION_NAME = '4.2.0';
+    window.APP_VERSION_CODE = 158;
 
 // --- Bridge Chunk ---
 if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
@@ -458,7 +458,7 @@ function openSkillBookFallback58(tab) {
 
 // --- Bridge Chunk ---
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 157;
+  const CURRENT_BUILD_CODE = 158;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -531,7 +531,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '4.1.1',
+            appVersion: '4.2.0',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
