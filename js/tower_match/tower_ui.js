@@ -201,6 +201,11 @@
       @keyframes tmBossDmgPop311 { 0% { opacity: 0; transform: translate(-50%, -20%) scale(0.55); } 18% { opacity: 1; transform: translate(-50%, -62%) scale(1.18); } 65% { opacity: 1; transform: translate(-50%, -95%) scale(1.02); } 100% { opacity: 0; transform: translate(-50%, -135%) scale(0.88); } }
       #tmFloorWipe311 { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) scale(0.75); z-index: 42; pointer-events: none; padding: 7px 20px; border-radius: 999px; background: linear-gradient(90deg, rgba(15,23,42,0.2), rgba(15,23,42,0.88), rgba(15,23,42,0.2)); border-top: 1.5px solid #4ade80; border-bottom: 1.5px solid #4ade80; color: #86efac; font-size: 16px; font-weight: 900; text-shadow: 0 2px 10px #000; opacity: 0; transition: transform 0.22s ease, opacity 0.25s ease; white-space: nowrap; }
       #tmFloorWipe311.show { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+      /* v3.1.2 Hero Skill Cut-In Banner & Freeze Crystalline Frame */
+      #tmSkillCutIn312 { position: fixed; left: 50%; top: 27%; transform: translate(-50%, -50%) scale(0.75); z-index: 2150050; pointer-events: none; display: flex; align-items: center; gap: 9px; padding: 7px 16px 7px 10px; border-radius: 999px; background: linear-gradient(135deg, rgba(11,17,32,0.96), rgba(30,41,59,0.94)); border: 2px solid #facc15; box-shadow: 0 10px 30px rgba(0,0,0,0.85), 0 0 22px rgba(250,204,21,0.5); opacity: 0; transition: transform 0.2s cubic-bezier(0.2, 1.35, 0.35, 1), opacity 0.22s ease; direction: rtl; }
+      #tmSkillCutIn312.show { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+      #tmSkillCutIn312 img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid #fde047; flex-shrink: 0; }
+      #moaathTowerOverlay.is-frost-skill312 .tm-board-box { border-color: #38bdf8 !important; box-shadow: 0 0 36px rgba(56,189,248,0.82), inset 0 0 28px rgba(186,230,253,0.45) !important; }
       #tmCombatBanner941, .tm-combat-banner941 { top: auto !important; bottom: 96px !important; opacity: 0.92 !important; pointer-events: none !important; }
       body.ma-in-extraction-mode .tm-board-wrap { padding: 1px 0 !important; }
       body.ma-in-extraction-mode .tm-board-box { width: min(96vw, 412px, 46vh) !important; height: min(128vw, 548px, 61vh) !important; max-height: 100% !important; }
@@ -555,7 +560,7 @@
   // ============================================================================
   // v3.1.1 AAA+ FULL-OVERLAY COMBAT FX ENGINE (Projectiles + Diagonal Slash + Sparks)
   // ============================================================================
-  const __fx311 = { raf: null, projs: [], slashes: [], sparks: [], lastTs: 0 };
+  const __fx311 = { raf: null, projs: [], slashes: [], sparks: [], beams: [], rings: [], clocks: [], lastTs: 0 };
 
   function ensureFxOverlayCanvas311() {
     const cv = document.getElementById("tmFxOverlayCanvas311");
@@ -717,12 +722,226 @@
     }
     ctx.restore();
 
-    if (__fx311.projs.length || __fx311.slashes.length || __fx311.sparks.length) {
+    // 4. Full-Row Beams / Jagged Lightning Bolts (blast_row skills)
+    for (let i = __fx311.beams.length - 1; i >= 0; i--) {
+      const bm = __fx311.beams[i];
+      bm.life += dt;
+      if (bm.life < 0) continue;
+      const u = bm.life / bm.maxLife;
+      if (u >= 1) { __fx311.beams.splice(i, 1); continue; }
+      const alpha = u < 0.2 ? (u / 0.2) : (1 - (u - 0.2) / 0.8);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      const pts = [];
+      const segs = bm.jagged ? 9 : 2;
+      for (let s = 0; s <= segs; s++) {
+        const f = s / segs;
+        const px = bm.x1 + (bm.x2 - bm.x1) * f;
+        const py = bm.y1 + (bm.y2 - bm.y1) * f;
+        const jitter = (bm.jagged && s > 0 && s < segs) ? ((Math.sin(s * 17.3 + bm.seed + u * 24) * 14)) : 0;
+        pts.push([px + (bm.vertical ? jitter : 0), py + (bm.vertical ? 0 : jitter)]);
+      }
+      ctx.strokeStyle = bm.color;
+      ctx.lineWidth = bm.width * (1 - u * 0.55);
+      ctx.beginPath();
+      pts.forEach(([x, y], idxP) => idxP === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = Math.max(2, bm.width * 0.36 * (1 - u * 0.6));
+      ctx.beginPath();
+      pts.forEach(([x, y], idxP) => idxP === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. Expanding Runic Rings (convert_swords / orbital insight / shield pulse)
+    for (let i = __fx311.rings.length - 1; i >= 0; i--) {
+      const rg = __fx311.rings[i];
+      rg.life += dt;
+      if (rg.life < 0) continue;
+      const u = rg.life / rg.maxLife;
+      if (u >= 1) { __fx311.rings.splice(i, 1); continue; }
+      const rad = rg.r0 + (rg.r1 - rg.r0) * (1 - Math.pow(1 - u, 2.2));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, (1 - u) * 0.95);
+      ctx.strokeStyle = rg.color;
+      ctx.lineWidth = Math.max(1.5, rg.lw * (1 - u * 0.6));
+      if (rg.dashed) ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.arc(rg.x, rg.y, rad, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6. Giant Runic Time-Freeze Clock (freeze_and_dmg skills)
+    for (let i = __fx311.clocks.length - 1; i >= 0; i--) {
+      const cl = __fx311.clocks[i];
+      cl.life += dt;
+      const u = cl.life / cl.maxLife;
+      if (u >= 1) { __fx311.clocks.splice(i, 1); continue; }
+      const alpha = u < 0.2 ? (u / 0.2) : (u > 0.72 ? (1 - (u - 0.72) / 0.28) : 1);
+      const sc = 0.72 + 0.32 * Math.min(1, u * 3.5);
+      ctx.save();
+      ctx.translate(cl.x, cl.y);
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = Math.max(0, alpha * 0.92);
+      ctx.strokeStyle = cl.color;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke();
+      for (let t = 0; t < 12; t++) {
+        const a = (t / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 46, Math.sin(a) * 46);
+        ctx.lineTo(Math.cos(a) * 53, Math.sin(a) * 53);
+        ctx.stroke();
+      }
+      // Clock hands halting dramatically
+      const sweep = Math.min(1, u * 2.8);
+      const aMin = -Math.PI / 2 + (1 - Math.pow(1 - sweep, 3)) * 1.4;
+      const aHr = -Math.PI / 2 - 0.65;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 4; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(aMin) * 38, Math.sin(aMin) * 38); ctx.stroke();
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(aHr) * 24, Math.sin(aHr) * 24); ctx.stroke();
+      ctx.restore();
+    }
+
+    if (__fx311.projs.length || __fx311.slashes.length || __fx311.sparks.length || __fx311.beams.length || __fx311.rings.length || __fx311.clocks.length) {
       __fx311.raf = requestAnimationFrame(stepFxOverlay311);
     } else {
       ctx.clearRect(0, 0, w, h);
       __fx311.raf = null;
       __fx311.lastTs = 0;
+    }
+  }
+
+
+  function playHeroSkillVfx312(sk) {
+    if (!sk || !sk.persona) return;
+    const p = sk.persona;
+    const color = p.vfxColor || "#facc15";
+    const theme = p.vfxTheme || "fire_cleave";
+    const boardBox = document.querySelector(".tm-board-box");
+    const bossEl = document.getElementById("tmBossImg");
+    const heroEl = document.getElementById("tmHeroImg");
+    const ov = document.getElementById("moaathTowerOverlay");
+
+    // 1. Sleek Non-Blocking Hero Skill Cut-In Banner
+    const cutEl = document.getElementById("tmSkillCutIn312");
+    if (cutEl) {
+      const cImg = document.getElementById("tmSkillCutImg312");
+      const cNm = document.getElementById("tmSkillCutName312");
+      const cSub = document.getElementById("tmSkillCutSub312");
+      if (cImg && heroEl) cImg.src = heroEl.src;
+      if (cNm) { cNm.textContent = `⚡ ${p.skillName}!`; cNm.style.color = color; }
+      const subParts = [];
+      if (sk.directDmg > 0) subParts.push(`-${sk.directDmg} ضرر`);
+      if (sk.addedSec > 0) subParts.push(`+${sk.addedSec}ث`);
+      if (sk.freezeSec > 0) subParts.push(`❄️ تجميد ${sk.freezeSec}ث`);
+      if (Array.isArray(sk.convertedCells) && sk.convertedCells.length) subParts.push(`⚔️ ${sk.convertedCells.length} سيوف`);
+      if (cSub) cSub.textContent = subParts.join(" • ") || p.quote || "";
+      cutEl.style.borderColor = color;
+      cutEl.style.boxShadow = `0 10px 30px rgba(0,0,0,0.85), 0 0 24px ${color}88`;
+      cutEl.classList.add("show");
+      if (window.__TM_SKILL_CUT_T312__) clearTimeout(window.__TM_SKILL_CUT_T312__);
+      window.__TM_SKILL_CUT_T312__ = setTimeout(() => cutEl.classList.remove("show"), 780);
+    }
+
+    if (!boardBox || !bossEl) return;
+    const br = boardBox.getBoundingClientRect();
+    const tr = bossEl.getBoundingClientRect();
+    const hr = heroEl ? heroEl.getBoundingClientRect() : { left: br.left + 30, top: tr.top, width: 44, height: 44 };
+    const bx = tr.left + tr.width * 0.5;
+    const by = tr.top + tr.height * 0.5;
+    const hx = hr.left + hr.width * 0.5;
+    const hy = hr.top + hr.height * 0.5;
+    const cx = br.left + br.width * 0.5;
+    const cy = br.top + br.height * 0.5;
+
+    if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.triggerBoardShake === "function") {
+      window.TowerPixiBoard99.triggerBoardShake(5.0, 0.20);
+    }
+
+    // 2. Archetype + Element Specific 60fps Canvas Choreography
+    if (p.skillType === "blast_row") {
+      const rowIdx = typeof sk.blastRow === "number" ? sk.blastRow : 3;
+      const rowY = br.top + ((rowIdx + 0.5) / 8) * br.height;
+      const isStorm = theme === "storm_bolt";
+      const isLava = theme === "lava_wave";
+      // Horizontal blast across exact row
+      __fx311.beams.push({ x1: br.left - 8, y1: rowY, x2: br.right + 8, y2: rowY, color, width: isLava ? 34 : 26, jagged: isStorm, vertical: false, seed: Math.random() * 10, life: 0, maxLife: 0.42 });
+      if (isStorm) {
+        // Sky thunderbolt crashing directly onto Boss!
+        __fx311.beams.push({ x1: bx + (Math.random() - 0.5) * 20, y1: 0, x2: bx, y2: by + 10, color, width: 22, jagged: true, vertical: true, seed: Math.random() * 10, life: -0.06, maxLife: 0.38 });
+      } else {
+        // Rising elemental wave / celestial beam onto Boss
+        __fx311.beams.push({ x1: cx, y1: rowY, x2: bx, y2: by, color, width: 18, jagged: false, vertical: false, seed: 1, life: -0.05, maxLife: 0.36 });
+      }
+      __fx311.rings.push({ x: cx, y: rowY, r0: 14, r1: br.width * 0.6, color, lw: 6, dashed: false, life: 0, maxLife: 0.38 });
+      for (let i = 0; i < 18; i++) {
+        __fx311.sparks.push({ x: br.left + Math.random() * br.width, y: rowY + (Math.random() - 0.5) * 16, vx: (Math.random() - 0.5) * 160, vy: -80 - Math.random() * 190, r: 3.5, color: i % 2 ? "#ffffff" : color, life: 0, maxLife: 0.45 });
+      }
+      setTimeout(() => {
+        spawnBossSlash311(bx, by, color, true);
+        if (sk.directDmg > 0) spawnBossDamagePop311(sk.directDmg, true, false);
+      }, 120);
+    } else if (p.skillType === "convert_swords" || p.skillType === "convert_and_dmg") {
+      const cells = Array.isArray(sk.convertedCells) && sk.convertedCells.length ? sk.convertedCells : [{ r: 2, c: 1 }, { r: 3, c: 4 }, { r: 5, c: 2 }, { r: 6, c: 4 }];
+      cells.forEach((cell, idxC) => {
+        const tx = br.left + ((Number(cell.c || 0) + 0.5) / 6) * br.width;
+        const ty = br.top + ((Number(cell.r || 0) + 0.5) / 8) * br.height;
+        __fx311.projs.push({
+          sx: hx, sy: hy, tx, ty,
+          cx: (hx + tx) * 0.5 + (idxC % 2 === 0 ? -70 : 70),
+          cy: (hy + ty) * 0.45,
+          t: -idxC * 0.06, dur: 0.28, color, isCrit: true, hitDone: false,
+          onHit: (rx, ry) => {
+            __fx311.rings.push({ x: rx, y: ry, r0: 6, r1: 38, color, lw: 4.5, dashed: true, life: 0, maxLife: 0.36 });
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * Math.PI * 2;
+              __fx311.sparks.push({ x: rx, y: ry, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, r: 2.6, color: k % 2 ? "#fff" : color, life: 0, maxLife: 0.30 });
+            }
+          }
+        });
+      });
+      // Simultaneous blade strike on Boss
+      launchCrossScreenBossStrike311(sk.directDmg || 55, true, false, 3);
+    } else if (p.skillType === "freeze_and_dmg" || p.skillType === "freeze_time") {
+      // Giant Runic Freeze Clock + Crystalline Frost Board Frame + Falling Crystals
+      __fx311.clocks.push({ x: cx, y: cy, color, life: 0, maxLife: 0.85 });
+      __fx311.rings.push({ x: cx, y: cy, r0: 25, r1: br.width * 0.68, color, lw: 5.5, dashed: true, life: 0, maxLife: 0.55 });
+      for (let i = 0; i < 20; i++) {
+        __fx311.sparks.push({ x: br.left + Math.random() * br.width, y: br.top + Math.random() * br.height * 0.6, vx: (Math.random() - 0.5) * 45, vy: 40 + Math.random() * 95, r: 3.4, color: i % 2 ? "#e0f2fe" : color, life: 0, maxLife: 0.62 });
+      }
+      if (ov) {
+        ov.classList.add("is-frost-skill312");
+        if (window.__TM_FROST_T312__) clearTimeout(window.__TM_FROST_T312__);
+        window.__TM_FROST_T312__ = setTimeout(() => ov.classList.remove("is-frost-skill312"), Math.max(1500, (sk.freezeSec || 4) * 1000));
+      }
+      setTimeout(() => {
+        spawnBossSlash311(bx, by, color, false);
+        if (sk.directDmg > 0) spawnBossDamagePop311(sk.directDmg, false, true);
+      }, 150);
+    } else {
+      // hint_and_time: Giant Fire Cleave (Kael) or Rotating Golden/Cosmic Insight Rings (Darius / Orion)
+      if (theme === "fire_cleave") {
+        __fx311.beams.push({ x1: br.left + 20, y1: br.bottom - 30, x2: bx, y2: by, color: "#f97316", width: 28, jagged: false, vertical: false, seed: 2, life: 0, maxLife: 0.34 });
+        __fx311.rings.push({ x: bx, y: by, r0: 10, r1: 72, color: "#fde047", lw: 5, dashed: false, life: -0.05, maxLife: 0.36 });
+      } else {
+        __fx311.rings.push({ x: cx, y: cy, r0: 18, r1: br.width * 0.55, color, lw: 5, dashed: true, life: 0, maxLife: 0.50 });
+        __fx311.rings.push({ x: cx, y: cy, r0: 36, r1: br.width * 0.42, color: "#ffffff", lw: 3, dashed: false, life: -0.08, maxLife: 0.45 });
+      }
+      launchCrossScreenBossStrike311(sk.directDmg || 60, true, false, 4);
+    }
+
+    if (!__fx311.raf) {
+      __fx311.lastTs = 0;
+      __fx311.raf = requestAnimationFrame(stepFxOverlay311);
     }
   }
 
@@ -822,6 +1041,7 @@
         </div>
 
         <canvas id="tmFxOverlayCanvas311"></canvas>
+        <div id="tmSkillCutIn312"><img id="tmSkillCutImg312" src="./assets/chars/hero_kael.webp" alt="" /><div><div id="tmSkillCutName312" style="font-size:13.5px;font-weight:900;color:#fde047;line-height:1.2;"></div><div id="tmSkillCutSub312" style="font-size:10px;font-weight:800;color:#e2e8f0;"></div></div></div>
         <div id="tmStage" class="tm-stage">
           <div class="tm-arena-row">
             <div class="tm-fighter">
@@ -871,7 +1091,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.1.1 • Build #148</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.1.2 • Build #149</div>
         </div>
       </div>
 
@@ -1999,9 +2219,9 @@
     engine.on("skillReady", () => { SFX.skill(); spawnFloatText("⚡ المهارة جاهزة!", "#facc15"); });
     engine.on("skillUsed", (sk) => {
       cancelMoveSteps942();
-      SFX.special(); triggerShockwave();
+      SFX.special();
       if (sk.hint) hintPair = sk.hint;
-      spawnFloatText(`⚡ ${sk.persona.skillName}!`, "#c084fc");
+      playHeroSkillVfx312(sk);
       if (window.ArenaVoice && engine) window.ArenaVoice.speak(engine.personaId, "start");
       renderBoard(sk.boardAfter, true); updateHUD(sk.state);
     });

@@ -15,24 +15,24 @@
   const QUESTS_KEY = "moaath_tower_daily_quests_v1";
 
   const PERSONA_SKILLS = {
-    hero_kael: { id: "hero_kael", name: "كايل — نصل السندان", tier: "standard", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "ضربة اللهب", skillType: "hint_and_time", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { addSec: 3.5, directDmg: 36, showHint: true } },
-    hero_lyra: { id: "hero_lyra", name: "ليرا — عدّاءة الزمن", tier: "standard", guild: "tempo", archetype: "time", quote: "باسم نقابة الزمن!", skillName: "ومضة الساعة", skillType: "blast_row", passive: { startTimeBonus: 2, skillChargeMult: 1.42 }, skillPower: { directDmg: 54 } },
-    hero_sera: { id: "hero_sera", name: "سيرا — حارسة الفجر", tier: "standard", guild: "dawn", archetype: "time", quote: "باسم نقابة الفجر!", skillName: "درع الإشراق", skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { freezeSec: 4.0, directDmg: 40 } },
-    hero_vulkan: { id: "hero_vulkan", name: "فولكان — صاهر الحديد", tier: "standard", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "حمم الأتون", skillType: "blast_row", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 54 } },
-    hero_elara: { id: "hero_elara", name: "إيلارا — خيميائية الرمل", tier: "standard", guild: "tempo", archetype: "logic", quote: "باسم نقابة الزمن!", skillName: "رمل التوازن", skillType: "convert_swords", passive: { startTimeBonus: 2, skillChargeMult: 1.42 }, skillPower: { directDmg: 42, count: 4 } },
-    hero_zane: { id: "hero_zane", name: "زين — صاعقة الوادي", tier: "standard", guild: "storm", archetype: "attack", quote: "باسم نقابة العاصفة!", skillName: "اندفاع الرعد", skillType: "blast_row", passive: { comboMultBonus: 0.08, skillChargeMult: 1.42 }, skillPower: { directDmg: 54 } },
-    hero_thorin: { id: "hero_thorin", name: "ثورين — عميد المطرقة", tier: "standard", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "زلزال السندان", skillType: "convert_swords", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 42, count: 4 } },
-    hero_darius: { id: "hero_darius", name: "داريوس — حارس الخزائن", tier: "standard", guild: "dawn", archetype: "logic", quote: "باسم نقابة الفجر!", skillName: "بصيرة السبائك", skillType: "hint_and_time", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { addSec: 3.5, directDmg: 36, showHint: true } },
-    hero_freya: { id: "hero_freya", name: "فريا — درع الوادي", tier: "standard", guild: "dawn", archetype: "logic", quote: "باسم نقابة الفجر!", skillName: "تطهير الساحة", skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { freezeSec: 4.0, directDmg: 40 } },
-    hero_magnus: { id: "hero_magnus", name: "ماغنوس — عملاق الصهارة", tier: "vip", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "مطرقة البركان", skillType: "blast_row", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 54 } },
-    hero_valerian: { id: "hero_valerian", name: "فاليريان — سيد الفولاذ", tier: "vip", guild: "anvil", archetype: "attack", quote: "باسم نقابة السندان!", skillName: "وهج الصهر", skillType: "convert_swords", passive: { swordDmgMult: 1.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 42, count: 4 } },
-    hero_auria: { id: "hero_auria", name: "أوريا — أميرة الفجر", tier: "vip", guild: "dawn", archetype: "time", quote: "باسم نقابة الفجر!", skillName: "هالة الشروق", skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { freezeSec: 4.0, directDmg: 40 } },
-    hero_nyx: { id: "hero_nyx", name: "نيكس — شبح العاصفة", tier: "vip", guild: "storm", archetype: "logic", quote: "باسم نقابة العاصفة!", skillName: "قطع الظلال", skillType: "convert_swords", passive: { comboMultBonus: 0.08, skillChargeMult: 1.42 }, skillPower: { directDmg: 42, count: 4 } },
-    hero_orion: { id: "hero_orion", name: "أوريون — راصد النجوم", tier: "vip", guild: "tempo", archetype: "time", quote: "باسم نقابة الزمن!", skillName: "مدار الكواكب", skillType: "hint_and_time", passive: { startTimeBonus: 2, skillChargeMult: 1.42 }, skillPower: { addSec: 3.5, directDmg: 36, showHint: true } },
-    hero_raiden: { id: "hero_raiden", name: "رايدن — إمبراطور البرق", tier: "vip", guild: "storm", archetype: "attack", quote: "باسم نقابة العاصفة!", skillName: "عاصفة الصواعق", skillType: "blast_row", passive: { comboMultBonus: 0.08, skillChargeMult: 1.42 }, skillPower: { directDmg: 54 } },
-    hero_musashi: { id: "hero_musashi", name: "موساشي — ساموراي الظل", tier: "vip", guild: "storm", archetype: "logic", quote: "باسم نقابة العاصفة!", skillName: "سيف السكون", skillType: "convert_swords", passive: { comboMultBonus: 0.08, skillChargeMult: 1.42 }, skillPower: { directDmg: 42, count: 4 } },
-    hero_kronos: { id: "hero_kronos", name: "كرونوس — حارس الساعات", tier: "vip", guild: "tempo", archetype: "time", quote: "باسم نقابة الزمن!", skillName: "تجميد الدهر", skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, skillChargeMult: 1.42 }, skillPower: { freezeSec: 4.0, directDmg: 40 } },
-    hero_solaris: { id: "hero_solaris", name: "سولاريس — أسطورة الضياء", tier: "vip", guild: "dawn", archetype: "time", quote: "باسم نقابة الفجر!", skillName: "شعاع المجرة", skillType: "blast_row", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.25 }, skillPower: { directDmg: 54 } }
+    hero_kael:     { id: "hero_kael",     name: "كايل — نصل السندان",      tier: "standard", guild: "anvil", archetype: "attack", vfxTheme: "fire_cleave",   vfxColor: "#f97316", quote: "نصل السندان لا ينكسر!",       skillName: "ضربة اللهب",    skillType: "hint_and_time",  passive: { swordDmgMult: 1.08, skillChargeMult: 1.00 }, skillPower: { addSec: 3.0, directDmg: 68, showHint: true } },
+    hero_lyra:     { id: "hero_lyra",     name: "ليرا — عدّاءة الزمن",      tier: "standard", guild: "tempo", archetype: "time",   vfxTheme: "chrono_beam",   vfxColor: "#38bdf8", quote: "الزمن طوع أمري!",              skillName: "ومضة الساعة",   skillType: "blast_row",      passive: { startTimeBonus: 2, skillChargeMult: 1.15 }, skillPower: { directDmg: 78 } },
+    hero_sera:     { id: "hero_sera",     name: "سيرا — حارسة الفجر",       tier: "standard", guild: "dawn",  archetype: "time",   vfxTheme: "dawn_shield",   vfxColor: "#fbbf24", quote: "إشراقة الفجر تحمينا!",         skillName: "درع الإشراق",   skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.00 }, skillPower: { freezeSec: 4.0, directDmg: 62, cleanse: 1 } },
+    hero_vulkan:   { id: "hero_vulkan",   name: "فولكان — صاهر الحديد",     tier: "standard", guild: "anvil", archetype: "attack", vfxTheme: "lava_wave",     vfxColor: "#ef4444", quote: "فليشتعل أتون الصهر!",          skillName: "حمم الأتون",    skillType: "blast_row",      passive: { swordDmgMult: 1.08, skillChargeMult: 1.00 }, skillPower: { directDmg: 82 } },
+    hero_elara:    { id: "hero_elara",    name: "إيلارا — خيميائية الرمل",  tier: "standard", guild: "tempo", archetype: "logic",  vfxTheme: "sand_alchemy",  vfxColor: "#f59e0b", quote: "رمل التوازن يحوّل المصير!",    skillName: "رمل التوازن",   skillType: "convert_swords", passive: { startTimeBonus: 2, skillChargeMult: 1.15 }, skillPower: { directDmg: 64, count: 4, convertTo: "sword" } },
+    hero_zane:     { id: "hero_zane",     name: "زين — صاعقة الوادي",       tier: "standard", guild: "storm", archetype: "attack", vfxTheme: "storm_bolt",    vfxColor: "#22c55e", quote: "سرعة البرق لا تُردّ!",          skillName: "اندفاع الرعد",  skillType: "blast_row",      passive: { comboMultBonus: 0.08, skillChargeMult: 1.15 }, skillPower: { directDmg: 80 } },
+    hero_thorin:   { id: "hero_thorin",   name: "ثورين — عميد المطرقة",     tier: "standard", guild: "anvil", archetype: "attack", vfxTheme: "anvil_quake",   vfxColor: "#d97706", quote: "ضربة المطرقة تهزّ القمة!",     skillName: "زلزال السندان", skillType: "convert_swords", passive: { swordDmgMult: 1.08, skillChargeMult: 1.00 }, skillPower: { directDmg: 68, count: 4, convertTo: "sword" } },
+    hero_darius:   { id: "hero_darius",   name: "داريوس — حارس الخزائن",    tier: "standard", guild: "dawn",  archetype: "logic",  vfxTheme: "gold_orbit",    vfxColor: "#eab308", quote: "بصيرة السبائك تكشف الطريق!",   skillName: "بصيرة السبائك", skillType: "hint_and_time",  passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.00 }, skillPower: { addSec: 3.2, directDmg: 65, showHint: true } },
+    hero_freya:    { id: "hero_freya",    name: "فريا — درع الوادي",        tier: "standard", guild: "dawn",  archetype: "logic",  vfxTheme: "purify_frost",  vfxColor: "#a78bfa", quote: "لا عائق يصمد أمام النور!",     skillName: "تطهير الساحة",  skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.00 }, skillPower: { freezeSec: 4.0, directDmg: 62, cleanse: 2 } },
+    hero_magnus:   { id: "hero_magnus",   name: "ماغنوس — عملاق الصهارة",   tier: "vip",      guild: "anvil", archetype: "attack", vfxTheme: "lava_wave",     vfxColor: "#ea580c", quote: "بركان السندان يثور الآن!",     skillName: "مطرقة البركان", skillType: "blast_row",      passive: { swordDmgMult: 1.08, skillChargeMult: 1.00 }, skillPower: { directDmg: 86 } },
+    hero_valerian: { id: "hero_valerian", name: "فاليريان — سيد الفولاذ",   tier: "vip",      guild: "anvil", archetype: "attack", vfxTheme: "anvil_quake",   vfxColor: "#dc2626", quote: "الفولاذ المصهور لا يرحم!",     skillName: "وهج الصهر",     skillType: "convert_swords", passive: { swordDmgMult: 1.08, skillChargeMult: 1.00 }, skillPower: { directDmg: 70, count: 4, convertTo: "sword" } },
+    hero_auria:    { id: "hero_auria",    name: "أوريا — أميرة الفجر",      tier: "vip",      guild: "dawn",  archetype: "time",   vfxTheme: "dawn_shield",   vfxColor: "#facc15", quote: "أشرقي يا شمس السندان!",        skillName: "هالة الشروق",   skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.00 }, skillPower: { freezeSec: 4.2, directDmg: 66, cleanse: 1 } },
+    hero_nyx:      { id: "hero_nyx",      name: "نيكس — شبح العاصفة",       tier: "vip",      guild: "storm", archetype: "logic",  vfxTheme: "shadow_slice",  vfxColor: "#8b5cf6", quote: "من قلب الظل تضرب النصال!",     skillName: "قطع الظلال",    skillType: "convert_swords", passive: { comboMultBonus: 0.08, skillChargeMult: 1.15 }, skillPower: { directDmg: 68, count: 4, convertTo: "sword" } },
+    hero_orion:    { id: "hero_orion",    name: "أوريون — راصد النجوم",     tier: "vip",      guild: "tempo", archetype: "time",   vfxTheme: "cosmos_orbit",  vfxColor: "#06b6d4", quote: "مدار الكواكب يرشد ضربتي!",     skillName: "مدار الكواكب",  skillType: "hint_and_time",  passive: { startTimeBonus: 2, skillChargeMult: 1.15 }, skillPower: { addSec: 3.2, directDmg: 68, showHint: true } },
+    hero_raiden:   { id: "hero_raiden",   name: "رايدن — إمبراطور البرق",   tier: "vip",      guild: "storm", archetype: "attack", vfxTheme: "storm_bolt",    vfxColor: "#3b82f6", quote: "ليشهد البرج غضب الصواعق!",     skillName: "عاصفة الصواعق", skillType: "blast_row",      passive: { comboMultBonus: 0.08, skillChargeMult: 1.15 }, skillPower: { directDmg: 86 } },
+    hero_musashi:  { id: "hero_musashi",  name: "موساشي — ساموراي الظل",    tier: "vip",      guild: "storm", archetype: "logic",  vfxTheme: "shadow_slice",  vfxColor: "#9333ea", quote: "سكون قبل القطع القاضي!",       skillName: "سيف السكون",    skillType: "convert_swords", passive: { comboMultBonus: 0.08, skillChargeMult: 1.15 }, skillPower: { directDmg: 72, count: 4, convertTo: "sword" } },
+    hero_kronos:   { id: "hero_kronos",   name: "كرونوس — حارس الساعات",    tier: "vip",      guild: "tempo", archetype: "time",   vfxTheme: "chrono_freeze", vfxColor: "#22d3ee", quote: "توقّف أيها الدهر الآن!",        skillName: "تجميد الدهر",   skillType: "freeze_and_dmg", passive: { startTimeBonus: 2, skillChargeMult: 1.15 }, skillPower: { freezeSec: 4.5, directDmg: 66, cleanse: 1 } },
+    hero_solaris:  { id: "hero_solaris",  name: "سولاريس — أسطورة الضياء",  tier: "vip",      guild: "dawn",  archetype: "time",   vfxTheme: "galaxy_beam",   vfxColor: "#c084fc", quote: "شعاع المجرة يمحو الظلام!",     skillName: "شعاع المجرة",   skillType: "blast_row",      passive: { startTimeBonus: 2, safeRetainBonus: 0.08, skillChargeMult: 1.00 }, skillPower: { directDmg: 88 } }
   };
 
   const LEGACY_HERO_ALIASES_V3 = {
@@ -1277,7 +1277,8 @@
             this.miniObjective.done = true;
             miniObjCompleted = true;
             addedSec += isExtMove ? 1.5 : 4.0;
-            this.skillCharge = 100;
+            // v3.1.2: +22% bonus charge instead of instant 100% spam every floor!
+            this.skillCharge = Math.min(100, Math.round(this.skillCharge + 22));
           }
         }
       }
@@ -1332,7 +1333,7 @@
       const prevReady = this.skillCharge >= 100;
       const heroChgAdd = this._isExtractionMode() ? (this.getExtractionCombatStats().heroSkillChargeBonus || 0) : 0;
       const surgeChgMult = (this.goldenSurgeLeftSec > 0) ? 1.5 : 1.0;
-      const chargeGain = Math.max(14, (byType.star * 15 + t.clearedCount * 3.1)) * (chargeMult + (bMod.skillChargePct || 0) + heroChgAdd) * surgeChgMult;
+      const chargeGain = Math.max(7, (byType.star * 8.0 + t.clearedCount * 1.65)) * (chargeMult + (bMod.skillChargePct || 0) + heroChgAdd) * surgeChgMult;
       this.skillCharge = Math.min(100, Math.round(this.skillCharge + chargeGain));
       if (!prevReady && this.skillCharge >= 100) this._emit("skillReady", { persona: this.persona });
 
@@ -1485,7 +1486,8 @@
           directDmg += res.extraTotals.clearedCount * 10;
           bonusScore += res.extraTotals.clearedCount * 18;
         }
-      } else if (p.skillType === "convert_and_dmg") {
+      } else if (p.skillType === "convert_swords" || p.skillType === "convert_and_dmg") {
+        // v3.1.2 Fix: Now triggers for ALL 5 sword-converter heroes (Elara, Thorin, Valerian, Nyx, Musashi)!
         const res = this.board.skillConvertRandomTiles(sp.convertTo || "sword", sp.count || 4);
         boardUpdate = res.boardAfter;
         convertedCells = Array.isArray(res.converted) ? res.converted : [];
@@ -1493,14 +1495,36 @@
           directDmg += res.extraTotals.clearedCount * 12;
           bonusScore += res.extraTotals.clearedCount * 22;
         }
-      } else if (p.skillType === "freeze_time") {
-        this.freezeLeftSec = Math.max(this.freezeLeftSec, sp.freezeSec || 5);
+      } else if (p.skillType === "freeze_and_dmg" || p.skillType === "freeze_time") {
+        // v3.1.2 Fix: Now triggers for ALL 4 freeze/shield heroes (Sera, Freya, Auria, Kronos) + cleanses ice/locks!
+        this.freezeLeftSec = Math.max(this.freezeLeftSec, sp.freezeSec || 4.0);
+        const cleanseCnt = Math.max(0, Number(sp.cleanse || 1));
+        if (cleanseCnt > 0 && this.board && Array.isArray(this.board.grid)) {
+          let cleaned = 0;
+          for (let rr = 0; rr < this.board.rows && cleaned < cleanseCnt; rr++) {
+            for (let cc = 0; cc < this.board.cols && cleaned < cleanseCnt; cc++) {
+              const cObj = this.board.grid[rr] && this.board.grid[rr][cc];
+              if (cObj && (cObj.locked || (cObj.ice || 0) > 0 || cObj.hidden)) {
+                cObj.locked = false;
+                cObj.ice = 0;
+                cObj.hidden = false;
+                cleaned++;
+              }
+            }
+          }
+          if (cleaned > 0) boardUpdate = this.board.getSnapshot();
+        }
       } else if (p.skillType === "hint_and_time") {
         hint = this.board.findBestHint();
       }
 
       if (addedSec > 0 && !this.ceilingGuardianActive) this.timeLeftSec = Math.min(this.maxTimeSec, this.timeLeftSec + addedSec);
       if (bonusScore > 0) this.score += this._scaleSupremeScore(Math.max(1, Math.round((bonusScore * this.riskMultiplier * this.dynamicBoostMult * this.globalScoreBoostMult) / 12)));
+      // v3.1.2: Scale skill directDmg by weapon + hero power in Extraction Mode so special attacks feel truly impactful!
+      if (directDmg > 0 && this._isExtractionMode()) {
+        const extSkSt = this.getExtractionCombatStats();
+        directDmg = Math.round(directDmg * Math.max(1.0, Number((extSkSt && extSkSt.totalDmgMult) || 1.0)));
+      }
       if (directDmg > 0 && this.activeSynergies.skill) {
         directDmg = Math.round(directDmg * 1.35);
       }

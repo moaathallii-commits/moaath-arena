@@ -721,7 +721,7 @@
     canvasEl.style.display = 'block';
     isActive = true;
     isPaused = false;
-    document.body.classList.add('pixi-board-active99');
+    // v3.1.2: Wait until syncSnapshot paints first WebGL frame before hiding DOM tiles (zero blank board!)
     syncCanvasSize();
     if (app && app.ticker) app.ticker.start();
     notifyStateListeners('attached');
@@ -843,6 +843,13 @@
     }
 
     verifyAccumSec = 0;
+    // v3.1.2: Force synchronous first WebGL frame render, then seamlessly hide DOM fallback tiles!
+    try {
+      if (app && app.renderer && app.stage) app.renderer.render(app.stage);
+    } catch (_) {}
+    if (isActive && !document.body.classList.contains('pixi-board-active99')) {
+      document.body.classList.add('pixi-board-active99');
+    }
     return true;
   }
 
@@ -961,7 +968,7 @@
   }
 
   window.TowerPixiBoard99 = {
-    version: '3.1.1',
+    version: '3.1.2',
     playBossAbilityFx,
     triggerBoardShake,
     launchAttackProjectiles,
