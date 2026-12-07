@@ -608,7 +608,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان • v3.4.1</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان الحيّ</span>
           <button type="button" id="av25d-codex-top-btn" style="padding:5px 11px;border-radius:999px;border:1px solid #facc1588;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.70rem;font-weight:900;cursor:pointer;">📜 السجل والأحداث</button>
         </div>
       `;

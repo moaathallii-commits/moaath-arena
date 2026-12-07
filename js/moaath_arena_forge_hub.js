@@ -108,7 +108,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=154";
+      s.src = src + "?v=155";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -292,9 +292,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "3.4.1",
-    build: 154,
-    catalogVersion: "3.4.1",
+    version: "4.0.0",
+    build: 155,
+    catalogVersion: "4.0.0",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -562,7 +562,7 @@
         if (catRes && catRes.ok) this.liveCatalog = catRes;
         if (stateRes && stateRes.ok) {
           this.playerState = stateRes;
-          const mainBal = Number((stateRes.wallet && stateRes.wallet.withdrawable_balance) || 0);
+          const mainBal = Math.max(Number((stateRes.wallet && stateRes.wallet.withdrawable_balance) || 0), Number(stateRes.arena_points || 0), Number((global.ArenaApp && global.ArenaApp.profile && global.ArenaApp.profile.points) || 0));
           const coinsEl = document.getElementById("coinsDisplay");
           if (coinsEl) coinsEl.textContent = Math.floor(mainBal).toLocaleString("en-US");
           const embEl = document.getElementById("hdrEmbersDisplay");
@@ -691,28 +691,28 @@
 
       if (isSoloTower || tabName === "hero" || inArenaHubRoom) {
         tabsBar.style.display = "none";
-        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.4.1" : "🗼 غرفة البرج المستقلة • v3.4.1";
+        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v4.0.0" : "🗼 غرفة البرج المستقلة • v4.0.0";
       } else if (tabName === "forge" || tabName === "blacksmith") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "forge" || dt === "blacksmith") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.4.1";
+        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v4.0.0";
       } else if (tabName === "market" || tabName === "thrones") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "market" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.4.1";
+        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v4.0.0";
       } else {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "towers" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.4.1";
+        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v4.0.0";
       }
     },
 

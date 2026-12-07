@@ -1010,7 +1010,7 @@
       });
     },
 
-    showExtractionSummaryModal({ extracted, towerName, highestFloor, nextRequiredBoss = 5, loot = [], relicSaved = null, consolationXp = 0, viaInstantKey = false, earlyExit = false, timedOut = false }) {
+    showExtractionSummaryModal({ extracted, towerName, highestFloor, nextRequiredBoss = 5, loot = [], relicSaved = null, consolationXp = 0, viaInstantKey = false, earlyExit = false, timedOut = false, outOfMoves = false }) {
       const hub = global.MoaathForgeHub;
       const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const totalVal = loot.reduce((s, d) => {
@@ -1020,7 +1020,7 @@
 
       const title = extracted
         ? (viaInstantKey ? "🗝️ استخراج فوري ناجح!" : "🏆 استخراج آمن ناجح!")
-        : (earlyExit ? "⚠️ خروج مبكر قبل محطة الغنائم" : (timedOut ? "⏳ انتهى الوقت وسقطت في البرج" : "💀 سقطت داخل البرج"));
+        : (earlyExit ? "⚠️ خروج مبكر قبل محطة الغنائم" : (outOfMoves ? "♟️ نفدت حركاتك وسقطت في البرج" : (timedOut ? "⏳ انتهى الوقت وسقطت في البرج" : "💀 سقطت داخل البرج")));
       const accent = extracted ? "#22c55e" : (earlyExit ? "#f59e0b" : "#ef4444");
 
       const groupedMap = new Map();
@@ -1066,7 +1066,7 @@
             ${earlyExit
               ? `انسحبت عند <b>الطابق ${highestFloor}</b> قبل هزيمة زعيم <b>الطابق ${nextRequiredBoss}</b>، لذلك أُغلقت الجولة بدون غنائم. اهزم زعيم الطابق ${nextRequiredBoss} ثم اضغط «الانسحاب الآمن» لحفظ غنائمك!`
               : (timedOut
-                ? `انتهى مؤقت المعركة عند <b>الطابق ${highestFloor}</b> قبل الانسحاب الآمن، فاحترقت الغنائم غير المستخرجة.`
+                ? `${outOfMoves ? `نفدت حركاتك التكتيكية عند <b>الطابق ${highestFloor}</b> قبل الانسحاب الآمن، فاحترقت الغنائم غير المستخرجة.` : `انتهى مؤقت المعركة عند <b>الطابق ${highestFloor}</b> قبل الانسحاب الآمن، فاحترقت الغنائم غير المستخرجة.`}`
                 : `أُغلقت الجولة عند <b>الطابق ${highestFloor}</b> واحترقت الغنائم غير المستخرجة.`)}
             ${relicSaved ? `<div style="margin-top:6px;color:#fde047;font-weight:800;">🛡️ أنقذت «تميمة الناجي» لك: ${hub.getItemNameAr(relicSaved.item_id)} ×${relicSaved.qty}!</div>` : ""}
             ${consolationXp > 0 ? `<div style="margin-top:7px;padding:6px 8px;border-radius:8px;background:rgba(56,189,248,0.14);border:1px solid #38bdf866;color:#7dd3fc;font-weight:900;">✨ خبرة عزاء قتالية: +${consolationXp} XP لبطلك!</div>` : ""}
@@ -1448,7 +1448,8 @@
             !isExplicitRetreat &&
             (reason.includes("time") || (summary && summary.timeLeftSec !== undefined && Number(summary.timeLeftSec) <= 0))
           );
-          const defeated = Boolean(!isExplicitRetreat && (reason.includes("defeat") || reason.includes("fail") || reason.includes("loss") || timedOut));
+          const outOfMoves = Boolean(!isExplicitRetreat && reason.includes("move"));
+          const defeated = Boolean(!isExplicitRetreat && (reason.includes("defeat") || reason.includes("fail") || reason.includes("loss") || timedOut || outOfMoves));
           const retreatedSafely = Boolean(!defeated && isExplicitRetreat);
 
           // v2.8.5 (P2 #2): Accurate loader message — never promise loot extraction on timeout/defeat!
@@ -1506,7 +1507,7 @@
             if (this.soloTowerId || run.tower_id) hub.openTower(this.soloTowerId || run.tower_id);
             else hub.open("towers");
           } catch (_) {}
-          this.showExtractionSummaryModal({
+          const summaryPayload400 = {
             extracted: isExtracted,
             towerName: (towerMeta && towerMeta.ar) || "البرج",
             highestFloor,
@@ -1515,8 +1516,10 @@
             consolationXp: Number((finalRes && finalRes.consolation_hero_xp) || 0),
             nextRequiredBoss: (runBaseCp || 0) + 5,
             earlyExit: !isExtracted && retreatedSafely && !clearedAnyBossThisRun,
-            timedOut: !isExtracted && timedOut
-          });
+            timedOut: !isExtracted && (timedOut || outOfMoves),
+            outOfMoves: !isExtracted && outOfMoves
+          };
+          setTimeout(() => this.showExtractionSummaryModal(summaryPayload400), 120);
 
           return { ok: true, won: isExtracted, message: isExtracted ? "استخراج ناجح" : "انتهت الجولة" };
           } catch (onCompErr) {
