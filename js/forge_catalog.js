@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "3.1.2";
+  const CATALOG_VERSION = "3.2.0";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -81,7 +81,9 @@ const ForgeCatalog = (function () {
     blacksmithTowersShareRate: 0.80,
     blacksmithPlatformRate: 0.12,
     blacksmithReserveRate: 0.08,
-    maxSingleRunPoolDrawPct: 0.20, // Strictly < 20% of available tower pool per run
+    maxSingleRunPoolDrawPct: 0.20, // Strictly < 20% of LIVE remaining tower pool per draw
+    liveDynamicPool20Cap: true,    // v3.2.0: Re-evaluated atomically inside fbTransaction against live remaining pool
+    maxActiveBlessings: 3,         // v3.2.0: Hard cap of 3 active blessings per run (replace-only after 3)
 
     // Net Profit Split (Zero-Drain Rule #2): 100% principal cash + 80% cash / 20% Embers on net profit
     netProfitCashShare: 0.80,
@@ -948,8 +950,8 @@ const ForgeCatalog = (function () {
 })();
 
 if (typeof window !== "undefined") {
-  ForgeCatalog.appVersion = "3.1.2";
-  ForgeCatalog.build = 149;
+  ForgeCatalog.appVersion = "3.2.0";
+  ForgeCatalog.build = 150;
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {
       id: "npc_legendary_blacksmith",

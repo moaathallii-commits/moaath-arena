@@ -433,7 +433,8 @@
       body.av25d-active #tab-home #v94QuickStrip,
       body.av25d-active #ma-forge-fab,
       body.av25d-active .support-fab22,
-      body.av25d-active .quick-play-fab18 {
+      body.av25d-active .quick-play-fab18,
+      body.av25d-active #tab-home > :not(#av25d-root) {
         display: none !important;
       }
       .av25d-hero-chip242 {
@@ -607,7 +608,7 @@
 
       const headerBar = `
         <div class="av25d-topbar">
-          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان • v3.1.2</span>
+          <span class="av25d-title-pill"><span class="av25d-live-dot"></span> وادي السندان • v3.2.0</span>
           <button type="button" id="av25d-codex-top-btn" style="padding:5px 11px;border-radius:999px;border:1px solid #facc1588;background:rgba(15,23,42,0.92);color:#fde047;font-size:0.70rem;font-weight:900;cursor:pointer;">📜 السجل والأحداث</button>
         </div>
       `;

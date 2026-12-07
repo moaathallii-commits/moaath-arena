@@ -710,7 +710,7 @@
             const have = this._getMatQty(mId, this.craftStandardOnly);
             const mNm = (liveMats[mId] && liveMats[mId].ar) || mId.replace("mat_", "");
             const ok = have >= need;
-            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:8px;background:#0b1120;border:1px solid ${ok ? "#22c55e66" : "#ef444466"};font-size:11.5px;margin-bottom:4px;"><span>${mNm}</span><b style="color:${ok ? "#86efac" : "#fca5a5"};">${have} / ${need} ${ok ? "✓" : ""}</b></div>`;
+            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:8px;background:#0b1120;border:1px solid ${ok ? "#22c55e66" : "#ef444466"};font-size:11.5px;margin-bottom:4px;"><span>${mNm}</span><b dir="ltr" style="color:${ok ? "#86efac" : "#fca5a5"};unicode-bidi:isolate;">${have} / ${need} ${ok ? "✓" : ""}</b></div>`;
           }).join("");
           const c = hub.showModal(`
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">

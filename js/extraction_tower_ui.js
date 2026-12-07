@@ -57,9 +57,9 @@
       mythicWeaponAr: "منجل الجذور الأزلية السامّة",
       portrait: "./assets/tower_match/boss_6_shadow.png",
       introQuoteAr: "جذوري تلتف حول نصلك... وكل ثانية تأخير تُذيب متانتك!",
-      counterTipAr: "احتفظ بـ «زيت الصيانة الميداني» لترميم المتانة داخل القتال، وواصل الكومبو ×2 لمنع تجدّد صحتها.",
+      counterTipAr: "تسلّح بـ «إكسير الصهر الفائق» وواصل الكومبو ×2 لمنع تجدّد صحتها وإذابة درعها.",
       abilities: [
-        { id: "toxic_decay", icon: "🧪", tagAr: "تآكل المتانة", nameAr: "السم التراكمي الآكل", descAr: "يستنزف متانة سلاحك ويقلّص نقاط الهجمة إذا مرّت 4 ثوانٍ دون مطابقة." },
+        { id: "toxic_decay", icon: "🧪", tagAr: "حرق وتأخير الوقت", nameAr: "السم التراكمي الآكل", descAr: "يحرق صفاً من المكعبات ويضغط على وقتك ويقلّص نقاط الهجمة إذا مرّت 4 ثوانٍ دون مطابقة." },
         { id: "root_entangle", icon: "🌿", tagAr: "تقييد المكعبات", nameAr: "التفاف الجذور الشائكة", descAr: "يقيّد مكعبات الزوايا بجذور سامة لا تنفك إلا بمطابقة رباعية أو تفجير خاص." },
         { id: "bio_regen", icon: "🩸", tagAr: "تجدد الصحة", nameAr: "التجدد الحيوي السام", descAr: "يستعيد الزعيم 8% من صحته إذا مرت حركتان متتاليتان دون تحقيق كومبو ×2 فأعلى." }
       ]
@@ -77,9 +77,9 @@
       mythicWeaponAr: "جذر العالم الخارق",
       portrait: "./assets/tower_match/boss_6_shadow.png",
       introQuoteAr: "جذوري تلتف حول نصلك... وكل ثانية تأخير تُذيب متانتك!",
-      counterTipAr: "احتفظ بـ «زيت الصيانة الميداني» لترميم المتانة داخل القتال، وواصل الكومبو ×2 لمنع تجدّد صحتها.",
+      counterTipAr: "تسلّح بـ «إكسير الصهر الفائق» وواصل الكومبو ×2 لمنع تجدّد صحتها وإذابة درعها.",
       abilities: [
-        { id: "toxic_decay", icon: "🧪", tagAr: "تآكل المتانة", nameAr: "السم التراكمي الآكل", descAr: "يستنزف متانة سلاحك ويقلّص نقاط الهجمة إذا مرّت 4 ثوانٍ دون مطابقة." },
+        { id: "toxic_decay", icon: "🧪", tagAr: "حرق وتأخير الوقت", nameAr: "السم التراكمي الآكل", descAr: "يحرق صفاً من المكعبات ويضغط على وقتك ويقلّص نقاط الهجمة إذا مرّت 4 ثوانٍ دون مطابقة." },
         { id: "root_entangle", icon: "🌿", tagAr: "تقييد المكعبات", nameAr: "التفاف الجذور الشائكة", descAr: "يقيّد مكعبات الزوايا بجذور سامة لا تنفك إلا بمطابقة رباعية أو تفجير خاص." },
         { id: "bio_regen", icon: "🩸", tagAr: "تجدد الصحة", nameAr: "التجدد الحيوي السام", descAr: "يستعيد الزعيم 8% من صحته إذا مرت حركتان متتاليتان دون تحقيق كومبو ×2 فأعلى." }
       ]
@@ -122,7 +122,7 @@
         { id: "reality_shuffle", icon: "🌀", tagAr: "تغيير أماكن المكعبات", nameAr: "تشويه الواقع الكوني", descAr: "يُعيد خلط أماكن مكعبات الرقعة بالكامل بشكل مفاجئ كل 4 حركات لتدمير خططك." },
         { id: "frostburn_lock", icon: "❄️🔥", tagAr: "التجميد والحرق معاً", nameAr: "جحيم الصقيع المزدوج", descAr: "يجمّد 4 مكعبات عشوائية ويحرق صفاً كاملاً في الوقت ذاته لتضييق مساحة المناورة." },
         { id: "eclipse_time_eater", icon: "🌑⏳", tagAr: "إخفاء الرؤية وأكل الزمن", nameAr: "كسوف العدم الملتهم للوقت", descAr: "يحجب ألوان اللوحة مؤقتاً ويقتطع ثانيتين من مؤقت المعركة عند كل حركة بطيئة." },
-        { id: "abyssal_corrosion", icon: "☠️", tagAr: "تآكل وتجدد مرعب", nameAr: "لعنة الفناء الأزلي", descAr: "يستنزف متانة سلاحك بسرعة مضاعفة ويستعيد 10% من صحته ما لم تواصل الكومبو ×3!" }
+        { id: "abyssal_corrosion", icon: "☠️", tagAr: "تآكل وتجدد مرعب", nameAr: "لعنة الفناء الأزلي", descAr: "يستنزف وقتك بسرعة مضاعفة ويستعيد 10% من صحته ما لم تواصل الكومبو ×3!" }
       ]
     }
   };
@@ -348,7 +348,7 @@
                   ${beaten ? `<span style="font-size:9.5px;color:#4ade80;font-weight:900;">✅ مهزوم</span>` : ""}
                 </div>
                 <div style="font-size:10px;color:${isFinal ? "#fca5a5" : "#94a3b8"};margin-top:2px;">
-                  ${isFinal ? `جائزة القمة: مخطط «${finalBoss.mythicWeaponAr || "السلاح الخارق"}» + قاعة الأساطير` : `مكافأة أول هزيمة: بوابة دائمة + ${fl % 200 === 0 ? "قسيمة حظ تطوير +10%" : "قسيمة صيانة مجانية"}`}
+                  ${isFinal ? `جائزة القمة: مخطط «${finalBoss.mythicWeaponAr || "السلاح الخارق"}» + قاعة الأساطير` : `مكافأة أول هزيمة: بوابة دائمة + ${fl % 200 === 0 ? "قسيمة حظ تطوير +10%" : "🗝️ مفتاح صندوق عتاد نادر"}`}
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px;">${abTags}</div>
               </div>
@@ -821,7 +821,8 @@
 
         // v2.8.3 (P0): Only write textContent/style when actually different to prevent infinite MutationObserver microtask loops!
         if (this._combatState && Number(this._combatState.highestDefeatedBossFloor || 0) <= Number(this._combatState.runBaseCheckpoint || 0)) {
-          const wantSub = "⚠️ لم تهزم زعيم الطابق 5 بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!";
+          const reqBossFl320 = Number(this._combatState.runBaseCheckpoint || 0) + 5;
+          const wantSub = `⚠️ لم تهزم زعيم الطابق ${reqBossFl320} بعد — الانسحاب الآن يُنهي الجولة مبكراً بدون غنائم!`;
           const subEl = document.querySelector("#tmRetreatConfirmModal85 .tm-modal-sub");
           if (subEl && subEl.children.length === 0) {
             if (subEl.textContent !== wantSub) subEl.textContent = wantSub;

@@ -2,7 +2,9 @@
 (function (global) {
   "use strict";
 
+  const MAX_ACTIVE_BLESSINGS = 3;
   const HARD_CAPS = Object.freeze({
+    maxActiveBlessings: MAX_ACTIVE_BLESSINGS,
     maxCritChance: 0.65,
     maxFloorTimeBonusSec: 15,
     maxDurabilitySavePct: 0.60,
@@ -158,6 +160,7 @@
     const curMods = computeCappedMods(activeIds);
     const choices = drawBalancedThree(activeIds);
     let selectedId = choices[0] ? choices[0].id : null;
+    let replaceIdx = -1;
 
     const lootChipsHtml = groupedLoot.length
       ? groupedLoot.map((d) => {
@@ -230,19 +233,45 @@
             </button>
           </div>
 
-          <!-- FIERY RISK ZONE -->
-          <div style="background:linear-gradient(155deg,rgba(220,38,38,0.18),rgba(15,23,42,0.96));border:1.5px solid #ef4444;border-radius:14px;padding:10px;text-align:right;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-              <strong style="color:#fca5a5;font-size:12.5px;">🔥 المخاطرة النارية (اختر بركة قتالية 1 من 3)</strong>
-              <span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:#020617;border:1px solid #f97316;color:#fdba74;font-weight:900;">مضاعف ×${bd.nextMultiplier || 1.25}</span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:9px;">
-              ${buildCardsHtml()}
-            </div>
-            <button type="button" id="ma-split-risk-btn" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#f97316,#dc2626);color:#fff;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 16px rgba(220,38,38,0.5);">
-              🔥 أخذ «${selObj ? selObj.title : "البركة"}» ومتابعة الصعود
-            </button>
-          </div>
+          <!-- FIERY RISK ZONE (Max 3 Active Blessings — Swap UI when full!) -->
+          ${(() => {
+            const curSlots = (activeBlessings || []).slice(0, MAX_ACTIVE_BLESSINGS);
+            const isFull = curSlots.length >= MAX_ACTIVE_BLESSINGS;
+            if (isFull && (replaceIdx < 0 || replaceIdx >= MAX_ACTIVE_BLESSINGS)) replaceIdx = 0;
+            const slotsBarHtml = curSlots.length ? `
+              <div style="margin-bottom:8px;padding:7px;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid ${isFull ? "#f59e0b" : "#334155"};">
+                <div style="font-size:10px;font-weight:900;color:${isFull ? "#fde047" : "#94a3b8"};margin-bottom:5px;">
+                  ${isFull ? "⚠️ لديك الحد الأقصى (3/3 بركات) — اختر الخانة التي تريد استبدالها:" : `✨ بركاتك النشطة حالياً (${curSlots.length}/3):`}
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;">
+                  ${curSlots.map((bid, sIdx) => {
+                    const bm = BLESSING_MAP[bid];
+                    const cm = bm ? (CATEGORY_META[bm.cat] || CATEGORY_META.offense) : CATEGORY_META.offense;
+                    const pickedRep = isFull && replaceIdx === sIdx;
+                    return `<button type="button" class="ma-rl-slot-rep" data-sidx="${sIdx}" style="padding:5px 4px;border-radius:8px;border:1.5px solid ${pickedRep ? "#facc15" : cm.color + "77"};background:${pickedRep ? "rgba(250,204,21,0.2)" : "#0b1120"};color:#fff;font-size:9.5px;font-weight:800;cursor:${isFull ? "pointer" : "default"};text-align:center;">
+                      <div>${cm.icon} ${bm ? bm.title : "بركة"}</div>
+                      ${isFull ? `<div style="font-size:8.5px;color:${pickedRep ? "#fde047" : "#94a3b8"};margin-top:2px;">${pickedRep ? "✓ ستُستبدل" : "اضغط للاستبدال"}</div>` : ""}
+                    </button>`;
+                  }).join("")}
+                </div>
+              </div>` : "";
+            return `
+              <div style="background:linear-gradient(155deg,rgba(220,38,38,0.18),rgba(15,23,42,0.96));border:1.5px solid #ef4444;border-radius:14px;padding:10px;text-align:right;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
+                  <strong style="color:#fca5a5;font-size:12.5px;">🔥 المخاطرة النارية (${isFull ? "استبدال 1 من 3" : `بركة ${curSlots.length + 1} من 3`})</strong>
+                  <span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:#020617;border:1px solid #f97316;color:#fdba74;font-weight:900;">مضاعف ×${bd.nextMultiplier || 1.25}</span>
+                </div>
+                ${slotsBarHtml}
+                <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:9px;">
+                  ${buildCardsHtml()}
+                </div>
+                <button type="button" id="ma-split-risk-btn" style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#f97316,#dc2626);color:#fff;font-size:12.5px;font-weight:900;cursor:pointer;box-shadow:0 4px 16px rgba(220,38,38,0.5);">
+                  ${isFull ? `🔄 استبدال الخانة #${replaceIdx + 1} بـ «${selObj ? selObj.title : "البركة"}» ومتابعة الصعود` : `🔥 أخذ «${selObj ? selObj.title : "البركة"}» ومتابعة الصعود`}
+                </button>
+                ${isFull ? `<button type="button" id="ma-split-keep-btn" style="width:100%;margin-top:6px;padding:8px;border:1px solid #475569;border-radius:9px;background:#0b1120;color:#cbd5e1;font-size:11.5px;font-weight:800;cursor:pointer;">⏭️ الاحتفاظ ببركاتي الـ 3 الحالية ومتابعة الصعود</button>` : ""}
+              </div>
+            `;
+          })()}
         </div>
       `;
 
@@ -263,12 +292,30 @@
         };
       }
 
+      cardEl.querySelectorAll(".ma-rl-slot-rep").forEach((sb) => {
+        sb.onclick = () => {
+          if ((activeBlessings || []).length >= MAX_ACTIVE_BLESSINGS) {
+            replaceIdx = Number(sb.getAttribute("data-sidx") || 0);
+            renderInner();
+          }
+        };
+      });
+
       const riskBtn = cardEl.querySelector("#ma-split-risk-btn");
       if (riskBtn) {
         riskBtn.onclick = () => {
           modalEl.style.display = "none";
           if (typeof onContinueWithBlessing === "function") {
-            onContinueWithBlessing(selectedId, BLESSING_MAP[selectedId] || null);
+            onContinueWithBlessing(selectedId, BLESSING_MAP[selectedId] || null, replaceIdx);
+          }
+        };
+      }
+      const keepBtn = cardEl.querySelector("#ma-split-keep-btn");
+      if (keepBtn) {
+        keepBtn.onclick = () => {
+          modalEl.style.display = "none";
+          if (typeof onContinueWithBlessing === "function") {
+            onContinueWithBlessing(null, null, -1);
           }
         };
       }
@@ -326,7 +373,7 @@
   }
 
   global.AnvilRoguelikeBlessingsV3 = {
-    version: "3.1.2",
+    version: "3.2.0",
     refreshPendingLootIfOpen,
     HARD_CAPS,
     CATEGORY_META,
