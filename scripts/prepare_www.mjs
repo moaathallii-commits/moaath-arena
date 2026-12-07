@@ -10,8 +10,8 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'www');
-const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '151', 10) || 129);
-const VERSION_NAME = String(process.env.APP_VERSION_NAME || '3.2.1').trim();
+const VERSION_CODE = Math.max(1, parseInt(process.env.APP_VERSION_CODE || '152', 10) || 129);
+const VERSION_NAME = String(process.env.APP_VERSION_NAME || '3.3.0').trim();
 
 const EXCLUDE_DIRS = new Set([
   '.git', '.github', 'android', 'ios', 'node_modules', 'scripts', 'worker', 'www', '.vscode'
@@ -130,4 +130,12 @@ console.log(`✅ Forge WebP assets bundled in www/assets/forge/: ${webpCount}`);
 if (fs.existsSync(path.join(OUT_DIR, 'admin.html'))) {
   fs.unlinkSync(path.join(OUT_DIR, 'admin.html'));
 }
-console.log(`✅ Prepared www/ bundle cleanly for Anvil Towers v${VERSION_NAME} (#${VERSION_CODE})`);
+const STORE_EDITION = String(process.env.STORE_EDITION || 'direct').trim().toLowerCase() === 'play' ? 'play' : 'direct';
+const outIdxPath = path.join(OUT_DIR, 'index.html');
+if (fs.existsSync(outIdxPath)) {
+  let idxHtml = fs.readFileSync(outIdxPath, 'utf8');
+  idxHtml = idxHtml.replace(/__BUILD_STORE_EDITION__/g, STORE_EDITION);
+  fs.writeFileSync(outIdxPath, idxHtml, 'utf8');
+  console.log(`✅ Stamped STORE_EDITION=${STORE_EDITION} into www/index.html`);
+}
+console.log(`✅ Prepared www/ bundle cleanly for Anvil Towers v${VERSION_NAME} (#${VERSION_CODE}, edition=${STORE_EDITION})`);
