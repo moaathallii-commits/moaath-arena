@@ -267,7 +267,7 @@
             return `
               <div class="ma-hub-item" style="border-color:${ready ? "#22c55e" : "#334155"};">
                 <div>
-                  <img src="${icon}" alt="${name}" onerror="this.onerror=null;this.src='${fb}';" />
+                  <img src="${icon}?v=153" width="60" height="60" decoding="async" style="width:60px;height:60px;object-fit:contain;display:block;margin:0 auto 6px;border-radius:8px;" alt="${name}" onerror="this.onerror=null;this.src='${fb}';" />
                   <div style="font-size:11.5px;font-weight:900;color:#fff;">${name}</div>
                   <div style="font-size:10px;color:#fde047;margin:2px 0;">🪙 ${goldCost.toLocaleString("en-US")} سبيكة</div>
                   <div style="margin:4px 0;line-height:1.35;">${recHtml}</div>

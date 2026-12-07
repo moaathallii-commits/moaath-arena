@@ -6,12 +6,29 @@
   const LS_FTUE_WELCOMED = "anvil_ftue_welcomed_v330";
 
   const FTUE = {
-    version: "3.3.0",
+    version: "3.4.0",
     _shownThisSession: false,
 
     getProgressSnapshot() {
       const hub = global.MoaathForgeHub;
-      const ps = (hub && hub.playerState) || {};
+      const ps = (hub && hub.playerState) || null;
+      const appProf = (global.ArenaApp && global.ArenaApp.profile) || null;
+      const skipped = localStorage.getItem(LS_FTUE_DONE) === "1";
+      // v3.4.0 Bug #2 Fix: Do NOT lock dock buttons before playerState has actually synced from server!
+      if (!ps || !ps.uid) {
+        const appVet = Boolean(
+          skipped ||
+          (appProf && (Number(appProf.wins || 0) > 0 || Number(appProf.totalRoundsPlayed || 0) >= 2 || Number(appProf.xp || 0) >= 80))
+        );
+        return {
+          synced: false,
+          veteran: appVet,
+          maxFloor: 0,
+          forgeUnlocked: true,
+          heroUnlocked: true,
+          arenaUnlocked: true
+        };
+      }
       const hiMap = ps.tower_highest || {};
       const maxFloor = Math.max(0, ...Object.values(hiMap).map((v) => Number(v || 0)));
       const inv = ps.inventory || {};
@@ -19,9 +36,13 @@
       const matCount = Object.keys(inv.materials || {}).length;
       const heroLvl = Number((ps.hero_profile && ps.hero_profile.level) || 1);
       const isSandbox = Boolean(ps.is_sandbox);
-      const skipped = localStorage.getItem(LS_FTUE_DONE) === "1";
-      const veteran = skipped || isSandbox || maxFloor >= 10 || wpnCount > 1 || heroLvl > 1;
+      const appVet = Boolean(appProf && (Number(appProf.wins || 0) > 0 || Number(appProf.totalRoundsPlayed || 0) >= 2 || Number(appProf.xp || 0) >= 80));
+      const veteran = skipped || isSandbox || appVet || maxFloor >= 10 || wpnCount > 1 || heroLvl > 1;
+      if (veteran && !skipped) {
+        try { localStorage.setItem(LS_FTUE_DONE, "1"); localStorage.setItem(LS_FTUE_WELCOMED, "1"); } catch (_) {}
+      }
       return {
+        synced: true,
         veteran,
         maxFloor,
         forgeUnlocked: veteran || maxFloor >= 3 || matCount > 0,
@@ -106,7 +127,7 @@
         if (this._shownThisSession) return;
         if (localStorage.getItem(LS_FTUE_WELCOMED) === "1") return;
         const snap = this.getProgressSnapshot();
-        if (snap.veteran) {
+        if (!snap.synced || snap.veteran) {
           try { localStorage.setItem(LS_FTUE_DONE, "1"); localStorage.setItem(LS_FTUE_WELCOMED, "1"); } catch (_) {}
           return;
         }

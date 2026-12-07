@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "3.3.0";
+  const CATALOG_VERSION = "3.4.0";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -950,8 +950,8 @@ const ForgeCatalog = (function () {
 })();
 
 if (typeof window !== "undefined") {
-  ForgeCatalog.appVersion = "3.3.0";
-  ForgeCatalog.build = 152;
+  ForgeCatalog.appVersion = "3.4.0";
+  ForgeCatalog.build = 153;
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {
       id: "npc_legendary_blacksmith",

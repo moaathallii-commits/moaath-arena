@@ -618,13 +618,13 @@
           <div class="tam-weather-badge">${pal.weatherLbl}</div>
           <div class="tam-ascent-canvas" style="margin-top:-28px;">
             <img id="tam-bg-img" class="tam-ascent-bg-img" src="${({
-              tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=147",
-              tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=147",
-              tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=147",
-              tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=147",
-              tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=147",
-              tower_four_legends: "./assets/maps/tower_map_omega.webp?v=147"
-            })[tower.id] || "./assets/maps/tower_map_flame.webp?v=147"}" alt="" />
+              tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=153",
+              tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=153",
+              tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=153",
+              tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=153",
+              tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=153",
+              tower_four_legends: "./assets/maps/tower_map_omega.webp?v=153"
+            })[tower.id] || "./assets/maps/tower_map_flame.webp?v=153"}" alt="" />
             <div class="tam-tint-layer" style="background:${pal.bg};"></div>
             <svg class="tam-ascent-svg" viewBox="0 0 360 940" preserveAspectRatio="none">
               <path d="${pathD}" fill="none" stroke="rgba(15,23,42,0.88)" stroke-width="15" stroke-linecap="round"/>
@@ -661,9 +661,9 @@
             const recPow = recMap[tower.id] || 100;
             const myPow = Number((selectedWeaponMeta && selectedWeaponMeta.powerScore) || 100);
             const readyPow = myPow >= recPow;
-            return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 9px;margin-bottom:7px;border-radius:9px;background:rgba(2,6,23,0.78);border:1px solid ${readyPow ? "#22c55e66" : "#f59e0b88"};font-size:10.5px;">
-              <span style="color:#cbd5e1;">⚡ القوة الموصى بها: <b style="color:#fde047;">${fmt(recPow)}</b></span>
-              <span style="color:${readyPow ? "#4ade80" : "#fbbf24"};font-weight:900;">قوتك: ⚡${fmt(myPow)} ${readyPow ? "✓" : "⬆️"}</span>
+            return `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 8px;padding:6px 10px;margin-bottom:7px;border-radius:9px;background:rgba(2,6,23,0.78);border:1px solid ${readyPow ? "#22c55e66" : "#f59e0b88"};font-size:10.5px;">
+              <span style="color:#cbd5e1;white-space:nowrap;">⚡ القوة الموصى: <b style="color:#fde047;">${fmt(recPow)}</b></span>
+              <span style="color:${readyPow ? "#4ade80" : "#fbbf24"};font-weight:900;white-space:nowrap;">قوتك: ⚡${fmt(myPow)} ${readyPow ? "✓" : "⬆️"}</span>
             </div>`;
           })()}
           ${isLocked
@@ -689,13 +689,13 @@
       const bgImg = host.querySelector("#tam-bg-img");
       if (bgImg) {
         const towerMapImg = ({
-          tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=147",
-          tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=147",
-          tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=147",
-          tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=147",
-          tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=147",
-          tower_four_legends: "./assets/maps/tower_map_omega.webp?v=147"
-        })[tower.id] || "./assets/maps/tower_map_flame.webp?v=147";
+          tower_flame_ash: "./assets/maps/tower_map_flame.webp?v=153",
+          tower_frost_storm: "./assets/maps/tower_map_frost.webp?v=153",
+          tower_roots_venom: "./assets/maps/tower_map_storm.webp?v=153",
+          tower_plague_roots: "./assets/maps/tower_map_storm.webp?v=153",
+          tower_dawn_eclipse: "./assets/maps/tower_map_eclipse.webp?v=153",
+          tower_four_legends: "./assets/maps/tower_map_omega.webp?v=153"
+        })[tower.id] || "./assets/maps/tower_map_flame.webp?v=153";
         const cands = [towerMapImg, "./assets/maps/tower_ascent_bg.webp?v=127", "./assets/maps/tower_ascent_bg.jpg?v=127"];
         let i = 0;
         if (bgImg.complete && bgImg.naturalWidth > 0) bgImg.classList.add("loaded");

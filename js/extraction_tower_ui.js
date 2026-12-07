@@ -1010,7 +1010,7 @@
       });
     },
 
-    showExtractionSummaryModal({ extracted, towerName, highestFloor, nextRequiredBoss = 5, loot = [], relicSaved = null, viaInstantKey = false, earlyExit = false, timedOut = false }) {
+    showExtractionSummaryModal({ extracted, towerName, highestFloor, nextRequiredBoss = 5, loot = [], relicSaved = null, consolationXp = 0, viaInstantKey = false, earlyExit = false, timedOut = false }) {
       const hub = global.MoaathForgeHub;
       const matsMap = (hub.liveCatalog && hub.liveCatalog.materials) || {};
       const totalVal = loot.reduce((s, d) => {
@@ -1069,6 +1069,8 @@
                 ? `انتهى مؤقت المعركة عند <b>الطابق ${highestFloor}</b> قبل الانسحاب الآمن، فاحترقت الغنائم غير المستخرجة.`
                 : `أُغلقت الجولة عند <b>الطابق ${highestFloor}</b> واحترقت الغنائم غير المستخرجة.`)}
             ${relicSaved ? `<div style="margin-top:6px;color:#fde047;font-weight:800;">🛡️ أنقذت «تميمة الناجي» لك: ${hub.getItemNameAr(relicSaved.item_id)} ×${relicSaved.qty}!</div>` : ""}
+            ${consolationXp > 0 ? `<div style="margin-top:7px;padding:6px 8px;border-radius:8px;background:rgba(56,189,248,0.14);border:1px solid #38bdf866;color:#7dd3fc;font-weight:900;">✨ خبرة عزاء قتالية: +${consolationXp} XP لبطلك!</div>` : ""}
+            <div style="margin-top:6px;font-size:11px;color:#94a3b8;">💡 نصيحة: طابق 💚 الزمرد لوسم الضعف (+25% ضرر) و⚡ البرق لفك العوائق، أو طوّر سلاحك وبطلك قبل الجولة القادمة.</div>
           </div>
         `;
       }
@@ -1487,7 +1489,7 @@
           if (retreatedSafely && clearedAnyBossThisRun) {
             finalRes = await client.extractRun();
           } else {
-            finalRes = await client.failRun();
+            finalRes = await client.failRun({ highest_floor: highestFloor });
             if (retreatedSafely && clearedMilestone >= 5 && cpRes && cpRes.messageAr) {
               hub.showToast(`⚠️ تعذّر تأكيد الطابق ${clearedMilestone}: ${cpRes.messageAr}`, true);
             }
@@ -1510,6 +1512,7 @@
             highestFloor,
             loot: (finalRes && finalRes.extracted_loot) || [],
             relicSaved: (finalRes && finalRes.relic_saved_item) || null,
+            consolationXp: Number((finalRes && finalRes.consolation_hero_xp) || 0),
             nextRequiredBoss: (runBaseCp || 0) + 5,
             earlyExit: !isExtracted && retreatedSafely && !clearedAnyBossThisRun,
             timedOut: !isExtracted && timedOut
