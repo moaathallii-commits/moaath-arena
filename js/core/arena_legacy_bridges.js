@@ -1,10 +1,10 @@
 // Anvil Towers v3.3.0 — Consolidated Core Bridges & Init Module
 // v1.6.0 (Build #105) Version Metadata — prevents legacy #96 (v1.0.0) false update prompt
-    window.MOAATH_ARENA_VERSION = { versionName: '4.0.0', versionCode: 155, build: 155, catalogVersion: '4.0.0' };
-    window.ARENA_APP_VERSION_NAME = '4.0.0';
-    window.ARENA_APP_VERSION_CODE = 155;
-    window.APP_VERSION_NAME = '4.0.0';
-    window.APP_VERSION_CODE = 155;
+    window.MOAATH_ARENA_VERSION = { versionName: '4.1.1', versionCode: 157, build: 157, catalogVersion: '4.1.1' };
+    window.ARENA_APP_VERSION_NAME = '4.1.1';
+    window.ARENA_APP_VERSION_CODE = 157;
+    window.APP_VERSION_NAME = '4.1.1';
+    window.APP_VERSION_CODE = 157;
 
 // --- Bridge Chunk ---
 if (typeof ArenaApp !== "undefined") window.ArenaApp = ArenaApp;
@@ -458,7 +458,7 @@ function openSkillBookFallback58(tab) {
 
 // --- Bridge Chunk ---
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 155;
+  const CURRENT_BUILD_CODE = 157;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -531,7 +531,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '4.0.0',
+            appVersion: '4.1.1',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
@@ -852,8 +852,10 @@ function openSkillBookFallback58(tab) {
             ${restRows}
           ` : '<p style="font-size:0.8rem;color:var(--silver);padding:12px;text-align:center;">كن أول من يسجل 3 جولات هذا الأسبوع ويتصدر المنصة!</p>'}
           ${archiveHtml}
+          ${(top.length < 3 && window.AnvilJourneyV410) ? window.AnvilJourneyV410.renderGuardianTrialsHtml() : ''}
         </div>
       `;
+      if (top.length < 3 && window.AnvilJourneyV410) window.AnvilJourneyV410.bindGuardianTrialButtons(box);
     };
 
     // Also update Home Royal Podium with Top-3 Sum clarity & Western digits
@@ -957,7 +959,9 @@ function openSkillBookFallback58(tab) {
         </div>
       `;
       if (!Array.isArray(matches) || matches.length === 0) {
-        box.innerHTML = filterHtml + '<div style="text-align:center; padding:14px; color:#94a3b8;">لا توجد تحديات دائمة مفتوحة حالياً — كن أول «مطلوب للعدالة» وانشر تحديك!</div>';
+        const trialsHtml = (window.AnvilJourneyV410 && window.AnvilJourneyV410.renderGuardianTrialsHtml) ? window.AnvilJourneyV410.renderGuardianTrialsHtml() : '';
+        box.innerHTML = filterHtml + '<div style="text-align:center; padding:10px; color:#94a3b8; font-size:0.8rem;">لا توجد تحديات لاعبين مفتوحة حالياً — انشر تحديك أو واجه حراس السندان فوراً!</div>' + trialsHtml;
+        if (window.AnvilJourneyV410) window.AnvilJourneyV410.bindGuardianTrialButtons(box);
         return;
       }
       const filtered = matches.filter((m) => {
