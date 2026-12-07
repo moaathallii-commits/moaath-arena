@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '3.3.0';
+const ARENA_VERSION = '3.4.0';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -3901,13 +3901,15 @@ async function handleGuestAuth(env, { deviceId, lang }, config) {
   if (!cleanDev || cleanDev.length < 6) {
     return jsonResponse({ code: 'ERR_DEV', message: 'معرّف الجهاز غير صالح.' }, 400);
   }
-  const existingDev = await fbGet(env, `arena_world/devices/${cleanDev}`);
-  if (existingDev && existingDev.phone && existingDev.token) {
+  // v3.4.0 Bug #1 Fix: NEVER reuse a previously registered non-guest player on the same device!
+  const guestDevKey = cleanDev.startsWith('guest_dev_') ? cleanDev : `guest_dev_${cleanDev}`;
+  const existingDev = await fbGet(env, `arena_world/devices/${guestDevKey}`);
+  if (existingDev && existingDev.phone && existingDev.token && existingDev.isGuest) {
     const existingPl = await fbGet(env, `arena_world/players/${existingDev.phone}`);
-    if (existingPl && !existingPl.frozen) {
+    if (existingPl && existingPl.isGuest && !existingPl.frozen) {
       return jsonResponse({
         ok: true,
-        guest: Boolean(existingPl.isGuest),
+        guest: true,
         phone: existingDev.phone,
         deviceToken: existingDev.token,
         displayName: existingPl.displayName || 'Guest Warrior'
@@ -3921,7 +3923,7 @@ async function handleGuestAuth(env, { deviceId, lang }, config) {
   const welcomePts = Math.max(25, Number((config && config.welcomePoints) || 25));
   const guestName = lang === 'en' ? `Knight #${devHash.slice(0, 4).toUpperCase()}` : `فارس السندان #${devHash.slice(0, 4).toUpperCase()}`;
 
-  await fbPatch(env, `arena_world/devices/${cleanDev}`, { phone: guestId, token: deviceToken, isGuest: true });
+  await fbPatch(env, `arena_world/devices/${guestDevKey}`, { phone: guestId, token: deviceToken, isGuest: true });
   await fbPatch(env, `arena_world/players/${guestId}`, {
     phone: guestId,
     displayName: guestName,
@@ -5712,7 +5714,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v3.3.0',
+      workerVersion: 'v3.4.0',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
