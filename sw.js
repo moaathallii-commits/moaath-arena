@@ -1,5 +1,5 @@
-// Anvil Towers (أبراج السندان) — Production Offline-First Service Worker v3.4.1 (Build #154)
-const CACHE_NAME = "anvil-towers-v341-b154";
+// Anvil Towers (أبراج السندان) — Production Offline-First Service Worker v4.1.1 (Build #157)
+const CACHE_NAME = "anvil-towers-v411-b157";
 const CORE_SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const CORE_SHELL_ASSETS = [
   "./js/anvil_audio_studio_v330.js",
   "./js/anvil_ftue_v330.js",
   "./js/anvil_offline_queue_v341.js",
+  "./js/anvil_caravan_season_v410.js",
   "./js/forge_catalog.js",
   "./js/moaath_arena_forge_hub.js",
   "./js/anvil_valley_hub_25d.js",
