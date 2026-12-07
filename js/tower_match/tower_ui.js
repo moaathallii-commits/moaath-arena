@@ -188,6 +188,11 @@
       body.ma-in-extraction-mode #tmGhostBar { display: none !important; height: 0 !important; margin: 0 !important; padding: 0 !important; border: none !important; }
       .tm-stage.is-boss-rage320 { border-color: #ef4444 !important; box-shadow: 0 0 28px rgba(239,68,68,0.75), inset 0 0 18px rgba(220,38,38,0.35) !important; }
       .tm-stage.is-boss-rage320 #tmBossImg { border-color: #ef4444 !important; box-shadow: 0 0 20px rgba(239,68,68,0.95), 0 0 10px rgba(250,204,21,0.7) !important; }
+      /* v3.4.1 Visual Tactical Feedback: Emerald Weakness Halo (+25%) & Universal Clutch Golden Frame */
+      .tm-hp-wrap.is-emerald-marked341 { border-color: #4ade80 !important; box-shadow: 0 0 16px rgba(34,197,94,0.88), inset 0 0 8px rgba(74,222,128,0.45) !important; }
+      .tm-stage.is-emerald-marked341 { box-shadow: 0 0 22px rgba(34,197,94,0.52), inset 0 0 14px rgba(34,197,94,0.22) !important; }
+      #moaathTowerOverlay.is-clutch341 { box-shadow: inset 0 0 60px rgba(250,204,21,0.78) !important; }
+      #tmEndSubmitBanner93.is-offline341 { background: rgba(120,53,15,0.42) !important; border-color: #f59e0b !important; color: #fef3c7 !important; padding: 10px !important; }
       body.ma-in-extraction-mode .tm-stage { padding: 6px 9px !important; margin-bottom: 4px !important; min-height: 104px !important; max-height: 112px !important; overflow: visible !important; }
       body.ma-in-extraction-mode .tm-avatar { width: 50px !important; height: 50px !important; min-width: 50px !important; min-height: 50px !important; flex-shrink: 0 !important; aspect-ratio: 1 / 1 !important; box-shadow: 0 4px 14px rgba(0,0,0,0.65); }
       body.ma-in-extraction-mode #tmBossImg { width: 52px !important; height: 52px !important; min-width: 52px !important; min-height: 52px !important; flex-shrink: 0 !important; aspect-ratio: 1 / 1 !important; border-width: 2.5px !important; }
@@ -1000,14 +1005,20 @@
     spawnParticles(14, "#facc15");
   }
 
-  function onVisibilityChange() {
-    if (!engine) return;
-    if (document.hidden && engine.status === "playing") {
-      engine.pause();
-      SFX.stopBeat();
-      const pm = document.getElementById("tmPauseModal");
-      if (pm) pm.style.display = "flex";
+  function triggerAutoPauseGuard341(reasonAr = "") {
+    if (!engine || engine.status !== "playing") return;
+    engine.pause();
+    SFX.stopBeat();
+    const pm = document.getElementById("tmPauseModal");
+    if (pm) {
+      const sub = pm.querySelector(".tm-modal-sub");
+      if (sub && reasonAr) sub.textContent = reasonAr;
+      pm.style.display = "flex";
     }
+  }
+
+  function onVisibilityChange() {
+    if (document.hidden) triggerAutoPauseGuard341("⏸️ تم إيقاف المؤقت تلقائياً لحمايتك عند مغادرة الشاشة.");
   }
 
   function ensureDOM() {
@@ -1096,7 +1107,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.4.0 • Build #153</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.4.1 • Build #154</div>
         </div>
       </div>
 
@@ -1231,13 +1242,17 @@
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("blur", () => {
-      if (engine && engine.status === "playing") {
-        engine.pause();
-        SFX.stopBeat();
-        const pm = document.getElementById("tmPauseModal");
-        if (pm) pm.style.display = "flex";
-      }
+      triggerAutoPauseGuard341("⏸️ تم إيقاف المؤقت تلقائياً لحمايتك عند ظهور إشعار نظام أو مكالمة.");
     });
+    try {
+      const CapApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (CapApp && typeof CapApp.addListener === "function" && !window.__TM_CAP_PAUSE_341__) {
+        window.__TM_CAP_PAUSE_341__ = true;
+        CapApp.addListener("appStateChange", (st) => {
+          if (st && st.isActive === false) triggerAutoPauseGuard341("⏸️ تم إيقاف المؤقت تلقائياً لحمايتك.");
+        });
+      }
+    } catch (_) {}
     bindBoardInput();
     return ov;
   }
@@ -1575,6 +1590,15 @@
     stage.classList.toggle("is-supreme-boss851", isSup);
     const isBossRage320 = Boolean(st.isBossFloor && st.guardianMaxHp > 0 && (st.guardianHp / st.guardianMaxHp) <= 0.35);
     stage.classList.toggle("is-boss-rage320", isBossRage320);
+    const hasEmMark341 = Number(st.emeraldMarkLeftSec || 0) > 0;
+    stage.classList.toggle("is-emerald-marked341", hasEmMark341);
+    const hpWrap341 = stage.querySelector(".tm-hp-wrap");
+    if (hpWrap341) hpWrap341.classList.toggle("is-emerald-marked341", hasEmMark341);
+    if (ov) ov.classList.toggle("is-clutch341", Number(st.clutchSlowLeftSec || 0) > 0);
+    if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setHighlightType === "function") {
+      const hlWeak = (st.isBossFloor && Number(st.bossAttackCooldownSec || 99) <= 4.5 && st.bossWeakness && st.bossWeakness.type) ? st.bossWeakness.type : "";
+      window.TowerPixiBoard99.setHighlightType(hlWeak);
+    }
 
     const hpPct = Math.max(0, Math.min(100, (st.guardianHp / Math.max(1, st.guardianMaxHp)) * 100));
     const hpFillEl = document.getElementById("tmHpFill");
@@ -1754,6 +1778,12 @@
             ? `⚡ ${secsLeft}ث! 4+ / خارقة / ضعف×2`
             : `⚔️ هجمة: ${secsLeft}ث`;
         }
+        if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setHighlightType === "function") {
+          const wt = (inStunWin && engine && engine.bossWeakness && engine.bossWeakness.type) ? engine.bossWeakness.type : "";
+          window.TowerPixiBoard99.setHighlightType(wt);
+        }
+      } else if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setHighlightType === "function") {
+        window.TowerPixiBoard99.setHighlightType("");
       }
     }
   }
@@ -2220,7 +2250,31 @@
       if (mv.chestsOpened > 0) txt += ` 🎁+250`;
       if (mv.wildcardSpawned) txt += ` 🃏 جوكر!`;
       if (mv.emeraldMarkApplied) txt += ` 💚+25%`;
-      if (mv.boltCrackedHazard) txt += ` ⚡فك عائق!`;
+      if (mv.boltCrackedHazard) {
+        txt += ` ⚡فك عائق!`;
+        if (mv.boltCrackedCoord && typeof __fx311 !== "undefined") {
+          const bBox341 = document.querySelector(".tm-board-box");
+          if (bBox341) {
+            const rB = bBox341.getBoundingClientRect();
+            const colsN = (engine && engine.board && engine.board.cols) || 6;
+            const rowsN = (engine && engine.board && engine.board.rows) || 8;
+            const tx = rB.left + ((mv.boltCrackedCoord.c + 0.5) / colsN) * rB.width;
+            const ty = rB.top + ((mv.boltCrackedCoord.r + 0.5) / rowsN) * rB.height;
+            __fx311.beams.push({ x1: rB.left + rB.width * 0.5, y1: rB.top + rB.height * 0.5, x2: tx, y2: ty, color: "#38bdf8", width: 14, jagged: true, vertical: false, seed: Math.random() * 10, life: 0, maxLife: 0.34 });
+            __fx311.rings.push({ x: tx, y: ty, r0: 6, r1: 42, color: "#67e8f9", lw: 4, dashed: false, life: 0, maxLife: 0.34 });
+            if (!__fx311.raf) { __fx311.lastTs = 0; __fx311.raf = requestAnimationFrame(stepFxOverlay311); }
+          }
+        }
+      }
+      if (mv.specialComboLabel) {
+        const bcEl341 = document.getElementById("tmBigCombo310");
+        if (bcEl341) {
+          bcEl341.textContent = mv.specialComboLabel;
+          bcEl341.classList.add("show");
+          if (window.__TM_COMBO_HIDE_310__) clearTimeout(window.__TM_COMBO_HIDE_310__);
+          window.__TM_COMBO_HIDE_310__ = setTimeout(() => bcEl341.classList.remove("show"), 1100);
+        }
+      }
       spawnFloatText(txt, mv.bossStunned || mv.isCrit ? "#facc15" : "#fca5a5");
 
       if (mv.miniObjCompleted) {
@@ -2518,16 +2572,30 @@
         summary._inlineEndScreen93 = true;
         submitPromise93 = Promise.resolve(cbRef(summary))
           .then((res) => {
-            if (submitBanner) {
+            if (!submitBanner) return res;
+            if (res && res.ok) {
+              submitBanner.classList.remove("is-offline341");
               submitBanner.classList.add("is-ok93");
-              submitBanner.textContent = (res && res.message)
+              submitBanner.textContent = res.message
                 ? `✅ ${res.message}`
                 : "✅ تم اعتماد نتيجتك وتحديث الترتيب بنجاح!";
+            } else {
+              submitBanner.classList.remove("is-ok93");
+              submitBanner.classList.add("is-offline341");
+              submitBanner.innerHTML = (window.ArenaApp && typeof window.ArenaApp.renderOfflineBannerHtml341 === "function")
+                ? window.ArenaApp.renderOfflineBannerHtml341(summary.score || 0)
+                : `📡 الاتصال ضعيف — نتيجتك (${Number(summary.score || 0).toLocaleString("en-US")}) محفوظة بأمان على جهازك.`;
             }
             return res;
           })
           .catch(() => {
-            if (submitBanner) submitBanner.textContent = "⚠️ تعذر تأكيد الاتصال — ستُحدَّث النتيجة عند العودة.";
+            if (submitBanner) {
+              submitBanner.classList.remove("is-ok93");
+              submitBanner.classList.add("is-offline341");
+              submitBanner.innerHTML = (window.ArenaApp && typeof window.ArenaApp.renderOfflineBannerHtml341 === "function")
+                ? window.ArenaApp.renderOfflineBannerHtml341(summary.score || 0)
+                : "📡 الاتصال ضعيف — نتيجتك محفوظة بأمان على جهازك.";
+            }
             return null;
           });
       } else if (submitBanner) {
@@ -2590,6 +2658,15 @@
       renderBoard(engine.board.getSnapshot(), false);
       updateHUD(initialState);
       resetIdleHintTimer();
+      // v3.4.1 First-Move Visual Spotlight: highlight first valid move gently on Floor 1
+      if (engine && engine.floor === 1 && Number(engine.totalMoves || 0) === 0) {
+        setTimeout(() => {
+          if (engine && engine.status === "playing" && Number(engine.totalMoves || 0) === 0 && !isAnimating) {
+            hintPair = engine.board.findBestHint();
+            if (hintPair) renderBoard(engine.board.getSnapshot(), false);
+          }
+        }, 450);
+      }
     };
 
     let seenTut = false;

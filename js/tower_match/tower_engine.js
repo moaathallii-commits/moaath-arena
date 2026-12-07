@@ -883,6 +883,8 @@
       this.bossAttackMaxSec = 7.0;
       this.bossAttackCooldownSec = 6.0;
       this.finisherReady = false;
+      this._clutchUsedThisFloor = false;
+      this.clutchSlowLeftSec = 0;
       info.supremeConfig = { ...scfg, thresholdHp: this.supremeRageThresholdHp };
       this.bossTheme = {
         tier: 99,
@@ -1095,11 +1097,11 @@
           const tAdd = ({ 1: 0, 2: 0.05, 3: 0.10, 4: 0.15, 5: 0.25 })[stDrain.towerTier] || 0;
           drainRate = (1 + flAdd + tAdd) * (this._summitRageTriggered ? 1.25 : 1.0);
         }
-        // v3.4.0 Clutch Moment («الرمق الأخير»): once/floor when enemy <=10% HP & time <=3.0s -> 50% time slow-mo for 2.0s!
-        if (!this._clutchUsedThisFloor && this.guardianHp > 0 && this.guardianMaxHp > 0 && this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.10) && this.timeLeftSec > 0 && this.timeLeftSec <= 3.0) {
+        // v3.4.1 Universal Clutch Moment («الرمق الأخير»): works in ALL modes (Towers, Weekly, PvP, Supreme) at <=12% HP & <=3.5s!
+        if (!this._clutchUsedThisFloor && this.guardianHp > 0 && this.guardianMaxHp > 0 && this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.12) && this.timeLeftSec > 0 && this.timeLeftSec <= 3.5) {
           this._clutchUsedThisFloor = true;
-          this.clutchSlowLeftSec = 2.0;
-          this._emit("clutchSlowMo", { durationSec: 2.0, state: this.getPublicState() });
+          this.clutchSlowLeftSec = 2.2;
+          this._emit("clutchSlowMo", { durationSec: 2.2, state: this.getPublicState() });
         }
         const slowFactor340 = (this.clutchSlowLeftSec > 0 ? 0.50 : 1.0) * (this.clockSlowLeftSec > 0 ? 0.70 : 1.0);
         this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate * slowFactor340);
@@ -1303,6 +1305,7 @@
       }
       // 2) Bolt (>=3) auto-cracks 1 Lock or 1 Ice obstacle on the board!
       let boltCrackedHazard = false;
+      let boltCrackedCoord = null;
       if ((byType.bolt || 0) >= 3 && this.board && Array.isArray(this.board.grid)) {
         outerBolt:
         for (let br = 0; br < this.board.rows; br++) {
@@ -1312,6 +1315,7 @@
               if (cObj.locked) cObj.locked = false;
               else cObj.ice = Math.max(0, (cObj.ice || 1) - 1);
               boltCrackedHazard = true;
+              boltCrackedCoord = { r: br, c: bc };
               break outerBolt;
             }
           }
@@ -1501,7 +1505,7 @@
         swap: res.swap, steps: res.steps, totals: t, damage: finalDmg,
         addedSec: Number(addedSec.toFixed(1)), gainedScore, isCrit, bossStunned,
         weaknessHit, weaknessLabel: weaknessHit && this.bossWeakness ? this.bossWeakness.label : "",
-        emeraldMarkApplied, boltCrackedHazard,
+        emeraldMarkApplied, boltCrackedHazard, boltCrackedCoord,
         specialComboType: t.specialComboType || null,
         specialComboLabel: spComboMeta ? spComboMeta.label : "",
         bombsDefused, bombReflectDmg, bombsExploded,
@@ -1572,7 +1576,33 @@
 
     performSwap(r1, c1, r2, c2) {
       if (this.status !== "playing") return { valid: false, reason: "not_playing" };
-      const res = this.board.trySwap(r1, c1, r2, c2);
+      const g = this.board && this.board.grid;
+      const cellA = g && g[r1] && g[r1][c1];
+      const cellB = g && g[r2] && g[r2][c2];
+      const isSpA = Boolean(cellA && (cellA.special || cellA.wildcard));
+      const isSpB = Boolean(cellB && (cellB.special || cellB.wildcard));
+      let res = this.board.trySwap(r1, c1, r2, c2);
+      // v3.4.1 Special Gem Combo Safeguard: swapping any 2 specials/wildcards ALWAYS triggers an explosive Super Combo!
+      if (!res.valid && isSpA && isSpB && typeof this.board.detonateSpecial === "function") {
+        const spType = (cellA.wildcard || cellB.wildcard || cellA.special === "prism_core" || cellB.special === "prism_core")
+          ? "prism_mega"
+          : ((cellA.special === "bomb_3x3" && cellB.special === "bomb_3x3") ? "mega_nuke_5x5" : "mega_cross_3x3");
+        const d1 = this.board.detonateSpecial(r1, c1);
+        const d2 = this.board.detonateSpecial(r2, c2);
+        if (d1 && d1.valid) {
+          res = d1;
+          if (d2 && d2.valid && d2.totals) {
+            res.totals.clearedCount = (res.totals.clearedCount || 0) + (d2.totals.clearedCount || 0);
+            res.totals.specialsTriggered = (res.totals.specialsTriggered || 1) + (d2.totals.specialsTriggered || 1);
+            res.totals.maxCombo = Math.max(res.totals.maxCombo || 1, d2.totals.maxCombo || 1) + 1;
+            Object.keys(d2.totals.clearedByType || {}).forEach((k) => {
+              res.totals.clearedByType[k] = (res.totals.clearedByType[k] || 0) + (d2.totals.clearedByType[k] || 0);
+            });
+            res.boardAfter = d2.boardAfter || res.boardAfter;
+          }
+          res.totals.specialComboType = spType;
+        }
+      }
       if (!res.valid) { this._emit("invalidSwap", { r1, c1, r2, c2, reason: res.reason }); return res; }
       return this._applyMoveResult(res);
     }

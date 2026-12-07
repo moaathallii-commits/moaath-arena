@@ -439,7 +439,12 @@
   // v3.1.0: Internal WebGL Micro-Shake (zero CSS shake!) & Glowing Attack Projectiles
   let boardShakeLeft = 0;
   let boardShakeAmp = 0;
+  let highlightWeakType341 = '';
   const activeProjectiles310 = [];
+
+  function setHighlightType(typeStr) {
+    highlightWeakType341 = String(typeStr || '').trim().toLowerCase();
+  }
 
   function triggerBoardShake(ampPx = 3.5, durSec = 0.14) {
     boardShakeAmp = Math.max(boardShakeAmp, Math.min(6, Number(ampPx || 3.5)));
@@ -557,10 +562,24 @@
         if (Math.abs(targetScale - slot.sy) < 0.002) slot.sy = targetScale;
 
         let pulse = 1;
+        const isWeakHl = Boolean(highlightWeakType341 && slot.texKey === highlightWeakType341 && !slot.isShiny);
         if (slot.bombTimer === 1) {
           pulse = 1 + Math.sin(elapsedSec * 14) * 0.055;
+        } else if (isWeakHl) {
+          pulse = 1.02 + Math.sin(elapsedSec * 9.5 + (r + c) * 0.4) * 0.038;
         }
         slot.root.scale.set(slot.sx * pulse, slot.sy * pulse);
+        if (!slot.isShiny && slot.glow) {
+          if (isWeakHl) {
+            slot.glow.visible = true;
+            slot.glow.width = cellW * 1.22;
+            slot.glow.height = cellW * 1.22;
+            slot.glow.tint = 0xfde047;
+            slot.glow.alpha = 0.36 + 0.34 * Math.sin(elapsedSec * 9.5 + (r + c) * 0.4);
+          } else if (slot.glow.visible) {
+            slot.glow.visible = false;
+          }
+        }
 
         // لمعان زجاجي دوري وتوهّج ضوئي للقطع الخارقة والذهبية
         if (slot.isShiny) {
@@ -1036,10 +1055,11 @@
   }
 
   window.TowerPixiBoard99 = {
-    version: '3.4.0',
+    version: '3.4.1',
     playBossAbilityFx,
     triggerBoardShake,
     launchAttackProjectiles,
+    setHighlightType,
     isEnabled: () => isActive,
     setLiveBoardGetter: (fn) => { liveBoardGetter = typeof fn === 'function' ? fn : null; },
     getRuntime: () => ({
