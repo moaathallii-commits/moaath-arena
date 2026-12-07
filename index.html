@@ -1828,12 +1828,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=149"></script>
+  <script src="./js/tower_match/tower_engine.js?v=150"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
-  <script src="./js/tower_match/tower_pixi_board.js?v=149"></script>
+  <script src="./js/tower_match/tower_pixi_board.js?v=150"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=149"></script>
+  <script src="./js/tower_match/tower_ui.js?v=150"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -3740,7 +3740,12 @@
           muts.forEach((m) => {
             m.addedNodes.forEach((nd) => {
               if (nd && nd.nodeType === 1 && nd.innerHTML && (nd.innerHTML.includes('عملة معاذ') || nd.innerHTML.includes('قيمة الشحن:'))) {
-                nd.innerHTML = nd.innerHTML.replace(/عملة معاذ/g, 'سبيكة سندان').replace(/قيمة الشحن:\s*([0-9,\.]+)\s*ل\.س/g, 'الكمية: $1 سبيكة');
+                let fixedHtml = nd.innerHTML.replace(/عملة معاذ/g, 'سبيكة سندان').replace(/قيمة الشحن:\s*([0-9,\.]+)\s*ل\.س/g, 'الكمية: $1 سبيكة');
+                if (/\+0\s*سبيكة/.test(fixedHtml)) {
+                  const mQty = fixedHtml.match(/الكمية:\s*([0-9,\.]+)/) || fixedHtml.match(/\+([1-9][0-9,]*)\s*سبيكة/);
+                  if (mQty && mQty[1]) fixedHtml = fixedHtml.replace(/\+0\s*سبيكة/g, `+${mQty[1]} سبيكة`);
+                }
+                nd.innerHTML = fixedHtml;
               }
             });
           });
@@ -3997,7 +4002,7 @@
         const cntEl = document.getElementById('refCountSpan');
         if (cntEl) cntEl.textContent = Number(p.referralStats?.totalCount || 0);
         const earnEl = document.getElementById('refEarnedSpan');
-        if (earnEl) earnEl.textContent = `${Number(p.referralStats?.totalEarnedPts || 0).toLocaleString('en-US')} عملة`;
+        if (earnEl) earnEl.textContent = `${Number(p.referralStats?.totalEarnedPts || 0).toLocaleString('en-US')} سبيكة`;
 
         const pBox = document.getElementById('pvpPrestigeBadgesBox');
         if (pBox) {
@@ -9217,11 +9222,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=149" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=150" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 149;
+  const CURRENT_BUILD_CODE = 150;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9294,7 +9299,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '3.1.2',
+            appVersion: '3.2.0',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
