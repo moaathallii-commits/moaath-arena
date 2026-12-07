@@ -12,11 +12,11 @@
   function gearImgPath(slot, rarity) {
     const s = ["helmet", "armor", "gloves", "boots"].includes(slot) ? slot : "armor";
     const r = ["common", "rare", "epic", "legendary"].includes(rarity) ? rarity : "common";
-    return `assets/hero_gear/gear_${s}_${r}.webp?v=148`;
+    return `assets/hero_gear/gear_${s}_${r}.webp?v=149`;
   }
   function chestImgPath(chestId) {
     const clean = String(chestId || "chest_common").replace(/[^a-z0-9_]/g, "");
-    return `assets/hero_gear/${clean}.webp?v=148`;
+    return `assets/hero_gear/${clean}.webp?v=149`;
   }
 
   function fmt(n) {
@@ -37,7 +37,7 @@
   }
 
   const HeroRoomUI = {
-    version: "3.1.1",
+    version: "3.1.2",
     _ingotInputVal: 25,
     _busy: false,
 
@@ -272,7 +272,7 @@
         <div class="ma-hub-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <strong style="color:#fde047;font-size:13px;">🎁 صناديق عتاد البطل الـ 4</strong>
-            ${freeKeys > 0 ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#4ade80;font-weight:900;"><img src="assets/hero_gear/key_rare_chest.webp?v=148" style="width:20px;height:20px;border-radius:5px;object-fit:cover;" onerror="this.style.display='none'" />مفاتيح نادرة: ${freeKeys}</span>` : ""}
+            ${freeKeys > 0 ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#4ade80;font-weight:900;"><img src="assets/hero_gear/key_rare_chest.webp?v=149" style="width:20px;height:20px;border-radius:5px;object-fit:cover;" onerror="this.style.display='none'" />مفاتيح نادرة: ${freeKeys}</span>` : ""}
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">${chestsHtml}</div>
         </div>

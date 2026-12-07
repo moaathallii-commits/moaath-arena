@@ -42,8 +42,8 @@
         background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
         animation: maShineSweep303 4.2s ease-in-out infinite;
       }
-      .ma-wpn-art-wrap303 { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; margin: 2px auto 4px; }
-      .ma-wpn-art-wrap303 img { position: relative; z-index: 2; border-radius: 10px; }
+      .ma-wpn-art-wrap303 { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; margin: 2px auto 4px; overflow: hidden; border-radius: 10px; flex-shrink: 0; }
+      .ma-wpn-art-wrap303 img { position: relative; z-index: 2; border-radius: 10px; max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
       .ma-wpn-aura303 { position: absolute; inset: -4px; border-radius: 50%; z-index: 1; pointer-events: none; animation: maAuraPulse303 2.4s ease-in-out infinite; }
       .ma-wpn-aura303.upg-t2 { background: radial-gradient(circle, rgba(56,189,248,0.45), transparent 68%); }
       .ma-wpn-aura303.upg-t3 { background: radial-gradient(circle, rgba(192,132,252,0.58), transparent 70%); }

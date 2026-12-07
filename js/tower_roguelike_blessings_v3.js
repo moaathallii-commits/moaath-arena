@@ -276,6 +276,17 @@
 
     renderInner();
     modalEl.style.display = "flex";
+    // v3.1.2: Auto-refresh pending loot chips if checkpoint response finishes shortly after modal opens
+    if (!groupedLoot.length) {
+      let tries = 0;
+      const pollId = setInterval(() => {
+        tries++;
+        if (modalEl.style.display !== "flex" || tries > 8) { clearInterval(pollId); return; }
+        refreshPendingLootIfOpen();
+        const curP = (client && client.activeRun && client.activeRun.pending_loot) || [];
+        if (curP.length) clearInterval(pollId);
+      }, 900);
+    }
     return true;
   }
 
@@ -315,7 +326,7 @@
   }
 
   global.AnvilRoguelikeBlessingsV3 = {
-    version: "2.8.4",
+    version: "3.1.2",
     refreshPendingLootIfOpen,
     HARD_CAPS,
     CATEGORY_META,
