@@ -6,16 +6,33 @@ on:
       version_name:
         description: 'اسم الإصدار (مثال: 2.5.0)'
         required: true
-        default: '3.2.1'
+        default: '3.3.0'
       version_code:
         description: 'رقم البناء التصاعدي (مثال: 129 ثم 130)'
         required: true
-        default: '151'
+        default: '152'
       publish_release:
         description: 'نشر رابط تحميل مباشر في GitHub Releases؟'
         type: boolean
         required: false
         default: true
+      store_edition:
+        description: 'نسخة التوزيع: direct (كاملة) أو play (نسخة متجر Google Play النظيفة بدون شحن خارجي)'
+        required: false
+        default: 'direct'
+        type: choice
+        options:
+          - direct
+          - play
+      build_format:
+        description: 'صيغة البناء: apk أو aab (لمتجر Google Play Console) أو both'
+        required: false
+        default: 'apk'
+        type: choice
+        options:
+          - apk
+          - aab
+          - both
 
 permissions:
   contents: write
@@ -46,6 +63,7 @@ jobs:
         env:
           APP_VERSION_NAME: ${{ inputs.version_name }}
           APP_VERSION_CODE: ${{ inputs.version_code }}
+          STORE_EDITION: ${{ inputs.store_edition || 'direct' }}
         run: node scripts/prepare_www.mjs
 
       - name: 6. Create Android Project, Inject google-services.json & Sync Capacitor
@@ -184,7 +202,12 @@ jobs:
           set -e
           OUT_APK="$PWD/AnvilTowers-v${{ inputs.version_name }}.apk"
 
+          OUT_AAB="$PWD/AnvilTowers-v${{ inputs.version_name }}-${{ inputs.store_edition || 'direct' }}.aab"
           if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ]; then
+            if [ "${{ inputs.build_format }}" = "aab" ] || [ "${{ inputs.build_format }}" = "both" ]; then
+              (cd android && chmod +x gradlew && ./gradlew bundleRelease)
+              cp "android/app/build/outputs/bundle/release/app-release.aab" "$OUT_AAB" || true
+            fi
             (cd android && chmod +x gradlew && ./gradlew assembleRelease)
             SIGNED_GRADLE_APK="android/app/build/outputs/apk/release/app-release.apk"
             UNSIGNED_GRADLE_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
@@ -221,7 +244,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AnvilTowers-APK-v${{ inputs.version_name }}
-          path: AnvilTowers-v${{ inputs.version_name }}.apk
+          path: |
+            AnvilTowers-v${{ inputs.version_name }}.apk
+            AnvilTowers-v${{ inputs.version_name }}-*.aab
           retention-days: 30
 
       - name: 12. Publish Direct Download Link in GitHub Releases
@@ -234,4 +259,6 @@ jobs:
             الإصدار الرسمي لتطبيق **أبراج السندان (Anvil Towers)** لأجهزة أندرويد.
             - رقم البناء: `#${{ inputs.version_code }}`
             - حمّل ملف `AnvilTowers-v${{ inputs.version_name }}.apk` وثبّته مباشرة على جهازك.
-          files: AnvilTowers-v${{ inputs.version_name }}.apk
+          files: |
+            AnvilTowers-v${{ inputs.version_name }}.apk
+            AnvilTowers-v${{ inputs.version_name }}-*.aab
