@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '3.4.0';
+const ARENA_VERSION = '4.2.0';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -2254,7 +2254,7 @@ async function handleShopBuy(env, player, { itemId, idempotencyKey }, config = {
       await fbPatch(env, `arena_world/players/${player.phone}`, { cosmetics, activeFrame: itemId });
       return jsonResponse({ ok: true, message: `🎉 تم فتح وتفعيل ${frameItem.name} مجاناً بفضل خبرتك (XP)!` });
     }
-    // 2) شراء بعملات معاذ (أو فتح مبكر) إذا كان له سعر عملات
+    // 2) شراء بسبائك السندان (أو فتح مبكر) إذا كان له سعر عملات
     if (frameItem.price > 0) {
       let fPrice = frameItem.price;
       if (player.activeCharacterId === 'saver') fPrice = Math.max(1, Math.floor(fPrice * 0.95));
@@ -2294,7 +2294,7 @@ async function handleShopBuy(env, player, { itemId, idempotencyKey }, config = {
     finalPrice = Math.max(1, Math.floor(finalPrice * 0.95));
   }
   if (player.points < finalPrice) {
-    return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد عملات معاذ غير كافٍ.' }, 400);
+    return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد سبائك السندان غير كافٍ.' }, 400);
   }
 
   const now = Date.now();
@@ -2355,7 +2355,7 @@ async function handleSessionStart(env, player, { gameId, mode, stakePts, pvpMatc
     }
   }
 
-  if (cost < 0 || player.points < cost) return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد عملات معاذ غير كافٍ.' }, 400);
+  if (cost < 0 || player.points < cost) return jsonResponse({ code: 'ERR_FUNDS', message: 'رصيد سبائك السندان غير كافٍ.' }, 400);
 
   let activeItem = null;
   if (useItem && SHOP_PRICES[useItem] && SHOP_PRICES[useItem].type === 'tactical') {
@@ -5714,7 +5714,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v3.4.0',
+      workerVersion: 'v4.2.0',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
