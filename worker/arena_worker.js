@@ -9,7 +9,7 @@ import {
  * السياسة الأمنية: 0% ذكاء اصطناعي في المال أو النقاط أو التحويلات أو شام كاش.
  */
 
-const ARENA_VERSION = '3.2.0';
+const ARENA_VERSION = '3.3.0';
 const INGOTS_PER_USD = 100; // $1.00 = 100 Anvil Ingots (Syria Reduced Pricing)
 const ALLOWED_CASHOUT_TIERS = [100, 250, 500, 1000, 2500, 5000];
 const CASHOUT_AUDIT_DELAY_MS = 30 * 60 * 1000;
@@ -1597,6 +1597,9 @@ export default {
       }
       if (url.pathname === '/auth/login-shared') {
         return await handleSharedLogin(env, body, config);
+      }
+      if (url.pathname === '/auth/guest') {
+        return await handleGuestAuth(env, body, config);
       }
 
       const authHeader = request.headers.get('Authorization') || '';
@@ -3891,6 +3894,58 @@ async function hashPass(str) {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+
+// v3.3.0: Zero-Friction 1-Tap Guest Play for Global & Google Play Store Users
+async function handleGuestAuth(env, { deviceId, lang }, config) {
+  const cleanDev = String(deviceId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  if (!cleanDev || cleanDev.length < 6) {
+    return jsonResponse({ code: 'ERR_DEV', message: 'معرّف الجهاز غير صالح.' }, 400);
+  }
+  const existingDev = await fbGet(env, `arena_world/devices/${cleanDev}`);
+  if (existingDev && existingDev.phone && existingDev.token) {
+    const existingPl = await fbGet(env, `arena_world/players/${existingDev.phone}`);
+    if (existingPl && !existingPl.frozen) {
+      return jsonResponse({
+        ok: true,
+        guest: Boolean(existingPl.isGuest),
+        phone: existingDev.phone,
+        deviceToken: existingDev.token,
+        displayName: existingPl.displayName || 'Guest Warrior'
+      });
+    }
+  }
+  const devHash = (await hashPass('guest_' + cleanDev)).slice(0, 10);
+  const guestId = `guest_${devHash}`;
+  const now = Date.now();
+  const deviceToken = crypto.randomUUID() + '.' + now;
+  const welcomePts = Math.max(25, Number((config && config.welcomePoints) || 25));
+  const guestName = lang === 'en' ? `Knight #${devHash.slice(0, 4).toUpperCase()}` : `فارس السندان #${devHash.slice(0, 4).toUpperCase()}`;
+
+  await fbPatch(env, `arena_world/devices/${cleanDev}`, { phone: guestId, token: deviceToken, isGuest: true });
+  await fbPatch(env, `arena_world/players/${guestId}`, {
+    phone: guestId,
+    displayName: guestName,
+    name: guestName,
+    isGuest: true,
+    activeCharacterId: 'hero_kael',
+    activeFrame: '',
+    points: welcomePts,
+    bonusPoints: 40,
+    verifiedCheckpointBalance: welcomePts,
+    xp: 0, wins: 0, losses: 0, winStreak: 0, recordsBroken: 0, totalRoundsPlayed: 0,
+    lastDeviceId: cleanDev,
+    inventory: {}, cosmetics: {}, shopHistory: [],
+    frozen: false, antiCheatFlags: 0, createdAt: now, deviceToken
+  });
+  return jsonResponse({
+    ok: true,
+    guest: true,
+    phone: guestId,
+    deviceToken,
+    displayName: guestName
+  });
+}
+
 async function handleSharedRegister(env, { name, phone, password, deviceId, refCode, inviteCode }, config) {
   if (config && config.alphaGateEnabled) {
     const code = String(inviteCode || refCode || '').trim().toUpperCase();
@@ -5657,7 +5712,7 @@ async function handleAdminSystemHealth(env, config) {
     ok: true,
     health: {
       checkedAt: Date.now(),
-      workerVersion: 'v3.2.0',
+      workerVersion: 'v3.3.0',
       firebaseConnected: fbOk,
       firebaseLatencyMs: fbLatencyMs,
       geminiKeyConfigured: hasGeminiKey,
