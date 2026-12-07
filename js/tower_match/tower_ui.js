@@ -189,8 +189,8 @@
       .tm-stage.is-boss-rage320 { border-color: #ef4444 !important; box-shadow: 0 0 28px rgba(239,68,68,0.75), inset 0 0 18px rgba(220,38,38,0.35) !important; }
       .tm-stage.is-boss-rage320 #tmBossImg { border-color: #ef4444 !important; box-shadow: 0 0 20px rgba(239,68,68,0.95), 0 0 10px rgba(250,204,21,0.7) !important; }
       body.ma-in-extraction-mode .tm-stage { padding: 6px 9px !important; margin-bottom: 4px !important; min-height: 104px !important; max-height: 112px !important; overflow: visible !important; }
-      body.ma-in-extraction-mode .tm-avatar { width: 52px !important; height: 52px !important; box-shadow: 0 4px 14px rgba(0,0,0,0.65); }
-      body.ma-in-extraction-mode #tmBossImg { width: 56px !important; height: 56px !important; border-width: 2.5px !important; }
+      body.ma-in-extraction-mode .tm-avatar { width: 50px !important; height: 50px !important; min-width: 50px !important; min-height: 50px !important; flex-shrink: 0 !important; aspect-ratio: 1 / 1 !important; box-shadow: 0 4px 14px rgba(0,0,0,0.65); }
+      body.ma-in-extraction-mode #tmBossImg { width: 52px !important; height: 52px !important; min-width: 52px !important; min-height: 52px !important; flex-shrink: 0 !important; aspect-ratio: 1 / 1 !important; border-width: 2.5px !important; }
       body.ma-in-extraction-mode .tm-hp-wrap { height: 16px !important; border-width: 1.5px !important; box-shadow: 0 2px 10px rgba(220,38,38,0.35); }
       body.ma-in-extraction-mode .tm-hp-text { font-size: 10.5px !important; }
       #moaathTowerOverlay.tower-theme-flame .tm-stage { background: radial-gradient(circle at 80% 35%, rgba(234,88,12,0.36), rgba(15,23,42,0.96) 72%) !important; border-color: rgba(249,115,22,0.75) !important; }
@@ -1095,7 +1095,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.2.0 • Build #150</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.2.1 • Build #151</div>
         </div>
       </div>
 
@@ -1596,6 +1596,7 @@
     }
 
     const buffs = [];
+    if (st.sovereignArmor) buffs.push(`👑 درع السيادة (-${st.sovereignArmor.penPct}% • مطلوب سلاح +${st.sovereignArmor.req})`);
     if (st.mode === "practice") buffs.push("🎓 تدريب مجاني");
     if (Array.isArray(st.activeBlessings) && st.activeBlessings.length && window.AnvilRoguelikeBlessingsV3) {
       const bm = window.AnvilRoguelikeBlessingsV3.BLESSING_MAP || {};
@@ -2217,9 +2218,9 @@
 
       if (mv.miniObjCompleted) {
         if (window.ArenaCombatPro941 && typeof window.ArenaCombatPro941.showBanner === "function") {
-          window.ArenaCombatPro941.showBanner("🎯 مهمة مكتملة! +4ث ومهارة كاملة", "emerald");
+          window.ArenaCombatPro941.showBanner("🎯 مهمة مكتملة! +1.5ث", "emerald");
         } else {
-          spawnFloatText("🎯 +4ث ومهارة!", "#4ade80");
+          spawnFloatText("🎯 مهمة مكتملة! +1.5ث", "#4ade80");
         }
       }
       if (mv.totals.maxCombo >= 3 && engine.persona?.quote) {
@@ -2280,6 +2281,10 @@
               let extra = "";
               if (ec && ec.voidAegisActive) {
                 extra += `<div style="margin-bottom:8px;padding:7px 9px;border-radius:10px;background:rgba(127,29,29,0.34);border:1px solid #ef4444;color:#fecaca;font-size:10.5px;font-weight:800;line-height:1.45;">☠️ درع العدم الأزلي فعّال: ضرر الأسلحة غير الخارقة مُخفّض -82% مع تجدّد صحة الحارس!</div>`;
+              }
+              if (ec && ec.sovereignArmorActive) {
+                const penP = Math.round((1 - Number(ec.sovereignArmorMult || 0.25)) * 100);
+                extra += `<div style="margin-bottom:8px;padding:7px 9px;border-radius:10px;background:rgba(127,29,29,0.42);border:1.5px solid #f43f5e;color:#fecaca;font-size:10.5px;font-weight:900;line-height:1.5;">👑 درع السيادة المطلق: هذا الزعيم يتطلب سلاح <span style="color:#fde047;">+${ec.reqWeaponLvl}</span> على الأقل!<br/>سلاحك الحالي (+${ec.effUpLvl}) يتلقّى تقليص ضرر <b>-${penP}%</b> ويتجدّد الزعيم +4% صحة كل 3 حركات!</div>`;
               }
               // v2.9.0: Weapon durability permanently removed — no durability warning needed!
               return extra;
@@ -2359,6 +2364,10 @@
     engine.on("voidAegisRegen", (va) => {
       if (va && va.healAmt) spawnFloatText(`☠️ درع العدم (+${va.healAmt} HP)`, "#f87171");
       if (va && va.state) updateHUD(va.state);
+    });
+    engine.on("sovereignArmorRegen", (sa) => {
+      if (sa && sa.healAmt) spawnFloatText(`👑 درع السيادة (+${sa.healAmt} HP • مطلوب +${sa.reqWeaponLvl})`, "#f43f5e");
+      if (sa && sa.state) updateHUD(sa.state);
     });
     engine.on("summitPhase2Rage", (sr) => {
       triggerShockwave();

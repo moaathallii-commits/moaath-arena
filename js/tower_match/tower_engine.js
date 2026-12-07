@@ -162,10 +162,10 @@
       const scfg = (config.supremeConfig && typeof config.supremeConfig === "object") ? config.supremeConfig : {};
       // v2.8.3: Balanced Supreme Guardian HP (420 default) & 35% phase-1 damage rate for exciting, winnable boss duels
       this.supremeConfig = {
-        baseHp: Math.max(400, Math.min(50000, Math.round(Number(scfg.baseHp || 1400)))),
-        phase1RatePct: Math.max(1, Math.min(100, Number(scfg.phase1RatePct ?? 35))),
-        rageTriggerPct: Math.max(5, Math.min(60, Number(scfg.rageTriggerPct ?? 12))),
-        phase2RatePct: Math.max(1, Math.min(50, Number(scfg.phase2RatePct ?? 8))),
+        baseHp: Math.max(600, Math.min(50000, Math.round(Number(scfg.baseHp || 1800)))),
+        phase1RatePct: Math.max(1, Math.min(100, Number(scfg.phase1RatePct ?? 22))),
+        rageTriggerPct: Math.max(5, Math.min(60, Number(scfg.rageTriggerPct ?? 15))),
+        phase2RatePct: Math.max(1, Math.min(50, Number(scfg.phase2RatePct ?? 6))),
         rageHazardSec: Math.max(1.0, Math.min(10.0, Number(scfg.rageHazardSec ?? 2.5)))
       };
       this.supremeRageThresholdHp = Math.max(1, Math.round(this.supremeConfig.baseHp * (this.supremeConfig.rageTriggerPct / 100)));
@@ -185,6 +185,7 @@
       const rawExtCombat = config.extractionCombat || (typeof window !== "undefined" && window.__ACTIVE_EXTRACTION_COMBAT__) || null;
       this.extractionCombat = rawExtCombat ? Object.assign({}, rawExtCombat) : null;
       this._t5VoidRegenMoves = 0;
+      this._sovRegenMoves = 0;
       this._towerBossAbilityIdx = 0;
       this._towerBossMoveCounter = 0;
       this._finisherExecutedThisFloor = false;
@@ -264,8 +265,26 @@
       const voidAegisActive = Boolean(isTowerFive && !isMythicWeapon);
       const towerFiveMult = isTowerFive ? (isMythicWeapon ? 1.25 : 0.18) : 1.00;
       const totalDmgMult = Number((upgradeMult * rarityMult * heroDmgMult * elemMult * towerFiveMult).toFixed(3));
+      // v3.2.1 Supreme Sovereign Armor («درع السيادة المطلق» — strictly requires +7 weapon on F400/F500/OMEGA_FINAL!)
+      const flNow = Math.max(1, Number(this.floor || 1));
+      const isOmegaTest = Boolean(this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL");
+      const isCentBoss = Boolean(this.isBossFloor && (flNow % 100 === 0 || flNow >= 500 || isOmegaTest));
+      let reqWeaponLvl = 0;
+      if (isCentBoss) {
+        if (flNow >= 400 || isOmegaTest) reqWeaponLvl = 7;
+        else if (flNow >= 300) reqWeaponLvl = 6;
+        else if (flNow >= 200) reqWeaponLvl = 5;
+        else if (flNow >= 100) reqWeaponLvl = 4;
+      }
+      const sovereignArmorActive = Boolean(reqWeaponLvl > 0 && effUpLvl < reqWeaponLvl);
+      let sovereignArmorMult = 1.00;
+      if (sovereignArmorActive) {
+        const lvlGap = reqWeaponLvl - effUpLvl;
+        sovereignArmorMult = lvlGap === 1 ? 0.52 : (lvlGap === 2 ? 0.36 : 0.22);
+      }
       return {
         towerTier, isTowerFive, isMythicWeapon, voidAegisActive,
+        baseUpLvl, effUpLvl, reqWeaponLvl, sovereignArmorActive, sovereignArmorMult,
         durability, durMult, upgradeMult, rarityMult, heroDmgMult, elemMult, towerFiveMult, totalDmgMult,
         heroCritBonus, heroSkillChargeBonus, heroStartTimeBonus, heroFloorTimeBonus, heroBossDelaySec, heroHazardResistPct,
         overforgeActive: this.overforgeLeftSec > 0, goldenSurgeActive: this.goldenSurgeLeftSec > 0
@@ -316,6 +335,7 @@
       const baseStartSec = isExtStart ? 24 : 35;
       this.timeLeftSec = Math.min(this.maxTimeSec, baseStartSec + startBonus + itemTimeBonus + heroStartAdd);
       this._t5VoidRegenMoves = 0;
+      this._sovRegenMoves = 0;
       this.overforgeLeftSec = 0;
       this.goldenSurgeLeftSec = 0;
       this.freezeLeftSec = 0;
@@ -643,7 +663,11 @@
         this.supremePhase === 0 &&
         !this._finisherExecutedThisFloor &&
         this.guardianHp > 0 &&
-        this.guardianHp <= Math.ceil(this.guardianMaxHp * 0.25)
+        this.guardianHp <= Math.ceil(this.guardianMaxHp * (
+          (this._isExtractionMode() && (this.floor % 100 === 0 || this.floor >= 500 || (this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL")))
+            ? 0.10
+            : (this._isExtractionMode() ? 0.18 : 0.25)
+        ))
       );
       if (canFinish && !this.finisherReady) {
         this.finisherReady = true;
@@ -953,9 +977,12 @@
         const st = this.getExtractionCombatStats();
         const tierMult = ({ 1: 1.00, 2: 1.35, 3: 1.75, 4: 2.20, 5: 2.85 })[st.towerTier] || 1.00;
         let hp = base * tierMult;
-        if (isSummit) hp *= 3.00;
-        else if (isCentury) hp *= 2.20;
-        else if (isBoss) hp *= 1.55;
+        if (isSummit) hp *= 3.45;
+        else if (isCentury) {
+          const centMult = f >= 400 ? 3.20 : (f >= 300 ? 2.80 : (f >= 200 ? 2.60 : 2.40));
+          hp *= centMult;
+        }
+        else if (isBoss) hp *= 1.60;
         return Math.max(90, Math.round(hp));
       }
       const base = 90 + (f - 1) * 28 + Math.floor(Math.pow(f, 1.35) * 6);
@@ -1055,7 +1082,7 @@
           else if (fl <= 500) flAdd = 1.05 + ((fl - 450) / 50) * 0.45;
           else flAdd = Math.min(1.85, 1.50 + ((fl - 500) / 100) * 0.30);
           const tAdd = ({ 1: 0, 2: 0.05, 3: 0.10, 4: 0.15, 5: 0.25 })[stDrain.towerTier] || 0;
-          drainRate = 1 + flAdd + tAdd;
+          drainRate = (1 + flAdd + tAdd) * (this._summitRageTriggered ? 1.25 : 1.0);
         }
         this.timeLeftSec = Math.max(0, this.timeLeftSec - dtSec * drainRate);
         if (this.timeLeftSec > 0 && this.timeLeftSec <= 5.0 && !this._lastBreathUsed) {
@@ -1270,7 +1297,8 @@
       // v3.2.0 Century/Summit Boss Armor: Simple 1-combo 3-matches deal 60% damage; Combos x2+ & Specials pierce 100%!
       const isEpicBossShield = Boolean(isExtMove && this.isBossFloor && (this.floor >= 100 && (this.floor % 100 === 0 || this.floor >= 500)));
       const simpleMatchShieldMult = (isEpicBossShield && t.maxCombo < 2 && t.specialsTriggered === 0) ? 0.60 : 1.0;
-      const baseFinalDmg = Math.max(4, Math.round(rawDmg * extPowerMult * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * simpleMatchShieldMult * (bossStunned ? 1.5 : 1)));
+      const sovArmorMult = (isExtMove && extStats && extStats.sovereignArmorActive) ? Number(extStats.sovereignArmorMult || 0.25) : 1.0;
+      const baseFinalDmg = Math.max(4, Math.round(rawDmg * extPowerMult * sovArmorMult * comboMult * passiveComboMult * blessComboMult * bossMult * blessBossMult * feverMult * spComboMult * weaknessMult * simpleMatchShieldMult * (bossStunned ? 1.5 : 1)));
       const effSupRate = (this.supremePhase === 1 && (t.specialsTriggered > 0 || t.maxCombo >= 3)) ? Math.max(0.45, this.getSupremeRate()) : this.getSupremeRate();
       const finalDmg = this.supremePhase > 0 ? Math.max(1, Math.round(baseFinalDmg * effSupRate)) : baseFinalDmg;
 
@@ -1435,14 +1463,30 @@
       }
 
       // Periodic real board ability trigger on every 3rd move during Tower Supreme Boss battles
-      if (isExtMove && this.floor >= 500 && this.isBossFloor && !this._summitRageTriggered && this.guardianHp > 0 && this.guardianHp <= Math.round(this.guardianMaxHp * 0.35)) {
+      const isSupremeSovBoss = Boolean(isExtMove && this.isBossFloor && (this.floor >= 400 && (this.floor % 100 === 0 || this.floor >= 500) || (this.towerBossProfile && this.towerBossProfile.threatTier === "OMEGA_FINAL")));
+      if (isSupremeSovBoss && !this._summitRageTriggered && this.guardianHp > 0 && this.guardianHp <= Math.round(this.guardianMaxHp * 0.40)) {
         this._summitRageTriggered = true;
-        this.bossAttackMaxSec = 6.0;
-        this.bossAttackCooldownSec = Math.min(this.bossAttackCooldownSec, 5.0);
-        this.board.applyBossLocks(2);
+        this.bossAttackMaxSec = 5.5;
+        this.bossAttackCooldownSec = Math.min(this.bossAttackCooldownSec, 4.0);
+        this.board.applyBossLocks(3);
         this.board.spawnTickingBomb(4);
         this.board.spawnTickingBomb(4);
         this._emit("summitPhase2Rage", { floor: this.floor, state: this.getPublicState() });
+      }
+      if (isExtMove && extStats && extStats.sovereignArmorActive && this.guardianHp > 0) {
+        this._sovRegenMoves = (this._sovRegenMoves || 0) + 1;
+        if (this._sovRegenMoves >= 3) {
+          this._sovRegenMoves = 0;
+          const sovHeal = Math.max(40, Math.round(this.guardianMaxHp * 0.04));
+          this.guardianHp = Math.min(this.guardianMaxHp, this.guardianHp + sovHeal);
+          this._emit("sovereignArmorRegen", {
+            healAmt: sovHeal,
+            reqWeaponLvl: extStats.reqWeaponLvl,
+            effUpLvl: extStats.effUpLvl,
+            penPct: Math.round((1 - extStats.sovereignArmorMult) * 100),
+            state: this.getPublicState()
+          });
+        }
       }
       if (isExtMove && extStats && extStats.voidAegisActive && this.guardianHp > 0) {
         this._t5VoidRegenMoves = (this._t5VoidRegenMoves || 0) + 1;
@@ -1546,7 +1590,8 @@
       // v3.1.2: Scale skill directDmg by weapon + hero power in Extraction Mode so special attacks feel truly impactful!
       if (directDmg > 0 && this._isExtractionMode()) {
         const extSkSt = this.getExtractionCombatStats();
-        directDmg = Math.round(directDmg * Math.max(1.0, Number((extSkSt && extSkSt.totalDmgMult) || 1.0)));
+        const sovSkMult = (extSkSt && extSkSt.sovereignArmorActive) ? Number(extSkSt.sovereignArmorMult || 0.25) : 1.0;
+        directDmg = Math.max(4, Math.round(directDmg * Math.max(1.0, Number((extSkSt && extSkSt.totalDmgMult) || 1.0)) * sovSkMult));
       }
       if (directDmg > 0 && this.activeSynergies.skill) {
         directDmg = Math.round(directDmg * 1.35);
@@ -1888,6 +1933,7 @@
         feverTier: this.feverTier, bossAttackCooldownSec: Number(this.bossAttackCooldownSec.toFixed(1)),
         bossAttackMaxSec: this.bossAttackMaxSec, floorModifier: this.floorModifier,
         miniObjective: this.miniObjective, score: this.score, bankedSafeScore: this.bankedSafeScore,
+        sovereignArmor: this._isExtractionMode() ? (() => { const s = this.getExtractionCombatStats(); return s.sovereignArmorActive ? { req: s.reqWeaponLvl, cur: s.effUpLvl, penPct: Math.round((1 - s.sovereignArmorMult) * 100) } : null; })() : null,
         riskMultiplier: this.riskMultiplier, skillCharge: this.skillCharge, skillCubesProgress: this.skillCubesProgress || 0, skillCubesRequired: this.skillCubesRequired || 30, skillUsesThisRun: this.skillUsesThisRun || 0, persona: this.persona,
         maxCombo: this.maxCombo, totalMoves: this.totalMoves, floorsCleared: this.floorsCleared,
         bossesDefeated: this.bossesDefeated, emergencyShufflesLeft: this.emergencyShufflesLeft,
