@@ -137,7 +137,7 @@ const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
           if (pill && data && data.ok) {
             const pool = Number(data.totalWeeklyPool || 0);
             pill.textContent = pool > 0
-              ? `🔥 الجوائز الأسبوعية الحية الآن: ${pool.toLocaleString('en-US')} عملة السندان!`
+              ? `🔥 الجوائز الأسبوعية الحية الآن: ${pool.toLocaleString('en-US')} سبيكة سندان!`
               : '🔥 البطولة الأسبوعية مفتوحة الآن — شارك وتصدّر المنصة!';
             return;
           }
@@ -891,6 +891,9 @@ const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
                   }, 550);
                 }
                 this.syncProfile();
+                if (arenaMode === 'weekly' && typeof this.loadWeeklyStatus === 'function') {
+                  setTimeout(() => this.loadWeeklyStatus(true), 250);
+                }
               }
               return res;
             }
@@ -1504,13 +1507,19 @@ const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
       };
 
       ArenaApp.doGuestPlay = async function() {
-        let deviceId = localStorage.getItem('arena_device_fp') || (crypto && crypto.randomUUID ? crypto.randomUUID() : ('dev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8)));
-        localStorage.setItem('arena_device_fp', deviceId);
+        let guestFp = localStorage.getItem('arena_guest_fp_v340') || ('guest_dev_' + (crypto && crypto.randomUUID ? crypto.randomUUID().slice(0, 18) : (Date.now() + '_' + Math.random().toString(36).slice(2, 8))));
+        localStorage.setItem('arena_guest_fp_v340', guestFp);
+        localStorage.setItem('arena_device_fp', guestFp);
+        localStorage.removeItem('anvil_thrones_ledger_cache_v303');
+        if (window.MoaathForgeHub) {
+          window.MoaathForgeHub.playerState = null;
+          if (window.MoaathForgeTowerClient) window.MoaathForgeTowerClient.activeRun = null;
+        }
         const lang = (window.AnvilI18n && window.AnvilI18n.lang) || 'ar';
         const btn = document.getElementById('guestPlayBtn330');
         if (btn) { btn.disabled = true; btn.textContent = lang === 'en' ? '⏳ Entering Valley...' : '⏳ جاري دخول الوادي...'; }
         try {
-          const res = await this.api('/auth/guest', { deviceId, lang });
+          const res = await this.api('/auth/guest', { deviceId: guestFp, lang });
           if (res && res.ok && res.deviceToken) {
             localStorage.setItem('arena_device_token', res.deviceToken);
             localStorage.setItem('mth_arena_guest_v330', '1');
@@ -4612,7 +4621,10 @@ const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
   ArenaApp.logoutAccount = function() {
     const doLogout = () => {
       localStorage.removeItem('arena_device_token');
+      localStorage.removeItem('mth_arena_guest_v330');
+      localStorage.removeItem('anvil_thrones_ledger_cache_v303');
       sessionStorage.removeItem('mth_standalone_adm_tok');
+      if (window.MoaathForgeHub) window.MoaathForgeHub.playerState = null;
       this.token = null;
       this.profile = null;
       window.location.reload();
