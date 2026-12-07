@@ -193,6 +193,146 @@
       .tm-stage.is-emerald-marked341 { box-shadow: 0 0 22px rgba(34,197,94,0.52), inset 0 0 14px rgba(34,197,94,0.22) !important; }
       #moaathTowerOverlay.is-clutch341 { box-shadow: inset 0 0 60px rgba(250,204,21,0.78) !important; }
       #tmEndSubmitBanner93.is-offline341 { background: rgba(120,53,15,0.42) !important; border-color: #f59e0b !important; color: #fef3c7 !important; padding: 10px !important; }
+      /* v4.0.0 LIVING BATTLE STAGE + 3-HERO COLOR MANA SQUAD + COLUMN LANES + ICON-ONLY BUFFS */
+      body.ma-in-extraction-mode .tm-shell { padding: 3px 6px 46px 6px !important; }
+      body.ma-in-extraction-mode .tm-stage {
+        position: relative;
+        min-height: 126px !important;
+        max-height: 138px !important;
+        padding: 8px 10px 6px !important;
+        margin-bottom: 3px !important;
+        background-size: cover !important;
+        background-position: center 35% !important;
+        overflow: hidden !important;
+        border-radius: 16px !important;
+      }
+      body.ma-in-extraction-mode .tm-stage::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(180deg, rgba(6,10,22,0.52) 0%, rgba(7,12,24,0.88) 100%);
+        pointer-events: none;
+        z-index: 0;
+      }
+      body.ma-in-extraction-mode .tm-stage > * { position: relative; z-index: 2; }
+      body.ma-in-extraction-mode .tm-arena-row {
+        flex-direction: column !important;
+        align-items: center !important;
+        gap: 4px !important;
+      }
+      body.ma-in-extraction-mode .tm-arena-row > .tm-fighter:first-child { display: none !important; }
+      body.ma-in-extraction-mode .tm-arena-row > .tm-fighter:last-child {
+        order: -1;
+        width: 100% !important;
+        flex-direction: row !important;
+        justify-content: center !important;
+        align-items: center !important;
+        gap: 10px !important;
+      }
+      @keyframes tmBossBreathe400 {
+        0%, 100% { transform: translateY(0) scale(1); }
+        50% { transform: translateY(-3px) scale(1.03); }
+      }
+      body.ma-in-extraction-mode #tmBossImg {
+        width: 68px !important;
+        height: 68px !important;
+        min-width: 68px !important;
+        min-height: 68px !important;
+        border-width: 2.5px !important;
+        border-radius: 16px !important;
+        animation: tmBossBreathe400 2.6s ease-in-out infinite;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.75), 0 0 18px rgba(249,115,22,0.45) !important;
+      }
+      body.ma-in-extraction-mode .tm-center-col { width: 100% !important; gap: 3px !important; }
+      body.ma-in-extraction-mode .tm-hp-wrap { height: 18px !important; }
+      body.ma-in-extraction-mode .tm-hp-text { font-size: 11px !important; }
+      body.ma-in-extraction-mode .tm-board-box { width: min(95vw, 396px, 42vh) !important; height: min(126vw, 528px, 55.5vh) !important; }
+
+      #tmColLanes400 {
+        display: none;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 4px;
+        width: min(95vw, 396px, 42vh);
+        margin: 0 auto 2px;
+        padding: 0 5px;
+        box-sizing: border-box;
+      }
+      body.ma-in-extraction-mode #tmColLanes400 { display: grid; }
+      .tm-col-lane400 {
+        height: 17px;
+        border-radius: 6px;
+        background: rgba(15,23,42,0.55);
+        border: 1px solid rgba(148,163,184,0.16);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 9px;
+        font-weight: 900;
+        color: #64748b;
+        transition: all 0.2s ease;
+      }
+      .tm-col-lane400.is-weak400 {
+        background: linear-gradient(180deg, rgba(250,204,21,0.34), rgba(234,88,12,0.22));
+        border-color: #fde047;
+        color: #fef08a;
+        box-shadow: 0 0 12px rgba(250,204,21,0.55);
+      }
+
+      #tmSquadBar400 {
+        display: none;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
+        margin: 3px 0 2px;
+        position: relative;
+        z-index: 2150008;
+      }
+      body.ma-in-extraction-mode #tmSquadBar400 { display: grid; }
+      body.ma-in-extraction-mode .tm-skill-bar { display: none !important; }
+      .tm-sq-btn400 {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 6px;
+        border-radius: 11px;
+        border: 1.5px solid #334155;
+        background: linear-gradient(155deg, rgba(15,23,42,0.96), rgba(7,12,24,0.98));
+        color: #f8fafc;
+        cursor: pointer;
+        overflow: hidden;
+        text-align: right;
+        transition: transform 0.12s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+      .tm-sq-btn400:active { transform: scale(0.96); }
+      .tm-sq-btn400.is-ready400 {
+        border-color: #fde047;
+        box-shadow: 0 0 16px rgba(250,204,21,0.65);
+        animation: tmPulseWarn 0.7s ease-in-out infinite alternate;
+      }
+      .tm-sq-btn400 img {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 1.5px solid var(--sq-c, #f97316);
+        flex-shrink: 0;
+        position: relative;
+        z-index: 2;
+      }
+      .tm-sq-meta400 { flex: 1; min-width: 0; position: relative; z-index: 2; }
+      .tm-sq-nm400 { font-size: 9.5px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+      .tm-sq-sub400 { font-size: 8.5px; font-weight: 800; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .tm-sq-bar400 { width: 100%; height: 4px; background: rgba(2,6,23,0.9); border-radius: 999px; overflow: hidden; margin-top: 2px; }
+      .tm-sq-fill400 { height: 100%; width: 0%; background: var(--sq-c, #f97316); transition: width 0.2s ease; }
+
+      body.ma-in-extraction-mode .tm-buff-chip {
+        padding: 1px 6px !important;
+        font-size: 9.5px !important;
+        border-radius: 7px !important;
+        font-weight: 900 !important;
+      }
+
       body.ma-in-extraction-mode .tm-stage { padding: 6px 9px !important; margin-bottom: 4px !important; min-height: 104px !important; max-height: 112px !important; overflow: visible !important; }
       body.ma-in-extraction-mode .tm-avatar { width: 50px !important; height: 50px !important; min-width: 50px !important; min-height: 50px !important; flex-shrink: 0 !important; aspect-ratio: 1 / 1 !important; box-shadow: 0 4px 14px rgba(0,0,0,0.65); }
       body.ma-in-extraction-mode #tmBossImg { width: 52px !important; height: 52px !important; min-width: 52px !important; min-height: 52px !important; flex-shrink: 0 !important; aspect-ratio: 1 / 1 !important; border-width: 2.5px !important; }
@@ -955,7 +1095,7 @@
     }
   }
 
-  function launchCrossScreenBossStrike311(dmg, isCrit, bossStunned, comboCnt) {
+  function launchCrossScreenBossStrike311(dmg, isCrit, bossStunned, comboCnt, clearedCols = null) {
     const boardBox = document.querySelector(".tm-board-box");
     const bossEl = document.getElementById("tmBossImg");
     if (!boardBox || !bossEl) return;
@@ -970,15 +1110,20 @@
       window.TowerPixiBoard99.triggerBoardShake(4.8, 0.16);
     }
 
-    for (let i = 0; i < count; i++) {
-      const sx = br.left + br.width * (0.22 + Math.random() * 0.56);
-      const sy = br.top + br.height * (0.28 + Math.random() * 0.44);
+    const colsArr400 = (Array.isArray(clearedCols) && clearedCols.length) ? clearedCols : null;
+    const totalP = colsArr400 ? Math.min(6, Math.max(count, colsArr400.length)) : count;
+    for (let i = 0; i < totalP; i++) {
+      const colIdx = colsArr400 ? colsArr400[i % colsArr400.length] : null;
+      const sx = (colIdx !== null)
+        ? (br.left + ((colIdx + 0.5) / 6) * br.width)
+        : (br.left + br.width * (0.22 + Math.random() * 0.56));
+      const sy = br.top + br.height * (colIdx !== null ? (0.34 + (i % 3) * 0.14) : (0.28 + Math.random() * 0.44));
       __fx311.projs.push({
         sx, sy,
-        tx: tx + (Math.random() - 0.5) * 16,
-        ty: ty + (Math.random() - 0.5) * 16,
-        cx: sx + (Math.random() - 0.5) * 130,
-        cy: (sy + ty) * 0.48,
+        tx: tx + (colIdx !== null ? (colIdx - 2.5) * 5 : (Math.random() - 0.5) * 16),
+        ty: ty + (Math.random() - 0.5) * 12,
+        cx: colIdx !== null ? (sx * 0.72 + tx * 0.28) : (sx + (Math.random() - 0.5) * 130),
+        cy: (sy + ty) * 0.46,
         t: -i * 0.055,
         dur: 0.28 + Math.random() * 0.06,
         color,
@@ -1082,6 +1227,14 @@
           </div>
         </div>
 
+        <div id="tmColLanes400">
+          <div class="tm-col-lane400" data-col="0">•</div>
+          <div class="tm-col-lane400" data-col="1">•</div>
+          <div class="tm-col-lane400" data-col="2">•</div>
+          <div class="tm-col-lane400" data-col="3">•</div>
+          <div class="tm-col-lane400" data-col="4">•</div>
+          <div class="tm-col-lane400" data-col="5">•</div>
+        </div>
         <div class="tm-board-wrap">
           <div class="tm-board-box">
             <div id="tmBoard" class="tm-board-layer"></div>
@@ -1091,6 +1244,7 @@
           </div>
         </div>
 
+        <div id="tmSquadBar400"></div>
         <div class="tm-skill-bar">
           <button type="button" id="tmSkillBtn" class="tm-skill-btn">
             <div id="tmSkillFill" class="tm-skill-fill"></div>
@@ -1107,7 +1261,7 @@
           <div class="tm-modal-sub">تم تجميد العداد بأمان لحفظ وقتك ونقاطك.</div>
           <button type="button" id="tmResumeBtn" class="tm-btn tm-btn-gold">▶️ متابعة الصعود</button>
           <button type="button" id="tmPauseRetreatBtn" class="tm-btn tm-btn-outline">🛡️ انسحاب آمن وحفظ النقاط</button>
-          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v3.4.1 • Build #154</div>
+          <div id="tmBuildInfo1002" style="margin-top:8px; font-size:10px; color:#94a3b8; font-weight:700; text-align:center;">Anvil Towers v4.0.0 • Build #155</div>
         </div>
       </div>
 
@@ -1611,6 +1765,12 @@
     document.getElementById("tmBossTag").textContent = (st.bossTheme && st.bossTheme.tag)
       ? st.bossTheme.tag
       : (st.isBossFloor ? "زعيم البرج" : `المستوى ${st.floor}`);
+    if (st.isTurnBased && st.bossTheme && st.bossTheme.bgImg) {
+      const bgCss = `url("${st.bossTheme.bgImg}")`;
+      if (stage.style.backgroundImage !== bgCss) stage.style.backgroundImage = bgCss;
+    } else if (stage.style.backgroundImage) {
+      stage.style.backgroundImage = "";
+    }
     if (st.bossTheme?.src) {
       const bImg = document.getElementById("tmBossImg");
       if (bImg.getAttribute("src") !== st.bossTheme.src) {
@@ -1621,18 +1781,23 @@
     }
 
     const buffs = [];
-    if (st.sovereignArmor) buffs.push(`👑 درع السيادة (-${st.sovereignArmor.penPct}% • مطلوب سلاح +${st.sovereignArmor.req})`);
-    if (st.clutchSlowLeftSec > 0) buffs.push(`⚡ الرمق الأخير: تباطؤ 50%!`);
-    if (st.emeraldMarkLeftSec > 0) buffs.push(`💚 وسم الضعف +25% (${Math.ceil(st.emeraldMarkLeftSec)}ث)`);
-    if (st.isBossFloor && st.bossWeakness && st.bossWeakness.label) buffs.push(`🎯 ضعف الزعيم: ${st.bossWeakness.label}`);
-    if (st.mode === "practice") buffs.push("🎓 تدريب مجاني");
-    if (Array.isArray(st.activeBlessings) && st.activeBlessings.length && window.AnvilRoguelikeBlessingsV3) {
-      const bm = window.AnvilRoguelikeBlessingsV3.BLESSING_MAP || {};
-      const cm = window.AnvilRoguelikeBlessingsV3.CATEGORY_META || {};
-      st.activeBlessings.slice(0, 3).forEach((bid) => {
-        const b = bm[bid];
-        if (b) buffs.push(`${(cm[b.cat] && cm[b.cat].icon) || "✨"} ${b.title}`);
-      });
+    if (st.isTurnBased) {
+      if (st.sovereignArmor) buffs.push(`👑 +${st.sovereignArmor.req} (-${st.sovereignArmor.penPct}%)`);
+      if (st.clutchSlowLeftSec > 0) buffs.push(`⚡ رمق أخير!`);
+      if (st.emeraldMarkTurns > 0) buffs.push(`💚 +25% (${st.emeraldMarkTurns})`);
+      if (st.isBossFloor && st.bossWeakness) buffs.push(`🎯 ${st.bossWeakness.icon || "⚡"} +35%`);
+      if (Array.isArray(st.activeBlessings) && st.activeBlessings.length && window.AnvilRoguelikeBlessingsV3) {
+        const cm = window.AnvilRoguelikeBlessingsV3.CATEGORY_META || {};
+        const bm = window.AnvilRoguelikeBlessingsV3.BLESSING_MAP || {};
+        const iconsStr = st.activeBlessings.slice(0, 3).map((bid) => (bm[bid] && cm[bm[bid].cat] && cm[bm[bid].cat].icon) || "✨").join("");
+        buffs.push(`✨${st.activeBlessings.length} ${iconsStr}`);
+      }
+    } else {
+      if (st.sovereignArmor) buffs.push(`👑 درع السيادة (-${st.sovereignArmor.penPct}% • مطلوب +${st.sovereignArmor.req})`);
+      if (st.clutchSlowLeftSec > 0) buffs.push(`⚡ الرمق الأخير!`);
+      if (st.emeraldMarkLeftSec > 0) buffs.push(`💚 +25% (${Math.ceil(st.emeraldMarkLeftSec)}ث)`);
+      if (st.isBossFloor && st.bossWeakness && st.bossWeakness.label) buffs.push(`🎯 ${st.bossWeakness.label}`);
+      if (st.mode === "practice") buffs.push("🎓 تدريب مجاني");
     }
     if (st.mode === "daily_boss") buffs.push("📅 الزعيم اليومي");
     if (st.overforgeLeftSec > 0) buffs.push(`🔥 صهر فائق +3 (${Math.ceil(st.overforgeLeftSec)}ث)`);
@@ -1701,6 +1866,83 @@
       }
     }
 
+    // v4.0.0: Render Turn-Based Moves Bar + Boss Turn Counter + 6-Column Weakness Lanes + 3-Hero Squad Bar
+    if (st.isTurnBased) {
+      const mFill = document.getElementById("tmTimerFill");
+      const mLbl = document.getElementById("tmTimerLabel");
+      const mLeft = Number(st.movesLeft || 0);
+      const mMax = Math.max(1, Number(st.maxMoves || 22));
+      if (mFill && mLbl) {
+        mFill.style.width = `${Math.max(0, Math.min(100, (mLeft / mMax) * 100))}%`;
+        mFill.classList.toggle("is-warn", mLeft <= 3);
+        mFill.classList.remove("is-frozen");
+        mLbl.textContent = mLeft <= 3
+          ? `⚠️ حركات متبقية: ${mLeft} / ${mMax} (خطر!)`
+          : `♟️ حركات تكتيكية: ${mLeft} / ${mMax}`;
+      }
+      const atkBar4 = document.getElementById("tmBossAtkBar");
+      const atkFill4 = document.getElementById("tmBossAtkFill");
+      const atkTxt4 = document.getElementById("tmBossAtkTxt94");
+      if (atkBar4 && atkFill4) {
+        atkBar4.style.display = st.isBossFloor ? "block" : "none";
+        if (atkTxt4) atkTxt4.style.display = st.isBossFloor ? "inline-block" : "none";
+        if (st.isBossFloor) {
+          const bM = Math.max(1, Number(st.bossAttackMaxMoves || 3));
+          const bL = Math.max(0, Number(st.bossAttackMovesLeft || 0));
+          const inWindup4 = bL <= 1;
+          atkFill4.style.width = `${Math.max(0, Math.min(100, ((bM - bL) / bM) * 100))}%`;
+          atkFill4.classList.toggle("is-danger", inWindup4);
+          if (atkTxt4) {
+            atkTxt4.classList.toggle("is-stun-window94", inWindup4);
+            atkTxt4.textContent = inWindup4 ? `⚡ يهجم التالية! 4+ / عمود` : `⚔️ هجمة بعد ${bL} حركات`;
+          }
+          if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setHighlightType === "function") {
+            const wt4 = (inWindup4 && st.bossWeakness && st.bossWeakness.type) ? st.bossWeakness.type : "";
+            window.TowerPixiBoard99.setHighlightType(wt4);
+          }
+        } else if (window.TowerPixiBoard99 && typeof window.TowerPixiBoard99.setHighlightType === "function") {
+          window.TowerPixiBoard99.setHighlightType("");
+        }
+      }
+      const lanesHost = document.getElementById("tmColLanes400");
+      if (lanesHost) {
+        const wSet = new Set(Array.isArray(st.weakCols) ? st.weakCols : []);
+        lanesHost.querySelectorAll(".tm-col-lane400").forEach((el) => {
+          const ci = Number(el.getAttribute("data-col"));
+          const isW = wSet.has(ci);
+          el.classList.toggle("is-weak400", isW);
+          el.textContent = isW ? "🎯+35%" : "•";
+        });
+      }
+      const sqHost = document.getElementById("tmSquadBar400");
+      if (sqHost && Array.isArray(st.squadHeroes) && st.squadHeroes.length === 3) {
+        const sqSig = st.squadHeroes.map((h) => `${h.id}:${h.prog}/${h.req}`).join("|");
+        if (sqSig !== window.__TM_LAST_SQUAD_SIG400__) {
+          window.__TM_LAST_SQUAD_SIG400__ = sqSig;
+          sqHost.innerHTML = st.squadHeroes.map((h) => {
+            const rdy = h.pct >= 100;
+            const av = (window.ArenaVoice && window.ArenaVoice.getCharImgUrl) ? window.ArenaVoice.getCharImgUrl(h.id) : `./assets/chars/${h.id}.webp`;
+            return `<button type="button" class="tm-sq-btn400 ${rdy ? "is-ready400" : ""}" data-sq-slot="${h.slot}" style="--sq-c:${h.manaColor};">
+              <img src="${av}" alt="${h.name}" onerror="this.src='./assets/chars/hero_kael.webp'" />
+              <div class="tm-sq-meta400">
+                <div class="tm-sq-nm400">${rdy ? `⚡ ${h.skillName}!` : h.name}</div>
+                <div class="tm-sq-sub400">${h.manaLabel} ${h.prog}/${h.req}</div>
+                <div class="tm-sq-bar400"><div class="tm-sq-fill400" style="width:${h.pct}%;"></div></div>
+              </div>
+            </button>`;
+          }).join("");
+          sqHost.querySelectorAll(".tm-sq-btn400").forEach((btn) => {
+            btn.onclick = () => {
+              const sIdx = Number(btn.getAttribute("data-sq-slot") || 0);
+              if (engine && !isAnimating && typeof engine.activateSquadHero === "function") {
+                engine.activateSquadHero(sIdx);
+              }
+            };
+          });
+        }
+      }
+    }
+
     const skBtn = document.getElementById("tmSkillBtn");
     const ready = st.skillCharge >= 100;
     skBtn.classList.toggle("is-ready", ready);
@@ -1733,12 +1975,15 @@
   }
 
   function updateTimerBar(timeLeftSec, maxTimeSec, freezeLeftSec, feverTier = 0, isBoss = false, bossCd = 12, bossMax = 12, graceActive = false) {
-    const fill = document.getElementById("tmTimerFill");
-    const lbl = document.getElementById("tmTimerLabel");
     const ov = document.getElementById("moaathTowerOverlay");
     if (ov) {
       ov.classList.toggle("is-fever", feverTier === 1);
       ov.classList.toggle("is-overdrive", feverTier === 2);
+    }
+    if (engine && engine.isTurnBased) return;
+    const fill = document.getElementById("tmTimerFill");
+    const lbl = document.getElementById("tmTimerLabel");
+    if (ov) {
       const warn7 = freezeLeftSec <= 0 && timeLeftSec <= 7 && timeLeftSec > 0;
       const crit3 = warn7 && timeLeftSec <= 3;
       ov.classList.toggle("is-last-stand", crit3);
@@ -2229,7 +2474,7 @@
       setTimeout(() => { hImg.classList.remove("is-attack"); bImg.classList.remove("is-hit"); }, 160);
 
       if (mv.totals.clearedByType.sword > 0 || mv.damage >= 18) {
-        launchCrossScreenBossStrike311(mv.damage, mv.isCrit, mv.bossStunned, mv.totals.maxCombo);
+        launchCrossScreenBossStrike311(mv.damage, mv.isCrit, mv.bossStunned, mv.totals.maxCombo, mv.clearedCols || null);
         if (window.AnvilAudioStudio) { window.AnvilAudioStudio.playCrystalPop(mv.totals.maxCombo); window.AnvilAudioStudio.playSlashStrike(mv.isCrit); }
       }
       if (mv.totals.maxCombo >= 3) {
@@ -2249,6 +2494,7 @@
       if (mv.addedSec > 0) txt += ` +${mv.addedSec}ث`;
       if (mv.chestsOpened > 0) txt += ` 🎁+250`;
       if (mv.wildcardSpawned) txt += ` 🃏 جوكر!`;
+      if (mv.colWeaknessHit) txt += ` 🎯عمود+35%`;
       if (mv.emeraldMarkApplied) txt += ` 💚+25%`;
       if (mv.boltCrackedHazard) {
         txt += ` ⚡فك عائق!`;
@@ -2432,7 +2678,8 @@
       if (sa && sa.state) updateHUD(sa.state);
     });
     engine.on("clutchSlowMo", (cl) => {
-      spawnFloatText("⚡ الرمق الأخير! تباطؤ الوقت 50%!", "#fde047");
+      const msgCl = (cl && cl.bonusMove) ? "⚡ الرمق الأخير! +1 حركة حاسمة مجانية!" : "⚡ الرمق الأخير! تباطؤ الوقت 50%!";
+      spawnFloatText(msgCl, "#fde047");
       const bcEl = document.getElementById("tmBigCombo310");
       if (bcEl) {
         bcEl.textContent = "⚡ الرمق الأخير! اضرب الآن!";
