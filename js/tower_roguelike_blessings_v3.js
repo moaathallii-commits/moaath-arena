@@ -235,7 +235,7 @@
 
           <!-- FIERY RISK ZONE (Max 3 Active Blessings — Swap UI when full!) -->
           ${(() => {
-            const curSlots = (activeBlessings || []).slice(0, MAX_ACTIVE_BLESSINGS);
+            const curSlots = (activeIds || []).slice(0, MAX_ACTIVE_BLESSINGS);
             const isFull = curSlots.length >= MAX_ACTIVE_BLESSINGS;
             if (isFull && (replaceIdx < 0 || replaceIdx >= MAX_ACTIVE_BLESSINGS)) replaceIdx = 0;
             const slotsBarHtml = curSlots.length ? `
@@ -294,7 +294,7 @@
 
       cardEl.querySelectorAll(".ma-rl-slot-rep").forEach((sb) => {
         sb.onclick = () => {
-          if ((activeBlessings || []).length >= MAX_ACTIVE_BLESSINGS) {
+          if ((activeIds || []).length >= MAX_ACTIVE_BLESSINGS) {
             replaceIdx = Number(sb.getAttribute("data-sidx") || 0);
             renderInner();
           }
@@ -373,7 +373,7 @@
   }
 
   global.AnvilRoguelikeBlessingsV3 = {
-    version: "3.2.0",
+    version: "3.2.1",
     refreshPendingLootIfOpen,
     HARD_CAPS,
     CATEGORY_META,

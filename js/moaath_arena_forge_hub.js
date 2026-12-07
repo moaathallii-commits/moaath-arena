@@ -108,7 +108,7 @@
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src^="${src}"]`)) return resolve();
       const s = document.createElement("script");
-      s.src = src + "?v=150";
+      s.src = src + "?v=151";
       s.async = false;
       s.onload = resolve;
       s.onerror = () => reject(new Error("Failed to load " + src));
@@ -161,7 +161,7 @@
         background: linear-gradient(135deg, #f59e0b, #b45309); border-color: #fde047; color: #fff;
         box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28);
       }
-      .ma-hub-body { flex: 1; overflow-y: auto; padding: 10px 11px 26px; }
+      .ma-hub-body { flex: 1; overflow-y: auto; padding: 10px 11px 26px; -webkit-overflow-scrolling: touch; transform: translateZ(0); }
       .ma-hub-status {
         margin-bottom: 10px; padding: 9px 12px; border-radius: 11px;
         background: linear-gradient(135deg, #131c31, #0b1120);
@@ -170,7 +170,7 @@
       }
       .ma-hub-card {
         background: rgba(19, 28, 49, 0.92); border: 1px solid #24324d; border-radius: 14px;
-        padding: 12px; margin-bottom: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+        padding: 12px; margin-bottom: 12px; box-shadow: 0 6px 18px rgba(0,0,0,0.3); transform: translateZ(0); backface-visibility: hidden;
       }
       .ma-hub-grid {
         display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 9px;
@@ -292,9 +292,9 @@
   }
 
   const MoaathForgeHub = {
-    version: "3.2.0",
-    build: 150,
-    catalogVersion: "3.2.0",
+    version: "3.2.1",
+    build: 151,
+    catalogVersion: "3.2.1",
     workerUrl: WORKER_URL,
     ready: false,
     mounted: false,
@@ -691,28 +691,28 @@
 
       if (isSoloTower || tabName === "hero" || inArenaHubRoom) {
         tabsBar.style.display = "none";
-        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.2.0" : "🗼 غرفة البرج المستقلة • v3.2.0";
+        if (titleSpan) titleSpan.textContent = tabName === "hero" ? "🦸 غرفة البطل والعتاد • v3.2.1" : "🗼 غرفة البرج المستقلة • v3.2.1";
       } else if (tabName === "forge" || tabName === "blacksmith") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "forge" || dt === "blacksmith") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.2.0";
+        if (titleSpan) titleSpan.textContent = "⚒️ غرفة الحدادة والأدوات • v3.2.1";
       } else if (tabName === "market" || tabName === "thrones") {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "market" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.2.0";
+        if (titleSpan) titleSpan.textContent = "🏪 السوق والعروش والدفتر الحي • v3.2.1";
       } else {
         tabsBar.style.display = "flex";
         allBtns.forEach((b) => {
           const dt = b.getAttribute("data-tab");
           b.style.display = (dt === "towers" || dt === "thrones") ? "" : "none";
         });
-        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.2.0";
+        if (titleSpan) titleSpan.textContent = "🗼 الأبراج الخمسة والعروش • v3.2.1";
       }
     },
 

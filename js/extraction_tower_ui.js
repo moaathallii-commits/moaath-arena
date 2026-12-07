@@ -1424,7 +1424,9 @@
           if (legacyRes) legacyRes.classList.add("hidden");
 
           if (wasBossTest || !client.activeRun) {
-            hub.open("towers");
+            const retTid = this.soloTowerId || (run && run.tower_id) || global.__ACTIVE_EXTRACTION_TOWER_ID__;
+            if (retTid && typeof hub.openTower === "function") hub.openTower(retTid);
+            else hub.open("towers");
             hub.showToast(wasBossTest ? "🧪 انتهت جولة اختبار الزعيم المطلق!" : "✅ تم إنهاء الجولة.");
             return { ok: true, won: true, message: "انتهى اختبار الزعيم المطلق" };
           }
