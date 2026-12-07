@@ -29,20 +29,20 @@
     { id: "bless_off_06", cat: "offense",  title: "مطرقة السندان الخارقة", icon: "assets/blessings/bless_off_06.webp?v=152", desc: "+22% ضرر القطع الخارقة والمهارات",                mod: { specialDmgPct: 0.22 } },
 
     // 2. Tempo (الزمن)
-    { id: "bless_tmp_01", cat: "tempo",    title: "رمل السندان الذهبي",  icon: "assets/blessings/bless_tmp_01.webp?v=152", desc: "+3ث وقت إضافي عند عبور كل طابق (سقف +15ث)",        mod: { floorTimeBonusSec: 3 } },
-    { id: "bless_tmp_02", cat: "tempo",    title: "ساعة الصقيع الساكن",  icon: "assets/blessings/bless_tmp_02.webp?v=152", desc: "تجميد المؤقت +3ث تلقائياً في بداية كل طابق",       mod: { floorFreezeSec: 3 } },
-    { id: "bless_tmp_03", cat: "tempo",    title: "تسارع الساعات",      icon: "assets/blessings/bless_tmp_03.webp?v=152", desc: "+0.5ث إضافية عند كل مطابقة لقطع الساعة",           mod: { clockTileBonusSec: 0.5 } },
+    { id: "bless_tmp_01", cat: "tempo",    title: "رمل السندان الذهبي",  icon: "assets/blessings/bless_tmp_01.webp?v=152", desc: "+1 حركة تكتيكية إضافية كل طابقين في رحلتك",        mod: { floorTimeBonusSec: 3 } },
+    { id: "bless_tmp_02", cat: "tempo",    title: "ساعة الصقيع الساكن",  icon: "assets/blessings/bless_tmp_02.webp?v=152", desc: "+1 حركة عند كل زعيم بوابة + تأخير هجمته",       mod: { floorFreezeSec: 3 } },
+    { id: "bless_tmp_03", cat: "tempo",    title: "تسارع الساعات",      icon: "assets/blessings/bless_tmp_03.webp?v=152", desc: "كل قطعتي ساعة تمنحان +1 حركة فورية (بدلاً من 3)",           mod: { clockTileBonusSec: 0.5 } },
     { id: "bless_tmp_04", cat: "tempo",    title: "شحنة البرق السريع",  icon: "assets/blessings/bless_tmp_04.webp?v=152", desc: "+25% سرعة شحن المهارة الخاصة للشخصية",             mod: { skillChargePct: 0.25 } },
-    { id: "bless_tmp_05", cat: "tempo",    title: "إبطاء الحارس",       icon: "assets/blessings/bless_tmp_05.webp?v=152", desc: "+2.5ث إبطاء لعدّاد هجمة الزعيم الخاصة",            mod: { bossDelaySec: 2.5 } },
+    { id: "bless_tmp_05", cat: "tempo",    title: "إبطاء الحارس",       icon: "assets/blessings/bless_tmp_05.webp?v=152", desc: "+1 حركة تأخير إضافية لعدّاد هجمة الزعيم",            mod: { bossDelaySec: 2.5 } },
     { id: "bless_tmp_06", cat: "tempo",    title: "انطلاقة السندان",    icon: "assets/blessings/bless_tmp_06.webp?v=152", desc: "تبدأ كل طابق جديد بشحن +25% في المهارة الخاصة",    mod: { startSkillCharge: 25 } },
 
     // 3. Survival (النجاة)
-    { id: "bless_srv_01", cat: "survival", title: "طلاء الفولاذ المصفّح", icon: "assets/blessings/bless_srv_01.webp?v=152", desc: "+1.5ث تأخير إضافي لهجمات الزعماء وحماية الرقعة",  mod: { bossDelaySec: 1.5, hazardResist: 1 } },
-    { id: "bless_srv_02", cat: "survival", title: "درع الجمر الواقي",   icon: "assets/blessings/bless_srv_02.webp?v=152", desc: "امتصاص انفجار القنابل الموقوتة + +1ث تأخير للزعيم", mod: { bossDelaySec: 1.0, bombShield: 1 } },
-    { id: "bless_srv_03", cat: "survival", title: "قلب الصمود",         icon: "assets/blessings/bless_srv_03.webp?v=152", desc: "+1.5ث إضافية عند كل كومبو ×3 فأعلى",              mod: { comboTimeBonusSec: 1.5 } },
-    { id: "bless_srv_04", cat: "survival", title: "مُبدّد الصقيع",      icon: "assets/blessings/bless_srv_04.webp?v=152", desc: "صدّ عوائق الصقيع والأقفال + +1ث بداية لكل طابق",   mod: { floorTimeBonusSec: 1.0, hazardResist: 1 } },
+    { id: "bless_srv_01", cat: "survival", title: "طلاء الفولاذ المصفّح", icon: "assets/blessings/bless_srv_01.webp?v=152", desc: "حماية الرقعة من العوائق + تأخير هجمات الزعماء",  mod: { bossDelaySec: 1.5, hazardResist: 1 } },
+    { id: "bless_srv_02", cat: "survival", title: "درع الجمر الواقي",   icon: "assets/blessings/bless_srv_02.webp?v=152", desc: "امتصاص انفجار القنابل الموقوتة وحماية الحركات", mod: { bossDelaySec: 1.0, bombShield: 1 } },
+    { id: "bless_srv_03", cat: "survival", title: "قلب الصمود",         icon: "assets/blessings/bless_srv_03.webp?v=152", desc: "+1 حركة إضافية عند كل كومبو ×3 (كل دورين)",              mod: { comboTimeBonusSec: 1.5 } },
+    { id: "bless_srv_04", cat: "survival", title: "مُبدّد الصقيع",      icon: "assets/blessings/bless_srv_04.webp?v=152", desc: "صدّ عوائق الصقيع والأقفال وتثبيت الرقعة",   mod: { floorTimeBonusSec: 1.0, hazardResist: 1 } },
     { id: "bless_srv_05", cat: "survival", title: "ثبات السندان",       icon: "assets/blessings/bless_srv_05.webp?v=152", desc: "+1 خلط طوارئ مجاني فوراً + زيادة سرعة الكومبو",    mod: { extraShuffle: 1, comboDmgPct: 0.08 } },
-    { id: "bless_srv_06", cat: "survival", title: "نفس الناجي الأخير",  icon: "assets/blessings/bless_srv_06.webp?v=152", desc: "إنقاذ تلقائي +6ث مرة واحدة عند هبوط الوقت تحت 5ث", mod: { lastBreathSec: 6 } },
+    { id: "bless_srv_06", cat: "survival", title: "نفس الناجي الأخير",  icon: "assets/blessings/bless_srv_06.webp?v=152", desc: "إنقاذ تلقائي +3 حركات مرة واحدة عند الوصول لحركة 1", mod: { lastBreathSec: 6 } },
 
     // 4. Greed (الجشع)
     { id: "bless_grd_01", cat: "greed",    title: "عين المنقّب",        icon: "assets/blessings/bless_grd_01.webp?v=152", desc: "+25% وزن سقوط الخامات النادرة في البوابات القادمة", mod: { rareWeightPct: 0.25 } },
@@ -328,11 +328,11 @@
       let tries = 0;
       const pollId = setInterval(() => {
         tries++;
-        if (modalEl.style.display !== "flex" || tries > 8) { clearInterval(pollId); return; }
+        if (modalEl.style.display !== "flex" || tries > 22) { clearInterval(pollId); return; }
         refreshPendingLootIfOpen();
         const curP = (client && client.activeRun && client.activeRun.pending_loot) || [];
         if (curP.length) clearInterval(pollId);
-      }, 900);
+      }, 350);
     }
     return true;
   }
@@ -373,7 +373,7 @@
   }
 
   global.AnvilRoguelikeBlessingsV3 = {
-    version: "3.2.1",
+    version: "4.2.0",
     refreshPendingLootIfOpen,
     HARD_CAPS,
     CATEGORY_META,

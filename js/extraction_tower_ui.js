@@ -1328,6 +1328,7 @@
         weaponTemplateId: run.weapon_template_id,
         weaponUpgradeLevel: Number(wpnInst.upgrade_level || 0),
         weaponRarity: wpnRarity,
+        weaponElement: String((tpl && tpl.element) || (wpnInst && wpnInst.element) || "none").toLowerCase(),
         weaponElement: wpnElem,
         isMythicWeapon: isMythicWpn,
         elementCounter: Boolean((tCounterElem[run.tower_id] || []).includes(wpnElem)),
@@ -2056,11 +2057,15 @@
               const selWpnObj = ownedWeapons.find((w) => w.instance_id === this.selectedWeaponId) || ownedWeapons[0] || null;
               const selWpnTpl = selWpnObj ? (liveWeapons[selWpnObj.template_id] || {}) : {};
               const isSelMythic = Boolean(selWpnObj && (String(selWpnObj.rarity || selWpnTpl.rarity || "").toLowerCase() === "mythic" || String(selWpnObj.template_id || "").startsWith("wpn_mythic_")));
-              if (towerId === "tower_four_legends" && !isSelMythic && !btnEl.getAttribute("data-confirmed-void-aegis")) {
-                btnEl.setAttribute("data-confirmed-void-aegis", "1");
-                btnEl.style.opacity = "1";
-                btnEl.textContent = "☠️ بلا سلاح خارق (-82% ضرر) — اضغط مجدداً للدخول رغم التحذير";
-                hub.showToast("☠️ تحذير البرج الخامس: «درع العدم الأزلي» يمتص 82% من ضرر الأسلحة غير الخارقة!", true);
+              // v4.2.0 Strict Mythic Rules:
+              // 1) Mythic weapons are FORBIDDEN in Towers 1..4!
+              // 2) Tower 5 is HARD-LOCKED without a Mythic weapon!
+              if (isSelMythic && towerId !== "tower_four_legends") {
+                hub.showToast("🚫 يُمنع استخدام الأسلحة الأسطورية خارج البرج الخامس! اختر سلاحاً عادياً/نادراً/ملحمياً لهذا البرج.", true);
+                return;
+              }
+              if (towerId === "tower_four_legends" && !isSelMythic) {
+                hub.showToast("👑 يستحيل دخول البرج الخامس بدون سلاح أسطوري (Mythic)! اصنعه أولاً عند غورون.", true);
                 return;
               }
               btnEl.removeAttribute("data-confirmed-void-aegis");

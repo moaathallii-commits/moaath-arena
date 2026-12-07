@@ -7,7 +7,7 @@
 const ForgeCatalog = (function () {
   "use strict";
 
-  const CATALOG_VERSION = "4.1.1";
+  const CATALOG_VERSION = "4.2.0";
 
   const AVAILABILITY_STATES = Object.freeze({
     AVAILABLE: "available",
@@ -823,15 +823,44 @@ const ForgeCatalog = (function () {
     });
   }
 
+  // v4.2.0: Unified Weapon Power Multiplier Formula (Mythic +1 === Epic +10 === 3.20x!)
+  function computeWeaponPowerMult(rarity, upgradeLevel = 0) {
+    const r = String(rarity || "common").toLowerCase();
+    const lvl = Math.max(0, Math.min(14, Math.floor(Number(upgradeLevel || 0))));
+    if (r === "mythic") {
+      if (lvl <= 0) return 2.95;
+      if (lvl === 1) return 3.20; // Exact seam: Mythic +1 === Epic +10!
+      if (lvl >= 11) return Number((6.80 + (lvl - 10) * 0.80).toFixed(2)); // +SS = 7.60x
+      return Number((3.20 + (lvl - 1) * 0.40).toFixed(2)); // +10 = 6.80x
+    }
+    const cfg = {
+      common:    { base: 1.00, step: 0.10 },  // +10 = 2.00x
+      uncommon:  { base: 1.08, step: 0.11 },  // +10 = 2.18x
+      rare:      { base: 1.18, step: 0.14 },  // +10 = 2.58x
+      epic:      { base: 1.35, step: 0.185 }, // +10 = 3.20x!
+      legendary: { base: 1.50, step: 0.19 }   // +10 = 3.40x
+    }[r] || { base: 1.00, step: 0.10 };
+    return Number((cfg.base + lvl * cfg.step).toFixed(3));
+  }
+
   function canEquipWeaponInTower(weaponId, towerId) {
     const wpn = WEAPONS[weaponId];
     const tower = TOWERS[towerId];
-    if (!wpn || !tower) return { allowed: false, reason: "INVALID_WEAPON_OR_TOWER" };
-    if (wpn.fourLegendsOnly && tower.type !== "four_legends") {
+    if (!wpn || !tower) return { allowed: false, reason: "INVALID_WEAPON_OR_TOWER", messageAr: "بيانات السلاح أو البرج غير صالحة." };
+    const isMythic = Boolean(wpn.fourLegendsOnly || wpn.rarity === "mythic" || String(wpn.id || "").startsWith("wpn_mythic_"));
+    const isTowerFive = Boolean(tower.type === "four_legends" || towerId === "tower_four_legends");
+    if (isMythic && !isTowerFive) {
       return {
         allowed: false,
         reason: "MYTHIC_FOUR_LEGENDS_ONLY",
-        messageAr: "هذا السلاح الأسطوري الخارق مخصّص حصرياً لبرج السندان المطلق!"
+        messageAr: "🚫 يُمنع استخدام الأسلحة الأسطورية خارج البرج الخامس — مخصّصة حصراً لبرج السندان المطلق!"
+      };
+    }
+    if (isTowerFive && !isMythic) {
+      return {
+        allowed: false,
+        reason: "TOWER_FIVE_REQUIRES_MYTHIC",
+        messageAr: "👑 يستحيل دخول البرج الخامس (برج السندان المطلق) بدون سلاح أسطوري (Mythic) مجهّز! اصنع سلاحاً أسطورياً عند غورون أولاً."
       };
     }
     return { allowed: true };
@@ -931,6 +960,7 @@ const ForgeCatalog = (function () {
     calculateSixHourPoolAllocation,
     calculateBossHp,
     getFloorDifficulty,
+    computeWeaponPowerMult,
     canEquipWeaponInTower,
     getNormalizedGateDropTable,
     validateMarketPrice,
@@ -950,8 +980,8 @@ const ForgeCatalog = (function () {
 })();
 
 if (typeof window !== "undefined") {
-  ForgeCatalog.appVersion = "4.1.1";
-  ForgeCatalog.build = 157;
+  ForgeCatalog.appVersion = "4.2.0";
+  ForgeCatalog.build = 158;
   ForgeCatalog.NPCS = {
     npc_legendary_blacksmith: {
       id: "npc_legendary_blacksmith",

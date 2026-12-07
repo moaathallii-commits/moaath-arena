@@ -539,6 +539,14 @@
         }
       }
 
+      // v4.2.0: Auto-focus player's actual resume milestone on first open of each tower!
+      if (!this._manualPickTower || this._manualPickTower !== tower.id) {
+        const hiT = Math.max(0, Number((ctx.towerHighestMap && ctx.towerHighestMap[tower.id]) || 0));
+        const resFl = (global.FORGE_CATALOG && global.FORGE_CATALOG.getResumeStartFloor) ? global.FORGE_CATALOG.getResumeStartFloor(hiT, false) : heroMilestoneFloor;
+        const bestNd = nodes.reduce((best, nd) => (nd.floor <= Math.max(resFl, heroMilestoneFloor) ? nd : best), nodes[0]);
+        this.selectedFloor = bestNd ? bestNd.floor : 1;
+        this._manualPickTower = tower.id;
+      }
       const selectedNode = nodes.find((n) => n.floor === this.selectedFloor) || nodes[0];
       const towerGateId = TOWER_GATE_MAP[tower.id] || tower.gateId || selectedGateId || "bronze";
       const activeGate = gateOptions.find((g) => g.id === towerGateId) || gateOptions[0];
@@ -666,6 +674,25 @@
               <span style="color:${readyPow ? "#4ade80" : "#fbbf24"};font-weight:900;white-space:nowrap;">قوتك: ⚡${fmt(myPow)} ${readyPow ? "✓" : "⬆️"}</span>
             </div>`;
           })()}
+          ${(() => {
+            const wm = ctx.selectedWeaponMeta || {};
+            const wLbl = `${wm.nameAr || "سلاحك"} (+${Number(wm.upgradeLevel || 0)})`;
+            const reqMap = {
+              tower_flame_ash:    { lbl: "نادر +7 لختم ط500", ok: !wm.isMythic, warn: wm.isMythic ? "🚫 الأسطوري ممنوع هنا — بدّل سلاحك!" : "" },
+              tower_frost_storm:  { lbl: "نادر +8 لختم ط500", ok: !wm.isMythic, warn: wm.isMythic ? "🚫 الأسطوري ممنوع هنا — بدّل سلاحك!" : "" },
+              tower_roots_venom:  { lbl: "ملحمي +8 لختم ط500", ok: !wm.isMythic, warn: wm.isMythic ? "🚫 الأسطوري ممنوع هنا — بدّل سلاحك!" : "" },
+              tower_dawn_eclipse: { lbl: "ملحمي +10 إلزامي لختم ط500", ok: !wm.isMythic && (wm.rarity === "epic" || wm.rarity === "legendary") && Number(wm.upgradeLevel || 0) >= 10, warn: wm.isMythic ? "🚫 الأسطوري للبرج 5 فقط!" : "" },
+              tower_four_legends: { lbl: "سلاح أسطوري حصري (+1 = ملحمي +10)", ok: Boolean(wm.isMythic), warn: !wm.isMythic ? "👑 يتطلّب سلاحاً أسطورياً (Mythic) للدخول!" : "" }
+            };
+            const rq = reqMap[tower.id] || reqMap.tower_flame_ash;
+            return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;margin-bottom:6px;border-radius:9px;background:rgba(2,6,23,0.78);border:1px solid ${rq.warn ? "#ef4444" : (rq.ok ? "#22c55e66" : "#f59e0b66")};font-size:10px;">
+              <div style="min-width:0;">
+                <div style="color:${rq.warn ? "#fca5a5" : "#fde047"};font-weight:900;">${rq.warn || `⚔️ سلاحك: ${wLbl}`}</div>
+                <div style="color:#94a3b8;">المطلوب: <b style="color:#7dd3fc;">${rq.lbl}</b></div>
+              </div>
+              <button type="button" class="tam-go-forge-btn420" style="padding:5px 8px;border:1px solid #f59e0b88;border-radius:8px;background:rgba(245,158,11,0.16);color:#fde047;font-size:10px;font-weight:900;cursor:pointer;flex-shrink:0;">⚒️ ترقية</button>
+            </div>`;
+          })()}
           ${isLocked
             ? `<div style="padding:9px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px dashed #64748b;color:#94a3b8;font-size:12px;font-weight:800;text-align:center;">🔒 هذا البرج يُفتح في الموسم القادم</div>`
             : (activeRun && activeRun.tower_id === tower.id
@@ -726,12 +753,14 @@
       // Start Per-Tower 60fps Weather Canvas
       const wCvs = host.querySelector("#tam-weather-canvas");
       this.startWeather(wCvs, pal.weather);
+      const gfBtn = host.querySelector(".tam-go-forge-btn420");
+      if (gfBtn && hub) gfBtn.onclick = () => hub.open("forge");
 
       host.querySelectorAll(".tam-tower-pill").forEach((btn) => {
         btn.addEventListener("click", () => {
           const nextTid = btn.getAttribute("data-tid");
           this.selectedTowerId = nextTid;
-          this.selectedFloor = 1;
+          this._manualPickTower = null;
           this._savedScrollTop = null;
           const nextGate = TOWER_GATE_MAP[nextTid] || "bronze";
           if (typeof onSelectGate === "function" && nextGate !== selectedGateId) {
@@ -748,6 +777,7 @@
           const fl = Number(btn.getAttribute("data-floor") || 1);
           if (frame) this._savedScrollTop = frame.scrollTop;
           this.selectedFloor = fl;
+          this._manualPickTower = tower.id;
           this.renderInto(host, ctx);
         });
       });
