@@ -1,9 +1,17 @@
-// Anvil Towers (أبراج السندان) — Production Offline-First Service Worker v3.2.1 (Build #151)
-const CACHE_NAME = "anvil-towers-v321-b151";
+// Anvil Towers (أبراج السندان) — Production Offline-First Service Worker v3.3.0 (Build #152)
+const CACHE_NAME = "anvil-towers-v330-b152-full";
 const CORE_SHELL_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
+  "./privacy.html",
+  "./css/anvil_main_v330.css",
+  "./js/core/arena_app_core.js",
+  "./js/core/arena_legacy_bridges.js",
+  "./js/anvil_svg_icons_v330.js",
+  "./js/anvil_i18n_v330.js",
+  "./js/anvil_audio_studio_v330.js",
+  "./js/anvil_ftue_v330.js",
   "./js/forge_catalog.js",
   "./js/moaath_arena_forge_hub.js",
   "./js/anvil_valley_hub_25d.js",
