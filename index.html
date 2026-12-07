@@ -1828,12 +1828,12 @@
   <script src="./js/lib/pixi.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js';s.async=true;s.onload=function(){if(window.TowerPixiBoard99)window.TowerPixiBoard99.onGraphicsModeChange(localStorage.getItem('arena_gfx_mode_v86')||'full');};document.head.appendChild(s);"></script>
   <script src="./js/tower_match/tower_assets.js?v=133"></script>
   <script src="./js/tower_match/tower_board.js?v=103"></script>
-  <script src="./js/tower_match/tower_engine.js?v=148"></script>
+  <script src="./js/tower_match/tower_engine.js?v=149"></script>
   <script src="./js/tower_match/tower_pixi_atlas.js?v=103"></script>
-  <script src="./js/tower_match/tower_pixi_board.js?v=148"></script>
+  <script src="./js/tower_match/tower_pixi_board.js?v=149"></script>
   <script src="./js/tower_match/tower_pixi_vfx.js?v=103"></script>
   <script src="./js/tower_visual_blessings.js?v=102"></script>
-  <script src="./js/tower_match/tower_ui.js?v=148"></script>
+  <script src="./js/tower_match/tower_ui.js?v=149"></script>
 
   <script>
     const WORKER_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -6297,8 +6297,14 @@
       ArenaApp.loadAdminEvent24 = async function() {
         const box = document.getElementById('adminEventContainer24');
         if (!box) return;
-        box.innerHTML = '<div class="skel-card"></div><div class="skel-card"></div>';
-        const res = await this.api('/event/status');
+        box.innerHTML = '<div style="padding:18px;text-align:center;color:#94a3b8;font-size:0.82rem;">⏳ جاري التحقق من أحداث التحدي النشطة...</div>';
+        let res = null;
+        try {
+          res = await Promise.race([
+            this.api('/event/status'),
+            new Promise((r) => setTimeout(() => r(null), 8000))
+          ]);
+        } catch (_) { res = null; }
         if (!res || !res.event) {
           box.innerHTML = `
             <div style="padding:18px;text-align:center;">
@@ -6577,7 +6583,7 @@
     hero_zane: './assets/chars/hero_zane.webp?v=133', athlete: './assets/chars/hero_zane.webp?v=133',
     hero_thorin: './assets/chars/hero_thorin.webp?v=133', sheikh: './assets/chars/hero_thorin.webp?v=133',
     hero_darius: './assets/chars/hero_darius.webp?v=133', saver: './assets/chars/hero_darius.webp?v=133',
-    hero_freya: './assets/chars/hero_freya.webp?v=133', homemaker: './assets/chars/hero_freya.webp?v=133',
+    hero_freya: './assets/chars/hero_sera.webp?v=133', homemaker: './assets/chars/hero_sera.webp?v=133',
     hero_magnus: './assets/chars/hero_magnus.webp?v=133', coach_sakhr: './assets/chars/hero_magnus.webp?v=133',
     hero_valerian: './assets/chars/hero_valerian.webp?v=133', grand_chef: './assets/chars/hero_valerian.webp?v=133',
     hero_auria: './assets/chars/hero_auria.webp?v=133', princess_layla: './assets/chars/hero_auria.webp?v=133',
@@ -7765,24 +7771,24 @@ ${shareUrl}`;
   if (typeof ArenaApp === 'undefined') return;
 
   const WARRIOR_ABILITIES_45 = {
-    hero_kael: { title: 'ضربة اللهب', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#f97316' },
-    hero_lyra: { title: 'ومضة الساعة', guild: '⏳ نقابة الزمن', trigger: 'كومبو ×5', effect: '⏳ نقابة الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#38bdf8' },
-    hero_sera: { title: 'درع الإشراق', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#fbbf24' },
-    hero_vulkan: { title: 'حمم الأتون', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#ef4444' },
-    hero_elara: { title: 'رمل التوازن', guild: '⏳ نقابة الزمن', trigger: 'كومبو ×5', effect: '⏳ نقابة الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#ec4899' },
-    hero_zane: { title: 'اندفاع الرعد', guild: '⚡ نقابة العاصفة', trigger: 'كومبو ×5', effect: '⚡ نقابة العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#22c55e' },
-    hero_thorin: { title: 'زلزال السندان', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#d97706' },
-    hero_darius: { title: 'بصيرة السبائك', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#14b8a6' },
-    hero_freya: { title: 'تطهير الساحة', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#a78bfa' },
-    hero_magnus: { title: 'مطرقة البركان', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#ea580c' },
-    hero_valerian: { title: 'وهج الصهر', guild: '⚔️ نقابة السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ نقابة السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#dc2626' },
-    hero_auria: { title: 'هالة الشروق', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#facc15' },
-    hero_nyx: { title: 'قطع الظلال', guild: '⚡ نقابة العاصفة', trigger: 'كومبو ×5', effect: '⚡ نقابة العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#8b5cf6' },
-    hero_orion: { title: 'مدار الكواكب', guild: '⏳ نقابة الزمن', trigger: 'كومبو ×5', effect: '⏳ نقابة الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#06b6d4' },
-    hero_raiden: { title: 'عاصفة الصواعق', guild: '⚡ نقابة العاصفة', trigger: 'كومبو ×5', effect: '⚡ نقابة العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#3b82f6' },
-    hero_musashi: { title: 'سيف السكون', guild: '⚡ نقابة العاصفة', trigger: 'كومبو ×5', effect: '⚡ نقابة العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#9333ea' },
-    hero_kronos: { title: 'تجميد الدهر', guild: '⏳ نقابة الزمن', trigger: 'كومبو ×5', effect: '⏳ نقابة الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#22d3ee' },
-    hero_solaris: { title: 'شعاع المجرة', guild: '☀️ نقابة الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ نقابة الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#c084fc' }
+    hero_kael: { title: 'ضربة اللهب', guild: '⚔️ مسار السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ مسار السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#f97316' },
+    hero_lyra: { title: 'ومضة الساعة', guild: '⏳ مسار الزمن', trigger: 'كومبو ×5', effect: '⏳ مسار الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#38bdf8' },
+    hero_sera: { title: 'درع الإشراق', guild: '☀️ مسار الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ مسار الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#fbbf24' },
+    hero_vulkan: { title: 'حمم الأتون', guild: '⚔️ مسار السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ مسار السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#ef4444' },
+    hero_elara: { title: 'رمل التوازن', guild: '⏳ مسار الزمن', trigger: 'كومبو ×5', effect: '⏳ مسار الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#ec4899' },
+    hero_zane: { title: 'اندفاع الرعد', guild: '⚡ مسار العاصفة', trigger: 'كومبو ×5', effect: '⚡ مسار العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#22c55e' },
+    hero_thorin: { title: 'زلزال السندان', guild: '⚔️ مسار السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ مسار السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#d97706' },
+    hero_darius: { title: 'بصيرة السبائك', guild: '☀️ مسار الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ مسار الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#14b8a6' },
+    hero_freya: { title: 'تطهير الساحة', guild: '☀️ مسار الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ مسار الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#a78bfa' },
+    hero_magnus: { title: 'مطرقة البركان', guild: '⚔️ مسار السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ مسار السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#ea580c' },
+    hero_valerian: { title: 'وهج الصهر', guild: '⚔️ مسار السندان', trigger: 'بلوغ الطابق 5', effect: '⚔️ مسار السندان: كسر قفل حجرين بهالة نارية وشحن 6 حركات', color: '#dc2626' },
+    hero_auria: { title: 'هالة الشروق', guild: '☀️ مسار الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ مسار الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#facc15' },
+    hero_nyx: { title: 'قطع الظلال', guild: '⚡ مسار العاصفة', trigger: 'كومبو ×5', effect: '⚡ مسار العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#8b5cf6' },
+    hero_orion: { title: 'مدار الكواكب', guild: '⏳ مسار الزمن', trigger: 'كومبو ×5', effect: '⏳ مسار الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#06b6d4' },
+    hero_raiden: { title: 'عاصفة الصواعق', guild: '⚡ مسار العاصفة', trigger: 'كومبو ×5', effect: '⚡ مسار العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#3b82f6' },
+    hero_musashi: { title: 'سيف السكون', guild: '⚡ مسار العاصفة', trigger: 'كومبو ×5', effect: '⚡ مسار العاصفة: شرارة كومبو وتنظيف الرؤية + شحن 5 حركات', color: '#9333ea' },
+    hero_kronos: { title: 'تجميد الدهر', guild: '⏳ مسار الزمن', trigger: 'كومبو ×5', effect: '⏳ مسار الزمن: إبراز أفضل مطابقة + شحن سريع 5 حركات', color: '#22d3ee' },
+    hero_solaris: { title: 'شعاع المجرة', guild: '☀️ مسار الفجر', trigger: 'بلوغ الطابق 5', effect: '☀️ مسار الفجر: صد أول تشتيت للزعيم وشحن 6 حركات', color: '#c084fc' }
   };
   if (window.LEGACY_TO_HERO_MAP) {
     Object.entries(window.LEGACY_TO_HERO_MAP).forEach(([o, n]) => { if (!WARRIOR_ABILITIES_45[o] && WARRIOR_ABILITIES_45[n]) WARRIOR_ABILITIES_45[o] = WARRIOR_ABILITIES_45[n]; });
@@ -9211,11 +9217,11 @@ function openSkillBookFallback58(tab) {
 </style>
 
 <div id="moaath-forge-hub-root"></div>
-<script src="./js/moaath_arena_forge_hub.js?v=148" defer></script>
+<script src="./js/moaath_arena_forge_hub.js?v=149" defer></script>
 
 <script>
 (function initMoaathV105PatchAndPushBridge() {
-  const CURRENT_BUILD_CODE = 148;
+  const CURRENT_BUILD_CODE = 149;
   const FORGE_WORKER_URL = 'https://moaath-arena-forge-worker.moaathallii.workers.dev';
 
   // 1) منع ظهور نافذة التحديث الكاذبة القديمة (#96 v1.0.0 -> #104 v1.5.0) عند تثبيت Build #105
@@ -9288,7 +9294,7 @@ function openSkillBookFallback58(tab) {
           body: JSON.stringify({
             fcmToken,
             platform: 'android',
-            appVersion: '3.1.1',
+            appVersion: '3.1.2',
             buildCode: CURRENT_BUILD_CODE,
             phone,
             deviceId
