@@ -1348,3 +1348,6 @@ html[dir="ltr"] #hdrMenuDrawer310 button {
 #arenaSocialBar77, .social-strip-77, #squadQuickBtn77, #achQuickBtn77 {
   display: none !important;
 }
+
+/* v4.2.0: Permanently hide legacy deprecated social strip buttons & legacy yellow hint box */
+#smartHintCanvasOverlay43, #smartHintToast43, #weeklyAchBtn90, #weeklySquadBtn90, .wk-legacy-social-row { display: none !important; }
