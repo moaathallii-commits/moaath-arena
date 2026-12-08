@@ -1,6 +1,6 @@
 /**
- * Infinite Evolution — AAA 6-Layer Vehicle Rig with Strict Asphalt Containment,
- * Dynamic Headlight Beams, Guardrail Contact Sparks & Crisp Legendary Auras.
+ * Infinite Evolution — 60fps 6-Layer Vehicle Rig with Visible Magnet Field Aura,
+ * Strict Asphalt Containment, Dynamic Headlights & Crisp Legendary Auras.
  */
 import { assets } from './asset_loader.js';
 import { getTrackBounds } from './road_renderer.js';
@@ -9,12 +9,8 @@ import { calcScaledPower } from '../config/catalog.js';
 
 export class PlayerController {
   constructor() {
-    this.x = 200;
-    this.y = 560;
-    this.baseY = 560;
-    this.targetX = 200;
-    this.vx = 0;
-    this.bankAngle = 0;
+    this.x = 200; this.y = 560; this.baseY = 560;
+    this.targetX = 200; this.vx = 0; this.bankAngle = 0;
 
     this.carSize = 104;
     this.primarySize = 58;
@@ -23,30 +19,28 @@ export class PlayerController {
     this.primaryRecoilPx = 0;
     this.shieldFlashMs = 0;
     this.invulnTimer = 0;
-    this.squashX = 1;
-    this.squashY = 1;
+    this.squashX = 1; this.squashY = 1;
     this.exhaustPhase = 0;
     this.droneOrbit = 0;
 
-    this.maxHp = 200;
-    this.hp = 200;
+    this.maxHp = 200; this.hp = 200;
     this.openingShield = 0;
-    this.nitro = 50;
-    this.maxNitro = 100;
+    this.nitro = 50; this.maxNitro = 100;
     this.nitroActive = false;
     this.empDomeTimer = 0;
     this.timeDilationTimer = 0;
+    this.magnetVisualTimer = 0;
     this.loadout = null;
     this.isPreviewMode = false;
-    this.hittingRailSide = 0; // -1 left rail, +1 right rail, 0 none
+    this.hittingRailSide = 0;
   }
 
-  configure(playerState, canvasWidth, canvasHeight, previewOverrides = null) {
-    this.isPreviewMode = Boolean(previewOverrides !== null && canvasHeight < 300);
+  configure(playerState, canvasWidth, canvasHeight, previewOverrides = null, forcePreview = false) {
+    this.isPreviewMode = forcePreview || Boolean(previewOverrides !== null && canvasHeight < 340);
     const eq = { ...(playerState?.equipped || {}) };
     const owned = playerState?.owned || {};
 
-    if (!previewOverrides && playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
+    if (!this.isPreviewMode && !previewOverrides && playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eq[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
     if (previewOverrides) Object.assign(eq, previewOverrides);
@@ -83,16 +77,15 @@ export class PlayerController {
     this.nitroActive = false;
     this.empDomeTimer = 0;
     this.timeDilationTimer = 0;
+    this.magnetVisualTimer = 0;
     this.invulnTimer = 0;
 
     this.x = canvasWidth * 0.5;
     this.targetX = this.x;
     this.baseY = canvasHeight * 0.78;
     this.y = this.baseY;
-    this.vx = 0;
-    this.bankAngle = 0;
-    this.primaryRecoilPx = 0;
-    this.shieldFlashMs = 0;
+    this.vx = 0; this.bankAngle = 0;
+    this.primaryRecoilPx = 0; this.shieldFlashMs = 0;
     this.hittingRailSide = 0;
 
     assets.preloadList([
@@ -103,12 +96,9 @@ export class PlayerController {
     ]);
   }
 
-  /**
-   * Strict Asphalt Track Containment — Car NEVER leaves the highway onto sand/guardrails!
-   */
   setTargetX(nx, canvasWidth) {
     if (this.isPreviewMode) {
-      this.targetX = Math.max(60, Math.min(canvasWidth - 60, nx));
+      this.targetX = Math.max(55, Math.min(canvasWidth - 55, nx));
       return;
     }
     const { minPlayerX, maxPlayerX } = getTrackBounds(canvasWidth);
@@ -123,8 +113,7 @@ export class PlayerController {
   triggerNitro() {
     if (this.nitro >= 25 && !this.nitroActive) {
       this.nitroActive = true;
-      this.squashX = 0.88;
-      this.squashY = 1.14;
+      this.squashX = 0.88; this.squashY = 1.14;
       return true;
     }
     return false;
@@ -148,8 +137,7 @@ export class PlayerController {
     }
     if (dmg > 0) this.hp = Math.max(0, this.hp - dmg);
     this.shieldFlashMs = 220;
-    this.squashX = 1.11;
-    this.squashY = 0.91;
+    this.squashX = 1.11; this.squashY = 0.91;
     return dmg;
   }
 
@@ -219,7 +207,6 @@ export class PlayerController {
       this.x = Math.max(minPlayerX, Math.min(maxPlayerX, this.x));
     }
 
-    // Dynamic forward surge during Nitro for exhilarating AAA speed sensation!
     const desiredY = this.isPreviewMode ? this.baseY : (this.nitroActive ? this.baseY - 26 : this.baseY);
     this.y += (desiredY - this.y) * Math.min(1, 6.5 * dt);
 
@@ -234,6 +221,7 @@ export class PlayerController {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.empDomeTimer > 0) this.empDomeTimer = Math.max(0, this.empDomeTimer - dt);
     if (this.timeDilationTimer > 0) this.timeDilationTimer = Math.max(0, this.timeDilationTimer - dt);
+    if (this.magnetVisualTimer > 0) this.magnetVisualTimer = Math.max(0, this.magnetVisualTimer - dt);
 
     this.exhaustPhase += dt * (this.nitroActive ? 40 : 22);
     this.droneOrbit += dt * 2.4;
@@ -258,38 +246,51 @@ export class PlayerController {
     const carAnchor = assets.getCarAnchor(this.loadout.car?.id);
     const size = this.carSize;
 
+    // Visible Pulsing Magnet Field Ring around the car when Magnet is active!
+    if (this.magnetVisualTimer > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const pulse = (performance.now() * 0.003) % 1;
+      const r1 = size * (0.62 + pulse * 0.65);
+      ctx.strokeStyle = `rgba(192, 132, 252, ${((1 - pulse) * 0.72).toFixed(2)})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(this.x, this.y, r1, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.setLineDash([8, 8]);
+      ctx.lineDashOffset = -this.exhaustPhase * 2;
+      ctx.beginPath(); ctx.arc(this.x, this.y, size * 0.76, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.bankAngle);
 
-    // --- LAYER 0: MODERN DUAL HEADLIGHT CONES ON ASPHALT ---
+    // LAYER 0: Fast Headlight Cones (no per-frame gradient allocation!)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = this.nitroActive ? 'rgba(56, 189, 248, 0.14)' : 'rgba(254, 249, 195, 0.11)';
+    const beamLen = this.nitroActive ? 140 : 102;
     for (const side of [-1, 1]) {
       const hx = side * size * 0.13;
-      const hy = -size * 0.36;
-      const beamLen = this.nitroActive ? 155 : 112;
-      const grad = ctx.createLinearGradient(hx, hy, hx + side * 14, hy - beamLen);
-      grad.addColorStop(0, this.nitroActive ? 'rgba(56, 189, 248, 0.32)' : 'rgba(254, 249, 195, 0.24)');
-      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = grad;
+      const hy = -size * 0.35;
       ctx.beginPath();
       ctx.moveTo(hx - 4, hy);
       ctx.lineTo(hx + 4, hy);
-      ctx.lineTo(hx + side * 26 + 22, hy - beamLen);
-      ctx.lineTo(hx + side * 26 - 22, hy - beamLen);
+      ctx.lineTo(hx + side * 22 + 20, hy - beamLen);
+      ctx.lineTo(hx + side * 22 - 20, hy - beamLen);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
 
-    // --- LAYER 1: SOFT ANGLED GROUND SHADOW ---
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.50)';
+    // LAYER 1: Angled Ground Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
     ctx.beginPath();
     ctx.ellipse(8 - this.bankAngle * 18, 13, size * 0.24, size * 0.39, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // --- LAYER 2: CRISP LEGENDARY WING AURA (NO WASHED-OUT BLOWOUT!) + TWIN EXHAUSTS ---
+    // LAYER 2: Crisp Legendary Wing Aura + Fast Layered Twin Exhausts
     if (this.loadout.car?.auraAsset) {
       const auraImg = assets.getImage(this.loadout.car.auraAsset);
       if (auraImg) {
@@ -307,43 +308,36 @@ export class PlayerController {
     for (const ex of exhausts) {
       const exX = ex.x * size;
       const exY = ex.y * size;
-      const flameLen = (this.nitroActive ? 44 : 18) + Math.sin(this.exhaustPhase + exX) * (this.nitroActive ? 10 : 4);
-      const flameW = this.nitroActive ? 9.5 : 5;
-      const grad = ctx.createLinearGradient(exX, exY, exX, exY + flameLen);
-      if (this.nitroActive) {
-        grad.addColorStop(0, '#ffffff');
-        grad.addColorStop(0.3, '#38bdf8');
-        grad.addColorStop(1, 'rgba(37, 99, 235, 0)');
-      } else {
-        grad.addColorStop(0, '#fef9c3');
-        grad.addColorStop(0.45, '#f97316');
-        grad.addColorStop(1, 'rgba(239, 68, 68, 0)');
-      }
-      ctx.fillStyle = grad;
+      const flameLen = (this.nitroActive ? 42 : 17) + Math.sin(this.exhaustPhase + exX) * (this.nitroActive ? 8 : 3.5);
+      const flameW = this.nitroActive ? 9 : 5;
+      // Outer flame cone
+      ctx.fillStyle = this.nitroActive ? 'rgba(56, 189, 248, 0.82)' : 'rgba(249, 115, 22, 0.78)';
       ctx.beginPath();
-      ctx.moveTo(exX - flameW, exY);
-      ctx.lineTo(exX + flameW, exY);
-      ctx.lineTo(exX, exY + flameLen);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(exX - flameW, exY); ctx.lineTo(exX + flameW, exY); ctx.lineTo(exX, exY + flameLen);
+      ctx.closePath(); ctx.fill();
+      // White-hot inner core
+      ctx.fillStyle = this.nitroActive ? '#e0f2fe' : '#fef9c3';
+      ctx.beginPath();
+      ctx.moveTo(exX - flameW * 0.48, exY); ctx.lineTo(exX + flameW * 0.48, exY); ctx.lineTo(exX, exY + flameLen * 0.55);
+      ctx.closePath(); ctx.fill();
     }
     ctx.restore();
 
-    // --- LAYER 3: SINGLE SYMMETRICAL SIDE WEAPON WING MOUNT ---
+    // LAYER 3: Single Symmetrical Side Weapon Wing Mount
     if (this.loadout.side) {
       const sideImg = assets.getImage(this.loadout.side.asset);
       const { drawW, drawH, mountY } = this._getSideWingMetrics();
       if (sideImg) ctx.drawImage(sideImg, -drawW * 0.5, mountY - drawH * 0.5, drawW, drawH);
     }
 
-    // --- LAYER 4: CAR CHASSIS WITH SQUASH & STRETCH ---
+    // LAYER 4: Car Chassis with Squash & Stretch
     ctx.save();
     ctx.scale(this.squashX, this.squashY);
     const carImg = assets.getImage(this.loadout.car?.asset);
     if (carImg) ctx.drawImage(carImg, -size * 0.5, -size * 0.5, size, size);
     ctx.restore();
 
-    // --- LAYER 5: PRIMARY WEAPON ON turretMount WITH 4px RECOIL ---
+    // LAYER 5: Primary Weapon on turretMount with Recoil
     if (this.loadout.primary) {
       const priImg = assets.getImage(this.loadout.primary.asset);
       const tx = (carAnchor.turretMount?.x || 0) * size;
@@ -351,15 +345,12 @@ export class PlayerController {
       if (priImg) ctx.drawImage(priImg, tx - this.primarySize * 0.5, ty - this.primarySize * 0.5, this.primarySize, this.primarySize);
     }
 
-    // --- LAYER 6: SHIELD FLASHES & EMP DOME ---
+    // LAYER 6: Shield Flash + Opening Shield + EMP Dome
     if (this.openingShield > 0) {
-      ctx.save();
       ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.ellipse(0, 0, size * 0.44, size * 0.56, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
     }
-
     if (this.shieldFlashMs > 0) {
       const alpha = (this.shieldFlashMs / 220) * 0.85;
       ctx.save();
@@ -370,12 +361,10 @@ export class PlayerController {
       ctx.beginPath(); ctx.ellipse(0, 0, size * 0.42, size * 0.54, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
     }
-
     if (this.empDomeTimer > 0) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      const pulse = 0.55 + Math.sin(performance.now() * 0.015) * 0.25;
-      ctx.strokeStyle = `rgba(34, 211, 238, ${pulse.toFixed(2)})`;
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.72)';
       ctx.lineWidth = 3.5;
       ctx.fillStyle = 'rgba(34, 211, 238, 0.14)';
       ctx.beginPath(); ctx.arc(0, 0, size * 0.72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

@@ -1,34 +1,43 @@
 /**
- * Infinite Evolution — AAA Enemy Wave Director with Strict Asphalt Lane Containment,
- * Ground Shadows, Airborne Heli Shadows, Banking Tilt, Damage Smoke & Glowing Coins.
+ * Infinite Evolution — Choreographed AAA Enemy Wave Director (60fps, Zero ctx.filter!)
+ * Formations:
+ *  - V-Formation Bike Squad
+ *  - Twin Armored Truck Roadblock (leaves skill gap!)
+ *  - Pincer Car Sweep
+ *  - Golden Loot Convoy (drops pk_crate_std/vip worth +12 Coins + Repair!)
  */
 import { assets } from './asset_loader.js';
+import { vfxAtlas } from './vfx_atlas.js';
 import { getTrackBounds } from './road_renderer.js';
 
 const ENEMY_TYPES = {
   bike: {
     sprites: ['assets/enemies/enemy_bike_01.webp', 'assets/enemies/enemy_bike_02.webp'],
-    size: 68, hp: 38, speed: 245, damage: 14, coins: 2, fires: false
+    size: 66, hp: 34, speed: 248, damage: 13, coins: 2, fires: false
   },
   car: {
     sprites: ['assets/enemies/enemy_car_01.webp', 'assets/enemies/enemy_car_02.webp', 'assets/enemies/enemy_car_03.webp'],
-    size: 82, hp: 72, speed: 185, damage: 20, coins: 3, fires: true, fireRate: 2.25
+    size: 80, hp: 66, speed: 186, damage: 19, coins: 3, fires: true, fireRate: 2.3
   },
   truck: {
     sprites: ['assets/enemies/enemy_truck_01.webp', 'assets/enemies/enemy_truck_02.webp', 'assets/enemies/enemy_truck_03.webp'],
-    size: 102, hp: 165, speed: 132, damage: 28, coins: 6, fires: true, fireRate: 2.0, isArmored: true
+    size: 100, hp: 155, speed: 134, damage: 26, coins: 6, fires: true, fireRate: 2.1, isArmored: true
+  },
+  loot_truck: {
+    sprites: ['assets/enemies/enemy_truck_02.webp'],
+    size: 106, hp: 185, speed: 118, damage: 22, coins: 12, fires: false, isArmored: true, isLootCarrier: true
   },
   heli: {
     sprites: ['assets/enemies/enemy_heli_01.webp', 'assets/enemies/enemy_heli_02.webp', 'assets/enemies/enemy_heli_03.webp'],
-    size: 94, hp: 120, speed: 155, damage: 22, coins: 5, fires: true, fireRate: 1.75, airborne: true
+    size: 92, hp: 115, speed: 156, damage: 21, coins: 5, fires: true, fireRate: 1.85, airborne: true
   },
   mine: {
     sprites: ['assets/enemies/enemy_mine_01.webp'],
-    size: 52, hp: 32, speed: 210, damage: 24, coins: 2, fires: false
+    size: 50, hp: 28, speed: 210, damage: 22, coins: 2, fires: false
   },
   civilian: {
     sprites: ['assets/enemies/civ_01.webp', 'assets/enemies/civ_02.webp', 'assets/enemies/civ_03.webp', 'assets/enemies/civ_04.webp', 'assets/enemies/civ_05.webp', 'assets/enemies/civ_06.webp'],
-    size: 78, hp: 9999, speed: 155, damage: 16, coins: 0, fires: false, isCivilian: true
+    size: 76, hp: 9999, speed: 158, damage: 15, coins: 0, fires: false, isCivilian: true
   }
 };
 
@@ -37,20 +46,23 @@ export class EnemyDirector {
     this.enemies = [];
     this.warnings = [];
     this.pickups = [];
-    this.spawnTimer = 0.7;
+    this.spawnTimer = 0.6;
+    this.waveCount = 0;
     this.stageConfig = null;
     this.animClock = 0;
   }
 
   configure(chapterCfg, stageNum) {
+    vfxAtlas.init();
     this.enemies = [];
     this.warnings = [];
     this.pickups = [];
-    this.spawnTimer = 0.65;
+    this.spawnTimer = 0.55;
+    this.waveCount = 0;
     const subStage = ((stageNum - 1) % 5) + 1;
     this.stageConfig = {
-      hpScale: (chapterCfg?.hpScale || 1.0) * (1 + (subStage - 1) * 0.14),
-      warningSec: chapterCfg?.warningSec || 1.30,
+      hpScale: (chapterCfg?.hpScale || 1.0) * (1 + (subStage - 1) * 0.13),
+      warningSec: chapterCfg?.warningSec || 1.25,
       stageNum,
       chapter: chapterCfg?.chapter || 1
     };
@@ -58,9 +70,10 @@ export class EnemyDirector {
     assets.preloadList([
       'assets/pickups/pk_coin.webp', 'assets/pickups/pk_repair.webp',
       'assets/pickups/pk_nitro.webp', 'assets/pickups/pk_magnet.webp',
+      'assets/pickups/pk_crate_std.webp', 'assets/pickups/pk_crate_vip.webp',
       'assets/enemies/enemy_bike_01.webp', 'assets/enemies/enemy_car_01.webp',
-      'assets/enemies/enemy_truck_01.webp', 'assets/enemies/enemy_mine_01.webp',
-      'assets/enemies/civ_01.webp'
+      'assets/enemies/enemy_truck_01.webp', 'assets/enemies/enemy_truck_02.webp',
+      'assets/enemies/enemy_mine_01.webp', 'assets/enemies/civ_01.webp'
     ]);
   }
 
@@ -68,46 +81,84 @@ export class EnemyDirector {
     this.pickups.push({ active: true, kind: 'coin', asset: 'assets/pickups/pk_coin.webp', x, y, vy: 155, value, size: 30, phase: Math.random() * 6 });
   }
 
+  spawnLootCrate(x, y) {
+    const isVip = this.stageConfig?.chapter >= 2;
+    this.pickups.push({
+      active: true, kind: 'crate',
+      asset: isVip ? 'assets/pickups/pk_crate_vip.webp' : 'assets/pickups/pk_crate_std.webp',
+      x, y, vy: 135, value: 12, size: 42, phase: 0
+    });
+  }
+
   maybeSpawnPowerup(x, y) {
     const r = Math.random();
-    if (r > 0.18) return;
-    const pick = r < 0.07 ? { kind: 'repair', asset: 'assets/pickups/pk_repair.webp' }
-      : r < 0.13 ? { kind: 'nitro', asset: 'assets/pickups/pk_nitro.webp' }
+    if (r > 0.20) return;
+    const pick = r < 0.08 ? { kind: 'repair', asset: 'assets/pickups/pk_repair.webp' }
+      : r < 0.14 ? { kind: 'nitro', asset: 'assets/pickups/pk_nitro.webp' }
       : { kind: 'magnet', asset: 'assets/pickups/pk_magnet.webp' };
     this.pickups.push({ active: true, ...pick, x, y, vy: 145, size: 34, phase: Math.random() * 6 });
   }
 
+  /**
+   * Choreographed AAA Wave Formations — exciting pacing instead of 1-by-1 trickle!
+   */
   _queueWave(canvasW) {
+    this.waveCount += 1;
     const bounds = getTrackBounds(canvasW);
-    const laneIdx = Math.floor(Math.random() * bounds.laneCenters.length);
-    const x = bounds.laneCenters[laneIdx];
-    const roll = Math.random();
-    let typeKey = 'car';
-    if (roll < 0.24) typeKey = 'bike';
-    else if (roll < 0.50) typeKey = 'car';
-    else if (roll < 0.68) typeKey = 'truck';
-    else if (roll < 0.80 && this.stageConfig.chapter >= 2) typeKey = 'heli';
-    else if (roll < 0.89) typeKey = 'mine';
-    else typeKey = 'civilian';
+    const lanes = bounds.laneCenters;
 
-    if (typeKey === 'truck' || typeKey === 'heli' || typeKey === 'mine') {
-      this.warnings.push({ x, laneW: bounds.laneWidth * 0.96, timer: this.stageConfig.warningSec, maxTimer: this.stageConfig.warningSec, typeKey });
+    // Every 5th wave: Golden Loot Convoy!
+    if (this.waveCount % 5 === 0) {
+      const centerLane = 1 + Math.floor(Math.random() * 2);
+      this.warnings.push({ x: lanes[centerLane], laneW: bounds.laneWidth * 0.96, timer: this.stageConfig.warningSec * 0.9, maxTimer: this.stageConfig.warningSec * 0.9, typeKey: 'loot_truck' });
+      this._spawnEnemy('bike', lanes[0], -120);
+      this._spawnEnemy('bike', lanes[3], -120);
+      return;
+    }
+
+    const roll = Math.random();
+    if (roll < 0.26) {
+      // V-Formation of 3 Bikes!
+      this._spawnEnemy('bike', lanes[1], -55);
+      this._spawnEnemy('bike', lanes[2], -55);
+      this._spawnEnemy('bike', lanes[0], -115);
+    } else if (roll < 0.48) {
+      // Pincer Cars + Civilian obstacle for Near-Miss skill!
+      const c1 = Math.floor(Math.random() * 2);
+      this._spawnEnemy('car', lanes[c1], -55);
+      this._spawnEnemy('car', lanes[c1 + 2], -95);
+      if (Math.random() < 0.6) this._spawnEnemy('civilian', lanes[(c1 + 1) % 4], -155);
+    } else if (roll < 0.68) {
+      // Armored Truck Roadblock (1 or 2 lanes with clear dodge corridor)
+      const gap = Math.floor(Math.random() * 4);
+      const tLane = (gap + 2) % 4;
+      this.warnings.push({ x: lanes[tLane], laneW: bounds.laneWidth * 0.96, timer: this.stageConfig.warningSec, maxTimer: this.stageConfig.warningSec, typeKey: 'truck' });
+      this._spawnEnemy('car', lanes[(gap + 1) % 4], -110);
+    } else if (roll < 0.84 && this.stageConfig.chapter >= 2) {
+      // Gunship Heli + Escort Bike
+      const hLane = 1 + Math.floor(Math.random() * 2);
+      this.warnings.push({ x: lanes[hLane], laneW: bounds.laneWidth * 0.96, timer: this.stageConfig.warningSec, maxTimer: this.stageConfig.warningSec, typeKey: 'heli' });
+      this._spawnEnemy('bike', lanes[hLane === 1 ? 3 : 0], -75);
     } else {
-      this._spawnEnemy(typeKey, x);
+      // Minefield + Civilian Dodge Line
+      const m1 = Math.floor(Math.random() * 4);
+      const m2 = (m1 + 2) % 4;
+      this.warnings.push({ x: lanes[m1], laneW: bounds.laneWidth * 0.96, timer: this.stageConfig.warningSec * 0.85, maxTimer: this.stageConfig.warningSec * 0.85, typeKey: 'mine' });
+      this._spawnEnemy('civilian', lanes[m2], -70);
     }
   }
 
-  _spawnEnemy(typeKey, x) {
+  _spawnEnemy(typeKey, x, startY = -60) {
     const def = ENEMY_TYPES[typeKey];
     const sprite = def.sprites[Math.floor(Math.random() * def.sprites.length)];
     assets.loadImage(sprite);
     const maxHp = def.isCivilian ? 9999 : Math.round(def.hp * this.stageConfig.hpScale);
     this.enemies.push({
-      active: true, typeKey, sprite, x, y: -60, size: def.size,
+      active: true, typeKey, sprite, x, y: startY, size: def.size,
       hp: maxHp, maxHp, speed: def.speed, damage: def.damage, coins: def.coins,
-      fires: def.fires, fireTimer: 0.9 + Math.random() * 1.1, fireRate: def.fireRate || 2.2,
+      fires: def.fires, fireTimer: 0.85 + Math.random() * 0.9, fireRate: def.fireRate || 2.2,
       isCivilian: Boolean(def.isCivilian), isArmored: Boolean(def.isArmored),
-      airborne: Boolean(def.airborne),
+      isLootCarrier: Boolean(def.isLootCarrier), airborne: Boolean(def.airborne),
       nearMissed: false, swayPhase: Math.random() * Math.PI * 2, tilt: 0, hitFlash: 0
     });
   }
@@ -121,8 +172,8 @@ export class EnemyDirector {
       this.spawnTimer -= enemyDt;
       if (this.spawnTimer <= 0) {
         this._queueWave(canvasW);
-        const baseInterval = Math.max(0.58, 1.25 - this.stageConfig.stageNum * 0.03);
-        this.spawnTimer = baseInterval + Math.random() * 0.42;
+        const baseInterval = Math.max(1.15, 1.85 - this.stageConfig.stageNum * 0.035);
+        this.spawnTimer = baseInterval + Math.random() * 0.45;
       }
     }
 
@@ -139,23 +190,17 @@ export class EnemyDirector {
 
       if (e.typeKey === 'bike' || e.typeKey === 'heli') {
         e.swayPhase += enemyDt * 2.4;
-        const dx = Math.sin(e.swayPhase) * 38 * enemyDt;
-        e.x += dx;
-        e.tilt = Math.max(-0.18, Math.min(0.18, Math.sin(e.swayPhase) * 0.14));
+        e.x += Math.sin(e.swayPhase) * 34 * enemyDt;
+        e.tilt = Math.max(-0.16, Math.min(0.16, Math.sin(e.swayPhase) * 0.13));
       }
 
-      // STRICT ASPHALT CONTAINMENT: ground enemies NEVER cross guardrails!
-      if (!e.airborne) {
-        e.x = Math.max(bounds.minEnemyX, Math.min(bounds.maxEnemyX, e.x));
-      } else {
-        e.x = Math.max(bounds.asphaltLeft, Math.min(bounds.asphaltRight, e.x));
-      }
+      if (!e.airborne) e.x = Math.max(bounds.minEnemyX, Math.min(bounds.maxEnemyX, e.x));
+      else e.x = Math.max(bounds.asphaltLeft, Math.min(bounds.asphaltRight, e.x));
 
       if (e.hitFlash > 0) e.hitFlash -= dt;
 
-      // Damaged Enemy Smoke Trail (<55% HP) for realistic modern combat feel!
-      if (!e.isCivilian && e.typeKey !== 'mine' && e.hp < e.maxHp * 0.55 && Math.random() < 0.22) {
-        weaponSys.spawnSmoke(e.x, e.y - 6, true, 6.5);
+      if (!e.isCivilian && e.typeKey !== 'mine' && e.hp < e.maxHp * 0.55 && Math.random() < 0.18) {
+        weaponSys.spawnSmoke(e.x, e.y - 6, true, 14);
       }
 
       if (!e.nearMissed && (e.isCivilian || e.typeKey === 'mine') && e.y > player.y + 16 && e.y < player.y + 62) {
@@ -181,7 +226,7 @@ export class EnemyDirector {
     }
 
     const cmdMagnet = player.loadout?.commander?.passive?.magnetMult || 1.0;
-    const pullRadius = (magnetTimer > 0 ? 290 : 112) * cmdMagnet;
+    const pullRadius = (magnetTimer > 0 ? 310 : 116) * cmdMagnet;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pk = this.pickups[i];
       if (!pk.active) { this.pickups.splice(i, 1); continue; }
@@ -190,7 +235,7 @@ export class EnemyDirector {
       const dy = player.y - pk.y;
       const dist = Math.hypot(dx, dy);
       if (dist < pullRadius) {
-        const pull = 580 * dt;
+        const pull = 600 * dt;
         pk.x += (dx / Math.max(1, dist)) * pull;
         pk.y += (dy / Math.max(1, dist)) * pull;
       } else {
@@ -201,29 +246,24 @@ export class EnemyDirector {
   }
 
   draw(ctx, canvasH) {
-    // 1. Sleek Lane-Aligned Animated Red Warnings (NEVER touch guardrails!)
+    // 1. Lane-Aligned Animated Warnings (gold for Loot Convoy, red for threats!)
     for (const w of this.warnings) {
+      const isLoot = w.typeKey === 'loot_truck';
       const fade = Math.min(1, w.timer * 3);
-      const pulse = (0.12 + Math.abs(Math.sin(w.timer * 14)) * 0.16) * fade;
+      const pulse = (0.12 + Math.abs(Math.sin(w.timer * 14)) * 0.15) * fade;
       const left = w.x - w.laneW * 0.5;
       ctx.save();
-      ctx.fillStyle = `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
+      ctx.fillStyle = isLoot
+        ? `rgba(250, 204, 21, ${pulse.toFixed(2)})`
+        : `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
       ctx.fillRect(left, 0, w.laneW, canvasH);
 
-      ctx.strokeStyle = `rgba(248, 113, 113, ${(0.52 * fade).toFixed(2)})`;
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([12, 10]);
-      ctx.lineDashOffset = -this.animClock * 95;
-      ctx.beginPath();
-      ctx.moveTo(left, 0); ctx.lineTo(left, canvasH);
-      ctx.moveTo(left + w.laneW, 0); ctx.lineTo(left + w.laneW, canvasH);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.strokeStyle = `rgba(254, 202, 202, ${(0.78 * fade).toFixed(2)})`;
-      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = isLoot
+        ? `rgba(250, 204, 21, ${(0.65 * fade).toFixed(2)})`
+        : `rgba(248, 113, 113, ${(0.52 * fade).toFixed(2)})`;
+      ctx.lineWidth = 2;
       const offset = (this.animClock * 165) % 64;
-      for (let cy = 62 + offset; cy < 240; cy += 64) {
+      for (let cy = 62 + offset; cy < 230; cy += 64) {
         ctx.beginPath();
         ctx.moveTo(w.x - 13, cy - 8); ctx.lineTo(w.x, cy + 5); ctx.lineTo(w.x + 13, cy - 8);
         ctx.stroke();
@@ -231,28 +271,24 @@ export class EnemyDirector {
       ctx.restore();
     }
 
-    // 2. Glowing Pickups with Soft Bloom Halo
+    // 2. Pickups (pre-baked offscreen glow halo — zero per-frame gradients!)
     for (const pk of this.pickups) {
       if (!pk.active) continue;
-      ctx.save();
-      const glowR = pk.size * (0.72 + Math.sin(pk.phase || 0) * 0.1);
-      const grad = ctx.createRadialGradient(pk.x, pk.y, 2, pk.x, pk.y, glowR);
-      grad.addColorStop(0, pk.kind === 'coin' ? 'rgba(250, 204, 21, 0.45)' : 'rgba(56, 189, 248, 0.45)');
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.arc(pk.x, pk.y, glowR, 0, Math.PI * 2); ctx.fill();
+      const glowTex = (pk.kind === 'coin' || pk.kind === 'crate') ? vfxAtlas.coinGlow : vfxAtlas.pickupGlow;
+      const gs = pk.size * 1.65;
+      ctx.drawImage(glowTex, pk.x - gs * 0.5, pk.y - gs * 0.5, gs, gs);
 
       const img = assets.getImage(pk.asset);
       if (img) {
-        const scaleX = pk.kind === 'coin' ? (0.78 + Math.abs(Math.cos(pk.phase || 0)) * 0.22) : 1;
+        ctx.save();
         ctx.translate(pk.x, pk.y);
-        ctx.scale(scaleX, 1);
+        if (pk.kind === 'coin') ctx.scale(0.78 + Math.abs(Math.cos(pk.phase || 0)) * 0.22, 1);
         ctx.drawImage(img, -pk.size * 0.5, -pk.size * 0.5, pk.size, pk.size);
+        ctx.restore();
       }
-      ctx.restore();
     }
 
-    // 3. Enemies & Civilians with Ground Shadows, Airborne Shadows & Taillights!
+    // 3. Enemies & Civilians (Zero ctx.filter — uses fast GPU hitFlash stamp!)
     for (const e of this.enemies) {
       if (!e.active) continue;
       const img = assets.getImage(e.sprite);
@@ -260,30 +296,28 @@ export class EnemyDirector {
       ctx.translate(e.x, e.y);
       ctx.rotate(e.tilt || 0);
 
-      // Ground Drop Shadow (deep offset for helicopters so they float in 3D space!)
-      ctx.fillStyle = e.airborne ? 'rgba(0, 0, 0, 0.34)' : 'rgba(0, 0, 0, 0.48)';
-      ctx.beginPath();
-      if (e.airborne) {
-        ctx.ellipse(22, 32, e.size * 0.28, e.size * 0.34, 0, 0, Math.PI * 2);
-      } else {
-        ctx.ellipse(7, 10, e.size * 0.24, e.size * 0.37, 0, 0, Math.PI * 2);
+      // Golden Halo for Loot Carrier Truck!
+      if (e.isLootCarrier && vfxAtlas.coinGlow) {
+        const gs = e.size * 1.45;
+        ctx.drawImage(vfxAtlas.coinGlow, -gs * 0.5, -gs * 0.5, gs, gs);
       }
+
+      // Ground / Airborne Drop Shadow
+      ctx.fillStyle = e.airborne ? 'rgba(0, 0, 0, 0.34)' : 'rgba(0, 0, 0, 0.46)';
+      ctx.beginPath();
+      if (e.airborne) ctx.ellipse(22, 32, e.size * 0.28, e.size * 0.34, 0, 0, Math.PI * 2);
+      else ctx.ellipse(7, 10, e.size * 0.24, e.size * 0.37, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle Headlight / Taillight Glow for Ground Vehicles
-      if (!e.airborne && e.typeKey !== 'mine') {
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const tailColor = e.isCivilian ? 'rgba(239, 68, 68, 0.45)' : 'rgba(251, 146, 60, 0.42)';
-        ctx.fillStyle = tailColor;
-        const tw = e.size * 0.14;
-        const ty = e.size * 0.34;
-        ctx.beginPath(); ctx.arc(-tw, ty, 5, 0, Math.PI * 2); ctx.arc(tw, ty, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-
-      if (e.hitFlash > 0) ctx.filter = 'brightness(1.85)';
       if (img) ctx.drawImage(img, -e.size * 0.5, -e.size * 0.5, e.size, e.size);
+
+      // Fast additive hit flash stamp (10x faster than ctx.filter!)
+      if (e.hitFlash > 0 && vfxAtlas.hitFlash) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.72;
+        const fs = e.size * 0.9;
+        ctx.drawImage(vfxAtlas.hitFlash, -fs * 0.5, -fs * 0.5, fs, fs);
+      }
       ctx.restore();
 
       if (!e.isCivilian && e.hp < e.maxHp) {
@@ -291,7 +325,7 @@ export class EnemyDirector {
         const pct = Math.max(0, e.hp / e.maxHp);
         ctx.fillStyle = 'rgba(0,0,0,0.75)';
         ctx.fillRect(e.x - bw * 0.5, e.y - e.size * 0.52, bw, 4.5);
-        ctx.fillStyle = pct > 0.4 ? '#f43f5e' : '#fb923c';
+        ctx.fillStyle = e.isLootCarrier ? '#facc15' : (pct > 0.4 ? '#f43f5e' : '#fb923c');
         ctx.fillRect(e.x - bw * 0.5, e.y - e.size * 0.52, bw * pct, 4.5);
       }
     }
