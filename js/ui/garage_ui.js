@@ -50,7 +50,13 @@ export class GarageUI {
   }
 
   leave() {
-    if (this.previewRenderer) this.previewRenderer.stop();
+    if (this.previewRenderer) {
+      if (typeof this.previewRenderer.destroy === 'function') this.previewRenderer.destroy();
+      else this.previewRenderer.stop();
+      this.previewRenderer = null;
+    }
+    this.shellInitialized = false;
+    if (this.root) this.root.innerHTML = '';
   }
 
   refresh() {

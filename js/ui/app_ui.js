@@ -137,9 +137,17 @@ export class AppUI {
     return false;
   }
 
+  _destroyHangar() {
+    if (this.hangarRenderer) {
+      if (typeof this.hangarRenderer.destroy === 'function') this.hangarRenderer.destroy();
+      else this.hangarRenderer.stop();
+      this.hangarRenderer = null;
+    }
+  }
+
   switchTab(tab) {
     if (this.activeTab === 'garage' && tab !== 'garage') this.garageUI.leave();
-    if (this.activeTab === 'home' && tab !== 'home' && this.hangarRenderer) this.hangarRenderer.stop();
+    if (this.activeTab === 'home' && tab !== 'home') this._destroyHangar();
     this.activeTab = tab;
 
     const shell = document.getElementById('shell-ui');
@@ -194,6 +202,8 @@ export class AppUI {
     const garageDot = document.getElementById('nav-garage-dot');
     if (garageDot) garageDot.classList.toggle('hidden', !this._hasAffordableUpgrade(p));
 
+    const shellHidden = document.getElementById('shell-ui')?.classList.contains('hidden');
+    if (shellHidden) return;
     if (this.activeTab === 'home') this.renderHome();
     else if (this.activeTab === 'garage') this.garageUI.refresh();
     else if (this.activeTab === 'commander') this.commanderUI.render();
@@ -205,8 +215,10 @@ export class AppUI {
    * AAA Live Hangar Home Screen — Equipped Vehicle Bay + Active Commander + Swipeable Chapter Carousel + Massive 3D Launch Button!
    */
   renderHome() {
+    if (document.getElementById('shell-ui')?.classList.contains('hidden')) return;
     const root = document.getElementById('tab-home');
     if (!root) return;
+    this._destroyHangar();
     const p = api.player;
     const unlockedStage = Math.min(15, Math.max(1, p?.campaignStage || 1));
     const chapters = IE_REGISTRY.getAllChapters();
@@ -283,7 +295,6 @@ export class AppUI {
     // Start Live Hangar Showcase Renderer
     const hCanvas = document.getElementById('home-hangar-canvas');
     if (hCanvas) {
-      if (this.hangarRenderer) this.hangarRenderer.stop();
       try { this.hangarRenderer = new Hangar3D(hCanvas, { fireEnabled: false, width: 320, height: 184 }); }
       catch { this.hangarRenderer = new GaragePreviewRenderer(hCanvas, { fireEnabled: false, width: 320, height: 184 }); }
       this.hangarRenderer.start(p, null);
@@ -323,7 +334,7 @@ export class AppUI {
     if (typeof this.game.startPrologue !== 'function') return;
     audio.unlock();
     this.garageUI.leave();
-    if (this.hangarRenderer) this.hangarRenderer.stop();
+    this._destroyHangar();
 
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');
@@ -361,7 +372,7 @@ export class AppUI {
   async launchStage(stageNum) {
     audio.unlock();
     this.garageUI.leave();
-    if (this.hangarRenderer) this.hangarRenderer.stop();
+    this._destroyHangar();
 
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');

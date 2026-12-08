@@ -129,6 +129,7 @@ export class HudUI {
   hide() {
     this._clearTimers();
     this.elHud?.classList.add('hidden');
+    this.elPrologueBar?.classList.add('hidden');
     this.elLowHp?.classList.add('hidden');
     this.elBossBanner?.classList.add('hidden');
     this.elReadyBanner?.classList.add('hidden');
