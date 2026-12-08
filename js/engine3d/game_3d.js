@@ -8,7 +8,7 @@
  *  - 25-Second AAA Prologue Showcase driving Legendary Omega Car + Black Hole Ultimate
  *  - Capacitor Haptics Integration + Crisp Projected 2D Floating Text Overlay
  */
-import { THREE, getGfxPreset } from './three_bridge.js';
+import { THREE, getGfxPreset, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
 import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D } from './vehicle_3d_factory.js';
 import { Vfx3D } from './vfx_3d.js';
@@ -54,9 +54,15 @@ export class Game3D {
     this.renderer.toneMappingExposure = 1.12;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(48, 390 / 760, 0.5, 220);
-    this.camera.position.set(0, 14.2, 18.8);
-    this.camera.lookAt(0, 0.4, -14);
+    this.camera = new THREE.PerspectiveCamera(47, 390 / 760, 0.5, 220);
+    this.camera.position.set(0, 18.2, 22.8);
+    this.camera.lookAt(0, 0.4, -7.5);
+    this.contextLost = false;
+    attachContextGuard(
+      this.canvas,
+      () => { this.contextLost = true; },
+      () => { this.contextLost = false; this.resize(); }
+    );
 
     // Chapter Dynamic Lighting Rig
     this.hemiLight = new THREE.HemisphereLight(0xfde68a, 0x1e293b, 0.95);
@@ -85,7 +91,7 @@ export class Game3D {
     // Player state
     this.playerRig = null;
     this.loadout = null;
-    this.px = 0; this.targetPx = 0; this.pz = 7.4; this.basePz = 7.4;
+    this.px = 0; this.targetPx = 0; this.pz = 3.8; this.basePz = 3.8;
     this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
     this.hp = 200; this.maxHp = 200; this.openingShield = 0;
     this.nitro = 50; this.maxNitro = 100; this.nitroActive = false;
@@ -127,12 +133,18 @@ export class Game3D {
     this.dragAnchorClientX = 0;
     this.dragAnchorCarX = 0;
 
-    // Shared Pickup Geometries
-    this.coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.14, 12);
-    this.coinGeo.rotateX(Math.PI / 2);
-    this.coinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.9, roughness: 0.18 });
-    this.crateGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
-    this.orbGeo = new THREE.OctahedronGeometry(0.55, 0);
+    // Shared Pickup Geometries & Materials (Zero per-pickup GPU material leak!)
+    this.coinGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.16, 14);
+    this.coinGeo.rotateZ(Math.PI / 2); // Upright standing thick gold coin spinning around Y!
+    this.coinMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.92, roughness: 0.14 });
+    this.crateGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
+    this.orbGeo = new THREE.OctahedronGeometry(0.56, 0);
+    this.powerupMats = {
+      crate:  new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.72, roughness: 0.22 }),
+      repair: new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x16a34a, emissiveIntensity: 0.55, metalness: 0.6, roughness: 0.25 }),
+      nitro:  new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 }),
+      magnet: new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 })
+    };
 
     // Callbacks
     this.onHudTick = null;
@@ -209,7 +221,11 @@ export class Game3D {
   }
 
   _clearEntities() {
-    while (this.entityGroup.children.length > 0) this.entityGroup.remove(this.entityGroup.children[0]);
+    while (this.entityGroup.children.length > 0) {
+      const ch = this.entityGroup.children[0];
+      disposeDisposable(ch);
+      this.entityGroup.remove(ch);
+    }
     while (this.pickupGroup.children.length > 0) this.pickupGroup.remove(this.pickupGroup.children[0]);
     this.enemies = [];
     this.wrecks = [];
@@ -267,7 +283,7 @@ export class Game3D {
 
     this.playerRig = buildPlayerRig3D(this.loadout, this.quality.pointLights);
     this.entityGroup.add(this.playerRig.root);
-    this.px = 0; this.targetPx = 0; this.pz = 18.0; // Starts behind camera for Roll-In!
+    this.px = 0; this.targetPx = 0; this.pz = 14.5; // Starts behind camera for Roll-In!
     this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
     this.playerRig.root.position.set(0, 0, this.pz);
   }
@@ -423,7 +439,7 @@ export class Game3D {
     }
 
     if (cmd.ultimateType === 'emp_dome' || cmd.ultimateType === 'time_dilation' || cmd.ultimateType === 'supernova_hole') {
-      for (const p of this.vfx.projectiles) if (!p.friendly) p.active = false;
+      for (const p of this.vfx.projectiles) if (!p.friendly) { p.active = false; p.mesh.visible = false; }
     }
 
     const priDmg = calcScaledPower(this.loadout.primary?.stats?.damage || 16, this.loadout.primaryLv);
@@ -464,7 +480,7 @@ export class Game3D {
     this.hp = Math.max(20, Math.round(this.maxHp * shieldRatio));
     this.invulnTimer = 2.6;
     this.shieldFlashMs = 220;
-    for (const p of this.vfx.projectiles) if (!p.friendly) p.active = false;
+    for (const p of this.vfx.projectiles) if (!p.friendly) { p.active = false; p.mesh.visible = false; }
     this.vfx.spawnExplosion(this.px, 1.0, this.pz, 0x38bdf8, true);
     audio.playUpgrade();
     haptics.success();
@@ -599,10 +615,7 @@ export class Game3D {
   }
 
   _spawnPowerup3D(x, z, kind) {
-    const colors = { crate: 0xfacc15, repair: 0x4ade80, nitro: 0x38bdf8, magnet: 0xc084fc };
-    const mat = new THREE.MeshStandardMaterial({
-      color: colors[kind] || 0x38bdf8, emissive: colors[kind] || 0x38bdf8, emissiveIntensity: 0.55, metalness: 0.6, roughness: 0.25
-    });
+    const mat = this.powerupMats[kind] || this.powerupMats.nitro;
     const mesh = new THREE.Mesh(kind === 'crate' ? this.crateGeo : this.orbGeo, mat);
     mesh.position.set(x, 0.75, z);
     this.pickupGroup.add(mesh);
@@ -612,6 +625,7 @@ export class Game3D {
   _killEnemy(e) {
     if (!e.active) return;
     e.active = false;
+    disposeDisposable(e.rig.root);
     this.entityGroup.remove(e.rig.root);
     this.kills += 1;
 
@@ -664,6 +678,7 @@ export class Game3D {
     if (!this.boss || !this.boss.active) return;
     const bx = this.boss.x, bz = this.boss.z;
     this.boss.active = false;
+    disposeDisposable(this.boss.rig.root);
     this.entityGroup.remove(this.boss.rig.root);
     this.bossDefeated = true;
     this.roadCoins += 18;
@@ -762,7 +777,7 @@ export class Game3D {
     if (this.introTimer > 0) {
       this.introTimer = Math.max(0, this.introTimer - dt);
       const ease = 1 - Math.pow(this.introTimer / 0.82, 3);
-      this.pz = 18.0 + (this.basePz - 18.0) * ease;
+      this.pz = 14.5 + (this.basePz - 14.5) * ease;
       this.playerRig.root.position.set(this.px, 0, this.pz);
       this._animatePlayerRig(dt, worldSpeed);
       this._emitHud();
@@ -890,22 +905,23 @@ export class Game3D {
 
     if (!inBulletTime) this._handleCollisions();
 
-    // 7. Dynamic 3D Camera Pan, Nitro FOV & Shake!
-    const targetCamX = this.px * 0.42;
-    this.camera.position.x += (targetCamX - this.camera.position.x) * Math.min(1, 6 * dt);
-    const targetFov = inBulletTime ? 42 : (this.nitroActive ? 55 : 48);
+    // 7. Dynamic 3D Camera Pan, Nitro FOV, Pro Bank Roll & Shake!
+    const targetCamX = this.px * 0.36;
+    this.camera.position.x += (targetCamX - this.camera.position.x) * Math.min(1, 6.5 * dt);
+    const targetFov = inBulletTime ? 41 : (this.nitroActive ? 53 : 47);
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 5.5 * dt);
       this.camera.updateProjectionMatrix();
     }
     let shakeX = 0, shakeY = 0;
     if (this.shakeMs > 0) {
-      const m = (this.shakeMs / 320) * 0.55;
+      const m = (this.shakeMs / 320) * 0.52;
       shakeX = (Math.random() - 0.5) * m;
       shakeY = (Math.random() - 0.5) * m;
     }
-    this.camera.position.set(this.camera.position.x + shakeX, 14.2 + shakeY, 18.8);
-    this.camera.lookAt(this.camera.position.x * 0.55, 0.4, -14);
+    this.camera.position.set(this.camera.position.x + shakeX, 18.2 + shakeY, 22.8);
+    this.camera.lookAt(this.camera.position.x * 0.50, 0.4, -7.5);
+    this.camera.rotation.z = this.bankAngle * 0.12;
 
     // Update Floating Texts
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
@@ -941,11 +957,15 @@ export class Game3D {
     if (this.playerRig.muzzleLight && this.playerRig.muzzleLight.intensity > 0) {
       this.playerRig.muzzleLight.intensity = Math.max(0, this.playerRig.muzzleLight.intensity - 48 * dt);
     }
-    // Shield Bubble & Magnet Field visual
-    const shOp = this.empDomeTimer > 0 ? 0.55 : (this.shieldFlashMs > 0 ? (this.shieldFlashMs / 220) * 0.72 : (this.openingShield > 0 ? 0.20 : 0));
-    this.playerRig.shieldMesh.material.opacity = shOp;
-    this.playerRig.shieldMesh.material.color.setHex(this.openingShield > 0 && this.shieldFlashMs <= 0 && this.empDomeTimer <= 0 ? 0xfacc15 : 0x38bdf8);
-    this.playerRig.shieldMesh.rotation.y += 1.8 * dt;
+    // Sleek Translucent Energy Shield + Ground Ring (Zero ugly wireframe!)
+    const domeOp = this.empDomeTimer > 0 ? 0.24 : (this.shieldFlashMs > 0 ? (this.shieldFlashMs / 220) * 0.34 : (this.openingShield > 0 ? 0.12 : 0));
+    const ringOp = this.empDomeTimer > 0 ? 0.78 : (this.shieldFlashMs > 0 ? (this.shieldFlashMs / 220) * 0.85 : (this.openingShield > 0 ? 0.42 : 0));
+    const shCol = (this.openingShield > 0 && this.shieldFlashMs <= 0 && this.empDomeTimer <= 0) ? 0xfacc15 : 0x38bdf8;
+    this.playerRig.shieldDome.material.opacity = domeOp;
+    this.playerRig.shieldDome.material.color.setHex(shCol);
+    this.playerRig.shieldRing.material.opacity = ringOp;
+    this.playerRig.shieldRing.material.color.setHex(shCol);
+    this.playerRig.shieldRing.rotation.z += 2.0 * dt;
 
     if (this.magnetTimer > 0) {
       const mPulse = 0.8 + ((performance.now() * 0.003) % 1) * 0.6;
@@ -980,19 +1000,20 @@ export class Game3D {
         audio.playShot(pat.id);
 
         const colHex = parseInt(pat.color.replace('#', ''), 16);
-        const spreads = pat.spreadAngles;
-        const perDmg = dmg / (spreads.length > 1 ? spreads.length * 0.68 : 1);
+        const rawSpreads = pat.spreadAngles;
+        const spreads = rawSpreads.length > 3 ? [-0.11, 0, 0.11] : rawSpreads;
+        const perDmg = dmg / (spreads.length > 1 ? spreads.length * 0.72 : 1);
         for (const pt of this.playerRig.muzzleLocalPts) {
           const wx = this.px + pt.x;
-          const wy = 1.1;
+          const wy = 1.24;
           const wz = this.pz + this.playerRig.turretBaseZ + pt.z;
-          this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 1.1);
+          this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.95);
           for (const ang of spreads) {
             this.vfx.spawnFriendlyBolt({
               x: wx, y: wy, z: wz,
-              vx: Math.sin(ang) * 48, vz: -Math.cos(ang) * 78,
+              vx: Math.sin(ang) * 42, vz: -Math.cos(ang) * 82,
               damage: perDmg, colorHex: colHex, kind: 'primary',
-              pierce: pat.pierce, scale: pri.tier === 'leg' ? 1.35 : (pri.tier === 'vip' ? 1.15 : 1.0)
+              pierce: pat.pierce, scale: pri.tier === 'leg' ? 1.12 : (pri.tier === 'vip' ? 1.05 : 0.95)
             });
           }
         }
@@ -1128,7 +1149,8 @@ export class Game3D {
 
       if (e.z > 22) {
         e.active = false;
-        this.entityGroup.remove(e.rig.root);
+        disposeDisposable(e.rig.root);
+    this.entityGroup.remove(e.rig.root);
         this.enemies.splice(i, 1);
       }
     }
@@ -1263,7 +1285,7 @@ export class Game3D {
       if (p.friendly) {
         // Boss hit
         if (this.boss?.active && Math.abs(p.x - this.boss.x) < 2.9 && Math.abs(p.z - this.boss.z) < 2.4) {
-          if (p.pierce <= 1) p.active = false; else p.pierce -= 1;
+          if (p.pierce <= 1) { p.active = false; p.mesh.visible = false; } else p.pierce -= 1;
           const dmg = p.damage * bossArmorMult;
           this.boss.hp -= dmg;
           this.vfx.spawnSparks(p.x, 1.5, p.z, p.colorHex, 3);
@@ -1276,12 +1298,12 @@ export class Game3D {
           if (!e.active) continue;
           if (Math.abs(p.x - e.x) < e.rx + 0.35 && Math.abs(p.z - e.z) < e.rz + 0.55) {
             if (e.civilian) {
-              p.active = false;
+              p.active = false; p.mesh.visible = false;
               this.vfx.spawnSparks(p.x, 0.9, p.z, 0x94a3b8, 3);
               audio.playRicochet();
               break;
             }
-            if (p.pierce <= 1) p.active = false; else p.pierce -= 1;
+            if (p.pierce <= 1) { p.active = false; p.mesh.visible = false; } else p.pierce -= 1;
             const dmg = e.armored ? p.damage * bossArmorMult : p.damage;
             e.hp -= dmg;
             this.vfx.spawnSparks(p.x, e.airborne ? 3.2 : 0.95, p.z, p.colorHex, 3);
@@ -1292,7 +1314,7 @@ export class Game3D {
         }
       } else {
         if (Math.abs(p.x - this.px) < 1.05 && Math.abs(p.z - this.pz) < 1.55) {
-          p.active = false;
+          p.active = false; p.mesh.visible = false;
           this.vfx.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 5);
           this._takePlayerDamage(p.damage);
           if (!this.running || this.paused) return;
@@ -1307,7 +1329,8 @@ export class Game3D {
         const dmg = e.dmg;
         if (e.civilian) {
           e.active = false;
-          this.entityGroup.remove(e.rig.root);
+          disposeDisposable(e.rig.root);
+    this.entityGroup.remove(e.rig.root);
           this.vfx.spawnExplosion(e.x, 0.8, e.z, 0xef4444, false);
         } else {
           this._killEnemy(e);
@@ -1319,6 +1342,7 @@ export class Game3D {
   }
 
   _render() {
+    if (this.contextLost) return;
     this.renderer.render(this.scene, this.camera);
 
     // Draw crisp 2D Screen-Projected Floating Combat Texts on transparent overlay canvas

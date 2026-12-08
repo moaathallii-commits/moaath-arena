@@ -1,6 +1,5 @@
 /**
- * Infinite Evolution — Three.js WebGL Bridge & 3-Tier Graphics Quality Manager (Decision 1 & 10)
- * Loads local offline Three.js bundled by scripts/prepare_www.mjs into www/vendor/three/.
+ * Infinite Evolution — Three.js WebGL Bridge, Quality Presets & GPU Memory Safety (v2.0.1)
  */
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { bus } from '../core/event_bus.js';
@@ -34,8 +33,8 @@ export const QUALITY_PRESETS = Object.freeze({
     antialias: true,
     shadows: true,
     shadowMapSize: 1024,
-    particleScale: 1.35,
-    propDensity: 1.25,
+    particleScale: 1.3,
+    propDensity: 1.2,
     pointLights: true
   }
 });
@@ -43,13 +42,8 @@ export const QUALITY_PRESETS = Object.freeze({
 let currentQuality = localStorage.getItem('ie_gfx_quality') || 'high';
 if (!QUALITY_PRESETS[currentQuality]) currentQuality = 'high';
 
-export function getGfxQuality() {
-  return currentQuality;
-}
-
-export function getGfxPreset() {
-  return QUALITY_PRESETS[currentQuality] || QUALITY_PRESETS.high;
-}
+export function getGfxQuality() { return currentQuality; }
+export function getGfxPreset() { return QUALITY_PRESETS[currentQuality] || QUALITY_PRESETS.high; }
 
 export function setGfxQuality(level) {
   if (!QUALITY_PRESETS[level]) return;
@@ -65,13 +59,12 @@ export function cycleGfxQuality() {
   return next;
 }
 
-// Shared TextureLoader with sRGB & anisotropy setup
 const texLoader = new THREE.TextureLoader();
 const texCache = new Map();
 
 export function loadTexture3D(url, options = {}) {
   if (!url) return null;
-  const key = `${url}|${options.repeat ? 'r' : 'c'}`;
+  const key = `${url}|${options.repeat ? 'r' : 'c'}|${options.repeatY || 1}`;
   if (texCache.has(key)) return texCache.get(key);
   const tex = texLoader.load(url, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
@@ -89,9 +82,6 @@ export function loadTexture3D(url, options = {}) {
   return tex;
 }
 
-/**
- * Shared procedural radial glow sprite texture (baked once for 60fps additive 3D particles & halos!)
- */
 let _softGlowTex = null;
 export function getSoftGlowTexture() {
   if (_softGlowTex) return _softGlowTex;
@@ -110,9 +100,6 @@ export function getSoftGlowTexture() {
   return _softGlowTex;
 }
 
-/**
- * Procedural asphalt scorch decal texture (baked once!)
- */
 let _scorchTex = null;
 export function getScorchTexture() {
   if (_scorchTex) return _scorchTex;
@@ -127,4 +114,38 @@ export function getScorchTexture() {
   ctx.fillRect(0, 0, 64, 64);
   _scorchTex = new THREE.CanvasTexture(c);
   return _scorchTex;
+}
+
+/**
+ * Attaches WebGL context-loss recovery so Android WebView never locks on a solid white screen!
+ */
+export function attachContextGuard(canvas, onLost = null, onRestored = null) {
+  if (!canvas) return;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    console.warn('[WebGL] Context lost — preventing crash & awaiting restore');
+    onLost?.();
+  }, false);
+  canvas.addEventListener('webglcontextrestored', () => {
+    console.log('[WebGL] Context restored cleanly!');
+    onRestored?.();
+  }, false);
+}
+
+/**
+ * Safely disposes ONLY non-shared materials tagged with userData.disposable = true.
+ */
+export function disposeDisposable(root) {
+  if (!root) return;
+  root.traverse((obj) => {
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m && m.userData?.disposable) m.dispose();
+      }
+    }
+    if (obj.geometry && obj.geometry.userData?.disposable) {
+      obj.geometry.dispose();
+    }
+  });
 }

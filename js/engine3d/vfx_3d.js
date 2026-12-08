@@ -1,5 +1,10 @@
 /**
- * Infinite Evolution — 60fps Pooled 3D Projectiles, Fireball Explosions, Smoke & Spinning 3D Coins
+ * Infinite Evolution — Strict Zero-Allocation 3D Object Pool (v2.0.1 Crash-Proof)
+ * Fixes Build #210 White Screen WebGL Crash:
+ *  - Pre-allocates ALL bolts, missiles, enemy orbs, muzzle flashes, fireballs, shockwaves,
+ *    smoke puffs, and metal debris ONCE in the constructor!
+ *  - ZERO runtime `new Material`, ZERO `.clone()`, ZERO `new Geometry` during gameplay!
+ *  - Slim, razor-sharp luminous energy beams (fixes bulky yellow slabs on Legendary weapons!)
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
 
@@ -10,29 +15,139 @@ export class Vfx3D {
     this.group = new THREE.Group();
     this.scene.add(this.group);
 
-    this.projectiles = [];
-    this.explosions = [];
-    this.debris = [];
-    this.smoke = [];
-    this.flashes = [];
-    this.ultMeshes = [];
-
-    // Shared geometries for zero GC allocation during combat!
-    this.tracerGeo = new THREE.BoxGeometry(0.14, 0.14, 1.65);
-    this.missileGeo = new THREE.ConeGeometry(0.18, 0.95, 6);
-    this.missileGeo.rotateX(-Math.PI / 2);
-    this.enemyOrbGeo = new THREE.SphereGeometry(0.32, 8, 8);
-    this.enemyRimGeo = new THREE.SphereGeometry(0.42, 8, 8);
-    this.debrisGeo = new THREE.BoxGeometry(0.28, 0.18, 0.34);
-    this.fireballGeo = new THREE.SphereGeometry(0.75, 10, 10);
-    this.ringGeo = new THREE.RingGeometry(0.6, 0.95, 20);
-    this.ringGeo.rotateX(-Math.PI / 2);
-    this.glowSpriteTex = getSoftGlowTexture();
-
+    this.glowTex = getSoftGlowTexture();
     this.matCache = new Map();
-    this._enemyRimMat = new THREE.MeshBasicMaterial({ color: 0x090412, transparent: true, opacity: 0.72 });
-    this._smokeMatDark = new THREE.SpriteMaterial({ map: this.glowSpriteTex, color: 0x1e293b, transparent: true, opacity: 0.65, depthWrite: false });
-    this._smokeMatLight = new THREE.SpriteMaterial({ map: this.glowSpriteTex, color: 0xe2e8f0, transparent: true, opacity: 0.42, depthWrite: false });
+
+    // Shared sleek geometries (created ONCE!)
+    const tracerGeo = new THREE.BoxGeometry(0.11, 0.11, 2.15);
+    const missileGeo = new THREE.ConeGeometry(0.14, 0.92, 6);
+    missileGeo.rotateX(-Math.PI / 2);
+    const orbRimGeo = new THREE.SphereGeometry(0.38, 8, 8);
+    const orbMidGeo = new THREE.SphereGeometry(0.28, 8, 8);
+    const orbCoreGeo = new THREE.SphereGeometry(0.15, 6, 6);
+    const debrisGeo = new THREE.BoxGeometry(0.24, 0.14, 0.30);
+    const fireballGeo = new THREE.SphereGeometry(0.72, 10, 10);
+    const ringGeo = new THREE.RingGeometry(0.62, 0.96, 20);
+    ringGeo.rotateX(-Math.PI / 2);
+
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0x090412, transparent: true, opacity: 0.78 });
+    const whiteMat = this._getBasicMat(0xffffff);
+
+    // 1. Pre-allocated Friendly Bolt Pool (120 slots)
+    this.projectiles = [];
+    this._boltsPool = [];
+    for (let i = 0; i < 120; i++) {
+      const mesh = new THREE.Mesh(tracerGeo, whiteMat);
+      mesh.visible = false;
+      this.group.add(mesh);
+      const slot = { mesh, friendly: true, kind: 'primary', active: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, damage: 0, colorHex: 0xffffff, homing: false, pierce: 1 };
+      this._boltsPool.push(slot);
+      this.projectiles.push(slot);
+    }
+
+    // 2. Pre-allocated Side Missile Pool (36 slots)
+    this._missilesPool = [];
+    for (let i = 0; i < 36; i++) {
+      const mesh = new THREE.Mesh(missileGeo, whiteMat);
+      mesh.visible = false;
+      this.group.add(mesh);
+      const slot = { mesh, friendly: true, kind: 'side', active: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, damage: 0, colorHex: 0xffffff, homing: false, pierce: 1 };
+      this._missilesPool.push(slot);
+      this.projectiles.push(slot);
+    }
+
+    // 3. Pre-allocated Enemy Plasma Orb Pool (64 slots)
+    this._enemyPool = [];
+    for (let i = 0; i < 64; i++) {
+      const grp = new THREE.Group();
+      grp.add(new THREE.Mesh(orbRimGeo, rimMat));
+      const mid = new THREE.Mesh(orbMidGeo, this._getBasicMat(0xf43f5e));
+      grp.add(mid);
+      grp.add(new THREE.Mesh(orbCoreGeo, whiteMat));
+      grp.visible = false;
+      this.group.add(grp);
+      const slot = { mesh: grp, midMesh: mid, friendly: false, kind: 'enemy', active: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1 };
+      this._enemyPool.push(slot);
+      this.projectiles.push(slot);
+    }
+
+    // 4. Pre-allocated Muzzle Flash Pool (20 slots)
+    this.flashes = [];
+    for (let i = 0; i < 20; i++) {
+      const mat = new THREE.SpriteMaterial({ map: this.glowTex, color: 0xfde047, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      this.group.add(sp);
+      this.flashes.push({ mesh: sp, mat, active: false, life: 0, maxLife: 0.05 });
+    }
+
+    // 5. Pre-allocated Smoke Pool (32 slots — ZERO .clone() at runtime!)
+    this.smoke = [];
+    for (let i = 0; i < 32; i++) {
+      const mat = new THREE.SpriteMaterial({ map: this.glowTex, color: 0x1e293b, transparent: true, opacity: 0.6, depthWrite: false });
+      const sp = new THREE.Sprite(mat);
+      sp.visible = false;
+      this.group.add(sp);
+      this.smoke.push({ mesh: sp, mat, active: false, vx: 0, vy: 0, vz: 0, size: 1, life: 0, maxLife: 0.5 });
+    }
+
+    // 6. Pre-allocated Explosion Pool (14 slots)
+    this.explosions = [];
+    for (let i = 0; i < 14; i++) {
+      const grp = new THREE.Group();
+      const fbMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+      const fb = new THREE.Mesh(fireballGeo, fbMat);
+      grp.add(fb);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      grp.add(ring);
+      grp.visible = false;
+      this.group.add(grp);
+      this.explosions.push({ mesh: grp, fb, fbMat, ring, ringMat, active: false, maxScale: 2, life: 0, maxLife: 0.3 });
+    }
+
+    // 7. Pre-allocated 3D Debris Pool (48 slots)
+    this.debris = [];
+    for (let i = 0; i < 48; i++) {
+      const m = new THREE.Mesh(debrisGeo, whiteMat);
+      m.visible = false;
+      this.group.add(m);
+      this.debris.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, vrot: 10, life: 0, maxLife: 0.6 });
+    }
+
+    // 8. Reusable Ultimate Spectacle Nodes (3 pre-built modes, NEVER leaked!)
+    this.ultEffects = this._buildReusableUltimates();
+    this.activeUlt = null;
+  }
+
+  _buildReusableUltimates() {
+    // A. Supernova Black Hole
+    const hole = new THREE.Group();
+    hole.add(new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 16), new THREE.MeshBasicMaterial({ color: 0x030014 })));
+    const h1 = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.30, 10, 28), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
+    h1.rotation.x = Math.PI / 2.6; hole.add(h1);
+    const h2 = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.14, 8, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending }));
+    h2.rotation.x = -Math.PI / 3; hole.add(h2);
+    hole.visible = false;
+    this.group.add(hole);
+
+    // B. Translucent EMP Wave Ring (NO ugly wireframe!)
+    const emp = new THREE.Group();
+    const eMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const eRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 4.6, 32), eMat);
+    eRing.rotation.x = -Math.PI / 2; emp.add(eRing);
+    emp.visible = false;
+    this.group.add(emp);
+
+    // C. Orbital / Railgun / Lightning Pillar of Light
+    const beamGrp = new THREE.Group();
+    const bMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 24, 14, 1, true), bMat);
+    bCyl.position.y = 12; beamGrp.add(bCyl);
+    beamGrp.visible = false;
+    this.group.add(beamGrp);
+
+    return { hole, emp, beamGrp, beamMat: bMat };
   }
 
   _getBasicMat(hexColor) {
@@ -43,202 +158,160 @@ export class Vfx3D {
   }
 
   reset() {
-    for (const arr of [this.projectiles, this.explosions, this.debris, this.smoke, this.flashes, this.ultMeshes]) {
-      for (const item of arr) this.group.remove(item.mesh);
-      arr.length = 0;
-    }
+    for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
+    for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
+    for (const s of this.smoke) { s.active = false; s.mesh.visible = false; }
+    for (const e of this.explosions) { e.active = false; e.mesh.visible = false; }
+    for (const d of this.debris) { d.active = false; d.mesh.visible = false; }
+    this.ultEffects.hole.visible = false;
+    this.ultEffects.emp.visible = false;
+    this.ultEffects.beamGrp.visible = false;
+    this.activeUlt = null;
   }
 
   spawnFriendlyBolt({ x, y, z, vx, vz, damage, colorHex, kind = 'primary', homing = false, pierce = 1, scale = 1.0 }) {
-    if (this.projectiles.length > 160) return null;
-    const mat = this._getBasicMat(colorHex);
-    let mesh;
-    if (kind === 'side') {
-      mesh = new THREE.Mesh(this.missileGeo, mat);
-      mesh.scale.setScalar(scale);
-    } else {
-      mesh = new THREE.Mesh(this.tracerGeo, mat);
-      mesh.scale.set(scale, scale, scale * 1.15);
-    }
-    mesh.position.set(x, y, z);
-    this.group.add(mesh);
-
-    const p = {
-      mesh, friendly: true, kind, x, y, z, vx, vz, damage, colorHex,
-      homing, pierce, active: true, age: 0
-    };
-    this.projectiles.push(p);
-    return p;
+    const pool = kind === 'side' ? this._missilesPool : this._boltsPool;
+    const slot = pool.find((p) => !p.active);
+    if (!slot) return null;
+    slot.active = true;
+    slot.kind = kind;
+    slot.x = x; slot.y = y; slot.z = z;
+    slot.vx = vx; slot.vz = vz;
+    slot.damage = damage; slot.colorHex = colorHex;
+    slot.homing = homing; slot.pierce = pierce;
+    slot.mesh.material = this._getBasicMat(colorHex);
+    slot.mesh.position.set(x, y, z);
+    if (kind === 'side') slot.mesh.scale.setScalar(scale);
+    else slot.mesh.scale.set(scale * 0.85, scale * 0.85, scale * 1.15);
+    slot.mesh.visible = true;
+    return slot;
   }
 
   spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e }) {
-    if (this.projectiles.length > 180) return null;
-    const grp = new THREE.Group();
-    grp.add(new THREE.Mesh(this.enemyRimGeo, this._enemyRimMat));
-    grp.add(new THREE.Mesh(this.enemyOrbGeo, this._getBasicMat(colorHex)));
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), this._getBasicMat(0xffffff));
-    grp.add(core);
-    grp.position.set(x, y, z);
-    this.group.add(grp);
-
-    const p = { mesh: grp, friendly: false, kind: 'enemy', x, y, z, vx, vz, damage, colorHex, active: true, age: 0 };
-    this.projectiles.push(p);
-    return p;
+    const slot = this._enemyPool.find((p) => !p.active);
+    if (!slot) return null;
+    slot.active = true;
+    slot.x = x; slot.y = y; slot.z = z;
+    slot.vx = vx; slot.vz = vz;
+    slot.damage = damage; slot.colorHex = colorHex;
+    slot.midMesh.material = this._getBasicMat(colorHex);
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.visible = true;
+    return slot;
   }
 
-  spawnMuzzleFlash(x, y, z, colorHex = 0xfde047, scale = 1.15) {
-    if (this.flashes.length > 26) return;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: this.glowSpriteTex, color: colorHex, transparent: true, opacity: 0.95,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    }));
-    sp.position.set(x, y, z);
-    sp.scale.set(scale, scale, 1);
-    this.group.add(sp);
-    this.flashes.push({ mesh: sp, life: 0.055, maxLife: 0.055 });
+  spawnMuzzleFlash(x, y, z, colorHex = 0xfde047, scale = 1.0) {
+    const slot = this.flashes.find((f) => !f.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.life = 0.05; slot.maxLife = 0.05;
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = 0.92;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.scale.set(scale, scale, 1);
+    slot.mesh.visible = true;
   }
 
   spawnSmoke(x, y, z, dark = true, size = 0.85) {
-    const cap = Math.round(44 * (this.quality?.particleScale || 1));
-    if (this.smoke.length >= cap) return;
-    const sp = new THREE.Sprite((dark ? this._smokeMatDark : this._smokeMatLight).clone());
-    sp.position.set(x + (Math.random() - 0.5) * 0.35, y, z);
-    sp.scale.set(size, size, 1);
-    this.group.add(sp);
-    this.smoke.push({
-      mesh: sp, vx: (Math.random() - 0.5) * 1.4, vy: 2.2 + Math.random() * 1.5, vz: 6.0,
-      size, life: 0.42 + Math.random() * 0.2, maxLife: 0.58
-    });
+    const slot = this.smoke.find((s) => !s.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.vx = (Math.random() - 0.5) * 1.4;
+    slot.vy = 2.0 + Math.random() * 1.4;
+    slot.vz = 5.5;
+    slot.size = size;
+    slot.life = 0.42; slot.maxLife = 0.42;
+    slot.mat.color.setHex(dark ? 0x1e293b : 0xe2e8f0);
+    slot.mat.opacity = dark ? 0.62 : 0.36;
+    slot.mesh.position.set(x + (Math.random() - 0.5) * 0.35, y, z);
+    slot.mesh.scale.set(size, size, 1);
+    slot.mesh.visible = true;
   }
 
   spawnExplosion(x, y, z, colorHex = 0xf97316, large = false) {
-    // 1. Expanding 3D Fireball + Ground Shockwave Ring
-    const grp = new THREE.Group();
-    const fbMat = new THREE.MeshBasicMaterial({
-      color: large ? 0xfef08a : colorHex, transparent: true, opacity: 0.95,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    });
-    const fb = new THREE.Mesh(this.fireballGeo, fbMat);
-    grp.add(fb);
+    const slot = this.explosions.find((e) => !e.active) || this.explosions[0];
+    slot.active = true;
+    slot.maxScale = large ? 3.5 : 1.95;
+    slot.life = large ? 0.36 : 0.24;
+    slot.maxLife = slot.life;
+    slot.fbMat.color.setHex(large ? 0xfef08a : colorHex);
+    slot.fbMat.opacity = 0.95;
+    slot.ringMat.color.setHex(colorHex);
+    slot.ringMat.opacity = 0.9;
+    slot.ring.position.y = -y + 0.14;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.visible = true;
 
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: colorHex, transparent: true, opacity: 0.9,
-      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
-    });
-    const ring = new THREE.Mesh(this.ringGeo, ringMat);
-    ring.position.y = -y + 0.14;
-    grp.add(ring);
-
-    grp.position.set(x, y, z);
-    this.group.add(grp);
-    this.explosions.push({
-      mesh: grp, fb, fbMat, ring, ringMat,
-      maxScale: large ? 3.8 : 2.1,
-      life: large ? 0.38 : 0.25, maxLife: large ? 0.38 : 0.25
-    });
-
-    // 2. Spinning 3D Metallic Debris Shards
-    const dCount = Math.round((large ? 10 : 5) * (this.quality?.particleScale || 1));
-    for (let i = 0; i < dCount; i++) {
-      if (this.debris.length > 65) break;
-      const mat = this._getBasicMat(i % 3 === 0 ? 0xfde047 : (i % 2 === 0 ? colorHex : 0x475569));
-      const m = new THREE.Mesh(this.debrisGeo, mat);
-      m.position.set(x, y, z);
+    const dCount = Math.round((large ? 8 : 4) * (this.quality?.particleScale || 1));
+    let spawned = 0;
+    for (const db of this.debris) {
+      if (db.active) continue;
+      db.active = true;
+      db.mesh.material = this._getBasicMat(spawned % 3 === 0 ? 0xfde047 : (spawned % 2 === 0 ? colorHex : 0x475569));
+      db.mesh.scale.setScalar(1.0);
+      db.mesh.position.set(x, y, z);
       const ang = Math.random() * Math.PI * 2;
-      const spd = 4.5 + Math.random() * (large ? 11 : 7);
-      this.group.add(m);
-      this.debris.push({
-        mesh: m,
-        vx: Math.cos(ang) * spd,
-        vy: 5.5 + Math.random() * 7.5,
-        vz: Math.sin(ang) * spd + 4.5,
-        vrot: 9 + Math.random() * 10,
-        life: 0.55 + Math.random() * 0.25, maxLife: 0.75
-      });
+      const spd = 4.5 + Math.random() * (large ? 10 : 6.5);
+      db.vx = Math.cos(ang) * spd; db.vy = 5.0 + Math.random() * 6.5; db.vz = Math.sin(ang) * spd + 4;
+      db.vrot = 10 + Math.random() * 8;
+      db.life = 0.52; db.maxLife = 0.52;
+      db.mesh.visible = true;
+      if (++spawned >= dCount) break;
     }
 
-    // 3. Smoke puffs
-    for (let s = 0; s < (large ? 4 : 2); s++) this.spawnSmoke(x, y + 0.4, z, true, large ? 1.8 : 1.1);
+    for (let s = 0; s < (large ? 3 : 2); s++) this.spawnSmoke(x, y + 0.4, z, true, large ? 1.65 : 1.0);
   }
 
-  spawnSparks(x, y, z, colorHex = 0xfde047, count = 4) {
-    const n = Math.max(2, Math.round(count * (this.quality?.particleScale || 1)));
-    for (let i = 0; i < n; i++) {
-      if (this.debris.length > 70) break;
-      const m = new THREE.Mesh(this.debrisGeo, this._getBasicMat(colorHex));
-      m.scale.setScalar(0.45);
-      m.position.set(x, y, z);
+  spawnSparks(x, y, z, colorHex = 0xfde047, count = 3) {
+    let spawned = 0;
+    const mat = this._getBasicMat(colorHex);
+    for (const db of this.debris) {
+      if (db.active) continue;
+      db.active = true;
+      db.mesh.material = mat;
+      db.mesh.scale.setScalar(0.42);
+      db.mesh.position.set(x, y, z);
       const ang = Math.random() * Math.PI * 2;
-      const spd = 4 + Math.random() * 7;
-      this.group.add(m);
-      this.debris.push({
-        mesh: m, vx: Math.cos(ang) * spd, vy: 3 + Math.random() * 5, vz: Math.sin(ang) * spd,
-        vrot: 14, life: 0.22, maxLife: 0.22
-      });
+      const spd = 4 + Math.random() * 6;
+      db.vx = Math.cos(ang) * spd; db.vy = 3 + Math.random() * 4; db.vz = Math.sin(ang) * spd;
+      db.vrot = 14;
+      db.life = 0.20; db.maxLife = 0.20;
+      db.mesh.visible = true;
+      if (++spawned >= count) break;
     }
   }
 
-  /**
-   * Dramatic 3D Commander Ultimate Spectacle (Orbital Beam / EMP Dome / Supernova Black Hole!)
-   */
   spawnUltimateEffect3D(type, x, z, colorHex = 0xfacc15, duration = 2.0) {
-    const grp = new THREE.Group();
+    this.ultEffects.hole.visible = false;
+    this.ultEffects.emp.visible = false;
+    this.ultEffects.beamGrp.visible = false;
+
+    let node = this.ultEffects.beamGrp;
     if (type === 'supernova_hole') {
-      // Spinning Black Hole Singularity + Golden Accretion Ring!
-      const core = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 16), new THREE.MeshBasicMaterial({ color: 0x030014 }));
-      grp.add(core);
-      const halo = new THREE.Mesh(
-        new THREE.TorusGeometry(3.4, 0.35, 10, 28),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending })
-      );
-      halo.rotation.x = Math.PI / 2.6;
-      grp.add(halo);
-      const halo2 = new THREE.Mesh(
-        new THREE.TorusGeometry(4.6, 0.16, 8, 28),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending })
-      );
-      halo2.rotation.x = -Math.PI / 3;
-      grp.add(halo2);
-      grp.position.set(0, 2.2, -16);
+      node = this.ultEffects.hole;
+      node.position.set(0, 2.2, -14);
     } else if (type === 'emp_dome') {
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(4.2, 18, 12),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42, wireframe: true, blending: THREE.AdditiveBlending })
-      );
-      grp.add(dome);
-      grp.position.set(x, 0.8, z);
+      node = this.ultEffects.emp;
+      node.position.set(x, 0.22, z);
     } else {
-      // Orbital / Railgun / Lightning Pillar of Light!
-      const beam = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.8, 2.4, 24, 14, 1, true),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.65, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
-      );
-      beam.position.set(0, 12, 0);
-      grp.add(beam);
-      grp.position.set(0, 0, -14);
+      this.ultEffects.beamMat.color.setHex(colorHex);
+      node.position.set(0, 0, -14);
     }
-    this.group.add(grp);
-    this.ultMeshes.push({ mesh: grp, type, life: duration, maxLife: duration });
+    node.visible = true;
+    this.activeUlt = { node, type, life: duration, maxLife: duration };
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
-    // 1. Projectiles
-    for (let i = this.projectiles.length - 1; i >= 0; i--) {
-      const p = this.projectiles[i];
-      if (!p.active) {
-        this.group.remove(p.mesh);
-        this.projectiles.splice(i, 1);
-        continue;
-      }
+    for (const p of this.projectiles) {
+      if (!p.active) continue;
       const stepDt = p.friendly ? dt : dt * timeSlowFactor;
-      p.age += stepDt;
 
       if (p.friendly && p.homing) {
         let tgt = (boss && boss.active) ? { x: boss.x, z: boss.z } : null;
         if (!tgt) {
-          let bestD = 34;
+          let bestD = 32;
           for (const e of enemies) {
-            if (!e.active || e.isCivilian || e.z > p.z) continue;
+            if (!e.active || e.civilian || e.z > p.z) continue;
             const d = Math.hypot(e.x - p.x, e.z - p.z);
             if (d < bestD) { bestD = d; tgt = e; }
           }
@@ -253,41 +326,37 @@ export class Vfx3D {
       p.z += p.vz * stepDt;
       p.mesh.position.set(p.x, p.y, p.z);
 
-      if (p.friendly && p.kind === 'side' && Math.random() < 0.25) {
-        this.spawnSmoke(p.x, p.y, p.z + 0.5, false, 0.52);
+      if (p.friendly && p.kind === 'side' && Math.random() < 0.16) {
+        this.spawnSmoke(p.x, p.y, p.z + 0.5, false, 0.48);
       }
 
-      if (p.z < -92 || p.z > 24 || Math.abs(p.x) > 12) {
-        this.group.remove(p.mesh);
-        this.projectiles.splice(i, 1);
+      if (p.z < -88 || p.z > 22 || Math.abs(p.x) > 12) {
+        p.active = false;
+        p.mesh.visible = false;
       }
     }
 
-    // 2. Flashes
-    for (let i = this.flashes.length - 1; i >= 0; i--) {
-      const f = this.flashes[i];
+    for (const f of this.flashes) {
+      if (!f.active) continue;
       f.life -= dt;
-      f.mesh.material.opacity = Math.max(0, f.life / f.maxLife);
-      if (f.life <= 0) { this.group.remove(f.mesh); this.flashes.splice(i, 1); }
+      f.mat.opacity = Math.max(0, f.life / f.maxLife);
+      if (f.life <= 0) { f.active = false; f.mesh.visible = false; }
     }
 
-    // 3. Fireball Explosions
-    for (let i = this.explosions.length - 1; i >= 0; i--) {
-      const ex = this.explosions[i];
+    for (const ex of this.explosions) {
+      if (!ex.active) continue;
       ex.life -= dt;
       const t = 1 - Math.max(0, ex.life / ex.maxLife);
-      const s = 0.4 + t * ex.maxScale;
-      ex.fb.scale.setScalar(s);
+      ex.fb.scale.setScalar(0.38 + t * ex.maxScale);
       ex.fbMat.opacity = Math.max(0, 1 - t * 1.1);
-      ex.ring.scale.setScalar(0.6 + t * ex.maxScale * 1.65);
+      ex.ring.scale.setScalar(0.55 + t * ex.maxScale * 1.6);
       ex.ringMat.opacity = Math.max(0, 1 - t);
-      ex.mesh.position.z += worldSpeed * 0.45 * dt;
-      if (ex.life <= 0) { this.group.remove(ex.mesh); this.explosions.splice(i, 1); }
+      ex.mesh.position.z += worldSpeed * 0.42 * dt;
+      if (ex.life <= 0) { ex.active = false; ex.mesh.visible = false; }
     }
 
-    // 4. 3D Debris
-    for (let i = this.debris.length - 1; i >= 0; i--) {
-      const db = this.debris[i];
+    for (const db of this.debris) {
+      if (!db.active) continue;
       db.life -= dt;
       db.vy -= 22 * dt;
       db.mesh.position.x += db.vx * dt;
@@ -295,32 +364,32 @@ export class Vfx3D {
       db.mesh.position.z += db.vz * dt;
       db.mesh.rotation.x += db.vrot * dt;
       db.mesh.rotation.y += db.vrot * 0.8 * dt;
-      if (db.life <= 0) { this.group.remove(db.mesh); this.debris.splice(i, 1); }
+      if (db.life <= 0) { db.active = false; db.mesh.visible = false; }
     }
 
-    // 5. Smoke
-    for (let i = this.smoke.length - 1; i >= 0; i--) {
-      const sm = this.smoke[i];
+    for (const sm of this.smoke) {
+      if (!sm.active) continue;
       sm.life -= dt;
       sm.mesh.position.x += sm.vx * dt;
       sm.mesh.position.y += sm.vy * dt;
       sm.mesh.position.z += sm.vz * dt;
-      const sc = sm.size * (1 + (1 - sm.life / sm.maxLife) * 1.3);
+      const sc = sm.size * (1 + (1 - sm.life / sm.maxLife) * 1.25);
       sm.mesh.scale.set(sc, sc, 1);
-      sm.mesh.material.opacity = Math.max(0, (sm.life / sm.maxLife) * 0.55);
-      if (sm.life <= 0) { this.group.remove(sm.mesh); this.smoke.splice(i, 1); }
+      sm.mat.opacity = Math.max(0, (sm.life / sm.maxLife) * 0.55);
+      if (sm.life <= 0) { sm.active = false; sm.mesh.visible = false; }
     }
 
-    // 6. Ultimates
-    for (let i = this.ultMeshes.length - 1; i >= 0; i--) {
-      const u = this.ultMeshes[i];
-      u.life -= dt;
-      u.mesh.rotation.y += 4.5 * dt;
-      if (u.type === 'supernova_hole') {
-        const s = 0.8 + Math.sin((1 - u.life / u.maxLife) * Math.PI) * 0.6;
-        u.mesh.scale.setScalar(s);
+    if (this.activeUlt) {
+      this.activeUlt.life -= dt;
+      this.activeUlt.node.rotation.y += 4.2 * dt;
+      if (this.activeUlt.type === 'emp_dome') {
+        const s = 0.7 + (1 - this.activeUlt.life / this.activeUlt.maxLife) * 1.9;
+        this.activeUlt.node.scale.setScalar(s);
       }
-      if (u.life <= 0) { this.group.remove(u.mesh); this.ultMeshes.splice(i, 1); }
+      if (this.activeUlt.life <= 0) {
+        this.activeUlt.node.visible = false;
+        this.activeUlt = null;
+      }
     }
   }
 }

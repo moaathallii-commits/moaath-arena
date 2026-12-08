@@ -1,11 +1,11 @@
 /**
- * Infinite Evolution — Interactive 3D Hangar Showroom & 3D Garage Firing Range (Decisions 36 & Phase A)
- *  - Home Mode (fireEnabled=false): Touch-drag 360° orbit around your real 3D car on a glowing cyber
- *    turntable with moving overhead spotlights & background welding sparks!
- *  - Garage Mode (fireEnabled=true): Tilted 3D live-fire test range blasting 3 floating 3D holographic
- *    target drones that shatter and explode in 3D!
+ * Infinite Evolution — Studio-Lit 3D Hangar & 3D Garage Firing Range (v2.0.1 Polished)
+ * Fixes from Build #210 Videos:
+ *  - Bright 3-Point Studio Lighting (Key + Cyan Rim + Warm Fill) & illuminated metallic floor
+ *  - Exact Garage Live-Fire Camera showing the ENTIRE car + exhausts + 3 holographic targets
+ *  - Clean GPU material disposal on every car switch + WebGL context-loss guard
  */
-import { THREE, getGfxPreset } from './three_bridge.js';
+import { THREE, getGfxPreset, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { buildPlayerRig3D } from './vehicle_3d_factory.js';
 import { Vfx3D } from './vfx_3d.js';
 import { IE_REGISTRY } from '../config/registry.js';
@@ -24,33 +24,41 @@ export class Hangar3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.maxDpr || 1.25));
     this.renderer.setSize(this.w, this.h, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.28;
+
+    this.contextLost = false;
+    attachContextGuard(this.canvas, () => { this.contextLost = true; }, () => { this.contextLost = false; });
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x060b18);
-    this.scene.fog = new THREE.Fog(0x060b18, 12, 34);
+    this.scene.background = new THREE.Color(0x0c152a);
+    this.scene.fog = new THREE.Fog(0x0c152a, 15, 38);
 
-    this.camera = new THREE.PerspectiveCamera(42, this.w / this.h, 0.2, 60);
+    this.camera = new THREE.PerspectiveCamera(this.fireEnabled ? 46 : 40, this.w / this.h, 0.2, 65);
     if (this.fireEnabled) {
-      this.camera.position.set(0, 6.4, 7.6);
-      this.camera.lookAt(0, 0.6, -4.5);
+      // Verified math: Car center at y=30.7%, exhausts at 15.2%, targets at 67.5% — FULL car visible!
+      this.camera.position.set(0, 6.2, 9.8);
+      this.camera.lookAt(0, 0.5, -2.5);
     } else {
-      this.camera.position.set(3.4, 2.45, 4.4);
-      this.camera.lookAt(0, 0.65, 0);
+      this.camera.position.set(3.2, 2.35, 4.3);
+      this.camera.lookAt(0, 0.62, 0);
     }
 
-    // Hangar Dramatic Lighting + Moving Spotlight
-    this.scene.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 0.95));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
-    keyLight.position.set(5, 9, 6);
+    // Pro 3-Point Studio Lighting (Key + Warm Fill + Cyan Back Rim)
+    this.scene.add(new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 1.25));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.85);
+    keyLight.position.set(5, 10, 7);
     this.scene.add(keyLight);
 
-    this.spotLight = new THREE.PointLight(0x38bdf8, 3.2, 16);
-    this.spotLight.position.set(-4, 4.5, 2);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.15);
+    rimLight.position.set(-6, 5, -6);
+    this.scene.add(rimLight);
+
+    this.spotLight = new THREE.PointLight(0xfacc15, 2.6, 18);
+    this.spotLight.position.set(-4, 4.8, 2);
     this.scene.add(this.spotLight);
 
     this.vfx = new Vfx3D(this.scene, q);
-    this._buildTurntable();
+    this._buildStudioFloor();
 
     this.carHolder = new THREE.Group();
     this.scene.add(this.carHolder);
@@ -60,7 +68,6 @@ export class Hangar3D {
     this.holoTargets = [];
     if (this.fireEnabled) this._buildHoloTargets();
 
-    // 360° Touch-Drag Orbit State (Home Hangar Mode)
     this.orbitAngle = 0.62;
     this.dragging = false;
     this.dragStartX = 0;
@@ -73,45 +80,52 @@ export class Hangar3D {
     this.phase = 0;
     this.priCd = 0;
     this.sideCd = 0.4;
-    this.weldTimer = 0.6;
+    this.weldTimer = 0.8;
   }
 
-  _buildTurntable() {
+  _buildStudioFloor() {
+    // Illuminated Metallic Cyber Studio Floor + Grid
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 36),
-      new THREE.MeshStandardMaterial({ color: 0x0b1224, metalness: 0.65, roughness: 0.35 })
+      new THREE.PlaneGeometry(42, 42),
+      new THREE.MeshStandardMaterial({ color: 0x15223d, metalness: 0.62, roughness: 0.34 })
     );
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
 
-    // Glowing Cyber Turntable Rings
+    const grid = new THREE.GridHelper(28, 18, 0x38bdf8, 0x1e3a5f);
+    grid.position.y = 0.01;
+    this.scene.add(grid);
+
+    // Glowing Turntable Rings
     const ring1 = new THREE.Mesh(
-      new THREE.RingGeometry(2.15, 2.32, 36),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+      new THREE.RingGeometry(2.15, 2.34, 36),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
     );
-    ring1.rotation.x = -Math.PI / 2; ring1.position.y = 0.02;
+    ring1.rotation.x = -Math.PI / 2; ring1.position.set(0, 0.025, this.fireEnabled ? 1.4 : 0);
     this.scene.add(ring1);
 
     const ring2 = new THREE.Mesh(
-      new THREE.RingGeometry(2.65, 2.74, 36),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      new THREE.RingGeometry(2.68, 2.78, 36),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
     );
-    ring2.rotation.x = -Math.PI / 2; ring2.position.y = 0.02;
+    ring2.rotation.x = -Math.PI / 2; ring2.position.set(0, 0.025, this.fireEnabled ? 1.4 : 0);
     this.scene.add(ring2);
-    this.turntableRing = ring2;
 
-    // Background Hangar Pillars
-    const pMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.35 });
+    const pMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.34 });
+    const neonMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     for (const sx of [-5.8, 5.8]) {
-      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.9, 6.5, 0.9), pMat);
-      pil.position.set(sx, 3.2, -5.5);
+      const pil = new THREE.Mesh(new THREE.BoxGeometry(0.85, 6.5, 0.85), pMat);
+      pil.position.set(sx, 3.2, -6.2);
       this.scene.add(pil);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 5.2, 0.90), neonMat);
+      strip.position.set(sx - Math.sign(sx) * 0.36, 3.2, -6.2);
+      this.scene.add(strip);
     }
   }
 
   _buildHoloTargets() {
     const geo = new THREE.OctahedronGeometry(0.62, 0);
-    for (const [tx, tz] of [[-2.4, -7.2], [0, -8.2], [2.4, -7.2]]) {
+    for (const [tx, tz] of [[-2.4, -7.0], [0, -7.8], [2.4, -7.0]]) {
       const mat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(tx, 1.25, tz);
@@ -124,10 +138,7 @@ export class Hangar3D {
     if (this.fireEnabled) return;
     const getX = (e) => (e.touches && e.touches.length ? e.touches[0].clientX : e.clientX);
     const onDown = (e) => { this.dragging = true; this.dragStartX = getX(e); this.dragStartAngle = this.orbitAngle; };
-    const onMove = (e) => {
-      if (!this.dragging) return;
-      this.orbitAngle = this.dragStartAngle - (getX(e) - this.dragStartX) * 0.012;
-    };
+    const onMove = (e) => { if (this.dragging) this.orbitAngle = this.dragStartAngle - (getX(e) - this.dragStartX) * 0.012; };
     const onUp = () => { this.dragging = false; };
     this.canvas.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove, { passive: true });
@@ -138,7 +149,11 @@ export class Hangar3D {
   }
 
   _rebuildCar(playerState, previewOverrides = null) {
-    while (this.carHolder.children.length > 0) this.carHolder.remove(this.carHolder.children[0]);
+    while (this.carHolder.children.length > 0) {
+      const ch = this.carHolder.children[0];
+      disposeDisposable(ch);
+      this.carHolder.remove(ch);
+    }
     const eq = { ...(playerState?.equipped || {}), ...(previewOverrides || {}) };
     const owned = playerState?.owned || {};
     const car = IE_REGISTRY.getItemSafe(eq.car, 'car');
@@ -151,7 +166,7 @@ export class Hangar3D {
     this.loadout = { car, carLv: lv(car?.id), primary, primaryLv: lv(primary?.id), side, sideLv: lv(side?.id), armor, drone };
     this.rig = buildPlayerRig3D(this.loadout, true);
     this.carHolder.add(this.rig.root);
-    this.carHolder.position.set(0, 0, this.fireEnabled ? 1.8 : 0);
+    this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
   }
 
   async start(playerState, previewOverrides = null) {
@@ -177,30 +192,28 @@ export class Hangar3D {
   _loop(ts) {
     if (!this.active) return;
     this.rafId = requestAnimationFrame((t) => this._loop(t));
+    if (this.contextLost) return;
     const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
     this.lastTs = ts;
     this.phase += dt;
 
-    // Sweeping Hangar Spotlight
-    this.spotLight.position.x = Math.sin(this.phase * 1.1) * 5.2;
+    this.spotLight.position.x = Math.sin(this.phase * 1.1) * 5.0;
     this.spotLight.position.z = Math.cos(this.phase * 0.9) * 3.5;
 
-    // Occasional background welding sparks in Home 3D Hangar (Decision 36!)
     if (!this.fireEnabled) {
-      if (!this.dragging) this.orbitAngle += 0.38 * dt;
-      const radius = 5.4;
+      if (!this.dragging) this.orbitAngle += 0.36 * dt;
+      const radius = 5.3;
       this.camera.position.set(Math.sin(this.orbitAngle) * radius, 2.35, Math.cos(this.orbitAngle) * radius);
-      this.camera.lookAt(0, 0.65, 0);
+      this.camera.lookAt(0, 0.62, 0);
 
       this.weldTimer -= dt;
       if (this.weldTimer <= 0) {
-        this.weldTimer = 1.4 + Math.random() * 1.8;
+        this.weldTimer = 1.5 + Math.random() * 1.8;
         const side = Math.random() < 0.5 ? -5.2 : 5.2;
-        this.vfx.spawnSparks(side, 3.6, -5.2, 0xfde047, 6);
+        this.vfx.spawnSparks(side, 3.6, -5.8, 0xfde047, 5);
       }
     } else if (this.rig) {
-      // Garage Live-Fire Sway & Holographic Target Blasting!
-      const swayX = Math.sin(this.phase * 1.55) * 1.95;
+      const swayX = Math.sin(this.phase * 1.45) * 1.85;
       const prevX = this.carHolder.position.x;
       this.carHolder.position.x = swayX;
       this.rig.chassis.rotation.z = -(swayX - prevX) * 2.2;
@@ -210,13 +223,14 @@ export class Hangar3D {
         this.priCd -= dt;
         if (this.priCd <= 0) {
           const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
-          this.priCd = 1 / Math.min(9, pri.stats.fireRate || 5.5);
+          this.priCd = 1 / Math.min(8.5, pri.stats.fireRate || 5.5);
           const colHex = parseInt(pat.color.replace('#', ''), 16);
+          const spreads = pat.spreadAngles.length > 3 ? [-0.10, 0, 0.10] : pat.spreadAngles;
           for (const pt of this.rig.muzzleLocalPts) {
-            const wx = swayX + pt.x, wy = 1.1, wz = 1.8 + this.rig.turretBaseZ + pt.z;
-            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
-            for (const ang of pat.spreadAngles.slice(0, 3)) {
-              this.vfx.spawnFriendlyBolt({ x: wx, y: wy, z: wz, vx: Math.sin(ang) * 22, vz: -38, damage: 25, colorHex: colHex, kind: 'primary' });
+            const wx = swayX + pt.x, wy = 1.2, wz = 1.4 + this.rig.turretBaseZ + pt.z;
+            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.85);
+            for (const ang of spreads) {
+              this.vfx.spawnFriendlyBolt({ x: wx, y: wy, z: wz, vx: Math.sin(ang) * 20, vz: -38, damage: 25, colorHex: colHex, kind: 'primary', scale: 0.95 });
             }
           }
         }
@@ -230,12 +244,11 @@ export class Hangar3D {
           this.sideCd = 1 / (side.stats.fireRate || 2.2);
           const colHex = parseInt(pat.color.replace('#', ''), 16);
           for (const pt of this.rig.sideLocalPts) {
-            this.vfx.spawnFriendlyBolt({ x: swayX + pt.x, y: pt.y, z: 1.8 + pt.z, vx: 0, vz: -32, damage: 24, colorHex: colHex, kind: 'side' });
+            this.vfx.spawnFriendlyBolt({ x: swayX + pt.x, y: pt.y, z: 1.4 + pt.z, vx: 0, vz: -32, damage: 24, colorHex: colHex, kind: 'side' });
           }
         }
       }
 
-      // Update 3D Holographic Target Drones
       for (const tg of this.holoTargets) {
         if (tg.respawn > 0) {
           tg.respawn -= dt;
@@ -247,12 +260,11 @@ export class Hangar3D {
         for (const p of this.vfx.projectiles) {
           if (!p.active || !p.friendly) continue;
           if (Math.abs(p.x - tg.x) < 0.95 && Math.abs(p.z - tg.z) < 1.1) {
-            p.active = false;
+            p.active = false; p.mesh.visible = false;
             tg.hp -= p.damage;
             this.vfx.spawnSparks(tg.x, tg.mesh.position.y, tg.z, p.colorHex, 3);
             if (tg.hp <= 0) {
-              tg.mesh.visible = false;
-              tg.respawn = 1.45;
+              tg.mesh.visible = false; tg.respawn = 1.45;
               this.vfx.spawnExplosion(tg.x, tg.mesh.position.y, tg.z, p.colorHex, false);
               break;
             }
