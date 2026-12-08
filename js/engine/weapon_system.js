@@ -1,5 +1,7 @@
 /**
- * Infinite Evolution — 100-Pattern Visual Weapon Engine, 7 Commander Ultimates & Game Juice
+ * Infinite Evolution — Modern AAA Tapered Tracer Projectiles, Missiles & 7 Ultimates
+ * Eliminates flat retro yellow pills -> replaces with razor-sharp luminous gradient tracers,
+ * smoke-trailing micro-missiles, additive bloom, shockwaves & vehicle damage smoke.
  */
 import { calcScaledPower } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
@@ -11,7 +13,8 @@ export class WeaponSystem {
   constructor() {
     this.projectiles = Array.from({ length: 260 }, () => ({ active: false }));
     this.flashes = Array.from({ length: 56 }, () => ({ active: false }));
-    this.particles = Array.from({ length: 220 }, () => ({ active: false }));
+    this.particles = Array.from({ length: 240 }, () => ({ active: false }));
+    this.smokePuffs = Array.from({ length: 80 }, () => ({ active: false }));
     this.shockwaves = [];
     this.damageNums = [];
     this.ultEffects = [];
@@ -30,6 +33,7 @@ export class WeaponSystem {
     for (const p of this.projectiles) p.active = false;
     for (const f of this.flashes) f.active = false;
     for (const pt of this.particles) pt.active = false;
+    for (const sm of this.smokePuffs) sm.active = false;
     this.shockwaves = [];
     this.damageNums = [];
     this.ultEffects = [];
@@ -59,34 +63,52 @@ export class WeaponSystem {
     }
   }
 
-  spawnExplosion(x, y, color = '#fb923c', count = 14, withShockwave = false) {
-    let spawned = 0;
-    for (const pt of this.particles) {
-      if (!pt.active) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 75 + Math.random() * 230;
-        pt.active = true; pt.x = x; pt.y = y;
-        pt.vx = Math.cos(ang) * spd; pt.vy = Math.sin(ang) * spd;
-        pt.size = 2.4 + Math.random() * 4.5;
-        pt.color = color;
-        pt.life = 0.24 + Math.random() * 0.28; pt.maxLife = pt.life;
-        if (++spawned >= count) break;
+  spawnSmoke(x, y, dark = true, size = 7) {
+    for (const sm of this.smokePuffs) {
+      if (!sm.active) {
+        sm.active = true;
+        sm.x = x + (Math.random() - 0.5) * 8;
+        sm.y = y;
+        sm.vx = (Math.random() - 0.5) * 20;
+        sm.vy = 55 + Math.random() * 40;
+        sm.size = size;
+        sm.dark = dark;
+        sm.life = 0.36 + Math.random() * 0.22;
+        sm.maxLife = sm.life;
+        return;
       }
-    }
-    if (withShockwave) {
-      this.shockwaves.push({ x, y, r: 10, maxR: 88, color, life: 0.34, maxLife: 0.34 });
     }
   }
 
-  spawnSparks(x, y, color = '#fef08a', count = 5) {
+  spawnExplosion(x, y, color = '#fb923c', count = 16, withShockwave = false) {
     let spawned = 0;
     for (const pt of this.particles) {
       if (!pt.active) {
         const ang = Math.random() * Math.PI * 2;
-        const spd = 90 + Math.random() * 140;
+        const spd = 85 + Math.random() * 260;
         pt.active = true; pt.x = x; pt.y = y;
         pt.vx = Math.cos(ang) * spd; pt.vy = Math.sin(ang) * spd;
-        pt.size = 2.0; pt.color = color;
+        pt.size = 2.0 + Math.random() * 3.8;
+        pt.color = spawned % 3 === 0 ? '#fef08a' : color;
+        pt.life = 0.22 + Math.random() * 0.30; pt.maxLife = pt.life;
+        if (++spawned >= count) break;
+      }
+    }
+    for (let s = 0; s < (withShockwave ? 5 : 2); s++) this.spawnSmoke(x, y, true, withShockwave ? 14 : 9);
+    if (withShockwave) {
+      this.shockwaves.push({ x, y, r: 10, maxR: 96, color, life: 0.34, maxLife: 0.34 });
+    }
+  }
+
+  spawnSparks(x, y, color = '#fef08a', count = 6) {
+    let spawned = 0;
+    for (const pt of this.particles) {
+      if (!pt.active) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 110 + Math.random() * 170;
+        pt.active = true; pt.x = x; pt.y = y;
+        pt.vx = Math.cos(ang) * spd; pt.vy = Math.sin(ang) * spd;
+        pt.size = 1.9; pt.color = color;
         pt.life = 0.14; pt.maxLife = 0.14;
         if (++spawned >= count) break;
       }
@@ -101,7 +123,7 @@ export class WeaponSystem {
       text: isCrit ? `${Math.round(amount)}!` : `${Math.round(amount)}`,
       color: isCrit ? '#facc15' : '#f8fafc',
       scale: isCrit ? 1.25 : 1.0,
-      life: 0.52
+      life: 0.50
     });
   }
 
@@ -114,10 +136,6 @@ export class WeaponSystem {
     this.ultReady = true;
   }
 
-  /**
-   * Executes ANY of the 7 Commanders' Ultimates scaled by Strike Level (20 Visual Evolutions)
-   * & 3-Branch Skill Tree (Offense, Duration/Range, Tactics).
-   */
   activateUltimate(player, enemies, boss, canvasW, canvasH) {
     if (!this.ultReady || !player?.loadout?.commander) return false;
     const cmd = player.loadout.commander;
@@ -156,11 +174,9 @@ export class WeaponSystem {
       maxLife: Math.min(2.6, dur * 0.6)
     });
 
-    // Clear enemy bullets for clutch defensive value on EMP / Time Dilation / Supernova
     if (cmd.ultimateType === 'emp_dome' || cmd.ultimateType === 'time_dilation' || cmd.ultimateType === 'supernova_hole') {
       for (const p of this.projectiles) if (p.active && !p.friendly) p.active = false;
     }
-
     if (cmd.ultimateType === 'emp_dome') {
       player.empDomeTimer = dur;
       player.heal(player.maxHp * 0.25);
@@ -168,10 +184,9 @@ export class WeaponSystem {
       player.timeDilationTimer = dur;
     }
 
-    // Apply damage + spectacle across battlefield
     const burstCount = Math.min(14, 6 + Math.floor(evoTier / 2));
     for (let i = 0; i < burstCount; i++) {
-      const rx = 44 + (canvasW - 88) * (i / Math.max(1, burstCount - 1));
+      const rx = 70 + (canvasW - 140) * (i / Math.max(1, burstCount - 1));
       const ry = cmd.ultimateType === 'railgun_beam' ? 120 + i * 42 : 120 + (i % 3) * 120;
       this.spawnExplosion(rx, ry, cmd.accentColor || '#f59e0b', 10, i % 3 === 0);
     }
@@ -197,9 +212,6 @@ export class WeaponSystem {
     return true;
   }
 
-  /**
-   * High-Contrast Readable Enemy Bullet (Video 1 Improvement!)
-   */
   spawnEnemyBullet(x, y, vx, vy, damage, color = '#f43f5e', radius = 6.5) {
     this._spawnProjectile({
       friendly: false, kind: 'enemy',
@@ -224,7 +236,7 @@ export class WeaponSystem {
       }
     }
 
-    // --- 1. PRIMARY WEAPON (100-PATTERN VISUAL MATRIX + VIP/LEG EXCLUSIVE SPRITES) ---
+    // 1. PRIMARY WEAPON (Fast, sleek needle tracers!)
     const pri = player.loadout.primary;
     if (pri) {
       this.priCooldown -= dt;
@@ -240,7 +252,6 @@ export class WeaponSystem {
         const muzzles = player.getPrimaryMuzzleWorldPoints();
         player.triggerPrimaryRecoil();
         if (!isPreview) audio.playShot(pat.id);
-
         if (pri.exclusiveVfx) assets.loadImage(pri.exclusiveVfx);
 
         const spreadList = pat.spreadAngles;
@@ -249,25 +260,23 @@ export class WeaponSystem {
         for (const m of muzzles) {
           this._spawnFlash(m.x, m.y, pat.color, pat.flashRadius);
           for (const angOff of spreadList) {
-            const ang = -Math.PI / 2 + player.bankAngle * 0.30 + angOff;
-            const spd = pri.stats.projSpeed || 920;
+            const ang = -Math.PI / 2 + player.bankAngle * 0.25 + angOff;
+            const spd = (pri.stats.projSpeed || 920) * 1.25; // Crisper, faster modern muzzle velocity!
             this._spawnProjectile({
               friendly: true, kind: 'primary',
-              x: m.x, y: m.y, baseX: m.x,
-              vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+              x: m.x, y: m.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
               damage: perBoltDmg,
               color: pat.color, secondary: pat.secondary, coreColor: pat.core,
-              shape: pat.shape, radius: pat.radius, len: pat.length,
+              shape: pat.shape, radius: pat.radius * 0.72, len: pat.length * 1.75,
               waveAmp: pat.waveAmp, pierce: pat.pierce,
-              exclusiveSprite: pri.exclusiveVfx || null,
-              homing: false
+              exclusiveSprite: pri.exclusiveVfx || null, homing: false
             });
           }
         }
       }
     }
 
-    // --- 2. SIDE WEAPON (EXACT MUZZLES FROM SINGLE WING MOUNT) ---
+    // 2. SIDE WEAPON (Sleek micro-missiles with thruster glow & smoke!)
     const side = player.loadout.side;
     if (side) {
       this.sideCooldown -= dt;
@@ -286,20 +295,18 @@ export class WeaponSystem {
           const sideSign = idx === 0 ? -1 : 1;
           this._spawnProjectile({
             friendly: true, kind: 'side',
-            x: pt.x, y: pt.y, baseX: pt.x,
-            vx: sideSign * 38, vy: -(side.stats.projSpeed || 780),
+            x: pt.x, y: pt.y, vx: sideSign * 36, vy: -(side.stats.projSpeed || 780) * 1.12,
             damage: dmg,
             color: pat.color, secondary: pat.secondary, coreColor: pat.core,
-            shape: pat.shape, radius: 4.2, len: 18,
+            shape: 'missile', radius: 3.2, len: 24,
             waveAmp: 0, pierce: 1,
-            exclusiveSprite: side.exclusiveVfx || null,
-            homing: Boolean(side.stats.homing)
+            exclusiveSprite: side.exclusiveVfx || null, homing: Boolean(side.stats.homing)
           });
         });
       }
     }
 
-    // --- 3. DRONE AUTO-FIRE ---
+    // 3. DRONE AUTO-FIRE
     const drone = player.loadout.drone;
     if (drone) {
       this.droneCooldown -= dt;
@@ -311,20 +318,23 @@ export class WeaponSystem {
         this._spawnFlash(dp.x, dp.y - 14, '#22d3ee', 10);
         this._spawnProjectile({
           friendly: true, kind: 'drone',
-          x: dp.x, y: dp.y - 14, baseX: dp.x,
-          vx: 0, vy: -900, damage: dmg,
+          x: dp.x, y: dp.y - 14, vx: 0, vy: -1100, damage: dmg,
           color: '#22d3ee', secondary: '#38bdf8', coreColor: '#ffffff',
-          shape: 'beam', radius: 3.4, len: 18,
+          shape: 'beam', radius: 2.6, len: 28,
           waveAmp: 0, pierce: 1, exclusiveSprite: null, homing: true
         });
       }
     }
 
-    // --- UPDATE PROJECTILES ---
+    // Update projectiles
     for (const p of this.projectiles) {
       if (!p.active) continue;
       const stepDt = p.friendly ? dt : enemyBulletDt;
       p.age = (p.age || 0) + stepDt;
+
+      if (p.friendly && p.kind === 'side' && !isPreview && Math.random() < 0.35) {
+        this.spawnSmoke(p.x, p.y + 10, false, 4.5);
+      }
 
       if (p.friendly && p.homing && !isPreview) {
         let target = boss && boss.active ? boss : null;
@@ -343,38 +353,28 @@ export class WeaponSystem {
       }
 
       p.x += p.vx * stepDt;
-      if (p.friendly && p.waveAmp > 0) {
-        p.x += Math.cos(p.age * 26) * p.waveAmp * stepDt * 3.2;
-      }
+      if (p.friendly && p.waveAmp > 0) p.x += Math.cos(p.age * 26) * p.waveAmp * stepDt * 3.0;
       p.y += p.vy * stepDt;
-      if (p.y < -55 || p.y > canvasH + 65 || p.x < -55 || p.x > canvasW + 55) p.active = false;
+      if (p.y < -60 || p.y > canvasH + 65 || p.x < -55 || p.x > canvasW + 55) p.active = false;
     }
 
-    for (const f of this.flashes) {
-      if (!f.active) continue;
-      f.lifeMs -= dt * 1000;
-      if (f.lifeMs <= 0) f.active = false;
+    for (const f of this.flashes) { if (f.active) { f.lifeMs -= dt * 1000; if (f.lifeMs <= 0) f.active = false; } }
+    for (const pt of this.particles) { if (pt.active) { pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt; if (pt.life <= 0) pt.active = false; } }
+    for (const sm of this.smokePuffs) {
+      if (!sm.active) continue;
+      sm.x += sm.vx * dt; sm.y += sm.vy * dt; sm.size += 16 * dt; sm.life -= dt;
+      if (sm.life <= 0) sm.active = false;
     }
-
-    for (const pt of this.particles) {
-      if (!pt.active) continue;
-      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
-      if (pt.life <= 0) pt.active = false;
-    }
-
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const sw = this.shockwaves[i];
-      sw.life -= dt;
-      sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+      sw.life -= dt; sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
       if (sw.life <= 0) this.shockwaves.splice(i, 1);
     }
-
     for (let i = this.damageNums.length - 1; i >= 0; i--) {
       const dn = this.damageNums[i];
       dn.y -= 52 * dt; dn.life -= dt;
       if (dn.life <= 0) this.damageNums.splice(i, 1);
     }
-
     for (let i = this.ultEffects.length - 1; i >= 0; i--) {
       this.ultEffects[i].life -= dt;
       if (this.ultEffects[i].life <= 0) this.ultEffects.splice(i, 1);
@@ -382,83 +382,108 @@ export class WeaponSystem {
   }
 
   draw(ctx) {
-    // 1. High-Contrast Enemy Bullets (Normal blend so dark outline pops!)
+    // 0. Smoke puffs (under additive glow for depth)
+    for (const sm of this.smokePuffs) {
+      if (!sm.active) continue;
+      const a = Math.max(0, sm.life / sm.maxLife);
+      ctx.fillStyle = sm.dark
+        ? `rgba(28, 32, 42, ${(a * 0.45).toFixed(2)})`
+        : `rgba(226, 232, 240, ${(a * 0.28).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sm.x, sm.y, sm.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 1. High-Contrast Pulsing Enemy Plasma Orbs
+    const nowPulse = Math.sin(performance.now() * 0.02) * 1.4;
     for (const p of this.projectiles) {
       if (!p.active || p.friendly) continue;
       ctx.save();
       ctx.fillStyle = 'rgba(15, 5, 18, 0.85)';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius + 3, 0, Math.PI * 2);
-      ctx.fill();
-
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.radius + 3.2, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius + 1, 0, Math.PI * 2);
-      ctx.fill();
-
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.radius + 1 + nowPulse * 0.4, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius * 0.52, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.radius * 0.5, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
-    // 2. Friendly 100-Pattern Projectiles, Flashes, Shockwaves & Ultimates (Additive Glow)
+    // 2. Modern Sleek Luminous Tracers, Missiles, Flashes, Shockwaves & Ultimates
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
     for (const p of this.projectiles) {
       if (!p.active || !p.friendly) continue;
 
-      // VIP / Legendary Exclusive Projectile Sprite Overlay!
       if (p.exclusiveSprite) {
         const sp = assets.getImage(p.exclusiveSprite);
         if (sp) {
-          const s = p.radius * 4.6;
+          const s = Math.max(22, p.radius * 6.2);
           ctx.drawImage(sp, p.x - s * 0.5, p.y - s * 0.5, s, s);
           continue;
         }
       }
 
-      if (p.shape === 'orb' || p.shape === 'acid' || p.shape === 'nova') {
-        const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.radius * 2.1);
-        grad.addColorStop(0, p.coreColor);
-        grad.addColorStop(0.5, p.color);
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
+      if (p.shape === 'missile') {
+        // Sleek tapered micro-missile with hot thruster tail
+        const tailY = p.y + p.len;
+        const grad = ctx.createLinearGradient(p.x, p.y, p.x, tailY);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.25, p.color);
+        grad.addColorStop(0.7, p.secondary || '#f97316');
+        grad.addColorStop(1, 'rgba(255, 120, 0, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius * 2.1, 0, Math.PI * 2);
+        ctx.moveTo(p.x, p.y - 4);
+        ctx.lineTo(p.x + p.radius, p.y + 5);
+        ctx.lineTo(p.x + 1.2, tailY);
+        ctx.lineTo(p.x - 1.2, tailY);
+        ctx.lineTo(p.x - p.radius, p.y + 5);
+        ctx.closePath();
         ctx.fill();
+      } else if (p.shape === 'orb' || p.shape === 'acid' || p.shape === 'nova') {
+        const r = p.radius * 2.5;
+        const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, r);
+        grad.addColorStop(0, p.coreColor);
+        grad.addColorStop(0.45, p.color);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
       } else if (p.shape === 'arc' || p.shape === 'crescent') {
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.radius * 0.9;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y + 6, p.radius * 2.4, Math.PI * 1.15, Math.PI * 1.85);
-        ctx.stroke();
+        ctx.lineWidth = p.radius * 1.1;
+        ctx.beginPath(); ctx.arc(p.x, p.y + 6, p.radius * 3.0, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
       } else if (p.shape === 'lightning') {
         ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.radius * 0.95;
+        ctx.lineWidth = p.radius * 1.1;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(p.x + (Math.random() - 0.5) * 9, p.y + p.len * 0.5);
         ctx.lineTo(p.x, p.y + p.len);
         ctx.stroke();
       } else {
-        // Bolt / Flame / Shard / Laser Beam with luminous tracer tail
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = p.radius * 1.75;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.vx * 0.02, p.y + p.len);
-        ctx.stroke();
+        // MODERN NEEDLE-SHARP LUMINOUS TRACER (No fat yellow pill!)
+        const tailX = p.x - p.vx * 0.032;
+        const tailY = p.y + p.len;
 
-        ctx.strokeStyle = p.coreColor || '#ffffff';
-        ctx.lineWidth = p.radius * 0.72;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(p.x - p.vx * 0.012, p.y + p.len * 0.65);
-        ctx.stroke();
+        // Outer soft bloom trail
+        const outerGrad = ctx.createLinearGradient(p.x, p.y, tailX, tailY);
+        outerGrad.addColorStop(0, p.color);
+        outerGrad.addColorStop(0.5, p.secondary || p.color);
+        outerGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.strokeStyle = outerGrad;
+        ctx.lineWidth = p.radius * 2.3;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(tailX, tailY); ctx.stroke();
+
+        // Razor-sharp white-hot core
+        const coreGrad = ctx.createLinearGradient(p.x, p.y, tailX, tailY);
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.45, p.coreColor || '#fef9c3');
+        coreGrad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.strokeStyle = coreGrad;
+        ctx.lineWidth = Math.max(1.6, p.radius * 0.85);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y - 2); ctx.lineTo(p.x - p.vx * 0.018, p.y + p.len * 0.65); ctx.stroke();
       }
     }
 
@@ -466,37 +491,31 @@ export class WeaponSystem {
     for (const f of this.flashes) {
       if (!f.active) continue;
       const t = f.lifeMs / f.maxLifeMs;
-      const r = f.radius * (0.6 + t * 0.65);
+      const r = f.radius * (0.55 + t * 0.7);
       const grad = ctx.createRadialGradient(f.x, f.y, 1, f.x, f.y, r);
       grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.45, f.color);
+      grad.addColorStop(0.4, f.color);
       grad.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.fill();
     }
 
     // Shockwave Rings
     for (const sw of this.shockwaves) {
       const a = Math.max(0, sw.life / sw.maxLife);
       ctx.strokeStyle = sw.color;
-      ctx.globalAlpha = a * 0.85;
-      ctx.lineWidth = 3.5 * a;
-      ctx.beginPath();
-      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.globalAlpha = a * 0.88;
+      ctx.lineWidth = 3.8 * a;
+      ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
-    // Particles
+    // Luminous Sparks & Debris
     for (const pt of this.particles) {
       if (!pt.active) continue;
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
       ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
 
@@ -506,15 +525,7 @@ export class WeaponSystem {
       ctx.globalAlpha = alpha;
       const img = u.sprite ? assets.getImage(u.sprite) : null;
       const s = 260 + (u.evoTier || 1) * 5;
-      if (img) {
-        ctx.drawImage(img, u.x - s * 0.5, u.y - s * 0.5, s, s);
-      } else {
-        ctx.strokeStyle = u.color;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.arc(u.x, u.y, 120, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      if (img) ctx.drawImage(img, u.x - s * 0.5, u.y - s * 0.5, s, s);
     }
     ctx.restore();
 
@@ -524,7 +535,7 @@ export class WeaponSystem {
     for (const dn of this.damageNums) {
       ctx.globalAlpha = Math.min(1, dn.life * 2.5);
       ctx.font = `900 ${Math.round(13 * dn.scale)}px system-ui`;
-      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
       ctx.lineWidth = 3;
       ctx.strokeText(dn.text, dn.x, dn.y);
       ctx.fillStyle = dn.color;

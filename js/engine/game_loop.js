@@ -53,6 +53,7 @@ export class GameLoop {
     this.magnetTimer = 0;
     this.shakeMs = 0;
     this.hitStopMs = 0;
+    this.tireTrailTimer = 0;
     this.floatingTexts = [];
     this.runId = '';
     this.revivedOnce = false;
@@ -154,6 +155,7 @@ export class GameLoop {
     this.magnetTimer = 0;
     this.shakeMs = 0;
     this.hitStopMs = 0;
+    this.tireTrailTimer = 0;
     this.floatingTexts = [];
     this.runId = runId;
     this.revivedOnce = false;
@@ -166,6 +168,7 @@ export class GameLoop {
 
     this.running = true;
     this.paused = false;
+    audio.startEngine();
     this.lastTs = performance.now();
     this._emitHud();
     bus.emit('run:start', { stage: this.stage, chapter: chapterNum });
@@ -174,12 +177,14 @@ export class GameLoop {
 
   setPaused(flag) {
     this.paused = Boolean(flag);
-    if (!this.paused && this.running) this.lastTs = performance.now();
+    if (this.paused) audio.stopEngine();
+    else if (this.running) { audio.startEngine(); this.lastTs = performance.now(); }
   }
 
   stop() {
     this.running = false;
     this.paused = false;
+    audio.stopEngine();
     if (this.rafId) cancelAnimationFrame(this.rafId);
   }
 
@@ -307,6 +312,18 @@ export class GameLoop {
 
     this.road.update(dt, roadSpeedPx);
     this.player.update(dt, this.width);
+    audio.updateEngine(this.player.nitroActive, speedMult);
+    this.tireTrailTimer -= dt;
+    if (this.tireTrailTimer <= 0 && (this.player.nitroActive || Math.abs(this.player.bankAngle) > 0.08)) {
+      this.tireTrailTimer = 0.032;
+      const [tL, tR] = this.player.getRearTireWorldPoints();
+      this.road.addTireMark(tL.x, tR.x, tL.y, this.player.nitroActive);
+    }
+    if (this.player.hittingRailSide !== 0 && this.pointerActive) {
+      const sx = this.player.x + this.player.hittingRailSide * (this.player.carSize * 0.25);
+      this.weapons.spawnSparks(sx, this.player.y, '#fde047', 2);
+      audio.playGuardrailScrape();
+    }
 
     if (!this.boss.active) {
       this.meters += 115 * speedMult * dt;
