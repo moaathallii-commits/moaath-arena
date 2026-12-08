@@ -409,10 +409,19 @@ export class AppUI {
   }
 
   exitToHome() {
-    this.game.clearFrame();
-    this.hud.hide();
+    // Switch DOM visibility FIRST so player NEVER gets stuck on frozen stage frame!
+    try { this.hud.hide(); } catch { /* ignore */ }
+    document.getElementById('modal-result')?.classList.add('hidden');
+    document.getElementById('modal-pause')?.classList.add('hidden');
+    document.getElementById('modal-revive')?.classList.add('hidden');
+    document.getElementById('modal-prologue-done')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.add('hidden');
     document.getElementById('shell-ui')?.classList.remove('hidden');
+
+    try { this.game.clearFrame(); } catch (err) {
+      console.warn('[AppUI] clearFrame recovered:', err?.message);
+      try { this.game.stop(); } catch { /* ignore */ }
+    }
     audio.startMenuMusic();
     this.switchTab('home');
   }

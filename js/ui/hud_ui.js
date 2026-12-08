@@ -61,11 +61,25 @@ export class HudUI {
   }
 
   _bindEvents() {
-    this.elNitroBtn?.addEventListener('click', () => this.game.triggerNitro());
-    this.elUltBtn?.addEventListener('click', () => this.game.triggerUltimate());
-    this.elInstantBtn?.addEventListener('click', () => this.game.useInstantCharge());
-    this.elPauseBtn?.addEventListener('click', () => this.showPause(true));
-    this.elPrologueSkip?.addEventListener('click', () => this.game.skipPrologue?.());
+    // True Multi-Touch HUD: fires instantaneously on pointerdown while the other thumb steers!
+    const bindMultiTap = (el, fn) => {
+      if (!el) return;
+      let lastTap = 0;
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const now = performance.now();
+        if (now - lastTap < 140) return;
+        lastTap = now;
+        audio.unlock();
+        fn();
+      });
+    };
+    bindMultiTap(this.elNitroBtn, () => this.game.triggerNitro());
+    bindMultiTap(this.elUltBtn, () => this.game.triggerUltimate());
+    bindMultiTap(this.elInstantBtn, () => this.game.useInstantCharge());
+    bindMultiTap(this.elPauseBtn, () => this.showPause(true));
+    bindMultiTap(this.elPrologueSkip, () => this.game.skipPrologue?.());
 
     document.getElementById('btn-resume-run')?.addEventListener('click', () => this.showPause(false));
     document.getElementById('btn-exit-run')?.addEventListener('click', () => {
