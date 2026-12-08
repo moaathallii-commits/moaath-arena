@@ -15,21 +15,27 @@
     <div class="spinner"></div>
   </div>
 
+  <!-- AAA Shell UI -->
   <div id="shell-ui">
-    <header class="top-bar">
-      <div class="top-left">
-        <div class="coin-pill">
-          <img src="assets/pickups/pk_coin.webp" alt="Coins" />
-          <span id="top-coins" dir="ltr">0</span>
+    <!-- Clean 3-Element AAA Top Bar -->
+    <header class="top-bar-aaa">
+      <button class="profile-pill" id="btn-top-profile">
+        <img id="top-cmd-avatar" src="assets/commanders/avatars/av_cmd_01.webp" alt="Commander" />
+        <div class="profile-meta">
+          <span class="profile-name" id="top-player-name">بطل الطريق</span>
+          <span class="profile-sub" id="top-player-sub">الفصل 1</span>
         </div>
-        <span class="player-tag" id="top-player-name">بطل الطريق</span>
+      </button>
+
+      <div class="coin-capsule-3d">
+        <img src="assets/pickups/pk_coin.webp" alt="Coins" />
+        <span id="top-coins" dir="ltr">0</span>
+        <button class="coin-plus-btn" id="btn-top-add-coins" aria-label="Shop">+</button>
       </div>
-      <div class="top-right">
-        <span id="net-status-badge" class="net-badge offline">...</span>
-        <button class="top-btn" id="btn-mute-toggle" aria-label="Sound">🔊</button>
-        <button class="top-btn" id="btn-account-open">ضيف</button>
-        <button class="top-btn" id="btn-lang-toggle">EN</button>
-      </div>
+
+      <button class="gear-btn-3d" id="btn-top-settings" aria-label="Settings">
+        <img src="assets/ui/hud/hud_settings_gear.webp" alt="Settings" />
+      </button>
     </header>
 
     <main class="shell-content">
@@ -69,16 +75,31 @@
   <div id="game-stage" class="hidden">
     <canvas id="game-canvas"></canvas>
 
+    <!-- Low-HP Red Danger Pulse Edge Vignette -->
+    <div id="hud-low-hp-vignette" class="hidden"></div>
+
+    <!-- Cinematic Boss Warning Banner -->
+    <div id="hud-boss-banner" class="hidden">
+      <div class="boss-banner-stripe">
+        <strong id="boss-banner-title">تحذير! زعيم الطريق قادم!</strong>
+        <span id="boss-banner-sub">المدمرة المدرعة</span>
+      </div>
+    </div>
+
     <div id="hud-layer" class="hidden">
       <div class="hud-top">
         <div class="hud-hp-box">
           <div id="hud-hp-fill"></div>
+          <div class="hp-segments"></div>
           <span id="hud-hp-text" dir="ltr">200/200</span>
         </div>
 
         <div class="hud-mid-prog">
           <div id="hud-stage-text">المرحلة 1</div>
-          <div class="prog-track"><div id="hud-stage-prog"></div></div>
+          <div class="prog-track-wrap">
+            <div class="prog-track"><div id="hud-stage-prog"></div></div>
+            <span id="hud-stage-skull" class="prog-skull hidden">☠</span>
+          </div>
         </div>
 
         <div class="hud-coin-box">
@@ -91,6 +112,15 @@
         </button>
       </div>
 
+      <!-- Glowing Combo Multiplier Pill -->
+      <div id="hud-combo-box" class="hidden">
+        <span class="combo-fire">🔥</span>
+        <div class="combo-info">
+          <strong id="hud-combo-val">كومبو x2</strong>
+          <div class="combo-bar"><div id="hud-combo-fill"></div></div>
+        </div>
+      </div>
+
       <div id="hud-boss-wrap" class="hidden">
         <div class="boss-head">
           <span id="hud-boss-name">Boss</span>
@@ -99,21 +129,25 @@
         <div class="boss-track"><div id="hud-boss-fill"></div></div>
       </div>
 
-      <div class="hud-controls-bottom">
-        <button id="btn-hud-nitro">
-          <div id="hud-nitro-fill"></div>
-          <img src="assets/ui/hud/hud_nitro_gauge.webp" alt="" class="nitro-icon" />
-          <span>NITRO</span>
+      <!-- Unified Symmetrical Circular Dual-Thumb Controls -->
+      <div class="hud-controls-bottom" dir="ltr">
+        <button id="btn-hud-nitro" class="hud-circle-btn turbo-circle">
+          <svg class="hud-ring-svg" viewBox="0 0 72 72">
+            <circle class="ring-bg" cx="36" cy="36" r="30" />
+            <circle class="ring-fill" id="hud-nitro-arc" cx="36" cy="36" r="30" />
+          </svg>
+          <img src="assets/ui/hud/hud_nitro_gauge.webp" alt="" class="circle-inner-icon" />
+          <span id="hud-nitro-lbl" class="circle-lbl">توربو</span>
         </button>
 
-        <div class="hud-right-stack">
+        <div class="hud-ult-cluster">
           <button id="btn-hud-instant" class="hidden" aria-label="Instant Charge">
             <img src="assets/ui/hud/hud_instant_charge_btn.webp" alt="Instant" />
             <span id="hud-instant-count">1</span>
           </button>
-          <button id="btn-hud-ult">
+          <button id="btn-hud-ult" class="hud-circle-btn ult-circle">
             <img id="hud-ult-img" src="assets/ui/hud/hud_ult_ring_charge.webp" alt="ULT" />
-            <span id="hud-ult-pct" dir="ltr">0%</span>
+            <span id="hud-ult-pct">0%</span>
           </button>
         </div>
       </div>
@@ -122,10 +156,10 @@
     <!-- Pause Modal -->
     <div id="modal-pause" class="modal-backdrop hidden">
       <div class="modal-card">
-        <h2 id="pause-title">إيقاف مؤقت</h2>
+        <h2 id="pause-title" class="gold">إيقاف مؤقت</h2>
         <div class="modal-actions">
-          <button class="btn-gold" id="btn-resume-run">استئناف</button>
-          <button class="btn-mini" id="btn-exit-run">انسحاب للرئيسية</button>
+          <button class="btn-3d btn-3d-gold" id="btn-resume-run">استئناف السباق</button>
+          <button class="btn-3d btn-3d-dark" id="btn-exit-run">انسحاب للرئيسية</button>
         </div>
       </div>
     </div>
@@ -137,9 +171,9 @@
         <h2 id="revive-title" class="gold">فرصة إنعاش أخيرة!</h2>
         <p id="revive-desc" class="panel-sub"></p>
         <div class="modal-actions">
-          <button class="btn-gold" id="btn-revive-ad">إنعاش مجاني (إعلان)</button>
-          <button class="btn-cyan" id="btn-revive-coins">إنعاش بـ 30 عملة</button>
-          <button class="btn-mini" id="btn-revive-skip">إنهاء الجولة والاحتفاظ بـ 75%</button>
+          <button class="btn-3d btn-3d-gold" id="btn-revive-ad">إنعاش مجاني (إعلان)</button>
+          <button class="btn-3d btn-3d-cyan" id="btn-revive-coins">إنعاش بـ 30 عملة</button>
+          <button class="btn-3d btn-3d-dark" id="btn-revive-skip">إنهاء الجولة والاحتفاظ بـ 75%</button>
         </div>
       </div>
     </div>
@@ -150,22 +184,51 @@
         <h2 id="result-title" class="result-title">نصر!</h2>
         <div id="result-details"></div>
         <div class="modal-actions">
-          <button class="btn-gold" id="btn-result-next">المرحلة التالية</button>
-          <button class="btn-mini" id="btn-result-home">العودة للرئيسية</button>
+          <button class="btn-3d btn-3d-gold" id="btn-result-next">المرحلة التالية</button>
+          <button class="btn-3d btn-3d-dark" id="btn-result-home">العودة للرئيسية</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- UX #1: Upgrade Salvage Modal -->
+  <!-- Unified Settings Modal -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="settings-modal-title" class="gold">الإعدادات والحساب</h2>
+      <div class="settings-list">
+        <div class="set-row">
+          <span id="lbl-set-sfx">المؤثرات الصوتية</span>
+          <button class="btn-3d btn-3d-green btn-3d-compact" id="btn-set-sfx">🔊 مفعّل</button>
+        </div>
+        <div class="set-row">
+          <span id="lbl-set-music">الموسيقى القتالية</span>
+          <button class="btn-3d btn-3d-cyan btn-3d-compact" id="btn-set-music">🎵 مفعّل</button>
+        </div>
+        <div class="set-row">
+          <span id="lbl-set-lang">لغة اللعبة</span>
+          <button class="btn-3d btn-3d-dark btn-3d-compact" id="btn-set-lang">English</button>
+        </div>
+        <div class="set-row">
+          <span id="lbl-set-status">حالة الاتصال</span>
+          <strong id="set-net-val" class="green">متصل</strong>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-3d btn-3d-gold" id="btn-set-account">إدارة الحساب السحابي</button>
+        <button class="btn-3d btn-3d-dark" id="btn-settings-close">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upgrade Salvage Modal -->
   <div id="modal-salvage" class="modal-backdrop hidden">
     <div class="modal-card">
       <h2 id="salvage-title" class="gold">إعادة تدوير الترقية</h2>
       <p id="salvage-desc" class="panel-sub"></p>
       <div class="modal-actions">
-        <button class="btn-gold" id="btn-salvage-ad">استرداد 90% بإعلان</button>
-        <button class="btn-cyan" id="btn-salvage-free">استرداد 70% مجاناً</button>
-        <button class="btn-mini" id="btn-salvage-close">إغلاق</button>
+        <button class="btn-3d btn-3d-gold" id="btn-salvage-ad">استرداد 90% بإعلان</button>
+        <button class="btn-3d btn-3d-cyan" id="btn-salvage-free">استرداد 70% مجاناً</button>
+        <button class="btn-3d btn-3d-dark" id="btn-salvage-close">إغلاق</button>
       </div>
     </div>
   </div>
@@ -178,7 +241,7 @@
       <div class="strike-prev-stage">
         <img id="strike-prev-img" src="" alt="Strike Preview" />
       </div>
-      <button class="btn-gold" style="width:100%" id="btn-strike-prev-close">إغلاق</button>
+      <button class="btn-3d btn-3d-gold" style="width:100%" id="btn-strike-prev-close">إغلاق</button>
     </div>
   </div>
 
@@ -190,13 +253,13 @@
       <div class="sham-wallet-box">
         <div id="sham-wallet-name"></div>
         <div id="sham-wallet-id" class="sham-id-code" dir="ltr"></div>
-        <button class="btn-mini" id="btn-sham-copy">نسخ المعرّف</button>
+        <button class="btn-3d btn-3d-dark btn-3d-compact" id="btn-sham-copy">نسخ المعرّف</button>
       </div>
       <input id="input-sham-ref" type="text" placeholder="رقم العملية أو اسم المرسل" />
       <div id="sham-msg" class="form-msg"></div>
       <div class="modal-actions">
-        <button class="btn-wa" id="btn-sham-submit">تأكيد وإرسال عبر واتساب</button>
-        <button class="btn-mini" id="btn-sham-close">إغلاق</button>
+        <button class="btn-3d btn-3d-green" id="btn-sham-submit">تأكيد وإرسال عبر واتساب</button>
+        <button class="btn-3d btn-3d-dark" id="btn-sham-close">إغلاق</button>
       </div>
     </div>
   </div>
@@ -204,7 +267,7 @@
   <!-- Account Modal -->
   <div id="modal-auth" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2 id="auth-modal-title">الحساب</h2>
+      <h2 id="auth-modal-title" class="gold">الحساب</h2>
       <p id="auth-note" class="panel-sub"></p>
       <form id="form-auth" class="auth-form">
         <input id="input-auth-user" type="text" required placeholder="Username" autocomplete="username" />
@@ -213,9 +276,9 @@
           <input id="input-auth-display" type="text" maxlength="18" placeholder="الاسم الظاهر" />
         </div>
         <div id="auth-msg" class="form-msg"></div>
-        <button class="btn-gold" type="submit" id="btn-auth-submit">حفظ</button>
-        <button class="btn-mini" type="button" id="btn-auth-switch">تبديل</button>
-        <button class="btn-mini" type="button" id="btn-auth-close">إغلاق</button>
+        <button class="btn-3d btn-3d-gold" type="submit" id="btn-auth-submit">حفظ</button>
+        <button class="btn-3d btn-3d-cyan" type="button" id="btn-auth-switch">تبديل</button>
+        <button class="btn-3d btn-3d-dark" type="button" id="btn-auth-close">إغلاق</button>
       </form>
     </div>
   </div>
@@ -227,12 +290,12 @@
         <img src="assets/pickups/pk_coin.webp" alt="Coins" />
       </div>
       <h2 id="ref-popup-title">وصلت أرباح الإحالة اليومية!</h2>
-      <p id="ref-popup-sub">تسليم تلقائي — منتصف الليل (12:00 بتوقيت سوريا)</p>
+      <p id="ref-popup-sub">تسليم تلقائي — 12:00 منتصف الليل (توقيت سوريا)</p>
       <div class="ref-popup-amount-box">
         <div id="ref-popup-amount" dir="ltr">+0</div>
       </div>
       <div id="ref-popup-meta" class="ref-popup-meta"></div>
-      <button class="btn-gold" style="width:100%" id="btn-ref-popup-confirm">تمت الإضافة لرصيدك</button>
+      <button class="btn-3d btn-3d-gold" style="width:100%" id="btn-ref-popup-confirm">تمت الإضافة لرصيدك</button>
     </div>
   </div>
 

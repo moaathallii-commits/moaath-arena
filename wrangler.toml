@@ -8,6 +8,6 @@ crons = ["0 21 * * *"]
 
 [vars]
 APP_ENV = "production"
-BUILD_VERSION = "1.1.1"
-BUILD_NUMBER = "202"
+BUILD_VERSION = "1.2.0"
+BUILD_NUMBER = "203"
 REFERRAL_TZ_OFFSET_HOURS = "3"
