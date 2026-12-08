@@ -137,15 +137,15 @@ export class Hangar3D {
   _bindOrbit() {
     if (this.fireEnabled) return;
     const getX = (e) => (e.touches && e.touches.length ? e.touches[0].clientX : e.clientX);
-    const onDown = (e) => { this.dragging = true; this.dragStartX = getX(e); this.dragStartAngle = this.orbitAngle; };
-    const onMove = (e) => { if (this.dragging) this.orbitAngle = this.dragStartAngle - (getX(e) - this.dragStartX) * 0.012; };
-    const onUp = () => { this.dragging = false; };
-    this.canvas.addEventListener('pointerdown', onDown);
-    window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('pointerup', onUp);
-    this.canvas.addEventListener('touchstart', onDown, { passive: true });
-    window.addEventListener('touchmove', onMove, { passive: true });
-    window.addEventListener('touchend', onUp);
+    this._onDown = (e) => { this.dragging = true; this.dragStartX = getX(e); this.dragStartAngle = this.orbitAngle; };
+    this._onMove = (e) => { if (this.dragging) this.orbitAngle = this.dragStartAngle - (getX(e) - this.dragStartX) * 0.012; };
+    this._onUp = () => { this.dragging = false; };
+    this.canvas.addEventListener('pointerdown', this._onDown);
+    window.addEventListener('pointermove', this._onMove, { passive: true });
+    window.addEventListener('pointerup', this._onUp);
+    this.canvas.addEventListener('touchstart', this._onDown, { passive: true });
+    window.addEventListener('touchmove', this._onMove, { passive: true });
+    window.addEventListener('touchend', this._onUp);
   }
 
   _rebuildCar(playerState, previewOverrides = null) {
@@ -186,7 +186,31 @@ export class Hangar3D {
 
   stop() {
     this.active = false;
-    if (this.rafId) cancelAnimationFrame(this.rafId);
+    if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = 0; }
+  }
+
+  /**
+   * Completely releases WebGL context & window listeners (Prevents Android WebView White Screen!)
+   */
+  destroy() {
+    this.stop();
+    if (this._onDown) {
+      this.canvas?.removeEventListener('pointerdown', this._onDown);
+      this.canvas?.removeEventListener('touchstart', this._onDown);
+    }
+    if (this._onMove) {
+      window.removeEventListener('pointermove', this._onMove);
+      window.removeEventListener('touchmove', this._onMove);
+    }
+    if (this._onUp) {
+      window.removeEventListener('pointerup', this._onUp);
+      window.removeEventListener('touchend', this._onUp);
+    }
+    try {
+      disposeDisposable(this.scene);
+      this.renderer?.dispose();
+      this.renderer?.forceContextLoss();
+    } catch { /* safe cleanup */ }
   }
 
   _loop(ts) {

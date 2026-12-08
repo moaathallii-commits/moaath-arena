@@ -129,37 +129,43 @@ export class Road3D {
   }
 
   _buildGantries() {
-    // Sleek High Open Silver-Cyan Steel Arch at Y=10.8 (never collides with camera lens!)
-    const silverMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.82, roughness: 0.25 });
+    // Open Slanted Side Cyber Floodlight Towers — ZERO horizontal bar blocking the center road view!
+    const silverMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.84, roughness: 0.24 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.36 });
     const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
 
-    for (let i = 0; i < 2; i++) {
+    const pilGeo = new THREE.BoxGeometry(0.68, 8.2, 0.68);
+    const armGeo = new THREE.BoxGeometry(2.1, 0.28, 0.36);
+    const stripGeo = new THREE.BoxGeometry(0.14, 6.8, 0.74);
+    const lampGeo = new THREE.BoxGeometry(0.85, 0.16, 0.44);
+
+    for (let i = 0; i < 3; i++) {
       const g = new THREE.Group();
-      const pilGeo = new THREE.BoxGeometry(0.75, 11.2, 0.75);
       for (const side of [-1, 1]) {
+        const baseX = side * (ROAD_HALF_W + 1.25);
         const pil = new THREE.Mesh(pilGeo, silverMat);
-        pil.position.set(side * (ROAD_HALF_W + 1.35), 5.6, 0);
+        pil.position.set(baseX, 4.1, 0);
+        pil.rotation.z = side * 0.10; // Sleek futuristic outward-to-inward stance
         g.add(pil);
-        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 9.6, 0.82), glowMat);
-        strip.position.set(side * (ROAD_HALF_W + 1.0), 5.2, 0);
+
+        const strip = new THREE.Mesh(stripGeo, glowMat);
+        strip.position.set(baseX - side * 0.32, 3.9, 0);
+        strip.rotation.z = side * 0.10;
         g.add(strip);
-      }
-      // High slender open upper & lower truss chords
-      const topChord = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF_W + 1.8) * 2, 0.34, 0.48), silverMat);
-      topChord.position.set(0, 11.0, 0);
-      g.add(topChord);
-      const botChord = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF_W + 1.8) * 2, 0.24, 0.40), glowMat);
-      botChord.position.set(0, 10.1, 0);
-      g.add(botChord);
-      // Light beacons across arch
-      for (const bx of [-3.6, 0, 3.6]) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.24, 0.56), goldMat);
-        b.position.set(bx, 10.55, 0);
-        g.add(b);
+
+        // Short cantilevered floodlight wing pointing inward over shoulder ONLY (center stays 100% open!)
+        const arm = new THREE.Mesh(armGeo, darkMat);
+        arm.position.set(baseX - side * 1.05, 8.1, 0);
+        arm.rotation.z = side * -0.18;
+        g.add(arm);
+
+        const lamp = new THREE.Mesh(lampGeo, goldMat);
+        lamp.position.set(baseX - side * 1.55, 7.9, 0);
+        g.add(lamp);
       }
 
-      g.position.z = -52 - i * 105;
+      g.position.z = -38 - i * 68;
       this.group.add(g);
       this.gantries.push(g);
     }
@@ -362,9 +368,8 @@ export class Road3D {
     }
     for (const g of this.gantries) {
       g.position.z += dz;
-      if (g.position.z > 28) g.position.z -= 210;
-      // Hide gantry cleanly right before it passes above camera lens (Z > 7.5)!
-      g.visible = g.position.z < 7.5;
+      if (g.position.z > 24) g.position.z -= 204;
+      g.visible = g.position.z < 14;
     }
 
     for (const d of this.scorchPool) {

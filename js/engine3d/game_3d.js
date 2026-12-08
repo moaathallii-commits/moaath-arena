@@ -105,7 +105,7 @@ export class Game3D {
 
     // Run state
     this.running = false; this.paused = false; this.rafId = 0; this.lastTs = 0;
-    this.isPrologue = false; this.prologueTimer = 0; this.prologueUltPrompted = false;
+    this.isPrologue = false; this.prologueTimer = 0; this.prologueUltPrompted = false; this.prologueBossElapsed = 0;
     this.stage = 1; this.chapterCfg = null;
     this.meters = 0; this.targetMeters = 3750;
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
@@ -134,9 +134,9 @@ export class Game3D {
     this.dragAnchorCarX = 0;
 
     // Shared Pickup Geometries & Materials (Zero per-pickup GPU material leak!)
-    this.coinGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.16, 14);
-    this.coinGeo.rotateZ(Math.PI / 2); // Upright standing thick gold coin spinning around Y!
-    this.coinMat = new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.92, roughness: 0.14 });
+    this.coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
+    this.coinGeo.rotateZ(Math.PI / 2); // Sleek gleaming upright 3D gold coin!
+    this.coinMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xb45309, emissiveIntensity: 0.38, metalness: 0.96, roughness: 0.10 });
     this.crateGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
     this.orbGeo = new THREE.OctahedronGeometry(0.56, 0);
     this.powerupMats = {
@@ -328,7 +328,7 @@ export class Game3D {
     this.bossId = 'boss_03_laser_crawler';
     this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
     this.introTimer = 0.8; this.finisherTimer = 0;
-    this.ultCastCount = 0; this.ultRequiredSec = 10; this.ultChargeSec = 0; this.ultReady = false;
+    this.ultCastCount = 0; this.ultRequiredSec = 7.5; this.ultChargeSec = 0; this.ultReady = false; this.prologueBossElapsed = 0;
     this.spawnTimer = 0.4; this.waveCount = 0;
 
     this.running = true; this.paused = false;
@@ -582,7 +582,7 @@ export class Game3D {
     this.entityGroup.add(rig.root);
 
     const scale = this.isPrologue ? 1.8 : Math.max(1, (this.chapterCfg?.hpScale || 1) * 0.85);
-    const maxHp = this.isPrologue ? 2600 : Math.round((cfg.baseHp || 1350) * scale);
+    const maxHp = this.isPrologue ? 8500 : Math.round((cfg.baseHp || 1350) * scale);
 
     this.boss = {
       active: true, cfg, rig,
@@ -784,9 +784,13 @@ export class Game3D {
       return;
     }
 
-    // 2. Prologue Countdown
+    // 2. Prologue Countdown & Dramatic Boss Ult Showcase
     if (this.isPrologue && !inBulletTime) {
       this.prologueTimer -= dt;
+      if (this.boss?.active && this.ultReady) {
+        this.prologueBossElapsed += dt;
+        if (this.prologueBossElapsed > 5.5) this.triggerUltimate();
+      }
       if (this.prologueTimer <= 0) { this._finishRun(true); return; }
     }
 
@@ -1288,6 +1292,10 @@ export class Game3D {
           if (p.pierce <= 1) { p.active = false; p.mesh.visible = false; } else p.pierce -= 1;
           const dmg = p.damage * bossArmorMult;
           this.boss.hp -= dmg;
+          if (this.isPrologue && !this.ultReady) {
+            // Keep Prologue Boss alive at 25% HP until Supernova Black Hole is ready to unleash!
+            this.boss.hp = Math.max(this.boss.maxHp * 0.25, this.boss.hp);
+          }
           this.vfx.spawnSparks(p.x, 1.5, p.z, p.colorHex, 3);
           audio.playHit();
           if (this.boss.hp <= 0) { this._killBoss(); return; }
