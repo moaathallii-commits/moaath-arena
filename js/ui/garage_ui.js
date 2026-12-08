@@ -11,6 +11,7 @@ import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
+import { Hangar3D } from '../engine3d/hangar_3d.js';
 import { GaragePreviewRenderer } from '../engine/game_loop.js';
 
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
@@ -40,7 +41,10 @@ export class GarageUI {
     this.renderGrid();
     const canvas = document.getElementById('garage-preview-canvas');
     if (canvas) {
-      if (!this.previewRenderer) this.previewRenderer = new GaragePreviewRenderer(canvas, { fireEnabled: true, width: 320, height: 168 });
+      if (!this.previewRenderer) {
+        try { this.previewRenderer = new Hangar3D(canvas, { fireEnabled: true, width: 320, height: 168 }); }
+        catch { this.previewRenderer = new GaragePreviewRenderer(canvas, { fireEnabled: true, width: 320, height: 168 }); }
+      }
       this.previewRenderer.start(api.player, this._getPreviewOverride());
     }
   }
@@ -133,15 +137,22 @@ export class GarageUI {
       }
     }
 
-    // Video 2 Bug Fix: Pattern Pill now tracks selected Primary OR Side weapon accurately!
-    const activeWpn = (sel && (sel.slot === 'primary' || sel.slot === 'side'))
-      ? sel
-      : IE_REGISTRY.items.get(p.equipped?.primary || 'wpn_pri_std_01');
-    if (patEl && activeWpn) {
-      const lv = p.owned?.[activeWpn.id]?.level || 1;
-      const pat = resolveWeaponPattern(activeWpn, lv);
-      patEl.innerHTML = `${t('statPattern')} <span dir="ltr">#${pat.id}/100</span>`;
-      patEl.classList.remove('hidden');
+    if (patEl) {
+      if (sel && sel.slot === 'drone') {
+        const pct = Math.round((sel.stats?.interceptChance || 0.25) * 100);
+        patEl.innerHTML = `${t('droneSupportTag')} • <span dir="ltr">${pct}%</span>`;
+        patEl.classList.remove('hidden');
+      } else {
+        const activeWpn = (sel && (sel.slot === 'primary' || sel.slot === 'side'))
+          ? sel
+          : IE_REGISTRY.items.get(p.equipped?.primary || 'wpn_pri_std_01');
+        if (activeWpn) {
+          const lv = p.owned?.[activeWpn.id]?.level || 1;
+          const pat = resolveWeaponPattern(activeWpn, lv);
+          patEl.innerHTML = `${t('statPattern')} <span dir="ltr">#${pat.id}/100</span>`;
+          patEl.classList.remove('hidden');
+        }
+      }
     }
 
     if (!sel) return;

@@ -11,6 +11,9 @@ import { calcUpgradeCost } from '../config/catalog.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
+import { Hangar3D } from '../engine3d/hangar_3d.js';
+import { getGfxQuality, cycleGfxQuality } from '../engine3d/three_bridge.js';
+import { haptics } from '../core/haptics.js';
 import { GaragePreviewRenderer } from '../engine/game_loop.js';
 
 const TAB_BACKGROUNDS = {
@@ -87,6 +90,21 @@ export class AppUI {
       audio.setMusicEnabled(!audio.musicEnabled);
       audio.playClick();
       this._renderSettingsModal();
+    });
+    document.getElementById('btn-set-haptics')?.addEventListener('click', () => {
+      haptics.setEnabled(!haptics.enabled);
+      haptics.light();
+      audio.playClick();
+      this._renderSettingsModal();
+    });
+    document.getElementById('btn-set-quality')?.addEventListener('click', () => {
+      cycleGfxQuality();
+      audio.playClick();
+      this._renderSettingsModal();
+    });
+    document.getElementById('btn-set-prologue')?.addEventListener('click', () => {
+      this.openSettingsModal(false);
+      this.launchPrologue();
     });
     document.getElementById('btn-set-lang')?.addEventListener('click', () => {
       toggleLang();
@@ -220,6 +238,7 @@ export class AppUI {
         </div>
 
         <div class="hangar-visual-wrap">
+          <span class="orbit-hint-pill">↻ ${t('hangarOrbitHint')}</span>
           <canvas id="home-hangar-canvas"></canvas>
           <div class="hangar-cmd-card" id="btn-home-cmd-jump">
             <img src="${cmd.portrait}" alt="${localizeName(cmd)}" />
@@ -265,7 +284,8 @@ export class AppUI {
     const hCanvas = document.getElementById('home-hangar-canvas');
     if (hCanvas) {
       if (this.hangarRenderer) this.hangarRenderer.stop();
-      this.hangarRenderer = new GaragePreviewRenderer(hCanvas, { fireEnabled: false, width: 320, height: 170 });
+      try { this.hangarRenderer = new Hangar3D(hCanvas, { fireEnabled: false, width: 320, height: 184 }); }
+      catch { this.hangarRenderer = new GaragePreviewRenderer(hCanvas, { fireEnabled: false, width: 320, height: 184 }); }
       this.hangarRenderer.start(p, null);
     }
 
@@ -297,6 +317,43 @@ export class AppUI {
     document.getElementById('btn-launch-stage')?.addEventListener('click', () => {
       this.launchStage(this.selectedStage);
     });
+  }
+
+  async launchPrologue() {
+    if (typeof this.game.startPrologue !== 'function') return;
+    audio.unlock();
+    this.garageUI.leave();
+    if (this.hangarRenderer) this.hangarRenderer.stop();
+
+    document.getElementById('shell-ui')?.classList.add('hidden');
+    document.getElementById('game-stage')?.classList.remove('hidden');
+    this.game.clearFrame();
+    this.hud.resetForStage(0, true);
+    this.hud.show();
+
+    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onPrologueEnd = async () => {
+      const res = await api.completePrologue();
+      this.hud.hide();
+      const modal = document.getElementById('modal-prologue-done');
+      if (modal) {
+        document.getElementById('prologue-done-title').textContent = t('prologueDoneTitle');
+        document.getElementById('prologue-done-sub').textContent = res?.bonusCoins > 0
+          ? t('prologueDoneSub')
+          : t('appTitle');
+        const btn = document.getElementById('btn-prologue-start');
+        btn.textContent = t('prologueStartJourney');
+        btn.onclick = () => {
+          modal.classList.add('hidden');
+          audio.playUpgrade();
+          this.exitToHome();
+        };
+        modal.classList.remove('hidden');
+      } else {
+        this.exitToHome();
+      }
+    };
+    await this.game.startPrologue();
   }
 
   async launchStage(stageNum) {
@@ -360,6 +417,26 @@ export class AppUI {
     const btnMus = document.getElementById('btn-set-music');
     btnMus.textContent = audio.musicEnabled ? `🎵 ${t('onLabel')}` : `🔇 ${t('offLabel')}`;
     btnMus.className = `btn-3d btn-3d-compact ${audio.musicEnabled ? 'btn-3d-cyan' : 'btn-3d-dark'}`;
+
+    const lblHap = document.getElementById('lbl-set-haptics');
+    if (lblHap) lblHap.textContent = t('settingHaptics');
+    const btnHap = document.getElementById('btn-set-haptics');
+    if (btnHap) {
+      btnHap.textContent = haptics.enabled ? `📳 ${t('onLabel')}` : `✖ ${t('offLabel')}`;
+      btnHap.className = `btn-3d btn-3d-compact ${haptics.enabled ? 'btn-3d-green' : 'btn-3d-dark'}`;
+    }
+
+    const lblQ = document.getElementById('lbl-set-quality');
+    if (lblQ) lblQ.textContent = t('settingQuality');
+    const btnQ = document.getElementById('btn-set-quality');
+    if (btnQ) {
+      const q = getGfxQuality();
+      btnQ.textContent = q === 'ultra' ? t('qualUltra') : (q === 'medium' ? t('qualMedium') : t('qualHigh'));
+      btnQ.className = `btn-3d btn-3d-compact ${q === 'ultra' ? 'btn-3d-gold' : (q === 'high' ? 'btn-3d-cyan' : 'btn-3d-dark')}`;
+    }
+
+    const btnPro = document.getElementById('btn-set-prologue');
+    if (btnPro) btnPro.textContent = `🎬 ${t('replayPrologue')}`;
 
     document.getElementById('btn-set-lang').textContent = t('langSwitch');
     document.getElementById('btn-set-account').textContent = t('settingAccount');

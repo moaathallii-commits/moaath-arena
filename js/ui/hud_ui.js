@@ -6,6 +6,7 @@ import { bus } from '../core/event_bus.js';
 import { t, localizeName } from '../config/i18n.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
+import { haptics } from '../core/haptics.js';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 30;
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
@@ -47,6 +48,8 @@ export class HudUI {
     this.elInstantBtn = document.getElementById('btn-hud-instant');
     this.elInstantCount = document.getElementById('hud-instant-count');
     this.elPauseBtn = document.getElementById('btn-hud-pause');
+    this.elPrologueBar = document.getElementById('hud-prologue-bar');
+    this.elPrologueSkip = document.getElementById('btn-prologue-skip');
 
     this.elPauseModal = document.getElementById('modal-pause');
     this.elReviveModal = document.getElementById('modal-revive');
@@ -62,6 +65,7 @@ export class HudUI {
     this.elUltBtn?.addEventListener('click', () => this.game.triggerUltimate());
     this.elInstantBtn?.addEventListener('click', () => this.game.useInstantCharge());
     this.elPauseBtn?.addEventListener('click', () => this.showPause(true));
+    this.elPrologueSkip?.addEventListener('click', () => this.game.skipPrologue?.());
 
     document.getElementById('btn-resume-run')?.addEventListener('click', () => this.showPause(false));
     document.getElementById('btn-exit-run')?.addEventListener('click', () => {
@@ -81,7 +85,7 @@ export class HudUI {
     this.readyTimers = [];
   }
 
-  resetForStage(stageNum) {
+  resetForStage(stageNum, isPrologue = false) {
     this._clearTimers();
     if (this.elHpFill) this.elHpFill.style.width = '100%';
     if (this.elHpText) this.elHpText.textContent = '...';
@@ -97,6 +101,12 @@ export class HudUI {
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
     this.elPauseModal?.classList.add('hidden');
+    if (this.elPrologueBar) {
+      this.elPrologueBar.classList.toggle('hidden', !isPrologue);
+      const bEl = document.getElementById('prologue-badge-text');
+      if (bEl) bEl.textContent = t('prologueBadge');
+      if (this.elPrologueSkip) this.elPrologueSkip.textContent = t('prologueSkip');
+    }
 
     // Cinematic Roll-In "استعد... انطلق!" flash
     if (this.elReadyBanner) {
@@ -126,6 +136,12 @@ export class HudUI {
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
     this.elPauseModal?.classList.add('hidden');
+    if (this.elPrologueBar) {
+      this.elPrologueBar.classList.toggle('hidden', !isPrologue);
+      const bEl = document.getElementById('prologue-badge-text');
+      if (bEl) bEl.textContent = t('prologueBadge');
+      if (this.elPrologueSkip) this.elPrologueSkip.textContent = t('prologueSkip');
+    }
   }
 
   showComms({ commander, text }) {
@@ -156,6 +172,12 @@ export class HudUI {
       this.elPauseModal?.classList.remove('hidden');
     } else {
       this.elPauseModal?.classList.add('hidden');
+    if (this.elPrologueBar) {
+      this.elPrologueBar.classList.toggle('hidden', !isPrologue);
+      const bEl = document.getElementById('prologue-badge-text');
+      if (bEl) bEl.textContent = t('prologueBadge');
+      if (this.elPrologueSkip) this.elPrologueSkip.textContent = t('prologueSkip');
+    }
     }
   }
 
@@ -173,7 +195,7 @@ export class HudUI {
     this.elLowHp?.classList.toggle('hidden', !snap.lowHp);
 
     if (this.elStageProg) this.elStageProg.style.width = `${(snap.progress * 100).toFixed(1)}%`;
-    if (this.elStageText) this.elStageText.textContent = `${t('stageLabel')} ${snap.stage}`;
+    if (this.elStageText) this.elStageText.textContent = snap.isPrologue ? 'OMEGA 3D' : `${t('stageLabel')} ${snap.stage}`;
     this.elStageSkull?.classList.toggle('hidden', !snap.hasBoss);
     if (this.elCoinsText) this.elCoinsText.textContent = fmtNum(snap.roadCoins);
 
@@ -295,6 +317,7 @@ export class HudUI {
           setTimeout(() => {
             document.getElementById(`res-star-${i}`)?.classList.add('lit');
             audio.playStarSlam(i - 1);
+            haptics.medium();
           }, 180 + (i - 1) * 240);
         }
       }
