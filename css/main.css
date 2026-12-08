@@ -732,3 +732,62 @@ html, body {
 .ref-popup-meta { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .pop-meta-pill { display: flex; justify-content: space-between; background: rgba(15, 23, 42, 0.85); border-radius: 8px; padding: 7px 10px; font-size: 12px; }
 #referral-burst-canvas { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
+
+
+/* ============================================================================
+ * WORLD-CLASS AAA OVERLAYS (ROLL-IN BANNER, RADIO COMMS, 3-STAR VICTORY)
+ * ========================================================================== */
+.ready-banner {
+  position: fixed; top: 40%; left: 0; right: 0; z-index: 90; pointer-events: none;
+  text-align: center;
+}
+.ready-banner span {
+  display: inline-block; padding: 10px 34px; border-radius: 16px;
+  font-size: 32px; font-weight: 900; letter-spacing: 1px;
+  background: linear-gradient(135deg, rgba(7,12,24,0.92), rgba(15,23,42,0.88));
+  border: 2px solid var(--cyan); color: #ffffff;
+  box-shadow: 0 0 32px rgba(56, 189, 248, 0.6);
+  animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ready-banner.show-go span {
+  border-color: var(--gold); color: var(--gold);
+  box-shadow: 0 0 38px rgba(250, 204, 21, 0.78);
+  font-size: 38px;
+}
+
+/* Commander Tactical Radio Pop-In */
+.comms-bar {
+  position: fixed; top: 96px; inset-inline-start: 12px; right: auto;
+  max-width: calc(100vw - 24px); z-index: 82; pointer-events: none;
+  display: flex; align-items: center; gap: 9px;
+  background: linear-gradient(135deg, rgba(10, 18, 36, 0.94), rgba(15, 28, 56, 0.92));
+  border: 1.5px solid var(--cyan); border-radius: 14px; padding: 7px 12px 7px 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65), 0 0 16px rgba(56, 189, 248, 0.32);
+  animation: commsSlide 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes commsSlide {
+  from { opacity: 0; transform: translateY(-12px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.comms-bar img { width: 42px; height: 42px; border-radius: 10px; border: 2px solid var(--gold); object-fit: cover; flex-shrink: 0; }
+.comms-body { display: flex; flex-direction: column; gap: 2px; text-align: start; }
+.comms-body strong { font-size: 11.5px; color: var(--gold); }
+.comms-body span { font-size: 12px; color: #f8fafc; font-weight: 700; line-height: 1.25; }
+
+/* 3-Star Animated Victory Row */
+.result-stars-row {
+  display: flex; justify-content: center; align-items: flex-end; gap: 10px;
+  margin: -34px 0 6px;
+}
+.res-star {
+  font-size: 40px; color: rgba(148, 163, 184, 0.25);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s;
+  transform: scale(0.65);
+  text-shadow: 0 4px 10px rgba(0,0,0,0.6);
+}
+.res-star:nth-child(2) { font-size: 52px; margin-bottom: 6px; }
+.res-star.lit {
+  color: var(--gold);
+  transform: scale(1.06);
+  text-shadow: 0 0 22px rgba(250, 204, 21, 0.85), 0 4px 12px rgba(0,0,0,0.75);
+}
