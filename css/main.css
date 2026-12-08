@@ -603,7 +603,7 @@ html, body {
   padding: 4px 9px; border-radius: 999px; font-weight: 900; font-size: 13px; color: var(--gold);
 }
 .hud-coin-box img { width: 17px; height: 17px; }
-#btn-hud-pause { pointer-events: auto; background: transparent; border: none; padding: 0; cursor: pointer; }
+#btn-hud-pause { pointer-events: auto; touch-action: none; background: transparent; border: none; padding: 0; cursor: pointer; }
 #btn-hud-pause img { width: 34px; height: 34px; }
 
 /* Combo Badge */
@@ -633,7 +633,7 @@ html, body {
   display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none;
 }
 .hud-circle-btn {
-  pointer-events: auto; position: relative;
+  pointer-events: auto; position: relative; touch-action: none;
   width: 76px; height: 76px; border-radius: 50%;
   background: radial-gradient(circle, rgba(15, 23, 42, 0.88), rgba(6, 10, 20, 0.94));
   border: none; padding: 0; cursor: pointer;
@@ -651,7 +651,7 @@ html, body {
 
 .hud-ult-cluster { display: flex; align-items: flex-end; gap: 10px; pointer-events: none; }
 #btn-hud-instant {
-  pointer-events: auto; position: relative; width: 52px; height: 52px;
+  pointer-events: auto; position: relative; touch-action: none; width: 52px; height: 52px;
   border-radius: 50%; background: rgba(7, 12, 24, 0.88);
   border: 2px solid var(--cyan); padding: 0; cursor: pointer;
   box-shadow: 0 4px 12px rgba(0,0,0,0.6);
