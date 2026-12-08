@@ -1,264 +1,129 @@
-name: Build Anvil Towers Android APK
+name: Build Infinite Evolution Android APK/AAB
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'css/**'
+      - 'js/**'
+      - 'scripts/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - '.github/workflows/build-android-apk.yml'
   workflow_dispatch:
     inputs:
-      version_name:
-        description: 'اسم الإصدار (مثال: 2.5.0)'
+      flavor:
+        description: 'Build flavor (direct = APK, play = AAB)'
         required: true
-        default: '4.2.0'
-      version_code:
-        description: 'رقم البناء التصاعدي (مثال: 129 ثم 130)'
-        required: true
-        default: '158'
-      publish_release:
-        description: 'نشر رابط تحميل مباشر في GitHub Releases؟'
-        type: boolean
-        required: false
-        default: true
-      store_edition:
-        description: 'نسخة التوزيع: direct (كاملة) أو play (نسخة متجر Google Play النظيفة بدون شحن خارجي)'
-        required: false
         default: 'direct'
         type: choice
         options:
           - direct
           - play
-      build_format:
-        description: 'صيغة البناء: apk أو aab (لمتجر Google Play Console) أو both'
-        required: false
-        default: 'apk'
-        type: choice
-        options:
-          - apk
-          - aab
-          - both
+      version_name:
+        description: 'Version Name'
+        required: true
+        default: '1.0.0'
+      version_code:
+        description: 'Version Code (>= 200)'
+        required: true
+        default: '200'
 
-permissions:
-  contents: write
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-apk:
+  build-android:
     runs-on: ubuntu-latest
-
+    env:
+      BUILD_FLAVOR: ${{ github.event.inputs.flavor || 'direct' }}
+      VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
+      VERSION_CODE: ${{ github.event.inputs.version_code || '200' }}
+      ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
     steps:
-      - name: 1. Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: 2. Setup Node.js 20
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: 3. Setup Java 17 (Android Gradle)
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. Install Capacitor & Push Dependencies
+      - name: Install dependencies
         run: npm install --no-audit --no-fund
 
-      - name: 5. Bundle Local Web Assets (www/)
-        env:
-          APP_VERSION_NAME: ${{ inputs.version_name }}
-          APP_VERSION_CODE: ${{ inputs.version_code }}
-          STORE_EDITION: ${{ inputs.store_edition || 'direct' }}
+      - name: Prepare www assets
         run: node scripts/prepare_www.mjs
 
-      - name: 6. Create Android Project, Inject google-services.json & Sync Capacitor
-        env:
-          GS_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+      - name: Add and Sync Capacitor Android
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
-          if [ -n "$GS_JSON_B64" ]; then
-            printf '%s' "$GS_JSON_B64" | tr -d '\n\r ' | base64 --decode > android/app/google-services.json
-            echo "✅ Decoded android/app/google-services.json BEFORE cap sync (native FCM Push ready)"
-          else
-            echo "ℹ️ GOOGLE_SERVICES_JSON_BASE64 not set — building without native google-services.json"
-          fi
           npx cap sync android
 
-      - name: 7. Decode & Validate Permanent Release Keystore Secrets
-        id: signing
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Configure Android (VersionCode, Icons, AdMob Safe)
+        run: node scripts/configure_android.mjs
+
+      - name: Inject google-services.json (if secret set)
+        if: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 != '' }}
         run: |
-          set -e
-          if [ -n "$KEYSTORE_B64" ]; then
-            if [ -z "$KS_PASS" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASS" ]; then
-              echo "❌ خطأ: ANDROID_KEYSTORE_BASE64 موجود لكن أحد أسرار التوقيع مفقود!"
-              exit 1
-            fi
-            KEYSTORE_FILE="${{ runner.temp }}/anvil-release.jks"
-            printf '%s' "$KEYSTORE_B64" | tr -d '\n\r ' | base64 --decode > "$KEYSTORE_FILE"
-            if [ ! -s "$KEYSTORE_FILE" ]; then
-              echo "❌ خطأ: فشل فك تشفير ANDROID_KEYSTORE_BASE64!"
-              exit 1
-            fi
-            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
-            echo "keystore_path=$KEYSTORE_FILE" >> "$GITHUB_OUTPUT"
-            echo "✅ Permanent Release Keystore decoded cleanly"
+          echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > android/app/google-services.json
+
+      - name: Decode Android Keystore
+        id: keystore
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
+          echo "has_keystore=true" >> $GITHUB_OUTPUT
+
+      - name: Build Direct APK or Play AAB
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          if [ "$BUILD_FLAVOR" = "play" ]; then
+            ./gradlew bundleRelease
           else
-            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
-            echo "⚠️ No Release Keystore secret found — building Debug-signed APK (set ANDROID_KEYSTORE_BASE64 before Alpha launch!)"
+            ./gradlew assembleRelease
           fi
 
-      - name: 8. Configure Android Manifest, Dark Theme & Version
-        env:
-          APP_VERSION_NAME: ${{ inputs.version_name }}
-          APP_VERSION_CODE: ${{ inputs.version_code }}
-          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Sign Release Artifact
         run: |
-          set -e
-          node scripts/configure_android.mjs
-          if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ] && [ -f "android/app/build.gradle" ]; then
-            cat << 'EOF' > /tmp/patch_gradle.js
-          const fs = require("fs");
-          const p = "android/app/build.gradle";
-          let g = fs.readFileSync(p, "utf8");
-          g = g.replace(/(signingConfigs\s*\{[\s\S]*?)^[^\n]*signingConfig[^\n]*\r?\n/gm, "$1");
-          const cleanSigningConfigs = [
-            "signingConfigs {",
-            "    release {",
-            "        def ksPath = System.getenv(\"ANDROID_KEYSTORE_PATH\")",
-            "        def ksPass = System.getenv(\"ANDROID_KEYSTORE_PASSWORD\")",
-            "        def kAlias = System.getenv(\"ANDROID_KEY_ALIAS\")",
-            "        def kPass  = System.getenv(\"ANDROID_KEY_PASSWORD\")",
-            "        if (ksPath && ksPass && kAlias && kPass) {",
-            "            storeFile file(ksPath)",
-            "            storePassword ksPass",
-            "            keyAlias kAlias",
-            "            keyPassword kPass",
-            "        }",
-            "    }",
-            "}"
-          ].join("\n");
-          if (/signingConfigs\s*\{/.test(g)) {
-            const idx = g.search(/signingConfigs\s*\{/);
-            const braceStart = g.indexOf("{", idx);
-            let depth = 0, endIdx = -1;
-            for (let i = braceStart; i < g.length; i++) {
-              if (g[i] === "{") depth++;
-              else if (g[i] === "}") {
-                depth--;
-                if (depth === 0) { endIdx = i + 1; break; }
-              }
-            }
-            if (endIdx !== -1) g = g.slice(0, idx) + cleanSigningConfigs + g.slice(endIdx);
-          } else {
-            g = g.replace(/android\s*\{/, "android {\n" + cleanSigningConfigs + "\n");
-          }
-          if (/buildTypes\s*\{/.test(g)) {
-            g = g.replace(/(buildTypes\s*\{[\s\S]*?release\s*\{)/m, "$1\n            signingConfig signingConfigs.release");
-          }
-          fs.writeFileSync(p, g, "utf8");
-          EOF
-            node /tmp/patch_gradle.js
-            rm -f /tmp/patch_gradle.js
-          fi
-
-      - name: 9. Generate Launcher Icons from Anvil Towers Brand Icon (Fix Android 8+ Adaptive Icon)
-        run: |
-          if ! command -v convert >/dev/null 2>&1; then
-            sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null
-          fi
-          SRC_ICON=""
-          for f in assets/branding/anvil_towers_icon_512.png assets/branding/anvil_towers_icon_1024.png assets/branding/anvil_towers_icon_192.png assets/branding/anvil_towers_icon.webp game_tower.png; do
-            if [ -f "$f" ]; then SRC_ICON="$f"; break; fi
-          done
-          if [ -n "$SRC_ICON" ] && command -v convert >/dev/null 2>&1; then
-            echo "🎨 Generating Android launcher icons from $SRC_ICON"
-            rm -rf android/app/src/main/res/mipmap-anydpi-v26
-            declare -A SIZES=( ["mdpi"]=48 ["hdpi"]=72 ["xhdpi"]=96 ["xxhdpi"]=144 ["xxxhdpi"]=192 )
-            for dpi in "${!SIZES[@]}"; do
-              sz="${SIZES[$dpi]}"
-              dir="android/app/src/main/res/mipmap-${dpi}"
-              mkdir -p "$dir"
-              convert "$SRC_ICON" -resize "${sz}x${sz}^" -gravity center -extent "${sz}x${sz}" "$dir/ic_launcher.png"
-              convert "$SRC_ICON" -resize "${sz}x${sz}^" -gravity center -extent "${sz}x${sz}" "$dir/ic_launcher_round.png"
-              convert "$SRC_ICON" -resize "${sz}x${sz}^" -gravity center -extent "${sz}x${sz}" "$dir/ic_launcher_foreground.png"
-            done
-            echo "✅ Custom Anvil Towers launcher icons installed cleanly (mipmap-anydpi-v26 removed)"
-          else
-            echo "⚠️ Could not generate custom launcher icons (SRC_ICON=$SRC_ICON)"
-          fi
-
-      - name: 10. Compile & Sign Android Release APK
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          set -e
-          OUT_APK="$PWD/AnvilTowers-v${{ inputs.version_name }}.apk"
-
-          OUT_AAB="$PWD/AnvilTowers-v${{ inputs.version_name }}-${{ inputs.store_edition || 'direct' }}.aab"
-          if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ]; then
-            if [ "${{ inputs.build_format }}" = "aab" ] || [ "${{ inputs.build_format }}" = "both" ]; then
-              (cd android && chmod +x gradlew && ./gradlew bundleRelease)
-              cp "android/app/build/outputs/bundle/release/app-release.aab" "$OUT_AAB" || true
+          mkdir -p dist
+          if [ "$BUILD_FLAVOR" = "play" ]; then
+            OUT="dist/InfiniteEvolution-v${VERSION_NAME}-b${VERSION_CODE}-play.aab"
+            cp android/app/build/outputs/bundle/release/app-release.aab "$OUT"
+            if [ "${{ steps.keystore.outputs.has_keystore }}" = "true" ]; then
+              jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256                 -keystore android/app/release.keystore                 -storepass "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"                 -keypass "${{ secrets.ANDROID_KEY_PASSWORD }}"                 "$OUT" "${{ secrets.ANDROID_KEY_ALIAS }}"
             fi
-            (cd android && chmod +x gradlew && ./gradlew assembleRelease)
-            SIGNED_GRADLE_APK="android/app/build/outputs/apk/release/app-release.apk"
-            UNSIGNED_GRADLE_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-            BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -n 1 || true)
-
-            if [ -f "$SIGNED_GRADLE_APK" ]; then
-              cp "$SIGNED_GRADLE_APK" "$OUT_APK"
-            elif [ -f "$UNSIGNED_GRADLE_APK" ] && [ -n "$BUILD_TOOLS" ]; then
-              ALIGNED_APK="${{ runner.temp }}/app-release-aligned.apk"
-              "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_GRADLE_APK" "$ALIGNED_APK"
-              "$BUILD_TOOLS/apksigner" sign \
-                --ks "$ANDROID_KEYSTORE_PATH" \
-                --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
-                --ks-key-alias "$ANDROID_KEY_ALIAS" \
-                --key-pass env:ANDROID_KEY_PASSWORD \
-                --out "$OUT_APK" \
-                "$ALIGNED_APK"
-              rm -f "$ALIGNED_APK"
+          else
+            UNSIGNED="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+            SIGNED_APK="dist/InfiniteEvolution-v${VERSION_NAME}-b${VERSION_CODE}-direct.apk"
+            if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
+              UNSIGNED="android/app/build/outputs/apk/release/app-release.apk"
+            fi
+            if [ "${{ steps.keystore.outputs.has_keystore }}" = "true" ]; then
+              BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+              "$BUILD_TOOLS/zipalign" -f -v 4 "$UNSIGNED" dist/aligned.apk
+              "$BUILD_TOOLS/apksigner" sign                 --ks android/app/release.keystore                 --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"                 --key-pass "pass:${{ secrets.ANDROID_KEY_PASSWORD }}"                 --ks-key-alias "${{ secrets.ANDROID_KEY_ALIAS }}"                 --out "$SIGNED_APK" dist/aligned.apk
+              rm -f dist/aligned.apk
             else
-              echo "❌ لم يتم العثور على مخرجات Release APK"
-              exit 1
+              cp "$UNSIGNED" "$SIGNED_APK"
             fi
-
-            if [ -n "$BUILD_TOOLS" ] && [ -x "$BUILD_TOOLS/apksigner" ]; then
-              "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT_APK"
-            fi
-          else
-            (cd android && chmod +x gradlew && ./gradlew assembleDebug)
-            cp "android/app/build/outputs/apk/debug/app-debug.apk" "$OUT_APK"
           fi
-          ls -lh "$OUT_APK"
+          ls -lh dist/
 
-      - name: 11. Upload APK as Downloadable Artifact
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AnvilTowers-APK-v${{ inputs.version_name }}
-          path: |
-            AnvilTowers-v${{ inputs.version_name }}.apk
-            AnvilTowers-v${{ inputs.version_name }}-*.aab
+          name: InfiniteEvolution-v${{ env.VERSION_NAME }}-b${{ env.VERSION_CODE }}-${{ env.BUILD_FLAVOR }}
+          path: dist/*
           retention-days: 30
-
-      - name: 12. Publish Direct Download Link in GitHub Releases
-        if: ${{ inputs.publish_release }}
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ inputs.version_name }}
-          name: أبراج السندان v${{ inputs.version_name }} (Build #${{ inputs.version_code }})
-          body: |
-            الإصدار الرسمي لتطبيق **أبراج السندان (Anvil Towers)** لأجهزة أندرويد.
-            - رقم البناء: `#${{ inputs.version_code }}`
-            - حمّل ملف `AnvilTowers-v${{ inputs.version_name }}.apk` وثبّته مباشرة على جهازك.
-          files: |
-            AnvilTowers-v${{ inputs.version_name }}.apk
-            AnvilTowers-v${{ inputs.version_name }}-*.aab

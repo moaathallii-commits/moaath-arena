@@ -1,26 +1,28 @@
-name: Deploy Arena Worker
+name: Deploy Unified Worker (Infinite Evolution)
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
-      - "worker/arena_worker.js"
-      - "worker/skill_market.js"
-      - "wrangler.toml"
-      - ".github/workflows/deploy_worker.yml"
+      - 'worker/**'
+      - 'wrangler.toml'
+      - '.github/workflows/deploy_worker.yml'
   workflow_dispatch:
+
+concurrency:
+  group: deploy-worker-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    name: Deploy to Cloudflare Workers
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Publish Worker via Wrangler
+      - name: Deploy Cloudflare Worker
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '3'

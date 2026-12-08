@@ -1,8 +1,11 @@
-name: Deploy Main + Beta (/beta/) Preview
+name: Deploy Web Beta Preview
 
 on:
   push:
-    branches: [ main, test ]
+    branches: [main]
+    paths-ignore:
+      - 'worker/**'
+      - 'wrangler.toml'
   workflow_dispatch:
 
 permissions:
@@ -11,8 +14,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages-anvil-towers"
-  cancel-in-progress: false
+  group: pages-beta-preview
+  cancel-in-progress: true
 
 jobs:
   build-and-deploy:
@@ -21,32 +24,28 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main branch (Production /)
+      - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          ref: main
-          path: site
+          node-version: '20'
 
-      - name: Checkout test branch (Instant Beta /beta/)
-        uses: actions/checkout@v4
-        with:
-          ref: test
-          path: beta-src
+      - name: Prepare www bundle
+        env:
+          BUILD_FLAVOR: direct
+          VERSION_NAME: '1.0.0'
+          VERSION_CODE: '200'
+        run: node scripts/prepare_www.mjs
 
-      - name: Assemble / and /beta/ cleanly
-        run: |
-          rm -rf site/beta site/.git beta-src/.git
-          mkdir -p site/beta
-          cp -r beta-src/. site/beta/
-          touch site/.nojekyll
-
-      - name: Setup GitHub Pages
+      - name: Configure Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload Pages Artifact
+      - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: './www'
 
       - name: Deploy to GitHub Pages
         id: deployment
