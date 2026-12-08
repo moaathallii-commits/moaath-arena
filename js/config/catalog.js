@@ -213,9 +213,9 @@ export function registerFullCatalog() {
 
   // Chapters 1-3 (Tuned targetMeters for exciting 35–42s stages so Ultimate hits 100% every run!)
   const chapters = [
-    { chapter: 1, nameAr: 'الطريق الصحراوي', nameEn: 'Desert Highway', roadAsset: 'assets/roads/road_01_desert.webp', bossId: 'boss_01_juggernaut', hpScale: 1.0, warningSec: 1.30, targetMeters: 3100, stageClearBonus: 18, ambientTint: 'rgba(251, 191, 36, 0.05)' },
-    { chapter: 2, nameAr: 'جسر البحر المشتعل', nameEn: 'Burning Sea Bridge', roadAsset: 'assets/roads/road_02_sea_bridge.webp', bossId: 'boss_02_twin_heli', hpScale: 1.65, warningSec: 1.25, targetMeters: 3450, stageClearBonus: 26, ambientTint: 'rgba(56, 189, 248, 0.06)' },
-    { chapter: 3, nameAr: 'ليالي النيون السريعة', nameEn: 'Neon Night Expressway', roadAsset: 'assets/roads/road_03_neon_night.webp', bossId: 'boss_03_laser_crawler', midBossId: 'boss_04_cryo_plow', hpScale: 2.35, warningSec: 1.20, targetMeters: 3800, stageClearBonus: 34, ambientTint: 'rgba(168, 85, 247, 0.08)' }
+    { chapter: 1, nameAr: 'الطريق الصحراوي', nameEn: 'Desert Highway', roadAsset: 'assets/roads/road_01_desert.webp', bossId: 'boss_01_juggernaut', hpScale: 1.0, warningSec: 1.30, targetMeters: 3750, stageClearBonus: 18, ambientTint: 'rgba(251, 191, 36, 0.05)' },
+    { chapter: 2, nameAr: 'جسر البحر المشتعل', nameEn: 'Burning Sea Bridge', roadAsset: 'assets/roads/road_02_sea_bridge.webp', bossId: 'boss_02_twin_heli', hpScale: 1.65, warningSec: 1.25, targetMeters: 4100, stageClearBonus: 26, ambientTint: 'rgba(56, 189, 248, 0.06)' },
+    { chapter: 3, nameAr: 'ليالي النيون السريعة', nameEn: 'Neon Night Expressway', roadAsset: 'assets/roads/road_03_neon_night.webp', bossId: 'boss_03_laser_crawler', midBossId: 'boss_04_cryo_plow', hpScale: 2.35, warningSec: 1.20, targetMeters: 4450, stageClearBonus: 34, ambientTint: 'rgba(168, 85, 247, 0.08)' }
   ];
   for (const ch of chapters) IE_REGISTRY.registerChapter(ch);
 }
