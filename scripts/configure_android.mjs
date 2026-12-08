@@ -42,35 +42,35 @@ if (fs.existsSync(stringsPath)) {
 const manifestPath = path.join(APP_DIR, 'src', 'main', 'AndroidManifest.xml');
 if (fs.existsSync(manifestPath)) {
   let mf = fs.readFileSync(manifestPath, 'utf8');
-  // Remove any previously injected AdMob tag to keep idempotent
   mf = mf.replace(/\s*<meta-data\s+android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"[^>]*\/>/g, '');
   if (BUILD_FLAVOR === 'play') {
-    const metaTag = `
-        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${ADMOB_APP_ID}" />`;
-    mf = mf.replace('</application>', `${metaTag}
-    </application>`);
+    const metaTag = `\n        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${ADMOB_APP_ID}" />`;
+    mf = mf.replace('</application>', `${metaTag}\n    </application>`);
     console.log('[configure_android] Injected AdMob APPLICATION_ID for play flavor');
   } else {
     console.log('[configure_android] Direct flavor: AdMob SDK meta-data omitted safely');
   }
-  // Enforce portrait screenOrientation on MainActivity
   if (!mf.includes('android:screenOrientation=')) {
-    mf = mf.replace('android:name=".MainActivity"', 'android:name=".MainActivity"
-            android:screenOrientation="portrait"');
+    mf = mf.replace(
+      'android:name=".MainActivity"',
+      'android:name=".MainActivity"\n            android:screenOrientation="portrait"'
+    );
   }
   fs.writeFileSync(manifestPath, mf, 'utf8');
 }
 
-// 4. Set launch background color #070c18 in colors.xml / styles.xml
+// 4. Set launch background color #070c18 in colors.xml
 const colorsPath = path.join(APP_DIR, 'src', 'main', 'res', 'values', 'colors.xml');
-const colorsXml = `<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="colorPrimary">#070c18</color>
-    <color name="colorPrimaryDark">#070c18</color>
-    <color name="colorAccent">#f59e0b</color>
-    <color name="ic_launcher_background">#070c18</color>
-</resources>
-`;
+const colorsXml = [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<resources>',
+  '    <color name="colorPrimary">#070c18</color>',
+  '    <color name="colorPrimaryDark">#070c18</color>',
+  '    <color name="colorAccent">#f59e0b</color>',
+  '    <color name="ic_launcher_background">#070c18</color>',
+  '</resources>',
+  ''
+].join('\n');
 fs.mkdirSync(path.dirname(colorsPath), { recursive: true });
 fs.writeFileSync(colorsPath, colorsXml, 'utf8');
 
