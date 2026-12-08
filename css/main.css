@@ -757,7 +757,7 @@ html, body {
 
 /* Commander Tactical Radio Pop-In */
 .comms-bar {
-  position: fixed; top: 96px; inset-inline-start: 12px; right: auto;
+  position: fixed; top: 108px; inset-inline-start: 12px; right: auto;
   max-width: calc(100vw - 24px); z-index: 82; pointer-events: none;
   display: flex; align-items: center; gap: 9px;
   background: linear-gradient(135deg, rgba(10, 18, 36, 0.94), rgba(15, 28, 56, 0.92));
