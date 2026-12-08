@@ -1,0 +1,130 @@
+/**
+ * Infinite Evolution — Future-Proof Dynamic Content Registry
+ * Guarantees that adding new characters, cars, weapons, drones, armors, bosses,
+ * raid bosses, roads, or VFX families in future updates NEVER breaks existing builds or saves.
+ */
+import { bus } from '../core/event_bus.js';
+
+class ContentRegistry {
+  constructor() {
+    this.items = new Map();
+    this.commanders = new Map();
+    this.chapters = new Map();
+    this.bosses = new Map();
+    this.vfxFamilies = new Map();
+    this.liveConfig = {
+      usd_to_syp: 150,
+      coins_per_syp: 1,
+      defeat_keep_coins_ratio: 0.75,
+      referral_enabled: true,
+      referral_rate: 0.02,
+      referral_tz_offset_hours: 3,
+      ult_cooldowns_sec: [30, 60, 90]
+    };
+  }
+
+  registerItem(item) {
+    if (!item || !item.id) return;
+    this.items.set(item.id, { ...item });
+  }
+
+  registerItems(list) {
+    for (const item of list) this.registerItem(item);
+  }
+
+  registerCommander(cmd) {
+    if (!cmd || !cmd.id) return;
+    this.commanders.set(cmd.id, { ...cmd });
+  }
+
+  registerChapter(ch) {
+    if (!ch || !ch.chapter) return;
+    this.chapters.set(ch.chapter, { ...ch });
+  }
+
+  registerBoss(boss) {
+    if (!boss || !boss.id) return;
+    this.bosses.set(boss.id, { ...boss });
+  }
+
+  registerVfxFamily(family) {
+    if (!family || !family.id) return;
+    this.vfxFamilies.set(family.id, { ...family });
+  }
+
+  /**
+   * Merge remote /api/config/live payload non-destructively.
+   * Allows adding new items/commanders/bosses/prices from Firebase without breaking current code.
+   */
+  applyLivePayload(payload) {
+    if (!payload) return;
+    if (payload.config) {
+      this.liveConfig = { ...this.liveConfig, ...payload.config };
+    }
+    const overrides = payload.config?.prices_override || {};
+    const remoteItems = payload.catalog?.items || {};
+    for (const [id, item] of Object.entries(remoteItems)) {
+      const existing = this.items.get(id) || {};
+      this.items.set(id, { ...existing, ...item, ...(overrides[id] || {}), id });
+    }
+    const remoteCmds = payload.catalog?.commanders || {};
+    for (const [id, cmd] of Object.entries(remoteCmds)) {
+      const existing = this.commanders.get(id) || {};
+      this.commanders.set(id, { ...existing, ...cmd, ...(overrides[id] || {}), id });
+    }
+    const remoteBosses = payload.config?.extensions?.bosses || {};
+    for (const [id, boss] of Object.entries(remoteBosses)) {
+      const existing = this.bosses.get(id) || {};
+      this.bosses.set(id, { ...existing, ...boss, id });
+    }
+    bus.emit('registry:updated', this);
+  }
+
+  /**
+   * Safe Item Resolver — never returns undefined for a known slot, preventing crashes
+   * if a player equipped a future/custom item not present in an older APK build.
+   */
+  getItemSafe(id, fallbackSlot = 'car') {
+    if (id && this.items.has(id)) return this.items.get(id);
+    const defaults = {
+      car: 'car_std_01',
+      primary: 'wpn_pri_std_01',
+      side: 'wpn_side_std_01',
+      armor: 'arm_std_01',
+      drone: null
+    };
+    const fbId = defaults[fallbackSlot];
+    return fbId ? this.items.get(fbId) : null;
+  }
+
+  getItemsBySlot(slot) {
+    return Array.from(this.items.values())
+      .filter((it) => it.slot === slot)
+      .sort((a, b) => (a.index || 999) - (b.index || 999));
+  }
+
+  getCommanderSafe(id) {
+    if (id && this.commanders.has(id)) return this.commanders.get(id);
+    return this.commanders.get('cmd_01_tariq') || Array.from(this.commanders.values())[0] || null;
+  }
+
+  getAllCommanders() {
+    return Array.from(this.commanders.values());
+  }
+
+  getChapterSafe(chapterNum) {
+    if (this.chapters.has(chapterNum)) return this.chapters.get(chapterNum);
+    return this.chapters.get(1);
+  }
+
+  getAllChapters() {
+    return Array.from(this.chapters.values()).sort((a, b) => a.chapter - b.chapter);
+  }
+
+  getBossSafe(bossId) {
+    if (bossId && this.bosses.has(bossId)) return this.bosses.get(bossId);
+    return this.bosses.get('boss_01_juggernaut');
+  }
+}
+
+export const IE_REGISTRY = new ContentRegistry();
