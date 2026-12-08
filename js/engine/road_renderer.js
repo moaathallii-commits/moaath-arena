@@ -1,6 +1,5 @@
 /**
- * Infinite Evolution — Seamless Vertical Road & Environment Renderer
- * Supports 512x1024 seamless textures + Nitro speed streaks.
+ * Infinite Evolution — High-Speed Road Renderer with Parallax Dust & Nitro Tunnel
  */
 import { assets } from './asset_loader.js';
 
@@ -9,11 +8,16 @@ export class RoadRenderer {
     this.scrollY = 0;
     this.roadAsset = 'assets/roads/road_01_desert.webp';
     this.ambientTint = 'rgba(251, 191, 36, 0.05)';
-    this.streaks = Array.from({ length: 18 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      len: 26 + Math.random() * 44,
-      speed: 1.1 + Math.random() * 0.9
+    this.streaks = Array.from({ length: 22 }, () => ({
+      x: Math.random(), y: Math.random(),
+      len: 28 + Math.random() * 48,
+      speed: 1.15 + Math.random() * 0.95
+    }));
+    this.dust = Array.from({ length: 24 }, () => ({
+      x: Math.random(), y: Math.random(),
+      r: 1.2 + Math.random() * 2.4,
+      speed: 1.35 + Math.random() * 0.65,
+      alpha: 0.16 + Math.random() * 0.24
     }));
   }
 
@@ -27,14 +31,18 @@ export class RoadRenderer {
     this.scrollY += roadSpeedPx * dt;
     for (const s of this.streaks) {
       s.y += (roadSpeedPx * s.speed * dt) / 760;
-      if (s.y > 1.15) {
-        s.y = -0.15;
-        s.x = 0.08 + Math.random() * 0.84;
-      }
+      if (s.y > 1.15) { s.y = -0.15; s.x = 0.06 + Math.random() * 0.88; }
+    }
+    for (const d of this.dust) {
+      d.y += (roadSpeedPx * d.speed * dt) / 680;
+      if (d.y > 1.1) { d.y = -0.08; d.x = Math.random(); }
     }
   }
 
-  draw(ctx, width, height, nitroActive = false) {
+  draw(ctx, width, height, nitroActive = false, timeSlowActive = false) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
     const img = assets.getImage(this.roadAsset);
     if (img) {
       const tileH = Math.round(width * (img.height / img.width));
@@ -43,40 +51,49 @@ export class RoadRenderer {
         ctx.drawImage(img, 0, Math.floor(y), width, tileH + 1);
       }
     } else {
-      // Crisp procedural highway fallback while texture finishes loading
-      ctx.fillStyle = '#131b2c';
+      ctx.fillStyle = '#0f172a';
       ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#1f2937';
-      ctx.fillRect(width * 0.1, 0, width * 0.8, height);
-      ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
-      ctx.lineWidth = 4;
-      ctx.setLineDash([28, 28]);
-      ctx.lineDashOffset = -this.scrollY;
-      ctx.beginPath();
-      ctx.moveTo(width * 0.5, 0);
-      ctx.lineTo(width * 0.5, height);
-      ctx.stroke();
-      ctx.setLineDash([]);
     }
 
-    // Subtle chapter atmosphere glaze
     if (this.ambientTint) {
       ctx.fillStyle = this.ambientTint;
       ctx.fillRect(0, 0, width, height);
     }
 
-    // Speed lines during normal cruise or intense Nitro boost
+    // Kronos Time Dilation cool violet glaze
+    if (timeSlowActive) {
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.16)';
+      ctx.fillRect(0, 0, width, height);
+    }
+
+    // Parallax dust / ember motes
     ctx.save();
-    ctx.strokeStyle = nitroActive ? 'rgba(56, 189, 248, 0.52)' : 'rgba(255, 255, 255, 0.10)';
-    ctx.lineWidth = nitroActive ? 2.5 : 1.2;
+    for (const d of this.dust) {
+      ctx.fillStyle = `rgba(255, 245, 220, ${d.alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(d.x * width, d.y * height, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Speed lines & Nitro edge vignette
+    ctx.strokeStyle = nitroActive ? 'rgba(56, 189, 248, 0.62)' : 'rgba(255, 255, 255, 0.11)';
+    ctx.lineWidth = nitroActive ? 2.6 : 1.1;
     for (const s of this.streaks) {
       const sx = s.x * width;
       const sy = s.y * height;
-      const len = nitroActive ? s.len * 1.9 : s.len * 0.65;
+      const len = nitroActive ? s.len * 2.1 : s.len * 0.65;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.lineTo(sx, sy + len);
       ctx.stroke();
+    }
+
+    if (nitroActive) {
+      const vig = ctx.createRadialGradient(width * 0.5, height * 0.5, width * 0.25, width * 0.5, height * 0.5, height * 0.68);
+      vig.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      vig.addColorStop(1, 'rgba(14, 165, 233, 0.26)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, width, height);
     }
     ctx.restore();
   }

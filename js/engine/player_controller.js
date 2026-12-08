@@ -1,12 +1,8 @@
 /**
- * Infinite Evolution — Player Controller & 6-Layer Synchronized Vehicle Rig
- * All 6 layers rotate seamlessly by the exact same bankAngle using assets/muzzle_anchors.json:
- *  Layer 1: Dynamic Ground Shadow
- *  Layer 2: Legendary Aura (if leg) + Twin Nitro Exhaust Flames
- *  Layer 3: Car Chassis (car.webp) with Squash & Stretch
- *  Layer 4: Symmetrical Side Weapons on sideHardpoints
- *  Layer 5: Primary Turret on turretMount with 4px Recoil kickback
- *  Layer 6: 220ms Armor Shield Impact Flash + Orbiting Drone
+ * Infinite Evolution — Player Controller & 6-Layer Synchronized Vehicle Rig (v1.1.0 FIXED)
+ * Fixes Video 1 Bug: wpn_side_*.webp is ALREADY a symmetrical twin-wing sprite —
+ * drawn ONCE centered cleanly underneath the car chassis and scaled mathematically
+ * to align its exact muzzles onto carAnchor.sideHardpoints!
  */
 import { assets } from './asset_loader.js';
 import { IE_REGISTRY } from '../config/registry.js';
@@ -20,35 +16,45 @@ export class PlayerController {
     this.vx = 0;
     this.bankAngle = 0;
 
-    // Sprite render size on logical canvas (390px nominal width)
     this.carSize = 112;
     this.primarySize = 62;
-    this.sideSize = 46;
     this.droneSize = 44;
 
-    // Rig animation states
     this.primaryRecoilPx = 0;
     this.shieldFlashMs = 0;
+    this.invulnTimer = 0;
     this.squashX = 1;
     this.squashY = 1;
     this.exhaustPhase = 0;
     this.droneOrbit = 0;
 
-    // Combat stats
     this.maxHp = 200;
     this.hp = 200;
+    this.openingShield = 0;
     this.nitro = 50;
     this.maxNitro = 100;
     this.nitroActive = false;
     this.empDomeTimer = 0;
-
-    // Equipped references
+    this.timeDilationTimer = 0;
     this.loadout = null;
   }
 
-  configure(playerState, canvasWidth, canvasHeight) {
-    const eq = playerState?.equipped || {};
+  /**
+   * Configure loadout with support for Active Test Drive (1-run VIP/Leg trial)
+   * AND Garage interactive locked item previewOverrides!
+   */
+  configure(playerState, canvasWidth, canvasHeight, previewOverrides = null) {
+    const eq = { ...(playerState?.equipped || {}) };
     const owned = playerState?.owned || {};
+
+    // Apply 24h Free Test Drive item automatically for the run
+    if (!previewOverrides && playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
+      eq[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
+    }
+    // Apply interactive Garage preview overrides (lets players test locked VIP/Leg gear live!)
+    if (previewOverrides) {
+      Object.assign(eq, previewOverrides);
+    }
 
     const car = IE_REGISTRY.getItemSafe(eq.car, 'car');
     const primary = IE_REGISTRY.getItemSafe(eq.primary, 'primary');
@@ -56,6 +62,7 @@ export class PlayerController {
     const armor = IE_REGISTRY.getItemSafe(eq.armor, 'armor');
     const drone = eq.drone ? IE_REGISTRY.getItemSafe(eq.drone, 'drone') : null;
     const commander = IE_REGISTRY.getCommanderSafe(eq.commander);
+    const cmdOwned = playerState?.commanders?.[commander?.id] || { strikeLevel: 1, tree: { offense: 0, duration_range: 0, tactics: 0 } };
 
     const lv = (id) => Math.max(1, Number(owned[id]?.level || 1));
 
@@ -65,17 +72,27 @@ export class PlayerController {
       side, sideLv: lv(side?.id),
       armor, armorLv: lv(armor?.id),
       drone, droneLv: drone ? lv(drone.id) : 1,
-      commander
+      commander,
+      cmdStrikeLv: Math.max(1, Number(cmdOwned.strikeLevel || 1)),
+      cmdTree: { offense: 0, duration_range: 0, tactics: 0, ...(cmdOwned.tree || {}) }
     };
 
     const carHp = calcScaledPower(car?.stats?.baseHp || 120, this.loadout.carLv);
     const armHp = calcScaledPower(armor?.stats?.maxHp || 80, this.loadout.armorLv);
-    this.maxHp = Math.round(carHp + armHp);
+    const tacticsMult = 1 + (this.loadout.cmdTree.tactics || 0) * 0.08;
+    this.maxHp = Math.round((carHp + armHp) * tacticsMult);
     this.hp = this.maxHp;
+
+    // Omega Commander Passive: Opening Shield (+25% bonus buffer!)
+    const openPct = commander?.passive?.openingShieldPct || 0;
+    this.openingShield = Math.round(this.maxHp * openPct);
+
     this.maxNitro = car?.stats?.nitroCap || 100;
-    this.nitro = Math.round(this.maxNitro * 0.4);
+    this.nitro = Math.round(this.maxNitro * 0.45);
     this.nitroActive = false;
     this.empDomeTimer = 0;
+    this.timeDilationTimer = 0;
+    this.invulnTimer = 0;
 
     this.x = canvasWidth * 0.5;
     this.targetX = this.x;
@@ -85,26 +102,20 @@ export class PlayerController {
     this.primaryRecoilPx = 0;
     this.shieldFlashMs = 0;
 
-    // Preload equipped sprites
     assets.preloadList([
-      car?.asset,
-      primary?.asset,
-      side?.asset,
-      armor?.asset,
-      drone?.asset,
-      car?.tier === 'leg' ? `assets/vfx_exclusive/aura_leg_${String(car.index || 1).padStart(2, '0')}.webp` : null
+      car?.asset, car?.auraAsset,
+      primary?.asset, primary?.exclusiveVfx,
+      side?.asset, side?.exclusiveVfx,
+      armor?.asset, drone?.asset
     ]);
   }
 
   setTargetX(nx, canvasWidth) {
-    const margin = Math.max(44, canvasWidth * 0.14);
+    const margin = Math.max(44, canvasWidth * 0.13);
     this.targetX = Math.max(margin, Math.min(canvasWidth - margin, nx));
   }
 
-  triggerPrimaryRecoil() {
-    // GDD v3.2 FINAL: 4px turret recoil
-    this.primaryRecoilPx = 4.0;
-  }
+  triggerPrimaryRecoil() { this.primaryRecoilPx = 4.0; }
 
   triggerNitro() {
     if (this.nitro >= 25 && !this.nitroActive) {
@@ -116,133 +127,129 @@ export class PlayerController {
     return false;
   }
 
+  revive(shieldRatio = 0.5) {
+    this.hp = Math.max(20, Math.round(this.maxHp * shieldRatio));
+    this.invulnTimer = 2.6;
+    this.shieldFlashMs = 220;
+  }
+
   takeDamage(rawAmount) {
-    if (this.empDomeTimer > 0) {
-      // Aegis-02 EMP Dome blocks 75% incoming damage!
-      rawAmount *= 0.25;
-    }
+    if (this.invulnTimer > 0) return 0;
+    if (this.empDomeTimer > 0) rawAmount *= 0.25;
     const resist = this.loadout?.armor?.stats?.hazardResist || 0;
-    const dmg = Math.max(1, rawAmount * (1 - resist));
-    this.hp = Math.max(0, this.hp - dmg);
-    // GDD v3.2 FINAL: 220ms armor shield impact flash
+    let dmg = Math.max(1, rawAmount * (1 - resist));
+
+    // Absorb with Omega Opening Shield first
+    if (this.openingShield > 0) {
+      const absorbed = Math.min(this.openingShield, dmg);
+      this.openingShield -= absorbed;
+      dmg -= absorbed;
+    }
+    if (dmg > 0) this.hp = Math.max(0, this.hp - dmg);
+
     this.shieldFlashMs = 220;
     this.squashX = 1.12;
     this.squashY = 0.90;
     return dmg;
   }
 
-  heal(amount) {
-    this.hp = Math.min(this.maxHp, this.hp + amount);
-  }
+  heal(amount) { this.hp = Math.min(this.maxHp, this.hp + amount); }
 
   getHitbox() {
     const anchor = assets.getCarAnchor(this.loadout?.car?.id);
     const w = (anchor.hitbox?.w || 0.34) * this.carSize;
     const h = (anchor.hitbox?.h || 0.70) * this.carSize;
-    return {
-      x: this.x - w * 0.5,
-      y: this.y - h * 0.5,
-      w,
-      h
-    };
+    return { x: this.x - w * 0.5, y: this.y - h * 0.5, w, h };
   }
 
-  /**
-   * Pixel-accurate world point transform rotated by bankAngle around (this.x, this.y)
-   */
   localToWorld(lx, ly) {
     const c = Math.cos(this.bankAngle);
     const s = Math.sin(this.bankAngle);
-    return {
-      x: this.x + lx * c - ly * s,
-      y: this.y + lx * s + ly * c
-    };
+    return { x: this.x + lx * c - ly * s, y: this.y + lx * s + ly * c };
   }
 
   /**
-   * Compute world positions of all primary weapon muzzles using assets/muzzle_anchors.json
+   * Computes exact draw dimensions for the single symmetrical twin-wing side weapon sprite
+   * so its muzzles align directly with carAnchor.sideHardpoints outside the fenders.
    */
+  _getSideWingMetrics() {
+    const carAnchor = assets.getCarAnchor(this.loadout?.car?.id);
+    const sideAnchor = assets.getSideAnchor(this.loadout?.side?.id);
+    const hps = carAnchor.sideHardpoints || [{ x: -0.19, y: 0.02 }, { x: 0.19, y: 0.02 }];
+    const hpSpanX = Math.max(0.16, Math.abs(hps[0]?.x || 0.19));
+    const avgHpY = ((hps[0]?.y || 0.02) + (hps[1]?.y || 0.02)) * 0.5;
+    const muzzles = sideAnchor.muzzles || [{ x: -0.13, y: -0.45 }, { x: 0.13, y: -0.45 }];
+    const muzSpanX = Math.max(0.11, Math.abs(muzzles[0]?.x || 0.13));
+
+    const drawW = Math.max(this.carSize * 1.24, Math.min(this.carSize * 1.78, this.carSize * (hpSpanX / muzSpanX) * 1.16));
+    const drawH = this.carSize * 0.62;
+    const mountY = avgHpY * this.carSize;
+    return { drawW, drawH, mountY, muzzles };
+  }
+
   getPrimaryMuzzleWorldPoints() {
     const carAnchor = assets.getCarAnchor(this.loadout?.car?.id);
     const priAnchor = assets.getPrimaryAnchor(this.loadout?.primary?.id);
     const mountX = (carAnchor.turretMount?.x || 0) * this.carSize;
     const mountY = (carAnchor.turretMount?.y || -0.04) * this.carSize + this.primaryRecoilPx;
     const muzzles = priAnchor.muzzles || [{ x: 0, y: -0.45 }];
-
-    return muzzles.map((m) => {
-      const lx = mountX + m.x * this.primarySize;
-      const ly = mountY + m.y * this.primarySize;
-      return this.localToWorld(lx, ly);
-    });
+    return muzzles.map((m) => this.localToWorld(mountX + m.x * this.primarySize, mountY + m.y * this.primarySize));
   }
 
-  /**
-   * Compute world positions of symmetrical side weapon muzzles using assets/muzzle_anchors.json
-   */
   getSideMuzzleWorldPoints() {
     if (!this.loadout?.side) return [];
-    const carAnchor = assets.getCarAnchor(this.loadout?.car?.id);
-    const sideAnchor = assets.getSideAnchor(this.loadout?.side?.id);
-    const hardpoints = carAnchor.sideHardpoints || [{ x: -0.19, y: 0.02 }, { x: 0.19, y: 0.02 }];
-    const muzzles = sideAnchor.muzzles || [{ x: 0, y: -0.45 }];
-    const pts = [];
-
-    hardpoints.forEach((hp, idx) => {
-      const baseLx = hp.x * this.carSize;
-      const baseLy = hp.y * this.carSize;
-      const m = muzzles[idx % muzzles.length] || muzzles[0];
-      pts.push(this.localToWorld(baseLx + m.x * this.sideSize * 0.45, baseLy + m.y * this.sideSize));
-    });
-    return pts;
+    const { drawW, drawH, mountY, muzzles } = this._getSideWingMetrics();
+    return muzzles.map((m) => this.localToWorld(m.x * drawW, mountY + m.y * drawH));
   }
 
   getDroneWorldPos() {
     return {
-      x: this.x + Math.cos(this.droneOrbit) * 62,
+      x: this.x + Math.cos(this.droneOrbit) * 66,
       y: this.y - 34 + Math.sin(this.droneOrbit * 2) * 10
     };
   }
 
   update(dt, canvasWidth) {
-    const handling = this.loadout?.car?.stats?.handling || 1.0;
-    const followSpeed = 13.5 * handling;
+    const handling = Math.min(2.2, this.loadout?.car?.stats?.handling || 1.0);
+    const followSpeed = 14.5 * Math.sqrt(handling);
     const prevX = this.x;
     this.x += (this.targetX - this.x) * Math.min(1, followSpeed * dt);
-    const margin = Math.max(44, canvasWidth * 0.14);
+    const margin = Math.max(44, canvasWidth * 0.13);
     this.x = Math.max(margin, Math.min(canvasWidth - margin, this.x));
 
     this.vx = dt > 0 ? (this.x - prevX) / dt : 0;
-    const desiredBank = Math.max(-0.28, Math.min(0.28, this.vx / 1100));
+    const desiredBank = Math.max(-0.26, Math.min(0.26, this.vx / 1150));
     this.bankAngle += (desiredBank - this.bankAngle) * Math.min(1, 14 * dt);
 
-    // Recover recoil & squash/stretch smoothly
     this.primaryRecoilPx = Math.max(0, this.primaryRecoilPx - 28 * dt);
     this.squashX += (1 - this.squashX) * Math.min(1, 10 * dt);
     this.squashY += (1 - this.squashY) * Math.min(1, 10 * dt);
     if (this.shieldFlashMs > 0) this.shieldFlashMs = Math.max(0, this.shieldFlashMs - dt * 1000);
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.empDomeTimer > 0) this.empDomeTimer = Math.max(0, this.empDomeTimer - dt);
+    if (this.timeDilationTimer > 0) this.timeDilationTimer = Math.max(0, this.timeDilationTimer - dt);
 
     this.exhaustPhase += dt * (this.nitroActive ? 38 : 20);
     this.droneOrbit += dt * 2.4;
 
-    // Armor & Aegis-02 passive self-repair
     const armorRegen = this.loadout?.armor?.stats?.regenPerSec || 0;
     const cmdRegen = this.loadout?.commander?.passive?.selfRepairPerSec || 0;
-    if (this.hp > 0 && this.hp < this.maxHp) {
-      this.heal((armorRegen + cmdRegen) * dt);
-    }
+    if (this.hp > 0 && this.hp < this.maxHp) this.heal((armorRegen + cmdRegen) * dt);
 
-    // Nitro consumption / recharge
+    // Rakan Passive: +15% Nitro duration (slower drain!)
+    const nitroDurMult = this.loadout?.commander?.passive?.nitroDurationMult || 1.0;
     if (this.nitroActive) {
-      this.nitro = Math.max(0, this.nitro - 28 * dt);
+      this.nitro = Math.max(0, this.nitro - (27 / nitroDurMult) * dt);
       if (this.nitro <= 0) this.nitroActive = false;
     } else {
-      this.nitro = Math.min(this.maxNitro, this.nitro + 6.5 * dt);
+      this.nitro = Math.min(this.maxNitro, this.nitro + 7.2 * dt);
     }
   }
 
   draw(ctx) {
     if (!this.loadout) return;
+    if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 16) % 2 === 0) return;
+
     const carAnchor = assets.getCarAnchor(this.loadout.car?.id);
     const size = this.carSize;
 
@@ -251,22 +258,19 @@ export class PlayerController {
     ctx.rotate(this.bankAngle);
 
     // --- LAYER 1: DYNAMIC GROUND SHADOW ---
-    ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
     ctx.beginPath();
     ctx.ellipse(6 - this.bankAngle * 18, 12, size * 0.25, size * 0.40, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
 
-    // --- LAYER 2: LEGENDARY AURA (if leg) + TWIN NITRO EXHAUSTS ---
-    if (this.loadout.car?.tier === 'leg') {
-      const auraIdx = String(this.loadout.car.index || 1).padStart(2, '0');
-      const auraImg = assets.getImage(`assets/vfx_exclusive/aura_leg_${auraIdx}.webp`);
+    // --- LAYER 2: LEGENDARY WING AURA + TWIN NITRO EXHAUSTS ---
+    if (this.loadout.car?.auraAsset) {
+      const auraImg = assets.getImage(this.loadout.car.auraAsset);
       if (auraImg) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.72 + Math.sin(this.exhaustPhase * 0.25) * 0.18;
-        ctx.drawImage(auraImg, -size * 0.78, -size * 0.78, size * 1.56, size * 1.56);
+        ctx.globalAlpha = 0.78 + Math.sin(this.exhaustPhase * 0.22) * 0.16;
+        ctx.drawImage(auraImg, -size * 0.84, -size * 0.84, size * 1.68, size * 1.68);
         ctx.restore();
       }
     }
@@ -277,8 +281,8 @@ export class PlayerController {
     for (const ex of exhausts) {
       const exX = ex.x * size;
       const exY = ex.y * size;
-      const flameLen = (this.nitroActive ? 34 : 15) + Math.sin(this.exhaustPhase + exX) * (this.nitroActive ? 8 : 3.5);
-      const flameW = this.nitroActive ? 9 : 5.5;
+      const flameLen = (this.nitroActive ? 38 : 16) + Math.sin(this.exhaustPhase + exX) * (this.nitroActive ? 9 : 3.5);
+      const flameW = this.nitroActive ? 9.5 : 5.5;
       const grad = ctx.createLinearGradient(exX, exY, exX, exY + flameLen);
       if (this.nitroActive) {
         grad.addColorStop(0, '#ffffff');
@@ -299,7 +303,16 @@ export class PlayerController {
     }
     ctx.restore();
 
-    // --- LAYER 3: CAR CHASSIS WITH SQUASH & STRETCH ---
+    // --- LAYER 3 (FIXED!): SYMMETRICAL SIDE WEAPON WING MOUNT (DRAWN ONCE UNDER CHASSIS!) ---
+    if (this.loadout.side) {
+      const sideImg = assets.getImage(this.loadout.side.asset);
+      const { drawW, drawH, mountY } = this._getSideWingMetrics();
+      if (sideImg) {
+        ctx.drawImage(sideImg, -drawW * 0.5, mountY - drawH * 0.5, drawW, drawH);
+      }
+    }
+
+    // --- LAYER 4: CAR CHASSIS WITH SQUASH & STRETCH ---
     ctx.save();
     ctx.scale(this.squashX, this.squashY);
     const carImg = assets.getImage(this.loadout.car?.asset);
@@ -311,22 +324,6 @@ export class PlayerController {
     }
     ctx.restore();
 
-    // --- LAYER 4: SYMMETRICAL SIDE WEAPONS ON sideHardpoints ---
-    if (this.loadout.side) {
-      const sideImg = assets.getImage(this.loadout.side.asset);
-      const hps = carAnchor.sideHardpoints || [{ x: -0.19, y: 0.02 }, { x: 0.19, y: 0.02 }];
-      for (const hp of hps) {
-        const hx = hp.x * size;
-        const hy = hp.y * size;
-        if (sideImg) {
-          ctx.drawImage(sideImg, hx - this.sideSize * 0.5, hy - this.sideSize * 0.5, this.sideSize, this.sideSize);
-        } else {
-          ctx.fillStyle = '#f59e0b';
-          ctx.fillRect(hx - 6, hy - 14, 12, 22);
-        }
-      }
-    }
-
     // --- LAYER 5: PRIMARY WEAPON ON turretMount WITH 4px RECOIL ---
     if (this.loadout.primary) {
       const priImg = assets.getImage(this.loadout.primary.asset);
@@ -334,13 +331,20 @@ export class PlayerController {
       const ty = (carAnchor.turretMount?.y || -0.04) * size + this.primaryRecoilPx;
       if (priImg) {
         ctx.drawImage(priImg, tx - this.primarySize * 0.5, ty - this.primarySize * 0.5, this.primarySize, this.primarySize);
-      } else {
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(tx - 8, ty - 22, 16, 36);
       }
     }
 
-    // --- LAYER 6: ARMOR SHIELD FLASH (220ms) & EMP DOME ---
+    // --- LAYER 6: ARMOR SHIELD FLASH (220ms) + OPENING SHIELD + EMP DOME ---
+    if (this.openingShield > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * 0.44, size * 0.56, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (this.shieldFlashMs > 0) {
       const alpha = (this.shieldFlashMs / 220) * 0.85;
       ctx.save();
@@ -369,9 +373,9 @@ export class PlayerController {
       ctx.restore();
     }
 
-    ctx.restore(); // End 6-Layer Vehicle Rig transform
+    ctx.restore();
 
-    // Orbiting Drone (independent hover above wing)
+    // Orbiting Drone
     if (this.loadout.drone) {
       const dp = this.getDroneWorldPos();
       const dImg = assets.getImage(this.loadout.drone.asset);
