@@ -1,8 +1,8 @@
 {
   "name": "infinite-evolution",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Infinite Evolution (تطور لانهائي) — Phase 2 Full Arsenal 155 + 100 VFX + 7 Commanders + 5 UX (#204 World-Class AAA)",
+  "description": "Infinite Evolution (تطور لانهائي) — Phase A Three.js 3D Engine + 3D Hangar + 25s Prologue (#210)",
   "type": "module",
   "scripts": {
     "prepare:www": "node scripts/prepare_www.mjs",
@@ -15,7 +15,9 @@
     "@capacitor/core": "^6.2.0",
     "@capacitor/haptics": "^6.0.2",
     "@capacitor/preferences": "^6.0.2",
-    "@capacitor/status-bar": "^6.0.2"
+    "@capacitor/status-bar": "^6.0.2",
+    "@fontsource/cairo": "^5.0.8",
+    "three": "0.164.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^6.2.0",

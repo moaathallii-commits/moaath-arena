@@ -1,12 +1,15 @@
 /* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v1.3.0-b204';
+const CACHE_VERSION = 'ie-v2.0.0-b210';
 const CORE_SHELL = [
   './',
   './index.html',
   './manifest.json',
+  './css/fonts.css',
   './css/main.css',
+  './vendor/three/three.module.min.js',
   './js/main.js',
   './js/core/event_bus.js',
+  './js/core/haptics.js',
   './js/config/build_meta.js',
   './js/config/i18n.js',
   './js/config/registry.js',
@@ -15,14 +18,13 @@ const CORE_SHELL = [
   './js/config/commanders.js',
   './js/net/api_client.js',
   './js/engine/asset_loader.js',
-  './js/engine/vfx_atlas.js',
   './js/engine/audio_synth.js',
-  './js/engine/road_renderer.js',
-  './js/engine/player_controller.js',
-  './js/engine/weapon_system.js',
-  './js/engine/enemy_director.js',
-  './js/engine/boss_engine.js',
-  './js/engine/game_loop.js',
+  './js/engine3d/three_bridge.js',
+  './js/engine3d/road_3d.js',
+  './js/engine3d/vehicle_3d_factory.js',
+  './js/engine3d/vfx_3d.js',
+  './js/engine3d/game_3d.js',
+  './js/engine3d/hangar_3d.js',
   './js/ui/hud_ui.js',
   './js/ui/garage_ui.js',
   './js/ui/commander_ui.js',
@@ -52,9 +54,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.pathname.startsWith('/api/') || url.hostname.includes('workers.dev')) {
-    return;
-  }
+  if (url.pathname.startsWith('/api/') || url.hostname.includes('workers.dev')) return;
   event.respondWith(
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req).then((res) => {
