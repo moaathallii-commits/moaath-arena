@@ -1,13 +1,13 @@
 /**
- * Infinite Evolution — Unified Cloudflare Worker (moaath-arena-worker)
+ * Infinite Evolution — Unified Cloudflare Worker (Phase 2 v1.1.0 #201)
  * Root: Firebase RTDB /ie_world/
- * Features:
- *  - Stateless HMAC-SHA256 Auth (Guest + Register + Login)
- *  - Forward-Compatible Schema & Remote Catalog Extensions
- *  - Atomic Garage Buy / Quadratic Upgrade / Equip
- *  - Campaign Run Validation + 75% Fair Consolation + First-Boss Bonus
- *  - Smart 2% Referral System (Zero-Loss Float Accrual + Anti-Abuse)
- *  - Automatic Midnight Syria (UTC+3) Payout via Cloudflare Cron + Lazy Fallback
+ * Includes:
+ *  - Full 155-Item Arsenal + Quadratic Upgrades + Upgrade Salvage (70%/90%)
+ *  - Auto-Equip Best + 24h Free Test Drive (VIP/Legendary)
+ *  - 7 Commanders + Strike Upgrades + 3-Branch Skill Tree + Instant Charge
+ *  - Run Validation (Stage Completion Bonus + Collected Road Coins + 75% Fair Consolation + Revive)
+ *  - Sham Cash Direct Receipt Submission
+ *  - Smart 2% Referral System (Zero-Loss Float + Midnight Syria Cron UTC+3 + Lazy Fallback)
  */
 
 import {
@@ -15,6 +15,8 @@ import {
   CATALOG_VERSION,
   SCHEMA_VERSION,
   calcUpgradeCost,
+  calcCommanderUpgradeCost,
+  scoreItemPower,
   resolveCatalog,
   normalizePlayerState
 } from './catalog_shared.js';
@@ -48,24 +50,14 @@ function getSyriaDateInfo(nowMs = Date.now(), offsetHours = 3) {
   const m = String(d.getUTCMonth() + 1).padStart(2, '0');
   const day = String(d.getUTCDate()).padStart(2, '0');
   const dayKey = `${y}-${m}-${day}`;
-
-  // Yesterday key in Syria local time
-  const prev = new Date(localMs - 86400000);
-  const py = prev.getUTCFullYear();
-  const pm = String(prev.getUTCMonth() + 1).padStart(2, '0');
-  const pd = String(prev.getUTCDate()).padStart(2, '0');
-  const yesterdayKey = `${py}-${pm}-${pd}`;
-
-  // Exact timestamp (UTC ms) of next Syria 00:00:00
   const nextMidnightLocalMs = Date.UTC(y, d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 0, 0);
   const nextPayoutAtMs = nextMidnightLocalMs - offsetMs;
   const secondsUntilMidnight = Math.max(0, Math.floor((nextPayoutAtMs - nowMs) / 1000));
-
-  return { dayKey, yesterdayKey, nextPayoutAtMs, secondsUntilMidnight };
+  return { dayKey, nextPayoutAtMs, secondsUntilMidnight };
 }
 
 /* ============================================================================
- * CRYPTO & TOKEN UTILITIES (ZERO-DEPENDENCY WEB CRYPTO)
+ * CRYPTO & TOKEN UTILITIES
  * ========================================================================== */
 function toBase64Url(bytes) {
   let str = '';
@@ -102,11 +94,7 @@ async function hashPassword(password, salt) {
 }
 
 async function issueToken(uid, env) {
-  const payload = {
-    uid,
-    iat: Date.now(),
-    exp: Date.now() + 30 * 86400 * 1000 // 30 days
-  };
+  const payload = { uid, iat: Date.now(), exp: Date.now() + 30 * 86400 * 1000 };
   const body = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
   const sig = await hmacSign(env.ADMIN_API_SECRET || env.FIREBASE_DB_SECRET, body);
   return `${body}.${sig}`;
@@ -154,7 +142,7 @@ function generateReferralCode(uid) {
 }
 
 /* ============================================================================
- * FIREBASE RTDB REST CLIENT (ISOLATED UNDER /ie_world)
+ * FIREBASE RTDB REST CLIENT (/ie_world)
  * ========================================================================== */
 function fbUrl(env, subPath) {
   const base = (env.FIREBASE_DB_URL || 'https://moaath-arena-default-rtdb.firebaseio.com').replace(/\/$/, '');
@@ -191,21 +179,13 @@ async function fbPatch(env, subPath, value) {
 
 async function getLiveConfig(env) {
   let remote = null;
-  try {
-    remote = await fbGet(env, 'config');
-  } catch {
-    remote = null;
-  }
+  try { remote = await fbGet(env, 'config'); } catch { remote = null; }
   return {
     ...DEFAULT_LIVE_CONFIG,
     ...(remote || {}),
-    extensions: {
-      ...DEFAULT_LIVE_CONFIG.extensions,
-      ...(remote?.extensions || {})
-    },
-    prices_override: {
-      ...(remote?.prices_override || {})
-    }
+    sham_cash_wallet: { ...DEFAULT_LIVE_CONFIG.sham_cash_wallet, ...(remote?.sham_cash_wallet || {}) },
+    extensions: { ...DEFAULT_LIVE_CONFIG.extensions, ...(remote?.extensions || {}) },
+    prices_override: { ...(remote?.prices_override || {}) }
   };
 }
 
@@ -216,19 +196,11 @@ async function getPlayer(env, uid) {
 }
 
 /* ============================================================================
- * SMART 2% REFERRAL ENGINE — ACCRUAL & MIDNIGHT SETTLEMENT
+ * SMART 2% REFERRAL ENGINE — ANTI-ABUSE + MIDNIGHT SYRIA SETTLEMENT
  * ========================================================================== */
-
-/**
- * Accrue 2% exact float commission on REAL GAMEPLAY EARNINGS only.
- * Explicitly excluded: Upgrade Salvage, direct packs, refunds, referral payouts.
- */
 async function accrueReferralCommission(env, liveCfg, inviteePlayer, earnedCoins, sourceTag) {
-  if (!liveCfg.referral_enabled) return;
-  if (!inviteePlayer || !inviteePlayer.referredBy) return;
-  if (earnedCoins <= 0) return;
-
-  // Strict allowlist of eligible earning sources (Anti-Abuse)
+  if (!liveCfg.referral_enabled || !inviteePlayer?.referredBy || earnedCoins <= 0) return;
+  // Strict allowlist: Upgrade Salvage, direct packs, refunds, referral payouts are NEVER eligible!
   const allowedSources = new Set(['campaign_run', 'endless_run', 'first_boss_bonus', 'daily_mission', 'ad_reward']);
   if (!allowedSources.has(sourceTag)) return;
 
@@ -243,26 +215,16 @@ async function accrueReferralCommission(env, liveCfg, inviteePlayer, earnedCoins
   const { dayKey } = getSyriaDateInfo(Date.now(), tzOffset);
 
   const accrualPath = `referrals/${referrerUid}/daily_accrual/${dayKey}`;
-  const current = (await fbGet(env, accrualPath)) || {
-    totalFloat: 0,
-    activeUids: {},
-    settled: false
-  };
-
+  const current = (await fbGet(env, accrualPath)) || { totalFloat: 0, activeUids: {}, settled: false };
   const prevUserVal = Number(current.activeUids?.[inviteePlayer.uid] || 0);
-  const updatedAccrual = {
+
+  await fbPut(env, accrualPath, {
     totalFloat: round6(Number(current.totalFloat || 0) + commission),
-    activeUids: {
-      ...(current.activeUids || {}),
-      [inviteePlayer.uid]: round6(prevUserVal + commission)
-    },
+    activeUids: { ...(current.activeUids || {}), [inviteePlayer.uid]: round6(prevUserVal + commission) },
     settled: Boolean(current.settled),
     updatedAt: Date.now()
-  };
+  });
 
-  await fbPut(env, accrualPath, updatedAccrual);
-
-  // Also update lifetime contribution for this invited friend
   const invPath = `referrals/${referrerUid}/invited/${inviteePlayer.uid}`;
   const invRow = (await fbGet(env, invPath)) || {
     uid: inviteePlayer.uid,
@@ -278,11 +240,6 @@ async function accrueReferralCommission(env, liveCfg, inviteePlayer, earnedCoins
   });
 }
 
-/**
- * Settle all unsettled past days (< todayKey) for a single referrer.
- * Atomic-safe: marks each day settled=true, credits integer coins, carries over decimal fraction,
- * writes payout_history, and sets pendingReferralPopup for the elegant reception modal.
- */
 async function settleReferrerPendingDays(env, liveCfg, referrerUid, options = {}) {
   const tzOffset = Number(liveCfg.referral_tz_offset_hours ?? env.REFERRAL_TZ_OFFSET_HOURS ?? 3);
   const { dayKey: todayKey } = getSyriaDateInfo(Date.now(), tzOffset);
@@ -290,19 +247,13 @@ async function settleReferrerPendingDays(env, liveCfg, referrerUid, options = {}
 
   const player = await getPlayer(env, referrerUid);
   if (!player) return { settled: false, reason: 'player_not_found' };
-
-  // Require registered account to receive payouts (guests keep accruing safely until registration!)
   if (player.isGuest && !options.allowGuestTest) {
     return { settled: false, reason: 'guest_account_pending_registration' };
   }
 
   const accruals = (await fbGet(env, `referrals/${referrerUid}/daily_accrual`)) || {};
   const targetDays = Object.keys(accruals)
-    .filter((dk) => {
-      const row = accruals[dk];
-      if (!row || row.settled) return false;
-      return forceIncludeToday ? dk <= todayKey : dk < todayKey;
-    })
+    .filter((dk) => accruals[dk] && !accruals[dk].settled && (forceIncludeToday ? dk <= todayKey : dk < todayKey))
     .sort();
 
   if (targetDays.length === 0) {
@@ -313,90 +264,62 @@ async function settleReferrerPendingDays(env, liveCfg, referrerUid, options = {}
   }
 
   let runningFloat = Number(player.referralCarryOver || 0);
-  let totalCreditedInt = 0;
   const activeFriendsSet = new Set();
-  const settledDayKeys = [];
-
   for (const dk of targetDays) {
     const row = accruals[dk];
-    const dayFloat = Number(row.totalFloat || 0);
-    runningFloat = round6(runningFloat + dayFloat);
+    runningFloat = round6(runningFloat + Number(row.totalFloat || 0));
     if (row.activeUids && typeof row.activeUids === 'object') {
-      for (const uid of Object.keys(row.activeUids)) activeFriendsSet.add(uid);
+      for (const u of Object.keys(row.activeUids)) activeFriendsSet.add(u);
     }
-    settledDayKeys.push(dk);
-    // Mark accrual day settled
-    await fbPatch(env, `referrals/${referrerUid}/daily_accrual/${dk}`, {
-      settled: true,
-      settledAt: Date.now()
-    });
+    await fbPatch(env, `referrals/${referrerUid}/daily_accrual/${dk}`, { settled: true, settledAt: Date.now() });
   }
 
   const payoutInt = Math.floor(runningFloat);
   const newCarryOver = round6(runningFloat - payoutInt);
-  totalCreditedInt = payoutInt;
-
-  const latestDay = settledDayKeys[settledDayKeys.length - 1];
-  const payoutRecord = {
-    dayKey: latestDay,
-    coveredDays: settledDayKeys,
-    amountCoins: payoutInt,
-    rawFloat: round6(runningFloat),
-    carryOverAfter: newCarryOver,
-    activeFriendsCount: activeFriendsSet.size,
-    settledAt: Date.now()
-  };
+  const latestDay = targetDays[targetDays.length - 1];
 
   if (payoutInt >= 1) {
-    await fbPut(env, `referrals/${referrerUid}/payout_history/${latestDay}`, payoutRecord);
+    await fbPut(env, `referrals/${referrerUid}/payout_history/${latestDay}`, {
+      dayKey: latestDay,
+      coveredDays: targetDays,
+      amountCoins: payoutInt,
+      rawFloat: round6(runningFloat),
+      carryOverAfter: newCarryOver,
+      activeFriendsCount: activeFriendsSet.size,
+      settledAt: Date.now()
+    });
   }
 
   const existingPopup = player.pendingReferralPopup;
   let nextPopup = existingPopup || null;
   if (payoutInt >= 1) {
-    // If player hasn't seen an earlier popup yet, combine gracefully so no reward message is lost
-    const prevAmount = Number(existingPopup?.amountCoins || 0);
     nextPopup = {
       id: `ref_${latestDay}_${Date.now().toString(36)}`,
       dayKey: latestDay,
-      amountCoins: prevAmount + payoutInt,
+      amountCoins: Number(existingPopup?.amountCoins || 0) + payoutInt,
       activeFriendsCount: Math.max(activeFriendsSet.size, Number(existingPopup?.activeFriendsCount || 0)),
       carryOverFloat: newCarryOver,
       settledAt: Date.now()
     };
   }
 
-  const playerPatch = {
-    coins: player.coins + totalCreditedInt,
+  await fbPatch(env, `players/${referrerUid}`, {
+    coins: player.coins + payoutInt,
     referralCarryOver: newCarryOver,
-    referralTotalEarned: player.referralTotalEarned + totalCreditedInt,
+    referralTotalEarned: player.referralTotalEarned + payoutInt,
     lastReferralSettledDay: todayKey,
     pendingReferralPopup: nextPopup
-  };
-  await fbPatch(env, `players/${referrerUid}`, playerPatch);
+  });
 
-  return {
-    settled: true,
-    referrerUid,
-    payoutInt,
-    newCarryOver,
-    activeFriendsCount: activeFriendsSet.size,
-    dayKey: latestDay
-  };
+  return { settled: true, referrerUid, payoutInt, newCarryOver, activeFriendsCount: activeFriendsSet.size, dayKey: latestDay };
 }
 
-/**
- * Batch Midnight Settlement (Called by Cloudflare Cron at 21:00 UTC = 00:00 Syria)
- */
 async function runMidnightReferralSettlement(env, options = {}) {
   const liveCfg = await getLiveConfig(env);
   if (!liveCfg.referral_enabled) return { ok: true, skipped: 'disabled' };
-
   const allReferrals = (await fbGet(env, 'referrals')) || {};
-  const referrerUids = Object.keys(allReferrals);
   const results = [];
-
-  for (const uid of referrerUids) {
+  for (const uid of Object.keys(allReferrals)) {
     try {
       const r = await settleReferrerPendingDays(env, liveCfg, uid, options);
       if (r.settled) results.push(r);
@@ -404,29 +327,20 @@ async function runMidnightReferralSettlement(env, options = {}) {
       results.push({ referrerUid: uid, error: err.message });
     }
   }
-
-  return {
-    ok: true,
-    processedReferrers: referrerUids.length,
-    settledCount: results.filter((r) => r.settled).length,
-    results
-  };
+  return { ok: true, processedReferrers: Object.keys(allReferrals).length, settledCount: results.filter((r) => r.settled).length, results };
 }
 
 /* ============================================================================
  * HTTP ROUTER
  * ========================================================================== */
 async function handleRequest(request, env) {
-  if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: CORS_HEADERS });
-  }
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
 
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const method = request.method.toUpperCase();
 
   try {
-    // 1. Health check
     if (path === '/' || path === '/api/health') {
       const tzOffset = Number(env.REFERRAL_TZ_OFFSET_HOURS || 3);
       return jsonRes({
@@ -439,21 +353,13 @@ async function handleRequest(request, env) {
       });
     }
 
-    // 2. Live Config & Extensible Catalog
     if (path === '/api/config/live' && method === 'GET') {
       const liveCfg = await getLiveConfig(env);
       const catalog = resolveCatalog(liveCfg);
       const syriaClock = getSyriaDateInfo(Date.now(), Number(liveCfg.referral_tz_offset_hours ?? 3));
-      return jsonRes({
-        ok: true,
-        config: liveCfg,
-        catalog,
-        serverTimeMs: Date.now(),
-        syriaClock
-      });
+      return jsonRes({ ok: true, config: liveCfg, catalog, serverTimeMs: Date.now(), syriaClock });
     }
 
-    // 3. Auth: Guest Login
     if (path === '/api/auth/guest' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const uid = generateUid('gst');
@@ -465,39 +371,28 @@ async function handleRequest(request, env) {
         referralCode,
         createdAt: Date.now()
       }, generateReferralCode);
-
       await fbPut(env, `players/${uid}`, player);
       await fbPut(env, `referral_codes/${referralCode}`, uid);
       const token = await issueToken(uid, env);
       return jsonRes({ ok: true, token, player });
     }
 
-    // 4. Auth: Register (upgrades current guest OR creates new registered account)
     if (path === '/api/auth/register' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const username = String(body.username || '').trim().toLowerCase();
       const password = String(body.password || '');
       const displayName = String(body.displayName || username).trim().slice(0, 18);
 
-      if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-        return jsonRes({ ok: false, error: 'INVALID_USERNAME' }, 400);
-      }
-      if (password.length < 4 || password.length > 64) {
-        return jsonRes({ ok: false, error: 'INVALID_PASSWORD' }, 400);
-      }
+      if (!/^[a-z0-9_]{3,20}$/.test(username)) return jsonRes({ ok: false, error: 'INVALID_USERNAME' }, 400);
+      if (password.length < 4 || password.length > 64) return jsonRes({ ok: false, error: 'INVALID_PASSWORD' }, 400);
 
       const existingAuth = await fbGet(env, `auth_users/${username}`);
-      if (existingAuth) {
-        return jsonRes({ ok: false, error: 'USERNAME_TAKEN' }, 409);
-      }
+      if (existingAuth) return jsonRes({ ok: false, error: 'USERNAME_TAKEN' }, 409);
 
-      // Check if upgrading an existing guest session
       const currentUid = await verifyToken(request, env);
       let uid = currentUid || generateUid('usr');
       let existingPlayer = currentUid ? await getPlayer(env, currentUid) : null;
-
       if (existingPlayer && !existingPlayer.isGuest) {
-        // Already registered — create separate new account
         uid = generateUid('usr');
         existingPlayer = null;
       }
@@ -505,7 +400,6 @@ async function handleRequest(request, env) {
       const salt = generateUid('slt');
       const passHash = await hashPassword(password, salt);
       const referralCode = existingPlayer?.referralCode || generateReferralCode(uid);
-
       const player = normalizePlayerState(uid, {
         ...(existingPlayer || {}),
         displayName: displayName || username,
@@ -517,61 +411,43 @@ async function handleRequest(request, env) {
       await fbPut(env, `players/${uid}`, player);
       await fbPut(env, `referral_codes/${referralCode}`, uid);
       await fbPut(env, `auth_users/${username}`, { uid, salt, passHash, createdAt: Date.now() });
-
       const token = await issueToken(uid, env);
       return jsonRes({ ok: true, token, player });
     }
 
-    // 5. Auth: Login
     if (path === '/api/auth/login' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const username = String(body.username || '').trim().toLowerCase();
       const password = String(body.password || '');
-
       const authRow = await fbGet(env, `auth_users/${username}`);
-      if (!authRow) {
-        return jsonRes({ ok: false, error: 'INVALID_CREDENTIALS' }, 401);
-      }
+      if (!authRow) return jsonRes({ ok: false, error: 'INVALID_CREDENTIALS' }, 401);
       const checkHash = await hashPassword(password, authRow.salt);
-      if (checkHash !== authRow.passHash) {
-        return jsonRes({ ok: false, error: 'INVALID_CREDENTIALS' }, 401);
-      }
-
+      if (checkHash !== authRow.passHash) return jsonRes({ ok: false, error: 'INVALID_CREDENTIALS' }, 401);
       const player = await getPlayer(env, authRow.uid);
       if (!player) return jsonRes({ ok: false, error: 'PLAYER_NOT_FOUND' }, 404);
-
       const token = await issueToken(authRow.uid, env);
       return jsonRes({ ok: true, token, player });
     }
 
-    // Admin Manual Referral Settlement Trigger (for instant testing from mobile!)
     if (path === '/api/admin/referral/settle-now' && method === 'POST') {
       const pass = request.headers.get('X-Admin-Pass') || '';
       const validPass = env.ADMIN_PASS || env.ADMIN_API_SECRET;
-      if (!validPass || pass !== validPass) {
-        return jsonRes({ ok: false, error: 'UNAUTHORIZED_ADMIN' }, 403);
-      }
+      if (!validPass || pass !== validPass) return jsonRes({ ok: false, error: 'UNAUTHORIZED_ADMIN' }, 403);
       const body = await request.json().catch(() => ({}));
-      const report = await runMidnightReferralSettlement(env, {
+      return jsonRes(await runMidnightReferralSettlement(env, {
         forceIncludeToday: Boolean(body.includeToday),
         allowGuestTest: Boolean(body.allowGuestTest)
-      });
-      return jsonRes(report);
+      }));
     }
 
-    // --- PROTECTED PLAYER ROUTES BELOW ---
+    // --- PROTECTED PLAYER ROUTES ---
     const uid = await verifyToken(request, env);
-    if (!uid) {
-      return jsonRes({ ok: false, error: 'UNAUTHORIZED' }, 401);
-    }
+    if (!uid) return jsonRes({ ok: false, error: 'UNAUTHORIZED' }, 401);
 
     const liveCfg = await getLiveConfig(env);
     let player = await getPlayer(env, uid);
-    if (!player) {
-      return jsonRes({ ok: false, error: 'PLAYER_NOT_FOUND' }, 404);
-    }
+    if (!player) return jsonRes({ ok: false, error: 'PLAYER_NOT_FOUND' }, 404);
 
-    // 6. Player State (+ Lazy Midnight Referral Settlement Fallback!)
     if (path === '/api/player/state' && method === 'GET') {
       const tzOffset = Number(liveCfg.referral_tz_offset_hours ?? 3);
       const { dayKey } = getSyriaDateInfo(Date.now(), tzOffset);
@@ -579,118 +455,288 @@ async function handleRequest(request, env) {
         try {
           await settleReferrerPendingDays(env, liveCfg, uid);
           player = await getPlayer(env, uid);
-        } catch {
-          // Non-blocking fallback
-        }
+        } catch { /* non-blocking */ }
       }
       return jsonRes({ ok: true, player, serverTimeMs: Date.now() });
     }
 
-    // 7. Garage Buy (Unified Coins Pricing)
+    // --- GARAGE: BUY ---
     if (path === '/api/garage/buy' && method === 'POST') {
-      const body = await request.json().catch(() => ({}));
-      const itemId = String(body.itemId || '');
+      const { itemId } = await request.json().catch(() => ({}));
       const { items } = resolveCatalog(liveCfg);
-      const item = items[itemId];
+      const item = items[String(itemId || '')];
       if (!item) return jsonRes({ ok: false, error: 'ITEM_NOT_FOUND' }, 404);
-      if (player.owned[itemId]) return jsonRes({ ok: false, error: 'ALREADY_OWNED' }, 409);
+      if (player.owned[item.id]) return jsonRes({ ok: false, error: 'ALREADY_OWNED' }, 409);
       if (!item.allowCoins) return jsonRes({ ok: false, error: 'DIRECT_ONLY_ITEM' }, 400);
 
       const price = Math.max(0, Math.floor(Number(item.coinPrice || 0)));
-      if (player.coins < price) {
-        return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: price, have: player.coins }, 400);
-      }
+      if (player.coins < price) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: price, have: player.coins }, 400);
 
       const nextCoins = player.coins - price;
-      const newOwnedEntry = { level: 1, spentCoins: 0 };
+      const entry = { level: 1, spentCoins: 0 };
       await fbPatch(env, `players/${uid}`, { coins: nextCoins });
-      await fbPut(env, `players/${uid}/owned/${itemId}`, newOwnedEntry);
+      await fbPut(env, `players/${uid}/owned/${item.id}`, entry);
 
       player.coins = nextCoins;
-      player.owned[itemId] = newOwnedEntry;
-      return jsonRes({ ok: true, itemId, coins: nextCoins, player });
+      player.owned[item.id] = entry;
+      return jsonRes({ ok: true, itemId: item.id, coins: nextCoins, player });
     }
 
-    // 8. Garage Upgrade (Exact Quadratic Formula)
+    // --- GARAGE: UPGRADE (QUADRATIC) ---
     if (path === '/api/garage/upgrade' && method === 'POST') {
-      const body = await request.json().catch(() => ({}));
-      const itemId = String(body.itemId || '');
-      const owned = player.owned[itemId];
+      const { itemId } = await request.json().catch(() => ({}));
+      const id = String(itemId || '');
+      const owned = player.owned[id];
       if (!owned) return jsonRes({ ok: false, error: 'ITEM_NOT_OWNED' }, 400);
 
       const { items } = resolveCatalog(liveCfg);
-      const item = items[itemId] || player.custom_vault?.[itemId];
+      const item = items[id] || player.custom_vault?.[id];
       const tier = item?.tier || 'std';
       const curLv = Math.max(1, Math.floor(Number(owned.level || 1)));
       const cost = calcUpgradeCost(tier, curLv);
-
-      if (player.coins < cost) {
-        return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', cost, have: player.coins }, 400);
-      }
+      if (player.coins < cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', cost, have: player.coins }, 400);
 
       const nextCoins = player.coins - cost;
-      const nextEntry = {
-        ...owned,
-        level: curLv + 1,
-        spentCoins: Math.floor(Number(owned.spentCoins || 0)) + cost
-      };
-
+      const nextEntry = { ...owned, level: curLv + 1, spentCoins: Math.floor(Number(owned.spentCoins || 0)) + cost };
       await fbPatch(env, `players/${uid}`, { coins: nextCoins });
-      await fbPut(env, `players/${uid}/owned/${itemId}`, nextEntry);
+      await fbPut(env, `players/${uid}/owned/${id}`, nextEntry);
 
       player.coins = nextCoins;
-      player.owned[itemId] = nextEntry;
-      return jsonRes({ ok: true, itemId, newLevel: nextEntry.level, cost, player });
+      player.owned[id] = nextEntry;
+      return jsonRes({ ok: true, itemId: id, newLevel: nextEntry.level, cost, player });
     }
 
-    // 9. Garage Equip
+    // --- GARAGE UX #1: UPGRADE SALVAGE (70% Free / 90% Ad — NO referral accrual!) ---
+    if (path === '/api/garage/salvage' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const id = String(body.itemId || '');
+      const mode = body.mode === 'ad' ? 'ad' : 'free';
+      const owned = player.owned[id];
+      if (!owned || (owned.level || 1) <= 1 || (owned.spentCoins || 0) <= 0) {
+        return jsonRes({ ok: false, error: 'NOTHING_TO_SALVAGE' }, 400);
+      }
+
+      const ratio = mode === 'ad'
+        ? Number(liveCfg.salvage_ad_ratio ?? 0.90)
+        : Number(liveCfg.salvage_free_ratio ?? 0.70);
+      const refund = Math.floor(Number(owned.spentCoins) * ratio);
+      const nextCoins = player.coins + refund;
+      const resetEntry = { level: 1, spentCoins: 0 };
+
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins });
+      await fbPut(env, `players/${uid}/owned/${id}`, resetEntry);
+
+      player.coins = nextCoins;
+      player.owned[id] = resetEntry;
+      return jsonRes({ ok: true, itemId: id, refund, ratio, mode, player });
+    }
+
+    // --- GARAGE: EQUIP ---
     if (path === '/api/garage/equip' && method === 'POST') {
-      const body = await request.json().catch(() => ({}));
-      const itemId = String(body.itemId || '');
+      const { itemId } = await request.json().catch(() => ({}));
+      const id = String(itemId || '');
       const { items } = resolveCatalog(liveCfg);
-      const item = items[itemId] || player.custom_vault?.[itemId];
+      const item = items[id] || player.custom_vault?.[id];
       if (!item) return jsonRes({ ok: false, error: 'ITEM_NOT_FOUND' }, 404);
-      if (!player.owned[itemId] && !player.custom_vault?.[itemId]) {
-        return jsonRes({ ok: false, error: 'ITEM_NOT_OWNED' }, 400);
-      }
+      if (!player.owned[id] && !player.custom_vault?.[id]) return jsonRes({ ok: false, error: 'ITEM_NOT_OWNED' }, 400);
 
-      const slot = item.slot;
-      await fbPatch(env, `players/${uid}/equipped`, { [slot]: itemId });
-      player.equipped[slot] = itemId;
-      return jsonRes({ ok: true, slot, itemId, player });
+      await fbPatch(env, `players/${uid}/equipped`, { [item.slot]: id });
+      player.equipped[item.slot] = id;
+      return jsonRes({ ok: true, slot: item.slot, itemId: id, player });
     }
 
-    // 10. Commander Equip
+    // --- GARAGE UX #5: AUTO-EQUIP BEST ACROSS ALL 155 ITEMS ---
+    if (path === '/api/garage/auto-equip' && method === 'POST') {
+      const { items } = resolveCatalog(liveCfg);
+      const slots = ['car', 'primary', 'side', 'armor', 'drone'];
+      const bestEquipped = { ...player.equipped };
+
+      for (const slot of slots) {
+        let bestId = bestEquipped[slot] || null;
+        let bestScore = -1;
+        for (const [id, own] of Object.entries(player.owned || {})) {
+          const it = items[id] || player.custom_vault?.[id];
+          if (!it || it.slot !== slot) continue;
+          const sc = scoreItemPower(it, own.level || 1);
+          if (sc > bestScore) {
+            bestScore = sc;
+            bestId = id;
+          }
+        }
+        if (bestId) bestEquipped[slot] = bestId;
+      }
+
+      await fbPut(env, `players/${uid}/equipped`, bestEquipped);
+      player.equipped = bestEquipped;
+      return jsonRes({ ok: true, equipped: bestEquipped, player });
+    }
+
+    // --- GARAGE UX #2: FREE TEST DRIVE (1 RUN EVERY 24 HOURS) ---
+    if (path === '/api/garage/test-drive' && method === 'POST') {
+      const { itemId } = await request.json().catch(() => ({}));
+      const id = String(itemId || '');
+      const { items } = resolveCatalog(liveCfg);
+      const item = items[id];
+      if (!item) return jsonRes({ ok: false, error: 'ITEM_NOT_FOUND' }, 404);
+      if (item.tier !== 'vip' && item.tier !== 'leg') return jsonRes({ ok: false, error: 'TEST_DRIVE_VIP_LEG_ONLY' }, 400);
+      if (player.owned[id]) return jsonRes({ ok: false, error: 'ALREADY_OWNED' }, 409);
+
+      const cooldownMs = Number(liveCfg.test_drive_cooldown_hours ?? 24) * 3600 * 1000;
+      const elapsed = Date.now() - Number(player.testDriveLastAt || 0);
+      if (elapsed < cooldownMs) {
+        return jsonRes({ ok: false, error: 'TEST_DRIVE_COOLDOWN', remainingMs: cooldownMs - elapsed }, 429);
+      }
+
+      const activeTestDrive = { itemId: id, slot: item.slot, activatedAt: Date.now() };
+      const now = Date.now();
+      await fbPatch(env, `players/${uid}`, { testDriveLastAt: now, activeTestDrive });
+      player.testDriveLastAt = now;
+      player.activeTestDrive = activeTestDrive;
+      return jsonRes({ ok: true, activeTestDrive, player });
+    }
+
+    // --- COMMANDERS: BUY / UPGRADE / SKILL-NODE / EQUIP ---
+    if (path === '/api/commander/buy' && method === 'POST') {
+      const { commanderId } = await request.json().catch(() => ({}));
+      const id = String(commanderId || '');
+      const { commanders } = resolveCatalog(liveCfg);
+      const cmd = commanders[id];
+      if (!cmd) return jsonRes({ ok: false, error: 'COMMANDER_NOT_FOUND' }, 404);
+      if (player.commanders[id]) return jsonRes({ ok: false, error: 'ALREADY_OWNED' }, 409);
+      const price = Math.max(0, Math.floor(Number(cmd.coinPrice || 0)));
+      if (player.coins < price) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: price }, 400);
+
+      const nextCoins = player.coins - price;
+      const entry = { strikeLevel: 1, tree: { offense: 0, duration_range: 0, tactics: 0 } };
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins });
+      await fbPut(env, `players/${uid}/commanders/${id}`, entry);
+
+      player.coins = nextCoins;
+      player.commanders[id] = entry;
+      return jsonRes({ ok: true, commanderId: id, player });
+    }
+
+    if (path === '/api/commander/upgrade' && method === 'POST') {
+      const { commanderId } = await request.json().catch(() => ({}));
+      const id = String(commanderId || '');
+      const ownedCmd = player.commanders[id];
+      if (!ownedCmd) return jsonRes({ ok: false, error: 'COMMANDER_NOT_OWNED' }, 400);
+      const { commanders } = resolveCatalog(liveCfg);
+      const cmd = commanders[id];
+      const curLv = Math.max(1, Math.min(100, Math.floor(Number(ownedCmd.strikeLevel || 1))));
+      if (curLv >= 100) return jsonRes({ ok: false, error: 'MAX_LEVEL' }, 400);
+
+      const cost = calcCommanderUpgradeCost(cmd?.tier || 'std', curLv);
+      if (player.coins < cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', cost }, 400);
+
+      const nextCoins = player.coins - cost;
+      const nextCmd = { ...ownedCmd, strikeLevel: curLv + 1 };
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins });
+      await fbPut(env, `players/${uid}/commanders/${id}`, nextCmd);
+
+      player.coins = nextCoins;
+      player.commanders[id] = nextCmd;
+      return jsonRes({ ok: true, commanderId: id, strikeLevel: nextCmd.strikeLevel, cost, player });
+    }
+
+    if (path === '/api/commander/skill-node' && method === 'POST') {
+      const { commanderId, branch } = await request.json().catch(() => ({}));
+      const id = String(commanderId || '');
+      const validBranches = new Set(['offense', 'duration_range', 'tactics']);
+      if (!validBranches.has(branch)) return jsonRes({ ok: false, error: 'INVALID_BRANCH' }, 400);
+
+      const ownedCmd = player.commanders[id];
+      if (!ownedCmd) return jsonRes({ ok: false, error: 'COMMANDER_NOT_OWNED' }, 400);
+
+      const tree = { offense: 0, duration_range: 0, tactics: 0, ...(ownedCmd.tree || {}) };
+      const totalUnlockedPoints = Math.floor(Number(ownedCmd.strikeLevel || 1) / 5);
+      const spentPoints = (tree.offense || 0) + (tree.duration_range || 0) + (tree.tactics || 0);
+      if (spentPoints >= totalUnlockedPoints) {
+        return jsonRes({ ok: false, error: 'NO_SKILL_POINTS', unlocked: totalUnlockedPoints, spent: spentPoints }, 400);
+      }
+
+      tree[branch] = (tree[branch] || 0) + 1;
+      await fbPut(env, `players/${uid}/commanders/${id}/tree`, tree);
+      player.commanders[id].tree = tree;
+      return jsonRes({ ok: true, commanderId: id, branch, tree, player });
+    }
+
     if (path === '/api/commander/equip' && method === 'POST') {
-      const body = await request.json().catch(() => ({}));
-      const cmdId = String(body.commanderId || '');
-      if (!player.commanders[cmdId]) {
-        return jsonRes({ ok: false, error: 'COMMANDER_NOT_OWNED' }, 400);
-      }
-      await fbPatch(env, `players/${uid}/equipped`, { commander: cmdId });
-      player.equipped.commander = cmdId;
-      return jsonRes({ ok: true, commanderId: cmdId, player });
+      const { commanderId } = await request.json().catch(() => ({}));
+      const id = String(commanderId || '');
+      if (!player.commanders[id]) return jsonRes({ ok: false, error: 'COMMANDER_NOT_OWNED' }, 400);
+      await fbPatch(env, `players/${uid}/equipped`, { commander: id });
+      player.equipped.commander = id;
+      return jsonRes({ ok: true, commanderId: id, player });
     }
 
-    // 11. Run Start
+    // --- SHOP: INSTANT CHARGE & SHAM CASH RECEIPT ---
+    if (path === '/api/shop/buy-instant-charge' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const qty = Math.max(1, Math.min(10, Math.floor(Number(body.qty || 1))));
+      const unitPrice = Number(liveCfg.instant_charge_price_coins ?? 60);
+      const totalCost = qty * unitPrice;
+      if (player.coins < totalCost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: totalCost }, 400);
+
+      const nextCoins = player.coins - totalCost;
+      const nextCharges = player.instantCharges + qty;
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins, instantCharges: nextCharges });
+      player.coins = nextCoins;
+      player.instantCharges = nextCharges;
+      return jsonRes({ ok: true, qty, instantCharges: nextCharges, player });
+    }
+
+    if (path === '/api/shop/sham-receipt' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const txId = generateUid('tx');
+      const receipt = {
+        txId,
+        uid,
+        playerName: player.displayName,
+        kind: String(body.kind || 'coins').slice(0, 24),
+        targetId: String(body.targetId || '').slice(0, 48),
+        amountSyp: Math.max(0, Math.floor(Number(body.amountSyp || 0))),
+        amountUsd: Number(body.amountUsd || 0),
+        senderRef: String(body.senderRef || '').trim().slice(0, 64),
+        status: 'pending',
+        createdAt: Date.now()
+      };
+      await fbPut(env, `sham_receipts/${txId}`, receipt);
+      return jsonRes({ ok: true, txId, receipt });
+    }
+
+    // --- RUNS: START / REVIVE / SUBMIT ---
     if (path === '/api/run/start' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const mode = String(body.mode || 'campaign');
       const stage = Math.max(1, Math.min(70, Math.floor(Number(body.stage || 1))));
       const runId = generateUid('run');
-      const runMeta = {
-        runId,
-        uid,
-        mode,
-        stage,
-        startedAt: Date.now(),
-        submitted: false
-      };
-      await fbPut(env, `active_runs/${uid}/${runId}`, runMeta);
+      await fbPut(env, `active_runs/${uid}/${runId}`, { runId, uid, mode, stage, startedAt: Date.now(), revived: false, submitted: false });
       return jsonRes({ ok: true, runId, stage, mode });
     }
 
-    // 12. Run Submit (75% Fair Consolation + First Boss Bonus + 2% Referral Accrual)
+    if (path === '/api/run/revive' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const runId = String(body.runId || '');
+      const payMethod = body.payMethod === 'ad' ? 'ad' : 'coins';
+
+      if (runId) {
+        const activeRun = await fbGet(env, `active_runs/${uid}/${runId}`);
+        if (activeRun?.revived) return jsonRes({ ok: false, error: 'ALREADY_REVIVED' }, 409);
+        if (activeRun) await fbPatch(env, `active_runs/${uid}/${runId}`, { revived: true });
+      }
+
+      if (payMethod === 'coins') {
+        const cost = Number(liveCfg.revive_price_coins ?? 30);
+        if (player.coins < cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', cost }, 400);
+        const nextCoins = player.coins - cost;
+        await fbPatch(env, `players/${uid}`, { coins: nextCoins });
+        player.coins = nextCoins;
+      }
+
+      return jsonRes({ ok: true, payMethod, shieldRatio: 0.5, player });
+    }
+
     if (path === '/api/run/submit' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const runId = String(body.runId || '');
@@ -698,30 +744,35 @@ async function handleRequest(request, env) {
       const victory = Boolean(body.victory);
       const bossDefeated = Boolean(body.bossDefeated);
       const bossId = body.bossId ? String(body.bossId) : null;
-      const roadCoinsRaw = Math.max(0, Math.floor(Number(body.roadCoins || 0)));
+      const collectedCoinsRaw = Math.max(0, Math.floor(Number(body.roadCoins || 0)));
+      const nearMissCoinsRaw = Math.max(0, Math.floor(Number(body.nearMissCoins || 0)));
+      const usedInstantCharges = Math.max(0, Math.min(5, Math.floor(Number(body.usedInstantCharges || 0))));
       const meters = Math.max(0, Math.floor(Number(body.meters || 0)));
 
-      // Prevent duplicate submission if runId was tracked
       if (runId) {
         const activeRun = await fbGet(env, `active_runs/${uid}/${runId}`);
-        if (activeRun?.submitted) {
-          return jsonRes({ ok: false, error: 'RUN_ALREADY_SUBMITTED' }, 409);
-        }
-        if (activeRun) {
-          await fbPatch(env, `active_runs/${uid}/${runId}`, { submitted: true, submittedAt: Date.now() });
-        }
+        if (activeRun?.submitted) return jsonRes({ ok: false, error: 'RUN_ALREADY_SUBMITTED' }, 409);
+        if (activeRun) await fbPatch(env, `active_runs/${uid}/${runId}`, { submitted: true, submittedAt: Date.now() });
       }
 
-      // Server-side sanity cap per stage (prevents tampered coins)
+      // FIXED VICTORY REWARD MATH: Stage Completion Bonus + Collected Road Coins + Near Miss Bonus!
       const chapter = Math.ceil(stage / 5);
-      const maxStageRoadCoins = Math.round(35 + chapter * 18);
-      const clampedRoadCoins = Math.min(roadCoinsRaw, maxStageRoadCoins);
+      const subStage = ((stage - 1) % 5) + 1;
+      const stageClearBonus = victory ? Math.round(18 + (chapter - 1) * 8 + (subStage - 1) * 2) : 0;
+      const maxCollectedCap = Math.round(45 + chapter * 22);
+      const clampedCollected = Math.min(collectedCoinsRaw + Math.min(nearMissCoinsRaw, 20), maxCollectedCap);
 
-      // Fair Consolation: keep 75% of road coins on defeat; 100% on victory
+      // Commander passive coin bonus (Omega +20% + Skill tree tactics +6% per rank)
+      const { commanders } = resolveCatalog(liveCfg);
+      const eqCmdId = player.equipped?.commander || 'cmd_01_tariq';
+      const cmdDef = commanders[eqCmdId];
+      const cmdOwned = player.commanders?.[eqCmdId];
+      const tacticsRank = Number(cmdOwned?.tree?.tactics || 0);
+      const coinMult = (cmdDef?.passive?.coinsMult || 1.0) * (1 + tacticsRank * 0.06);
+
       const keepRatio = Number(liveCfg.defeat_keep_coins_ratio ?? 0.75);
-      const stageCoinsAwarded = victory
-        ? clampedRoadCoins
-        : Math.floor(clampedRoadCoins * keepRatio);
+      const roadAwarded = Math.round((victory ? clampedCollected : Math.floor(clampedCollected * keepRatio)) * coinMult);
+      const stageCoinsAwarded = Math.round(stageClearBonus * coinMult) + roadAwarded;
 
       let firstBossBonus = 0;
       const firstBossKills = { ...(player.firstBossKills || {}) };
@@ -734,30 +785,28 @@ async function handleRequest(request, env) {
       const nextCampaignStage = victory ? Math.max(player.campaignStage, stage + 1) : player.campaignStage;
       const nextBestMeters = Math.max(player.bestEndlessMeters, meters);
       const nextCoins = player.coins + totalEarned;
+      const nextCharges = Math.max(0, player.instantCharges - usedInstantCharges);
 
-      await fbPatch(env, `players/${uid}`, {
+      const patchObj = {
         coins: nextCoins,
+        instantCharges: nextCharges,
         campaignStage: nextCampaignStage,
         bestEndlessMeters: nextBestMeters,
-        firstBossKills
-      });
+        firstBossKills,
+        // Clear 1-run Test Drive automatically after run completes
+        activeTestDrive: null
+      };
+      await fbPatch(env, `players/${uid}`, patchObj);
 
-      // Accrue 2% Smart Referral Commission on genuine gameplay coins!
-      if (stageCoinsAwarded > 0) {
-        await accrueReferralCommission(env, liveCfg, player, stageCoinsAwarded, 'campaign_run');
-      }
-      if (firstBossBonus > 0) {
-        await accrueReferralCommission(env, liveCfg, player, firstBossBonus, 'first_boss_bonus');
-      }
+      if (stageCoinsAwarded > 0) await accrueReferralCommission(env, liveCfg, player, stageCoinsAwarded, 'campaign_run');
+      if (firstBossBonus > 0) await accrueReferralCommission(env, liveCfg, player, firstBossBonus, 'first_boss_bonus');
 
-      player.coins = nextCoins;
-      player.campaignStage = nextCampaignStage;
-      player.bestEndlessMeters = nextBestMeters;
-      player.firstBossKills = firstBossKills;
-
+      Object.assign(player, patchObj);
       return jsonRes({
         ok: true,
         victory,
+        stageClearBonus: Math.round(stageClearBonus * coinMult),
+        roadAwarded,
         stageCoinsAwarded,
         firstBossBonus,
         totalEarned,
@@ -766,82 +815,49 @@ async function handleRequest(request, env) {
       });
     }
 
-    // 13. Referral: Bind Invite Code (Anti-Abuse Protected)
+    // --- SMART 2% REFERRAL ROUTES ---
     if (path === '/api/referral/bind' && method === 'POST') {
-      if (!liveCfg.referral_enabled) {
-        return jsonRes({ ok: false, error: 'REFERRAL_DISABLED' }, 400);
-      }
-      if (player.referredBy) {
-        return jsonRes({ ok: false, error: 'ALREADY_BOUND' }, 409);
-      }
+      if (!liveCfg.referral_enabled) return jsonRes({ ok: false, error: 'REFERRAL_DISABLED' }, 400);
+      if (player.referredBy) return jsonRes({ ok: false, error: 'ALREADY_BOUND' }, 409);
 
       const maxStage = Number(liveCfg.referral_bind_max_stage ?? 5);
       const maxWindowMs = Number(liveCfg.referral_bind_window_hours ?? 24) * 3600 * 1000;
-      const withinWindow = (Date.now() - player.createdAt) <= maxWindowMs;
-      if (player.campaignStage > maxStage && !withinWindow) {
+      if (player.campaignStage > maxStage && (Date.now() - player.createdAt) > maxWindowMs) {
         return jsonRes({ ok: false, error: 'BIND_WINDOW_EXPIRED' }, 400);
       }
 
       const body = await request.json().catch(() => ({}));
       const code = String(body.code || '').trim().toUpperCase();
-      if (!code || code.length < 4) {
-        return jsonRes({ ok: false, error: 'INVALID_CODE' }, 400);
-      }
+      if (!code || code.length < 4) return jsonRes({ ok: false, error: 'INVALID_CODE' }, 400);
 
       const referrerUid = await fbGet(env, `referral_codes/${code}`);
-      if (!referrerUid) {
-        return jsonRes({ ok: false, error: 'CODE_NOT_FOUND' }, 404);
-      }
-      if (referrerUid === uid) {
-        return jsonRes({ ok: false, error: 'SELF_REFERRAL_FORBIDDEN' }, 400);
-      }
+      if (!referrerUid) return jsonRes({ ok: false, error: 'CODE_NOT_FOUND' }, 404);
+      if (referrerUid === uid) return jsonRes({ ok: false, error: 'SELF_REFERRAL_FORBIDDEN' }, 400);
 
       const referrer = await getPlayer(env, referrerUid);
-      if (!referrer) {
-        return jsonRes({ ok: false, error: 'REFERRER_NOT_FOUND' }, 404);
-      }
-      // Block circular referral (A <-> B)
-      if (referrer.referredBy === uid) {
-        return jsonRes({ ok: false, error: 'CIRCULAR_REFERRAL_FORBIDDEN' }, 400);
-      }
+      if (!referrer) return jsonRes({ ok: false, error: 'REFERRER_NOT_FOUND' }, 404);
+      if (referrer.referredBy === uid) return jsonRes({ ok: false, error: 'CIRCULAR_REFERRAL_FORBIDDEN' }, 400);
 
       const now = Date.now();
-      await fbPatch(env, `players/${uid}`, {
-        referredBy: referrerUid,
-        referralBoundAt: now
-      });
+      await fbPatch(env, `players/${uid}`, { referredBy: referrerUid, referralBoundAt: now });
       await fbPut(env, `referrals/${referrerUid}/invited/${uid}`, {
-        uid,
-        name: player.displayName || 'بطل الطريق',
-        joinedAt: now,
-        totalContributed: 0,
-        lastActiveDay: null
+        uid, name: player.displayName || 'بطل الطريق', joinedAt: now, totalContributed: 0, lastActiveDay: null
       });
 
       player.referredBy = referrerUid;
       player.referralBoundAt = now;
-
-      return jsonRes({
-        ok: true,
-        referrerName: referrer.displayName,
-        code,
-        player
-      });
+      return jsonRes({ ok: true, referrerName: referrer.displayName, code, player });
     }
 
-    // 14. Referral: Detailed Stats & Live Countdown to Syria 00:00
     if (path === '/api/referral/stats' && method === 'GET') {
       const tzOffset = Number(liveCfg.referral_tz_offset_hours ?? 3);
       const clock = getSyriaDateInfo(Date.now(), tzOffset);
 
-      // Ensure past unsettled days settle cleanly for registered accounts
       if (!player.isGuest && player.lastReferralSettledDay !== clock.dayKey) {
         try {
           await settleReferrerPendingDays(env, liveCfg, uid);
           player = await getPlayer(env, uid);
-        } catch {
-          // Continue returning stats
-        }
+        } catch { /* non-blocking */ }
       }
 
       const refRoot = (await fbGet(env, `referrals/${uid}`)) || {};
@@ -889,7 +905,6 @@ async function handleRequest(request, env) {
       });
     }
 
-    // 15. Referral: Acknowledge Midnight Payout Popup
     if (path === '/api/referral/ack-popup' && method === 'POST') {
       await fbPatch(env, `players/${uid}`, { pendingReferralPopup: null });
       return jsonRes({ ok: true });
@@ -902,12 +917,6 @@ async function handleRequest(request, env) {
 }
 
 export default {
-  async fetch(request, env, ctx) {
-    return handleRequest(request, env, ctx);
-  },
-
-  async scheduled(event, env, ctx) {
-    // Runs automatically at 21:00 UTC = 00:00 (12:00 AM) Syria Time (UTC+3)
-    ctx.waitUntil(runMidnightReferralSettlement(env));
-  }
+  async fetch(request, env, ctx) { return handleRequest(request, env, ctx); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(runMidnightReferralSettlement(env)); }
 };
