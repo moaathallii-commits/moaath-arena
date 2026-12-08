@@ -24,11 +24,11 @@ on:
       version_name:
         description: 'Version Name'
         required: true
-        default: '1.0.0'
+        default: '1.1.0'
       version_code:
-        description: 'Version Code (>= 200)'
+        description: 'Version Code (>= 201)'
         required: true
-        default: '200'
+        default: '201'
 
 concurrency:
   group: android-build-${{ github.ref }}
@@ -39,8 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BUILD_FLAVOR: ${{ github.event.inputs.flavor || 'direct' }}
-      VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
-      VERSION_CODE: ${{ github.event.inputs.version_code || '200' }}
+      VERSION_NAME: ${{ github.event.inputs.version_name || '1.1.0' }}
+      VERSION_CODE: ${{ github.event.inputs.version_code || '201' }}
       ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
     steps:
       - name: Checkout repository
@@ -92,10 +92,8 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
             echo "has_keystore=true" >> "$GITHUB_OUTPUT"
-            echo "Decoded release.keystore"
           else
             echo "has_keystore=false" >> "$GITHUB_OUTPUT"
-            echo "No ANDROID_KEYSTORE_BASE64 secret set; building unsigned."
           fi
 
       - name: Build Direct APK or Play AAB

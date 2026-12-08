@@ -3,9 +3,13 @@ name: Deploy Web Beta Preview
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - 'worker/**'
-      - 'wrangler.toml'
+    paths:
+      - 'index.html'
+      - 'manifest.json'
+      - 'sw.js'
+      - 'css/**'
+      - 'js/**'
+      - 'scripts/prepare_www.mjs'
   workflow_dispatch:
 
 permissions:
@@ -35,8 +39,8 @@ jobs:
       - name: Prepare www bundle
         env:
           BUILD_FLAVOR: direct
-          VERSION_NAME: '1.0.0'
-          VERSION_CODE: '200'
+          VERSION_NAME: '1.1.0'
+          VERSION_CODE: '201'
         run: node scripts/prepare_www.mjs
 
       - name: Configure Pages
