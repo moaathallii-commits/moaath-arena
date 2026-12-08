@@ -78,6 +78,20 @@
     <!-- Low-HP Red Danger Pulse Edge Vignette -->
     <div id="hud-low-hp-vignette" class="hidden"></div>
 
+    <!-- Roll-In Stage Intro Banner -->
+    <div id="hud-ready-banner" class="ready-banner hidden">
+      <span id="ready-banner-text">استعد...</span>
+    </div>
+
+    <!-- Commander Tactical Radio Comms Pop-In -->
+    <div id="hud-comms-bar" class="comms-bar hidden">
+      <img id="comms-avatar" src="assets/commanders/avatars/av_cmd_01.webp" alt="" />
+      <div class="comms-body">
+        <strong id="comms-name">طارق</strong>
+        <span id="comms-text">الضربة الخاصة جاهزة!</span>
+      </div>
+    </div>
+
     <!-- Cinematic Boss Warning Banner -->
     <div id="hud-boss-banner" class="hidden">
       <div class="boss-banner-stripe">
@@ -181,6 +195,7 @@
     <!-- Stage Result Modal (Drawn Frame) -->
     <div id="modal-result" class="modal-backdrop hidden">
       <div class="modal-card result-drawn-card">
+        <div id="result-stars-row" class="result-stars-row hidden"></div>
         <h2 id="result-title" class="result-title">نصر!</h2>
         <div id="result-details"></div>
         <div class="modal-actions">
