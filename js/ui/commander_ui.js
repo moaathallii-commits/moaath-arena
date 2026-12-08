@@ -1,7 +1,7 @@
 /**
- * Infinite Evolution — All 7 Commanders Deck, 20-Evo Strike Upgrade & 3-Branch Skill Tree
+ * Infinite Evolution — All 7 Commanders Deck with Tactile 3D Buttons & Skill Tree
  */
-import { t, localizeName, getLang } from '../config/i18n.js';
+import { t, localizeName, localizeTier, getLang } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { calcCommanderUpgradeCost, getStrikeVisualTier, getStrikeSpriteForLevel } from '../config/commanders.js';
 import { BUILD_META } from '../config/build_meta.js';
@@ -65,16 +65,16 @@ export class CommanderUI {
         <div class="cmd-hero-top">
           <img src="${sel.portrait}" alt="${localizeName(sel)}" class="cmd-hero-portrait" />
           <div class="cmd-hero-info">
-            <span class="tier-badge ${sel.tier}">${sel.tier.toUpperCase()}</span>
+            <span class="tier-pill-tag ${sel.tier}">${localizeTier(sel.tier)}</span>
             <h3>${localizeName(sel)}</h3>
             <div class="passive-chips">
               ${chips.map((ch) => `<span class="passive-chip">${ch}</span>`).join('')}
             </div>
             <div class="cmd-ult-box">
-              <small>${t('ultLabel')} (${t('strikeEvoLabel')} ${evoTier}/20)</small>
+              <small>${t('ultLabel')} • ${t('strikeEvoLabel')} <span dir="ltr">${evoTier}/20</span></small>
               <strong>${ultName}</strong>
             </div>
-            <button class="btn-mini" id="btn-cmd-test-voice">🔊 ${t('testVoiceStrike')}</button>
+            <button class="btn-3d btn-3d-dark btn-3d-compact" id="btn-cmd-test-voice">🔊 ${t('testVoiceStrike')}</button>
           </div>
         </div>
 
@@ -82,19 +82,21 @@ export class CommanderUI {
 
         <div class="cmd-action-row">
           ${ownedSel ? `
-            <button class="btn-cyan ${isEquipped ? 'disabled' : ''}" id="btn-cmd-equip" ${isEquipped ? 'disabled' : ''}>
-              ${isEquipped ? t('activeCommander') : t('selectCommander')}
+            <button class="btn-3d btn-3d-cyan" id="btn-cmd-equip" ${isEquipped ? 'disabled' : ''}>
+              ${isEquipped ? '✓ ' + t('activeCommander') : t('selectCommander')}
             </button>
-            <button class="btn-gold" id="btn-cmd-upgrade">
-              ${t('upgradeStrike')} (${t('levelShort')} ${strikeLv} → ${strikeLv + 1} • ${upCost})
+            <button class="btn-3d btn-3d-gold" id="btn-cmd-upgrade">
+              <span>${t('upgradeStrike')} • ${t('levelShort')} ${strikeLv}</span>
+              <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${upCost.toLocaleString()}</span>
             </button>
           ` : `
-            <button class="btn-gold" id="btn-cmd-buy">
-              ${t('unlockCommander')} (${sel.coinPrice.toLocaleString()} ${t('coinUnit')})
+            <button class="btn-3d btn-3d-gold" id="btn-cmd-buy">
+              <span>${t('unlockCommander')}</span>
+              <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${sel.coinPrice.toLocaleString()}</span>
             </button>
             ${allowDirectFlavor && sel.directPriceSyp > 0 ? `
-              <button class="btn-direct" id="btn-cmd-direct">
-                ${t('directBuy')} (${Number(sel.directPriceSyp).toLocaleString()} ${t('sypUnit')})
+              <button class="btn-3d btn-3d-green" id="btn-cmd-direct">
+                ${t('directBuy')} • ${Number(sel.directPriceSyp).toLocaleString()} ${t('sypUnit')}
               </button>
             ` : ''}
           `}
@@ -123,7 +125,7 @@ export class CommanderUI {
                   <strong>${br.name}</strong>
                   <small>${br.desc}</small>
                 </div>
-                <button class="btn-gold-sm" data-branch="${br.key}" ${availPts <= 0 ? 'disabled' : ''}>+1</button>
+                <button class="btn-3d btn-3d-gold btn-3d-compact" data-branch="${br.key}" ${availPts <= 0 ? 'disabled' : ''}>+1</button>
               </div>
             `).join('')}
           </div>
@@ -135,17 +137,13 @@ export class CommanderUI {
   }
 
   _bindEvents(sel, strikeLv) {
-    const showToast = (msg, ok = false) => {
+    const showToast = (msg) => {
       const el = document.getElementById('cmd-toast');
-      if (el) { el.className = `form-msg ${ok ? 'ok' : 'err'}`; el.textContent = msg; }
+      if (el) { el.className = 'form-msg err'; el.textContent = msg; }
     };
 
     this.root.querySelectorAll('[data-pick-cmd]').forEach((b) => {
-      b.addEventListener('click', () => {
-        this.selectedId = b.dataset.pickCmd;
-        audio.playCoin();
-        this.render();
-      });
+      b.addEventListener('click', () => { this.selectedId = b.dataset.pickCmd; audio.playClick(); this.render(); });
     });
 
     document.getElementById('btn-cmd-test-voice')?.addEventListener('click', () => {
@@ -162,14 +160,8 @@ export class CommanderUI {
     });
 
     document.getElementById('btn-cmd-buy')?.addEventListener('click', async () => {
-      try {
-        await api.buyCommander(sel.id);
-        audio.playUpgrade();
-        audio.speakCommander(sel);
-        this.render();
-      } catch (err) {
-        showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message);
-      }
+      try { await api.buyCommander(sel.id); audio.playUpgrade(); audio.speakCommander(sel); this.render(); }
+      catch (err) { showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message); }
     });
 
     document.getElementById('btn-cmd-direct')?.addEventListener('click', () => {
@@ -180,24 +172,14 @@ export class CommanderUI {
     });
 
     document.getElementById('btn-cmd-upgrade')?.addEventListener('click', async () => {
-      try {
-        await api.upgradeCommander(sel.id);
-        audio.playUpgrade();
-        this.render();
-      } catch (err) {
-        showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message);
-      }
+      try { await api.upgradeCommander(sel.id); audio.playUpgrade(); this.render(); }
+      catch (err) { showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message); }
     });
 
     this.root.querySelectorAll('[data-branch]').forEach((b) => {
       b.addEventListener('click', async () => {
-        try {
-          await api.unlockSkillNode(sel.id, b.dataset.branch);
-          audio.playUpgrade();
-          this.render();
-        } catch (err) {
-          showToast(err.message);
-        }
+        try { await api.unlockSkillNode(sel.id, b.dataset.branch); audio.playUpgrade(); this.render(); }
+        catch (err) { showToast(err.message); }
       });
     });
   }

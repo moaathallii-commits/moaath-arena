@@ -1,5 +1,5 @@
 /**
- * Infinite Evolution — Unified Shop (5 Coin Packs + Instant Charge + Sham Cash Direct Flow)
+ * Infinite Evolution — AAA 2-Column Loot Crate Shop (Pure SYP Direct Pricing)
  */
 import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
@@ -7,11 +7,18 @@ import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 
+const PACK_ART = {
+  pack_starter: 'assets/pickups/pk_coin.webp',
+  pack_driver: 'assets/pickups/pk_crate_std.webp',
+  pack_pro: 'assets/pickups/pk_crate_std.webp',
+  pack_elite: 'assets/pickups/pk_crate_vip.webp',
+  pack_legend: 'assets/pickups/pk_crate_leg.webp'
+};
+
 export class ShopUI {
   constructor() {
     this.root = document.getElementById('tab-shop');
     this.shamModal = document.getElementById('modal-sham-cash');
-    this.pendingOrder = null;
   }
 
   render() {
@@ -20,23 +27,27 @@ export class ShopUI {
     const packs = IE_REGISTRY.coinPacks || [];
     const isDirect = BUILD_META.flavor !== 'play';
 
-    const packsHtml = packs.map((pk) => `
-      <div class="shop-pack-card ${pk.bonusPct >= 17 ? 'featured' : ''}">
-        <div class="pack-left">
-          <img src="assets/pickups/pk_coin.webp" alt="Coins" />
-          <div>
-            <strong>${localizeName(pk)}</strong>
-            <div class="pack-coins gold" dir="ltr">+${pk.coins.toLocaleString()} ${t('coinUnit')}</div>
-          </div>
-        </div>
-        <div class="pack-right">
+    const packsHtml = packs.map((pk) => {
+      const art = PACK_ART[pk.id] || 'assets/pickups/pk_crate_std.webp';
+      const isLegend = pk.id === 'pack_legend';
+      const isPopular = pk.id === 'pack_pro' || pk.id === 'pack_elite';
+      const ribbon = isLegend ? t('shopBestTag') : (pk.id === 'pack_elite' ? t('shopPopularTag') : '');
+
+      return `
+        <div class="shop-crate-card ${isLegend ? 'legend-span' : ''} ${isPopular ? 'popular' : ''}">
+          ${ribbon ? `<span class="shop-ribbon ${isLegend ? 'gold-rib' : ''}">${ribbon}</span>` : ''}
           ${pk.bonusPct > 0 ? `<span class="bonus-pill" dir="ltr">+${pk.bonusPct}%</span>` : ''}
-          <button class="btn-gold-sm" data-pack="${pk.id}">
+          <div class="crate-art-wrap">
+            <img src="${art}" alt="${localizeName(pk)}" />
+          </div>
+          <div class="crate-name">${localizeName(pk)}</div>
+          <div class="crate-amount gold"><span dir="ltr">+${pk.coins.toLocaleString()}</span> ${t('coinUnit')}</div>
+          <button class="btn-3d btn-3d-gold" style="width:100%" data-pack="${pk.id}">
             ${Number(pk.syp).toLocaleString()} ${t('sypUnit')}
           </button>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
 
     this.root.innerHTML = `
       <div class="panel-header">
@@ -46,24 +57,24 @@ export class ShopUI {
 
       <div id="shop-toast" class="form-msg"></div>
 
-      <div class="shop-card">
+      <div class="shop-instant-card">
         <div class="instant-head">
           <img src="assets/pickups/pk_instant_charge.webp" alt="Instant Charge" />
           <div>
             <h3>${t('shopInstantTitle')}</h3>
             <p class="panel-sub">${t('shopInstantDesc')}</p>
-            <div class="cyan">${t('owned')}: <strong>${p.instantCharges || 0}</strong></div>
+            <div class="cyan" style="font-size:12px;font-weight:800">${t('owned')}: <strong dir="ltr">${p.instantCharges || 0}</strong></div>
           </div>
         </div>
-        <div class="gear-btn-row" style="margin-top:10px">
-          <button class="btn-cyan-sm" id="btn-buy-ic-1">${t('buy1Charge')}</button>
-          ${isDirect ? `<button class="btn-gold-sm" id="btn-buy-ic-10">${t('buy10Charge')}</button>` : ''}
+        <div class="dock-actions-row" style="margin-top:10px">
+          <button class="btn-3d btn-3d-cyan" id="btn-buy-ic-1">${t('buy1Charge')}</button>
+          ${isDirect ? `<button class="btn-3d btn-3d-gold" id="btn-buy-ic-10">${t('buy10Charge')}</button>` : ''}
         </div>
       </div>
 
       ${isDirect ? `
         <div class="shop-section-title">${t('shopPacksTitle')}</div>
-        <div class="shop-packs-list">${packsHtml}</div>
+        <div class="shop-crate-grid">${packsHtml}</div>
       ` : ''}
     `;
 
@@ -76,7 +87,7 @@ export class ShopUI {
       try {
         await api.buyInstantCharge(1);
         audio.playUpgrade();
-        showToast('✓ +1 Instant Charge', true);
+        showToast('✓ +1', true);
         this.render();
       } catch (err) {
         showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message);
@@ -84,22 +95,17 @@ export class ShopUI {
     });
 
     document.getElementById('btn-buy-ic-10')?.addEventListener('click', () => {
-      this.openShamCashModal({
-        kind: 'instant_charge_10',
-        targetId: 'ic_pack_10',
-        label: t('buy10Charge'),
-        usd: 1.5,
-        syp: 225
-      });
+      this.openShamCashModal({ kind: 'instant_charge_10', targetId: 'ic_pack_10', label: t('buy10Charge'), usd: 1.5, syp: 225 });
     });
 
     this.root.querySelectorAll('[data-pack]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        audio.playClick();
         const pk = packs.find((x) => x.id === btn.dataset.pack);
         if (pk) {
           this.openShamCashModal({
             kind: 'coins', targetId: pk.id,
-            label: `${localizeName(pk)} (${pk.coins} ${t('coinUnit')})`,
+            label: `${localizeName(pk)} (+${pk.coins.toLocaleString()} ${t('coinUnit')})`,
             usd: pk.usd, syp: pk.syp
           });
         }
@@ -109,15 +115,13 @@ export class ShopUI {
 
   openShamCashModal(order) {
     if (!this.shamModal || !order) return;
-    this.pendingOrder = order;
     const wallet = IE_REGISTRY.liveConfig?.sham_cash_wallet || {
       name: 'معاذ العلي', id: 'da3e13cd8a2ef2af282445e148df9599', whatsapp: '963965461504'
     };
-
     document.getElementById('sham-title').textContent = t('shamModalTitle');
     document.getElementById('sham-item-summary').innerHTML = `
       <strong>${order.label}</strong>
-      <div class="gold">${Number(order.syp).toLocaleString()} ${t('sypUnit')}</div>
+      <div class="gold" style="font-size:18px;font-weight:900;margin-top:4px">${Number(order.syp).toLocaleString()} ${t('sypUnit')}</div>
     `;
     document.getElementById('sham-wallet-name').textContent = `${t('shamWalletOwner')}: ${wallet.name}`;
     document.getElementById('sham-wallet-id').textContent = wallet.id;

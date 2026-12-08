@@ -1,9 +1,5 @@
 /**
- * Infinite Evolution — Smart 2% Referral Hub & Midnight Payout Celebration Modal (v1.1.0 Polished)
- * Video 2 Fixes:
- *  - 0ms instant render from cached/fallback state (NO blank screen while fetching!)
- *  - dir="ltr" on all signed numbers (+0.00 renders cleanly in Arabic RTL!)
- *  - Crisp inline SVG clock icon & 3-step visual mini-guide
+ * Infinite Evolution — Holographic VIP Smart 2% Referral Hub & Midnight Payout Modal
  */
 import { bus } from '../core/event_bus.js';
 import { t, getLang } from '../config/i18n.js';
@@ -36,14 +32,12 @@ export class ReferralUI {
   }
 
   async refresh() {
-    // Video 2 Fix: Render immediately from cached/instant state in 0ms!
     if (!this.stats) {
       this.stats = api.getInstantReferralFallback();
       this.nextPayoutAtMs = this.stats.nextPayoutAtMs;
       this.render();
       this._startCountdown();
     }
-    // Seamless live sync in background
     const live = await api.getReferralStats();
     this.stats = live;
     this.nextPayoutAtMs = live?.nextPayoutAtMs || (Date.now() + 3600000);
@@ -78,7 +72,7 @@ export class ReferralUI {
             </div>
             <div class="ref-nums">
               <span class="cyan" dir="ltr">+${Number(f.todayContributed || 0).toFixed(2)}</span>
-              <small class="muted" dir="ltr">${Number(f.totalContributed || 0).toFixed(2)} ${t('coinUnit')}</small>
+              <small class="muted"><span dir="ltr">${Number(f.totalContributed || 0).toFixed(2)}</span> ${t('coinUnit')}</small>
             </div>
           </div>
         `).join('')
@@ -91,7 +85,7 @@ export class ReferralUI {
               <strong>${this._escape(h.dayKey)}</strong>
               <small class="muted">${h.activeFriendsCount || 0} ${t('refPopupFriends')}</small>
             </div>
-            <strong class="gold" dir="ltr">+${h.amountCoins} ${t('coinUnit')}</strong>
+            <strong class="gold"><span dir="ltr">+${h.amountCoins}</span> ${t('coinUnit')}</strong>
           </div>
         `).join('')
       : `<div class="ref-empty">${t('refNoHistory')}</div>`;
@@ -110,14 +104,15 @@ export class ReferralUI {
         <div class="ref-step"><span>3</span>${t('refStep3')}</div>
       </div>
 
-      ${st.isGuest ? `<div class="alert-banner warn">${t('refGuestWarn')}</div>` : ''}
+      ${st.isGuest ? `<div class="slim-guest-pill">⚡ ${t('refGuestWarn')}</div>` : ''}
 
-      <div class="ref-code-card">
+      <div class="ref-holo-card">
+        <div class="ref-holo-badge">VIP 2%</div>
         <div class="ref-code-label">${t('refYourCode')}</div>
         <div class="ref-code-value" dir="ltr">${this._escape(st.referralCode)}</div>
         <div class="ref-code-actions">
-          <button class="btn-gold" id="btn-ref-copy">${t('refCopy')}</button>
-          <button class="btn-wa" id="btn-ref-wa">${t('refShareWa')}</button>
+          <button class="btn-3d btn-3d-gold" id="btn-ref-copy">${t('refCopy')}</button>
+          <button class="btn-3d btn-3d-green" id="btn-ref-wa">${t('refShareWa')}</button>
         </div>
       </div>
 
@@ -148,7 +143,7 @@ export class ReferralUI {
       ${Number(st.carryOverFloat || 0) > 0 ? `
         <div class="ref-carry-pill">
           <span>${t('refCarryOver')}:</span>
-          <strong dir="ltr">+${Number(st.carryOverFloat).toFixed(2)} ${t('coinUnit')}</strong>
+          <strong class="gold"><span dir="ltr">+${Number(st.carryOverFloat).toFixed(2)}</span> ${t('coinUnit')}</strong>
         </div>
       ` : ''}
 
@@ -159,7 +154,7 @@ export class ReferralUI {
           : `
             <div class="ref-bind-row">
               <input id="input-ref-bind" type="text" maxlength="16" dir="ltr" placeholder="${t('refBindPlaceholder')}" />
-              <button class="btn-cyan" id="btn-ref-bind">${t('refBindBtn')}</button>
+              <button class="btn-3d btn-3d-cyan btn-3d-compact" id="btn-ref-bind">${t('refBindBtn')}</button>
             </div>
             <div id="ref-bind-msg" class="form-msg"></div>
           `
@@ -174,7 +169,7 @@ export class ReferralUI {
       <div class="ref-section-card">
         <div class="ref-sec-head">
           <h3>${t('refHistoryTitle')}</h3>
-          <button class="btn-mini" id="btn-ref-preview-popup">${t('refPreviewModal')}</button>
+          <button class="btn-3d btn-3d-dark btn-3d-compact" id="btn-ref-preview-popup">${t('refPreviewModal')}</button>
         </div>
         <div class="ref-list">${historyHtml}</div>
       </div>

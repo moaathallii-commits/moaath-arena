@@ -1,38 +1,53 @@
 /**
- * Infinite Evolution — Drawn In-Game HUD, Instant Charge, 5-Second Revive & Result Modal
+ * Infinite Evolution — AAA Circular Dual-Thumb HUD, Combo Meter, Boss Banner & 5s Revive
  */
+import { bus } from '../core/event_bus.js';
 import { t, localizeName } from '../config/i18n.js';
 import { api } from '../net/api_client.js';
+
+const RING_CIRCUMFERENCE = 2 * Math.PI * 30; // r=30 -> 188.5
 
 export class HudUI {
   constructor(gameLoop, handlers = {}) {
     this.game = gameLoop;
     this.handlers = handlers;
     this.reviveTimerId = null;
+    this.bossBannerTimer = null;
 
     this.elHud = document.getElementById('hud-layer');
+    this.elLowHp = document.getElementById('hud-low-hp-vignette');
     this.elHpFill = document.getElementById('hud-hp-fill');
     this.elHpText = document.getElementById('hud-hp-text');
     this.elStageProg = document.getElementById('hud-stage-prog');
     this.elStageText = document.getElementById('hud-stage-text');
+    this.elStageSkull = document.getElementById('hud-stage-skull');
     this.elCoinsText = document.getElementById('hud-coins-text');
+    this.elComboBox = document.getElementById('hud-combo-box');
+    this.elComboVal = document.getElementById('hud-combo-val');
+    this.elComboFill = document.getElementById('hud-combo-fill');
+    this.elBossBanner = document.getElementById('hud-boss-banner');
     this.elBossWrap = document.getElementById('hud-boss-wrap');
     this.elBossName = document.getElementById('hud-boss-name');
     this.elBossFill = document.getElementById('hud-boss-fill');
     this.elBossTimer = document.getElementById('hud-boss-timer');
-    this.elNitroFill = document.getElementById('hud-nitro-fill');
+
+    // Symmetrical Circular Controls (Turbo Left, Instant + Ult Right)
     this.elNitroBtn = document.getElementById('btn-hud-nitro');
+    this.elNitroArc = document.getElementById('hud-nitro-arc');
+    this.elNitroLbl = document.getElementById('hud-nitro-lbl');
     this.elUltBtn = document.getElementById('btn-hud-ult');
     this.elUltImg = document.getElementById('hud-ult-img');
     this.elUltPct = document.getElementById('hud-ult-pct');
     this.elInstantBtn = document.getElementById('btn-hud-instant');
     this.elInstantCount = document.getElementById('hud-instant-count');
     this.elPauseBtn = document.getElementById('btn-hud-pause');
+
     this.elPauseModal = document.getElementById('modal-pause');
     this.elReviveModal = document.getElementById('modal-revive');
     this.elResultModal = document.getElementById('modal-result');
 
     this._bindEvents();
+    bus.on('boss:warning', ({ boss }) => this.showBossBanner(boss));
   }
 
   _bindEvents() {
@@ -51,31 +66,44 @@ export class HudUI {
     });
   }
 
-  /**
-   * Video 1 Fix: resets HUD immediately BEFORE network/startStage so old stage values never flash!
-   */
   resetForStage(stageNum) {
     if (this.elHpFill) this.elHpFill.style.width = '100%';
     if (this.elHpText) this.elHpText.textContent = '...';
     if (this.elStageProg) this.elStageProg.style.width = '0%';
     if (this.elStageText) this.elStageText.textContent = `${t('stageLabel')} ${stageNum}`;
     if (this.elCoinsText) this.elCoinsText.textContent = '0';
+    if (this.elNitroLbl) this.elNitroLbl.textContent = t('hudTurbo');
+    this.elLowHp?.classList.add('hidden');
+    this.elComboBox?.classList.add('hidden');
+    this.elBossBanner?.classList.add('hidden');
     this.elBossWrap?.classList.add('hidden');
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
     this.elPauseModal?.classList.add('hidden');
   }
 
-  show() {
-    this.elHud?.classList.remove('hidden');
-  }
+  show() { this.elHud?.classList.remove('hidden'); }
 
   hide() {
     this._clearReviveTimer();
+    if (this.bossBannerTimer) clearTimeout(this.bossBannerTimer);
     this.elHud?.classList.add('hidden');
+    this.elLowHp?.classList.add('hidden');
+    this.elBossBanner?.classList.add('hidden');
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
     this.elPauseModal?.classList.add('hidden');
+  }
+
+  showBossBanner(boss) {
+    if (!this.elBossBanner) return;
+    if (this.bossBannerTimer) clearTimeout(this.bossBannerTimer);
+    document.getElementById('boss-banner-title').textContent = t('bossIncomingTitle');
+    document.getElementById('boss-banner-sub').textContent = boss ? localizeName(boss) : t('bossIncomingSub');
+    this.elBossBanner.classList.remove('hidden');
+    this.bossBannerTimer = setTimeout(() => {
+      this.elBossBanner?.classList.add('hidden');
+    }, 2400);
   }
 
   showPause(flag) {
@@ -93,16 +121,32 @@ export class HudUI {
   update(snap) {
     if (!snap) return;
     const hpPct = Math.max(0, Math.min(100, (snap.hp / Math.max(1, snap.maxHp)) * 100));
-    if (this.elHpFill) this.elHpFill.style.width = `${hpPct.toFixed(1)}%`;
+    if (this.elHpFill) {
+      this.elHpFill.style.width = `${hpPct.toFixed(1)}%`;
+      this.elHpFill.classList.toggle('danger', Boolean(snap.lowHp));
+    }
     if (this.elHpText) {
       const shTxt = snap.openingShield > 0 ? ` (+${Math.ceil(snap.openingShield)})` : '';
       this.elHpText.textContent = `${Math.ceil(snap.hp)}/${snap.maxHp}${shTxt}`;
     }
+    this.elLowHp?.classList.toggle('hidden', !snap.lowHp);
 
     if (this.elStageProg) this.elStageProg.style.width = `${(snap.progress * 100).toFixed(1)}%`;
     if (this.elStageText) this.elStageText.textContent = `${t('stageLabel')} ${snap.stage}`;
+    this.elStageSkull?.classList.toggle('hidden', !snap.hasBoss);
     if (this.elCoinsText) this.elCoinsText.textContent = String(snap.roadCoins);
 
+    // Combo Multiplier Badge
+    if (this.elComboBox) {
+      const showCombo = snap.combo >= 2;
+      this.elComboBox.classList.toggle('hidden', !showCombo);
+      if (showCombo) {
+        if (this.elComboVal) this.elComboVal.textContent = `${t('comboLabel')} x${snap.combo}`;
+        if (this.elComboFill) this.elComboFill.style.width = `${Math.round(snap.comboRatio * 100)}%`;
+      }
+    }
+
+    // Boss HP Bar
     if (snap.bossActive && snap.bossName) {
       this.elBossWrap?.classList.remove('hidden');
       if (this.elBossName) this.elBossName.textContent = localizeName(snap.bossName);
@@ -116,19 +160,25 @@ export class HudUI {
       this.elBossWrap?.classList.add('hidden');
     }
 
-    const nPct = Math.max(0, Math.min(100, (snap.nitro / Math.max(1, snap.maxNitro)) * 100));
-    if (this.elNitroFill) this.elNitroFill.style.height = `${nPct.toFixed(1)}%`;
+    // Symmetrical Circular Turbo Ring
+    const nRatio = Math.max(0, Math.min(1, snap.nitro / Math.max(1, snap.maxNitro)));
+    if (this.elNitroArc) {
+      this.elNitroArc.style.strokeDasharray = `${RING_CIRCUMFERENCE.toFixed(1)}`;
+      this.elNitroArc.style.strokeDashoffset = `${(RING_CIRCUMFERENCE * (1 - nRatio)).toFixed(1)}`;
+    }
+    if (this.elNitroLbl) this.elNitroLbl.textContent = t('hudTurbo');
     this.elNitroBtn?.classList.toggle('ready', snap.nitro >= 25 && !snap.nitroActive);
     this.elNitroBtn?.classList.toggle('active', Boolean(snap.nitroActive));
 
+    // Circular Ultimate Ring
     if (this.elUltImg) {
       const wantSrc = snap.ultReady ? 'assets/ui/hud/hud_ult_ring_ready.webp' : 'assets/ui/hud/hud_ult_ring_charge.webp';
       if (!this.elUltImg.src.endsWith(wantSrc)) this.elUltImg.src = wantSrc;
     }
-    if (this.elUltPct) this.elUltPct.textContent = snap.ultReady ? 'ULT!' : `${Math.floor(snap.ultProgress * 100)}%`;
+    if (this.elUltPct) this.elUltPct.textContent = snap.ultReady ? t('hudUlt') : `${Math.floor(snap.ultProgress * 100)}%`;
     this.elUltBtn?.classList.toggle('ready', Boolean(snap.ultReady));
 
-    // Instant Charge HUD Button (shows when player owns >= 1 and Ult is not ready yet)
+    // Instant Charge button cleanly positioned beside Ultimate
     if (this.elInstantBtn) {
       const showInst = snap.instantCharges > 0 && !snap.ultReady;
       this.elInstantBtn.classList.toggle('hidden', !showInst);
@@ -140,13 +190,9 @@ export class HudUI {
     if (this.reviveTimerId) { clearInterval(this.reviveTimerId); this.reviveTimerId = null; }
   }
 
-  /**
-   * UX #4: 5-Second Revive Modal (Ad Free OR 30 Coins, once per run)
-   */
   showReviveOffer(runId) {
     if (!this.elReviveModal) { this.game.declineRevive(); return; }
     this._clearReviveTimer();
-
     document.getElementById('revive-title').textContent = t('reviveTitle');
     document.getElementById('revive-desc').textContent = t('reviveDesc');
     const btnAd = document.getElementById('btn-revive-ad');
@@ -178,25 +224,15 @@ export class HudUI {
     btnAd.onclick = async () => {
       this._clearReviveTimer();
       this.elReviveModal.classList.add('hidden');
-      try {
-        await api.reviveRun(runId, 'ad');
-        this.game.applyRevive(0.5);
-      } catch {
-        this.game.declineRevive();
-      }
+      try { await api.reviveRun(runId, 'ad'); this.game.applyRevive(0.5); }
+      catch { this.game.declineRevive(); }
     };
-
     btnCoins.onclick = async () => {
       this._clearReviveTimer();
       this.elReviveModal.classList.add('hidden');
-      try {
-        await api.reviveRun(runId, 'coins');
-        this.game.applyRevive(0.5);
-      } catch {
-        this.game.declineRevive();
-      }
+      try { await api.reviveRun(runId, 'coins'); this.game.applyRevive(0.5); }
+      catch { this.game.declineRevive(); }
     };
-
     btnSkip.onclick = closeAndDecline;
   }
 
@@ -223,20 +259,20 @@ export class HudUI {
         ${victory && clearBonus > 0 ? `
         <div class="res-row">
           <span>${t('stageClearBonus')}</span>
-          <strong class="gold" dir="ltr">+${clearBonus} ${t('coinUnit')}</strong>
+          <strong class="gold"><span dir="ltr">+${clearBonus}</span> ${t('coinUnit')}</strong>
         </div>` : ''}
         <div class="res-row">
           <span>${victory ? t('roadCoins') : t('fairConsolation')}</span>
-          <strong class="gold" dir="ltr">+${roadAwarded} ${t('coinUnit')}</strong>
+          <strong class="gold"><span dir="ltr">+${roadAwarded}</span> ${t('coinUnit')}</strong>
         </div>
         ${bossBonus > 0 ? `
         <div class="res-row bonus">
           <span>${t('firstBossBonus')}</span>
-          <strong class="cyan" dir="ltr">+${bossBonus} ${t('coinUnit')}</strong>
+          <strong class="cyan"><span dir="ltr">+${bossBonus}</span> ${t('coinUnit')}</strong>
         </div>` : ''}
         <div class="res-row total">
           <span>${t('totalReward')}</span>
-          <strong class="gold" dir="ltr">+${total} ${t('coinUnit')}</strong>
+          <strong class="gold"><span dir="ltr">+${total}</span> ${t('coinUnit')}</strong>
         </div>
       `;
     }

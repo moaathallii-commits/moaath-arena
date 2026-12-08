@@ -1,16 +1,12 @@
 /**
- * Infinite Evolution — Full 155-Item Garage UI (Phase 2 Pro-Gamer UX)
- * Video 2 Fixes + Phase 2 UX:
- *  - Persistent Live Preview Canvas (NEVER flickers/restarts when switching slots or upgrading!)
- *  - Interactive Preview of LOCKED VIP/Legendary items right in the live firing canvas!
- *  - UX #1: Upgrade Salvage (70% Free / 90% Ad)
- *  - UX #2: Free 24h Test Drive on locked VIP/Legendary items
- *  - UX #3: FTUE glowing pulse on affordable upgrades
- *  - UX #5: Auto-Equip Best button + Clear Green/Red comparison deltas (Arabic labels, zero PWR!)
+ * Infinite Evolution — Radical AAA Garage UI (v1.2.0)
+ *  - Sticky Live Firing Showroom pinned at top (NEVER disappears while scrolling 155 items!)
+ *  - Unified Action Dock directly beneath Showroom with clean Tactile 3D Buttons (zero parentheses!)
+ *  - Bright Drawn Card Frames (frame_card_std/vip/leg) + Localized Arabic Rarity Tags + Clear Comparisons
  */
-import { t, localizeName } from '../config/i18n.js';
+import { t, localizeName, localizeTier, getLang } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcUpgradeCost, calcScaledPower, getPrimaryDisplayStat, scoreItemPower } from '../config/catalog.js';
+import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
@@ -30,17 +26,18 @@ export class GarageUI {
     this.salvageModal = document.getElementById('modal-salvage');
     this.slot = 'primary';
     this.tierFilter = 'all';
-    this.previewItemId = null; // Allows inspecting locked VIP/Leg items live!
+    this.selectedItemId = null;
     this.previewRenderer = null;
     this.shellInitialized = false;
   }
 
   enter() {
     this._ensureShell();
-    this.renderBody();
+    this._ensureValidSelection();
+    this.renderDockAndGrid();
     const canvas = document.getElementById('garage-preview-canvas');
     if (canvas) {
-      if (!this.previewRenderer) this.previewRenderer = new GaragePreviewRenderer(canvas);
+      if (!this.previewRenderer) this.previewRenderer = new GaragePreviewRenderer(canvas, { fireEnabled: true, width: 320, height: 162 });
       this.previewRenderer.start(api.player, this._getPreviewOverride());
     }
   }
@@ -52,51 +49,69 @@ export class GarageUI {
   refresh() {
     if (!this.root || this.root.classList.contains('hidden')) return;
     this._ensureShell();
-    this.renderBody();
+    this._ensureValidSelection();
+    this.renderDockAndGrid();
     if (this.previewRenderer) {
       this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride());
     }
   }
 
+  _ensureValidSelection() {
+    const cur = this.selectedItemId ? IE_REGISTRY.items.get(this.selectedItemId) : null;
+    if (!cur || cur.slot !== this.slot) {
+      const eqId = api.player?.equipped?.[this.slot];
+      const list = IE_REGISTRY.getItemsBySlot(this.slot, this.tierFilter);
+      this.selectedItemId = (eqId && IE_REGISTRY.items.has(eqId)) ? eqId : (list[0]?.id || null);
+    }
+  }
+
   _getPreviewOverride() {
-    if (!this.previewItemId) return null;
-    const it = IE_REGISTRY.items.get(this.previewItemId);
+    if (!this.selectedItemId) return null;
+    const it = IE_REGISTRY.items.get(this.selectedItemId);
     if (!it) return null;
     return { [it.slot]: it.id };
   }
 
   /**
-   * Builds the Persistent Live Preview box ONCE so switching tabs/tiers NEVER kills the canvas!
+   * Persistent Sticky Top Showroom + Action Dock wrapper (canvas NEVER restarts when switching tabs!)
    */
   _ensureShell() {
     if (this.shellInitialized) return;
     this.shellInitialized = true;
     this.root.innerHTML = `
-      <div class="garage-preview-box">
-        <div class="preview-badge" id="garage-preview-badge">${t('livePreview')}</div>
-        <div class="preview-pattern-pill hidden" id="garage-pattern-pill"></div>
-        <canvas id="garage-preview-canvas"></canvas>
+      <div class="garage-sticky-stage">
+        <div class="garage-preview-box">
+          <div class="preview-badge" id="garage-preview-badge">${t('livePreview')}</div>
+          <div class="preview-pattern-pill hidden" id="garage-pattern-pill"></div>
+          <canvas id="garage-preview-canvas"></canvas>
+        </div>
+        <div id="garage-action-dock" class="garage-action-dock"></div>
       </div>
-      <div id="garage-dynamic-body"></div>
+      <div id="garage-catalog-area"></div>
     `;
   }
 
-  renderBody() {
-    const body = document.getElementById('garage-dynamic-body');
-    if (!body) return;
-    const p = api.player;
+  renderDockAndGrid() {
+    const dock = document.getElementById('garage-action-dock');
+    const area = document.getElementById('garage-catalog-area');
+    if (!dock || !area) return;
 
-    // Update preview badge text cleanly without touching the canvas
+    const p = api.player;
+    const sel = this.selectedItemId ? IE_REGISTRY.items.get(this.selectedItemId) : null;
+    const allowDirectFlavor = BUILD_META.flavor !== 'play';
+    const isAr = getLang() !== 'en';
+    const arrowChar = isAr ? '◀' : '→';
+
+    // 1. Update Live Showroom Badges
     const badgeEl = document.getElementById('garage-preview-badge');
     const patEl = document.getElementById('garage-pattern-pill');
-    const previewItem = this.previewItemId ? IE_REGISTRY.items.get(this.previewItemId) : null;
     if (badgeEl) {
-      if (previewItem && !p.owned?.[previewItem.id]) {
-        badgeEl.textContent = `${t('previewLockedTag')}: ${localizeName(previewItem)}`;
+      if (sel && !p.owned?.[sel.id]) {
+        badgeEl.textContent = `${t('previewLockedTag')}: ${localizeName(sel)}`;
         badgeEl.classList.add('locked-prev');
       } else if (p.activeTestDrive?.itemId) {
         const td = IE_REGISTRY.items.get(p.activeTestDrive.itemId);
-        badgeEl.textContent = `${t('testDriveActiveTag')} (${localizeName(td)})`;
+        badgeEl.textContent = `⚡ ${t('testDriveActiveTag')}: ${localizeName(td)}`;
         badgeEl.classList.add('locked-prev');
       } else {
         badgeEl.textContent = t('livePreview');
@@ -104,7 +119,7 @@ export class GarageUI {
       }
     }
 
-    const activePriId = (previewItem?.slot === 'primary' ? previewItem.id : null) || p.equipped?.primary || 'wpn_pri_std_01';
+    const activePriId = (sel?.slot === 'primary' ? sel.id : null) || p.equipped?.primary || 'wpn_pri_std_01';
     const activePri = IE_REGISTRY.items.get(activePriId);
     if (patEl && activePri) {
       const lv = p.owned?.[activePri.id]?.level || 1;
@@ -113,6 +128,88 @@ export class GarageUI {
       patEl.classList.remove('hidden');
     }
 
+    // 2. Render Unified Action Dock for the Selected Item (Large Tactile 3D Buttons!)
+    if (sel) {
+      const owned = p.owned?.[sel.id];
+      const isEquipped = p.equipped?.[sel.slot] === sel.id;
+      const isTestDriving = p.activeTestDrive?.itemId === sel.id;
+      const lv = owned ? owned.level : 1;
+      const upCost = owned ? calcUpgradeCost(sel.tier, lv) : 0;
+      const canAffordUp = owned && p.coins >= upCost;
+      const canSalvage = owned && lv > 1 && (owned.spentCoins || 0) > 0;
+
+      const eqId = p.equipped?.[sel.slot];
+      const eqItem = eqId ? IE_REGISTRY.items.get(eqId) : null;
+      const eqLv = eqId ? (p.owned?.[eqId]?.level || 1) : 1;
+      const eqPower = eqItem ? scoreItemPower(eqItem, eqLv) : 0;
+      const selPower = scoreItemPower(sel, lv);
+      const deltaPct = eqPower > 0 ? Math.round(((selPower - eqPower) / eqPower) * 100) : 0;
+
+      const statInfo = getPrimaryDisplayStat(sel, lv);
+      const nextStatInfo = owned ? getPrimaryDisplayStat(sel, lv + 1) : null;
+
+      const cdMs = (IE_REGISTRY.liveConfig?.test_drive_cooldown_hours || 24) * 3600 * 1000;
+      const tdElapsed = Date.now() - Number(p.testDriveLastAt || 0);
+      const tdReady = tdElapsed >= cdMs;
+      const tdRemain = Math.max(0, cdMs - tdElapsed);
+
+      const statHtml = nextStatInfo
+        ? `${t(statInfo.key)}: <strong>${statInfo.value}</strong> <span class="up-next">${arrowChar} ${nextStatInfo.value}</span>`
+        : `${t(statInfo.key)}: <strong>${statInfo.value}</strong>`;
+
+      const cmpHtml = (!isEquipped && eqItem)
+        ? (deltaPct >= 0
+          ? `<span class="cmp-pill up" dir="ltr">▲ +${deltaPct}%</span>`
+          : `<span class="cmp-pill down" dir="ltr">▼ ${deltaPct}%</span>`)
+        : '';
+
+      dock.innerHTML = `
+        <div class="dock-meta-row">
+          <div class="dock-title-grp">
+            <span class="tier-pill-tag ${sel.tier}">${localizeTier(sel.tier)}</span>
+            <strong>${localizeName(sel)}</strong>
+            ${owned ? `<span class="dock-lv">${t('levelShort')} ${lv}</span>` : ''}
+          </div>
+          <div class="dock-stat-grp">
+            <span>${statHtml}</span>
+            ${cmpHtml}
+          </div>
+        </div>
+
+        <div class="dock-actions-row">
+          ${owned ? `
+            <button class="btn-3d btn-3d-gold ${canAffordUp ? 'pulse-glow' : ''}" data-dock-act="upgrade" data-id="${sel.id}">
+              <span>${t('upgrade')}</span>
+              <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${upCost.toLocaleString()}</span>
+            </button>
+            <button class="btn-3d btn-3d-cyan" data-dock-act="equip" data-id="${sel.id}" ${isEquipped ? 'disabled' : ''}>
+              ${isEquipped ? '✓ ' + t('equipped') : t('equip')}
+            </button>
+            ${canSalvage ? `
+              <button class="btn-3d btn-3d-red btn-3d-icon" data-dock-act="salvage" data-id="${sel.id}" title="${t('salvageBtn')}">♻</button>
+            ` : ''}
+          ` : `
+            <button class="btn-3d btn-3d-cyan" data-dock-act="buy" data-id="${sel.id}">
+              <span>${t('buy')}</span>
+              <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${sel.coinPrice.toLocaleString()}</span>
+            </button>
+            ${allowDirectFlavor && sel.allowDirect && sel.directPriceSyp > 0 ? `
+              <button class="btn-3d btn-3d-green" data-dock-act="direct" data-id="${sel.id}">
+                <span>${Number(sel.directPriceSyp).toLocaleString()} ${t('sypUnit')}</span>
+              </button>
+            ` : ''}
+            ${(sel.tier === 'vip' || sel.tier === 'leg') ? `
+              <button class="btn-3d btn-3d-purple" data-dock-act="test-drive" data-id="${sel.id}" ${(!tdReady && !isTestDriving) ? 'disabled' : ''}>
+                ${isTestDriving ? '✓ ' + t('testDriveBtn') : (tdReady ? '⚡ ' + t('testDriveBtn') : formatHoursMin(tdRemain))}
+              </button>
+            ` : ''}
+          `}
+        </div>
+        <div id="garage-toast" class="form-msg"></div>
+      `;
+    }
+
+    // 3. Render Slot Tabs, Tier Filter, Auto-Equip & Clean Visual 2-Column Grid
     const slots = [
       { id: 'car', label: t('slotCar') },
       { id: 'primary', label: t('slotPrimary') },
@@ -128,107 +225,61 @@ export class GarageUI {
     ];
 
     const items = IE_REGISTRY.getItemsBySlot(this.slot, this.tierFilter);
-    const eqId = p.equipped?.[this.slot];
-    const eqItem = eqId ? IE_REGISTRY.items.get(eqId) : null;
-    const eqLv = eqId ? (p.owned?.[eqId]?.level || 1) : 1;
-    const eqPower = eqItem ? scoreItemPower(eqItem, eqLv) : 0;
-
-    const cdMs = (IE_REGISTRY.liveConfig?.test_drive_cooldown_hours || 24) * 3600 * 1000;
-    const tdElapsed = Date.now() - Number(p.testDriveLastAt || 0);
-    const tdReady = tdElapsed >= cdMs;
-    const tdRemain = Math.max(0, cdMs - tdElapsed);
-    const allowDirectFlavor = BUILD_META.flavor !== 'play';
-
     const cardsHtml = items.map((it) => {
       const owned = p.owned?.[it.id];
       const isEquipped = p.equipped?.[it.slot] === it.id;
-      const isPreviewing = this.previewItemId === it.id;
-      const isTestDriving = p.activeTestDrive?.itemId === it.id;
+      const isSelected = this.selectedItemId === it.id;
       const lv = owned ? owned.level : 1;
-      const upCost = owned ? calcUpgradeCost(it.tier, lv) : 0;
-      const canAffordUp = owned && p.coins >= upCost;
-      const canSalvage = owned && lv > 1 && (owned.spentCoins || 0) > 0;
-
-      const statInfo = getPrimaryDisplayStat(it, lv);
-      const nextStatInfo = owned ? getPrimaryDisplayStat(it, lv + 1) : null;
-      const itemPower = scoreItemPower(it, lv);
-      const deltaPct = eqPower > 0 ? Math.round(((itemPower - eqPower) / eqPower) * 100) : 0;
-
-      const deltaHtml = !isEquipped && eqItem
-        ? (deltaPct >= 0
-          ? `<span class="cmp-up" dir="ltr">▲ +${deltaPct}%</span>`
-          : `<span class="cmp-down" dir="ltr">▼ ${deltaPct}%</span>`)
-        : '';
-
-      const patBadge = (it.slot === 'primary' || it.slot === 'side')
-        ? `<span class="pat-tag">#${resolveWeaponPattern(it, lv).id}</span>`
-        : '';
+      const frameSrc = it.tier === 'leg'
+        ? 'assets/ui/frames/frame_card_leg.webp'
+        : it.tier === 'vip'
+          ? 'assets/ui/frames/frame_card_vip.webp'
+          : 'assets/ui/frames/frame_card_std.webp';
 
       return `
-        <div class="gear-card tier-${it.tier} ${isEquipped ? 'is-equipped' : ''} ${isPreviewing ? 'is-previewing' : ''}" data-preview-id="${it.id}">
-          <div class="gear-img-wrap">
+        <div class="gear-tile tier-${it.tier} ${isEquipped ? 'is-equipped' : ''} ${isSelected ? 'is-selected' : ''}"
+             data-select-id="${it.id}"
+             style="background-image: linear-gradient(180deg, rgba(10,18,36,0.42), rgba(7,12,24,0.86)), url('${frameSrc}')">
+          <div class="tile-top-row">
+            <span class="tier-pill-tag ${it.tier}">${localizeTier(it.tier)}</span>
+            ${isEquipped
+              ? `<span class="tile-eq-chip">★</span>`
+              : (owned ? `<span class="tile-lv-chip">${t('levelShort')} ${lv}</span>` : `<span class="tile-lock-chip">🔒</span>`)
+            }
+          </div>
+          <div class="tile-art">
             <img src="${it.asset}" alt="${localizeName(it)}" loading="lazy" />
-            <span class="tier-badge ${it.tier}">${it.tier.toUpperCase()}</span>
-            ${owned ? `<span class="lv-pill">${t('levelShort')} ${lv}</span>` : patBadge}
           </div>
-          <div class="gear-info">
-            <div class="gear-name">${localizeName(it)}</div>
-            <div class="gear-stat-row">
-              <span>${t(statInfo.key)}: <strong dir="ltr" style="display:inline-block">${statInfo.value}${nextStatInfo ? `<em class="up-next"> → ${nextStatInfo.value}</em>` : ''}</strong></span>
-              ${deltaHtml}
+          <div class="tile-foot">
+            <div class="tile-name">${localizeName(it)}</div>
+            <div class="tile-sub">
+              ${owned
+                ? `<span class="cyan">${t('levelShort')} ${lv}</span>`
+                : `<span class="gold tile-coin-tag"><img src="assets/pickups/pk_coin.webp" alt="" />${it.coinPrice.toLocaleString()}</span>`
+              }
             </div>
-          </div>
-          <div class="gear-actions">
-            ${owned ? `
-              <div class="gear-btn-row">
-                <button class="btn-mini ${isEquipped ? 'active' : ''}" data-action="equip" data-id="${it.id}" ${isEquipped ? 'disabled' : ''}>
-                  ${isEquipped ? t('equipped') : t('equip')}
-                </button>
-                ${canSalvage ? `<button class="btn-salvage" data-action="salvage" data-id="${it.id}">♻</button>` : ''}
-              </div>
-              <button class="btn-gold-sm ${canAffordUp ? 'pulse-glow' : ''}" data-action="upgrade" data-id="${it.id}">
-                ${t('upgrade')} (${upCost})
-              </button>
-            ` : `
-              <button class="btn-cyan-sm" data-action="buy" data-id="${it.id}">
-                ${t('buy')} (${it.coinPrice.toLocaleString()})
-              </button>
-              <div class="gear-btn-row">
-                ${allowDirectFlavor && it.allowDirect && it.directPriceSyp > 0 ? `
-                  <button class="btn-direct-sm" data-action="direct" data-id="${it.id}">
-                    ${Number(it.directPriceSyp).toLocaleString()} ${t('sypUnit')}
-                  </button>
-                ` : ''}
-                ${(it.tier === 'vip' || it.tier === 'leg') ? `
-                  <button class="btn-td-sm ${isTestDriving ? 'active' : ''}" data-action="test-drive" data-id="${it.id}" ${(!tdReady && !isTestDriving) ? 'disabled' : ''}>
-                    ${isTestDriving ? '✓ TD' : (tdReady ? '⚡ ' + t('testDriveBtn').split(' ')[0] : formatHoursMin(tdRemain))}
-                  </button>
-                ` : ''}
-              </div>
-            `}
           </div>
         </div>
       `;
     }).join('');
 
-    body.innerHTML = `
+    area.innerHTML = `
+      <div class="slot-tabs">
+        ${slots.map((s) => `<button class="slot-tab ${this.slot === s.id ? 'active' : ''}" data-slot="${s.id}">${s.label}</button>`).join('')}
+      </div>
       <div class="garage-toolbar">
-        <button class="btn-auto-equip" id="btn-auto-equip">⚡ ${t('autoEquipBest')}</button>
+        <button class="btn-3d btn-3d-cyan btn-3d-compact" id="btn-auto-equip">⚡ ${t('autoEquipBest')}</button>
         <div class="tier-pills">
           ${tiers.map((tr) => `<button class="tier-pill ${this.tierFilter === tr.id ? 'active' : ''}" data-tier="${tr.id}">${tr.label}</button>`).join('')}
         </div>
       </div>
-      <div class="slot-tabs">
-        ${slots.map((s) => `<button class="slot-tab ${this.slot === s.id ? 'active' : ''}" data-slot="${s.id}">${s.label}</button>`).join('')}
-      </div>
-      <div id="garage-toast" class="form-msg"></div>
-      <div class="gear-grid">${cardsHtml}</div>
+      <div class="gear-grid-clean">${cardsHtml}</div>
     `;
 
-    this._bindDynamicEvents(body);
+    this._bindEvents(dock, area);
   }
 
-  _bindDynamicEvents(body) {
+  _bindEvents(dock, area) {
     const showToast = (msg, ok = false) => {
       const toast = document.getElementById('garage-toast');
       if (toast) { toast.className = `form-msg ${ok ? 'ok' : 'err'}`; toast.textContent = msg; }
@@ -236,62 +287,63 @@ export class GarageUI {
 
     document.getElementById('btn-auto-equip')?.addEventListener('click', async () => {
       await api.autoEquipBest();
-      this.previewItemId = null;
+      this.selectedItemId = api.player?.equipped?.[this.slot] || this.selectedItemId;
       audio.playUpgrade();
       showToast(t('autoEquipDone'), true);
       this.refresh();
     });
 
-    body.querySelectorAll('.slot-tab').forEach((b) => {
+    area.querySelectorAll('.slot-tab').forEach((b) => {
       b.addEventListener('click', () => {
+        audio.playClick();
         this.slot = b.dataset.slot;
-        this.renderBody();
-      });
-    });
-
-    body.querySelectorAll('.tier-pill').forEach((b) => {
-      b.addEventListener('click', () => {
-        this.tierFilter = b.dataset.tier;
-        this.renderBody();
-      });
-    });
-
-    // Tap ANY card (owned or locked!) to mount it live in the showroom preview!
-    body.querySelectorAll('.gear-card').forEach((card) => {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
-        const id = card.dataset.previewId;
-        this.previewItemId = (this.previewItemId === id) ? null : id;
-        audio.playCoin();
+        this.selectedItemId = null;
+        this._ensureValidSelection();
         this.refresh();
       });
     });
 
-    body.querySelectorAll('[data-action]').forEach((btn) => {
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const action = btn.dataset.action;
+    area.querySelectorAll('.tier-pill').forEach((b) => {
+      b.addEventListener('click', () => {
+        audio.playClick();
+        this.tierFilter = b.dataset.tier;
+        const list = IE_REGISTRY.getItemsBySlot(this.slot, this.tierFilter);
+        if (list.length && !list.some((x) => x.id === this.selectedItemId)) {
+          this.selectedItemId = list[0].id;
+        }
+        this.refresh();
+      });
+    });
+
+    area.querySelectorAll('[data-select-id]').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        this.selectedItemId = tile.dataset.selectId;
+        audio.playClick();
+        this.refresh();
+      });
+    });
+
+    dock.querySelectorAll('[data-dock-act]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const act = btn.dataset.dockAct;
         const id = btn.dataset.id;
         try {
-          if (action === 'equip') {
+          if (act === 'equip') {
             await api.equipItem(id);
-            this.previewItemId = null;
             audio.playCoin();
-          } else if (action === 'upgrade') {
+          } else if (act === 'upgrade') {
             await api.upgradeItem(id);
             audio.playUpgrade();
-          } else if (action === 'buy') {
+          } else if (act === 'buy') {
             await api.buyItem(id);
-            this.previewItemId = null;
             audio.playUpgrade();
-          } else if (action === 'salvage') {
+          } else if (act === 'salvage') {
             this._openSalvageModal(id);
-          } else if (action === 'test-drive') {
+          } else if (act === 'test-drive') {
             await api.activateTestDrive(id);
-            this.previewItemId = id;
             audio.playUpgrade();
             showToast(t('testDriveActivated'), true);
-          } else if (action === 'direct') {
+          } else if (act === 'direct') {
             const it = IE_REGISTRY.items.get(id);
             if (it) this.handlers.onOpenShamCash?.({ kind: 'item', targetId: it.id, label: localizeName(it), usd: it.directPriceUsd, syp: it.directPriceSyp });
           }
@@ -317,24 +369,13 @@ export class GarageUI {
     const btnAd = document.getElementById('btn-salvage-ad');
     const btnClose = document.getElementById('btn-salvage-close');
 
-    btnFree.textContent = `${t('salvageFree')} (+${freeRefund})`;
-    btnAd.textContent = `${t('salvageAd')} (+${adRefund})`;
+    btnFree.innerHTML = `${t('salvageFree')} <span dir="ltr">+${freeRefund}</span>`;
+    btnAd.innerHTML = `${t('salvageAd')} <span dir="ltr">+${adRefund}</span>`;
     btnClose.textContent = t('close');
 
-    btnFree.onclick = async () => {
-      await api.salvageItem(itemId, 'free');
-      audio.playSalvage();
-      this.salvageModal.classList.add('hidden');
-      this.refresh();
-    };
-    btnAd.onclick = async () => {
-      await api.salvageItem(itemId, 'ad');
-      audio.playSalvage();
-      this.salvageModal.classList.add('hidden');
-      this.refresh();
-    };
+    btnFree.onclick = async () => { await api.salvageItem(itemId, 'free'); audio.playSalvage(); this.salvageModal.classList.add('hidden'); this.refresh(); };
+    btnAd.onclick = async () => { await api.salvageItem(itemId, 'ad'); audio.playSalvage(); this.salvageModal.classList.add('hidden'); this.refresh(); };
     btnClose.onclick = () => this.salvageModal.classList.add('hidden');
-
     this.salvageModal.classList.remove('hidden');
   }
 }
