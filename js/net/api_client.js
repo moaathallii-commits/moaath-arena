@@ -23,7 +23,7 @@ function generateLocalCode(uid) {
 function createDefaultLocalPlayer() {
   const uid = `loc_${Date.now().toString(36)}`;
   return {
-    uid, schemaVersion: 2,
+    uid, schemaVersion: 3, prologueDone: false, clanId: null,
     displayName: 'بطل الطريق', isGuest: true,
     lang: localStorage.getItem('ie_lang') || 'ar',
     createdAt: Date.now(),
@@ -497,7 +497,22 @@ class ApiClient {
     }
   }
 
-  async ackReferralPopup() {
+  async completePrologue() {
+    const wasDone = Boolean(this.player?.prologueDone);
+    const p = structuredClone(this.player);
+    p.prologueDone = true;
+    if (!wasDone) p.coins = (p.coins || 0) + 40;
+    this._savePlayer(p);
+    try {
+      const res = await this._req('/api/player/prologue-complete', { method: 'POST', body: {} });
+      if (res.player) this._savePlayer(res.player);
+      return res;
+    } catch {
+      return { ok: true, offline: true, bonusCoins: wasDone ? 0 : 40, player: p };
+    }
+  }
+
+    async ackReferralPopup() {
     const p = structuredClone(this.player);
     p.pendingReferralPopup = null;
     this._savePlayer(p);
