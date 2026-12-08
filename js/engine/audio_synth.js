@@ -1,9 +1,9 @@
 /**
- * Infinite Evolution — Studio-Mastered Web Audio Sample Engine (v1.3.0 World-Class)
- * Plays pre-rendered studio WAV samples (assets/audio/*.wav) via decoded AudioBuffers:
- *  - Seamless looping Menu Cyberpunk Theme + High-Octane Combat Synthwave Track
- *  - Automatic smooth crossfade between Menu & Combat music + Boss intensity tempo shift
- *  - 0ms latency multi-layered Foley SFX with natural pitch randomization & polyphony control
+ * Infinite Evolution — Studio Web Audio Engine with Screen-Lock & Background Auto-Suspend (v2.0.3)
+ * Fixes Screen-Lock Audio Leak:
+ *  - Hooks Capacitor native App.addListener('appStateChange'), visibilitychange, pagehide & blur
+ *  - Immediately suspends AudioContext & cancels speechSynthesis when screen locks or app minimizes
+ *  - Resumes seamlessly when player returns to the app!
  */
 import { getLang } from '../config/i18n.js';
 
@@ -42,15 +42,70 @@ class AudioEngine {
     this.activeMusicGain = null;
     this.desiredMusicKey = 'bgm_menu';
     this.bossMusicMode = false;
+    this.appInBackground = false;
 
     this.lastShotAt = 0;
     this.lastHitAt = 0;
     this.lastScrapeAt = 0;
     this.coinCombo = 0;
     this.lastCoinAt = 0;
+
+    this._bindAppLifecycle();
+  }
+
+  _bindAppLifecycle() {
+    const goBackground = () => this.suspendAll();
+    const goForeground = () => this.resumeAll();
+
+    // 1. Standard Web/WebView screen-lock & tab-switch events
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) goBackground();
+      else goForeground();
+    });
+    window.addEventListener('pagehide', goBackground);
+    window.addEventListener('blur', goBackground);
+    window.addEventListener('focus', goForeground);
+    window.addEventListener('pageshow', goForeground);
+
+    // 2. Native Android Capacitor App lifecycle (captures power-button screen lock immediately!)
+    const attachCapApp = () => {
+      const capApp = window.Capacitor?.Plugins?.App;
+      if (capApp?.addListener) {
+        capApp.addListener('appStateChange', (state) => {
+          if (state && state.isActive === false) goBackground();
+          else goForeground();
+        });
+        capApp.addListener('pause', goBackground);
+        capApp.addListener('resume', goForeground);
+        return true;
+      }
+      return false;
+    };
+    if (!attachCapApp()) {
+      window.addEventListener('DOMContentLoaded', () => attachCapApp(), { once: true });
+    }
+  }
+
+  suspendAll() {
+    this.appInBackground = true;
+    try {
+      if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
+    } catch { /* ignore */ }
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  resumeAll() {
+    if (document.hidden) return;
+    this.appInBackground = false;
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   _ensureCtx() {
+    if (this.appInBackground || document.hidden) return null;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -76,8 +131,7 @@ class AudioEngine {
   async _preloadAll() {
     const entries = Object.entries(AUDIO_FILES);
     await Promise.allSettled(entries.map(([key, url]) => this._loadBuffer(key, url)));
-    // Once music buffer finishes decoding, automatically start desired track if unlocked!
-    if (this.musicEnabled && this.desiredMusicKey && !this.activeMusicSrc) {
+    if (!this.appInBackground && this.musicEnabled && this.desiredMusicKey && !this.activeMusicSrc) {
       this._startMusicBuffer(this.desiredMusicKey);
     }
   }
@@ -90,13 +144,14 @@ class AudioEngine {
       const ab = await res.arrayBuffer();
       const decoded = await this.ctx.decodeAudioData(ab);
       this.buffers.set(key, decoded);
-      if (key === this.desiredMusicKey && this.musicEnabled && !this.activeMusicSrc && this.ctx.state === 'running') {
+      if (!this.appInBackground && key === this.desiredMusicKey && this.musicEnabled && !this.activeMusicSrc && this.ctx.state === 'running') {
         this._startMusicBuffer(key);
       }
-    } catch { /* ignore decode issues gracefully */ }
+    } catch { /* ignore decode issues */ }
   }
 
   unlock() {
+    this.appInBackground = false;
     const ctx = this._ensureCtx();
     if (!ctx) return;
     if (this.musicEnabled && this.desiredMusicKey && !this.activeMusicSrc) {
@@ -120,13 +175,12 @@ class AudioEngine {
     }
     if (!this.musicEnabled) {
       this._stopMusicNode();
-    } else if (this.desiredMusicKey) {
+    } else if (this.desiredMusicKey && !this.appInBackground) {
       this._ensureCtx();
       this._startMusicBuffer(this.desiredMusicKey);
     }
   }
 
-  /* ---- SEAMLESS CROSSFADING STUDIO MUSIC ---- */
   _stopMusicNode() {
     if (this.activeMusicSrc) {
       const oldSrc = this.activeMusicSrc;
@@ -136,13 +190,13 @@ class AudioEngine {
       this.activeMusicKey = null;
       try {
         if (oldGain && this.ctx) oldGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
-        setTimeout(() => { try { oldSrc.stop(); } catch { /* ignore */ } }, 260);
+        setTimeout(() => { try { oldSrc.stop(); } catch { /* ignore */ } }, 240);
       } catch { /* ignore */ }
     }
   }
 
   _startMusicBuffer(key) {
-    if (!this.musicEnabled || !this.ctx || !this.musicGain) return;
+    if (this.appInBackground || !this.musicEnabled || !this.ctx || !this.musicGain) return;
     if (this.activeMusicKey === key && this.activeMusicSrc) return;
     const buf = this.buffers.get(key);
     if (!buf) return;
@@ -171,7 +225,7 @@ class AudioEngine {
   startMenuMusic() {
     this.desiredMusicKey = 'bgm_menu';
     this.bossMusicMode = false;
-    if (!this.musicEnabled) return;
+    if (!this.musicEnabled || this.appInBackground) return;
     this._ensureCtx();
     this._startMusicBuffer('bgm_menu');
   }
@@ -179,7 +233,7 @@ class AudioEngine {
   startCombatMusic(bossMode = false) {
     this.desiredMusicKey = 'bgm_combat';
     this.bossMusicMode = Boolean(bossMode);
-    if (!this.musicEnabled) return;
+    if (!this.musicEnabled || this.appInBackground) return;
     this._ensureCtx();
     this._startMusicBuffer('bgm_combat');
     if (this.activeMusicSrc && this.activeMusicKey === 'bgm_combat' && this.ctx) {
@@ -194,14 +248,10 @@ class AudioEngine {
     }
   }
 
-  stopCombatMusic() {
-    // Smoothly return to Hangar Menu theme when leaving combat (or silence on pause)
-    this._stopMusicNode();
-  }
+  stopCombatMusic() { this._stopMusicNode(); }
 
-  /* ---- 0MS LATENCY STUDIO SFX PLAYBACK ---- */
   _playSfx(key, volume = 0.8, rate = 1.0, jitter = 0.0) {
-    if (!this.sfxEnabled) return false;
+    if (!this.sfxEnabled || this.appInBackground || document.hidden) return false;
     const ctx = this._ensureCtx();
     if (!ctx || !this.sfxGain) return false;
     const buf = this.buffers.get(key);
@@ -225,7 +275,7 @@ class AudioEngine {
   playClick() { this._playSfx('click', 0.55, 1.0, 0.04); }
 
   playShot(patternId = 1) {
-    if (!this.sfxEnabled) return;
+    if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
     if (now - this.lastShotAt < 110) return;
     this.lastShotAt = now;
@@ -237,7 +287,7 @@ class AudioEngine {
   playSideShot() { this._playSfx('missile', 0.30, 1.05, 0.07); }
 
   playHit() {
-    if (!this.sfxEnabled) return;
+    if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
     if (now - this.lastHitAt < 75) return;
     this.lastHitAt = now;
@@ -247,7 +297,7 @@ class AudioEngine {
   playRicochet() { this._playSfx('coin', 0.22, 1.55, 0.12); }
 
   playGuardrailScrape() {
-    if (!this.sfxEnabled) return;
+    if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
     if (now - this.lastScrapeAt < 170) return;
     this.lastScrapeAt = now;
@@ -255,27 +305,20 @@ class AudioEngine {
   }
 
   playShieldImpact() { this._playSfx('shield_hit', 0.72, 1.0, 0.06); }
-
   playNearMiss() { this._playSfx('nearmiss', 0.65, 1.0, 0.06); }
-
-  playCombo(comboCount = 2) {
-    this._playSfx('coin', 0.52, 0.9 + Math.min(comboCount, 10) * 0.055, 0.02);
-  }
-
+  playCombo(comboCount = 2) { this._playSfx('coin', 0.52, 0.9 + Math.min(comboCount, 10) * 0.055, 0.02); }
   playExplosion(large = false) {
     if (large) this._playSfx('exp_lg', 0.92, 1.0, 0.08);
     else this._playSfx('exp_sm', 0.68, 1.05, 0.10);
   }
-
   playCoin() {
-    if (!this.sfxEnabled) return;
+    if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
     if (now - this.lastCoinAt < 850) this.coinCombo = Math.min(8, this.coinCombo + 1);
     else this.coinCombo = 0;
     this.lastCoinAt = now;
     this._playSfx('coin', 0.55, 0.92 + this.coinCombo * 0.055, 0.02);
   }
-
   playCrateOpen() { this._playSfx('upgrade', 0.85, 1.12, 0); }
   playNitro() { this._playSfx('nitro', 0.82, 1.0, 0.04); }
   playUpgrade() { this._playSfx('upgrade', 0.78, 1.0, 0.02); }
@@ -286,7 +329,7 @@ class AudioEngine {
   playReferralCelebration() { this._playSfx('upgrade', 0.90, 1.08, 0); }
 
   speakCommander(commander) {
-    if (!this.sfxEnabled || !commander || typeof window.speechSynthesis === 'undefined') return;
+    if (!this.sfxEnabled || this.appInBackground || !commander || typeof window.speechSynthesis === 'undefined') return;
     try {
       window.speechSynthesis.cancel();
       const lang = getLang();
