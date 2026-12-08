@@ -1,8 +1,8 @@
 {
   "appId": "com.moaath.arena",
-  "appName": "أبراج السندان",
+  "appName": "تطور لانهائي",
   "webDir": "www",
-  "bundledWebRuntime": false,
+  "backgroundColor": "#070c18",
   "server": {
     "androidScheme": "https",
     "cleartext": false
@@ -14,23 +14,10 @@
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
-    "SplashScreen": {
-      "launchShowDuration": 850,
-      "launchAutoHide": true,
-      "backgroundColor": "#070c18",
-      "showSpinner": false,
-      "androidScaleType": "CENTER_CROP"
-    },
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#070c18"
-    },
-    "PushNotifications": {
-      "presentationOptions": [
-        "badge",
-        "sound",
-        "alert"
-      ]
+      "backgroundColor": "#070c18",
+      "overlaysWebView": false
     }
   }
 }

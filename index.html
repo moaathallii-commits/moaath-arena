@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070c18" />
+  <title>تطور لانهائي — Infinite Evolution</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/branding/app_icon_512.png" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <!-- Boot Splash -->
+  <div id="boot-splash">
+    <img src="assets/branding/splash_logo.webp" alt="Infinite Evolution" onerror="this.style.display='none'" />
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Main Shell UI -->
+  <div id="shell-ui">
+    <header class="top-bar">
+      <div class="top-left">
+        <div class="coin-pill">
+          <img src="assets/pickups/pk_coin.webp" alt="Coins" />
+          <span id="top-coins">0</span>
+        </div>
+        <span class="player-tag" id="top-player-name">بطل الطريق</span>
+      </div>
+      <div class="top-right">
+        <span id="net-status-badge" class="net-badge offline">...</span>
+        <button class="top-btn" id="btn-account-open">حساب</button>
+        <button class="top-btn" id="btn-lang-toggle">EN</button>
+      </div>
+    </header>
+
+    <main class="shell-content">
+      <section id="tab-home" class="tab-view"></section>
+      <section id="tab-garage" class="tab-view hidden"></section>
+      <section id="tab-commander" class="tab-view hidden"></section>
+      <section id="tab-referral" class="tab-view hidden"></section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="home">
+        <img src="assets/ui/buttons/ico_nav_home.webp" alt="" />
+        <span>الرئيسية</span>
+      </button>
+      <button class="nav-btn" data-tab="garage">
+        <img src="assets/ui/buttons/ico_nav_garage.webp" alt="" />
+        <span>الكراج</span>
+      </button>
+      <button class="nav-btn" data-tab="commander">
+        <img src="assets/ui/buttons/ico_nav_commander.webp" alt="" />
+        <span>القائد</span>
+      </button>
+      <button class="nav-btn" data-tab="referral">
+        <img src="assets/ui/buttons/ico_nav_tournaments.webp" alt="" />
+        <span>الإحالة</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Active 60fps Game Stage -->
+  <div id="game-stage" class="hidden">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="hud-layer" class="hidden">
+      <div class="hud-top">
+        <div class="hud-hp-box">
+          <div id="hud-hp-fill"></div>
+          <span id="hud-hp-text">200/200</span>
+        </div>
+
+        <div class="hud-mid-prog">
+          <div id="hud-stage-text">المرحلة 1</div>
+          <div class="prog-track"><div id="hud-stage-prog"></div></div>
+        </div>
+
+        <div class="hud-coin-box">
+          <img src="assets/pickups/pk_coin.webp" alt="" />
+          <span id="hud-coins-text">0</span>
+        </div>
+
+        <button id="btn-hud-pause" aria-label="Pause">
+          <img src="assets/ui/hud/hud_settings_gear.webp" alt="Pause" />
+        </button>
+      </div>
+
+      <div id="hud-boss-wrap" class="hidden">
+        <div class="boss-head">
+          <span id="hud-boss-name">Boss</span>
+          <span id="hud-boss-timer">55s</span>
+        </div>
+        <div class="boss-track"><div id="hud-boss-fill"></div></div>
+      </div>
+
+      <div class="hud-controls-bottom">
+        <button id="btn-hud-nitro">
+          <div id="hud-nitro-fill"></div>
+          <span>NITRO</span>
+        </button>
+        <button id="btn-hud-ult">
+          <img id="hud-ult-img" src="assets/ui/hud/hud_ult_ring_charge.webp" alt="ULT" />
+          <span id="hud-ult-pct">0%</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="modal-pause" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <h2>إيقاف مؤقت</h2>
+        <div class="modal-actions">
+          <button class="btn-gold" id="btn-resume-run">استئناف</button>
+          <button class="btn-mini" id="btn-exit-run">انسحاب للرئيسية</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage Result Modal -->
+    <div id="modal-result" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <h2 id="result-title" class="result-title">نصر!</h2>
+        <div id="result-details"></div>
+        <div class="modal-actions">
+          <button class="btn-gold" id="btn-result-next">المرحلة التالية</button>
+          <button class="btn-mini" id="btn-result-home">العودة للرئيسية</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account Register / Login Modal -->
+  <div id="modal-auth" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="auth-modal-title">الحساب</h2>
+      <p id="auth-note" class="panel-sub"></p>
+      <form id="form-auth" class="auth-form">
+        <input id="input-auth-user" type="text" required placeholder="Username" autocomplete="username" />
+        <input id="input-auth-pass" type="password" required placeholder="Password" autocomplete="current-password" />
+        <div id="auth-display-wrap">
+          <input id="input-auth-display" type="text" maxlength="18" placeholder="الاسم الظاهر" />
+        </div>
+        <div id="auth-msg" class="form-msg"></div>
+        <button class="btn-gold" type="submit" id="btn-auth-submit">حفظ</button>
+        <button class="btn-mini" type="button" id="btn-auth-switch">تبديل</button>
+        <button class="btn-mini" type="button" id="btn-auth-close">إغلاق</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Elegant Midnight Referral Payout Modal (12:00 AM Syria Auto-Delivery) -->
+  <div id="modal-referral-payout" class="modal-backdrop hidden">
+    <div class="modal-card referral-payout-card">
+      <div class="ref-popup-glow-coin">
+        <img src="assets/pickups/pk_coin.webp" alt="Coins" />
+      </div>
+      <h2 id="ref-popup-title">وصلت أرباح الإحالة اليومية!</h2>
+      <p id="ref-popup-sub">تسليم تلقائي — منتصف الليل (12:00 بتوقيت سوريا)</p>
+      <div class="ref-popup-amount-box">
+        <div id="ref-popup-amount">+0</div>
+      </div>
+      <div id="ref-popup-meta" class="ref-popup-meta"></div>
+      <button class="btn-gold" style="width:100%" id="btn-ref-popup-confirm">تمت الإضافة لرصيدك</button>
+    </div>
+  </div>
+
+  <canvas id="referral-burst-canvas" class="hidden"></canvas>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
