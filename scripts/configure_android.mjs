@@ -59,20 +59,33 @@ if (fs.existsSync(manifestPath)) {
   fs.writeFileSync(manifestPath, mf, 'utf8');
 }
 
-// 4. Set launch background color #070c18 in colors.xml
-const colorsPath = path.join(APP_DIR, 'src', 'main', 'res', 'values', 'colors.xml');
+// 4. Set launch theme colors in colors.xml WITHOUT duplicating ic_launcher_background
+const valuesDir = path.join(APP_DIR, 'src', 'main', 'res', 'values');
+fs.mkdirSync(valuesDir, { recursive: true });
+
+const colorsPath = path.join(valuesDir, 'colors.xml');
 const colorsXml = [
   '<?xml version="1.0" encoding="utf-8"?>',
   '<resources>',
   '    <color name="colorPrimary">#070c18</color>',
   '    <color name="colorPrimaryDark">#070c18</color>',
   '    <color name="colorAccent">#f59e0b</color>',
+  '</resources>',
+  ''
+].join('\n');
+fs.writeFileSync(colorsPath, colorsXml, 'utf8');
+
+// Update Capacitor's dedicated ic_launcher_background.xml directly to avoid Duplicate resources error
+const launcherBgPath = path.join(valuesDir, 'ic_launcher_background.xml');
+const launcherBgXml = [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<resources>',
   '    <color name="ic_launcher_background">#070c18</color>',
   '</resources>',
   ''
 ].join('\n');
-fs.mkdirSync(path.dirname(colorsPath), { recursive: true });
-fs.writeFileSync(colorsPath, colorsXml, 'utf8');
+fs.writeFileSync(launcherBgPath, launcherBgXml, 'utf8');
+console.log('[configure_android] Updated colors.xml and ic_launcher_background.xml safely');
 
 // 5. Generate Android launcher icons from assets/branding/app_icon_512.png using sharp (if available)
 const iconSrc = path.join(ROOT, 'assets', 'branding', 'app_icon_512.png');
