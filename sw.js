@@ -1,5 +1,5 @@
 /* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v2.0.0-b210';
+const CACHE_VERSION = 'ie-v2.0.1-b211';
 const CORE_SHELL = [
   './',
   './index.html',

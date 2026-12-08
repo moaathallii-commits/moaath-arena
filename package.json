@@ -1,8 +1,8 @@
 {
   "name": "infinite-evolution",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
-  "description": "Infinite Evolution (تطور لانهائي) — Phase A Three.js 3D Engine + 3D Hangar + 25s Prologue (#210)",
+  "description": "Infinite Evolution (تطور لانهائي) — Phase A Three.js 3D Engine + 3D Hangar + 25s Prologue (#211 3D Polish & Stability)",
   "type": "module",
   "scripts": {
     "prepare:www": "node scripts/prepare_www.mjs",
