@@ -17,6 +17,8 @@ export class PlayerController {
     this.droneSize = 42;
 
     this.primaryRecoilPx = 0;
+    this.muzzleLightMs = 0;
+    this.shells = [];
     this.shieldFlashMs = 0;
     this.invulnTimer = 0;
     this.squashX = 1; this.squashY = 1;
@@ -108,7 +110,18 @@ export class PlayerController {
     this.targetX = Math.max(minPlayerX, Math.min(maxPlayerX, nx));
   }
 
-  triggerPrimaryRecoil() { this.primaryRecoilPx = 3.8; }
+  triggerPrimaryRecoil(ejectBrass = true) {
+    this.primaryRecoilPx = 3.8;
+    this.muzzleLightMs = 55;
+    if (ejectBrass && this.shells.length < 18) {
+      const dir = Math.random() < 0.5 ? 1 : -1;
+      this.shells.push({
+        x: this.x + dir * 10, y: this.y - 6,
+        vx: dir * (75 + Math.random() * 65), vy: 45 + Math.random() * 75,
+        rot: Math.random() * 6, vrot: dir * 18, life: 0.36
+      });
+    }
+  }
 
   triggerNitro() {
     if (this.nitro >= 25 && !this.nitroActive) {
@@ -215,6 +228,12 @@ export class PlayerController {
     this.bankAngle += (desiredBank - this.bankAngle) * Math.min(1, 14 * dt);
 
     this.primaryRecoilPx = Math.max(0, this.primaryRecoilPx - 28 * dt);
+    if (this.muzzleLightMs > 0) this.muzzleLightMs = Math.max(0, this.muzzleLightMs - dt * 1000);
+    for (let i = this.shells.length - 1; i >= 0; i--) {
+      const s = this.shells[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 260 * dt; s.rot += s.vrot * dt; s.life -= dt;
+      if (s.life <= 0) this.shells.splice(i, 1);
+    }
     this.squashX += (1 - this.squashX) * Math.min(1, 10 * dt);
     this.squashY += (1 - this.squashY) * Math.min(1, 10 * dt);
     if (this.shieldFlashMs > 0) this.shieldFlashMs = Math.max(0, this.shieldFlashMs - dt * 1000);
@@ -337,6 +356,15 @@ export class PlayerController {
     if (carImg) ctx.drawImage(carImg, -size * 0.5, -size * 0.5, size, size);
     ctx.restore();
 
+    // Muzzle Flash Illumination cast onto car hood!
+    if (this.muzzleLightMs > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(254, 240, 138, ${((this.muzzleLightMs / 55) * 0.32).toFixed(2)})`;
+      ctx.beginPath(); ctx.ellipse(0, -size * 0.24, size * 0.24, size * 0.20, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
     // LAYER 5: Primary Weapon on turretMount with Recoil
     if (this.loadout.primary) {
       const priImg = assets.getImage(this.loadout.primary.asset);
@@ -372,6 +400,15 @@ export class PlayerController {
     }
 
     ctx.restore();
+
+    // Spinning Ejected Brass Shell Casings
+    for (const s of this.shells) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, s.life * 3.5);
+      ctx.translate(s.x, s.y); ctx.rotate(s.rot);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(-2.5, -1, 5, 2);
+      ctx.restore();
+    }
 
     if (this.loadout.drone) {
       const dp = this.getDroneWorldPos();
