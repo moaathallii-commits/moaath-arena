@@ -1,1 +1,1348 @@
+/**
+ * Infinite Evolution — World-Class True 3D Tilted Combat Engine (Phase A v2.0.0 #210)
+ * Powered by Three.js WebGL with:
+ *  - 45° Tilted Action PerspectiveCamera + Nitro FOV Expansion + Boss Bullet-Time Finisher
+ *  - Strict Steel Guardrails + Anti-Overlap Lane Reservation (Zero Overlapping Enemies!)
+ *  - Destructible Fuel Barrels (AoE Chain Blasts!) & Concrete Barriers
+ *  - Visual Vehicle Damage Smoke & Sparks (<60% / <30% HP)
+ *  - 25-Second AAA Prologue Showcase driving Legendary Omega Car + Black Hole Ultimate
+ *  - Capacitor Haptics Integration + Crisp Projected 2D Floating Text Overlay
+ */
+import { THREE, getGfxPreset } from './three_bridge.js';
+import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
+import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D } from './vehicle_3d_factory.js';
+import { Vfx3D } from './vfx_3d.js';
+import { bus } from '../core/event_bus.js';
+import { haptics } from '../core/haptics.js';
+import { t } from '../config/i18n.js';
+import { IE_REGISTRY } from '../config/registry.js';
+import { calcScaledPower } from '../config/catalog.js';
+import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
+import { getUltCooldownForCast } from '../config/commanders.js';
+import { assets } from '../engine/asset_loader.js';
+import { audio } from '../engine/audio_synth.js';
 
+const ENEMY_SPECS = {
+  bike:       { hp: 34,  speed: 20, dmg: 13, coins: 2, rx: 0.75, rz: 1.15, fires: false },
+  car:        { hp: 68,  speed: 15, dmg: 19, coins: 3, rx: 0.95, rz: 1.45, fires: true, fireRate: 2.25 },
+  truck:      { hp: 160, speed: 11, dmg: 26, coins: 6, rx: 1.15, rz: 2.05, fires: true, fireRate: 2.3, armored: true },
+  loot_truck: { hp: 185, speed: 10, dmg: 22, coins: 12, rx: 1.20, rz: 2.1, fires: false, armored: true, lootCarrier: true },
+  heli:       { hp: 118, speed: 13, dmg: 21, coins: 5, rx: 1.35, rz: 1.45, fires: true, fireRate: 1.75, airborne: true },
+  mine:       { hp: 28,  speed: 17, dmg: 22, coins: 2, rx: 0.72, rz: 0.72, fires: false },
+  barrel:     { hp: 18,  speed: 17, dmg: 14, coins: 1, rx: 0.72, rz: 0.72, fires: false, explosive: true },
+  barrier:    { hp: 55,  speed: 17, dmg: 18, coins: 1, rx: 1.15, rz: 0.65, fires: false, destructible: true },
+  civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
+};
+
+export class Game3D {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.overlayCanvas = document.getElementById('game-fx-overlay');
+    this.overlayCtx = this.overlayCanvas ? this.overlayCanvas.getContext('2d') : null;
+    this.width = 390;
+    this.height = 760;
+
+    this.quality = getGfxPreset();
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: this.quality.antialias,
+      powerPreference: 'high-performance'
+    });
+    this.renderer.shadowMap.enabled = this.quality.shadows;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(48, 390 / 760, 0.5, 220);
+    this.camera.position.set(0, 14.2, 18.8);
+    this.camera.lookAt(0, 0.4, -14);
+
+    // Chapter Dynamic Lighting Rig
+    this.hemiLight = new THREE.HemisphereLight(0xfde68a, 0x1e293b, 0.95);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xffffff, 1.65);
+    this.sunLight.position.set(14, 28, 12);
+    this.sunLight.castShadow = this.quality.shadows;
+    this.sunLight.shadow.mapSize.set(this.quality.shadowMapSize, this.quality.shadowMapSize);
+    this.sunLight.shadow.camera.left = -14;
+    this.sunLight.shadow.camera.right = 14;
+    this.sunLight.shadow.camera.top = 24;
+    this.sunLight.shadow.camera.bottom = -28;
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 90;
+    this.scene.add(this.sunLight);
+
+    this.road = new Road3D(this.scene);
+    this.vfx = new Vfx3D(this.scene, this.quality);
+
+    this.entityGroup = new THREE.Group();
+    this.scene.add(this.entityGroup);
+    this.pickupGroup = new THREE.Group();
+    this.scene.add(this.pickupGroup);
+
+    // Player state
+    this.playerRig = null;
+    this.loadout = null;
+    this.px = 0; this.targetPx = 0; this.pz = 7.4; this.basePz = 7.4;
+    this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
+    this.hp = 200; this.maxHp = 200; this.openingShield = 0;
+    this.nitro = 50; this.maxNitro = 100; this.nitroActive = false;
+    this.invulnTimer = 0; this.shieldFlashMs = 0;
+    this.empDomeTimer = 0; this.timeDilationTimer = 0; this.magnetTimer = 0;
+    this.hittingRailSide = 0;
+
+    // Weapons & Ultimate state
+    this.priCd = 0; this.sideCd = 0.35; this.droneCd = 0.5;
+    this.ultCastCount = 0; this.ultRequiredSec = 30; this.ultChargeSec = 0; this.ultReady = false;
+
+    // Run state
+    this.running = false; this.paused = false; this.rafId = 0; this.lastTs = 0;
+    this.isPrologue = false; this.prologueTimer = 0; this.prologueUltPrompted = false;
+    this.stage = 1; this.chapterCfg = null;
+    this.meters = 0; this.targetMeters = 3750;
+    this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
+    this.combo = 0; this.comboTimer = 0; this.comboCommsFired = false; this.ultCommsFired = false;
+    this.introTimer = 0; this.finisherTimer = 0; this.hitStopMs = 0; this.shakeMs = 0;
+    this.tireTimer = 0; this.damageSmokeTimer = 0;
+    this.runId = ''; this.revivedOnce = false;
+    this.availableInstantCharges = 0; this.usedInstantCharges = 0;
+
+    // Entities
+    this.enemies = [];
+    this.wrecks = [];
+    this.pickups = [];
+    this.spawnTimer = 0.7;
+    this.waveCount = 0;
+    this.boss = null;
+    this.bossId = null; this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
+
+    // Floating 2D Screen-Projected Texts
+    this.floatingTexts = [];
+    this._projVec = new THREE.Vector3();
+
+    // Controls
+    this.pointerActive = false;
+    this.dragAnchorClientX = 0;
+    this.dragAnchorCarX = 0;
+
+    // Shared Pickup Geometries
+    this.coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.14, 12);
+    this.coinGeo.rotateX(Math.PI / 2);
+    this.coinMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.9, roughness: 0.18 });
+    this.crateGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+    this.orbGeo = new THREE.OctahedronGeometry(0.55, 0);
+
+    // Callbacks
+    this.onHudTick = null;
+    this.onRunEnd = null;
+    this.onOfferRevive = null;
+    this.onPrologueEnd = null;
+
+    this._bindInputs();
+    this._bindLifecycle();
+  }
+
+  _bindLifecycle() {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.running && !this.paused) {
+        this.setPaused(true);
+        bus.emit('run:autopaused');
+      }
+    });
+    bus.on('gfx:quality_changed', (preset) => {
+      this.quality = preset;
+      this.vfx.quality = preset;
+      this.renderer.shadowMap.enabled = preset.shadows;
+      this.sunLight.castShadow = preset.shadows;
+      this.resize();
+    });
+  }
+
+  _bindInputs() {
+    const getClientX = (e) => (e.touches && e.touches.length ? e.touches[0].clientX : e.clientX);
+    const onDown = (e) => {
+      if (!this.running || this.paused) return;
+      audio.unlock();
+      this.pointerActive = true;
+      this.dragAnchorClientX = getClientX(e);
+      this.dragAnchorCarX = this.targetPx;
+    };
+    const onMove = (e) => {
+      if (!this.pointerActive || !this.running || this.paused) return;
+      if (e.cancelable) e.preventDefault();
+      const rect = this.canvas.getBoundingClientRect();
+      const normDelta = (getClientX(e) - this.dragAnchorClientX) / Math.max(1, rect.width);
+      const rawX = this.dragAnchorCarX + normDelta * 12.6; // Crisp 1.28x relative steering in 3D world units
+      if (rawX < PLAYER_MIN_X - 0.18) this.hittingRailSide = -1;
+      else if (rawX > PLAYER_MAX_X + 0.18) this.hittingRailSide = 1;
+      else this.hittingRailSide = 0;
+      this.targetPx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, rawX));
+    };
+    const onUp = () => { this.pointerActive = false; this.hittingRailSide = 0; };
+
+    this.canvas.addEventListener('pointerdown', onDown);
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    this.canvas.addEventListener('touchstart', onDown, { passive: true });
+    this.canvas.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('touchend', onUp);
+  }
+
+  resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    this.width = Math.max(320, Math.round(rect.width || window.innerWidth));
+    this.height = Math.max(540, Math.round(rect.height || window.innerHeight));
+    const dpr = Math.min(window.devicePixelRatio || 1, this.quality.maxDpr || 1.25);
+
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(this.width, this.height, false);
+    this.camera.aspect = this.width / this.height;
+    this.camera.updateProjectionMatrix();
+
+    if (this.overlayCanvas) {
+      this.overlayCanvas.width = Math.round(this.width * dpr);
+      this.overlayCanvas.height = Math.round(this.height * dpr);
+      this.overlayCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+
+  _clearEntities() {
+    while (this.entityGroup.children.length > 0) this.entityGroup.remove(this.entityGroup.children[0]);
+    while (this.pickupGroup.children.length > 0) this.pickupGroup.remove(this.pickupGroup.children[0]);
+    this.enemies = [];
+    this.wrecks = [];
+    this.pickups = [];
+    this.boss = null;
+    this.playerRig = null;
+    this.vfx.reset();
+    this.floatingTexts = [];
+    if (this.overlayCtx) this.overlayCtx.clearRect(0, 0, this.width, this.height);
+  }
+
+  clearFrame() {
+    this.stop();
+    this._clearEntities();
+    this.resize();
+    this.renderer.setClearColor(0x060a14, 1);
+    this.renderer.clear();
+  }
+
+  _setupPlayerFromState(playerState) {
+    const eq = { ...(playerState?.equipped || {}) };
+    const owned = playerState?.owned || {};
+    if (!this.isPrologue && playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
+      eq[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
+    }
+
+    const car = IE_REGISTRY.getItemSafe(eq.car, 'car');
+    const primary = IE_REGISTRY.getItemSafe(eq.primary, 'primary');
+    const side = IE_REGISTRY.getItemSafe(eq.side, 'side');
+    const armor = IE_REGISTRY.getItemSafe(eq.armor, 'armor');
+    const drone = eq.drone ? IE_REGISTRY.getItemSafe(eq.drone, 'drone') : null;
+    const commander = IE_REGISTRY.getCommanderSafe(eq.commander);
+    const cmdOwned = playerState?.commanders?.[commander?.id] || { strikeLevel: 1, tree: { offense: 0, duration_range: 0, tactics: 0 } };
+    const lv = (id) => Math.max(1, Number(owned[id]?.level || 1));
+
+    this.loadout = {
+      car, carLv: lv(car?.id),
+      primary, primaryLv: lv(primary?.id),
+      side, sideLv: lv(side?.id),
+      armor, armorLv: lv(armor?.id),
+      drone, droneLv: drone ? lv(drone.id) : 1,
+      commander,
+      cmdStrikeLv: Math.max(1, Number(cmdOwned.strikeLevel || 1)),
+      cmdTree: { offense: 0, duration_range: 0, tactics: 0, ...(cmdOwned.tree || {}) }
+    };
+
+    const carHp = calcScaledPower(car?.stats?.baseHp || 120, this.loadout.carLv);
+    const armHp = calcScaledPower(armor?.stats?.maxHp || 80, this.loadout.armorLv);
+    const tacticsMult = 1 + (this.loadout.cmdTree.tactics || 0) * 0.08;
+    this.maxHp = Math.round((carHp + armHp) * tacticsMult);
+    this.hp = this.maxHp;
+    this.openingShield = Math.round(this.maxHp * (commander?.passive?.openingShieldPct || 0));
+    this.maxNitro = car?.stats?.nitroCap || 100;
+    this.nitro = Math.round(this.maxNitro * 0.5);
+
+    this.playerRig = buildPlayerRig3D(this.loadout, this.quality.pointLights);
+    this.entityGroup.add(this.playerRig.root);
+    this.px = 0; this.targetPx = 0; this.pz = 18.0; // Starts behind camera for Roll-In!
+    this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
+    this.playerRig.root.position.set(0, 0, this.pz);
+  }
+
+  /**
+   * 25-Second AAA Prologue Hook (Decision 39):
+   * Player drives Legendary Car #06 + Legendary Weapons + Drone + Commander Omega!
+   */
+  async startPrologue() {
+    await assets.loadAnchors();
+    this._clearEntities();
+    this.resize();
+
+    this.isPrologue = true;
+    this.prologueTimer = 25.0;
+    this.prologueUltPrompted = false;
+    this.stage = 0;
+    this.chapterCfg = { chapter: 0, hpScale: 3.0, targetMeters: 1650 };
+
+    const demoState = {
+      instantCharges: 0,
+      equipped: {
+        car: 'car_leg_06',
+        primary: 'wpn_pri_leg_06',
+        side: 'wpn_side_leg_06',
+        armor: 'arm_leg_06',
+        drone: 'drn_leg_06',
+        commander: 'cmd_07_omega'
+      },
+      owned: {
+        car_leg_06: { level: 12 }, wpn_pri_leg_06: { level: 12 },
+        wpn_side_leg_06: { level: 12 }, arm_leg_06: { level: 12 }, drn_leg_06: { level: 12 }
+      },
+      commanders: { cmd_07_omega: { strikeLevel: 20, tree: { offense: 2, duration_range: 2, tactics: 0 } } }
+    };
+
+    this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+    this._setupPlayerFromState(demoState);
+
+    this.meters = 0; this.targetMeters = 1250;
+    this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
+    this.bossId = 'boss_03_laser_crawler';
+    this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
+    this.introTimer = 0.8; this.finisherTimer = 0;
+    this.ultCastCount = 0; this.ultRequiredSec = 10; this.ultChargeSec = 0; this.ultReady = false;
+    this.spawnTimer = 0.4; this.waveCount = 0;
+
+    this.running = true; this.paused = false;
+    audio.startCombatMusic(false);
+    this.lastTs = performance.now();
+    this._emitHud();
+    bus.emit('comms:show', { commander: this.loadout.commander, text: t('prologueIntroMsg') });
+    this._tick(this.lastTs);
+  }
+
+  skipPrologue() {
+    if (!this.isPrologue) return;
+    this.stop();
+    this.isPrologue = false;
+    this.onPrologueEnd?.({ skipped: true });
+  }
+
+  async startStage(stageNum, playerState, runId = '') {
+    await assets.loadAnchors();
+    this._clearEntities();
+    this.resize();
+
+    this.isPrologue = false;
+    this.stage = Math.max(1, Math.min(15, Number(stageNum) || 1));
+    const chapterNum = Math.ceil(this.stage / 5);
+    this.chapterCfg = IE_REGISTRY.getChapterSafe(chapterNum);
+    const subStage = ((this.stage - 1) % 5) + 1;
+
+    this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+    this._setupPlayerFromState(playerState);
+
+    this.meters = 0;
+    const isBossStage = subStage === 5 || this.stage === 14;
+    const baseMeters = this.chapterCfg.targetMeters || 3750;
+    this.targetMeters = Math.round(isBossStage ? baseMeters * 0.78 : baseMeters * (0.94 + subStage * 0.04));
+
+    this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
+    this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
+    this.magnetTimer = 0; this.shakeMs = 0; this.hitStopMs = 0;
+    this.combo = 0; this.comboTimer = 0;
+    this.comboCommsFired = false; this.ultCommsFired = false;
+    this.introTimer = 0.82; this.finisherTimer = 0;
+    this.runId = runId; this.revivedOnce = false;
+    this.availableInstantCharges = Math.max(0, Number(playerState?.instantCharges || 0));
+    this.usedInstantCharges = 0;
+
+    this.priCd = 0; this.sideCd = 0.35; this.droneCd = 0.5;
+    this.ultCastCount = 0; this.ultRequiredSec = getUltCooldownForCast(0);
+    this.ultChargeSec = 0; this.ultReady = false;
+    this.spawnTimer = 0.6; this.waveCount = 0;
+
+    if (this.stage === 14 && this.chapterCfg.midBossId) this.bossId = this.chapterCfg.midBossId;
+    else if (subStage === 5) this.bossId = this.chapterCfg.bossId;
+    else this.bossId = null;
+
+    this.running = true; this.paused = false;
+    audio.startCombatMusic(false);
+    this.lastTs = performance.now();
+    this._emitHud();
+    bus.emit('run:start', { stage: this.stage, chapter: chapterNum, hasBoss: Boolean(this.bossId) });
+    this._tick(this.lastTs);
+  }
+
+  setPaused(flag) {
+    this.paused = Boolean(flag);
+    if (this.paused) audio.stopCombatMusic();
+    else if (this.running) { audio.startCombatMusic(Boolean(this.boss?.active)); this.lastTs = performance.now(); }
+  }
+
+  stop() {
+    this.running = false; this.paused = false;
+    audio.stopCombatMusic();
+    if (this.rafId) cancelAnimationFrame(this.rafId);
+  }
+
+  triggerNitro() {
+    if (this.running && !this.paused && this.introTimer <= 0 && this.nitro >= 25 && !this.nitroActive) {
+      this.nitroActive = true;
+      audio.playNitro();
+      haptics.medium();
+      return true;
+    }
+    return false;
+  }
+
+  triggerUltimate() {
+    if (!this.running || this.paused || !this.ultReady || !this.loadout?.commander) return false;
+    const cmd = this.loadout.commander;
+    this.ultReady = false;
+    this.ultCastCount += 1;
+    this.ultRequiredSec = this.isPrologue ? 12 : getUltCooldownForCast(this.ultCastCount);
+    this.ultChargeSec = 0;
+    this.ultCommsFired = false;
+
+    audio.playUltimate(cmd.ultimateType);
+    audio.speakCommander(cmd);
+    haptics.heavy();
+    this.shakeMs = 340;
+
+    const accentHex = parseInt((cmd.accentColor || '#facc15').replace('#', ''), 16);
+    this.vfx.spawnUltimateEffect3D(cmd.ultimateType, this.px, this.pz, accentHex, 2.2);
+
+    if (cmd.ultimateType === 'emp_dome') {
+      this.empDomeTimer = 4.5;
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.25);
+    } else if (cmd.ultimateType === 'time_dilation') {
+      this.timeDilationTimer = 5.0;
+    }
+
+    if (cmd.ultimateType === 'emp_dome' || cmd.ultimateType === 'time_dilation' || cmd.ultimateType === 'supernova_hole') {
+      for (const p of this.vfx.projectiles) if (!p.friendly) p.active = false;
+    }
+
+    const priDmg = calcScaledPower(this.loadout.primary?.stats?.damage || 16, this.loadout.primaryLv);
+    const dmgScale = Math.max(1, priDmg / 16);
+    const offenseMult = 1 + (this.loadout.cmdTree.offense || 0) * 0.10 + (this.loadout.cmdStrikeLv - 1) * 0.04;
+    const totalDmg = Math.round((cmd.ultimateBaseDamage || 240) * dmgScale * offenseMult * (cmd.passive?.ultDmgMult || 1));
+
+    for (const e of this.enemies) {
+      if (e.active && !e.civilian) {
+        e.hp -= totalDmg;
+        this.vfx.spawnExplosion(e.x, 0.9, e.z, accentHex, false);
+        if (e.hp <= 0) this._killEnemy(e);
+      }
+    }
+    if (this.boss && this.boss.active) {
+      const bDmg = this.isPrologue ? this.boss.hp + 50 : Math.round(totalDmg * 1.4);
+      this.boss.hp -= bDmg;
+      this.vfx.spawnExplosion(this.boss.x, 1.8, this.boss.z, accentHex, true);
+      if (this.boss.hp <= 0) this._killBoss();
+    }
+    return true;
+  }
+
+  useInstantCharge() {
+    if (!this.running || this.paused || this.ultReady || this.availableInstantCharges <= 0) return false;
+    this.availableInstantCharges -= 1;
+    this.usedInstantCharges += 1;
+    this.ultChargeSec = this.ultRequiredSec;
+    this.ultReady = true;
+    audio.playUpgrade();
+    haptics.medium();
+    this._addFloat3D(this.px, 2.2, this.pz, t('floatUltReady'), '#38bdf8', false);
+    return true;
+  }
+
+  applyRevive(shieldRatio = 0.5) {
+    this.revivedOnce = true;
+    this.hp = Math.max(20, Math.round(this.maxHp * shieldRatio));
+    this.invulnTimer = 2.6;
+    this.shieldFlashMs = 220;
+    for (const p of this.vfx.projectiles) if (!p.friendly) p.active = false;
+    this.vfx.spawnExplosion(this.px, 1.0, this.pz, 0x38bdf8, true);
+    audio.playUpgrade();
+    haptics.success();
+    this.setPaused(false);
+  }
+
+  declineRevive() { this._finishRun(false); }
+
+  _addFloat3D(x, y, z, text, color = '#facc15', forceLtr = false) {
+    if (this.floatingTexts.length > 16) this.floatingTexts.shift();
+    this.floatingTexts.push({ x, y, z, text, color, forceLtr, life: 0.85 });
+  }
+
+  /**
+   * Anti-Overlap Lane Guard (Fixes #204 Video 2 overlap bug!)
+   */
+  _isLaneClear(laneX, targetZ, minGap = 9.5) {
+    for (const e of this.enemies) {
+      if (!e.active) continue;
+      if (Math.abs(e.x - laneX) < 1.85 && Math.abs(e.z - targetZ) < minGap) return false;
+    }
+    return true;
+  }
+
+  _spawnEnemy(typeKey, laneIdx, zOffset = -72) {
+    const x = LANE_CENTERS_3D[Math.max(0, Math.min(3, laneIdx))];
+    if (!this._isLaneClear(x, zOffset, 8.8)) return;
+    const spec = ENEMY_SPECS[typeKey];
+    const rig = buildEnemyRig3D(typeKey);
+    rig.root.position.set(x, 0, zOffset);
+    this.entityGroup.add(rig.root);
+
+    const sub = ((Math.max(1, this.stage) - 1) % 5) + 1;
+    const hpScale = this.isPrologue ? 2.8 : (this.chapterCfg?.hpScale || 1.0) * (1 + (sub - 1) * 0.13);
+    const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale);
+
+    this.enemies.push({
+      active: true, typeKey, rig, x, z: zOffset, laneIdx,
+      hp: maxHp, maxHp, speed: spec.speed, dmg: spec.dmg, coins: spec.coins,
+      rx: spec.rx, rz: spec.rz,
+      fires: Boolean(spec.fires), fireTimer: 0.9 + Math.random() * 1.1, fireRate: spec.fireRate || 2.2,
+      civilian: Boolean(spec.civilian), armored: Boolean(spec.armored),
+      lootCarrier: Boolean(spec.lootCarrier), airborne: Boolean(spec.airborne),
+      explosive: Boolean(spec.explosive), destructible: Boolean(spec.destructible),
+      changedLane: false, blinkTimer: 0, laneDir: 0, targetX: x,
+      hoverTimer: spec.airborne ? 2.4 : 0, swayPhase: Math.random() * 6.28, nearMissed: false
+    });
+  }
+
+  _queueWave() {
+    this.waveCount += 1;
+    if (this.isPrologue) {
+      const l = this.waveCount % 4;
+      this._spawnEnemy('car', l, -66);
+      this._spawnEnemy('barrel', (l + 1) % 4, -66);
+      this._spawnEnemy('bike', (l + 2) % 4, -76);
+      return;
+    }
+
+    if (this.waveCount % 5 === 0) {
+      const cLane = 1 + (this.waveCount % 2);
+      this._spawnEnemy('loot_truck', cLane, -74);
+      this._spawnEnemy('bike', 0, -84);
+      this._spawnEnemy('bike', 3, -84);
+      return;
+    }
+
+    const r = Math.random();
+    if (r < 0.24) {
+      // V-Formation Bikes + Explosive Fuel Barrel!
+      this._spawnEnemy('bike', 1, -68);
+      this._spawnEnemy('bike', 2, -68);
+      this._spawnEnemy('barrel', 0, -76);
+    } else if (r < 0.48) {
+      const c1 = Math.floor(Math.random() * 2);
+      this._spawnEnemy('car', c1, -68);
+      this._spawnEnemy('car', c1 + 2, -74);
+      if (Math.random() < 0.55) this._spawnEnemy('civilian', (c1 + 1) % 4, -84);
+    } else if (r < 0.70) {
+      const gap = Math.floor(Math.random() * 4);
+      this._spawnEnemy('truck', (gap + 2) % 4, -72);
+      this._spawnEnemy('barrel', (gap + 1) % 4, -72);
+    } else if (r < 0.85 && (this.chapterCfg?.chapter || 1) >= 2) {
+      const hl = 1 + Math.floor(Math.random() * 2);
+      this._spawnEnemy('heli', hl, -70);
+      this._spawnEnemy('barrier', hl === 1 ? 3 : 0, -74);
+    } else {
+      const m1 = Math.floor(Math.random() * 4);
+      this._spawnEnemy('mine', m1, -68);
+      this._spawnEnemy('barrier', (m1 + 1) % 4, -74);
+      this._spawnEnemy('civilian', (m1 + 2) % 4, -80);
+    }
+  }
+
+  _spawnBoss3D() {
+    const cfg = IE_REGISTRY.getBossSafe(this.bossId);
+    const rig = buildBossRig3D(cfg);
+    rig.root.position.set(0, 0, -76);
+    this.entityGroup.add(rig.root);
+
+    const scale = this.isPrologue ? 1.8 : Math.max(1, (this.chapterCfg?.hpScale || 1) * 0.85);
+    const maxHp = this.isPrologue ? 2600 : Math.round((cfg.baseHp || 1350) * scale);
+
+    this.boss = {
+      active: true, cfg, rig,
+      x: 0, z: -76, targetZ: -18.5,
+      hp: maxHp, maxHp,
+      enrageTimer: cfg.enrageSec || 55, enraged: false,
+      fireTimer: 1.5, phase: 0
+    };
+    audio.playBossWarning();
+    audio.setBossMusic(true);
+    haptics.heavy();
+    bus.emit('boss:spawned', { boss: cfg });
+  }
+
+  _spawnCoinFountain3D(x, z, totalValue = 3) {
+    const pieces = totalValue >= 6 ? 4 : (totalValue >= 3 ? 3 : 2);
+    const per = Math.max(1, Math.floor(totalValue / pieces));
+    const rem = Math.max(0, totalValue - per * pieces);
+    for (let i = 0; i < pieces; i++) {
+      const mesh = new THREE.Mesh(this.coinGeo, this.coinMat);
+      mesh.position.set(x, 0.7, z);
+      this.pickupGroup.add(mesh);
+      const ang = (i - (pieces - 1) * 0.5) * 0.7 + (Math.random() - 0.5) * 0.2;
+      this.pickups.push({
+        active: true, kind: 'coin', mesh, x, y: 0.7, z,
+        vx: Math.sin(ang) * 4.2, vy: 5.2 + Math.random() * 2.2, vz: -1.5,
+        popTimer: 0.42, value: per + (i === 0 ? rem : 0)
+      });
+    }
+  }
+
+  _spawnPowerup3D(x, z, kind) {
+    const colors = { crate: 0xfacc15, repair: 0x4ade80, nitro: 0x38bdf8, magnet: 0xc084fc };
+    const mat = new THREE.MeshStandardMaterial({
+      color: colors[kind] || 0x38bdf8, emissive: colors[kind] || 0x38bdf8, emissiveIntensity: 0.55, metalness: 0.6, roughness: 0.25
+    });
+    const mesh = new THREE.Mesh(kind === 'crate' ? this.crateGeo : this.orbGeo, mat);
+    mesh.position.set(x, 0.75, z);
+    this.pickupGroup.add(mesh);
+    this.pickups.push({ active: true, kind, mesh, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 12 : 0 });
+  }
+
+  _killEnemy(e) {
+    if (!e.active) return;
+    e.active = false;
+    this.entityGroup.remove(e.rig.root);
+    this.kills += 1;
+
+    const isBig = e.armored || e.airborne || e.explosive;
+    this.vfx.spawnExplosion(e.x, e.airborne ? 3.2 : 0.85, e.z, e.lootCarrier ? 0xfacc15 : 0xf97316, isBig);
+    if (!e.airborne) this.road.addScorchMark(e.x, e.z, isBig ? 3.2 : 2.1);
+    audio.playExplosion(isBig);
+    if (isBig) { this.hitStopMs = 24; this.shakeMs = 170; haptics.heavy(); }
+    else haptics.light();
+
+    // Explosive Red Fuel Barrel AoE Chain Blast (Decision 8)!
+    if (e.explosive) {
+      for (const other of this.enemies) {
+        if (!other.active || other.civilian || other === e) continue;
+        if (Math.hypot(other.x - e.x, other.z - e.z) < 6.8) {
+          other.hp -= 140;
+          this.vfx.spawnSparks(other.x, 1.0, other.z, 0xf97316, 6);
+          if (other.hp <= 0) this._killEnemy(other);
+        }
+      }
+    }
+
+    // Combo bump
+    this.combo = Math.min(10, this.combo + 1);
+    this.comboTimer = 3.8;
+    if (this.combo >= 3) {
+      audio.playCombo(this.combo);
+      if (this.combo === 5 && !this.comboCommsFired && !this.isPrologue) {
+        this.comboCommsFired = true;
+        bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsComboHot') });
+      }
+      if (this.combo % 3 === 0) {
+        this.nearMissCoins += 2;
+        this._addFloat3D(e.x, 1.8, e.z, `${t('comboLabel')} x${this.combo}!`, '#facc15', false);
+      }
+    }
+
+    if (e.lootCarrier) {
+      this._spawnPowerup3D(e.x, e.z, 'crate');
+    } else if (e.coins > 0) {
+      this._spawnCoinFountain3D(e.x, e.z, e.coins);
+      const r = Math.random();
+      if (r < 0.07) this._spawnPowerup3D(e.x + 0.5, e.z, 'repair');
+      else if (r < 0.13) this._spawnPowerup3D(e.x + 0.5, e.z, 'nitro');
+      else if (r < 0.19) this._spawnPowerup3D(e.x + 0.5, e.z, 'magnet');
+    }
+  }
+
+  _killBoss() {
+    if (!this.boss || !this.boss.active) return;
+    const bx = this.boss.x, bz = this.boss.z;
+    this.boss.active = false;
+    this.entityGroup.remove(this.boss.rig.root);
+    this.bossDefeated = true;
+    this.roadCoins += 18;
+    this.vfx.spawnExplosion(bx, 1.6, bz, 0xf59e0b, true);
+    this.vfx.spawnExplosion(bx - 2.0, 1.4, bz + 0.8, 0xfacc15, true);
+    this.vfx.spawnExplosion(bx + 2.0, 1.4, bz + 0.8, 0xf97316, true);
+    this.road.addScorchMark(bx, bz, 6.2);
+    if (!this.isPrologue) this._spawnCoinFountain3D(bx, bz, 12);
+    audio.playExplosion(true);
+    haptics.heavy();
+    this.shakeMs = 460;
+    this.finisherTimer = 0.78; // Bullet-Time 0.26x Boss Finisher!
+  }
+
+  _handlePlayerDeath() {
+    if (this.isPrologue) { this.hp = this.maxHp; return; } // Unkillable god-mode feel in Prologue!
+    this.vfx.spawnExplosion(this.px, 1.0, this.pz, 0xef4444, true);
+    this.road.addScorchMark(this.px, this.pz, 3.2);
+    audio.playExplosion(true);
+    haptics.heavy();
+    if (!this.revivedOnce && this.onOfferRevive) {
+      this.setPaused(true);
+      this.onOfferRevive(this.runId);
+    } else {
+      this._finishRun(false);
+    }
+  }
+
+  _finishRun(victory) {
+    this.stop();
+    if (this.isPrologue) {
+      this.isPrologue = false;
+      this.onPrologueEnd?.({ completed: true });
+      return;
+    }
+    const hpRatio = this.hp / Math.max(1, this.maxHp);
+    const stars = !victory ? 0 : (hpRatio >= 0.65 && (this.kills >= 8 || this.bossDefeated) ? 3 : (hpRatio >= 0.40 ? 2 : 1));
+    const result = {
+      runId: this.runId, stage: this.stage, victory, stars,
+      bossDefeated: this.bossDefeated, bossId: this.bossId,
+      roadCoins: Math.round(this.roadCoins), nearMissCoins: Math.round(this.nearMissCoins),
+      usedInstantCharges: this.usedInstantCharges, meters: Math.round(this.meters), kills: this.kills
+    };
+    bus.emit('run:end', result);
+    this.onRunEnd?.(result);
+  }
+
+  _emitHud() {
+    if (!this.onHudTick) return;
+    this.onHudTick({
+      hp: this.hp, maxHp: this.maxHp, openingShield: this.openingShield,
+      lowHp: !this.isPrologue && this.hp > 0 && (this.hp / Math.max(1, this.maxHp)) < 0.28,
+      nitro: this.nitro, maxNitro: this.maxNitro, nitroActive: this.nitroActive,
+      ultProgress: this.ultRequiredSec > 0 ? Math.min(1, this.ultChargeSec / this.ultRequiredSec) : 0,
+      ultReady: this.ultReady,
+      instantCharges: this.isPrologue ? 0 : this.availableInstantCharges,
+      roadCoins: Math.round(this.roadCoins + this.nearMissCoins),
+      combo: this.combo, comboRatio: Math.max(0, this.comboTimer / 3.8),
+      progress: this.isPrologue ? Math.min(1, (25 - this.prologueTimer) / 25) : Math.min(1, this.meters / Math.max(1, this.targetMeters)),
+      hasBoss: Boolean(this.bossId),
+      stage: this.stage,
+      isPrologue: this.isPrologue,
+      bossActive: Boolean(this.boss?.active), bossName: this.boss?.cfg || null,
+      bossHp: this.boss?.hp || 0, bossMaxHp: this.boss?.maxHp || 1,
+      bossEnrageSec: Math.ceil(this.boss?.enrageTimer || 0), bossEnraged: Boolean(this.boss?.enraged)
+    });
+  }
+
+  _tick(ts) {
+    if (!this.running) return;
+    this.rafId = requestAnimationFrame((t) => this._tick(t));
+    const rawDt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
+    this.lastTs = ts;
+
+    if (!this.paused) {
+      if (this.hitStopMs > 0) this.hitStopMs = Math.max(0, this.hitStopMs - rawDt * 1000);
+      else if (this.finisherTimer > 0) {
+        this.finisherTimer -= rawDt;
+        this._update(rawDt * 0.26, true);
+        if (this.finisherTimer <= 0) { this._finishRun(true); return; }
+      } else {
+        this._update(rawDt, false);
+      }
+    }
+    this._render();
+  }
+
+  _update(dt, inBulletTime = false) {
+    const speedMult = Math.min(2.1, this.loadout?.car?.stats?.speed || 1.0) * (this.nitroActive ? 1.55 : 1.0);
+    const worldSpeed = 28 * speedMult;
+    const timeSlowFactor = this.timeDilationTimer > 0 ? 0.30 : 1.0;
+
+    this.road.update(dt, worldSpeed, this.nitroActive);
+
+    // 1. Roll-In Stage Intro
+    if (this.introTimer > 0) {
+      this.introTimer = Math.max(0, this.introTimer - dt);
+      const ease = 1 - Math.pow(this.introTimer / 0.82, 3);
+      this.pz = 18.0 + (this.basePz - 18.0) * ease;
+      this.playerRig.root.position.set(this.px, 0, this.pz);
+      this._animatePlayerRig(dt, worldSpeed);
+      this._emitHud();
+      return;
+    }
+
+    // 2. Prologue Countdown
+    if (this.isPrologue && !inBulletTime) {
+      this.prologueTimer -= dt;
+      if (this.prologueTimer <= 0) { this._finishRun(true); return; }
+    }
+
+    // 3. Player Steering, Banking & Nitro Surge
+    const prevX = this.px;
+    this.px += (this.targetPx - this.px) * Math.min(1, 14.5 * dt);
+    this.px = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px));
+    this.pvx = dt > 0 ? (this.px - prevX) / dt : 0;
+    const desiredBank = Math.max(-0.26, Math.min(0.26, -this.pvx * 0.018));
+    this.bankAngle += (desiredBank - this.bankAngle) * Math.min(1, 12 * dt);
+
+    const desiredZ = this.nitroActive ? this.basePz - 1.65 : this.basePz;
+    this.pz += (desiredZ - this.pz) * Math.min(1, 6 * dt);
+    this.recoilZ = Math.max(0, this.recoilZ - 2.4 * dt);
+
+    this.playerRig.root.position.set(this.px, 0, this.pz);
+    this.playerRig.chassis.rotation.z = this.bankAngle;
+    this.playerRig.turretGroup.position.z = this.playerRig.turretBaseZ + this.recoilZ;
+    this._animatePlayerRig(dt, worldSpeed);
+
+    // Guardrail contact sparks
+    if (this.hittingRailSide !== 0 && this.pointerActive) {
+      this.vfx.spawnSparks(this.px + this.hittingRailSide * 0.9, 0.5, this.pz, 0xfde047, 2);
+      audio.playGuardrailScrape();
+    }
+
+    // Tire trails & Visual Damage Smoke (<60% HP) (Decision 7)
+    this.tireTimer -= dt;
+    if (this.tireTimer <= 0 && (this.nitroActive || Math.abs(this.bankAngle) > 0.08)) {
+      this.tireTimer = 0.04;
+      this.road.addTireTrail(this.px - 0.65, this.pz + 1.25, this.nitroActive);
+      this.road.addTireTrail(this.px + 0.65, this.pz + 1.25, this.nitroActive);
+    }
+    const hpPct = this.hp / Math.max(1, this.maxHp);
+    if (hpPct < 0.60) {
+      this.damageSmokeTimer -= dt;
+      if (this.damageSmokeTimer <= 0) {
+        this.damageSmokeTimer = hpPct < 0.30 ? 0.09 : 0.18;
+        this.vfx.spawnSmoke(this.px, 0.9, this.pz - 0.6, true, hpPct < 0.30 ? 1.15 : 0.78);
+        if (hpPct < 0.30) this.vfx.spawnSparks(this.px, 0.9, this.pz - 0.5, 0xf97316, 2);
+      }
+    }
+
+    // Timers & Nitro / Regen
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.shieldFlashMs > 0) this.shieldFlashMs = Math.max(0, this.shieldFlashMs - dt * 1000);
+    if (this.empDomeTimer > 0) this.empDomeTimer = Math.max(0, this.empDomeTimer - dt);
+    if (this.timeDilationTimer > 0) this.timeDilationTimer = Math.max(0, this.timeDilationTimer - dt);
+    if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
+    if (this.shakeMs > 0) this.shakeMs = Math.max(0, this.shakeMs - dt * 1000);
+    if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
+
+    const armorRegen = (this.loadout?.armor?.stats?.regenPerSec || 0) + (this.loadout?.commander?.passive?.selfRepairPerSec || 0);
+    if (this.hp > 0 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + armorRegen * dt);
+
+    const nitroDurMult = this.loadout?.commander?.passive?.nitroDurationMult || 1.0;
+    if (this.nitroActive) {
+      this.nitro = Math.max(0, this.nitro - (27 / nitroDurMult) * dt);
+      if (this.nitro <= 0) this.nitroActive = false;
+    } else {
+      this.nitro = Math.min(this.maxNitro, this.nitro + 7.2 * dt);
+    }
+
+    // Ultimate Charge
+    if (!this.ultReady) {
+      this.ultChargeSec += dt;
+      if (this.ultChargeSec >= this.ultRequiredSec) {
+        this.ultChargeSec = this.ultRequiredSec;
+        this.ultReady = true;
+        if (this.isPrologue && !this.prologueUltPrompted) {
+          this.prologueUltPrompted = true;
+          bus.emit('comms:show', { commander: this.loadout.commander, text: t('prologueUltPrompt') });
+        } else if (!this.ultCommsFired) {
+          this.ultCommsFired = true;
+          bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsUltReady') });
+        }
+      }
+    }
+
+    // 4. Fire Weapons (Primary, Side, Drone)
+    this._updatePlayerWeapons(dt);
+
+    // 5. Distance Progression & Boss Spawn
+    if (!this.boss?.active && !inBulletTime) {
+      this.meters += 112 * speedMult * dt;
+      if (this.bossId && !this.bossWarningFired && this.meters >= this.targetMeters * 0.86) {
+        this.bossWarningFired = true;
+        audio.playBossWarning();
+        if (!this.isPrologue) bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsBossAlert') });
+        bus.emit('boss:warning', { boss: IE_REGISTRY.getBossSafe(this.bossId) });
+      }
+      if (this.meters >= this.targetMeters) {
+        if (this.bossId && !this.bossSpawned) {
+          this.bossSpawned = true;
+          this._spawnBoss3D();
+        } else if (!this.bossId) {
+          this._finishRun(true);
+          return;
+        }
+      }
+    }
+
+    // 6. Enemy Spawns & AI Update
+    const eDt = dt * timeSlowFactor;
+    if (!this.boss?.active && !inBulletTime) {
+      this.spawnTimer -= eDt;
+      if (this.spawnTimer <= 0) {
+        this._queueWave();
+        this.spawnTimer = this.isPrologue ? 1.05 : Math.max(1.15, 1.85 - this.stage * 0.035) + Math.random() * 0.4;
+      }
+    }
+    this._updateEnemies(eDt, dt);
+    this._updateBoss(eDt, dt);
+    this._updatePickups(dt);
+    this.vfx.update(dt, this.enemies, this.boss, timeSlowFactor, worldSpeed);
+
+    if (!inBulletTime) this._handleCollisions();
+
+    // 7. Dynamic 3D Camera Pan, Nitro FOV & Shake!
+    const targetCamX = this.px * 0.42;
+    this.camera.position.x += (targetCamX - this.camera.position.x) * Math.min(1, 6 * dt);
+    const targetFov = inBulletTime ? 42 : (this.nitroActive ? 55 : 48);
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 5.5 * dt);
+      this.camera.updateProjectionMatrix();
+    }
+    let shakeX = 0, shakeY = 0;
+    if (this.shakeMs > 0) {
+      const m = (this.shakeMs / 320) * 0.55;
+      shakeX = (Math.random() - 0.5) * m;
+      shakeY = (Math.random() - 0.5) * m;
+    }
+    this.camera.position.set(this.camera.position.x + shakeX, 14.2 + shakeY, 18.8);
+    this.camera.lookAt(this.camera.position.x * 0.55, 0.4, -14);
+
+    // Update Floating Texts
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      this.floatingTexts[i].y += 2.2 * dt;
+      this.floatingTexts[i].life -= dt;
+      if (this.floatingTexts[i].life <= 0) this.floatingTexts.splice(i, 1);
+    }
+
+    this._emitHud();
+  }
+
+  _animatePlayerRig(dt, worldSpeed) {
+    if (!this.playerRig) return;
+    // Spin 4 wheels
+    for (const w of this.playerRig.wheels) w.rotation.x -= worldSpeed * 0.35 * dt;
+    // Animate Twin Exhaust Flames
+    const pulse = 0.85 + Math.sin(performance.now() * 0.04) * 0.25;
+    for (const f of this.playerRig.flames) {
+      f.scale.set(this.nitroActive ? 1.45 : 0.9, this.nitroActive ? 1.45 : 0.9, (this.nitroActive ? 2.4 : 1.0) * pulse);
+      f.material.color.setHex(this.nitroActive ? 0x38bdf8 : 0xf97316);
+    }
+    // Orbit 3D Drone
+    if (this.playerRig.droneGroup) {
+      const tNow = performance.now() * 0.0025;
+      this.playerRig.droneGroup.position.set(Math.cos(tNow) * 1.9, 2.2 + Math.sin(tNow * 2) * 0.25, -0.2);
+      this.playerRig.droneGroup.rotation.y += 2.8 * dt;
+    }
+    // Legendary Aura gentle hover pulse
+    if (this.playerRig.auraGroup.children.length > 0) {
+      this.playerRig.auraGroup.rotation.y = Math.sin(performance.now() * 0.003) * 0.08;
+    }
+    // Muzzle light decay
+    if (this.playerRig.muzzleLight && this.playerRig.muzzleLight.intensity > 0) {
+      this.playerRig.muzzleLight.intensity = Math.max(0, this.playerRig.muzzleLight.intensity - 48 * dt);
+    }
+    // Shield Bubble & Magnet Field visual
+    const shOp = this.empDomeTimer > 0 ? 0.55 : (this.shieldFlashMs > 0 ? (this.shieldFlashMs / 220) * 0.72 : (this.openingShield > 0 ? 0.20 : 0));
+    this.playerRig.shieldMesh.material.opacity = shOp;
+    this.playerRig.shieldMesh.material.color.setHex(this.openingShield > 0 && this.shieldFlashMs <= 0 && this.empDomeTimer <= 0 ? 0xfacc15 : 0x38bdf8);
+    this.playerRig.shieldMesh.rotation.y += 1.8 * dt;
+
+    if (this.magnetTimer > 0) {
+      const mPulse = 0.8 + ((performance.now() * 0.003) % 1) * 0.6;
+      this.playerRig.magnetRing.scale.setScalar(mPulse);
+      this.playerRig.magnetRing.material.opacity = 0.65;
+      this.playerRig.magnetRing.rotation.z += 2.2 * dt;
+    } else {
+      this.playerRig.magnetRing.material.opacity = 0;
+    }
+    // Blink during post-revive invulnerability
+    this.playerRig.root.visible = !(this.invulnTimer > 0 && Math.floor(this.invulnTimer * 16) % 2 === 0);
+  }
+
+  _updatePlayerWeapons(dt) {
+    const cmd = this.loadout?.commander;
+    const rateMult = (cmd?.passive?.fireRateMult || 1.0) * (this.timeDilationTimer > 0 ? 1.8 : 1.0) * (this.nitroActive ? 1.25 : 1.0);
+
+    // 1. Primary Weapon
+    const pri = this.loadout?.primary;
+    if (pri) {
+      this.priCd -= dt;
+      if (this.priCd <= 0) {
+        const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
+        const dmg = calcScaledPower(pri.stats.damage, this.loadout.primaryLv) * (cmd?.passive?.primaryDmgMult || 1.0);
+        const rate = pri.stats.fireRate * (1 + Math.min(this.loadout.primaryLv - 1, 20) * 0.015) * rateMult;
+        this.priCd = 1 / rate;
+        this.recoilZ = 0.24;
+        if (this.playerRig.muzzleLight) {
+          this.playerRig.muzzleLight.color.set(pat.color);
+          this.playerRig.muzzleLight.intensity = 3.2;
+        }
+        audio.playShot(pat.id);
+
+        const colHex = parseInt(pat.color.replace('#', ''), 16);
+        const spreads = pat.spreadAngles;
+        const perDmg = dmg / (spreads.length > 1 ? spreads.length * 0.68 : 1);
+        for (const pt of this.playerRig.muzzleLocalPts) {
+          const wx = this.px + pt.x;
+          const wy = 1.1;
+          const wz = this.pz + this.playerRig.turretBaseZ + pt.z;
+          this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 1.1);
+          for (const ang of spreads) {
+            this.vfx.spawnFriendlyBolt({
+              x: wx, y: wy, z: wz,
+              vx: Math.sin(ang) * 48, vz: -Math.cos(ang) * 78,
+              damage: perDmg, colorHex: colHex, kind: 'primary',
+              pierce: pat.pierce, scale: pri.tier === 'leg' ? 1.35 : (pri.tier === 'vip' ? 1.15 : 1.0)
+            });
+          }
+        }
+      }
+    }
+
+    // 2. Side Weapon
+    const side = this.loadout?.side;
+    if (side && this.playerRig.sideLocalPts.length) {
+      this.sideCd -= dt;
+      if (this.sideCd <= 0) {
+        const pat = resolveWeaponPattern(side, this.loadout.sideLv);
+        const dmg = calcScaledPower(side.stats.damage, this.loadout.sideLv);
+        this.sideCd = 1 / ((side.stats.fireRate || 2.2) * rateMult);
+        audio.playSideShot();
+        const colHex = parseInt(pat.color.replace('#', ''), 16);
+        this.playerRig.sideLocalPts.forEach((pt, idx) => {
+          const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
+          this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
+          this.vfx.spawnFriendlyBolt({
+            x: wx, y: wy, z: wz,
+            vx: (idx === 0 ? -1 : 1) * 2.5, vz: -58,
+            damage: dmg, colorHex: colHex, kind: 'side', homing: Boolean(side.stats.homing)
+          });
+        });
+      }
+    }
+
+    // 3. Drone
+    const drone = this.loadout?.drone;
+    if (drone && this.playerRig.droneGroup) {
+      this.droneCd -= dt;
+      if (this.droneCd <= 0) {
+        const dmg = calcScaledPower(drone.stats.damage, this.loadout.droneLv);
+        this.droneCd = 1 / (drone.stats.fireRate || 2.6);
+        const dp = this.playerRig.droneGroup.position;
+        const wx = this.px + dp.x, wy = dp.y, wz = this.pz + dp.z - 0.5;
+        this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.8);
+        this.vfx.spawnFriendlyBolt({
+          x: wx, y: wy, z: wz, vx: 0, vz: -72, damage: dmg, colorHex: 0x22d3ee, kind: 'drone', homing: true
+        });
+      }
+    }
+  }
+
+  _updateEnemies(eDt, dt) {
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (!e.active) { this.enemies.splice(i, 1); continue; }
+
+      if (e.rig.rotor) e.rig.rotor.rotation.y += 26 * dt;
+
+      if (e.airborne && e.z >= -20 && e.hoverTimer > 0) {
+        e.hoverTimer -= eDt;
+        e.swayPhase += eDt * 2.6;
+        e.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, e.x + Math.sin(e.swayPhase) * 4.2 * eDt));
+        e.rig.bodyGroup.rotation.z = -Math.sin(e.swayPhase) * 0.2;
+      } else {
+        e.z += e.speed * (this.nitroActive ? 1.3 : 1.0) * eDt;
+      }
+
+      if (e.typeKey === 'bike') {
+        e.swayPhase += eDt * 2.8;
+        const nx = e.x + Math.sin(e.swayPhase) * 2.2 * eDt;
+        e.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, nx));
+        e.rig.bodyGroup.rotation.z = -Math.sin(e.swayPhase) * 0.22;
+      }
+
+      // Smart Car Lane-Change AI with Anti-Overlap Check & Blinking Amber Signal!
+      if (e.typeKey === 'car' && !e.changedLane && e.z > -36 && e.z < -18 && Math.random() < 0.018) {
+        const dir = e.laneIdx === 0 ? 1 : (e.laneIdx === 3 ? -1 : (Math.random() < 0.5 ? -1 : 1));
+        const nextLane = e.laneIdx + dir;
+        if (this._isLaneClear(LANE_CENTERS_3D[nextLane], e.z, 8.0)) {
+          e.changedLane = true;
+          e.laneIdx = nextLane;
+          e.targetX = LANE_CENTERS_3D[nextLane];
+          e.laneDir = dir;
+          e.blinkTimer = 0.55;
+        }
+      }
+      if (e.blinkTimer > 0) {
+        e.blinkTimer -= eDt;
+        const lit = Math.floor(e.blinkTimer * 14) % 2 === 0 ? 1 : 0;
+        if (e.rig.leftBlink) e.rig.leftBlink.material.opacity = e.laneDir < 0 ? lit : 0;
+        if (e.rig.rightBlink) e.rig.rightBlink.material.opacity = e.laneDir > 0 ? lit : 0;
+      } else if (e.laneDir !== 0) {
+        if (e.rig.leftBlink) e.rig.leftBlink.material.opacity = 0;
+        if (e.rig.rightBlink) e.rig.rightBlink.material.opacity = 0;
+        const dx = e.targetX - e.x;
+        if (Math.abs(dx) < 0.12) { e.x = e.targetX; e.laneDir = 0; e.rig.bodyGroup.rotation.z = 0; }
+        else { e.x += Math.sign(dx) * Math.min(Math.abs(dx), 6.5 * eDt); e.rig.bodyGroup.rotation.z = -Math.sign(dx) * 0.16; }
+      }
+
+      e.rig.root.position.set(e.x, 0, e.z);
+
+      // Damaged Enemy Smoke Trail (<55% HP)
+      if (!e.civilian && !e.explosive && !e.destructible && e.typeKey !== 'mine' && e.hp < e.maxHp * 0.55 && Math.random() < 0.14) {
+        this.vfx.spawnSmoke(e.x, e.airborne ? 3.2 : 1.0, e.z, true, 0.9);
+      }
+
+      // Armored Truck Red Laser Sightline before firing
+      if (e.rig.laserBeam) {
+        const showLaser = e.fires && e.fireTimer > 0 && e.fireTimer < 0.48 && e.z > -48 && e.z < 2;
+        e.rig.laserBeam.material.opacity = showLaser ? (0.35 + (0.48 - e.fireTimer) * 1.1) : 0;
+      }
+
+      // Enemy Firing
+      if (e.fires && e.z > -48 && e.z < 1) {
+        e.fireTimer -= eDt;
+        if (e.fireTimer <= 0) {
+          e.fireTimer = e.fireRate;
+          const dx = this.px - e.x, dz = Math.max(4, this.pz - e.z);
+          const len = Math.hypot(dx, dz);
+          this.vfx.spawnEnemyOrb({
+            x: e.x, y: e.airborne ? 2.6 : 0.9, z: e.z + 1.2,
+            vx: (dx / len) * 20, vz: (dz / len) * 20, damage: e.dmg * 0.55
+          });
+        }
+      }
+
+      // Near Miss Detection on Civilians & Mines!
+      if (!e.nearMissed && (e.civilian || e.typeKey === 'mine') && e.z > this.pz + 1.0 && e.z < this.pz + 4.5) {
+        const dx = Math.abs(e.x - this.px);
+        if (dx > 1.25 && dx < 3.1) {
+          e.nearMissed = true;
+          this.nearMissCoins += 2;
+          audio.playNearMiss();
+          haptics.light();
+          this.vfx.spawnSparks(this.px, 1.0, this.pz, 0x38bdf8, 6);
+          this._addFloat3D(this.px, 2.0, this.pz, t('nearMissBonus'), '#38bdf8', false);
+        }
+      }
+
+      if (e.z > 22) {
+        e.active = false;
+        this.entityGroup.remove(e.rig.root);
+        this.enemies.splice(i, 1);
+      }
+    }
+  }
+
+  _updateBoss(eDt, dt) {
+    const b = this.boss;
+    if (!b || !b.active) return;
+
+    if (b.z < b.targetZ) {
+      b.z += 22 * dt;
+      b.rig.root.position.set(b.x, 0, b.z);
+      return;
+    }
+
+    b.phase += eDt * (b.enraged ? 1.55 : 0.95);
+    b.x = Math.sin(b.phase) * 2.4;
+    b.rig.root.position.set(b.x, 0, b.z);
+    b.rig.coreMesh.rotation.y += 3.2 * dt;
+
+    b.enrageTimer = Math.max(0, b.enrageTimer - eDt);
+    if (b.enrageTimer <= 0 && !b.enraged) {
+      b.enraged = true;
+      b.rig.glowMat.color.setHex(0xef4444);
+      audio.playBossWarning();
+    }
+
+    b.fireTimer -= eDt;
+    if (b.fireTimer <= 0) {
+      b.fireTimer = b.enraged ? 0.72 : 1.22;
+      const col = b.enraged ? 0xef4444 : parseInt((b.cfg.accentColor || '#f59e0b').replace('#', ''), 16);
+      const spread = b.enraged ? [-0.28, 0, 0.28] : [-0.15, 0.15];
+      for (const sx of [-2.25, 2.25]) {
+        for (const ang of spread) {
+          this.vfx.spawnEnemyOrb({
+            x: b.x + sx, y: 1.5, z: b.z + 2.8,
+            vx: Math.sin(ang) * 20, vz: Math.cos(ang) * 22, damage: b.enraged ? 24 : 15, colorHex: col
+          });
+        }
+      }
+    }
+  }
+
+  _updatePickups(dt) {
+    const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0);
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const pk = this.pickups[i];
+      if (!pk.active) { this.pickupGroup.remove(pk.mesh); this.pickups.splice(i, 1); continue; }
+
+      pk.mesh.rotation.y += 4.2 * dt;
+      if (pk.popTimer > 0) {
+        pk.popTimer -= dt;
+        pk.x += pk.vx * dt;
+        pk.y = Math.max(0.55, pk.y + pk.vy * dt);
+        pk.vy -= 18 * dt;
+        pk.z += (pk.vz + 12) * dt;
+        pk.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, pk.x));
+      } else {
+        const dx = this.px - pk.x, dz = this.pz - pk.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < pullR) {
+          const pull = 28 * dt;
+          pk.x += (dx / Math.max(0.1, dist)) * pull;
+          pk.z += (dz / Math.max(0.1, dist)) * pull;
+        } else {
+          pk.z += 15 * dt;
+        }
+      }
+      pk.mesh.position.set(pk.x, pk.y, pk.z);
+
+      // Collect
+      if (Math.hypot(pk.x - this.px, pk.z - this.pz) < 1.85) {
+        pk.active = false;
+        this.pickupGroup.remove(pk.mesh);
+        this.pickups.splice(i, 1);
+        if (pk.kind === 'coin') {
+          this.roadCoins += pk.value;
+          audio.playCoin(); haptics.light();
+          this._addFloat3D(this.px, 1.8, this.pz, `+${pk.value}`, '#facc15', true);
+        } else if (pk.kind === 'crate') {
+          this.roadCoins += pk.value;
+          this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.22);
+          audio.playCrateOpen(); haptics.medium();
+          this._addFloat3D(this.px, 2.0, this.pz, t('floatCrate'), '#facc15', false);
+        } else if (pk.kind === 'repair') {
+          this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.25);
+          audio.playUpgrade(); haptics.medium();
+          this._addFloat3D(this.px, 2.0, this.pz, t('floatRepair'), '#4ade80', false);
+        } else if (pk.kind === 'nitro') {
+          this.nitro = Math.min(this.maxNitro, this.nitro + 45);
+          audio.playUpgrade(); haptics.medium();
+          this._addFloat3D(this.px, 2.0, this.pz, t('floatNitro'), '#38bdf8', false);
+        } else if (pk.kind === 'magnet') {
+          this.magnetTimer = 7.5;
+          audio.playUpgrade(); haptics.medium();
+          this._addFloat3D(this.px, 2.0, this.pz, t('floatMagnet'), '#c084fc', false);
+        }
+        continue;
+      }
+
+      if (pk.z > 20) {
+        pk.active = false;
+        this.pickupGroup.remove(pk.mesh);
+        this.pickups.splice(i, 1);
+      }
+    }
+  }
+
+  _takePlayerDamage(raw) {
+    if (this.invulnTimer > 0) return;
+    if (this.empDomeTimer > 0) raw *= 0.25;
+    const resist = this.loadout?.armor?.stats?.hazardResist || 0;
+    let dmg = Math.max(1, raw * (1 - resist));
+    if (this.openingShield > 0) {
+      const abs = Math.min(this.openingShield, dmg);
+      this.openingShield -= abs;
+      dmg -= abs;
+    }
+    if (dmg > 0) this.hp = Math.max(0, this.hp - dmg);
+    this.shieldFlashMs = 220;
+    audio.playShieldImpact();
+    haptics.medium();
+    this.shakeMs = 175;
+    if (this.hp <= 0) this._handlePlayerDeath();
+  }
+
+  _handleCollisions() {
+    const bossArmorMult = this.loadout?.commander?.passive?.bossArmorDmgMult || 1.0;
+
+    for (const p of this.vfx.projectiles) {
+      if (!p.active) continue;
+      if (p.friendly) {
+        // Boss hit
+        if (this.boss?.active && Math.abs(p.x - this.boss.x) < 2.9 && Math.abs(p.z - this.boss.z) < 2.4) {
+          if (p.pierce <= 1) p.active = false; else p.pierce -= 1;
+          const dmg = p.damage * bossArmorMult;
+          this.boss.hp -= dmg;
+          this.vfx.spawnSparks(p.x, 1.5, p.z, p.colorHex, 3);
+          audio.playHit();
+          if (this.boss.hp <= 0) { this._killBoss(); return; }
+          continue;
+        }
+        // Enemies hit
+        for (const e of this.enemies) {
+          if (!e.active) continue;
+          if (Math.abs(p.x - e.x) < e.rx + 0.35 && Math.abs(p.z - e.z) < e.rz + 0.55) {
+            if (e.civilian) {
+              p.active = false;
+              this.vfx.spawnSparks(p.x, 0.9, p.z, 0x94a3b8, 3);
+              audio.playRicochet();
+              break;
+            }
+            if (p.pierce <= 1) p.active = false; else p.pierce -= 1;
+            const dmg = e.armored ? p.damage * bossArmorMult : p.damage;
+            e.hp -= dmg;
+            this.vfx.spawnSparks(p.x, e.airborne ? 3.2 : 0.95, p.z, p.colorHex, 3);
+            if (e.hp <= 0) this._killEnemy(e);
+            else audio.playHit();
+            break;
+          }
+        }
+      } else {
+        if (Math.abs(p.x - this.px) < 1.05 && Math.abs(p.z - this.pz) < 1.55) {
+          p.active = false;
+          this.vfx.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 5);
+          this._takePlayerDamage(p.damage);
+          if (!this.running || this.paused) return;
+        }
+      }
+    }
+
+    // Body collisions
+    for (const e of this.enemies) {
+      if (!e.active || e.airborne) continue;
+      if (Math.abs(e.x - this.px) < e.rx + 0.68 && Math.abs(e.z - this.pz) < e.rz + 1.15) {
+        const dmg = e.dmg;
+        if (e.civilian) {
+          e.active = false;
+          this.entityGroup.remove(e.rig.root);
+          this.vfx.spawnExplosion(e.x, 0.8, e.z, 0xef4444, false);
+        } else {
+          this._killEnemy(e);
+        }
+        this._takePlayerDamage(dmg);
+        if (!this.running || this.paused) return;
+      }
+    }
+  }
+
+  _render() {
+    this.renderer.render(this.scene, this.camera);
+
+    // Draw crisp 2D Screen-Projected Floating Combat Texts on transparent overlay canvas
+    if (this.overlayCtx) {
+      const ctx = this.overlayCtx;
+      ctx.clearRect(0, 0, this.width, this.height);
+      if (this.floatingTexts.length > 0) {
+        ctx.font = '900 16px Cairo, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        for (const ft of this.floatingTexts) {
+          this._projVec.set(ft.x, ft.y, ft.z).project(this.camera);
+          const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
+          const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
+          ctx.save();
+          ctx.direction = ft.forceLtr ? 'ltr' : document.documentElement.dir || 'rtl';
+          ctx.globalAlpha = Math.min(1, ft.life * 2.2);
+          ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+          ctx.lineWidth = 3.5;
+          ctx.strokeText(ft.text, sx, sy);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, sx, sy);
+          ctx.restore();
+        }
+      }
+    }
+  }
+}
