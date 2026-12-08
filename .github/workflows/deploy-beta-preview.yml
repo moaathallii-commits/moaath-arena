@@ -41,8 +41,8 @@ jobs:
       - name: Prepare www bundle
         env:
           BUILD_FLAVOR: direct
-          VERSION_NAME: '2.0.0'
-          VERSION_CODE: '210'
+          VERSION_NAME: '2.0.1'
+          VERSION_CODE: '211'
         run: node scripts/prepare_www.mjs
 
       - name: Configure Pages
