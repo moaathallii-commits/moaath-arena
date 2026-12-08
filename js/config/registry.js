@@ -1,7 +1,5 @@
 /**
  * Infinite Evolution — Future-Proof Dynamic Content Registry
- * Guarantees that adding new characters, cars, weapons, drones, armors, bosses,
- * raid bosses, roads, or VFX families in future updates NEVER breaks existing builds or saves.
  */
 import { bus } from '../core/event_bus.js';
 
@@ -12,95 +10,76 @@ class ContentRegistry {
     this.chapters = new Map();
     this.bosses = new Map();
     this.vfxFamilies = new Map();
+    this.coinPacks = [];
     this.liveConfig = {
       usd_to_syp: 150,
       coins_per_syp: 1,
+      instant_charge_price_coins: 60,
+      revive_price_coins: 30,
       defeat_keep_coins_ratio: 0.75,
+      salvage_free_ratio: 0.70,
+      salvage_ad_ratio: 0.90,
+      test_drive_cooldown_hours: 24,
       referral_enabled: true,
       referral_rate: 0.02,
       referral_tz_offset_hours: 3,
-      ult_cooldowns_sec: [30, 60, 90]
+      ult_cooldowns_sec: [30, 60, 90],
+      sham_cash_wallet: {
+        name: 'معاذ العلي',
+        id: 'da3e13cd8a2ef2af282445e148df9599',
+        whatsapp: '963965461504'
+      }
     };
   }
 
-  registerItem(item) {
-    if (!item || !item.id) return;
-    this.items.set(item.id, { ...item });
-  }
+  registerItem(item) { if (item?.id) this.items.set(item.id, { ...item }); }
+  registerItems(list) { for (const it of list) this.registerItem(it); }
+  registerCommander(cmd) { if (cmd?.id) this.commanders.set(cmd.id, { ...cmd }); }
+  registerChapter(ch) { if (ch?.chapter) this.chapters.set(ch.chapter, { ...ch }); }
+  registerBoss(boss) { if (boss?.id) this.bosses.set(boss.id, { ...boss }); }
+  registerVfxFamily(f) { if (f?.id) this.vfxFamilies.set(f.id, { ...f }); }
+  setCoinPacks(packs) { this.coinPacks = Array.isArray(packs) ? packs : []; }
 
-  registerItems(list) {
-    for (const item of list) this.registerItem(item);
-  }
-
-  registerCommander(cmd) {
-    if (!cmd || !cmd.id) return;
-    this.commanders.set(cmd.id, { ...cmd });
-  }
-
-  registerChapter(ch) {
-    if (!ch || !ch.chapter) return;
-    this.chapters.set(ch.chapter, { ...ch });
-  }
-
-  registerBoss(boss) {
-    if (!boss || !boss.id) return;
-    this.bosses.set(boss.id, { ...boss });
-  }
-
-  registerVfxFamily(family) {
-    if (!family || !family.id) return;
-    this.vfxFamilies.set(family.id, { ...family });
-  }
-
-  /**
-   * Merge remote /api/config/live payload non-destructively.
-   * Allows adding new items/commanders/bosses/prices from Firebase without breaking current code.
-   */
   applyLivePayload(payload) {
     if (!payload) return;
     if (payload.config) {
-      this.liveConfig = { ...this.liveConfig, ...payload.config };
+      this.liveConfig = {
+        ...this.liveConfig,
+        ...payload.config,
+        sham_cash_wallet: { ...this.liveConfig.sham_cash_wallet, ...(payload.config.sham_cash_wallet || {}) }
+      };
+    }
+    if (Array.isArray(payload.catalog?.coinPacks)) {
+      this.coinPacks = payload.catalog.coinPacks;
     }
     const overrides = payload.config?.prices_override || {};
-    const remoteItems = payload.catalog?.items || {};
-    for (const [id, item] of Object.entries(remoteItems)) {
+    for (const [id, item] of Object.entries(payload.catalog?.items || {})) {
       const existing = this.items.get(id) || {};
       this.items.set(id, { ...existing, ...item, ...(overrides[id] || {}), id });
     }
-    const remoteCmds = payload.catalog?.commanders || {};
-    for (const [id, cmd] of Object.entries(remoteCmds)) {
+    for (const [id, cmd] of Object.entries(payload.catalog?.commanders || {})) {
       const existing = this.commanders.get(id) || {};
       this.commanders.set(id, { ...existing, ...cmd, ...(overrides[id] || {}), id });
     }
-    const remoteBosses = payload.config?.extensions?.bosses || {};
-    for (const [id, boss] of Object.entries(remoteBosses)) {
+    for (const [id, boss] of Object.entries(payload.config?.extensions?.bosses || {})) {
       const existing = this.bosses.get(id) || {};
       this.bosses.set(id, { ...existing, ...boss, id });
     }
     bus.emit('registry:updated', this);
   }
 
-  /**
-   * Safe Item Resolver — never returns undefined for a known slot, preventing crashes
-   * if a player equipped a future/custom item not present in an older APK build.
-   */
   getItemSafe(id, fallbackSlot = 'car') {
     if (id && this.items.has(id)) return this.items.get(id);
-    const defaults = {
-      car: 'car_std_01',
-      primary: 'wpn_pri_std_01',
-      side: 'wpn_side_std_01',
-      armor: 'arm_std_01',
-      drone: null
-    };
+    const defaults = { car: 'car_std_01', primary: 'wpn_pri_std_01', side: 'wpn_side_std_01', armor: 'arm_std_01', drone: null };
     const fbId = defaults[fallbackSlot];
     return fbId ? this.items.get(fbId) : null;
   }
 
-  getItemsBySlot(slot) {
+  getItemsBySlot(slot, tierFilter = 'all') {
+    const tierOrder = { std: 0, vip: 1, leg: 2 };
     return Array.from(this.items.values())
-      .filter((it) => it.slot === slot)
-      .sort((a, b) => (a.index || 999) - (b.index || 999));
+      .filter((it) => it.slot === slot && (tierFilter === 'all' || it.tier === tierFilter))
+      .sort((a, b) => (tierOrder[a.tier] - tierOrder[b.tier]) || ((a.index || 0) - (b.index || 0)));
   }
 
   getCommanderSafe(id) {
@@ -108,23 +87,10 @@ class ContentRegistry {
     return this.commanders.get('cmd_01_tariq') || Array.from(this.commanders.values())[0] || null;
   }
 
-  getAllCommanders() {
-    return Array.from(this.commanders.values());
-  }
-
-  getChapterSafe(chapterNum) {
-    if (this.chapters.has(chapterNum)) return this.chapters.get(chapterNum);
-    return this.chapters.get(1);
-  }
-
-  getAllChapters() {
-    return Array.from(this.chapters.values()).sort((a, b) => a.chapter - b.chapter);
-  }
-
-  getBossSafe(bossId) {
-    if (bossId && this.bosses.has(bossId)) return this.bosses.get(bossId);
-    return this.bosses.get('boss_01_juggernaut');
-  }
+  getAllCommanders() { return Array.from(this.commanders.values()); }
+  getChapterSafe(ch) { return this.chapters.get(ch) || this.chapters.get(1); }
+  getAllChapters() { return Array.from(this.chapters.values()).sort((a, b) => a.chapter - b.chapter); }
+  getBossSafe(id) { return (id && this.bosses.get(id)) || this.bosses.get('boss_01_juggernaut'); }
 }
 
 export const IE_REGISTRY = new ContentRegistry();
