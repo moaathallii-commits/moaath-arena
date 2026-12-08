@@ -32,7 +32,7 @@ export class ShopUI {
         <div class="pack-right">
           ${pk.bonusPct > 0 ? `<span class="bonus-pill" dir="ltr">+${pk.bonusPct}%</span>` : ''}
           <button class="btn-gold-sm" data-pack="${pk.id}">
-            $${pk.usd} (${pk.syp} ${t('sypUnit')})
+            ${Number(pk.syp).toLocaleString()} ${t('sypUnit')}
           </button>
         </div>
       </div>
@@ -117,7 +117,7 @@ export class ShopUI {
     document.getElementById('sham-title').textContent = t('shamModalTitle');
     document.getElementById('sham-item-summary').innerHTML = `
       <strong>${order.label}</strong>
-      <div class="gold" dir="ltr">$${order.usd} • ${order.syp} ${t('sypUnit')}</div>
+      <div class="gold">${Number(order.syp).toLocaleString()} ${t('sypUnit')}</div>
     `;
     document.getElementById('sham-wallet-name').textContent = `${t('shamWalletOwner')}: ${wallet.name}`;
     document.getElementById('sham-wallet-id').textContent = wallet.id;
@@ -145,7 +145,7 @@ export class ShopUI {
       document.getElementById('sham-msg').textContent = t('shamSentOk');
       audio.playUpgrade();
 
-      const waMsg = `طلب شراء مباشر — تطور لانهائي\nاللاعب: ${api.player?.displayName} (${api.player?.uid})\nالعنصر: ${order.label}\nالمبلغ: $${order.usd} (${order.syp} ل.س)\nرقم الإيصال/شام كاش: ${refVal || res.txId}`;
+      const waMsg = `طلب شراء مباشر — تطور لانهائي\nاللاعب: ${api.player?.displayName} (${api.player?.uid})\nالعنصر: ${order.label}\nالمبلغ المطلوب: ${Number(order.syp).toLocaleString()} ل.س\nرقم الإيصال/شام كاش: ${refVal || res.txId}`;
       window.open(`https://wa.me/${wallet.whatsapp || '963965461504'}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
     };
 

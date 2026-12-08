@@ -109,7 +109,7 @@ export class GarageUI {
     if (patEl && activePri) {
       const lv = p.owned?.[activePri.id]?.level || 1;
       const pat = resolveWeaponPattern(activePri, lv);
-      patEl.textContent = `${t('statPattern')} #${pat.id}/100`;
+      patEl.innerHTML = `${t('statPattern')} <span dir="ltr">#${pat.id}/100</span>`;
       patEl.classList.remove('hidden');
     }
 
@@ -174,7 +174,7 @@ export class GarageUI {
           <div class="gear-info">
             <div class="gear-name">${localizeName(it)}</div>
             <div class="gear-stat-row">
-              <span>${t(statInfo.key)}: <strong dir="ltr">${statInfo.value}</strong>${nextStatInfo ? `<em class="up-next" dir="ltr">→${nextStatInfo.value}</em>` : ''}</span>
+              <span>${t(statInfo.key)}: <strong dir="ltr" style="display:inline-block">${statInfo.value}${nextStatInfo ? `<em class="up-next"> → ${nextStatInfo.value}</em>` : ''}</strong></span>
               ${deltaHtml}
             </div>
           </div>
@@ -194,9 +194,9 @@ export class GarageUI {
                 ${t('buy')} (${it.coinPrice.toLocaleString()})
               </button>
               <div class="gear-btn-row">
-                ${allowDirectFlavor && it.allowDirect && it.directPriceUsd > 0 ? `
+                ${allowDirectFlavor && it.allowDirect && it.directPriceSyp > 0 ? `
                   <button class="btn-direct-sm" data-action="direct" data-id="${it.id}">
-                    $${it.directPriceUsd}
+                    ${Number(it.directPriceSyp).toLocaleString()} ${t('sypUnit')}
                   </button>
                 ` : ''}
                 ${(it.tier === 'vip' || it.tier === 'leg') ? `

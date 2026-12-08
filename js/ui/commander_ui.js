@@ -92,9 +92,9 @@ export class CommanderUI {
             <button class="btn-gold" id="btn-cmd-buy">
               ${t('unlockCommander')} (${sel.coinPrice.toLocaleString()} ${t('coinUnit')})
             </button>
-            ${allowDirectFlavor && sel.directPriceUsd > 0 ? `
+            ${allowDirectFlavor && sel.directPriceSyp > 0 ? `
               <button class="btn-direct" id="btn-cmd-direct">
-                ${t('directBuy')} ($${sel.directPriceUsd} / ${sel.directPriceSyp} ${t('sypUnit')})
+                ${t('directBuy')} (${Number(sel.directPriceSyp).toLocaleString()} ${t('sypUnit')})
               </button>
             ` : ''}
           `}

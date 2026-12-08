@@ -48,6 +48,14 @@ export class AppUI {
     });
 
     document.getElementById('btn-lang-toggle')?.addEventListener('click', () => toggleLang());
+    const muteBtn = document.getElementById('btn-mute-toggle');
+    if (muteBtn) {
+      muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+      muteBtn.addEventListener('click', () => {
+        const m = audio.toggleMute();
+        muteBtn.textContent = m ? '🔇' : '🔊';
+      });
+    }
     document.getElementById('btn-account-open')?.addEventListener('click', () => this.openAuthModal(true));
     document.getElementById('btn-auth-close')?.addEventListener('click', () => this.openAuthModal(false));
     document.getElementById('btn-auth-switch')?.addEventListener('click', () => {
@@ -209,14 +217,17 @@ export class AppUI {
     this.hud.resetForStage(stageNum);
     this.hud.show();
 
-    const runId = await api.startRun(stageNum, 'campaign');
+    // Video 3 Fix: Launch gameplay INSTANTLY (0ms) — attach server runId asynchronously!
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = async (runRes) => {
       const serverRes = await api.submitRun(runRes);
       this.hud.showResult(runRes, serverRes);
     };
-    await this.game.startStage(stageNum, api.player, runId);
+    await this.game.startStage(stageNum, api.player, '');
+    api.startRun(stageNum, 'campaign').then((rid) => {
+      if (rid && this.game.running) this.game.runId = rid;
+    }).catch(() => {});
   }
 
   exitToHome() {
