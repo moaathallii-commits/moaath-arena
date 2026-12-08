@@ -1,11 +1,14 @@
 /**
- * Infinite Evolution — AAA Circular Dual-Thumb HUD, Combo Meter, Boss Banner & 5s Revive
+ * Infinite Evolution — World-Class HUD, Roll-In Ready/GO Banner,
+ * Commander Tactical Radio Comms & 3-Star Animated Victory Spectacle!
  */
 import { bus } from '../core/event_bus.js';
 import { t, localizeName } from '../config/i18n.js';
 import { api } from '../net/api_client.js';
+import { audio } from '../engine/audio_synth.js';
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 30; // r=30 -> 188.5
+const RING_CIRCUMFERENCE = 2 * Math.PI * 30;
+const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
 
 export class HudUI {
   constructor(gameLoop, handlers = {}) {
@@ -13,9 +16,13 @@ export class HudUI {
     this.handlers = handlers;
     this.reviveTimerId = null;
     this.bossBannerTimer = null;
+    this.commsTimer = null;
+    this.readyTimers = [];
 
     this.elHud = document.getElementById('hud-layer');
     this.elLowHp = document.getElementById('hud-low-hp-vignette');
+    this.elReadyBanner = document.getElementById('hud-ready-banner');
+    this.elCommsBar = document.getElementById('hud-comms-bar');
     this.elHpFill = document.getElementById('hud-hp-fill');
     this.elHpText = document.getElementById('hud-hp-text');
     this.elStageProg = document.getElementById('hud-stage-prog');
@@ -31,7 +38,6 @@ export class HudUI {
     this.elBossFill = document.getElementById('hud-boss-fill');
     this.elBossTimer = document.getElementById('hud-boss-timer');
 
-    // Symmetrical Circular Controls (Turbo Left, Instant + Ult Right)
     this.elNitroBtn = document.getElementById('btn-hud-nitro');
     this.elNitroArc = document.getElementById('hud-nitro-arc');
     this.elNitroLbl = document.getElementById('hud-nitro-lbl');
@@ -48,6 +54,7 @@ export class HudUI {
 
     this._bindEvents();
     bus.on('boss:warning', ({ boss }) => this.showBossBanner(boss));
+    bus.on('comms:show', (payload) => this.showComms(payload));
   }
 
   _bindEvents() {
@@ -58,7 +65,7 @@ export class HudUI {
 
     document.getElementById('btn-resume-run')?.addEventListener('click', () => this.showPause(false));
     document.getElementById('btn-exit-run')?.addEventListener('click', () => {
-      this._clearReviveTimer();
+      this._clearTimers();
       this.showPause(false);
       this.game.stop();
       this.hide();
@@ -66,7 +73,16 @@ export class HudUI {
     });
   }
 
+  _clearTimers() {
+    if (this.reviveTimerId) { clearInterval(this.reviveTimerId); this.reviveTimerId = null; }
+    if (this.bossBannerTimer) { clearTimeout(this.bossBannerTimer); this.bossBannerTimer = null; }
+    if (this.commsTimer) { clearTimeout(this.commsTimer); this.commsTimer = null; }
+    for (const id of this.readyTimers) clearTimeout(id);
+    this.readyTimers = [];
+  }
+
   resetForStage(stageNum) {
+    this._clearTimers();
     if (this.elHpFill) this.elHpFill.style.width = '100%';
     if (this.elHpText) this.elHpText.textContent = '...';
     if (this.elStageProg) this.elStageProg.style.width = '0%';
@@ -77,22 +93,49 @@ export class HudUI {
     this.elComboBox?.classList.add('hidden');
     this.elBossBanner?.classList.add('hidden');
     this.elBossWrap?.classList.add('hidden');
+    this.elCommsBar?.classList.add('hidden');
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
     this.elPauseModal?.classList.add('hidden');
+
+    // Cinematic Roll-In "استعد... انطلق!" flash
+    if (this.elReadyBanner) {
+      const txtEl = document.getElementById('ready-banner-text');
+      if (txtEl) txtEl.textContent = t('readyGoReady');
+      this.elReadyBanner.className = 'ready-banner show-ready';
+      this.readyTimers.push(setTimeout(() => {
+        if (txtEl) txtEl.textContent = t('readyGoLaunch');
+        this.elReadyBanner.className = 'ready-banner show-go';
+        audio.playUpgrade();
+      }, 520));
+      this.readyTimers.push(setTimeout(() => {
+        this.elReadyBanner?.classList.add('hidden');
+      }, 1050));
+    }
   }
 
   show() { this.elHud?.classList.remove('hidden'); }
 
   hide() {
-    this._clearReviveTimer();
-    if (this.bossBannerTimer) clearTimeout(this.bossBannerTimer);
+    this._clearTimers();
     this.elHud?.classList.add('hidden');
     this.elLowHp?.classList.add('hidden');
     this.elBossBanner?.classList.add('hidden');
+    this.elReadyBanner?.classList.add('hidden');
+    this.elCommsBar?.classList.add('hidden');
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
     this.elPauseModal?.classList.add('hidden');
+  }
+
+  showComms({ commander, text }) {
+    if (!this.elCommsBar || !commander) return;
+    if (this.commsTimer) clearTimeout(this.commsTimer);
+    document.getElementById('comms-avatar').src = commander.avatar;
+    document.getElementById('comms-name').textContent = localizeName(commander).split('-')[0].trim();
+    document.getElementById('comms-text').textContent = text;
+    this.elCommsBar.classList.remove('hidden');
+    this.commsTimer = setTimeout(() => this.elCommsBar?.classList.add('hidden'), 2600);
   }
 
   showBossBanner(boss) {
@@ -101,9 +144,7 @@ export class HudUI {
     document.getElementById('boss-banner-title').textContent = t('bossIncomingTitle');
     document.getElementById('boss-banner-sub').textContent = boss ? localizeName(boss) : t('bossIncomingSub');
     this.elBossBanner.classList.remove('hidden');
-    this.bossBannerTimer = setTimeout(() => {
-      this.elBossBanner?.classList.add('hidden');
-    }, 2400);
+    this.bossBannerTimer = setTimeout(() => this.elBossBanner?.classList.add('hidden'), 2400);
   }
 
   showPause(flag) {
@@ -134,9 +175,8 @@ export class HudUI {
     if (this.elStageProg) this.elStageProg.style.width = `${(snap.progress * 100).toFixed(1)}%`;
     if (this.elStageText) this.elStageText.textContent = `${t('stageLabel')} ${snap.stage}`;
     this.elStageSkull?.classList.toggle('hidden', !snap.hasBoss);
-    if (this.elCoinsText) this.elCoinsText.textContent = String(snap.roadCoins);
+    if (this.elCoinsText) this.elCoinsText.textContent = fmtNum(snap.roadCoins);
 
-    // Combo Multiplier Badge
     if (this.elComboBox) {
       const showCombo = snap.combo >= 2;
       this.elComboBox.classList.toggle('hidden', !showCombo);
@@ -146,7 +186,6 @@ export class HudUI {
       }
     }
 
-    // Boss HP Bar
     if (snap.bossActive && snap.bossName) {
       this.elBossWrap?.classList.remove('hidden');
       if (this.elBossName) this.elBossName.textContent = localizeName(snap.bossName);
@@ -160,7 +199,6 @@ export class HudUI {
       this.elBossWrap?.classList.add('hidden');
     }
 
-    // Symmetrical Circular Turbo Ring
     const nRatio = Math.max(0, Math.min(1, snap.nitro / Math.max(1, snap.maxNitro)));
     if (this.elNitroArc) {
       this.elNitroArc.style.strokeDasharray = `${RING_CIRCUMFERENCE.toFixed(1)}`;
@@ -170,7 +208,6 @@ export class HudUI {
     this.elNitroBtn?.classList.toggle('ready', snap.nitro >= 25 && !snap.nitroActive);
     this.elNitroBtn?.classList.toggle('active', Boolean(snap.nitroActive));
 
-    // Circular Ultimate Ring
     if (this.elUltImg) {
       const wantSrc = snap.ultReady ? 'assets/ui/hud/hud_ult_ring_ready.webp' : 'assets/ui/hud/hud_ult_ring_charge.webp';
       if (!this.elUltImg.src.endsWith(wantSrc)) this.elUltImg.src = wantSrc;
@@ -178,7 +215,6 @@ export class HudUI {
     if (this.elUltPct) this.elUltPct.textContent = snap.ultReady ? t('hudUlt') : `${Math.floor(snap.ultProgress * 100)}%`;
     this.elUltBtn?.classList.toggle('ready', Boolean(snap.ultReady));
 
-    // Instant Charge button cleanly positioned beside Ultimate
     if (this.elInstantBtn) {
       const showInst = snap.instantCharges > 0 && !snap.ultReady;
       this.elInstantBtn.classList.toggle('hidden', !showInst);
@@ -186,13 +222,9 @@ export class HudUI {
     }
   }
 
-  _clearReviveTimer() {
-    if (this.reviveTimerId) { clearInterval(this.reviveTimerId); this.reviveTimerId = null; }
-  }
-
   showReviveOffer(runId) {
     if (!this.elReviveModal) { this.game.declineRevive(); return; }
-    this._clearReviveTimer();
+    if (this.reviveTimerId) clearInterval(this.reviveTimerId);
     document.getElementById('revive-title').textContent = t('reviveTitle');
     document.getElementById('revive-desc').textContent = t('reviveDesc');
     const btnAd = document.getElementById('btn-revive-ad');
@@ -210,7 +242,7 @@ export class HudUI {
     this.elReviveModal.classList.remove('hidden');
 
     const closeAndDecline = () => {
-      this._clearReviveTimer();
+      if (this.reviveTimerId) { clearInterval(this.reviveTimerId); this.reviveTimerId = null; }
       this.elReviveModal.classList.add('hidden');
       this.game.declineRevive();
     };
@@ -222,13 +254,13 @@ export class HudUI {
     }, 1000);
 
     btnAd.onclick = async () => {
-      this._clearReviveTimer();
+      clearInterval(this.reviveTimerId); this.reviveTimerId = null;
       this.elReviveModal.classList.add('hidden');
       try { await api.reviveRun(runId, 'ad'); this.game.applyRevive(0.5); }
       catch { this.game.declineRevive(); }
     };
     btnCoins.onclick = async () => {
-      this._clearReviveTimer();
+      clearInterval(this.reviveTimerId); this.reviveTimerId = null;
       this.elReviveModal.classList.add('hidden');
       try { await api.reviveRun(runId, 'coins'); this.game.applyRevive(0.5); }
       catch { this.game.declineRevive(); }
@@ -236,10 +268,16 @@ export class HudUI {
     btnSkip.onclick = closeAndDecline;
   }
 
+  /**
+   * 3-Star AAA Victory Spectacle with slamming golden stars & rolling coin counter!
+   */
   showResult(runRes, serverRes) {
     if (!this.elResultModal) return;
     const victory = Boolean(runRes.victory);
+    const stars = victory ? Math.max(1, Math.min(3, Number(runRes.stars || 2))) : 0;
+
     const titleEl = document.getElementById('result-title');
+    const starsEl = document.getElementById('result-stars-row');
     const detailsEl = document.getElementById('result-details');
     const nextBtn = document.getElementById('btn-result-next');
     const homeBtn = document.getElementById('btn-result-home');
@@ -247,6 +285,19 @@ export class HudUI {
     if (titleEl) {
       titleEl.textContent = victory ? t('victory') : t('defeat');
       titleEl.className = `result-title ${victory ? 'win' : 'lose'}`;
+    }
+
+    if (starsEl) {
+      starsEl.classList.toggle('hidden', !victory);
+      starsEl.innerHTML = [1, 2, 3].map((i) => `<span class="res-star" id="res-star-${i}">★</span>`).join('');
+      if (victory) {
+        for (let i = 1; i <= stars; i++) {
+          setTimeout(() => {
+            document.getElementById(`res-star-${i}`)?.classList.add('lit');
+            audio.playStarSlam(i - 1);
+          }, 180 + (i - 1) * 240);
+        }
+      }
     }
 
     const clearBonus = serverRes?.stageClearBonus ?? 0;
@@ -259,22 +310,33 @@ export class HudUI {
         ${victory && clearBonus > 0 ? `
         <div class="res-row">
           <span>${t('stageClearBonus')}</span>
-          <strong class="gold"><span dir="ltr">+${clearBonus}</span> ${t('coinUnit')}</strong>
+          <strong class="gold"><span dir="ltr">+${fmtNum(clearBonus)}</span> ${t('coinUnit')}</strong>
         </div>` : ''}
         <div class="res-row">
           <span>${victory ? t('roadCoins') : t('fairConsolation')}</span>
-          <strong class="gold"><span dir="ltr">+${roadAwarded}</span> ${t('coinUnit')}</strong>
+          <strong class="gold"><span dir="ltr">+${fmtNum(roadAwarded)}</span> ${t('coinUnit')}</strong>
         </div>
         ${bossBonus > 0 ? `
         <div class="res-row bonus">
           <span>${t('firstBossBonus')}</span>
-          <strong class="cyan"><span dir="ltr">+${bossBonus}</span> ${t('coinUnit')}</strong>
+          <strong class="cyan"><span dir="ltr">+${fmtNum(bossBonus)}</span> ${t('coinUnit')}</strong>
         </div>` : ''}
         <div class="res-row total">
           <span>${t('totalReward')}</span>
-          <strong class="gold"><span dir="ltr">+${total}</span> ${t('coinUnit')}</strong>
+          <strong class="gold"><span id="res-total-rollup" dir="ltr">+0</span> ${t('coinUnit')}</strong>
         </div>
       `;
+
+      // Smooth animated total counter roll-up
+      const startTs = performance.now();
+      const rollStep = (ts) => {
+        const p = Math.min(1, (ts - startTs) / 720);
+        const val = Math.round((1 - Math.pow(1 - p, 3)) * total);
+        const el = document.getElementById('res-total-rollup');
+        if (el) el.textContent = `+${fmtNum(val)}`;
+        if (p < 1) requestAnimationFrame(rollStep);
+      };
+      requestAnimationFrame(rollStep);
     }
 
     if (nextBtn) {

@@ -41,9 +41,9 @@ export class ShopUI {
             <img src="${art}" alt="${localizeName(pk)}" />
           </div>
           <div class="crate-name">${localizeName(pk)}</div>
-          <div class="crate-amount gold"><span dir="ltr">+${pk.coins.toLocaleString()}</span> ${t('coinUnit')}</div>
+          <div class="crate-amount gold"><span dir="ltr">+${pk.coins.toLocaleString('en-US')}</span> ${t('coinUnit')}</div>
           <button class="btn-3d btn-3d-gold" style="width:100%" data-pack="${pk.id}">
-            ${Number(pk.syp).toLocaleString()} ${t('sypUnit')}
+            ${Number(pk.syp).toLocaleString('en-US')} ${t('sypUnit')}
           </button>
         </div>
       `;
@@ -105,7 +105,7 @@ export class ShopUI {
         if (pk) {
           this.openShamCashModal({
             kind: 'coins', targetId: pk.id,
-            label: `${localizeName(pk)} (+${pk.coins.toLocaleString()} ${t('coinUnit')})`,
+            label: `${localizeName(pk)} (+${pk.coins.toLocaleString('en-US')} ${t('coinUnit')})`,
             usd: pk.usd, syp: pk.syp
           });
         }
@@ -121,7 +121,7 @@ export class ShopUI {
     document.getElementById('sham-title').textContent = t('shamModalTitle');
     document.getElementById('sham-item-summary').innerHTML = `
       <strong>${order.label}</strong>
-      <div class="gold" style="font-size:18px;font-weight:900;margin-top:4px">${Number(order.syp).toLocaleString()} ${t('sypUnit')}</div>
+      <div class="gold" style="font-size:18px;font-weight:900;margin-top:4px">${Number(order.syp).toLocaleString('en-US')} ${t('sypUnit')}</div>
     `;
     document.getElementById('sham-wallet-name').textContent = `${t('shamWalletOwner')}: ${wallet.name}`;
     document.getElementById('sham-wallet-id').textContent = wallet.id;
@@ -149,7 +149,7 @@ export class ShopUI {
       document.getElementById('sham-msg').textContent = t('shamSentOk');
       audio.playUpgrade();
 
-      const waMsg = `طلب شراء مباشر — تطور لانهائي\nاللاعب: ${api.player?.displayName} (${api.player?.uid})\nالعنصر: ${order.label}\nالمبلغ المطلوب: ${Number(order.syp).toLocaleString()} ل.س\nرقم الإيصال/شام كاش: ${refVal || res.txId}`;
+      const waMsg = `طلب شراء مباشر — تطور لانهائي\nاللاعب: ${api.player?.displayName} (${api.player?.uid})\nالعنصر: ${order.label}\nالمبلغ المطلوب: ${Number(order.syp).toLocaleString('en-US')} ل.س\nرقم الإيصال/شام كاش: ${refVal || res.txId}`;
       window.open(`https://wa.me/${wallet.whatsapp || '963965461504'}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
     };
 

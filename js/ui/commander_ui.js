@@ -87,16 +87,16 @@ export class CommanderUI {
             </button>
             <button class="btn-3d btn-3d-gold" id="btn-cmd-upgrade">
               <span>${t('upgradeStrike')} • ${t('levelShort')} ${strikeLv}</span>
-              <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${upCost.toLocaleString()}</span>
+              <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${upCost.toLocaleString('en-US')}</span>
             </button>
           ` : `
             <button class="btn-3d btn-3d-gold" id="btn-cmd-buy">
               <span>${t('unlockCommander')}</span>
-              <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${sel.coinPrice.toLocaleString()}</span>
+              <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${sel.coinPrice.toLocaleString('en-US')}</span>
             </button>
             ${allowDirectFlavor && sel.directPriceSyp > 0 ? `
               <button class="btn-3d btn-3d-green" id="btn-cmd-direct">
-                ${t('directBuy')} • ${Number(sel.directPriceSyp).toLocaleString()} ${t('sypUnit')}
+                ${t('directBuy')} • ${Number(sel.directPriceSyp).toLocaleString('en-US')} ${t('sypUnit')}
               </button>
             ` : ''}
           `}
@@ -125,7 +125,7 @@ export class CommanderUI {
                   <strong>${br.name}</strong>
                   <small>${br.desc}</small>
                 </div>
-                <button class="btn-3d btn-3d-gold btn-3d-compact" data-branch="${br.key}" ${availPts <= 0 ? 'disabled' : ''}>+1</button>
+                <button class="btn-3d btn-3d-gold btn-3d-compact" dir="ltr" data-branch="${br.key}" ${availPts <= 0 ? 'disabled' : ''}>+1</button>
               </div>
             `).join('')}
           </div>

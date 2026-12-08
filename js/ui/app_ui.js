@@ -32,6 +32,7 @@ export class AppUI {
 
     this.activeTab = 'home';
     this.selectedStage = 1;
+    this.highestUnlockedSeen = 1;
     this.viewChapter = 1;
     this.authMode = 'register';
     this.hangarRenderer = null;
@@ -45,6 +46,15 @@ export class AppUI {
   }
 
   _bindGlobalControls() {
+    // Unlock & gently fade in Hangar Menu Music on first user touch!
+    const unlockOnce = () => {
+      audio.unlock();
+      if (document.getElementById('game-stage')?.classList.contains('hidden')) audio.startMenuMusic();
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('touchstart', unlockOnce);
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+    window.addEventListener('touchstart', unlockOnce, { passive: true });
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         audio.unlock();
@@ -136,7 +146,12 @@ export class AppUI {
   refreshAll() {
     const p = api.player;
     const unlockedStage = Math.min(15, Math.max(1, p?.campaignStage || 1));
-    if (this.selectedStage > unlockedStage) this.selectedStage = unlockedStage;
+    if (unlockedStage > this.highestUnlockedSeen) {
+      this.highestUnlockedSeen = unlockedStage;
+      this.selectedStage = unlockedStage;
+    } else if (this.selectedStage > unlockedStage) {
+      this.selectedStage = unlockedStage;
+    }
     this.viewChapter = Math.ceil(this.selectedStage / 5);
 
     // Update Clean 3-Element Top Bar
@@ -149,7 +164,7 @@ export class AppUI {
     if (subEl) subEl.textContent = `${t('chapterLabel')} ${Math.ceil(unlockedStage / 5)} • ${p?.isGuest ? t('accountGuest') : t('accountRegistered')}`;
 
     const coinsEl = document.getElementById('top-coins');
-    if (coinsEl) coinsEl.textContent = (p?.coins ?? 0).toLocaleString();
+    if (coinsEl) coinsEl.textContent = (p?.coins ?? 0).toLocaleString('en-US');
 
     // Bottom Nav labels + FTUE upgrade indicator
     document.querySelector('[data-tab="home"] .nav-lbl').textContent = t('navHome');
@@ -312,6 +327,7 @@ export class AppUI {
     this.hud.hide();
     document.getElementById('game-stage')?.classList.add('hidden');
     document.getElementById('shell-ui')?.classList.remove('hidden');
+    audio.startMenuMusic();
     this.switchTab('home');
   }
 
