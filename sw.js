@@ -1,5 +1,5 @@
 /* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v2.0.2-b212';
+const CACHE_VERSION = 'ie-v2.0.3-b213';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const CORE_SHELL = [
   './js/engine/asset_loader.js',
   './js/engine/audio_synth.js',
   './js/engine3d/three_bridge.js',
+  './js/engine3d/model_loader.js',
   './js/engine3d/road_3d.js',
   './js/engine3d/vehicle_3d_factory.js',
   './js/engine3d/vfx_3d.js',
