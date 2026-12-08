@@ -10,25 +10,23 @@
   <link rel="stylesheet" href="css/main.css" />
 </head>
 <body>
-  <!-- Boot Splash -->
   <div id="boot-splash">
     <img src="assets/branding/splash_logo.webp" alt="Infinite Evolution" onerror="this.style.display='none'" />
     <div class="spinner"></div>
   </div>
 
-  <!-- Main Shell UI -->
   <div id="shell-ui">
     <header class="top-bar">
       <div class="top-left">
         <div class="coin-pill">
           <img src="assets/pickups/pk_coin.webp" alt="Coins" />
-          <span id="top-coins">0</span>
+          <span id="top-coins" dir="ltr">0</span>
         </div>
         <span class="player-tag" id="top-player-name">بطل الطريق</span>
       </div>
       <div class="top-right">
         <span id="net-status-badge" class="net-badge offline">...</span>
-        <button class="top-btn" id="btn-account-open">حساب</button>
+        <button class="top-btn" id="btn-account-open">ضيف</button>
         <button class="top-btn" id="btn-lang-toggle">EN</button>
       </div>
     </header>
@@ -37,30 +35,36 @@
       <section id="tab-home" class="tab-view"></section>
       <section id="tab-garage" class="tab-view hidden"></section>
       <section id="tab-commander" class="tab-view hidden"></section>
+      <section id="tab-shop" class="tab-view hidden"></section>
       <section id="tab-referral" class="tab-view hidden"></section>
     </main>
 
     <nav class="bottom-nav">
       <button class="nav-btn active" data-tab="home">
         <img src="assets/ui/buttons/ico_nav_home.webp" alt="" />
-        <span>الرئيسية</span>
+        <span class="nav-lbl">الرئيسية</span>
       </button>
       <button class="nav-btn" data-tab="garage">
+        <span class="nav-dot hidden" id="nav-garage-dot"></span>
         <img src="assets/ui/buttons/ico_nav_garage.webp" alt="" />
-        <span>الكراج</span>
+        <span class="nav-lbl">الكراج</span>
       </button>
       <button class="nav-btn" data-tab="commander">
         <img src="assets/ui/buttons/ico_nav_commander.webp" alt="" />
-        <span>القائد</span>
+        <span class="nav-lbl">القادة</span>
+      </button>
+      <button class="nav-btn" data-tab="shop">
+        <img src="assets/ui/buttons/ico_nav_shop.webp" alt="" />
+        <span class="nav-lbl">المتجر</span>
       </button>
       <button class="nav-btn" data-tab="referral">
         <img src="assets/ui/buttons/ico_nav_tournaments.webp" alt="" />
-        <span>الإحالة</span>
+        <span class="nav-lbl">الإحالة</span>
       </button>
     </nav>
   </div>
 
-  <!-- Active 60fps Game Stage -->
+  <!-- 60fps Game Stage -->
   <div id="game-stage" class="hidden">
     <canvas id="game-canvas"></canvas>
 
@@ -68,7 +72,7 @@
       <div class="hud-top">
         <div class="hud-hp-box">
           <div id="hud-hp-fill"></div>
-          <span id="hud-hp-text">200/200</span>
+          <span id="hud-hp-text" dir="ltr">200/200</span>
         </div>
 
         <div class="hud-mid-prog">
@@ -78,7 +82,7 @@
 
         <div class="hud-coin-box">
           <img src="assets/pickups/pk_coin.webp" alt="" />
-          <span id="hud-coins-text">0</span>
+          <span id="hud-coins-text" dir="ltr">0</span>
         </div>
 
         <button id="btn-hud-pause" aria-label="Pause">
@@ -89,7 +93,7 @@
       <div id="hud-boss-wrap" class="hidden">
         <div class="boss-head">
           <span id="hud-boss-name">Boss</span>
-          <span id="hud-boss-timer">55s</span>
+          <span id="hud-boss-timer" dir="ltr">55s</span>
         </div>
         <div class="boss-track"><div id="hud-boss-fill"></div></div>
       </div>
@@ -97,19 +101,27 @@
       <div class="hud-controls-bottom">
         <button id="btn-hud-nitro">
           <div id="hud-nitro-fill"></div>
+          <img src="assets/ui/hud/hud_nitro_gauge.webp" alt="" class="nitro-icon" />
           <span>NITRO</span>
         </button>
-        <button id="btn-hud-ult">
-          <img id="hud-ult-img" src="assets/ui/hud/hud_ult_ring_charge.webp" alt="ULT" />
-          <span id="hud-ult-pct">0%</span>
-        </button>
+
+        <div class="hud-right-stack">
+          <button id="btn-hud-instant" class="hidden" aria-label="Instant Charge">
+            <img src="assets/ui/hud/hud_instant_charge_btn.webp" alt="Instant" />
+            <span id="hud-instant-count">1</span>
+          </button>
+          <button id="btn-hud-ult">
+            <img id="hud-ult-img" src="assets/ui/hud/hud_ult_ring_charge.webp" alt="ULT" />
+            <span id="hud-ult-pct" dir="ltr">0%</span>
+          </button>
+        </div>
       </div>
     </div>
 
     <!-- Pause Modal -->
     <div id="modal-pause" class="modal-backdrop hidden">
       <div class="modal-card">
-        <h2>إيقاف مؤقت</h2>
+        <h2 id="pause-title">إيقاف مؤقت</h2>
         <div class="modal-actions">
           <button class="btn-gold" id="btn-resume-run">استئناف</button>
           <button class="btn-mini" id="btn-exit-run">انسحاب للرئيسية</button>
@@ -117,9 +129,23 @@
       </div>
     </div>
 
-    <!-- Stage Result Modal -->
-    <div id="modal-result" class="modal-backdrop hidden">
+    <!-- UX #4: 5-Second Revive Modal -->
+    <div id="modal-revive" class="modal-backdrop hidden">
       <div class="modal-card">
+        <div class="revive-ring" id="revive-countdown">5</div>
+        <h2 id="revive-title" class="gold">فرصة إنعاش أخيرة!</h2>
+        <p id="revive-desc" class="panel-sub"></p>
+        <div class="modal-actions">
+          <button class="btn-gold" id="btn-revive-ad">إنعاش مجاني (إعلان)</button>
+          <button class="btn-cyan" id="btn-revive-coins">إنعاش بـ 30 عملة</button>
+          <button class="btn-mini" id="btn-revive-skip">إنهاء الجولة والاحتفاظ بـ 75%</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage Result Modal (Drawn Frame) -->
+    <div id="modal-result" class="modal-backdrop hidden">
+      <div class="modal-card result-drawn-card">
         <h2 id="result-title" class="result-title">نصر!</h2>
         <div id="result-details"></div>
         <div class="modal-actions">
@@ -130,7 +156,51 @@
     </div>
   </div>
 
-  <!-- Account Register / Login Modal -->
+  <!-- UX #1: Upgrade Salvage Modal -->
+  <div id="modal-salvage" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="salvage-title" class="gold">إعادة تدوير الترقية</h2>
+      <p id="salvage-desc" class="panel-sub"></p>
+      <div class="modal-actions">
+        <button class="btn-gold" id="btn-salvage-ad">استرداد 90% بإعلان</button>
+        <button class="btn-cyan" id="btn-salvage-free">استرداد 70% مجاناً</button>
+        <button class="btn-mini" id="btn-salvage-close">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Commander Strike Preview Modal -->
+  <div id="modal-strike-preview" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="strike-prev-title" class="gold">معاينة الضربة</h2>
+      <p id="strike-prev-name" class="cyan"></p>
+      <div class="strike-prev-stage">
+        <img id="strike-prev-img" src="" alt="Strike Preview" />
+      </div>
+      <button class="btn-gold" style="width:100%" id="btn-strike-prev-close">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- Sham Cash Direct Purchase Modal -->
+  <div id="modal-sham-cash" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="sham-title" class="gold">الشراء المباشر عبر شام كاش</h2>
+      <div id="sham-item-summary"></div>
+      <div class="sham-wallet-box">
+        <div id="sham-wallet-name"></div>
+        <div id="sham-wallet-id" class="sham-id-code" dir="ltr"></div>
+        <button class="btn-mini" id="btn-sham-copy">نسخ المعرّف</button>
+      </div>
+      <input id="input-sham-ref" type="text" placeholder="رقم العملية أو اسم المرسل" />
+      <div id="sham-msg" class="form-msg"></div>
+      <div class="modal-actions">
+        <button class="btn-wa" id="btn-sham-submit">تأكيد وإرسال عبر واتساب</button>
+        <button class="btn-mini" id="btn-sham-close">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Account Modal -->
   <div id="modal-auth" class="modal-backdrop hidden">
     <div class="modal-card">
       <h2 id="auth-modal-title">الحساب</h2>
@@ -149,7 +219,7 @@
     </div>
   </div>
 
-  <!-- Elegant Midnight Referral Payout Modal (12:00 AM Syria Auto-Delivery) -->
+  <!-- Elegant Midnight Referral Payout Modal -->
   <div id="modal-referral-payout" class="modal-backdrop hidden">
     <div class="modal-card referral-payout-card">
       <div class="ref-popup-glow-coin">
@@ -158,7 +228,7 @@
       <h2 id="ref-popup-title">وصلت أرباح الإحالة اليومية!</h2>
       <p id="ref-popup-sub">تسليم تلقائي — منتصف الليل (12:00 بتوقيت سوريا)</p>
       <div class="ref-popup-amount-box">
-        <div id="ref-popup-amount">+0</div>
+        <div id="ref-popup-amount" dir="ltr">+0</div>
       </div>
       <div id="ref-popup-meta" class="ref-popup-meta"></div>
       <button class="btn-gold" style="width:100%" id="btn-ref-popup-confirm">تمت الإضافة لرصيدك</button>
@@ -166,7 +236,6 @@
   </div>
 
   <canvas id="referral-burst-canvas" class="hidden"></canvas>
-
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

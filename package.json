@@ -1,8 +1,8 @@
 {
   "name": "infinite-evolution",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Infinite Evolution (تطور لانهائي) — Phase 1 Gold Master Core (#200)",
+  "description": "Infinite Evolution (تطور لانهائي) — Phase 2 Full Arsenal 155 + 100 VFX + 7 Commanders + 5 UX (#201)",
   "type": "module",
   "scripts": {
     "prepare:www": "node scripts/prepare_www.mjs",

@@ -1,5 +1,5 @@
 /* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v1.0.0-b200';
+const CACHE_VERSION = 'ie-v1.1.0-b201';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -7,8 +7,10 @@ const CORE_SHELL = [
   './css/main.css',
   './js/main.js',
   './js/core/event_bus.js',
+  './js/config/build_meta.js',
   './js/config/i18n.js',
   './js/config/registry.js',
+  './js/config/vfx_patterns_100.js',
   './js/config/catalog.js',
   './js/config/commanders.js',
   './js/net/api_client.js',
@@ -21,6 +23,9 @@ const CORE_SHELL = [
   './js/engine/boss_engine.js',
   './js/engine/game_loop.js',
   './js/ui/hud_ui.js',
+  './js/ui/garage_ui.js',
+  './js/ui/commander_ui.js',
+  './js/ui/shop_ui.js',
   './js/ui/referral_ui.js',
   './js/ui/app_ui.js',
   './assets/muzzle_anchors.json'
@@ -47,7 +52,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.startsWith('/api/') || url.hostname.includes('workers.dev')) {
-    return; // Never cache live API calls
+    return;
   }
   event.respondWith(
     caches.match(req).then((cached) => {
