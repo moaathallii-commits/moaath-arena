@@ -8,9 +8,10 @@
  *  - 25-Second AAA Prologue Showcase driving Legendary Omega Car + Black Hole Ultimate
  *  - Capacitor Haptics Integration + Crisp Projected 2D Floating Text Overlay
  */
-import { THREE, getGfxPreset, attachContextGuard, disposeDisposable } from './three_bridge.js';
+import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
+import { modelLoader } from './model_loader.js';
 import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
-import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D } from './vehicle_3d_factory.js';
+import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, animateDrone3D } from './vehicle_3d_factory.js';
 import { Vfx3D } from './vfx_3d.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
@@ -54,6 +55,7 @@ export class Game3D {
     this.renderer.toneMappingExposure = 1.12;
 
     this.scene = new THREE.Scene();
+    applyStudioEnvMap(this.renderer, this.scene);
     this.camera = new THREE.PerspectiveCamera(47, 390 / 760, 0.5, 220);
     this.camera.position.set(0, 18.2, 22.8);
     this.camera.lookAt(0, 0.4, -7.5);
@@ -128,7 +130,8 @@ export class Game3D {
     this.floatingTexts = [];
     this._projVec = new THREE.Vector3();
 
-    // Controls
+    // Multi-Touch Independent Steering Pointer State
+    this.steerPointerId = null;
     this.pointerActive = false;
     this.dragAnchorClientX = 0;
     this.dragAnchorCarX = 0;
@@ -157,11 +160,18 @@ export class Game3D {
   }
 
   _bindLifecycle() {
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.running && !this.paused) {
+    const autoPause = () => {
+      if (this.running && !this.paused) {
+        this.steerPointerId = null;
+        this.pointerActive = false;
         this.setPaused(true);
         bus.emit('run:autopaused');
       }
+    };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+    window.addEventListener('blur', autoPause);
+    window.Capacitor?.Plugins?.App?.addListener?.('appStateChange', (s) => {
+      if (s && s.isActive === false) autoPause();
     });
     bus.on('gfx:quality_changed', (preset) => {
       this.quality = preset;
@@ -173,33 +183,41 @@ export class Game3D {
   }
 
   _bindInputs() {
-    const getClientX = (e) => (e.touches && e.touches.length ? e.touches[0].clientX : e.clientX);
+    // True Multi-Touch: locks steering to the FIRST finger touching the road canvas (steerPointerId).
+    // Any 2nd thumb tapping Turbo / Ultimate / Instant Charge NEVER interrupts or steals steering!
     const onDown = (e) => {
       if (!this.running || this.paused) return;
       audio.unlock();
+      if (this.steerPointerId !== null) return; // Keep existing steering finger uninterrupted!
+      this.steerPointerId = e.pointerId;
       this.pointerActive = true;
-      this.dragAnchorClientX = getClientX(e);
+      this.dragAnchorClientX = e.clientX;
       this.dragAnchorCarX = this.targetPx;
+      try { this.canvas.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
     };
     const onMove = (e) => {
-      if (!this.pointerActive || !this.running || this.paused) return;
+      if (!this.pointerActive || e.pointerId !== this.steerPointerId || !this.running || this.paused) return;
       if (e.cancelable) e.preventDefault();
       const rect = this.canvas.getBoundingClientRect();
-      const normDelta = (getClientX(e) - this.dragAnchorClientX) / Math.max(1, rect.width);
-      const rawX = this.dragAnchorCarX + normDelta * 12.6; // Crisp 1.28x relative steering in 3D world units
+      const normDelta = (e.clientX - this.dragAnchorClientX) / Math.max(1, rect.width);
+      const rawX = this.dragAnchorCarX + normDelta * 12.8;
       if (rawX < PLAYER_MIN_X - 0.18) this.hittingRailSide = -1;
       else if (rawX > PLAYER_MAX_X + 0.18) this.hittingRailSide = 1;
       else this.hittingRailSide = 0;
       this.targetPx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, rawX));
     };
-    const onUp = () => { this.pointerActive = false; this.hittingRailSide = 0; };
+    const onUp = (e) => {
+      if (e.pointerId !== this.steerPointerId) return;
+      try { this.canvas.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
+      this.steerPointerId = null;
+      this.pointerActive = false;
+      this.hittingRailSide = 0;
+    };
 
     this.canvas.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
-    this.canvas.addEventListener('touchstart', onDown, { passive: true });
-    this.canvas.addEventListener('touchmove', onMove, { passive: false });
-    window.addEventListener('touchend', onUp);
+    window.addEventListener('pointercancel', onUp);
   }
 
   resize() {
@@ -293,7 +311,7 @@ export class Game3D {
    * Player drives Legendary Car #06 + Legendary Weapons + Drone + Commander Omega!
    */
   async startPrologue() {
-    await assets.loadAnchors();
+    await Promise.all([assets.loadAnchors(), modelLoader.loadManifest()]);
     this._clearEntities();
     this.resize();
 
@@ -347,7 +365,7 @@ export class Game3D {
   }
 
   async startStage(stageNum, playerState, runId = '') {
-    await assets.loadAnchors();
+    await Promise.all([assets.loadAnchors(), modelLoader.loadManifest()]);
     this._clearEntities();
     this.resize();
 
@@ -400,6 +418,7 @@ export class Game3D {
 
   stop() {
     this.running = false; this.paused = false;
+    this.steerPointerId = null; this.pointerActive = false;
     audio.stopCombatMusic();
     if (this.rafId) cancelAnimationFrame(this.rafId);
   }
@@ -429,7 +448,25 @@ export class Game3D {
     this.shakeMs = 340;
 
     const accentHex = parseInt((cmd.accentColor || '#facc15').replace('#', ''), 16);
-    this.vfx.spawnUltimateEffect3D(cmd.ultimateType, this.px, this.pz, accentHex, 2.2);
+    if (cmd.ultimateType === 'orbital_missiles') {
+      // Tariq's Upgraded 10-Rocket Falling 3D Orbital Missile Barrage!
+      const targets = [];
+      for (const e of this.enemies) {
+        if (e.active && !e.civilian && targets.length < 7) targets.push({ x: e.x, z: e.z });
+      }
+      if (this.boss?.active) {
+        targets.unshift({ x: this.boss.x, z: this.boss.z });
+        targets.push({ x: this.boss.x - 1.8, z: this.boss.z + 0.5 }, { x: this.boss.x + 1.8, z: this.boss.z + 0.5 });
+      }
+      this.vfx.spawnOrbitalBarrage(targets, (ix, iz) => {
+        this.road.addScorchMark(ix, iz, 3.0);
+        audio.playExplosion(false);
+        haptics.medium();
+        this.shakeMs = Math.max(this.shakeMs, 160);
+      });
+    } else {
+      this.vfx.spawnUltimateEffect3D(cmd.ultimateType, this.px, this.pz, accentHex, 2.2);
+    }
 
     if (cmd.ultimateType === 'emp_dome') {
       this.empDomeTimer = 4.5;
@@ -947,11 +984,11 @@ export class Game3D {
       f.scale.set(this.nitroActive ? 1.45 : 0.9, this.nitroActive ? 1.45 : 0.9, (this.nitroActive ? 2.4 : 1.0) * pulse);
       f.material.color.setHex(this.nitroActive ? 0x38bdf8 : 0xf97316);
     }
-    // Orbit 3D Drone
+    // Orbit & Animate 4 Distinct 3D Drone Classes (Quadcopter Rotors / Jet / VIP Gyro / Leg Reactor!)
     if (this.playerRig.droneGroup) {
       const tNow = performance.now() * 0.0025;
-      this.playerRig.droneGroup.position.set(Math.cos(tNow) * 1.9, 2.2 + Math.sin(tNow * 2) * 0.25, -0.2);
-      this.playerRig.droneGroup.rotation.y += 2.8 * dt;
+      this.playerRig.droneGroup.position.set(Math.cos(tNow) * 1.95, 2.25 + Math.sin(tNow * 2) * 0.22, -0.2);
+      if (this.playerRig.droneRig) animateDrone3D(this.playerRig.droneRig, dt, tNow);
     }
     // Legendary Aura gentle hover pulse
     if (this.playerRig.auraGroup.children.length > 0) {

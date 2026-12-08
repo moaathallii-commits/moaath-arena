@@ -5,8 +5,9 @@
  *  - Exact Garage Live-Fire Camera showing the ENTIRE car + exhausts + 3 holographic targets
  *  - Clean GPU material disposal on every car switch + WebGL context-loss guard
  */
-import { THREE, getGfxPreset, attachContextGuard, disposeDisposable } from './three_bridge.js';
-import { buildPlayerRig3D } from './vehicle_3d_factory.js';
+import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
+import { modelLoader } from './model_loader.js';
+import { buildPlayerRig3D, animateDrone3D } from './vehicle_3d_factory.js';
 import { Vfx3D } from './vfx_3d.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
@@ -30,6 +31,7 @@ export class Hangar3D {
     attachContextGuard(this.canvas, () => { this.contextLost = true; }, () => { this.contextLost = false; });
 
     this.scene = new THREE.Scene();
+    applyStudioEnvMap(this.renderer, this.scene);
     this.scene.background = new THREE.Color(0x0c152a);
     this.scene.fog = new THREE.Fog(0x0c152a, 15, 38);
 
@@ -170,7 +172,7 @@ export class Hangar3D {
   }
 
   async start(playerState, previewOverrides = null) {
-    await assets.loadAnchors();
+    await Promise.all([assets.loadAnchors(), modelLoader.loadManifest()]);
     this._rebuildCar(playerState, previewOverrides);
     this.vfx.reset();
     if (!this.active) {
@@ -299,8 +301,8 @@ export class Hangar3D {
 
     if (this.rig) {
       if (this.rig.droneGroup) {
-        this.rig.droneGroup.position.set(Math.cos(this.phase * 2.2) * 1.75, 2.0 + Math.sin(this.phase * 4.4) * 0.18, -0.1);
-        this.rig.droneGroup.rotation.y += 2.6 * dt;
+        this.rig.droneGroup.position.set(Math.cos(this.phase * 2.2) * 1.82, 2.05 + Math.sin(this.phase * 4.4) * 0.18, -0.1);
+        if (this.rig.droneRig) animateDrone3D(this.rig.droneRig, dt, this.phase);
       }
       for (const w of this.rig.wheels) w.rotation.x -= (this.fireEnabled ? 9 : 1.8) * dt;
     }

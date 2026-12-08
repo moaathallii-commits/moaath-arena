@@ -115,9 +115,64 @@ export class Vfx3D {
       this.debris.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, vrot: 10, life: 0, maxLife: 0.6 });
     }
 
-    // 8. Reusable Ultimate Spectacle Nodes (3 pre-built modes, NEVER leaked!)
+    // 8. Reusable Ultimate Spectacle Nodes + Pooled 3D Orbital Missile Barrage (Tariq!)
     this.ultEffects = this._buildReusableUltimates();
     this.activeUlt = null;
+    this.orbitalMissiles = this._buildOrbitalMissilePool();
+  }
+
+  _buildOrbitalMissilePool() {
+    const pool = [];
+    const bodyGeo = new THREE.CylinderGeometry(0.18, 0.22, 1.65, 8);
+    const noseGeo = new THREE.ConeGeometry(0.22, 0.55, 8);
+    noseGeo.rotateX(Math.PI);
+    const tailGeo = new THREE.ConeGeometry(0.28, 1.1, 8);
+    const retGeo = new THREE.RingGeometry(1.1, 1.48, 24);
+    retGeo.rotateX(-Math.PI / 2);
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.8, roughness: 0.22 });
+    const noseMat = this._getBasicMat(0xf43f5e);
+    const fireMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    for (let i = 0; i < 10; i++) {
+      const mGrp = new THREE.Group();
+      mGrp.add(new THREE.Mesh(bodyGeo, bodyMat));
+      const nose = new THREE.Mesh(noseGeo, noseMat); nose.position.y = -1.08; mGrp.add(nose);
+      const fire = new THREE.Mesh(tailGeo, fireMat); fire.position.y = 1.25; mGrp.add(fire);
+      mGrp.visible = false;
+      this.group.add(mGrp);
+
+      const retMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ret = new THREE.Mesh(retGeo, retMat);
+      ret.visible = false;
+      this.group.add(ret);
+
+      pool.push({ mesh: mGrp, reticle: ret, retMat, active: false, delay: 0, tx: 0, tz: 0, y: 30, vy: 56, onImpact: null });
+    }
+    return pool;
+  }
+
+  /**
+   * Launches a cinematic staggered rain of 10 3D Orbital Missiles with target reticles on the highway!
+   */
+  spawnOrbitalBarrage(targets = [], onImpact = null) {
+    const lanes = [-3.85, -1.28, 1.28, 3.85];
+    for (let i = 0; i < this.orbitalMissiles.length; i++) {
+      const slot = this.orbitalMissiles[i];
+      const tgt = targets[i] || { x: lanes[i % 4] + (Math.random() - 0.5) * 0.8, z: -6 - (i % 5) * 6.5 };
+      slot.active = true;
+      slot.delay = i * 0.14;
+      slot.tx = tgt.x;
+      slot.tz = tgt.z;
+      slot.y = 32;
+      slot.vy = 62;
+      slot.onImpact = onImpact;
+      slot.mesh.position.set(slot.tx, slot.y, slot.tz);
+      slot.mesh.visible = false;
+      slot.reticle.position.set(slot.tx, 0.08, slot.tz);
+      slot.reticle.scale.setScalar(1.2);
+      slot.reticle.visible = true;
+    }
   }
 
   _buildReusableUltimates() {
@@ -167,6 +222,7 @@ export class Vfx3D {
     this.ultEffects.emp.visible = false;
     this.ultEffects.beamGrp.visible = false;
     this.activeUlt = null;
+    for (const om of this.orbitalMissiles) { om.active = false; om.mesh.visible = false; om.reticle.visible = false; }
   }
 
   spawnFriendlyBolt({ x, y, z, vx, vz, damage, colorHex, kind = 'primary', homing = false, pierce = 1, scale = 1.0 }) {
@@ -389,6 +445,31 @@ export class Vfx3D {
       if (this.activeUlt.life <= 0) {
         this.activeUlt.node.visible = false;
         this.activeUlt = null;
+      }
+    }
+
+    // Update Falling 3D Orbital Missiles & Road Target Reticles
+    for (const om of this.orbitalMissiles) {
+      if (!om.active) continue;
+      if (om.delay > 0) {
+        om.delay -= dt;
+        const pulse = 0.85 + Math.sin(performance.now() * 0.025) * 0.25;
+        om.reticle.scale.setScalar(pulse);
+        om.reticle.rotation.z += 3.5 * dt;
+        continue;
+      }
+      om.mesh.visible = true;
+      om.y -= om.vy * dt;
+      om.mesh.position.set(om.tx, om.y, om.tz);
+      om.reticle.rotation.z += 6.0 * dt;
+      if (Math.random() < 0.45) this.spawnSmoke(om.tx, om.y + 1.4, om.tz, false, 0.65);
+
+      if (om.y <= 0.6) {
+        om.active = false;
+        om.mesh.visible = false;
+        om.reticle.visible = false;
+        this.spawnExplosion(om.tx, 0.9, om.tz, 0xf59e0b, true);
+        if (om.onImpact) om.onImpact(om.tx, om.tz);
       }
     }
   }

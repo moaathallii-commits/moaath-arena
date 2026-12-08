@@ -1,5 +1,5 @@
 /**
- * Infinite Evolution — Three.js WebGL Bridge, Quality Presets & GPU Memory Safety (v2.0.1)
+ * Infinite Evolution — Three.js WebGL Bridge, Studio PMREM Metallic Reflections & Procedural PBR Maps (v2.0.3)
  */
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { bus } from '../core/event_bus.js';
@@ -117,8 +117,121 @@ export function getScorchTexture() {
 }
 
 /**
- * Attaches WebGL context-loss recovery so Android WebView never locks on a solid white screen!
+ * Baked Procedural Carbon-Fiber Weave Texture (gives hood, spoilers & wings authentic AAA material texture!)
  */
+let _carbonTex = null;
+export function getCarbonArmorTexture() {
+  if (_carbonTex) return _carbonTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#141a26';
+  ctx.fillRect(0, 0, 64, 64);
+  for (let y = 0; y < 64; y += 8) {
+    for (let x = 0; x < 64; x += 8) {
+      const alt = ((x + y) / 8) % 2 === 0;
+      ctx.fillStyle = alt ? '#232d42' : '#0d121c';
+      ctx.fillRect(x, y, 4, 8);
+      ctx.fillStyle = alt ? '#1b2436' : '#2a364e';
+      ctx.fillRect(x + 4, y, 4, 4);
+    }
+  }
+  _carbonTex = new THREE.CanvasTexture(c);
+  _carbonTex.colorSpace = THREE.SRGBColorSpace;
+  _carbonTex.wrapS = THREE.RepeatWrapping;
+  _carbonTex.wrapT = THREE.RepeatWrapping;
+  _carbonTex.repeat.set(3, 4);
+  return _carbonTex;
+}
+
+/**
+ * Baked Metallic Panel-Line & Micro-Seam Bump Map (turns flat painted surfaces into engineered chassis armor!)
+ */
+let _panelBumpTex = null;
+export function getPanelBumpTexture() {
+  if (_panelBumpTex) return _panelBumpTex;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 128, 128);
+  // Subtle recessed metallic panel seams & rivets
+  ctx.strokeStyle = '#303030';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(4, 4, 120, 120);
+  ctx.beginPath();
+  ctx.moveTo(4, 64); ctx.lineTo(124, 64);
+  ctx.moveTo(64, 4); ctx.lineTo(64, 124);
+  ctx.stroke();
+  // Specular highlight bevel beside seams
+  ctx.strokeStyle = '#b8b8b8';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(6, 66); ctx.lineTo(122, 66);
+  ctx.moveTo(66, 6); ctx.lineTo(66, 122);
+  ctx.stroke();
+  _panelBumpTex = new THREE.CanvasTexture(c);
+  _panelBumpTex.wrapS = THREE.RepeatWrapping;
+  _panelBumpTex.wrapT = THREE.RepeatWrapping;
+  _panelBumpTex.repeat.set(2, 2);
+  return _panelBumpTex;
+}
+
+/**
+ * Generates a high-contrast Studio PMREM Reflection Map (cached per WebGLRenderer).
+ * Gives metallic cars, chrome exhausts, glass cockpits & drones real reflections like Fastlane/Asphalt!
+ */
+const envMapCache = new WeakMap();
+export function applyStudioEnvMap(renderer, scene) {
+  if (!renderer || !scene) return null;
+  if (envMapCache.has(renderer)) {
+    const cached = envMapCache.get(renderer);
+    scene.environment = cached;
+    return cached;
+  }
+  try {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+
+    // Sky-to-ground gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, 128);
+    sky.addColorStop(0.00, '#0f172a');
+    sky.addColorStop(0.24, '#38bdf8');
+    sky.addColorStop(0.42, '#f8fafc'); // Crisp horizon studio reflection band!
+    sky.addColorStop(0.50, '#fbbf24'); // Warm golden highlight rim
+    sky.addColorStop(0.56, '#1e293b');
+    sky.addColorStop(1.00, '#060a14');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, 256, 128);
+
+    // Bright overhead studio softbox light strips (create sleek chrome glints across curved car hoods!)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(18, 12, 74, 14);
+    ctx.fillRect(148, 10, 82, 16);
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(96, 26, 44, 10);
+
+    const eqTex = new THREE.CanvasTexture(c);
+    eqTex.mapping = THREE.EquirectangularReflectionMapping;
+    eqTex.colorSpace = THREE.SRGBColorSpace;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envRT = pmrem.fromEquirectangular(eqTex);
+    const envTex = envRT.texture;
+    eqTex.dispose();
+    pmrem.dispose();
+
+    envMapCache.set(renderer, envTex);
+    scene.environment = envTex;
+    return envTex;
+  } catch (err) {
+    console.warn('[ThreeBridge] PMREM envMap skipped:', err.message);
+    return null;
+  }
+}
+
 export function attachContextGuard(canvas, onLost = null, onRestored = null) {
   if (!canvas) return;
   canvas.addEventListener('webglcontextlost', (e) => {
@@ -132,9 +245,6 @@ export function attachContextGuard(canvas, onLost = null, onRestored = null) {
   }, false);
 }
 
-/**
- * Safely disposes ONLY non-shared materials tagged with userData.disposable = true.
- */
 export function disposeDisposable(root) {
   if (!root) return;
   root.traverse((obj) => {

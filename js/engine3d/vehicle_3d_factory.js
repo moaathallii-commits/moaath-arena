@@ -1,14 +1,18 @@
 /**
- * Infinite Evolution — Pure Solid Sculpted 3D Vehicle, Enemy & Boss Factory (v2.0.2 Stable Gold)
- * Fixes from Build #211 Videos:
- *  - ZERO floating flat artShell stickers! Every car, enemy, and boss is 100% solid sculpted 3D
- *  - 5 distinct sculpted car silhouettes + glossy angled windshields + racing stripes + hood intakes
- *    + side mirrors + rear diffusers + twin metallic exhausts
- *  - Legendary cars feature sculpted 3D swept translucent cyber-energy wings (NO square dark-bordered sprite!)
- *  - Detailed 3D enemies (4 wheels, glass cabins, headlights/taillights, truck reactors, heli tail rotors)
- *  - 100% shared geometries -> ZERO GPU geometry leak on Android WebView!
+ * Infinite Evolution — AAA Sculpted Metallic 3D Vehicles, 4 Distinct Drone Classes & .GLB Support (v2.0.3)
+ * Major Visual Overhaul:
+ *  - Tapered multi-section sculptural cars (narrow aerodynamic nose + flared wheel-arch haunches +
+ *    carbon-fiber hood insert + recessed panel-line bump map + A-pillar panoramic cockpit +
+ *    exposed glowing V8/energy reactor core on VIP/Legendary + studio PMREM metallic reflections!)
+ *  - 4 Distinct 3D Drone Classes:
+ *      1) Tactical Quadcopter (std #1–#8): X-frame + 4 spinning rotors + sensor eye + belly gun
+ *      2) Stealth Jet Wing (std #9–#15): Delta-wing mini-fighter + blue thruster + twin nose barrels
+ *      3) VIP Hunter Gyro (vip #1–#10): Armored hex core + 2 counter-rotating gyro rings + twin cannons
+ *      4) Legendary Reactor (leg #1–#6): Floating cosmic core orbited by 3 sculpted spinning wing-blades
+ *  - Automatic .glb Hot-Swap via modelLoader for cars, drones & bosses!
  */
-import { THREE, getSoftGlowTexture } from './three_bridge.js';
+import { THREE, getSoftGlowTexture, getCarbonArmorTexture, getPanelBumpTexture } from './three_bridge.js';
+import { modelLoader } from './model_loader.js';
 import { assets } from '../engine/asset_loader.js';
 
 const STD_PALETTES = [
@@ -43,12 +47,12 @@ const VIP_PALETTES = [
 ];
 
 const LEG_PALETTES = [
-  { body: 0xb45309, stripe: 0xfef08a, accent: 0xfacc15 }, // Phoenix Wings (Gold-Fire)
-  { body: 0x0369a1, stripe: 0xe0f2fe, accent: 0x38bdf8 }, // Galaxy Destroyer (Hyper Cyan)
-  { body: 0x1e1b4b, stripe: 0xfacc15, accent: 0xf59e0b }, // Omega X (Obsidian Gold)
-  { body: 0x0f172a, stripe: 0x22d3ee, accent: 0x22d3ee }, // Thunder Titan (Carbon Volt)
-  { body: 0x3b0764, stripe: 0xf0abfc, accent: 0xc084fc }, // Black Hole Phantom (Void Violet)
-  { body: 0xe2e8f0, stripe: 0xfacc15, accent: 0x38bdf8 }  // Eternal Sovereign (Platinum Cyan-Gold)
+  { body: 0xb45309, stripe: 0xfef08a, accent: 0xfacc15 },
+  { body: 0x0369a1, stripe: 0xe0f2fe, accent: 0x38bdf8 },
+  { body: 0x1e1b4b, stripe: 0xfacc15, accent: 0xf59e0b },
+  { body: 0x0f172a, stripe: 0x22d3ee, accent: 0x22d3ee },
+  { body: 0x3b0764, stripe: 0xf0abfc, accent: 0xc084fc },
+  { body: 0xe2e8f0, stripe: 0xfacc15, accent: 0x38bdf8 }
 ];
 
 function pickPalette(item) {
@@ -68,7 +72,7 @@ function pickSilhouetteStyle(item) {
 }
 
 /* ============================================================================
- * SHARED STATIC SCULPTED 3D GEOMETRIES (Allocated ONCE -> ZERO GPU Memory Leak)
+ * SHARED STATIC SCULPTED 3D GEOMETRIES (Zero Runtime GPU Geometry Leak!)
  * ========================================================================== */
 const SHARED = {};
 
@@ -81,8 +85,8 @@ function makeSideProfileHull(points2D, width) {
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: width,
     bevelEnabled: true,
-    bevelThickness: 0.12,
-    bevelSize: 0.08,
+    bevelThickness: 0.14,
+    bevelSize: 0.09,
     bevelSegments: 2
   });
   geo.translate(0, 0, -width * 0.5);
@@ -92,16 +96,46 @@ function makeSideProfileHull(points2D, width) {
 }
 
 function makeWingBladeGeo() {
-  // Swept aerodynamic 3D wing blade for Legendary cars!
   const shape = new THREE.Shape();
   shape.moveTo(0, 0);
-  shape.lineTo(1.55, -0.55);
-  shape.lineTo(1.85, -0.22);
-  shape.lineTo(0.45, 0.58);
-  shape.lineTo(0, 0.42);
+  shape.lineTo(1.65, -0.58);
+  shape.lineTo(1.96, -0.22);
+  shape.lineTo(0.48, 0.62);
+  shape.lineTo(0, 0.44);
   shape.closePath();
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 1 });
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.055, bevelEnabled: true, bevelThickness: 0.018, bevelSize: 0.018, bevelSegments: 1 });
   geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeDeltaJetGeo() {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -0.82);
+  shape.lineTo(0.88, 0.45);
+  shape.lineTo(0.32, 0.58);
+  shape.lineTo(0, 0.38);
+  shape.lineTo(-0.32, 0.58);
+  shape.lineTo(-0.88, 0.45);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 });
+  geo.rotateX(-Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function makeHaunchGeo() {
+  // Sculpted flared rear fender bulge
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.68, 0.22);
+  shape.lineTo(-0.46, 0.66);
+  shape.lineTo(0.38, 0.72);
+  shape.lineTo(0.68, 0.50);
+  shape.lineTo(0.62, 0.22);
+  shape.closePath();
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.28, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 });
+  geo.translate(0, 0, -0.14);
+  geo.rotateY(Math.PI / 2);
   geo.computeVertexNormals();
   return geo;
 }
@@ -110,47 +144,66 @@ function ensureSharedGeos() {
   if (SHARED.ready) return;
   SHARED.ready = true;
 
-  // 5 Distinct Sculpted Car Hull Profiles
+  // Sleeker narrower center core hulls + flared fenders = authentic tapered sports car silhouette!
   SHARED.hulls = {
     interceptor: makeSideProfileHull([
-      [-1.60, 0.24], [-1.42, 0.48], [-0.72, 0.64], [-0.18, 0.94],
-      [0.64, 0.92], [1.38, 0.66], [1.56, 0.44], [1.50, 0.22]
-    ], 1.38),
+      [-1.68, 0.24], [-1.42, 0.48], [-0.72, 0.64], [-0.16, 0.94],
+      [0.64, 0.92], [1.38, 0.68], [1.58, 0.44], [1.52, 0.22]
+    ], 1.18),
     muscle: makeSideProfileHull([
-      [-1.62, 0.24], [-1.52, 0.58], [-0.55, 0.66], [-0.10, 1.00],
-      [0.74, 0.98], [1.48, 0.72], [1.58, 0.48], [1.54, 0.24]
-    ], 1.50),
+      [-1.66, 0.24], [-1.52, 0.58], [-0.55, 0.68], [-0.08, 1.00],
+      [0.74, 0.98], [1.48, 0.72], [1.60, 0.48], [1.54, 0.24]
+    ], 1.28),
     buggy: makeSideProfileHull([
-      [-1.48, 0.34], [-1.30, 0.62], [-0.62, 0.72], [-0.14, 1.12],
-      [0.62, 1.08], [1.28, 0.76], [1.46, 0.48], [1.38, 0.32]
-    ], 1.44),
+      [-1.52, 0.34], [-1.30, 0.62], [-0.62, 0.74], [-0.12, 1.12],
+      [0.62, 1.08], [1.28, 0.78], [1.46, 0.48], [1.38, 0.32]
+    ], 1.22),
     cyber_gt: makeSideProfileHull([
-      [-1.68, 0.22], [-1.36, 0.50], [-0.45, 0.70], [0.12, 0.96],
-      [0.86, 0.90], [1.52, 0.66], [1.62, 0.38], [1.52, 0.22]
-    ], 1.52),
+      [-1.74, 0.22], [-1.36, 0.48], [-0.42, 0.70], [0.12, 0.96],
+      [0.86, 0.90], [1.54, 0.66], [1.64, 0.38], [1.54, 0.22]
+    ], 1.26),
     apex_legend: makeSideProfileHull([
-      [-1.80, 0.22], [-1.42, 0.54], [-0.62, 0.72], [-0.06, 1.04],
-      [0.80, 1.00], [1.58, 0.76], [1.72, 0.42], [1.60, 0.22]
-    ], 1.66)
+      [-1.88, 0.22], [-1.42, 0.52], [-0.60, 0.72], [-0.04, 1.04],
+      [0.80, 1.00], [1.60, 0.78], [1.74, 0.42], [1.62, 0.22]
+    ], 1.38)
   };
 
+  SHARED.haunchGeo = makeHaunchGeo();
   SHARED.wingBladeGeo = makeWingBladeGeo();
+  SHARED.deltaJetGeo = makeDeltaJetGeo();
 
-  SHARED.wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.30, 14);
+  SHARED.wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.32, 14);
   SHARED.wheelGeo.rotateZ(Math.PI / 2);
-  SHARED.rimGeo = new THREE.CylinderGeometry(0.20, 0.20, 0.32, 8);
+  SHARED.rimGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.34, 8);
   SHARED.rimGeo.rotateZ(Math.PI / 2);
   SHARED.smallWheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.24, 10);
   SHARED.smallWheelGeo.rotateZ(Math.PI / 2);
 
-  SHARED.fenderGeo = new THREE.BoxGeometry(0.30, 0.38, 0.94);
-  SHARED.windshieldGeo = new THREE.BoxGeometry(1.18, 0.24, 0.82);
-  SHARED.rearGlassGeo = new THREE.BoxGeometry(1.12, 0.18, 0.62);
-  SHARED.stripeGeo = new THREE.BoxGeometry(0.18, 0.04, 2.75);
-  SHARED.intakeGeo = new THREE.BoxGeometry(0.54, 0.18, 0.52);
-  SHARED.mirrorGeo = new THREE.BoxGeometry(0.24, 0.12, 0.16);
-  SHARED.exhaustPipeGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.45, 8);
+  SHARED.noseWedgeGeo = new THREE.BoxGeometry(0.92, 0.26, 0.74);
+  SHARED.carbonHoodGeo = new THREE.BoxGeometry(0.84, 0.06, 1.08);
+  SHARED.windshieldGeo = new THREE.BoxGeometry(1.12, 0.24, 0.86);
+  SHARED.rearGlassGeo = new THREE.BoxGeometry(1.06, 0.18, 0.64);
+  SHARED.pillarGeo = new THREE.BoxGeometry(0.07, 0.30, 0.68);
+  SHARED.stripeGeo = new THREE.BoxGeometry(0.15, 0.04, 2.75);
+  SHARED.intakeGeo = new THREE.BoxGeometry(0.56, 0.22, 0.56);
+  SHARED.mirrorGeo = new THREE.BoxGeometry(0.26, 0.11, 0.16);
+  SHARED.exhaustPipeGeo = new THREE.CylinderGeometry(0.095, 0.115, 0.46, 8);
   SHARED.exhaustPipeGeo.rotateX(Math.PI / 2);
+  SHARED.reactorCoreGeo = new THREE.CylinderGeometry(0.26, 0.32, 0.26, 10);
+
+  // Drone shared geometries (4 Distinct Classes!)
+  SHARED.quadArmGeo = new THREE.BoxGeometry(1.18, 0.08, 0.12);
+  SHARED.quadMotorGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.16, 8);
+  SHARED.quadRotorGeo = new THREE.BoxGeometry(0.52, 0.025, 0.08);
+  SHARED.quadDiscGeo = new THREE.RingGeometry(0.12, 0.26, 14);
+  SHARED.quadDiscGeo.rotateX(-Math.PI / 2);
+  SHARED.droneHexGeo = new THREE.CylinderGeometry(0.36, 0.42, 0.26, 6);
+  SHARED.droneGyro1Geo = new THREE.TorusGeometry(0.52, 0.045, 8, 20);
+  SHARED.droneGyro2Geo = new THREE.TorusGeometry(0.68, 0.032, 8, 22);
+  SHARED.droneLegCoreGeo = new THREE.OctahedronGeometry(0.34, 1);
+  SHARED.droneLegBladeGeo = new THREE.BoxGeometry(0.12, 0.05, 0.68);
+  SHARED.droneBarrelGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.58, 6);
+  SHARED.droneBarrelGeo.rotateX(Math.PI / 2);
 
   SHARED.flameGeo = new THREE.ConeGeometry(0.18, 1.15, 8);
   SHARED.flameGeo.rotateX(Math.PI / 2);
@@ -169,12 +222,12 @@ function ensureSharedGeos() {
   SHARED.magnetRing = new THREE.RingGeometry(1.90, 2.20, 28);
   SHARED.magnetRing.rotateX(-Math.PI / 2);
 
-  // Enemy pure 3D geos
+  // Enemy shared geos
   SHARED.enemyCarHull = makeSideProfileHull([
     [-1.34, 0.22], [-1.18, 0.50], [-0.45, 0.64], [0.05, 0.94],
     [0.72, 0.90], [1.22, 0.56], [1.30, 0.24]
-  ], 1.28);
-  SHARED.enemyGlass = new THREE.BoxGeometry(1.06, 0.22, 0.72);
+  ], 1.26);
+  SHARED.enemyGlass = new THREE.BoxGeometry(1.04, 0.22, 0.72);
   SHARED.enemyBikeHull = new THREE.BoxGeometry(0.56, 0.48, 1.72);
   SHARED.enemyRider = new THREE.SphereGeometry(0.26, 8, 8);
   SHARED.enemyTruckCargo = new THREE.BoxGeometry(1.84, 1.05, 2.65);
@@ -195,37 +248,180 @@ function ensureSharedGeos() {
   SHARED.laserPlane.rotateX(-Math.PI / 2);
   SHARED.blinkSphere = new THREE.SphereGeometry(0.14, 6, 6);
 
-  // Shared static materials
-  SHARED.trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.76, roughness: 0.30 });
-  SHARED.chromeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.92, roughness: 0.15 });
-  SHARED.glassMat = new THREE.MeshStandardMaterial({ color: 0x082f49, emissive: 0x0ea5e9, emissiveIntensity: 0.22, metalness: 0.95, roughness: 0.08 });
+  // Shared PBR Materials with Carbon Weave & Panel-Line Bump!
+  const carbonTex = getCarbonArmorTexture();
+  const panelBump = getPanelBumpTexture();
+
+  SHARED.carbonMat = new THREE.MeshStandardMaterial({
+    map: carbonTex, bumpMap: panelBump, bumpScale: 0.025,
+    metalness: 0.68, roughness: 0.32, envMapIntensity: 1.25
+  });
+  SHARED.trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.80, roughness: 0.26, envMapIntensity: 1.2 });
+  SHARED.chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.96, roughness: 0.10, envMapIntensity: 1.5 });
+  SHARED.glassMat = new THREE.MeshStandardMaterial({ color: 0x061d33, emissive: 0x0284c7, emissiveIntensity: 0.26, metalness: 0.98, roughness: 0.05, envMapIntensity: 1.6 });
   SHARED.tireMat = new THREE.MeshStandardMaterial({ color: 0x0b0f19, roughness: 0.88 });
   SHARED.tailMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
   SHARED.headlightMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
   SHARED.redGlow = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-  SHARED.shadowMat = new THREE.MeshBasicMaterial({
-    map: getSoftGlowTexture(), color: 0x000000, transparent: true, opacity: 0.58, depthWrite: false
-  });
-  SHARED.beamMat = new THREE.MeshBasicMaterial({
-    map: getSoftGlowTexture(), color: 0xfef9c3, transparent: true, opacity: 0.22,
-    blending: THREE.AdditiveBlending, depthWrite: false
-  });
+  SHARED.shadowMat = new THREE.MeshBasicMaterial({ map: getSoftGlowTexture(), color: 0x000000, transparent: true, opacity: 0.58, depthWrite: false });
+  SHARED.beamMat = new THREE.MeshBasicMaterial({ map: getSoftGlowTexture(), color: 0xfef9c3, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
   SHARED.barrelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.35, metalness: 0.62, roughness: 0.34 });
   SHARED.yellowBasic = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
   SHARED.concreteMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 });
   SHARED.orangeBasic = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
-  SHARED.enemyCarMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.68, roughness: 0.30 });
-  SHARED.enemyBikeMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.74, roughness: 0.26 });
-  SHARED.enemyTruckMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.70, roughness: 0.30 });
-  SHARED.lootTruckMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.42, metalness: 0.88, roughness: 0.20 });
-  SHARED.heliMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.76, roughness: 0.26 });
+  SHARED.enemyCarMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, bumpMap: panelBump, bumpScale: 0.02, metalness: 0.74, roughness: 0.26, envMapIntensity: 1.2 });
+  SHARED.enemyBikeMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.78, roughness: 0.22, envMapIntensity: 1.2 });
+  SHARED.enemyTruckMat = new THREE.MeshStandardMaterial({ color: 0x334155, bumpMap: panelBump, bumpScale: 0.03, metalness: 0.72, roughness: 0.28, envMapIntensity: 1.1 });
+  SHARED.lootTruckMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.42, metalness: 0.90, roughness: 0.18, envMapIntensity: 1.4 });
+  SHARED.heliMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, bumpMap: panelBump, bumpScale: 0.02, metalness: 0.78, roughness: 0.24, envMapIntensity: 1.25 });
   SHARED.civMats = [0xe2e8f0, 0x94a3b8, 0x38bdf8, 0xfde68a].map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.42, roughness: 0.38 })
+    (c) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.55, roughness: 0.32, envMapIntensity: 1.15 })
   );
+  SHARED.rotorDiscMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
 }
 
 /**
- * Pure Solid Sculpted 3D Player Car Rig (ZERO floating flat stickers!)
+ * Builds 1 of 4 Distinct Sculpted 3D Drone Classes + Auto .glb Swap!
+ */
+export function buildDroneRig3D(drone) {
+  ensureSharedGeos();
+  const group = new THREE.Group();
+  const fallback = new THREE.Group();
+  group.add(fallback);
+
+  const tier = drone?.tier || 'std';
+  const idx = drone?.index || 1;
+  const pal = pickPalette(drone);
+  const accentMat = new THREE.MeshBasicMaterial({ color: pal.accent });
+  accentMat.userData.disposable = true;
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: pal.body,
+    bumpMap: getPanelBumpTexture(), bumpScale: 0.02,
+    metalness: tier === 'leg' ? 0.9 : 0.76, roughness: 0.20, envMapIntensity: 1.35
+  });
+  bodyMat.userData.disposable = true;
+
+  const anim = { kind: 'quad', rotors: [], rings: [], blades: null, core: null };
+
+  if (tier === 'leg') {
+    // CLASS 4: LEGENDARY FLOATING ENERGY REACTOR + 3 SPINNING SCULPTED WING-BLADES!
+    anim.kind = 'leg_reactor';
+    const core = new THREE.Mesh(SHARED.droneLegCoreGeo, accentMat);
+    fallback.add(core);
+    anim.core = core;
+
+    const ring = new THREE.Mesh(SHARED.droneGyro1Geo, accentMat);
+    ring.rotation.x = Math.PI / 2;
+    fallback.add(ring);
+    anim.rings.push(ring);
+
+    const bladeHub = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const ang = (i / 3) * Math.PI * 2;
+      const b = new THREE.Mesh(SHARED.droneLegBladeGeo, bodyMat);
+      b.position.set(Math.cos(ang) * 0.62, 0.05, Math.sin(ang) * 0.62);
+      b.rotation.y = -ang;
+      bladeHub.add(b);
+      const tip = new THREE.Mesh(SHARED.droneBarrelGeo, accentMat);
+      tip.position.set(Math.cos(ang) * 0.62, -0.05, Math.sin(ang) * 0.62 - 0.18);
+      bladeHub.add(tip);
+    }
+    fallback.add(bladeHub);
+    anim.blades = bladeHub;
+  } else if (tier === 'vip') {
+    // CLASS 3: VIP HUNTER GYRO DRONE (Armored Hex Core + 2 Counter-Rotating Energy Rings + Twin Cannons!)
+    anim.kind = 'vip_gyro';
+    fallback.add(new THREE.Mesh(SHARED.droneHexGeo, bodyMat));
+    const eye = new THREE.Mesh(SHARED.mineCore, accentMat);
+    eye.scale.setScalar(0.55); eye.position.set(0, 0.04, -0.34);
+    fallback.add(eye);
+
+    const r1 = new THREE.Mesh(SHARED.droneGyro1Geo, accentMat);
+    r1.rotation.x = Math.PI / 2.2;
+    const r2 = new THREE.Mesh(SHARED.droneGyro2Geo, accentMat);
+    r2.rotation.x = Math.PI / 2; r2.rotation.y = 0.45;
+    fallback.add(r1, r2);
+    anim.rings.push(r1, r2);
+
+    for (const s of [-1, 1]) {
+      const gun = new THREE.Mesh(SHARED.droneBarrelGeo, SHARED.chromeMat);
+      gun.position.set(s * 0.44, -0.10, -0.25);
+      fallback.add(gun);
+    }
+  } else if (idx >= 9) {
+    // CLASS 2: STEALTH JET-WING DRONE (std #9–#15)
+    anim.kind = 'jet_wing';
+    const jet = new THREE.Mesh(SHARED.deltaJetGeo, bodyMat);
+    fallback.add(jet);
+    const canopy = new THREE.Mesh(SHARED.mineCore, SHARED.glassMat);
+    canopy.scale.set(0.6, 0.42, 1.35); canopy.position.set(0, 0.14, -0.15);
+    fallback.add(canopy);
+    const thrust = new THREE.Mesh(SHARED.mineCore, accentMat);
+    thrust.scale.set(0.55, 0.42, 0.95); thrust.position.set(0, 0.06, 0.46);
+    fallback.add(thrust);
+    for (const s of [-1, 1]) {
+      const b = new THREE.Mesh(SHARED.droneBarrelGeo, SHARED.chromeMat);
+      b.position.set(s * 0.34, -0.02, -0.45);
+      fallback.add(b);
+    }
+  } else {
+    // CLASS 1: TACTICAL QUADCOPTER DRONE (std #1–#8 — 4 Spinning Rotors + Sensor Lens + Belly Gun!)
+    anim.kind = 'quadcopter';
+    fallback.add(new THREE.Mesh(SHARED.droneHexGeo, bodyMat));
+    const lens = new THREE.Mesh(SHARED.mineCore, accentMat);
+    lens.scale.setScalar(0.5); lens.position.set(0, 0.02, -0.36);
+    fallback.add(lens);
+    const gun = new THREE.Mesh(SHARED.droneBarrelGeo, SHARED.chromeMat);
+    gun.position.set(0, -0.18, -0.24);
+    fallback.add(gun);
+
+    for (const rotY of [Math.PI / 4, -Math.PI / 4]) {
+      const arm = new THREE.Mesh(SHARED.quadArmGeo, SHARED.carbonMat);
+      arm.rotation.y = rotY;
+      fallback.add(arm);
+    }
+    for (const [rx, rz] of [[-0.44, -0.44], [0.44, -0.44], [-0.44, 0.44], [0.44, 0.44]]) {
+      const mot = new THREE.Mesh(SHARED.quadMotorGeo, SHARED.trimMat);
+      mot.position.set(rx, 0.06, rz);
+      fallback.add(mot);
+      const blade = new THREE.Mesh(SHARED.quadRotorGeo, SHARED.chromeMat);
+      blade.position.set(rx, 0.16, rz);
+      fallback.add(blade);
+      anim.rotors.push(blade);
+      const disc = new THREE.Mesh(SHARED.quadDiscGeo, SHARED.rotorDiscMat);
+      disc.position.set(rx, 0.15, rz);
+      fallback.add(disc);
+    }
+  }
+
+  // Automatic .glb model swap if assets/models/drones/<id>.glb exists!
+  modelLoader.attachIfAvailable('drones', drone?.id, group, fallback, { targetSize: 1.45, baseY: 0 });
+  return { group, anim };
+}
+
+/**
+ * Helper to animate any of the 4 Drone Classes smoothly at 60fps
+ */
+export function animateDrone3D(droneRig, dt, phase) {
+  if (!droneRig) return;
+  const { anim } = droneRig;
+  if (anim.rotors?.length) {
+    for (const r of anim.rotors) r.rotation.y += 32 * dt;
+  }
+  if (anim.rings?.length) {
+    anim.rings[0].rotation.z += 4.2 * dt;
+    if (anim.rings[1]) anim.rings[1].rotation.y -= 5.2 * dt;
+  }
+  if (anim.blades) anim.blades.rotation.y += 5.5 * dt;
+  if (anim.core) {
+    const s = 0.92 + Math.sin(phase * 6) * 0.14;
+    anim.core.scale.setScalar(s);
+    anim.core.rotation.y += 3.0 * dt;
+  }
+}
+
+/**
+ * AAA Sculpted Metallic 3D Player Car Rig + Auto .glb Swap!
  */
 export function buildPlayerRig3D(loadout, enablePointLights = true) {
   ensureSharedGeos();
@@ -239,18 +435,21 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const pal = pickPalette(car);
   const carAnchor = assets.getCarAnchor(car?.id);
 
+  const panelBump = getPanelBumpTexture();
   const bodyMat = new THREE.MeshStandardMaterial({
     color: pal.body,
-    metalness: tier === 'leg' ? 0.86 : (tier === 'vip' ? 0.78 : 0.66),
-    roughness: tier === 'leg' ? 0.16 : 0.26
+    bumpMap: panelBump, bumpScale: 0.028,
+    metalness: tier === 'leg' ? 0.90 : (tier === 'vip' ? 0.82 : 0.72),
+    roughness: tier === 'leg' ? 0.14 : (tier === 'vip' ? 0.20 : 0.25),
+    envMapIntensity: tier === 'leg' ? 1.55 : 1.3
   });
   bodyMat.userData.disposable = true;
 
   const stripeMat = new THREE.MeshStandardMaterial({
     color: pal.stripe,
     emissive: pal.accent,
-    emissiveIntensity: tier === 'leg' ? 0.55 : (tier === 'vip' ? 0.25 : 0.08),
-    metalness: 0.75, roughness: 0.24
+    emissiveIntensity: tier === 'leg' ? 0.58 : (tier === 'vip' ? 0.28 : 0.10),
+    metalness: 0.82, roughness: 0.20, envMapIntensity: 1.3
   });
   stripeMat.userData.disposable = true;
 
@@ -260,123 +459,159 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const chassis = new THREE.Group();
   root.add(chassis);
 
-  // 1. Sculpted Aerodynamic Extruded 3D Car Body
-  const hullMesh = new THREE.Mesh(SHARED.hulls[style] || SHARED.hulls.interceptor, bodyMat);
-  hullMesh.castShadow = true;
-  hullMesh.receiveShadow = true;
-  chassis.add(hullMesh);
+  // Separate procedural body group so a custom .glb car model can cleanly swap ONLY the body while keeping turrets/flames/shields!
+  const proceduralBody = new THREE.Group();
+  chassis.add(proceduralBody);
 
-  // 2. Integrated Glossy 3D Windshield & Rear Window
+  // 1. Narrower Tapered Center Hull + Flared Rear & Front Wheel-Arch Haunches!
+  const hullMesh = new THREE.Mesh(SHARED.hulls[style] || SHARED.hulls.interceptor, bodyMat);
+  hullMesh.castShadow = true; hullMesh.receiveShadow = true;
+  proceduralBody.add(hullMesh);
+
+  // Tapered aggressive front nose wedge
+  const noseWedge = new THREE.Mesh(SHARED.noseWedgeGeo, bodyMat);
+  noseWedge.position.set(0, 0.36, tier === 'leg' ? -1.62 : -1.46);
+  noseWedge.rotation.x = 0.20;
+  proceduralBody.add(noseWedge);
+
+  // Carbon-Fiber Hood Armor Insert!
+  const carbonHood = new THREE.Mesh(SHARED.carbonHoodGeo, SHARED.carbonMat);
+  carbonHood.position.set(0, 0.65, -0.92);
+  carbonHood.rotation.x = 0.16;
+  proceduralBody.add(carbonHood);
+
+  // 2. Glossy Panoramic Windshield + Metallic A-Pillars + Rear Window
   const ws = new THREE.Mesh(SHARED.windshieldGeo, SHARED.glassMat);
   ws.position.set(0, style === 'buggy' ? 1.02 : 0.90, -0.34);
   ws.rotation.x = 0.36;
-  chassis.add(ws);
+  proceduralBody.add(ws);
 
   const rg = new THREE.Mesh(SHARED.rearGlassGeo, SHARED.glassMat);
   rg.position.set(0, style === 'buggy' ? 1.00 : 0.88, 0.82);
   rg.rotation.x = -0.28;
-  chassis.add(rg);
+  proceduralBody.add(rg);
 
-  // 3. Dual Sculpted Racing Stripes + Hood Air Intake / Supercharger!
-  for (const sx of [-0.26, 0.26]) {
-    const st = new THREE.Mesh(SHARED.stripeGeo, stripeMat);
-    st.position.set(sx, style === 'buggy' ? 1.13 : (style === 'apex_legend' ? 1.05 : 0.95), 0.05);
-    chassis.add(st);
+  for (const s of [-1, 1]) {
+    const pillar = new THREE.Mesh(SHARED.pillarGeo, SHARED.carbonMat);
+    pillar.position.set(s * 0.56, style === 'buggy' ? 0.98 : 0.86, -0.32);
+    pillar.rotation.x = 0.36;
+    proceduralBody.add(pillar);
   }
 
-  const intake = new THREE.Mesh(SHARED.intakeGeo, style === 'muscle' || tier === 'leg' ? SHARED.chromeMat : SHARED.trimMat);
-  intake.position.set(0, 0.74, -0.96);
-  chassis.add(intake);
+  // 3. Racing Stripes + Exposed Glowing Reactor / V8 Supercharger for VIP & Legendary!
+  for (const sx of [-0.24, 0.24]) {
+    const st = new THREE.Mesh(SHARED.stripeGeo, stripeMat);
+    st.position.set(sx, style === 'buggy' ? 1.13 : (style === 'apex_legend' ? 1.05 : 0.95), 0.05);
+    proceduralBody.add(st);
+  }
 
-  // 4. Sculpted Fenders, Side Mirrors, Front Headlights, Taillights & Twin Chrome Exhaust Pipes
-  const fenderX = tier === 'leg' ? 0.94 : 0.82;
-  const frontZ = tier === 'leg' ? -1.80 : -1.62;
+  if (tier === 'leg' || tier === 'vip') {
+    const reactor = new THREE.Mesh(SHARED.reactorCoreGeo, glowMat);
+    reactor.position.set(0, 0.84, 0.86);
+    proceduralBody.add(reactor);
+    const rRing = new THREE.Mesh(SHARED.droneGyro1Geo, SHARED.chromeMat);
+    rRing.scale.setScalar(0.75);
+    rRing.rotation.x = Math.PI / 2;
+    rRing.position.set(0, 0.92, 0.86);
+    proceduralBody.add(rRing);
+  } else {
+    const intake = new THREE.Mesh(SHARED.intakeGeo, style === 'muscle' ? SHARED.chromeMat : SHARED.carbonMat);
+    intake.position.set(0, 0.74, -0.96);
+    proceduralBody.add(intake);
+  }
+
+  // 4. Sculpted Flared Haunches, Aero Side Skirts, Mirrors, LED Headlights, Taillights & Chrome Exhausts
+  const fenderX = tier === 'leg' ? 0.88 : 0.78;
+  const frontZ = tier === 'leg' ? -1.86 : -1.68;
   const rearZ = tier === 'leg' ? 1.72 : 1.56;
 
   for (const s of [-1, 1]) {
-    for (const fz of [-0.94, 0.96]) {
-      const fnd = new THREE.Mesh(SHARED.fenderGeo, SHARED.trimMat);
-      fnd.position.set(s * fenderX, 0.44, fz);
-      chassis.add(fnd);
-    }
-    // Side mirror
+    // Sculpted flared rear & front wheel-arch haunches (curves outward over tires!)
+    const rearHaunch = new THREE.Mesh(SHARED.haunchGeo, bodyMat);
+    rearHaunch.position.set(s * (fenderX - 0.06), 0.02, 0.96);
+    proceduralBody.add(rearHaunch);
+
+    const frontHaunch = new THREE.Mesh(SHARED.haunchGeo, bodyMat);
+    frontHaunch.scale.set(0.85, 0.88, 0.88);
+    frontHaunch.position.set(s * (fenderX - 0.08), 0.02, -0.92);
+    proceduralBody.add(frontHaunch);
+
     const mir = new THREE.Mesh(SHARED.mirrorGeo, bodyMat);
-    mir.position.set(s * (fenderX + 0.02), 0.82, -0.38);
-    chassis.add(mir);
+    mir.position.set(s * (fenderX + 0.04), 0.82, -0.38);
+    proceduralBody.add(mir);
 
-    // Side neon skirt
-    const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 2.0), glowMat);
+    const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 2.05), glowMat);
     neonStrip.geometry.userData.disposable = true;
-    neonStrip.position.set(s * (fenderX + 0.08), 0.32, 0.02);
-    chassis.add(neonStrip);
+    neonStrip.position.set(s * (fenderX + 0.09), 0.30, 0.02);
+    proceduralBody.add(neonStrip);
 
-    // Glowing Front LED Headlights
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.08), SHARED.headlightMat);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.08), SHARED.headlightMat);
     hl.geometry.userData.disposable = true;
-    hl.position.set(s * 0.52, 0.44, frontZ);
-    chassis.add(hl);
+    hl.position.set(s * 0.48, 0.42, frontZ + 0.06);
+    proceduralBody.add(hl);
 
-    // Glowing Rear Taillights
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.13, 0.10), SHARED.tailMat);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.13, 0.10), SHARED.tailMat);
     tl.geometry.userData.disposable = true;
-    tl.position.set(s * 0.48, 0.54, rearZ);
-    chassis.add(tl);
+    tl.position.set(s * 0.46, 0.54, rearZ);
+    proceduralBody.add(tl);
 
-    // Metallic Exhaust Pipes
     const pipe = new THREE.Mesh(SHARED.exhaustPipeGeo, SHARED.chromeMat);
     pipe.position.set(s * 0.36, 0.34, rearZ + 0.08);
-    chassis.add(pipe);
+    proceduralBody.add(pipe);
   }
 
-  // Front Splitter & Glowing Grille
-  const splitter = new THREE.Mesh(new THREE.BoxGeometry(fenderX * 2.15, 0.12, 0.42), SHARED.trimMat);
+  // Carbon Front Splitter & Glowing Grille
+  const splitter = new THREE.Mesh(new THREE.BoxGeometry(fenderX * 2.15, 0.10, 0.46), SHARED.carbonMat);
   splitter.geometry.userData.disposable = true;
-  splitter.position.set(0, 0.22, frontZ + 0.08);
-  chassis.add(splitter);
+  splitter.position.set(0, 0.20, frontZ + 0.14);
+  proceduralBody.add(splitter);
 
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.10, 0.08), glowMat);
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.10, 0.08), glowMat);
   grille.geometry.userData.disposable = true;
-  grille.position.set(0, 0.34, frontZ - 0.02);
-  chassis.add(grille);
+  grille.position.set(0, 0.32, frontZ + 0.04);
+  proceduralBody.add(grille);
 
-  // Sport Spoiler (Twin-Tier Wing for VIP & Legendary)
-  const wingW = tier === 'leg' ? 2.28 : (tier === 'vip' ? 1.92 : 1.64);
-  const wingY = tier === 'leg' ? 1.14 : (style === 'buggy' ? 1.18 : 0.98);
+  // Carbon Rear Spoiler
+  const wingW = tier === 'leg' ? 2.34 : (tier === 'vip' ? 1.96 : 1.66);
+  const wingY = tier === 'leg' ? 1.15 : (style === 'buggy' ? 1.18 : 0.98);
   const wingZ = tier === 'leg' ? 1.50 : 1.36;
-  const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW, 0.09, 0.38), tier === 'leg' ? glowMat : SHARED.trimMat);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW, 0.08, 0.40), tier === 'leg' ? glowMat : SHARED.carbonMat);
   wing.geometry.userData.disposable = true;
   wing.position.set(0, wingY, wingZ);
   wing.rotation.x = -0.15;
-  chassis.add(wing);
+  proceduralBody.add(wing);
 
   for (const s of [-1, 1]) {
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.24), SHARED.trimMat);
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.24), SHARED.carbonMat);
     strut.geometry.userData.disposable = true;
     strut.position.set(s * 0.56, wingY - 0.16, wingZ);
-    chassis.add(strut);
+    proceduralBody.add(strut);
     if (tier === 'leg' || style === 'cyber_gt') {
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.62), glowMat);
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.64), glowMat);
       fin.geometry.userData.disposable = true;
       fin.position.set(s * (wingW * 0.49), wingY - 0.05, wingZ);
-      chassis.add(fin);
+      proceduralBody.add(fin);
     }
   }
 
-  // 5. Four Spinning 3D Wheels + Glowing Alloy Rims
+  // Four Spinning 3D Wheels + Metallic Alloy Rims
   const wheels = [];
-  const rimMat = new THREE.MeshStandardMaterial({ color: pal.accent, metalness: 0.9, roughness: 0.16 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: pal.accent, metalness: 0.92, roughness: 0.14, envMapIntensity: 1.4 });
   rimMat.userData.disposable = true;
   const wheelX = tier === 'leg' ? 0.96 : 0.84;
-  for (const [wx, wz] of [[-wheelX, -0.96], [wheelX, -0.96], [-wheelX, 0.98], [wheelX, 0.98]]) {
+  for (const [wx, wz] of [[-wheelX, -0.94], [wheelX, -0.94], [-wheelX, 0.98], [wheelX, 0.98]]) {
     const wg = new THREE.Group();
-    wg.position.set(wx, 0.34, wz);
+    wg.position.set(wx, 0.35, wz);
     wg.add(new THREE.Mesh(SHARED.wheelGeo, SHARED.tireMat));
     wg.add(new THREE.Mesh(SHARED.rimGeo, rimMat));
-    chassis.add(wg);
+    proceduralBody.add(wg);
     wheels.push(wg);
   }
 
-  // 6. Ground Shadow + Neon Underglow + Dual Volumetric Headlights
+  // Automatic .glb Car Model Hot-Swap (if assets/models/cars/<id>.glb was uploaded!)
+  modelLoader.attachIfAvailable('cars', car?.id, chassis, proceduralBody, { targetSize: 3.55, baseY: 0 });
+
+  // Ground Shadow + Underglow + Volumetric Headlights
   const shadowMesh = new THREE.Mesh(SHARED.shadowPlane, SHARED.shadowMat);
   shadowMesh.position.set(0.12, 0.03, 0.08);
   root.add(shadowMesh);
@@ -397,7 +632,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     root.add(bm);
   }
 
-  // 7. Twin Rear 3D Nitro Exhaust Flames
+  // Twin Rear 3D Nitro Exhaust Flames
   const flames = [];
   for (const s of [-1, 1]) {
     const fMat = new THREE.MeshBasicMaterial({
@@ -411,7 +646,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     flames.push(fm);
   }
 
-  // 8. Mounted 3D Primary Weapon Turret
+  // Primary 3D Weapon Turret
   const turretGroup = new THREE.Group();
   const tmY = style === 'buggy' ? 1.24 : 1.12;
   const tmZ = (carAnchor.turretMount?.y || -0.04) * 2.4;
@@ -421,7 +656,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const priTier = primary?.tier || 'std';
   const priMat = new THREE.MeshStandardMaterial({
     color: priTier === 'leg' ? 0xfacc15 : (priTier === 'vip' ? 0xc084fc : 0x94a3b8),
-    metalness: 0.85, roughness: 0.20
+    metalness: 0.88, roughness: 0.18, envMapIntensity: 1.4
   });
   priMat.userData.disposable = true;
   const priGlow = new THREE.MeshBasicMaterial({ color: priTier === 'leg' ? 0x38bdf8 : (priTier === 'vip' ? 0xe879f9 : 0xfde047) });
@@ -435,7 +670,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const barrelOffsets = barrelCount === 1 ? [0] : [-0.15, 0.15];
   const muzzleLocalPts = [];
   for (const bx of barrelOffsets) {
-    const br = new THREE.Mesh(SHARED.barrelGeo, SHARED.trimMat);
+    const br = new THREE.Mesh(SHARED.barrelGeo, SHARED.chromeMat);
     br.position.set(bx, 0.04, -0.68);
     turretGroup.add(br);
     const tip = new THREE.Mesh(SHARED.tipGeo, priGlow);
@@ -447,17 +682,17 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const muzzleLight = enablePointLights ? new THREE.PointLight(0xfde047, 0, 7) : null;
   if (muzzleLight) { muzzleLight.position.set(0, 0.35, -1.35); turretGroup.add(muzzleLight); }
 
-  // 9. Symmetrical Side Weapon Pods
+  // Symmetrical Side Weapon Pods
   const sideGroup = new THREE.Group();
   const sideLocalPts = [];
   if (side) {
     const sideTier = side.tier || 'std';
     const sideMat = new THREE.MeshStandardMaterial({
       color: sideTier === 'leg' ? 0xf59e0b : (sideTier === 'vip' ? 0xa855f7 : 0x475569),
-      metalness: 0.78, roughness: 0.28
+      metalness: 0.80, roughness: 0.24, envMapIntensity: 1.3
     });
     sideMat.userData.disposable = true;
-    const sPodX = fenderX + 0.24;
+    const sPodX = fenderX + 0.26;
     for (const s of [-1, 1]) {
       const pod = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.98), sideMat);
       pod.geometry.userData.disposable = true;
@@ -472,7 +707,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     chassis.add(sideGroup);
   }
 
-  // 10. Sculpted 3D Legendary Swept Cyber-Energy Wings + PointLight (ZERO square sprite box!)
+  // Sculpted 3D Legendary Swept Cyber-Energy Wings + PointLight
   const auraGroup = new THREE.Group();
   if (tier === 'leg') {
     const wingEnergyMat = new THREE.MeshBasicMaterial({
@@ -480,23 +715,19 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
     });
     wingEnergyMat.userData.disposable = true;
-
     for (const s of [-1, 1]) {
-      // Main sculpted glowing cyber wing blade
       const wMain = new THREE.Mesh(SHARED.wingBladeGeo, wingEnergyMat);
       wMain.position.set(s * 0.92, 0.88, 0.25);
       wMain.scale.set(s * 1.0, 1.0, 1.15);
       wMain.rotation.z = s * 0.22;
       auraGroup.add(wMain);
 
-      // Secondary upper winglet feather
       const wTop = new THREE.Mesh(SHARED.wingBladeGeo, wingEnergyMat);
       wTop.position.set(s * 0.85, 1.06, 0.65);
       wTop.scale.set(s * 0.72, 1.0, 0.85);
       wTop.rotation.z = s * 0.36;
       auraGroup.add(wTop);
     }
-
     if (enablePointLights) {
       const auraLight = new THREE.PointLight(pal.accent, 2.2, 12);
       auraLight.position.set(0, 1.3, 0);
@@ -505,26 +736,17 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     chassis.add(auraGroup);
   }
 
-  // 11. Orbiting 3D Drone
+  // Orbiting Distinct 3D Drone (4 Classes!)
+  let droneRig = null;
   let droneGroup = null;
   if (drone) {
-    droneGroup = new THREE.Group();
-    const dColor = drone.tier === 'leg' ? 0xfacc15 : (drone.tier === 'vip' ? 0xc084fc : 0x38bdf8);
-    const dBody = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), SHARED.trimMat);
-    dBody.geometry.userData.disposable = true;
-    dBody.scale.set(1.25, 0.55, 1.4);
-    droneGroup.add(dBody);
-    const dRingMat = new THREE.MeshBasicMaterial({ color: dColor });
-    dRingMat.userData.disposable = true;
-    const dRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 6, 16), dRingMat);
-    dRing.geometry.userData.disposable = true;
-    dRing.rotation.x = Math.PI / 2;
-    droneGroup.add(dRing);
-    droneGroup.position.set(1.8, 2.15, -0.3);
+    droneRig = buildDroneRig3D(drone);
+    droneGroup = droneRig.group;
+    droneGroup.position.set(1.85, 2.20, -0.3);
     root.add(droneGroup);
   }
 
-  // 12. Sleek Translucent Energy Shield Dome + Ground Ring + Magnet Ring
+  // Sleek Translucent Energy Shield Dome + Ground Ring + Magnet Ring
   const shDomeMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8, transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide
@@ -554,7 +776,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   root.add(magnetRing);
 
   return {
-    root, chassis, turretGroup, turretBaseZ: tmZ, sideGroup, droneGroup,
+    root, chassis, turretGroup, turretBaseZ: tmZ, sideGroup, droneGroup, droneRig,
     wheels, flames, auraGroup,
     shieldDome, shieldRing, magnetRing, underglowMesh, muzzleLight,
     muzzleLocalPts, sideLocalPts
@@ -562,7 +784,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 }
 
 /**
- * Pure Solid Sculpted 3D Enemies, Civilians & Destructible Props (ZERO flat stickers!)
+ * Pure Solid Sculpted 3D Enemies, Civilians & Destructible Props
  */
 export function buildEnemyRig3D(typeKey) {
   ensureSharedGeos();
@@ -613,7 +835,7 @@ export function buildEnemyRig3D(typeKey) {
     const isLoot = typeKey === 'loot_truck';
     const cargo = new THREE.Mesh(SHARED.enemyTruckCargo, isLoot ? SHARED.lootTruckMat : SHARED.enemyTruckMat);
     cargo.position.set(0, 0.92, -0.58); cargo.castShadow = true; bodyGroup.add(cargo);
-    const cab = new THREE.Mesh(SHARED.enemyTruckCab, SHARED.trimMat);
+    const cab = new THREE.Mesh(SHARED.enemyTruckCab, SHARED.carbonMat);
     cab.position.set(0, 0.80, 1.24); cab.castShadow = true; bodyGroup.add(cab);
     const cabGlass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
     cabGlass.position.set(0, 0.98, 1.72); bodyGroup.add(cabGlass);
@@ -624,9 +846,7 @@ export function buildEnemyRig3D(typeKey) {
       w.position.set(wx, 0.30, wz); bodyGroup.add(w);
     }
     if (!isLoot) {
-      const lMat = new THREE.MeshBasicMaterial({
-        color: 0xf43f5e, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
-      });
+      const lMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
       lMat.userData.disposable = true;
       laserBeam = new THREE.Mesh(SHARED.laserPlane, lMat);
       laserBeam.position.set(0, 0.45, 15.5);
@@ -638,9 +858,9 @@ export function buildEnemyRig3D(typeKey) {
     fuse.castShadow = true; bodyGroup.add(fuse);
     const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
     glass.position.set(0, 0.12, 0.92); bodyGroup.add(glass);
-    const tail = new THREE.Mesh(SHARED.enemyHeliTail, SHARED.trimMat);
+    const tail = new THREE.Mesh(SHARED.enemyHeliTail, SHARED.carbonMat);
     tail.position.set(0, 0.12, -1.85); bodyGroup.add(tail);
-    bodyGroup.add(new THREE.Mesh(SHARED.enemyHeliWing, SHARED.trimMat));
+    bodyGroup.add(new THREE.Mesh(SHARED.enemyHeliWing, SHARED.carbonMat));
 
     rotor = new THREE.Group();
     rotor.position.set(0, 0.56, 0.1);
@@ -678,15 +898,20 @@ export function buildEnemyRig3D(typeKey) {
 }
 
 /**
- * Pure Solid Sculpted 3D Boss War Machine (Heavy Sloped Armor + Twin Side Turrets + Glowing Core!)
+ * Pure Solid Sculpted 3D Boss War Machine + Auto .glb Swap!
  */
 export function buildBossRig3D(bossCfg) {
   ensureSharedGeos();
   const root = new THREE.Group();
-  const accentHex = parseInt((bossCfg?.accentColor || '#f59e0b').replace('#', ''), 16);
+  const fallback = new THREE.Group();
+  root.add(fallback);
 
-  const armorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.24 });
-  const plateMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.30 });
+  const accentHex = parseInt((bossCfg?.accentColor || '#f59e0b').replace('#', ''), 16);
+  const armorMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b, bumpMap: getPanelBumpTexture(), bumpScale: 0.03,
+    metalness: 0.86, roughness: 0.22, envMapIntensity: 1.35
+  });
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.80, roughness: 0.28, envMapIntensity: 1.3 });
   const glowMat = new THREE.MeshBasicMaterial({ color: accentHex });
   armorMat.userData.disposable = true;
   plateMat.userData.disposable = true;
@@ -695,34 +920,30 @@ export function buildBossRig3D(bossCfg) {
   const hull = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.55, 4.4), armorMat);
   hull.geometry.userData.disposable = true;
   hull.position.y = 1.15; hull.castShadow = true;
-  root.add(hull);
+  fallback.add(hull);
 
-  // Heavy Sloped Front Armor Ram & Upper Command Bridge
   const deck = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.82, 2.8), plateMat);
   deck.geometry.userData.disposable = true;
   deck.position.set(0, 2.25, -0.2); deck.castShadow = true;
-  root.add(deck);
+  fallback.add(deck);
 
   const trimFront = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.22, 0.25), glowMat);
   trimFront.geometry.userData.disposable = true;
   trimFront.position.set(0, 1.35, 2.25);
-  root.add(trimFront);
+  fallback.add(trimFront);
 
-  // Heavy 3D Armored Treads/Wheels
   for (const sx of [-2.95, 2.95]) {
     const tread = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.05, 4.7), SHARED.tireMat);
     tread.geometry.userData.disposable = true;
     tread.position.set(sx, 0.58, 0);
-    root.add(tread);
+    fallback.add(tread);
   }
 
-  // Spinning Central Energy Core Reactor
   const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.86, 1), glowMat);
   coreMesh.geometry.userData.disposable = true;
   coreMesh.position.set(0, 2.75, 0.65);
   root.add(coreMesh);
 
-  // Independent Left & Right Twin-Barrel Side Turrets
   const makeTurret = (sx) => {
     const tg = new THREE.Group();
     tg.position.set(sx * 2.25, 1.98, 1.25);
@@ -751,5 +972,7 @@ export function buildBossRig3D(bossCfg) {
   shadow.position.y = 0.04;
   root.add(shadow);
 
+  // Automatic .glb Boss Swap if assets/models/bosses/<id>.glb exists!
+  modelLoader.attachIfAvailable('bosses', bossCfg?.id, root, fallback, { targetSize: 6.4, baseY: 0 });
   return { root, coreMesh, leftTurret, rightTurret, glowMat };
 }
