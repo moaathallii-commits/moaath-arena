@@ -4,6 +4,7 @@
 import { registerFullCatalog } from './config/catalog.js';
 import { registerAll7Commanders } from './config/commanders.js';
 import { assets } from './engine/asset_loader.js';
+import { modelLoader } from './engine3d/model_loader.js';
 import { Game3D } from './engine3d/game_3d.js';
 import { GameLoop } from './engine/game_loop.js';
 import { HudUI } from './ui/hud_ui.js';
@@ -22,7 +23,7 @@ async function boot() {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
-  await assets.loadAnchors();
+  await Promise.all([assets.loadAnchors(), modelLoader.loadManifest()]);
 
   const gameCanvas = document.getElementById('game-canvas');
   let gameEngine = null;
