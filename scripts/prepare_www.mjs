@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const VERSION_NAME = process.env.VERSION_NAME || '2.0.2';
-const VERSION_CODE = process.env.VERSION_CODE || '212';
+const VERSION_NAME = process.env.VERSION_NAME || '2.0.3';
+const VERSION_CODE = process.env.VERSION_CODE || '213';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -42,7 +42,7 @@ for (const d of ['css', 'js', 'assets']) {
   }
 }
 
-// 1. Bundle Three.js locally for 100% offline Android APK & GitHub Pages WebGL!
+// 1. Bundle Three.js + GLTFLoader locally for 100% offline Android APK & GitHub Pages WebGL!
 const threeSrcDir = path.join(ROOT, 'node_modules', 'three', 'build');
 const threeDestDir = path.join(WWW, 'vendor', 'three');
 if (fs.existsSync(threeSrcDir)) {
@@ -52,12 +52,49 @@ if (fs.existsSync(threeSrcDir)) {
   if (!fs.existsSync(minPath) && fs.existsSync(stdPath)) {
     fs.copyFileSync(stdPath, minPath);
   }
-  console.log('[prepare_www] Bundled Three.js offline -> www/vendor/three/');
+  // Copy GLTFLoader.js & rewrite bare 'three' import -> './three.module.min.js'
+  const gltfSrc = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm', 'loaders', 'GLTFLoader.js');
+  if (fs.existsSync(gltfSrc)) {
+    let gltfCode = fs.readFileSync(gltfSrc, 'utf8');
+    gltfCode = gltfCode.replace(/from\s+['"]three['"]/g, "from './three.module.min.js'");
+    gltfCode = gltfCode.replace(/from\s+['"]\.\.\/utils\/BufferGeometryUtils\.js['"]/g, "from './BufferGeometryUtils.js'");
+    fs.writeFileSync(path.join(threeDestDir, 'GLTFLoader.js'), gltfCode, 'utf8');
+    // Also copy BufferGeometryUtils.js if referenced by GLTFLoader
+    const bguSrc = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm', 'utils', 'BufferGeometryUtils.js');
+    if (fs.existsSync(bguSrc)) {
+      let bguCode = fs.readFileSync(bguSrc, 'utf8');
+      bguCode = bguCode.replace(/from\s+['"]three['"]/g, "from './three.module.min.js'");
+      fs.writeFileSync(path.join(threeDestDir, 'BufferGeometryUtils.js'), bguCode, 'utf8');
+    }
+    console.log('[prepare_www] Bundled Three.js + GLTFLoader offline -> www/vendor/three/');
+  } else {
+    console.log('[prepare_www] Bundled Three.js offline -> www/vendor/three/');
+  }
 } else {
   console.warn('[prepare_www] WARNING: node_modules/three/build not found! Run npm install first.');
 }
 
-// 2. Bundle offline Arabic Cairo woff2 fonts from @fontsource/cairo!
+// 2. Auto-scan assets/models/{cars,drones,bosses,enemies}/*.glb -> www/assets/models/manifest.json!
+const modelsRoot = path.join(WWW, 'assets', 'models');
+fs.mkdirSync(modelsRoot, { recursive: true });
+const modelManifest = { cars: {}, drones: {}, bosses: {}, enemies: {} };
+let glbCount = 0;
+for (const cat of Object.keys(modelManifest)) {
+  const catDir = path.join(modelsRoot, cat);
+  if (fs.existsSync(catDir) && fs.statSync(catDir).isDirectory()) {
+    for (const file of fs.readdirSync(catDir)) {
+      if (file.toLowerCase().endsWith('.glb') || file.toLowerCase().endsWith('.gltf')) {
+        const id = file.replace(/\.(glb|gltf)$/i, '');
+        modelManifest[cat][id] = `assets/models/${cat}/${file}`;
+        glbCount++;
+      }
+    }
+  }
+}
+fs.writeFileSync(path.join(modelsRoot, 'manifest.json'), JSON.stringify(modelManifest, null, 2) + '\n', 'utf8');
+console.log(`[prepare_www] Generated assets/models/manifest.json (${glbCount} custom .glb models detected).`);
+
+// 3. Bundle offline Arabic Cairo woff2 fonts from @fontsource/cairo
 const cairoFilesDir = path.join(ROOT, 'node_modules', '@fontsource', 'cairo', 'files');
 const fontsDestDir = path.join(WWW, 'assets', 'fonts');
 const cssFontsPath = path.join(WWW, 'css', 'fonts.css');
@@ -89,11 +126,9 @@ if (fs.existsSync(cairoFilesDir)) {
   }
   fs.writeFileSync(cssFontsPath, fontRules.join('\n\n') + '\n', 'utf8');
   console.log(`[prepare_www] Bundled ${fontRules.length} offline Cairo .woff2 font faces.`);
-} else {
-  console.warn('[prepare_www] @fontsource/cairo not found; using system Arabic fonts.');
 }
 
-// 3. Inject build metadata
+// 4. Inject build metadata
 const buildMetaPath = path.join(WWW, 'js', 'config', 'build_meta.js');
 fs.mkdirSync(path.dirname(buildMetaPath), { recursive: true });
 const metaLines = [
@@ -102,14 +137,14 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d',`,
+  `  engine: 'three-3d-glb',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''
 ].join('\n');
 fs.writeFileSync(buildMetaPath, metaLines, 'utf8');
 
-// 4. Auto-bump CACHE_VERSION in www/sw.js
+// 5. Auto-bump CACHE_VERSION in www/sw.js
 const wwwSwPath = path.join(WWW, 'sw.js');
 if (fs.existsSync(wwwSwPath)) {
   let swText = fs.readFileSync(wwwSwPath, 'utf8');
