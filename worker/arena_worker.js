@@ -905,6 +905,16 @@ async function handleRequest(request, env) {
       });
     }
 
+    if (path === '/api/player/prologue-complete' && method === 'POST') {
+      const already = Boolean(player.prologueDone);
+      const bonus = already ? 0 : 40;
+      const nextCoins = player.coins + bonus;
+      await fbPatch(env, `players/${uid}`, { prologueDone: true, coins: nextCoins });
+      player.prologueDone = true;
+      player.coins = nextCoins;
+      return jsonRes({ ok: true, bonusCoins: bonus, player });
+    }
+
     if (path === '/api/referral/ack-popup' && method === 'POST') {
       await fbPatch(env, `players/${uid}`, { pendingReferralPopup: null });
       return jsonRes({ ok: true });

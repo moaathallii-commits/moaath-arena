@@ -4,8 +4,8 @@
  * Extensible: supports remote extensions via ie_world/config/extensions without breaking saves.
  */
 
-export const SCHEMA_VERSION = 2;
-export const CATALOG_VERSION = '1.3.0-b204';
+export const SCHEMA_VERSION = 3;
+export const CATALOG_VERSION = '2.0.0-b210';
 
 export const DEFAULT_LIVE_CONFIG = Object.freeze({
   schemaVersion: SCHEMA_VERSION,
@@ -420,6 +420,26 @@ export function normalizePlayerState(uid, raw = {}, generateCodeFn = null) {
     referralTotalEarned: Math.max(0, Math.floor(Number(raw.referralTotalEarned ?? 0))),
     lastReferralSettledDay: raw.lastReferralSettledDay || null,
     pendingReferralPopup: raw.pendingReferralPopup || null,
+    // Schema v3 (GDD v4.0 AAA 3D MASTER — additive only, 100% compatible with #204 saves!)
+    prologueDone: Boolean(raw.prologueDone ?? false),
+    clanId: raw.clanId ?? null,
+    cosmetics: {
+      underglow: 'none',
+      paint: 'default',
+      plate: 'SY-001',
+      owned: [],
+      ...(raw.cosmetics && typeof raw.cosmetics === 'object' ? raw.cosmetics : {})
+    },
+    stageMedals: raw.stageMedals && typeof raw.stageMedals === 'object' ? raw.stageMedals : {},
+    bonusCards: raw.bonusCards && typeof raw.bonusCards === 'object' ? raw.bonusCards : {},
+    achievements: raw.achievements && typeof raw.achievements === 'object' ? raw.achievements : { claimed: {}, activeTitle: '' },
+    loginStreak: raw.loginStreak && typeof raw.loginStreak === 'object' ? raw.loginStreak : { day: 1, lastClaimDay: null },
+    seasonPass: raw.seasonPass && typeof raw.seasonPass === 'object' ? raw.seasonPass : { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {} },
+    league: raw.league && typeof raw.league === 'object' ? raw.league : { tier: 'bronze', weeklyScore: 0 },
+    referralMilestonesClaimed: {
+      m5: false, m10: false, m20: false,
+      ...(raw.referralMilestonesClaimed && typeof raw.referralMilestonesClaimed === 'object' ? raw.referralMilestonesClaimed : {})
+    },
     extensions: raw.extensions && typeof raw.extensions === 'object' ? raw.extensions : {}
   };
 }
