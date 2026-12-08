@@ -332,8 +332,10 @@ export class AppUI {
     this.hud.show();
 
     this.game.onHudTick = (snap) => this.hud.update(snap);
-    this.game.onPrologueEnd = async () => {
-      const res = await api.completePrologue();
+    this.game.onPrologueEnd = () => {
+      const hadDone = Boolean(api.player?.prologueDone);
+      api.completePrologue().catch(() => {});
+      const res = { bonusCoins: hadDone ? 0 : 40 };
       this.hud.hide();
       const modal = document.getElementById('modal-prologue-done');
       if (modal) {
@@ -369,9 +371,25 @@ export class AppUI {
 
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
-    this.game.onRunEnd = async (runRes) => {
-      const serverRes = await api.submitRun(runRes);
-      this.hud.showResult(runRes, serverRes);
+    // Build #210 Video 3 Fix: Show Victory/Defeat modal in 0ms immediately while syncing server in background!
+    this.game.onRunEnd = (runRes) => {
+      const ch = Math.ceil((runRes.stage || 1) / 5);
+      const sub = (((runRes.stage || 1) - 1) % 5) + 1;
+      const stageClearBonus = runRes.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
+      const collected = (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0);
+      const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.75);
+      const roadAwarded = runRes.victory ? collected : Math.floor(collected * keepRatio);
+      const firstBossBonus = (runRes.victory && runRes.bossDefeated && runRes.bossId && !api.player?.firstBossKills?.[runRes.bossId])
+        ? (75 + (ch - 1) * 20)
+        : 0;
+      const optimistic = {
+        stageClearBonus,
+        roadAwarded,
+        firstBossBonus,
+        totalEarned: stageClearBonus + roadAwarded + firstBossBonus
+      };
+      this.hud.showResult(runRes, optimistic);
+      api.submitRun(runRes).catch(() => {});
     };
     await this.game.startStage(stageNum, api.player, '');
     api.startRun(stageNum, 'campaign').then((rid) => {
