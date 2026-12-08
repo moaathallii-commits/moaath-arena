@@ -669,7 +669,7 @@ html, body {
 
 /* Modals */
 .modal-backdrop {
-  position: fixed; inset: 0; z-index: 120;
+  position: fixed; inset: 0; z-index: 160;
   background: rgba(3, 7, 16, 0.86); backdrop-filter: blur(5px);
   display: flex; align-items: center; justify-content: center; padding: 18px;
 }
