@@ -151,12 +151,6 @@ export class HudUI {
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
     this.elPauseModal?.classList.add('hidden');
-    if (this.elPrologueBar) {
-      this.elPrologueBar.classList.toggle('hidden', !isPrologue);
-      const bEl = document.getElementById('prologue-badge-text');
-      if (bEl) bEl.textContent = t('prologueBadge');
-      if (this.elPrologueSkip) this.elPrologueSkip.textContent = t('prologueSkip');
-    }
   }
 
   showComms({ commander, text }) {
@@ -187,12 +181,6 @@ export class HudUI {
       this.elPauseModal?.classList.remove('hidden');
     } else {
       this.elPauseModal?.classList.add('hidden');
-    if (this.elPrologueBar) {
-      this.elPrologueBar.classList.toggle('hidden', !isPrologue);
-      const bEl = document.getElementById('prologue-badge-text');
-      if (bEl) bEl.textContent = t('prologueBadge');
-      if (this.elPrologueSkip) this.elPrologueSkip.textContent = t('prologueSkip');
-    }
     }
   }
 
