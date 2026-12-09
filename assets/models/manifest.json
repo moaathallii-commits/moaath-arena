@@ -1,5 +1,7 @@
 {
-  "cars": {},
+  "cars": {
+    "car_std_01": "assets/models/cars/car_std_01.glb"
+  },
   "drones": {},
   "bosses": {},
   "enemies": {}
