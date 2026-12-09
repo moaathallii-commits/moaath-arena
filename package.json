@@ -1,8 +1,8 @@
 {
   "name": "infinite-evolution",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "private": true,
-  "description": "Infinite Evolution (تطور لانهائي) — Phase A Three.js 3D Engine + 3D Hangar + 25s Prologue (#213 3D Models + MultiTouch + Audio Lock)",
+  "description": "Infinite Evolution (تطور لانهائي) — Phase A Three.js 3D Engine + 3D Hangar + 25s Prologue (#214 First Real GLB Car + Freeze/Ring Fixes)",
   "type": "module",
   "scripts": {
     "prepare:www": "node scripts/prepare_www.mjs",
