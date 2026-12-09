@@ -1006,13 +1006,13 @@ export class Game3D {
     this.playerRig.shieldDome.material.color.setHex(shCol);
     this.playerRig.shieldRing.material.opacity = ringOp;
     this.playerRig.shieldRing.material.color.setHex(shCol);
-    this.playerRig.shieldRing.rotation.z += 2.0 * dt;
+    this.playerRig.shieldRing.rotation.y += 2.0 * dt;
 
     if (this.magnetTimer > 0) {
       const mPulse = 0.8 + ((performance.now() * 0.003) % 1) * 0.6;
       this.playerRig.magnetRing.scale.setScalar(mPulse);
       this.playerRig.magnetRing.material.opacity = 0.65;
-      this.playerRig.magnetRing.rotation.z += 2.2 * dt;
+      this.playerRig.magnetRing.rotation.y += 2.2 * dt;
     } else {
       this.playerRig.magnetRing.material.opacity = 0;
     }

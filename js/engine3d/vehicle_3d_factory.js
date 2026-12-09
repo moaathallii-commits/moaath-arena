@@ -608,8 +608,6 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     wheels.push(wg);
   }
 
-  // Automatic .glb Car Model Hot-Swap (if assets/models/cars/<id>.glb was uploaded!)
-  modelLoader.attachIfAvailable('cars', car?.id, chassis, proceduralBody, { targetSize: 3.55, baseY: 0 });
 
   // Ground Shadow + Underglow + Volumetric Headlights
   const shadowMesh = new THREE.Mesh(SHARED.shadowPlane, SHARED.shadowMat);
@@ -678,6 +676,14 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     turretGroup.add(tip);
     muzzleLocalPts.push(new THREE.Vector3(bx, 0.04, -1.32));
   }
+
+  // Automatic .glb Car Model Hot-Swap (rotY = Math.PI aligns TRELLIS/Hunyuan +Z nose forward to -Z highway!)
+  modelLoader.attachIfAvailable('cars', car?.id, chassis, proceduralBody, {
+    targetSize: 3.65,
+    baseY: 0,
+    rotY: Math.PI,
+    turretGroup
+  });
 
   const muzzleLight = enablePointLights ? new THREE.PointLight(0xfde047, 0, 7) : null;
   if (muzzleLight) { muzzleLight.position.set(0, 0.35, -1.35); turretGroup.add(muzzleLight); }
