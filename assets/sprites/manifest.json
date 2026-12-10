@@ -1,1 +1,142 @@
-
+{
+  "version": "1.0",
+  "format": "webp_rgba",
+  "resolution": "256x256",
+  "orientation_note": "Projectiles point horizontally left-to-right (+X); rotate -90 deg (or align to velocity vector) for forward (-Z) travel in Three.js.",
+  "projectiles": {
+    "proj_std_01_bullet": {
+      "path": "assets/sprites/projectiles/proj_std_01_bullet.webp",
+      "tier": "standard",
+      "name_ar": "رصاصة نارية قياسية",
+      "size_kb": 6.7
+    },
+    "proj_std_02_rocket": {
+      "path": "assets/sprites/projectiles/proj_std_02_rocket.webp",
+      "tier": "standard",
+      "name_ar": "صاروخ عسكري قياسي",
+      "size_kb": 5.2
+    },
+    "proj_std_03_heavy_shell": {
+      "path": "assets/sprites/projectiles/proj_std_03_heavy_shell.webp",
+      "tier": "standard",
+      "name_ar": "قذيفة مدفعية ثقيلة خارقة",
+      "size_kb": 5.4
+    },
+    "proj_vip_01_plasma_bolt": {
+      "path": "assets/sprites/projectiles/proj_vip_01_plasma_bolt.webp",
+      "tier": "vip",
+      "name_ar": "طلقة بلازما سماوية VIP",
+      "size_kb": 10.2
+    },
+    "proj_vip_02_laser_pulse": {
+      "path": "assets/sprites/projectiles/proj_vip_02_laser_pulse.webp",
+      "tier": "vip",
+      "name_ar": "نبضة ليزر أرجواني فائق VIP",
+      "size_kb": 8.3
+    },
+    "proj_vip_03_solar_fireball": {
+      "path": "assets/sprites/projectiles/proj_vip_03_solar_fireball.webp",
+      "tier": "vip",
+      "name_ar": "كرة نار شمسية VIP",
+      "size_kb": 11.0
+    },
+    "proj_vip_04_rail_dart": {
+      "path": "assets/sprites/projectiles/proj_vip_04_rail_dart.webp",
+      "tier": "vip",
+      "name_ar": "سهم ريلغن كهربائي VIP",
+      "size_kb": 7.1
+    },
+    "proj_vip_05_tesla_arc": {
+      "path": "assets/sprites/projectiles/proj_vip_05_tesla_arc.webp",
+      "tier": "vip",
+      "name_ar": "صاعقة تيسلا كهربائية VIP",
+      "size_kb": 10.0
+    },
+    "proj_vip_06_cyber_saw": {
+      "path": "assets/sprites/projectiles/proj_vip_06_cyber_saw.webp",
+      "tier": "vip",
+      "name_ar": "منشار طاقة زمردي دوّار VIP",
+      "size_kb": 14.1
+    },
+    "proj_vip_07_sonic_wave": {
+      "path": "assets/sprites/projectiles/proj_vip_07_sonic_wave.webp",
+      "tier": "vip",
+      "name_ar": "موجة صوتية هلالية VIP",
+      "size_kb": 12.5
+    },
+    "proj_vip_08_cryo_shard": {
+      "path": "assets/sprites/projectiles/proj_vip_08_cryo_shard.webp",
+      "tier": "vip",
+      "name_ar": "شظية صقيع بلورية VIP",
+      "size_kb": 11.5
+    },
+    "proj_vip_09_twin_tracer": {
+      "path": "assets/sprites/projectiles/proj_vip_09_twin_tracer.webp",
+      "tier": "vip",
+      "name_ar": "طلقات مزدوجة حارقة VIP",
+      "size_kb": 8.3
+    },
+    "proj_vip_10_magma_cluster": {
+      "path": "assets/sprites/projectiles/proj_vip_10_magma_cluster.webp",
+      "tier": "vip",
+      "name_ar": "قذيفة حمم بركانية متشظية VIP",
+      "size_kb": 8.2
+    },
+    "proj_leg_01_void_vortex": {
+      "path": "assets/sprites/projectiles/proj_leg_01_void_vortex.webp",
+      "tier": "legendary",
+      "name_ar": "دوامة الثقب الأسود الأسطورية",
+      "size_kb": 7.8
+    },
+    "proj_leg_02_storm_orb": {
+      "path": "assets/sprites/projectiles/proj_leg_02_storm_orb.webp",
+      "tier": "legendary",
+      "name_ar": "كرة عاصفة بلازمية أسطورية",
+      "size_kb": 13.8
+    },
+    "proj_leg_03_emp_pulse": {
+      "path": "assets/sprites/projectiles/proj_leg_03_emp_pulse.webp",
+      "tier": "legendary",
+      "name_ar": "نبضة كهرومغناطيسية كمومية أسطورية",
+      "size_kb": 12.7
+    },
+    "proj_leg_04_venom_acid": {
+      "path": "assets/sprites/projectiles/proj_leg_04_venom_acid.webp",
+      "tier": "legendary",
+      "name_ar": "قذيفة سموم حمضية أسطورية",
+      "size_kb": 9.3
+    },
+    "proj_leg_05_crimson_missile": {
+      "path": "assets/sprites/projectiles/proj_leg_05_crimson_missile.webp",
+      "tier": "legendary",
+      "name_ar": "طوربيد قرمزي ذهبي أسطوري",
+      "size_kb": 10.4
+    },
+    "proj_leg_06_solar_lance": {
+      "path": "assets/sprites/projectiles/proj_leg_06_solar_lance.webp",
+      "tier": "legendary",
+      "name_ar": "رمح الطاقة الشمسية الذهبي الأسطوري",
+      "size_kb": 10.4
+    },
+    "proj_leg_07_prism_shard": {
+      "path": "assets/sprites/projectiles/proj_leg_07_prism_shard.webp",
+      "tier": "legendary",
+      "name_ar": "شظية المنشور الألماسية الأسطورية",
+      "size_kb": 12.5
+    }
+  },
+  "vfx": {
+    "vfx_leg_cyber_wings": {
+      "path": "assets/sprites/vfx/vfx_leg_cyber_wings.webp",
+      "tier": "legendary",
+      "name_ar": "أجنحة الطاقة السيبرانية الأسطورية",
+      "size_kb": 18.8
+    },
+    "vfx_leg_cosmic_aura": {
+      "path": "assets/sprites/vfx/vfx_leg_cosmic_aura.webp",
+      "tier": "legendary",
+      "name_ar": "هالة الطاقة الكونية الدائرية الأسطورية",
+      "size_kb": 25.8
+    }
+  }
+}
