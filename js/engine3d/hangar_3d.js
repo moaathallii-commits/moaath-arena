@@ -173,7 +173,8 @@ export class Hangar3D {
   }
 
   async start(playerState, previewOverrides = null) {
-    await Promise.all([assets.loadAnchors(), modelLoader.loadManifest()]);
+    const eq = { ...(playerState?.equipped || {}), ...(previewOverrides || {}) };
+    await Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eq)]);
     this._rebuildCar(playerState, previewOverrides);
     this.vfx.reset();
     if (!this.active) {
@@ -322,6 +323,13 @@ export class Hangar3D {
         if (this.rig.droneRig) animateDrone3D(this.rig.droneRig, dt, this.phase);
       }
       for (const w of this.rig.wheels) w.rotation.x -= (this.fireEnabled ? 9 : 1.8) * dt;
+      if (this.rig.auraGroup?.userData?.haloMesh) {
+        this.rig.auraGroup.userData.haloMesh.rotation.z += 0.95 * dt;
+      }
+      if (this.rig.auraGroup?.userData?.wingsMesh) {
+        const wp = 1 + Math.sin(this.phase * 4.2) * 0.055;
+        this.rig.auraGroup.userData.wingsMesh.scale.set(wp, wp, 1);
+      }
     }
 
     this.vfx.update(dt, [], null, 1.0, 0);

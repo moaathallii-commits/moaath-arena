@@ -11,7 +11,7 @@
  *      4) Legendary Reactor (leg #1–#6): Floating cosmic core orbited by 3 sculpted spinning wing-blades
  *  - Automatic .glb Hot-Swap via modelLoader for cars, drones & bosses!
  */
-import { THREE, getSoftGlowTexture, getCarbonArmorTexture, getPanelBumpTexture } from './three_bridge.js';
+import { THREE, loadTexture3D, getSoftGlowTexture, getCarbonArmorTexture, getPanelBumpTexture } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { assets } from '../engine/asset_loader.js';
 
@@ -683,12 +683,50 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const muzzleLight = enablePointLights ? new THREE.PointLight(0xfde047, 0, 7) : null;
   if (muzzleLight) { muzzleLight.position.set(0, 0.35, -1.35); turretGroup.add(muzzleLight); }
 
-  // Automatic .glb Car Model Hot-Swap (rotY = Math.PI aligns TRELLIS/Hunyuan +Z nose forward to -Z highway!)
+  // Symmetrical Side Weapon Pods (auto-hugs real GLB car doors + supports side weapon .glb!)
+  const sideGroup = new THREE.Group();
+  const sideLocalPts = [];
+  const sideMounts = [];
+  if (side) {
+    const sideTier = side.tier || 'std';
+    const sideMat = new THREE.MeshStandardMaterial({
+      color: sideTier === 'leg' ? 0xf59e0b : (sideTier === 'vip' ? 0xa855f7 : 0x475569),
+      metalness: 0.80, roughness: 0.24, envMapIntensity: 1.3
+    });
+    sideMat.userData.disposable = true;
+    const sPodX = fenderX + 0.14;
+    for (const s of [-1, 1]) {
+      const podMount = new THREE.Group();
+      podMount.position.set(s * sPodX, 0.54, -0.08);
+      const podFallback = new THREE.Group();
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.88), sideMat);
+      pod.geometry.userData.disposable = true;
+      podFallback.add(pod);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.09), glowMat);
+      cap.geometry.userData.disposable = true;
+      cap.position.set(0, 0, -0.47);
+      podFallback.add(cap);
+      podMount.add(podFallback);
+      sideGroup.add(podMount);
+      modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
+        targetSize: 0.88,
+        baseY: -0.12,
+        rotY: Math.PI
+      });
+      const localPt = new THREE.Vector3(s * sPodX, 0.54, -0.68);
+      sideLocalPts.push(localPt);
+      sideMounts.push({ mount: podMount, sign: s, localPt });
+    }
+    chassis.add(sideGroup);
+  }
+
+  // Automatic .glb Car Model Hot-Swap (auto-seats roof turret & hugs side weapon pods flush!)
   modelLoader.attachIfAvailable('cars', car?.id, chassis, proceduralBody, {
     targetSize: 3.65,
     baseY: 0,
     rotY: Math.PI,
-    turretGroup
+    turretGroup,
+    sideMounts
   });
 
   // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
@@ -707,64 +745,50 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     }
   });
 
-  // Symmetrical Side Weapon Pods (with automatic .glb hot-swap support!)
-  const sideGroup = new THREE.Group();
-  const sideLocalPts = [];
-  if (side) {
-    const sideTier = side.tier || 'std';
-    const sideMat = new THREE.MeshStandardMaterial({
-      color: sideTier === 'leg' ? 0xf59e0b : (sideTier === 'vip' ? 0xa855f7 : 0x475569),
-      metalness: 0.80, roughness: 0.24, envMapIntensity: 1.3
-    });
-    sideMat.userData.disposable = true;
-    const sPodX = fenderX + 0.26;
-    for (const s of [-1, 1]) {
-      const podMount = new THREE.Group();
-      podMount.position.set(s * sPodX, 0.56, -0.12);
-      const podFallback = new THREE.Group();
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.98), sideMat);
-      pod.geometry.userData.disposable = true;
-      podFallback.add(pod);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.10), glowMat);
-      cap.geometry.userData.disposable = true;
-      cap.position.set(0, 0, -0.52);
-      podFallback.add(cap);
-      podMount.add(podFallback);
-      sideGroup.add(podMount);
-      modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
-        targetSize: 0.94,
-        baseY: -0.14,
-        rotY: Math.PI
-      });
-      sideLocalPts.push(new THREE.Vector3(s * sPodX, 0.56, -0.74));
-    }
-    chassis.add(sideGroup);
-  }
-
-  // Sculpted 3D Legendary Swept Cyber-Energy Wings + PointLight
+  // HD .webp Legendary Cyber-Energy Wings + Rotating Cosmic Ground Halo + Real PointLight!
   const auraGroup = new THREE.Group();
   if (tier === 'leg') {
-    const wingEnergyMat = new THREE.MeshBasicMaterial({
-      color: pal.accent, transparent: true, opacity: 0.72,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
-    });
-    wingEnergyMat.userData.disposable = true;
-    for (const s of [-1, 1]) {
-      const wMain = new THREE.Mesh(SHARED.wingBladeGeo, wingEnergyMat);
-      wMain.position.set(s * 0.92, 0.88, 0.25);
-      wMain.scale.set(s * 1.0, 1.0, 1.15);
-      wMain.rotation.z = s * 0.22;
-      auraGroup.add(wMain);
+    const wingsTex = loadTexture3D('assets/sprites/vfx/vfx_leg_cyber_wings.webp');
+    const cosmicTex = loadTexture3D('assets/sprites/vfx/vfx_leg_cosmic_aura.webp');
 
-      const wTop = new THREE.Mesh(SHARED.wingBladeGeo, wingEnergyMat);
-      wTop.position.set(s * 0.85, 1.06, 0.65);
-      wTop.scale.set(s * 0.72, 1.0, 0.85);
-      wTop.rotation.z = s * 0.36;
-      auraGroup.add(wTop);
-    }
+    const wingsMat = new THREE.MeshBasicMaterial({
+      map: wingsTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    wingsMat.userData.disposable = true;
+    const wingsPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.3), wingsMat);
+    wingsPlane.geometry.userData.disposable = true;
+    wingsPlane.rotation.x = -Math.PI * 0.38;
+    wingsPlane.position.set(0, 1.05, 0.42);
+    auraGroup.add(wingsPlane);
+
+    const haloMat = new THREE.MeshBasicMaterial({
+      map: cosmicTex,
+      color: pal.accent,
+      transparent: true,
+      opacity: 0.74,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    haloMat.userData.disposable = true;
+    const haloPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), haloMat);
+    haloPlane.geometry.userData.disposable = true;
+    haloPlane.rotation.x = -Math.PI / 2;
+    haloPlane.position.set(0, 0.08, 0.05);
+    auraGroup.add(haloPlane);
+
+    auraGroup.userData.wingsMesh = wingsPlane;
+    auraGroup.userData.haloMesh = haloPlane;
+
     if (enablePointLights) {
-      const auraLight = new THREE.PointLight(pal.accent, 2.2, 12);
-      auraLight.position.set(0, 1.3, 0);
+      const auraLight = new THREE.PointLight(pal.accent, 2.4, 13);
+      auraLight.position.set(0, 1.35, 0);
       auraGroup.add(auraLight);
     }
     chassis.add(auraGroup);
@@ -809,10 +833,33 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   magnetRing.position.set(0, 0.12, 0);
   root.add(magnetRing);
 
+  // Tactical Lift-Finger Bullet-Time Overcharge Orb & Ground Ring (hidden until charging!)
+  const ocOrbMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  ocOrbMat.userData.disposable = true;
+  const overchargeOrb = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), ocOrbMat);
+  overchargeOrb.geometry.userData.disposable = true;
+  overchargeOrb.position.set(0, 0.35, -1.15);
+  overchargeOrb.visible = false;
+  turretGroup.add(overchargeOrb);
+
+  const ocRingMat = new THREE.MeshBasicMaterial({
+    color: 0xfacc15, transparent: true, opacity: 0,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  ocRingMat.userData.disposable = true;
+  const overchargeRing = new THREE.Mesh(SHARED.shieldRing, ocRingMat);
+  overchargeRing.position.set(0, 0.16, 0);
+  overchargeRing.visible = false;
+  root.add(overchargeRing);
+
   return {
     root, chassis, turretGroup, turretBaseZ: tmZ, sideGroup, droneGroup, droneRig,
     wheels, flames, auraGroup,
     shieldDome, shieldRing, magnetRing, underglowMesh, muzzleLight,
+    overchargeOrb, overchargeRing,
     muzzleLocalPts, sideLocalPts
   };
 }
@@ -836,26 +883,28 @@ export function buildEnemyRig3D(typeKey) {
 
   const bodyGroup = new THREE.Group();
   root.add(bodyGroup);
+  const fallback = new THREE.Group();
+  bodyGroup.add(fallback);
 
   if (typeKey === 'bike') {
     const frame = new THREE.Mesh(SHARED.enemyBikeHull, SHARED.enemyBikeMat);
-    frame.position.y = 0.46; frame.castShadow = true; bodyGroup.add(frame);
+    frame.position.y = 0.46; frame.castShadow = true; fallback.add(frame);
     const rider = new THREE.Mesh(SHARED.enemyRider, SHARED.trimMat);
-    rider.position.set(0, 0.90, -0.1); bodyGroup.add(rider);
+    rider.position.set(0, 0.90, -0.1); fallback.add(rider);
     for (const wz of [-0.68, 0.68]) {
       const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
-      w.position.set(0, 0.28, wz); bodyGroup.add(w);
+      w.position.set(0, 0.28, wz); fallback.add(w);
     }
     const hl = new THREE.Mesh(SHARED.blinkSphere, SHARED.redGlow);
-    hl.position.set(0, 0.56, 0.88); bodyGroup.add(hl);
+    hl.position.set(0, 0.56, 0.88); fallback.add(hl);
   } else if (typeKey === 'car') {
     const hull = new THREE.Mesh(SHARED.enemyCarHull, SHARED.enemyCarMat);
-    hull.castShadow = true; bodyGroup.add(hull);
+    hull.castShadow = true; fallback.add(hull);
     const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
-    glass.position.set(0, 0.86, 0.18); glass.rotation.x = -0.25; bodyGroup.add(glass);
+    glass.position.set(0, 0.86, 0.18); glass.rotation.x = -0.25; fallback.add(glass);
     for (const [wx, wz] of [[-0.68, -0.78], [0.68, -0.78], [-0.68, 0.78], [0.68, 0.78]]) {
       const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
-      w.position.set(wx, 0.28, wz); bodyGroup.add(w);
+      w.position.set(wx, 0.28, wz); fallback.add(w);
     }
     const bMatL = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0 });
     const bMatR = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0 });
@@ -864,20 +913,20 @@ export function buildEnemyRig3D(typeKey) {
     leftBlink.position.set(-0.72, 0.56, 1.18);
     rightBlink = new THREE.Mesh(SHARED.blinkSphere, bMatR);
     rightBlink.position.set(0.72, 0.56, 1.18);
-    bodyGroup.add(leftBlink, rightBlink);
+    fallback.add(leftBlink, rightBlink);
   } else if (typeKey === 'truck' || typeKey === 'loot_truck') {
     const isLoot = typeKey === 'loot_truck';
     const cargo = new THREE.Mesh(SHARED.enemyTruckCargo, isLoot ? SHARED.lootTruckMat : SHARED.enemyTruckMat);
-    cargo.position.set(0, 0.92, -0.58); cargo.castShadow = true; bodyGroup.add(cargo);
+    cargo.position.set(0, 0.92, -0.58); cargo.castShadow = true; fallback.add(cargo);
     const cab = new THREE.Mesh(SHARED.enemyTruckCab, SHARED.carbonMat);
-    cab.position.set(0, 0.80, 1.24); cab.castShadow = true; bodyGroup.add(cab);
+    cab.position.set(0, 0.80, 1.24); cab.castShadow = true; fallback.add(cab);
     const cabGlass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
-    cabGlass.position.set(0, 0.98, 1.72); bodyGroup.add(cabGlass);
+    cabGlass.position.set(0, 0.98, 1.72); fallback.add(cabGlass);
     const turret = new THREE.Mesh(SHARED.enemyTruckTurret, isLoot ? SHARED.yellowBasic : SHARED.trimMat);
-    turret.position.set(0, 1.56, -0.3); bodyGroup.add(turret);
+    turret.position.set(0, 1.56, -0.3); fallback.add(turret);
     for (const [wx, wz] of [[-0.92, -1.25], [0.92, -1.25], [-0.92, 0.1], [0.92, 0.1], [-0.92, 1.35], [0.92, 1.35]]) {
       const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
-      w.position.set(wx, 0.30, wz); bodyGroup.add(w);
+      w.position.set(wx, 0.30, wz); fallback.add(w);
     }
     if (!isLoot) {
       const lMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -889,43 +938,54 @@ export function buildEnemyRig3D(typeKey) {
   } else if (typeKey === 'heli') {
     bodyGroup.position.y = 3.2;
     const fuse = new THREE.Mesh(SHARED.enemyHeliBody, SHARED.heliMat);
-    fuse.castShadow = true; bodyGroup.add(fuse);
+    fuse.castShadow = true; fallback.add(fuse);
     const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
-    glass.position.set(0, 0.12, 0.92); bodyGroup.add(glass);
+    glass.position.set(0, 0.12, 0.92); fallback.add(glass);
     const tail = new THREE.Mesh(SHARED.enemyHeliTail, SHARED.carbonMat);
-    tail.position.set(0, 0.12, -1.85); bodyGroup.add(tail);
-    bodyGroup.add(new THREE.Mesh(SHARED.enemyHeliWing, SHARED.carbonMat));
+    tail.position.set(0, 0.12, -1.85); fallback.add(tail);
+    fallback.add(new THREE.Mesh(SHARED.enemyHeliWing, SHARED.carbonMat));
 
     rotor = new THREE.Group();
     rotor.position.set(0, 0.56, 0.1);
     rotor.add(new THREE.Mesh(SHARED.rotorBlade1, SHARED.chromeMat));
     rotor.add(new THREE.Mesh(SHARED.rotorBlade2, SHARED.chromeMat));
-    bodyGroup.add(rotor);
+    fallback.add(rotor);
   } else if (typeKey === 'mine') {
     const mine = new THREE.Mesh(SHARED.mineGeo, SHARED.trimMat);
-    mine.position.y = 0.55; bodyGroup.add(mine);
+    mine.position.y = 0.55; fallback.add(mine);
     const core = new THREE.Mesh(SHARED.mineCore, SHARED.redGlow);
-    core.position.y = 0.92; bodyGroup.add(core);
+    core.position.y = 0.92; fallback.add(core);
   } else if (typeKey === 'barrel') {
     const cyl = new THREE.Mesh(SHARED.barrelCyl, SHARED.barrelMat);
-    cyl.position.y = 0.6; cyl.castShadow = true; bodyGroup.add(cyl);
+    cyl.position.y = 0.6; cyl.castShadow = true; fallback.add(cyl);
     const band = new THREE.Mesh(SHARED.barrelBand, SHARED.yellowBasic);
-    band.position.y = 0.62; bodyGroup.add(band);
+    band.position.y = 0.62; fallback.add(band);
   } else if (typeKey === 'barrier') {
     const blk = new THREE.Mesh(SHARED.barrierBlk, SHARED.concreteMat);
-    blk.position.y = 0.42; blk.castShadow = true; bodyGroup.add(blk);
+    blk.position.y = 0.42; blk.castShadow = true; fallback.add(blk);
     const st = new THREE.Mesh(SHARED.barrierStripe, SHARED.orangeBasic);
-    st.position.y = 0.62; bodyGroup.add(st);
+    st.position.y = 0.62; fallback.add(st);
   } else {
     const mat = SHARED.civMats[Math.floor(Math.random() * SHARED.civMats.length)];
     const hull = new THREE.Mesh(SHARED.enemyCarHull, mat);
-    hull.castShadow = true; bodyGroup.add(hull);
+    hull.castShadow = true; fallback.add(hull);
     const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
-    glass.position.set(0, 0.86, 0.12); bodyGroup.add(glass);
+    glass.position.set(0, 0.86, 0.12); fallback.add(glass);
     for (const [wx, wz] of [[-0.68, -0.78], [0.68, -0.78], [-0.68, 0.78], [0.68, 0.78]]) {
       const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
-      w.position.set(wx, 0.28, wz); bodyGroup.add(w);
+      w.position.set(wx, 0.28, wz); fallback.add(w);
     }
+  }
+
+  // Automatic Plug & Play .glb Enemy Swap if assets/models/enemies/<type>*.glb is uploaded!
+  const enemyGlbId = modelLoader.getEnemyModelId(typeKey);
+  if (enemyGlbId) {
+    const enemyTargetSize = (typeKey === 'truck' || typeKey === 'loot_truck') ? 4.4 : (typeKey === 'heli' ? 3.5 : (typeKey === 'bike' ? 2.1 : (typeKey === 'mine' ? 1.5 : 3.2)));
+    modelLoader.attachIfAvailable('enemies', enemyGlbId, bodyGroup, fallback, {
+      targetSize: enemyTargetSize,
+      baseY: 0,
+      rotY: 0
+    });
   }
 
   return { root, bodyGroup, rotor, leftBlink, rightBlink, laserBeam };
@@ -946,9 +1006,11 @@ export function buildBossRig3D(bossCfg) {
     metalness: 0.86, roughness: 0.22, envMapIntensity: 1.35
   });
   const plateMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.80, roughness: 0.28, envMapIntensity: 1.3 });
+  const ruinMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.45, roughness: 0.82 });
   const glowMat = new THREE.MeshBasicMaterial({ color: accentHex });
   armorMat.userData.disposable = true;
   plateMat.userData.disposable = true;
+  ruinMat.userData.disposable = true;
   glowMat.userData.disposable = true;
 
   const hull = new THREE.Mesh(new THREE.BoxGeometry(5.8, 1.55, 4.4), armorMat);
@@ -973,27 +1035,60 @@ export function buildBossRig3D(bossCfg) {
     fallback.add(tread);
   }
 
-  const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.86, 1), glowMat);
+  // Exposed / Shielded Central Core
+  const coreMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.92, 1), glowMat);
   coreMesh.geometry.userData.disposable = true;
-  coreMesh.position.set(0, 2.75, 0.65);
+  coreMesh.position.set(0, 2.78, 0.65);
   root.add(coreMesh);
 
+  // Phase 1 Core Protective Energy Shield (shatters once both turrets are destroyed!)
+  const coreShieldMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8, transparent: true, opacity: 0.34,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  });
+  coreShieldMat.userData.disposable = true;
+  const coreShieldMesh = new THREE.Mesh(new THREE.SphereGeometry(1.42, 16, 12), coreShieldMat);
+  coreShieldMesh.geometry.userData.disposable = true;
+  coreShieldMesh.position.copy(coreMesh.position);
+  root.add(coreShieldMesh);
+
+  // Destructible Multi-Part Left & Right Turrets (Intact + Smoldering Ruin State!)
   const makeTurret = (sx) => {
     const tg = new THREE.Group();
     tg.position.set(sx * 2.25, 1.98, 1.25);
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 1.35), plateMat);
+
+    const intact = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.74, 1.38), plateMat);
     box.geometry.userData.disposable = true;
-    tg.add(box);
+    intact.add(box);
     for (const bx of [-0.24, 0.24]) {
       const barrel = new THREE.Mesh(SHARED.barrelGeo, SHARED.chromeMat);
       barrel.scale.set(1.5, 1.5, 1.35);
       barrel.position.set(bx, 0, 1.15);
-      tg.add(barrel);
+      intact.add(barrel);
       const tip = new THREE.Mesh(SHARED.mineCore, glowMat);
       tip.scale.setScalar(0.68);
       tip.position.set(bx, 0, 1.92);
-      tg.add(tip);
+      intact.add(tip);
     }
+    tg.add(intact);
+
+    const ruin = new THREE.Group();
+    const crater = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.72, 0.34, 8), ruinMat);
+    crater.geometry.userData.disposable = true;
+    crater.position.y = -0.18;
+    ruin.add(crater);
+    const emberMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+    emberMat.userData.disposable = true;
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), emberMat);
+    ember.geometry.userData.disposable = true;
+    ember.position.y = -0.02;
+    ruin.add(ember);
+    ruin.visible = false;
+    tg.add(ruin);
+
+    tg.userData.intact = intact;
+    tg.userData.ruin = ruin;
     root.add(tg);
     return tg;
   };
@@ -1001,12 +1096,72 @@ export function buildBossRig3D(bossCfg) {
   const leftTurret = makeTurret(-1);
   const rightTurret = makeTurret(1);
 
+  // Phase 2 & 3 Sweeping Laser Beam + Red Telegraph Warning Line!
+  const sweepLaserGroup = new THREE.Group();
+  sweepLaserGroup.position.set(0, 1.05, 1.2);
+
+  const sweepWarnMat = new THREE.MeshBasicMaterial({
+    color: 0xf43f5e, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+  });
+  sweepWarnMat.userData.disposable = true;
+  const warnGeo = new THREE.PlaneGeometry(0.45, 38);
+  warnGeo.rotateX(-Math.PI / 2);
+  const sweepWarnMesh = new THREE.Mesh(warnGeo, sweepWarnMat);
+  sweepWarnMesh.geometry.userData.disposable = true;
+  sweepWarnMesh.position.set(0, 0.08, 19);
+  sweepLaserGroup.add(sweepWarnMesh);
+
+  const sweepBeamMat = new THREE.MeshBasicMaterial({
+    color: 0xfef08a, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+  });
+  sweepBeamMat.userData.disposable = true;
+  const beamOuterMat = new THREE.MeshBasicMaterial({
+    color: accentHex, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+  });
+  beamOuterMat.userData.disposable = true;
+  const beamCoreGeo = new THREE.PlaneGeometry(1.15, 38);
+  beamCoreGeo.rotateX(-Math.PI / 2);
+  const beamCoreMesh = new THREE.Mesh(beamCoreGeo, sweepBeamMat);
+  beamCoreMesh.geometry.userData.disposable = true;
+  beamCoreMesh.position.set(0, 0.25, 19);
+  sweepLaserGroup.add(beamCoreMesh);
+
+  const beamOuterGeo = new THREE.PlaneGeometry(2.35, 38);
+  beamOuterGeo.rotateX(-Math.PI / 2);
+  const beamOuterMesh = new THREE.Mesh(beamOuterGeo, beamOuterMat);
+  beamOuterMesh.geometry.userData.disposable = true;
+  beamOuterMesh.position.set(0, 0.22, 19);
+  sweepLaserGroup.add(beamOuterMesh);
+
+  sweepLaserGroup.visible = false;
+  root.add(sweepLaserGroup);
+
   const shadow = new THREE.Mesh(SHARED.shadowPlane, SHARED.shadowMat);
   shadow.scale.set(2.9, 1, 1.8);
   shadow.position.y = 0.04;
   root.add(shadow);
 
-  // Automatic .glb Boss Swap if assets/models/bosses/<id>.glb exists!
-  modelLoader.attachIfAvailable('bosses', bossCfg?.id, root, fallback, { targetSize: 6.4, baseY: 0 });
-  return { root, coreMesh, leftTurret, rightTurret, glowMat };
+  // Automatic Plug & Play .glb Boss Swap — keeps all 3 destructible parts & laser aligned!
+  modelLoader.attachIfAvailable('bosses', bossCfg?.id, root, fallback, {
+    targetSize: 6.4,
+    baseY: 0,
+    rotY: 0,
+    onAttached: ({ fittedWidth, fittedHeight, fittedDepth }) => {
+      const tx = Math.max(1.85, Math.min(2.75, fittedWidth * 0.42));
+      const ty = Math.max(1.55, Math.min(2.65, fittedHeight * 0.65));
+      const tz = Math.max(0.75, fittedDepth * 0.24);
+      leftTurret.position.set(-tx, ty, tz);
+      rightTurret.position.set(tx, ty, tz);
+      coreMesh.position.set(0, Math.max(2.1, fittedHeight * 0.88), tz * 0.5);
+      coreShieldMesh.position.copy(coreMesh.position);
+    }
+  });
+
+  return {
+    root, coreMesh, coreShieldMesh, leftTurret, rightTurret,
+    sweepLaserGroup, sweepWarnMat, sweepBeamMat, beamOuterMat, glowMat
+  };
 }

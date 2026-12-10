@@ -35,6 +35,39 @@ const ENEMY_SPECS = {
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
 
+const BOSS_TAUNTS = {
+  boss_01_juggernaut: {
+    introAr: 'دروعي الفولاذية ستسحق مركبتك في ثوانٍ!',
+    enrageAr: 'سأفتح كامل نيراني! لن تنجو من هنا!',
+    introEn: 'My steel armor will crush your chassis in seconds!',
+    enrageEn: 'FULL FIREPOWER! You will not survive this!'
+  },
+  boss_02_twin_heli: {
+    introAr: 'السماء ملكي! أين ستهرب من صواريخي؟',
+    enrageAr: 'تدمير أبراجي أغضبني! استعد للجحيم الجوي!',
+    introEn: 'The sky is mine! Nowhere to hide from my rotors!',
+    enrageEn: 'Breaking my turrets was a mistake! Brace for aerial fury!'
+  },
+  boss_03_laser_crawler: {
+    introAr: 'أشعة الليزر جاهزة لتقطيع طريقك نصفين!',
+    enrageAr: 'الطاقة القصوى! الليزر الكاسح سيدمّر كل شيء!',
+    introEn: 'Laser arrays locked! Ready to slice your lane in half!',
+    enrageEn: 'MAXIMUM POWER! Sweeping beam obliteration engaged!'
+  },
+  boss_04_cryo_plow: {
+    introAr: 'سأجمّد محركك وأحطّم دروعك بالصقيع!',
+    enrageAr: 'عاصفة الصفر المطلق! تجمّد مكانك!',
+    introEn: 'I will freeze your engine solid in cryo-frost!',
+    enrageEn: 'ABSOLUTE ZERO STORM! Freeze in your tracks!'
+  },
+  default: {
+    introAr: 'توقف هنا! هذا الطريق سينتهي عندك!',
+    enrageAr: 'وضع الغضب الأقصى! استعد للنهاية!',
+    introEn: 'End of the road! Your run stops here!',
+    enrageEn: 'ENRAGE PROTOCOL ACTIVE! Prepare for destruction!'
+  }
+};
+
 export class Game3D {
   constructor(canvas) {
     this.canvas = canvas;
@@ -135,6 +168,12 @@ export class Game3D {
     this.pointerActive = false;
     this.dragAnchorClientX = 0;
     this.dragAnchorCarX = 0;
+    this.hasTouchedToSteer = false;
+
+    // Tactical Lift-Finger Bullet-Time Charge (Decision 12: 0.35x slow-mo up to 2.5s, 6s CD)
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+    this.liftChargeCooldown = 0;
 
     // Shared Pickup Geometries & Materials (Zero per-pickup GPU material leak!)
     this.coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
@@ -164,6 +203,8 @@ export class Game3D {
       if (this.running && !this.paused) {
         this.steerPointerId = null;
         this.pointerActive = false;
+        this.liftChargeActive = false;
+        this.liftChargeTime = 0;
         this.setPaused(true);
         bus.emit('run:autopaused');
       }
@@ -191,9 +232,20 @@ export class Game3D {
       if (this.steerPointerId !== null) return; // Keep existing steering finger uninterrupted!
       this.steerPointerId = e.pointerId;
       this.pointerActive = true;
+      this.hasTouchedToSteer = true;
       this.dragAnchorClientX = e.clientX;
       this.dragAnchorCarX = this.targetPx;
       try { this.canvas.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
+
+      // Re-touching while Bullet-Time Charging unleashes Overcharge Blast!
+      if (this.liftChargeActive) {
+        if (this.liftChargeTime >= 0.32) {
+          this._fireOverchargeBlast();
+        } else {
+          this.liftChargeActive = false;
+          this.liftChargeTime = 0;
+        }
+      }
     };
     const onMove = (e) => {
       if (!this.pointerActive || e.pointerId !== this.steerPointerId || !this.running || this.paused) return;
@@ -212,6 +264,17 @@ export class Game3D {
       this.steerPointerId = null;
       this.pointerActive = false;
       this.hittingRailSide = 0;
+
+      // Decision 12: Lifting steering finger enters Tactical 0.35x Bullet-Time Overcharge (6s smart CD)!
+      if (
+        this.running && !this.paused && this.introTimer <= 0 &&
+        this.finisherTimer <= 0 && this.hasTouchedToSteer &&
+        this.liftChargeCooldown <= 0 && !this.liftChargeActive
+      ) {
+        this.liftChargeActive = true;
+        this.liftChargeTime = 0;
+        haptics.light();
+      }
     };
 
     this.canvas.addEventListener('pointerdown', onDown);
@@ -252,6 +315,10 @@ export class Game3D {
     this.playerRig = null;
     this.vfx.reset();
     this.floatingTexts = [];
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+    this.liftChargeCooldown = 0;
+    this.hasTouchedToSteer = false;
     if (this.overlayCtx) this.overlayCtx.clearRect(0, 0, this.width, this.height);
   }
 
@@ -311,7 +378,10 @@ export class Game3D {
    * Player drives Legendary Car #06 + Legendary Weapons + Drone + Commander Omega!
    */
   async startPrologue() {
-    await Promise.all([assets.loadAnchors(), modelLoader.loadManifest()]);
+    await Promise.all([
+      assets.loadAnchors(),
+      modelLoader.preloadLoadout({ car: 'car_leg_06', primary: 'wpn_pri_leg_06', side: 'wpn_side_leg_06', drone: 'drn_leg_06' }, 'boss_03_laser_crawler')
+    ]);
     this._clearEntities();
     this.resize();
 
@@ -365,15 +435,21 @@ export class Game3D {
   }
 
   async startStage(stageNum, playerState, runId = '') {
-    await Promise.all([assets.loadAnchors(), modelLoader.loadManifest()]);
-    this._clearEntities();
-    this.resize();
-
     this.isPrologue = false;
     this.stage = Math.max(1, Math.min(15, Number(stageNum) || 1));
     const chapterNum = Math.ceil(this.stage / 5);
     this.chapterCfg = IE_REGISTRY.getChapterSafe(chapterNum);
     const subStage = ((this.stage - 1) % 5) + 1;
+    const preBossId = (this.stage === 14 && this.chapterCfg.midBossId)
+      ? this.chapterCfg.midBossId
+      : (subStage === 5 ? this.chapterCfg.bossId : null);
+    const eqPre = { ...(playerState?.equipped || {}) };
+    if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
+      eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
+    }
+    await Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId)]);
+    this._clearEntities();
+    this.resize();
 
     this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
     this._setupPlayerFromState(playerState);
@@ -492,12 +568,127 @@ export class Game3D {
       }
     }
     if (this.boss && this.boss.active) {
-      const bDmg = this.isPrologue ? this.boss.hp + 50 : Math.round(totalDmg * 1.4);
-      this.boss.hp -= bDmg;
-      this.vfx.spawnExplosion(this.boss.x, 1.8, this.boss.z, accentHex, true);
-      if (this.boss.hp <= 0) this._killBoss();
+      const bDmg = this.isPrologue ? this.boss.hp + 500 : Math.round(totalDmg * 1.45);
+      this._damageBossSplash(bDmg, accentHex);
     }
     return true;
+  }
+
+  _fireOverchargeBlast() {
+    const ratio = Math.max(0.25, Math.min(1.0, this.liftChargeTime / 2.0));
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+    this.liftChargeCooldown = 6.0;
+
+    const pri = this.loadout?.primary;
+    const baseDmg = calcScaledPower(pri?.stats?.damage || 18, this.loadout?.primaryLv || 1);
+    const blastDmg = Math.round(baseDmg * (6.5 + 8.5 * ratio));
+    const turretY = this.playerRig?.turretGroup ? this.playerRig.turretGroup.position.y + 0.25 : 1.35;
+    const wz = this.pz + (this.playerRig?.turretBaseZ || 0) - 1.5;
+
+    this.vfx.spawnOverchargeBlast({ x: this.px, y: turretY, z: wz, damage: blastDmg, colorHex: 0x38bdf8, chargeRatio: ratio });
+    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, 0x38bdf8, 2.1);
+    this.recoilZ = 0.42;
+    this.shakeMs = Math.max(this.shakeMs, 210);
+    if (this.playerRig?.muzzleLight) {
+      this.playerRig.muzzleLight.color.setHex(0x38bdf8);
+      this.playerRig.muzzleLight.intensity = 5.5;
+    }
+    audio.playShot(95);
+    audio.playNitro();
+    haptics.heavy();
+    this._addFloat3D(this.px, 2.1, this.pz - 1.2, t('floatOvercharge'), '#38bdf8', false);
+  }
+
+  _getBossTaunt(bossId, mode = 'intro') {
+    const entry = BOSS_TAUNTS[bossId] || BOSS_TAUNTS.default;
+    const isEn = document.documentElement.lang === 'en';
+    return mode === 'enrage' ? (isEn ? entry.enrageEn : entry.enrageAr) : (isEn ? entry.introEn : entry.introAr);
+  }
+
+  _syncBossTotalHp(b) {
+    if (!b) return;
+    b.hp = Math.max(0, Math.round(b.leftTurret.hp) + Math.round(b.rightTurret.hp) + Math.round(b.core.hp));
+  }
+
+  _destroyBossTurret(b, sideKey) {
+    const part = b[sideKey];
+    const rigPart = sideKey === 'leftTurret' ? b.rig.leftTurret : b.rig.rightTurret;
+    if (!part || !part.alive) return;
+    part.alive = false;
+    part.hp = 0;
+
+    if (rigPart?.userData?.intact) rigPart.userData.intact.visible = false;
+    if (rigPart?.userData?.ruin) rigPart.userData.ruin.visible = true;
+
+    const wx = b.x + (rigPart ? rigPart.position.x : part.xOff);
+    const wz = b.z + (rigPart ? rigPart.position.z : part.zOff);
+    this.vfx.spawnExplosion(wx, 1.9, wz, 0xf97316, true);
+    this.vfx.spawnSparks(wx, 2.0, wz, 0xfde047, 8);
+    this.roadCoins += 8;
+    audio.playExplosion(true);
+    haptics.heavy();
+    this.hitStopMs = 55;
+    this.shakeMs = Math.max(this.shakeMs, 280);
+    this._addFloat3D(wx, 2.6, wz, t('floatTurretBroken'), '#facc15', false);
+
+    // Check transition to Phase 2 (Core Exposed + Sweeping Laser!)
+    if (!b.leftTurret.alive && !b.rightTurret.alive && b.phaseNum < 2) {
+      b.phaseNum = 2;
+      b.core.shieldActive = false;
+      if (b.rig.coreShieldMesh) b.rig.coreShieldMesh.visible = false;
+      this.vfx.spawnExplosion(b.x, 2.6, b.z + 0.6, 0x38bdf8, true);
+      audio.playBossWarning();
+      this._addFloat3D(b.x, 3.3, b.z, t('floatCoreExposed'), '#38bdf8', false);
+      b.laserState = 'idle';
+      b.laserTimer = 1.6;
+      this._spawnEnemy('bike', 0, b.z + 4);
+      this._spawnEnemy('bike', 3, b.z + 4);
+    }
+  }
+
+  _triggerBossEnrage(b) {
+    if (!b || b.enraged) return;
+    b.enraged = true;
+    b.phaseNum = 3;
+    b.rig.glowMat.color.setHex(0xef4444);
+    if (b.rig.beamOuterMat) b.rig.beamOuterMat.color.setHex(0xef4444);
+    audio.playBossWarning();
+    haptics.heavy();
+    this.shakeMs = Math.max(this.shakeMs, 240);
+    this._addFloat3D(b.x, 3.4, b.z, t('bossEnrage'), '#f43f5e', false);
+    bus.emit('boss:dialogue', {
+      boss: b.cfg,
+      phase: 'enrage',
+      text: this._getBossTaunt(b.cfg.id, 'enrage')
+    });
+  }
+
+  _damageBossSplash(totalDmg, colorHex = 0xfacc15) {
+    const b = this.boss;
+    if (!b || !b.active) return;
+    if (this.isPrologue) {
+      b.leftTurret.hp = 0; b.leftTurret.alive = false;
+      b.rightTurret.hp = 0; b.rightTurret.alive = false;
+      b.core.hp = 0;
+      this._syncBossTotalHp(b);
+      this._killBoss();
+      return;
+    }
+    if (b.leftTurret.alive) {
+      b.leftTurret.hp -= totalDmg * 0.45;
+      if (b.leftTurret.hp <= 0) this._destroyBossTurret(b, 'leftTurret');
+    }
+    if (b.rightTurret.alive) {
+      b.rightTurret.hp -= totalDmg * 0.45;
+      if (b.rightTurret.hp <= 0) this._destroyBossTurret(b, 'rightTurret');
+    }
+    const coreMult = b.core.shieldActive ? 0.45 : 1.0;
+    b.core.hp -= totalDmg * coreMult;
+    this.vfx.spawnExplosion(b.x, 1.8, b.z, colorHex, true);
+    this._syncBossTotalHp(b);
+    if (!b.enraged && b.core.hp <= b.core.maxHp * 0.30) this._triggerBossEnrage(b);
+    if (b.core.hp <= 0) this._killBoss();
   }
 
   useInstantCharge() {
@@ -618,20 +809,33 @@ export class Game3D {
     rig.root.position.set(0, 0, -76);
     this.entityGroup.add(rig.root);
 
-    const scale = this.isPrologue ? 1.8 : Math.max(1, (this.chapterCfg?.hpScale || 1) * 0.85);
+    const scale = this.isPrologue ? 1.8 : Math.max(1, (this.chapterCfg?.hpScale || 1) * 0.90);
     const maxHp = this.isPrologue ? 8500 : Math.round((cfg.baseHp || 1350) * scale);
+    const tHp = Math.round(maxHp * 0.28);
+    const cHp = Math.max(200, maxHp - tHp * 2);
 
     this.boss = {
       active: true, cfg, rig,
       x: 0, z: -76, targetZ: -18.5,
       hp: maxHp, maxHp,
+      phaseNum: 1,
+      leftTurret: { hp: tHp, maxHp: tHp, alive: true, xOff: -2.25, zOff: 1.25, smokeCd: 0 },
+      rightTurret: { hp: tHp, maxHp: tHp, alive: true, xOff: 2.25, zOff: 1.25, smokeCd: 0 },
+      core: { hp: cHp, maxHp: cHp, shieldActive: true },
       enrageTimer: cfg.enrageSec || 55, enraged: false,
-      fireTimer: 1.5, phase: 0
+      fireTimer: 1.4, phase: 0,
+      laserState: 'idle', laserTimer: 3.0, laserTargetX: 0, laserSweepDir: 1, laserDmgCd: 0,
+      escortTimer: 7.5, shieldHintCd: 0
     };
     audio.playBossWarning();
     audio.setBossMusic(true);
     haptics.heavy();
     bus.emit('boss:spawned', { boss: cfg });
+    bus.emit('boss:dialogue', {
+      boss: cfg,
+      phase: 'intro',
+      text: this._getBossTaunt(cfg.id, 'intro')
+    });
   }
 
   _spawnCoinFountain3D(x, z, totalValue = 3) {
@@ -780,7 +984,11 @@ export class Game3D {
       isPrologue: this.isPrologue,
       bossActive: Boolean(this.boss?.active), bossName: this.boss?.cfg || null,
       bossHp: this.boss?.hp || 0, bossMaxHp: this.boss?.maxHp || 1,
-      bossEnrageSec: Math.ceil(this.boss?.enrageTimer || 0), bossEnraged: Boolean(this.boss?.enraged)
+      bossPhase: this.boss?.phaseNum || 1,
+      bossEnrageSec: Math.ceil(this.boss?.enrageTimer || 0), bossEnraged: Boolean(this.boss?.enraged),
+      chargeActive: this.liftChargeActive,
+      chargeRatio: Math.min(1, this.liftChargeTime / 2.0),
+      chargeCooldown: Math.max(0, this.liftChargeCooldown)
     });
   }
 
@@ -804,9 +1012,23 @@ export class Game3D {
   }
 
   _update(dt, inBulletTime = false) {
+    // Update Tactical Lift-Finger Bullet-Time Charge (Decision 12)
+    if (!inBulletTime && this.introTimer <= 0) {
+      if (this.liftChargeCooldown > 0) this.liftChargeCooldown = Math.max(0, this.liftChargeCooldown - dt);
+      if (this.liftChargeActive) {
+        this.liftChargeTime += dt;
+        if (this.liftChargeTime >= 2.5) {
+          this._fireOverchargeBlast();
+        }
+      }
+    }
+
     const speedMult = Math.min(2.1, this.loadout?.car?.stats?.speed || 1.0) * (this.nitroActive ? 1.55 : 1.0);
-    const worldSpeed = 28 * speedMult;
-    const timeSlowFactor = this.timeDilationTimer > 0 ? 0.30 : 1.0;
+    const timeSlowFactor = Math.min(
+      this.timeDilationTimer > 0 ? 0.30 : 1.0,
+      this.liftChargeActive ? 0.35 : 1.0
+    );
+    const worldSpeed = 28 * speedMult * (this.liftChargeActive ? 0.48 : 1.0);
 
     this.road.update(dt, worldSpeed, this.nitroActive);
 
@@ -949,7 +1171,7 @@ export class Game3D {
     // 7. Dynamic 3D Camera Pan, Nitro FOV, Pro Bank Roll & Shake!
     const targetCamX = this.px * 0.36;
     this.camera.position.x += (targetCamX - this.camera.position.x) * Math.min(1, 6.5 * dt);
-    const targetFov = inBulletTime ? 41 : (this.nitroActive ? 53 : 47);
+    const targetFov = inBulletTime ? 41 : (this.liftChargeActive ? 43.5 : (this.nitroActive ? 53 : 47));
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 5.5 * dt);
       this.camera.updateProjectionMatrix();
@@ -990,9 +1212,34 @@ export class Game3D {
       this.playerRig.droneGroup.position.set(Math.cos(tNow) * 1.95, 2.25 + Math.sin(tNow * 2) * 0.22, -0.2);
       if (this.playerRig.droneRig) animateDrone3D(this.playerRig.droneRig, dt, tNow);
     }
-    // Legendary Aura gentle hover pulse
-    if (this.playerRig.auraGroup.children.length > 0) {
-      this.playerRig.auraGroup.rotation.y = Math.sin(performance.now() * 0.003) * 0.08;
+    // Legendary .webp Cyber Wings & Rotating Cosmic Ground Halo
+    if (this.playerRig.auraGroup?.userData?.haloMesh) {
+      this.playerRig.auraGroup.userData.haloMesh.rotation.z += 1.05 * dt;
+    }
+    if (this.playerRig.auraGroup?.userData?.wingsMesh) {
+      const wp = 1 + Math.sin(performance.now() * 0.0055) * 0.06;
+      this.playerRig.auraGroup.userData.wingsMesh.scale.set(wp, wp, 1);
+    }
+
+    // Tactical Lift-Finger Bullet-Time Overcharge Orb & Ring Visual
+    if (this.playerRig.overchargeOrb && this.playerRig.overchargeRing) {
+      if (this.liftChargeActive) {
+        const cr = Math.min(1, this.liftChargeTime / 2.0);
+        const pulse = 1 + Math.sin(performance.now() * 0.03) * 0.14;
+        this.playerRig.overchargeOrb.visible = true;
+        this.playerRig.overchargeOrb.scale.setScalar((0.35 + cr * 1.15) * pulse);
+        this.playerRig.overchargeOrb.material.opacity = 0.45 + cr * 0.5;
+        this.playerRig.overchargeOrb.material.color.setHex(cr >= 0.85 ? 0xfacc15 : 0x38bdf8);
+
+        this.playerRig.overchargeRing.visible = true;
+        this.playerRig.overchargeRing.scale.setScalar(0.55 + cr * 0.72);
+        this.playerRig.overchargeRing.rotation.y += 4.5 * dt;
+        this.playerRig.overchargeRing.material.opacity = 0.35 + cr * 0.55;
+        this.playerRig.overchargeRing.material.color.setHex(cr >= 0.85 ? 0xfacc15 : 0x38bdf8);
+      } else {
+        this.playerRig.overchargeOrb.visible = false;
+        this.playerRig.overchargeRing.visible = false;
+      }
     }
     // Muzzle light decay
     if (this.playerRig.muzzleLight && this.playerRig.muzzleLight.intensity > 0) {
@@ -1215,30 +1462,126 @@ export class Game3D {
       return;
     }
 
-    b.phase += eDt * (b.enraged ? 1.55 : 0.95);
-    b.x = Math.sin(b.phase) * 2.4;
+    if (b.shieldHintCd > 0) b.shieldHintCd -= dt;
+
+    const moveMult = b.enraged ? 1.62 : (b.phaseNum >= 2 ? 1.25 : 0.92);
+    b.phase += eDt * moveMult;
+    b.x = Math.sin(b.phase) * (b.phaseNum >= 2 ? 2.65 : 2.25);
     b.rig.root.position.set(b.x, 0, b.z);
-    b.rig.coreMesh.rotation.y += 3.2 * dt;
+    b.rig.coreMesh.rotation.y += (b.enraged ? 5.8 : 3.2) * dt;
+
+    if (b.rig.coreShieldMesh && b.core.shieldActive) {
+      b.rig.coreShieldMesh.visible = true;
+      b.rig.coreShieldMesh.rotation.y -= 1.8 * dt;
+      b.rig.coreShieldMesh.material.opacity = 0.26 + Math.sin(performance.now() * 0.008) * 0.09;
+    }
+
+    // Continuous black smoke & embers rising from destroyed turrets!
+    for (const [key, rigT] of [['leftTurret', b.rig.leftTurret], ['rightTurret', b.rig.rightTurret]]) {
+      const part = b[key];
+      if (!part.alive) {
+        part.smokeCd -= dt;
+        if (part.smokeCd <= 0) {
+          part.smokeCd = 0.16;
+          const wx = b.x + (rigT ? rigT.position.x : part.xOff);
+          const wz = b.z + (rigT ? rigT.position.z : part.zOff);
+          this.vfx.spawnSmoke(wx, 2.0, wz, true, 1.05);
+          if (Math.random() < 0.35) this.vfx.spawnSparks(wx, 1.9, wz, 0xf97316, 1);
+        }
+      }
+    }
 
     b.enrageTimer = Math.max(0, b.enrageTimer - eDt);
     if (b.enrageTimer <= 0 && !b.enraged) {
-      b.enraged = true;
-      b.rig.glowMat.color.setHex(0xef4444);
-      audio.playBossWarning();
+      this._triggerBossEnrage(b);
     }
 
+    // Turret & Core Orb Barrage
     b.fireTimer -= eDt;
     if (b.fireTimer <= 0) {
-      b.fireTimer = b.enraged ? 0.72 : 1.22;
       const col = b.enraged ? 0xef4444 : parseInt((b.cfg.accentColor || '#f59e0b').replace('#', ''), 16);
-      const spread = b.enraged ? [-0.28, 0, 0.28] : [-0.15, 0.15];
-      for (const sx of [-2.25, 2.25]) {
-        for (const ang of spread) {
+      const dmg = b.enraged ? 24 : 15;
+      if (b.phaseNum === 1) {
+        b.fireTimer = b.enraged ? 0.80 : 1.24;
+        const spread = b.enraged ? [-0.26, 0, 0.26] : [-0.14, 0.14];
+        const activeTurrets = [];
+        if (b.leftTurret.alive) activeTurrets.push(b.rig.leftTurret ? b.rig.leftTurret.position.x : -2.25);
+        if (b.rightTurret.alive) activeTurrets.push(b.rig.rightTurret ? b.rig.rightTurret.position.x : 2.25);
+        for (const sx of activeTurrets) {
+          for (const ang of spread) {
+            this.vfx.spawnEnemyOrb({
+              x: b.x + sx, y: 1.5, z: b.z + 2.8,
+              vx: Math.sin(ang) * 20, vz: Math.cos(ang) * 22, damage: dmg, colorHex: col
+            });
+          }
+        }
+      } else {
+        // Phase 2 & 3: Core Radial Fan Barrage!
+        b.fireTimer = b.enraged ? 0.72 : 1.15;
+        const fan = b.enraged ? [-0.34, -0.17, 0, 0.17, 0.34] : [-0.24, 0, 0.24];
+        for (const ang of fan) {
           this.vfx.spawnEnemyOrb({
-            x: b.x + sx, y: 1.5, z: b.z + 2.8,
-            vx: Math.sin(ang) * 20, vz: Math.cos(ang) * 22, damage: b.enraged ? 24 : 15, colorHex: col
+            x: b.x, y: 1.6, z: b.z + 2.5,
+            vx: Math.sin(ang) * 22, vz: Math.cos(ang) * 24, damage: dmg, colorHex: col
           });
         }
+      }
+    }
+
+    // Phase 2 & 3: Sweeping Laser Beam with Red Telegraph Warning + Escort Bikes!
+    if (b.phaseNum >= 2 && b.rig.sweepLaserGroup) {
+      b.laserTimer -= eDt;
+      if (b.laserDmgCd > 0) b.laserDmgCd -= dt;
+
+      if (b.laserState === 'idle') {
+        b.rig.sweepLaserGroup.visible = false;
+        if (b.laserTimer <= 0) {
+          b.laserState = 'warn';
+          b.laserTimer = b.enraged ? 0.85 : 1.12;
+          b.laserSweepDir = this.px >= b.x ? 1 : -1;
+          b.laserTargetX = Math.max(-3.6, Math.min(3.6, this.px - b.laserSweepDir * 1.4));
+          b.rig.sweepLaserGroup.visible = true;
+          b.rig.sweepBeamMat.opacity = 0;
+          b.rig.beamOuterMat.opacity = 0;
+        }
+      } else if (b.laserState === 'warn') {
+        const localX = Math.max(-3.2, Math.min(3.2, b.laserTargetX - b.x));
+        b.rig.sweepLaserGroup.position.x = localX;
+        b.rig.sweepWarnMat.opacity = 0.45 + Math.abs(Math.sin(performance.now() * 0.028)) * 0.48;
+        b.rig.sweepBeamMat.opacity = 0;
+        b.rig.beamOuterMat.opacity = 0;
+        if (b.laserTimer <= 0) {
+          b.laserState = 'fire';
+          b.laserTimer = b.enraged ? 1.55 : 1.35;
+          b.rig.sweepWarnMat.opacity = 0;
+          audio.playShot(48);
+          haptics.medium();
+        }
+      } else if (b.laserState === 'fire') {
+        b.laserTargetX += b.laserSweepDir * (b.enraged ? 4.4 : 3.2) * eDt;
+        b.laserTargetX = Math.max(-4.5, Math.min(4.5, b.laserTargetX));
+        b.rig.sweepLaserGroup.position.x = b.laserTargetX - b.x;
+        b.rig.sweepBeamMat.opacity = 0.92;
+        b.rig.beamOuterMat.opacity = 0.56 + Math.sin(performance.now() * 0.04) * 0.16;
+
+        if (b.laserDmgCd <= 0 && Math.abs(this.px - b.laserTargetX) < 1.32 && this.pz > b.z) {
+          b.laserDmgCd = 0.34;
+          this._takePlayerDamage(b.enraged ? 22 : 16);
+        }
+
+        if (b.laserTimer <= 0) {
+          b.laserState = 'idle';
+          b.laserTimer = b.enraged ? 2.1 : 3.3;
+          b.rig.sweepLaserGroup.visible = false;
+        }
+      }
+
+      // Escort Bikes during Phase 2 & 3
+      b.escortTimer -= eDt;
+      if (b.escortTimer <= 0 && this.enemies.length < 4) {
+        b.escortTimer = b.enraged ? 6.5 : 9.0;
+        this._spawnEnemy('bike', 0, b.z + 3);
+        this._spawnEnemy('bike', 3, b.z + 3);
       }
     }
   }
@@ -1332,37 +1675,92 @@ export class Game3D {
     for (const p of this.vfx.projectiles) {
       if (!p.active) continue;
       if (p.friendly) {
-        // Boss hit
-        if (this.boss?.active && Math.abs(p.x - this.boss.x) < 2.9 && Math.abs(p.z - this.boss.z) < 2.4) {
-          if (p.pierce <= 1) { p.active = false; p.mesh.visible = false; } else p.pierce -= 1;
-          const dmg = p.damage * bossArmorMult;
-          this.boss.hp -= dmg;
-          if (this.isPrologue && !this.ultReady) {
-            // Keep Prologue Boss alive at 25% HP until Supernova Black Hole is ready to unleash!
-            this.boss.hp = Math.max(this.boss.maxHp * 0.25, this.boss.hp);
+        const isOvercharge = p.kind === 'overcharge';
+        // Multi-Part Boss Hit (Left Turret -> Right Turret -> Central Core!)
+        if (this.boss?.active) {
+          const b = this.boss;
+          const padX = isOvercharge ? 1.15 : 0;
+          const ltX = b.x + (b.rig.leftTurret ? b.rig.leftTurret.position.x : b.leftTurret.xOff);
+          const ltZ = b.z + (b.rig.leftTurret ? b.rig.leftTurret.position.z : b.leftTurret.zOff);
+          const rtX = b.x + (b.rig.rightTurret ? b.rig.rightTurret.position.x : b.rightTurret.xOff);
+          const rtZ = b.z + (b.rig.rightTurret ? b.rig.rightTurret.position.z : b.rightTurret.zOff);
+
+          let hitPart = null;
+          if (b.leftTurret.alive && Math.abs(p.x - ltX) < 1.38 + padX && Math.abs(p.z - ltZ) < 1.65) {
+            hitPart = 'leftTurret';
+          } else if (b.rightTurret.alive && Math.abs(p.x - rtX) < 1.38 + padX && Math.abs(p.z - rtZ) < 1.65) {
+            hitPart = 'rightTurret';
+          } else if (Math.abs(p.x - b.x) < 2.65 + padX && Math.abs(p.z - b.z) < 2.35) {
+            hitPart = 'core';
           }
-          this.vfx.spawnSparks(p.x, 1.5, p.z, p.colorHex, 3);
-          audio.playHit();
-          if (this.boss.hp <= 0) { this._killBoss(); return; }
-          continue;
+
+          if (hitPart) {
+            const hitKey = `boss_${hitPart}`;
+            if (isOvercharge && p.hitIds?.has(hitKey)) continue;
+            if (isOvercharge) p.hitIds?.add(hitKey);
+            else if (p.pierce <= 1) { p.active = false; p.mesh.visible = false; }
+            else p.pierce -= 1;
+
+            const rawDmg = p.damage * bossArmorMult;
+            if (hitPart === 'leftTurret' || hitPart === 'rightTurret') {
+              b[hitPart].hp -= rawDmg;
+              this.vfx.spawnSparks(p.x, 1.85, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 7 : 3);
+              if (b[hitPart].hp <= 0) this._destroyBossTurret(b, hitPart);
+              else audio.playHit();
+            } else {
+              const coreMult = b.core.shieldActive ? 0.35 : 1.0;
+              b.core.hp -= rawDmg * coreMult;
+              if (b.core.shieldActive) {
+                this.vfx.spawnSparks(p.x, 2.2, p.z, 0x38bdf8, 4);
+                audio.playRicochet();
+                if (b.shieldHintCd <= 0) {
+                  b.shieldHintCd = 2.6;
+                  this._addFloat3D(b.x, 3.2, b.z, t('floatBreakTurrets'), '#38bdf8', false);
+                }
+              } else {
+                this.vfx.spawnSparks(p.x, 2.1, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 8 : 4);
+                audio.playHit();
+              }
+            }
+
+            if (this.isPrologue && !this.ultReady) {
+              b.core.hp = Math.max(b.core.maxHp * 0.35, b.core.hp);
+            }
+            this._syncBossTotalHp(b);
+            if (!b.enraged && b.core.hp <= b.core.maxHp * 0.30) this._triggerBossEnrage(b);
+            if (b.core.hp <= 0) { this._killBoss(); return; }
+            if (!isOvercharge) continue;
+          }
         }
         // Enemies hit
         for (const e of this.enemies) {
           if (!e.active) continue;
-          if (Math.abs(p.x - e.x) < e.rx + 0.35 && Math.abs(p.z - e.z) < e.rz + 0.55) {
+          const hitRx = e.rx + (isOvercharge ? 1.15 : 0.35);
+          const hitRz = e.rz + (isOvercharge ? 1.25 : 0.55);
+          if (Math.abs(p.x - e.x) < hitRx && Math.abs(p.z - e.z) < hitRz) {
             if (e.civilian) {
-              p.active = false; p.mesh.visible = false;
-              this.vfx.spawnSparks(p.x, 0.9, p.z, 0x94a3b8, 3);
-              audio.playRicochet();
-              break;
+              if (!isOvercharge) {
+                p.active = false; p.mesh.visible = false;
+                this.vfx.spawnSparks(p.x, 0.9, p.z, 0x94a3b8, 3);
+                audio.playRicochet();
+                break;
+              }
+              continue;
             }
-            if (p.pierce <= 1) { p.active = false; p.mesh.visible = false; } else p.pierce -= 1;
+            if (isOvercharge) {
+              if (p.hitIds?.has(e)) continue;
+              p.hitIds?.add(e);
+            } else if (p.pierce <= 1) {
+              p.active = false; p.mesh.visible = false;
+            } else {
+              p.pierce -= 1;
+            }
             const dmg = e.armored ? p.damage * bossArmorMult : p.damage;
             e.hp -= dmg;
-            this.vfx.spawnSparks(p.x, e.airborne ? 3.2 : 0.95, p.z, p.colorHex, 3);
+            this.vfx.spawnSparks(p.x, e.airborne ? 3.2 : 0.95, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 6 : 3);
             if (e.hp <= 0) this._killEnemy(e);
             else audio.playHit();
-            break;
+            if (!isOvercharge) break;
           }
         }
       } else {
@@ -1398,10 +1796,91 @@ export class Game3D {
     if (this.contextLost) return;
     this.renderer.render(this.scene, this.camera);
 
-    // Draw crisp 2D Screen-Projected Floating Combat Texts on transparent overlay canvas
+    // Draw crisp 2D Screen-Projected Combat Overlays (Boss Part Bars + Bullet-Time Gauge + Float Texts)
     if (this.overlayCtx) {
       const ctx = this.overlayCtx;
       ctx.clearRect(0, 0, this.width, this.height);
+
+      // A. Tactical Lift-Finger Bullet-Time Radial Charge Ring & Edge Focus Tint
+      if (this.liftChargeActive && this.running && !this.paused) {
+        const cr = Math.min(1, this.liftChargeTime / 2.0);
+        const grad = ctx.createRadialGradient(
+          this.width * 0.5, this.height * 0.52, this.width * 0.25,
+          this.width * 0.5, this.height * 0.52, this.height * 0.65
+        );
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        grad.addColorStop(1, `rgba(14, 165, 233, ${(0.18 + cr * 0.14).toFixed(2)})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        this._projVec.set(this.px, 1.3, this.pz).project(this.camera);
+        const cx = (this._projVec.x * 0.5 + 0.5) * this.width;
+        const cy = (-this._projVec.y * 0.5 + 0.5) * this.height;
+        const r = 36;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cr);
+        ctx.strokeStyle = cr >= 0.85 ? '#facc15' : '#38bdf8';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        ctx.font = '900 11px Cairo, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = cr >= 0.85 ? '#facc15' : '#e0f2fe';
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.lineWidth = 3;
+        const lbl = cr >= 0.85 ? t('chargeMaxLbl') : `${Math.round(cr * 100)}%`;
+        ctx.strokeText(lbl, cx, cy - r - 8);
+        ctx.fillText(lbl, cx, cy - r - 8);
+        ctx.restore();
+      }
+
+      // B. Multi-Part 3D Boss Independent Part HP Bars (Left Turret / Right Turret / Core)
+      if (this.boss?.active && this.boss.z >= this.boss.targetZ - 4) {
+        const b = this.boss;
+        const drawPartBar = (wx, wy, wz, ratio, fillCol, widthPx = 44, tag = '') => {
+          this._projVec.set(wx, wy, wz).project(this.camera);
+          if (this._projVec.z > 1) return;
+          const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
+          const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
+          const pct = Math.max(0, Math.min(1, ratio));
+          ctx.save();
+          ctx.fillStyle = 'rgba(6, 10, 20, 0.84)';
+          ctx.fillRect(sx - widthPx * 0.5 - 1, sy - 4, widthPx + 2, 8);
+          ctx.fillStyle = fillCol;
+          ctx.fillRect(sx - widthPx * 0.5, sy - 3, widthPx * pct, 6);
+          if (tag) {
+            ctx.font = '800 9.5px Cairo, system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+            ctx.lineWidth = 2.5;
+            ctx.strokeText(tag, sx, sy - 7);
+            ctx.fillText(tag, sx, sy - 7);
+          }
+          ctx.restore();
+        };
+        if (b.leftTurret.alive) {
+          const lp = b.rig.leftTurret.position;
+          drawPartBar(b.x + lp.x, lp.y + 1.25, b.z + lp.z, b.leftTurret.hp / b.leftTurret.maxHp, '#f59e0b', 42, 'L');
+        }
+        if (b.rightTurret.alive) {
+          const rp = b.rig.rightTurret.position;
+          drawPartBar(b.x + rp.x, rp.y + 1.25, b.z + rp.z, b.rightTurret.hp / b.rightTurret.maxHp, '#f59e0b', 42, 'R');
+        }
+        const cp = b.rig.coreMesh.position;
+        const coreCol = b.core.shieldActive ? '#38bdf8' : (b.enraged ? '#ef4444' : '#f43f5e');
+        const coreTag = b.core.shieldActive ? '🛡' : (b.enraged ? '🔥' : 'CORE');
+        drawPartBar(b.x + cp.x, cp.y + 1.45, b.z + cp.z, b.core.hp / b.core.maxHp, coreCol, 56, coreTag);
+      }
+
       if (this.floatingTexts.length > 0) {
         ctx.font = '900 16px Cairo, system-ui, sans-serif';
         ctx.textAlign = 'center';

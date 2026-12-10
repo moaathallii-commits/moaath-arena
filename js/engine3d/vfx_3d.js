@@ -261,6 +261,40 @@ export class Vfx3D {
       this.projectiles.push(slot);
     }
 
+    // 3B. Pre-allocated Tactical Overcharge Blast Mega-Projectile Pool (4 slots — Zero-Alloc!)
+    this._overchargePool = [];
+    const ocCoreGeo = new THREE.CylinderGeometry(0.42, 0.56, 3.6, 12);
+    ocCoreGeo.rotateX(Math.PI / 2);
+    const ocShellGeo = new THREE.CylinderGeometry(0.88, 1.05, 4.1, 12, 1, true);
+    ocShellGeo.rotateX(Math.PI / 2);
+    const ocNoseGeo = new THREE.SphereGeometry(0.72, 10, 10);
+    const ocShellMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.68,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+    });
+    const ocCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a, transparent: true, opacity: 0.96,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    for (let i = 0; i < 4; i++) {
+      const grp = new THREE.Group();
+      const coreM = new THREE.Mesh(ocCoreGeo, ocCoreMat);
+      const shellM = new THREE.Mesh(ocShellGeo, ocShellMat);
+      const noseM = new THREE.Mesh(ocNoseGeo, ocCoreMat);
+      noseM.position.z = -1.75;
+      grp.add(coreM, shellM, noseM);
+      grp.visible = false;
+      this.group.add(grp);
+      const slot = {
+        mesh: grp, coreMesh: coreM, shellMesh: shellM,
+        friendly: true, kind: 'overcharge', active: false,
+        x: 0, y: 0, z: 0, vx: 0, vz: 0,
+        damage: 0, colorHex: 0x38bdf8, homing: false, pierce: 99, spin: 0, hitIds: new Set()
+      };
+      this._overchargePool.push(slot);
+      this.projectiles.push(slot);
+    }
+
     // 4. Pre-allocated Muzzle Flash Pool (20 slots)
     this.flashes = [];
     for (let i = 0; i < 20; i++) {
@@ -450,6 +484,23 @@ export class Vfx3D {
     return slot;
   }
 
+  spawnOverchargeBlast({ x, y, z, damage, colorHex = 0x38bdf8, chargeRatio = 1.0 }) {
+    const slot = this._overchargePool.find((p) => !p.active) || this._overchargePool[0];
+    slot.active = true;
+    slot.x = x; slot.y = y; slot.z = z;
+    slot.vx = 0; slot.vz = -74;
+    slot.damage = damage;
+    slot.colorHex = colorHex;
+    slot.pierce = 99;
+    slot.hitIds.clear();
+    const sc = 0.78 + chargeRatio * 0.62;
+    slot.mesh.scale.set(sc, sc, sc * 1.15);
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.set(0, 0, 0);
+    slot.mesh.visible = true;
+    return slot;
+  }
+
   spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e }) {
     const slot = this._enemyPool.find((p) => !p.active);
     if (!slot) return null;
@@ -596,6 +647,10 @@ export class Vfx3D {
 
       if (p.friendly && p.kind === 'side' && Math.random() < 0.16) {
         this.spawnSmoke(p.x, p.y, p.z + 0.5, false, 0.48);
+      }
+      if (p.friendly && p.kind === 'overcharge') {
+        p.mesh.rotation.z += 12 * dt;
+        if (Math.random() < 0.55) this.spawnSparks(p.x, p.y, p.z + 1.2, 0x38bdf8, 1);
       }
 
       if (p.z < -88 || p.z > 22 || Math.abs(p.x) > 12) {
