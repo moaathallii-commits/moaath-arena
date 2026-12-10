@@ -1,1 +1,50 @@
-
+{
+  "version": "1.0",
+  "format": "webp_rgba",
+  "resolution": "256x256",
+  "orientation_note": "Enemy projectiles point horizontally left-to-right (+X); align to velocity via atan2(-vx, -vz) after rotateX(-PI/2) + rotateY(+PI/2).",
+  "enemy_projectiles": {
+    "eproj_01_crimson_bolt": {
+      "path": "assets/sprites/enemy_projectiles/eproj_01_crimson_bolt.webp",
+      "role": "enemy_car",
+      "name_ar": "طلقة عدو قرمزية",
+      "name_en": "Crimson Enemy Tracer",
+      "size_kb": 9.9
+    },
+    "eproj_02_heli_rocket": {
+      "path": "assets/sprites/enemy_projectiles/eproj_02_heli_rocket.webp",
+      "role": "enemy_heli",
+      "name_ar": "صاروخ مروحية تكتيكي",
+      "name_en": "Heli Tactical Rocket",
+      "size_kb": 7.4
+    },
+    "eproj_03_heavy_shell": {
+      "path": "assets/sprites/enemy_projectiles/eproj_03_heavy_shell.webp",
+      "role": "enemy_truck_boss01",
+      "name_ar": "قذيفة مدفعية ثقيلة",
+      "name_en": "Heavy Artillery Shell",
+      "size_kb": 10.0
+    },
+    "eproj_04_plasma_orb": {
+      "path": "assets/sprites/enemy_projectiles/eproj_04_plasma_orb.webp",
+      "role": "boss_02_twin_heli",
+      "name_ar": "كرة بلازما قرمزية",
+      "name_en": "Crimson Boss Plasma Orb",
+      "size_kb": 20.5
+    },
+    "eproj_05_laser_needle": {
+      "path": "assets/sprites/enemy_projectiles/eproj_05_laser_needle.webp",
+      "role": "boss_03_laser_crawler",
+      "name_ar": "إبرة ليزر أرجوانية",
+      "name_en": "Hyper-Laser Needle",
+      "size_kb": 7.6
+    },
+    "eproj_06_cryo_spike": {
+      "path": "assets/sprites/enemy_projectiles/eproj_06_cryo_spike.webp",
+      "role": "boss_04_cryo_plow",
+      "name_ar": "شظية صقيع تحذيرية",
+      "name_en": "Cryo Danger Spike",
+      "size_kb": 13.7
+    }
+  }
+}
