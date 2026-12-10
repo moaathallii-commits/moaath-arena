@@ -17,6 +17,7 @@ export class HudUI {
     this.handlers = handlers;
     this.reviveTimerId = null;
     this.bossBannerTimer = null;
+    this.bossDlgTimer = null;
     this.commsTimer = null;
     this.readyTimers = [];
 
@@ -36,8 +37,10 @@ export class HudUI {
     this.elBossBanner = document.getElementById('hud-boss-banner');
     this.elBossWrap = document.getElementById('hud-boss-wrap');
     this.elBossName = document.getElementById('hud-boss-name');
+    this.elBossPhase = document.getElementById('hud-boss-phase');
     this.elBossFill = document.getElementById('hud-boss-fill');
     this.elBossTimer = document.getElementById('hud-boss-timer');
+    this.elBossDialogue = document.getElementById('hud-boss-dialogue');
 
     this.elNitroBtn = document.getElementById('btn-hud-nitro');
     this.elNitroArc = document.getElementById('hud-nitro-arc');
@@ -57,6 +60,7 @@ export class HudUI {
 
     this._bindEvents();
     bus.on('boss:warning', ({ boss }) => this.showBossBanner(boss));
+    bus.on('boss:dialogue', (payload) => this.showBossDialogue(payload));
     bus.on('comms:show', (payload) => this.showComms(payload));
   }
 
@@ -94,6 +98,7 @@ export class HudUI {
   _clearTimers() {
     if (this.reviveTimerId) { clearInterval(this.reviveTimerId); this.reviveTimerId = null; }
     if (this.bossBannerTimer) { clearTimeout(this.bossBannerTimer); this.bossBannerTimer = null; }
+    if (this.bossDlgTimer) { clearTimeout(this.bossDlgTimer); this.bossDlgTimer = null; }
     if (this.commsTimer) { clearTimeout(this.commsTimer); this.commsTimer = null; }
     for (const id of this.readyTimers) clearTimeout(id);
     this.readyTimers = [];
@@ -111,6 +116,7 @@ export class HudUI {
     this.elComboBox?.classList.add('hidden');
     this.elBossBanner?.classList.add('hidden');
     this.elBossWrap?.classList.add('hidden');
+    this.elBossDialogue?.classList.add('hidden');
     this.elCommsBar?.classList.add('hidden');
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
@@ -146,6 +152,7 @@ export class HudUI {
     this.elPrologueBar?.classList.add('hidden');
     this.elLowHp?.classList.add('hidden');
     this.elBossBanner?.classList.add('hidden');
+    this.elBossDialogue?.classList.add('hidden');
     this.elReadyBanner?.classList.add('hidden');
     this.elCommsBar?.classList.add('hidden');
     this.elReviveModal?.classList.add('hidden');
@@ -170,6 +177,19 @@ export class HudUI {
     document.getElementById('boss-banner-sub').textContent = boss ? localizeName(boss) : t('bossIncomingSub');
     this.elBossBanner.classList.remove('hidden');
     this.bossBannerTimer = setTimeout(() => this.elBossBanner?.classList.add('hidden'), 2400);
+  }
+
+  showBossDialogue({ boss, text }) {
+    if (!this.elBossDialogue || !boss) return;
+    if (this.bossDlgTimer) clearTimeout(this.bossDlgTimer);
+    const imgEl = document.getElementById('boss-dlg-img');
+    if (imgEl && boss.asset) imgEl.src = boss.asset;
+    const nameEl = document.getElementById('boss-dlg-name');
+    if (nameEl) nameEl.textContent = localizeName(boss);
+    const txtEl = document.getElementById('boss-dlg-text');
+    if (txtEl) txtEl.textContent = text || '';
+    this.elBossDialogue.classList.remove('hidden');
+    this.bossDlgTimer = setTimeout(() => this.elBossDialogue?.classList.add('hidden'), 3200);
   }
 
   showPause(flag) {
@@ -214,6 +234,11 @@ export class HudUI {
     if (snap.bossActive && snap.bossName) {
       this.elBossWrap?.classList.remove('hidden');
       if (this.elBossName) this.elBossName.textContent = localizeName(snap.bossName);
+      if (this.elBossPhase) {
+        const ph = snap.bossEnraged ? 3 : (snap.bossPhase || 1);
+        this.elBossPhase.textContent = ph === 3 ? t('bossPhase3') : (ph === 2 ? t('bossPhase2') : t('bossPhase1'));
+        this.elBossPhase.className = `boss-phase-pill${ph === 3 ? ' p3' : (ph === 2 ? ' p2' : '')}`;
+      }
       const bPct = Math.max(0, Math.min(100, (snap.bossHp / Math.max(1, snap.bossMaxHp)) * 100));
       if (this.elBossFill) this.elBossFill.style.width = `${bPct.toFixed(1)}%`;
       if (this.elBossTimer) {
