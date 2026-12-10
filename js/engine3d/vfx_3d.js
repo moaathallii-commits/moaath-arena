@@ -1,12 +1,164 @@
 /**
- * Infinite Evolution — Strict Zero-Allocation 3D Object Pool (v2.0.1 Crash-Proof)
- * Fixes Build #210 White Screen WebGL Crash:
+ * Infinite Evolution — Strict Zero-Allocation 3D Object Pool + 20 Projectile .webp Sprites (v2.0.5)
+ * Features:
  *  - Pre-allocates ALL bolts, missiles, enemy orbs, muzzle flashes, fireballs, shockwaves,
  *    smoke puffs, and metal debris ONCE in the constructor!
  *  - ZERO runtime `new Material`, ZERO `.clone()`, ZERO `new Geometry` during gameplay!
- *  - Slim, razor-sharp luminous energy beams (fixes bulky yellow slabs on Legendary weapons!)
+ *  - Integrates all 20 high-contrast 256x256 .webp projectile sprites (assets/sprites/projectiles/)
+ *    oriented horizontally (+X nose rotated to -Z forward), with dynamic flight alignment & spin!
+ *  - Graceful instant fallback to sleek 3D bolt/missile geometry while sprites decode on first frame.
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
+
+const PROJ_SPRITE_PATHS = Object.freeze({
+  proj_std_01_bullet:         'assets/sprites/projectiles/proj_std_01_bullet.webp',
+  proj_std_02_rocket:         'assets/sprites/projectiles/proj_std_02_rocket.webp',
+  proj_std_03_heavy_shell:    'assets/sprites/projectiles/proj_std_03_heavy_shell.webp',
+  proj_vip_01_plasma_bolt:    'assets/sprites/projectiles/proj_vip_01_plasma_bolt.webp',
+  proj_vip_02_laser_pulse:    'assets/sprites/projectiles/proj_vip_02_laser_pulse.webp',
+  proj_vip_03_solar_fireball: 'assets/sprites/projectiles/proj_vip_03_solar_fireball.webp',
+  proj_vip_04_rail_dart:      'assets/sprites/projectiles/proj_vip_04_rail_dart.webp',
+  proj_vip_05_tesla_arc:      'assets/sprites/projectiles/proj_vip_05_tesla_arc.webp',
+  proj_vip_06_cyber_saw:      'assets/sprites/projectiles/proj_vip_06_cyber_saw.webp',
+  proj_vip_07_sonic_wave:     'assets/sprites/projectiles/proj_vip_07_sonic_wave.webp',
+  proj_vip_08_cryo_shard:     'assets/sprites/projectiles/proj_vip_08_cryo_shard.webp',
+  proj_vip_09_twin_tracer:    'assets/sprites/projectiles/proj_vip_09_twin_tracer.webp',
+  proj_vip_10_magma_cluster:  'assets/sprites/projectiles/proj_vip_10_magma_cluster.webp',
+  proj_leg_01_void_vortex:    'assets/sprites/projectiles/proj_leg_01_void_vortex.webp',
+  proj_leg_02_storm_orb:      'assets/sprites/projectiles/proj_leg_02_storm_orb.webp',
+  proj_leg_03_emp_pulse:      'assets/sprites/projectiles/proj_leg_03_emp_pulse.webp',
+  proj_leg_04_venom_acid:     'assets/sprites/projectiles/proj_leg_04_venom_acid.webp',
+  proj_leg_05_crimson_missile:'assets/sprites/projectiles/proj_leg_05_crimson_missile.webp',
+  proj_leg_06_solar_lance:    'assets/sprites/projectiles/proj_leg_06_solar_lance.webp',
+  proj_leg_07_prism_shard:    'assets/sprites/projectiles/proj_leg_07_prism_shard.webp'
+});
+
+const SPINNING_SPRITES = new Set([
+  'proj_vip_06_cyber_saw',
+  'proj_leg_01_void_vortex',
+  'proj_leg_02_storm_orb',
+  'proj_leg_03_emp_pulse'
+]);
+
+const _spriteTexLoader = new THREE.TextureLoader();
+const _spriteMatCache = new Map();
+let _preloadedAll = false;
+
+function getProjectileSpriteMaterial(key) {
+  if (!key || !PROJ_SPRITE_PATHS[key]) return null;
+  if (_spriteMatCache.has(key)) return _spriteMatCache.get(key);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.98,
+    alphaTest: 0.02,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  mat.userData.ready = false;
+  _spriteMatCache.set(key, mat);
+  _spriteTexLoader.load(
+    PROJ_SPRITE_PATHS[key],
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      mat.map = tex;
+      mat.userData.ready = true;
+      mat.needsUpdate = true;
+    },
+    undefined,
+    () => { mat.userData.ready = false; }
+  );
+  return mat;
+}
+
+export function preloadProjectileSprites() {
+  if (_preloadedAll) return;
+  _preloadedAll = true;
+  for (const key of Object.keys(PROJ_SPRITE_PATHS)) {
+    getProjectileSpriteMaterial(key);
+  }
+}
+
+/**
+ * Deterministically maps any weapon (primary / side / drone), tier (std / vip / leg),
+ * and VFX family to its matching .webp projectile sprite from assets/sprites/projectiles/.
+ */
+export function resolveProjectileSpriteKey(weapon, kind = 'primary', familyId = '') {
+  const tier = weapon?.tier || 'std';
+  const fam = familyId || weapon?.vfxFamily || 'ballistic';
+  const idx = Number(weapon?.index || 1);
+
+  if (kind === 'drone') {
+    if (tier === 'leg') return idx % 2 === 0 ? 'proj_leg_06_solar_lance' : 'proj_leg_02_storm_orb';
+    if (tier === 'vip') return idx % 2 === 0 ? 'proj_vip_02_laser_pulse' : 'proj_vip_01_plasma_bolt';
+    return idx === 4 ? 'proj_vip_05_tesla_arc' : 'proj_vip_01_plasma_bolt';
+  }
+
+  if (kind === 'side') {
+    if (tier === 'leg') {
+      if (fam === 'void') return 'proj_leg_01_void_vortex';
+      if (fam === 'bio_acid') return 'proj_leg_04_venom_acid';
+      return 'proj_leg_05_crimson_missile';
+    }
+    if (tier === 'vip') {
+      if (fam === 'cryo') return 'proj_vip_08_cryo_shard';
+      if (fam === 'volt') return 'proj_vip_05_tesla_arc';
+      if (fam === 'incendiary') return 'proj_vip_03_solar_fireball';
+      return 'proj_vip_10_magma_cluster';
+    }
+    if (fam === 'cryo') return 'proj_vip_08_cryo_shard';
+    if (fam === 'incendiary') return 'proj_vip_03_solar_fireball';
+    return 'proj_std_02_rocket';
+  }
+
+  if (tier === 'leg') {
+    const legMap = {
+      void: 'proj_leg_01_void_vortex',
+      plasma: 'proj_leg_02_storm_orb',
+      volt: 'proj_leg_03_emp_pulse',
+      bio_acid: 'proj_leg_04_venom_acid',
+      incendiary: 'proj_leg_05_crimson_missile',
+      laser: 'proj_leg_06_solar_lance',
+      cosmic_omega: 'proj_leg_06_solar_lance',
+      cryo: 'proj_leg_07_prism_shard',
+      sonic: 'proj_leg_07_prism_shard'
+    };
+    return legMap[fam] || 'proj_leg_06_solar_lance';
+  }
+
+  if (tier === 'vip') {
+    const vipMap = {
+      plasma: 'proj_vip_01_plasma_bolt',
+      laser: 'proj_vip_02_laser_pulse',
+      incendiary: 'proj_vip_03_solar_fireball',
+      ballistic: idx >= 7 ? 'proj_vip_04_rail_dart' : 'proj_vip_09_twin_tracer',
+      volt: 'proj_vip_05_tesla_arc',
+      bio_acid: 'proj_vip_06_cyber_saw',
+      sonic: 'proj_vip_07_sonic_wave',
+      cryo: 'proj_vip_08_cryo_shard',
+      void: 'proj_vip_02_laser_pulse',
+      cosmic_omega: 'proj_vip_10_magma_cluster'
+    };
+    return vipMap[fam] || 'proj_vip_01_plasma_bolt';
+  }
+
+  const stdMap = {
+    ballistic: idx === 1 ? 'proj_std_01_bullet' : (idx === 2 ? 'proj_vip_09_twin_tracer' : 'proj_std_03_heavy_shell'),
+    incendiary: idx === 3 ? 'proj_vip_03_solar_fireball' : 'proj_std_02_rocket',
+    cryo: 'proj_vip_08_cryo_shard',
+    volt: 'proj_vip_05_tesla_arc',
+    laser: 'proj_vip_02_laser_pulse',
+    plasma: 'proj_vip_01_plasma_bolt',
+    bio_acid: 'proj_leg_04_venom_acid',
+    sonic: 'proj_vip_07_sonic_wave',
+    void: 'proj_std_03_heavy_shell',
+    cosmic_omega: 'proj_vip_04_rail_dart'
+  };
+  return stdMap[fam] || 'proj_std_01_bullet';
+}
 
 export class Vfx3D {
   constructor(scene, qualityPreset) {
@@ -15,6 +167,8 @@ export class Vfx3D {
     this.group = new THREE.Group();
     this.scene.add(this.group);
 
+    preloadProjectileSprites();
+
     this.glowTex = getSoftGlowTexture();
     this.matCache = new Map();
 
@@ -22,6 +176,16 @@ export class Vfx3D {
     const tracerGeo = new THREE.BoxGeometry(0.11, 0.11, 2.15);
     const missileGeo = new THREE.ConeGeometry(0.14, 0.92, 6);
     missileGeo.rotateX(-Math.PI / 2);
+
+    // Oriented 2D Projectile Plane: flat (+Y normal) with +X nose rotated to -Z forward!
+    const boltPlaneGeo = new THREE.PlaneGeometry(2.55, 2.55);
+    boltPlaneGeo.rotateX(-Math.PI / 2);
+    boltPlaneGeo.rotateY(Math.PI / 2);
+
+    const missilePlaneGeo = new THREE.PlaneGeometry(2.45, 2.45);
+    missilePlaneGeo.rotateX(-Math.PI / 2);
+    missilePlaneGeo.rotateY(Math.PI / 2);
+
     const orbRimGeo = new THREE.SphereGeometry(0.38, 8, 8);
     const orbMidGeo = new THREE.SphereGeometry(0.28, 8, 8);
     const orbCoreGeo = new THREE.SphereGeometry(0.15, 6, 6);
@@ -32,26 +196,48 @@ export class Vfx3D {
 
     const rimMat = new THREE.MeshBasicMaterial({ color: 0x090412, transparent: true, opacity: 0.78 });
     const whiteMat = this._getBasicMat(0xffffff);
+    const defaultSpriteMat = getProjectileSpriteMaterial('proj_std_01_bullet') || whiteMat;
+    const defaultMissileSpriteMat = getProjectileSpriteMaterial('proj_std_02_rocket') || whiteMat;
 
-    // 1. Pre-allocated Friendly Bolt Pool (120 slots)
+    // 1. Pre-allocated Friendly Bolt Pool (120 slots — Group with Sprite + Core Fallback)
     this.projectiles = [];
     this._boltsPool = [];
     for (let i = 0; i < 120; i++) {
-      const mesh = new THREE.Mesh(tracerGeo, whiteMat);
-      mesh.visible = false;
-      this.group.add(mesh);
-      const slot = { mesh, friendly: true, kind: 'primary', active: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, damage: 0, colorHex: 0xffffff, homing: false, pierce: 1 };
+      const grp = new THREE.Group();
+      const coreMesh = new THREE.Mesh(tracerGeo, whiteMat);
+      const spriteMesh = new THREE.Mesh(boltPlaneGeo, defaultSpriteMat);
+      spriteMesh.visible = false;
+      grp.add(coreMesh);
+      grp.add(spriteMesh);
+      grp.visible = false;
+      this.group.add(grp);
+      const slot = {
+        mesh: grp, coreMesh, spriteMesh,
+        friendly: true, kind: 'primary', active: false,
+        x: 0, y: 0, z: 0, vx: 0, vz: 0,
+        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0
+      };
       this._boltsPool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // 2. Pre-allocated Side Missile Pool (36 slots)
+    // 2. Pre-allocated Side Missile Pool (36 slots — Group with Sprite + Core Fallback)
     this._missilesPool = [];
     for (let i = 0; i < 36; i++) {
-      const mesh = new THREE.Mesh(missileGeo, whiteMat);
-      mesh.visible = false;
-      this.group.add(mesh);
-      const slot = { mesh, friendly: true, kind: 'side', active: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, damage: 0, colorHex: 0xffffff, homing: false, pierce: 1 };
+      const grp = new THREE.Group();
+      const coreMesh = new THREE.Mesh(missileGeo, whiteMat);
+      const spriteMesh = new THREE.Mesh(missilePlaneGeo, defaultMissileSpriteMat);
+      spriteMesh.visible = false;
+      grp.add(coreMesh);
+      grp.add(spriteMesh);
+      grp.visible = false;
+      this.group.add(grp);
+      const slot = {
+        mesh: grp, coreMesh, spriteMesh,
+        friendly: true, kind: 'side', active: false,
+        x: 0, y: 0, z: 0, vx: 0, vz: 0,
+        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0
+      };
       this._missilesPool.push(slot);
       this.projectiles.push(slot);
     }
@@ -66,7 +252,11 @@ export class Vfx3D {
       grp.add(new THREE.Mesh(orbCoreGeo, whiteMat));
       grp.visible = false;
       this.group.add(grp);
-      const slot = { mesh: grp, midMesh: mid, friendly: false, kind: 'enemy', active: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1 };
+      const slot = {
+        mesh: grp, midMesh: mid, friendly: false, kind: 'enemy', active: false,
+        x: 0, y: 0, z: 0, vx: 0, vz: 0,
+        damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1, spin: 0
+      };
       this._enemyPool.push(slot);
       this.projectiles.push(slot);
     }
@@ -176,7 +366,6 @@ export class Vfx3D {
   }
 
   _buildReusableUltimates() {
-    // A. Supernova Black Hole
     const hole = new THREE.Group();
     hole.add(new THREE.Mesh(new THREE.SphereGeometry(2.1, 16, 16), new THREE.MeshBasicMaterial({ color: 0x030014 })));
     const h1 = new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.30, 10, 28), new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending }));
@@ -186,7 +375,6 @@ export class Vfx3D {
     hole.visible = false;
     this.group.add(hole);
 
-    // B. Translucent EMP Wave Ring (NO ugly wireframe!)
     const emp = new THREE.Group();
     const eMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const eRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 4.6, 32), eMat);
@@ -194,7 +382,6 @@ export class Vfx3D {
     emp.visible = false;
     this.group.add(emp);
 
-    // C. Orbital / Railgun / Lightning Pillar of Light
     const beamGrp = new THREE.Group();
     const bMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 24, 14, 1, true), bMat);
@@ -225,7 +412,7 @@ export class Vfx3D {
     for (const om of this.orbitalMissiles) { om.active = false; om.mesh.visible = false; om.reticle.visible = false; }
   }
 
-  spawnFriendlyBolt({ x, y, z, vx, vz, damage, colorHex, kind = 'primary', homing = false, pierce = 1, scale = 1.0 }) {
+  spawnFriendlyBolt({ x, y, z, vx, vz, damage, colorHex, kind = 'primary', homing = false, pierce = 1, scale = 1.0, spriteKey = null }) {
     const pool = kind === 'side' ? this._missilesPool : this._boltsPool;
     const slot = pool.find((p) => !p.active);
     if (!slot) return null;
@@ -235,10 +422,30 @@ export class Vfx3D {
     slot.vx = vx; slot.vz = vz;
     slot.damage = damage; slot.colorHex = colorHex;
     slot.homing = homing; slot.pierce = pierce;
-    slot.mesh.material = this._getBasicMat(colorHex);
+
+    const resolvedKey = spriteKey || (kind === 'side' ? 'proj_std_02_rocket' : (kind === 'drone' ? 'proj_vip_01_plasma_bolt' : 'proj_std_01_bullet'));
+    const spriteMat = getProjectileSpriteMaterial(resolvedKey);
+    const useSprite = Boolean(spriteMat && spriteMat.userData.ready);
+
+    slot.spin = (useSprite && SPINNING_SPRITES.has(resolvedKey)) ? 11.5 : 0;
     slot.mesh.position.set(x, y, z);
-    if (kind === 'side') slot.mesh.scale.setScalar(scale);
-    else slot.mesh.scale.set(scale * 0.85, scale * 0.85, scale * 1.15);
+    slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
+    slot.spriteMesh.rotation.set(0, 0, 0);
+
+    if (useSprite) {
+      slot.spriteMesh.material = spriteMat;
+      slot.spriteMesh.visible = true;
+      slot.coreMesh.visible = false;
+      const s = kind === 'drone' ? scale * 0.78 : scale;
+      slot.mesh.scale.set(s, s, s);
+    } else {
+      slot.spriteMesh.visible = false;
+      slot.coreMesh.visible = true;
+      slot.coreMesh.material = this._getBasicMat(colorHex);
+      if (kind === 'side') slot.mesh.scale.setScalar(scale);
+      else slot.mesh.scale.set(scale * 0.85, scale * 0.85, scale * 1.15);
+    }
+
     slot.mesh.visible = true;
     return slot;
   }
@@ -376,6 +583,11 @@ export class Vfx3D {
           const desiredVx = ((tgt.x - p.x) / Math.max(1.5, Math.abs(tgt.z - p.z))) * 34;
           p.vx += (desiredVx - p.vx) * Math.min(1, 7.5 * dt);
         }
+        if (!p.spin) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
+      }
+
+      if (p.spin && p.spriteMesh) {
+        p.spriteMesh.rotation.y += p.spin * dt;
       }
 
       p.x += p.vx * stepDt;
@@ -448,7 +660,6 @@ export class Vfx3D {
       }
     }
 
-    // Update Falling 3D Orbital Missiles & Road Target Reticles
     for (const om of this.orbitalMissiles) {
       if (!om.active) continue;
       if (om.delay > 0) {

@@ -8,7 +8,7 @@
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { buildPlayerRig3D, animateDrone3D } from './vehicle_3d_factory.js';
-import { Vfx3D } from './vfx_3d.js';
+import { Vfx3D, resolveProjectileSpriteKey } from './vfx_3d.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { assets } from '../engine/asset_loader.js';
@@ -82,6 +82,7 @@ export class Hangar3D {
     this.phase = 0;
     this.priCd = 0;
     this.sideCd = 0.4;
+    this.droneCd = 0.55;
     this.weldTimer = 0.8;
   }
 
@@ -251,12 +252,14 @@ export class Hangar3D {
           const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
           this.priCd = 1 / Math.min(8.5, pri.stats.fireRate || 5.5);
           const colHex = parseInt(pat.color.replace('#', ''), 16);
+          const spriteKey = resolveProjectileSpriteKey(pri, 'primary', pat.familyId);
           const spreads = pat.spreadAngles.length > 3 ? [-0.10, 0, 0.10] : pat.spreadAngles;
+          const turretY = this.rig.turretGroup ? this.rig.turretGroup.position.y : 1.16;
           for (const pt of this.rig.muzzleLocalPts) {
-            const wx = swayX + pt.x, wy = 1.2, wz = 1.4 + this.rig.turretBaseZ + pt.z;
+            const wx = swayX + pt.x, wy = turretY + pt.y, wz = 1.4 + this.rig.turretBaseZ + pt.z;
             this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.85);
             for (const ang of spreads) {
-              this.vfx.spawnFriendlyBolt({ x: wx, y: wy, z: wz, vx: Math.sin(ang) * 20, vz: -38, damage: 25, colorHex: colHex, kind: 'primary', scale: 0.95 });
+              this.vfx.spawnFriendlyBolt({ x: wx, y: wy, z: wz, vx: Math.sin(ang) * 20, vz: -38, damage: 25, colorHex: colHex, kind: 'primary', scale: 0.92, spriteKey });
             }
           }
         }
@@ -269,9 +272,23 @@ export class Hangar3D {
           const pat = resolveWeaponPattern(side, this.loadout.sideLv);
           this.sideCd = 1 / (side.stats.fireRate || 2.2);
           const colHex = parseInt(pat.color.replace('#', ''), 16);
+          const spriteKey = resolveProjectileSpriteKey(side, 'side', pat.familyId);
           for (const pt of this.rig.sideLocalPts) {
-            this.vfx.spawnFriendlyBolt({ x: swayX + pt.x, y: pt.y, z: 1.4 + pt.z, vx: 0, vz: -32, damage: 24, colorHex: colHex, kind: 'side' });
+            this.vfx.spawnFriendlyBolt({ x: swayX + pt.x, y: pt.y, z: 1.4 + pt.z, vx: 0, vz: -32, damage: 24, colorHex: colHex, kind: 'side', scale: 0.88, spriteKey });
           }
+        }
+      }
+
+      const drone = this.loadout?.drone;
+      if (drone && this.rig.droneGroup) {
+        this.droneCd -= dt;
+        if (this.droneCd <= 0) {
+          this.droneCd = 1 / Math.min(4.5, drone.stats?.fireRate || 2.6);
+          const dp = this.rig.droneGroup.position;
+          const wx = swayX + dp.x, wy = dp.y, wz = 1.4 + dp.z - 0.55;
+          const spriteKey = resolveProjectileSpriteKey(drone, 'drone', drone.vfxFamily);
+          this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.7);
+          this.vfx.spawnFriendlyBolt({ x: wx, y: wy, z: wz, vx: 0, vz: -36, damage: 18, colorHex: 0x22d3ee, kind: 'drone', scale: 0.85, spriteKey });
         }
       }
 

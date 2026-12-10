@@ -12,7 +12,7 @@ import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisp
 import { modelLoader } from './model_loader.js';
 import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
 import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, animateDrone3D } from './vehicle_3d_factory.js';
-import { Vfx3D } from './vfx_3d.js';
+import { Vfx3D, resolveProjectileSpriteKey } from './vfx_3d.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t } from '../config/i18n.js';
@@ -1041,12 +1041,14 @@ export class Game3D {
         audio.playShot(pat.id);
 
         const colHex = parseInt(pat.color.replace('#', ''), 16);
+        const spriteKey = resolveProjectileSpriteKey(pri, 'primary', pat.familyId);
         const rawSpreads = pat.spreadAngles;
         const spreads = rawSpreads.length > 3 ? [-0.11, 0, 0.11] : rawSpreads;
         const perDmg = dmg / (spreads.length > 1 ? spreads.length * 0.72 : 1);
+        const turretY = this.playerRig.turretGroup ? this.playerRig.turretGroup.position.y : 1.20;
         for (const pt of this.playerRig.muzzleLocalPts) {
           const wx = this.px + pt.x;
-          const wy = 1.24;
+          const wy = turretY + pt.y;
           const wz = this.pz + this.playerRig.turretBaseZ + pt.z;
           this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.95);
           for (const ang of spreads) {
@@ -1054,7 +1056,9 @@ export class Game3D {
               x: wx, y: wy, z: wz,
               vx: Math.sin(ang) * 42, vz: -Math.cos(ang) * 82,
               damage: perDmg, colorHex: colHex, kind: 'primary',
-              pierce: pat.pierce, scale: pri.tier === 'leg' ? 1.12 : (pri.tier === 'vip' ? 1.05 : 0.95)
+              pierce: pat.pierce,
+              scale: pri.tier === 'leg' ? 1.12 : (pri.tier === 'vip' ? 1.05 : 0.95),
+              spriteKey
             });
           }
         }
@@ -1071,13 +1075,15 @@ export class Game3D {
         this.sideCd = 1 / ((side.stats.fireRate || 2.2) * rateMult);
         audio.playSideShot();
         const colHex = parseInt(pat.color.replace('#', ''), 16);
+        const spriteKey = resolveProjectileSpriteKey(side, 'side', pat.familyId);
         this.playerRig.sideLocalPts.forEach((pt, idx) => {
           const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
           this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
           this.vfx.spawnFriendlyBolt({
             x: wx, y: wy, z: wz,
             vx: (idx === 0 ? -1 : 1) * 2.5, vz: -58,
-            damage: dmg, colorHex: colHex, kind: 'side', homing: Boolean(side.stats.homing)
+            damage: dmg, colorHex: colHex, kind: 'side', homing: Boolean(side.stats.homing),
+            spriteKey
           });
         });
       }
@@ -1092,9 +1098,11 @@ export class Game3D {
         this.droneCd = 1 / (drone.stats.fireRate || 2.6);
         const dp = this.playerRig.droneGroup.position;
         const wx = this.px + dp.x, wy = dp.y, wz = this.pz + dp.z - 0.5;
+        const spriteKey = resolveProjectileSpriteKey(drone, 'drone', drone.vfxFamily);
         this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.8);
         this.vfx.spawnFriendlyBolt({
-          x: wx, y: wy, z: wz, vx: 0, vz: -72, damage: dmg, colorHex: 0x22d3ee, kind: 'drone', homing: true
+          x: wx, y: wy, z: wz, vx: 0, vz: -72, damage: dmg, colorHex: 0x22d3ee, kind: 'drone', homing: true,
+          spriteKey
         });
       }
     }

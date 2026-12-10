@@ -395,7 +395,7 @@ export function buildDroneRig3D(drone) {
   }
 
   // Automatic .glb model swap if assets/models/drones/<id>.glb exists!
-  modelLoader.attachIfAvailable('drones', drone?.id, group, fallback, { targetSize: 1.45, baseY: 0 });
+  modelLoader.attachIfAvailable('drones', drone?.id, group, fallback, { targetSize: 1.55, baseY: 0, rotY: Math.PI });
   return { group, anim };
 }
 
@@ -660,9 +660,12 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const priGlow = new THREE.MeshBasicMaterial({ color: priTier === 'leg' ? 0x38bdf8 : (priTier === 'vip' ? 0xe879f9 : 0xfde047) });
   priGlow.userData.disposable = true;
 
+  const turretFallback = new THREE.Group();
+  turretGroup.add(turretFallback);
+
   const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.72), priMat);
   tBase.geometry.userData.disposable = true;
-  turretGroup.add(tBase);
+  turretFallback.add(tBase);
 
   const barrelCount = priTier === 'leg' ? 2 : (priTier === 'vip' ? 2 : ((primary?.index || 1) >= 2 ? 2 : 1));
   const barrelOffsets = barrelCount === 1 ? [0] : [-0.15, 0.15];
@@ -670,12 +673,15 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   for (const bx of barrelOffsets) {
     const br = new THREE.Mesh(SHARED.barrelGeo, SHARED.chromeMat);
     br.position.set(bx, 0.04, -0.68);
-    turretGroup.add(br);
+    turretFallback.add(br);
     const tip = new THREE.Mesh(SHARED.tipGeo, priGlow);
     tip.position.set(bx, 0.04, -1.24);
-    turretGroup.add(tip);
+    turretFallback.add(tip);
     muzzleLocalPts.push(new THREE.Vector3(bx, 0.04, -1.32));
   }
+
+  const muzzleLight = enablePointLights ? new THREE.PointLight(0xfde047, 0, 7) : null;
+  if (muzzleLight) { muzzleLight.position.set(0, 0.35, -1.35); turretGroup.add(muzzleLight); }
 
   // Automatic .glb Car Model Hot-Swap (rotY = Math.PI aligns TRELLIS/Hunyuan +Z nose forward to -Z highway!)
   modelLoader.attachIfAvailable('cars', car?.id, chassis, proceduralBody, {
@@ -685,10 +691,23 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     turretGroup
   });
 
-  const muzzleLight = enablePointLights ? new THREE.PointLight(0xfde047, 0, 7) : null;
-  if (muzzleLight) { muzzleLight.position.set(0, 0.35, -1.35); turretGroup.add(muzzleLight); }
+  // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
+  modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
+    targetSize: 1.24,
+    baseY: -0.02,
+    rotY: Math.PI,
+    onAttached: ({ size, scale }) => {
+      const yBarrel = Math.max(0.22, size.y * scale * 0.62);
+      const zTip = Math.min(-0.68, -(size.z * scale * 0.56));
+      for (const pt of muzzleLocalPts) {
+        pt.y = yBarrel;
+        pt.z = zTip;
+      }
+      if (muzzleLight) muzzleLight.position.set(0, yBarrel + 0.12, zTip - 0.12);
+    }
+  });
 
-  // Symmetrical Side Weapon Pods
+  // Symmetrical Side Weapon Pods (with automatic .glb hot-swap support!)
   const sideGroup = new THREE.Group();
   const sideLocalPts = [];
   if (side) {
@@ -700,14 +719,23 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     sideMat.userData.disposable = true;
     const sPodX = fenderX + 0.26;
     for (const s of [-1, 1]) {
+      const podMount = new THREE.Group();
+      podMount.position.set(s * sPodX, 0.56, -0.12);
+      const podFallback = new THREE.Group();
       const pod = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.98), sideMat);
       pod.geometry.userData.disposable = true;
-      pod.position.set(s * sPodX, 0.56, -0.12);
-      sideGroup.add(pod);
+      podFallback.add(pod);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.10), glowMat);
       cap.geometry.userData.disposable = true;
-      cap.position.set(s * sPodX, 0.56, -0.64);
-      sideGroup.add(cap);
+      cap.position.set(0, 0, -0.52);
+      podFallback.add(cap);
+      podMount.add(podFallback);
+      sideGroup.add(podMount);
+      modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
+        targetSize: 0.94,
+        baseY: -0.14,
+        rotY: Math.PI
+      });
       sideLocalPts.push(new THREE.Vector3(s * sPodX, 0.56, -0.74));
     }
     chassis.add(sideGroup);
