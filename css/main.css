@@ -861,7 +861,7 @@ html, body {
   animation: pulse 0.7s infinite;
 }
 .boss-dialogue {
-  position: fixed; top: 112px; inset-inline-end: 12px;
+  position: fixed; top: 152px; inset-inline-end: 12px;
   max-width: calc(100vw - 24px); z-index: 84; pointer-events: none;
   display: flex; align-items: center; gap: 10px;
   background: linear-gradient(135deg, rgba(40, 8, 18, 0.94), rgba(15, 12, 28, 0.94));
@@ -877,3 +877,60 @@ html, body {
 .boss-dlg-body { display: flex; flex-direction: column; gap: 2px; text-align: start; }
 .boss-dlg-body strong { font-size: 11.5px; color: #fda4af; font-weight: 900; }
 .boss-dlg-body span { font-size: 12px; color: #fff1f2; font-weight: 700; line-height: 1.25; }
+
+
+/* Phase B Part 2: Overcharge Uses Pill, Capacitor Upgrade Bar, 4s Transform Bar & 4 Stage Medals */
+.oc-uses-pill {
+  position: fixed; top: 56px; inset-inline-end: 12px; z-index: 75;
+  background: rgba(10, 18, 36, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+  color: #7dd3fc; border-radius: 999px;
+  padding: 2px 10px; font-size: 11.5px; font-weight: 900;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+.oc-uses-pill.empty {
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #64748b; opacity: 0.72;
+}
+.transform-bar {
+  position: fixed; bottom: 108px; left: 50%; transform: translateX(-50%);
+  z-index: 82; pointer-events: none;
+  display: flex; align-items: center; gap: 8px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(49, 46, 129, 0.92));
+  border: 1.5px solid var(--gold); border-radius: 999px;
+  padding: 4px 12px; min-width: 210px;
+  box-shadow: 0 6px 20px rgba(250, 204, 21, 0.35);
+}
+#hud-transform-lbl { font-size: 11px; font-weight: 900; color: var(--gold); white-space: nowrap; }
+.transform-track { flex: 1; height: 7px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; min-width: 72px; }
+#hud-transform-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #38bdf8, #facc15); }
+#hud-transform-sec { font-size: 11px; font-weight: 900; color: #f8fafc; }
+
+.capacitor-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 8px; padding: 8px 10px; border-radius: 12px;
+  background: linear-gradient(135deg, rgba(14, 26, 52, 0.94), rgba(38, 19, 68, 0.88));
+  border: 1.5px solid rgba(192, 132, 252, 0.55);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.cap-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cap-title { font-size: 12px; font-weight: 900; color: #f5d0fe; display: flex; align-items: center; gap: 6px; }
+.cap-stats { font-size: 11px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.medals-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+  margin: 8px 0 10px;
+}
+.medal-chip {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 8px; border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 11px; font-weight: 800; color: #64748b;
+}
+.medal-chip.earned {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.18), rgba(56, 189, 248, 0.16));
+  border-color: rgba(250, 204, 21, 0.7);
+  color: #fef08a;
+}
