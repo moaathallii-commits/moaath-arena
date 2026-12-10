@@ -1,1 +1,78 @@
-
+{
+  "version": "1.0",
+  "format": "webp_rgba",
+  "resolution": "512x512",
+  "orientation_note": "Overcharge warheads point horizontally left-to-right (+X); rotateX(-PI/2) then rotateY(+PI/2) for forward (-Z) travel in Three.js.",
+  "overcharge": {
+    "oc_01_ballistic": {
+      "path": "assets/sprites/overcharge/oc_01_ballistic.webp",
+      "family": "ballistic",
+      "name_ar": "خارق الدروع الباليستي",
+      "name_en": "Armor-Piercing Mega-Shell",
+      "size_kb": 24.5
+    },
+    "oc_02_incendiary": {
+      "path": "assets/sprites/overcharge/oc_02_incendiary.webp",
+      "family": "incendiary",
+      "name_ar": "صاروخ الجحيم الحراري",
+      "name_en": "Thermobaric Inferno Warhead",
+      "size_kb": 22.4
+    },
+    "oc_03_cryo": {
+      "path": "assets/sprites/overcharge/oc_03_cryo.webp",
+      "family": "cryo",
+      "name_ar": "رمح الصقيع البلوري",
+      "name_en": "Cryo Crystal Spear",
+      "size_kb": 27.3
+    },
+    "oc_04_volt": {
+      "path": "assets/sprites/overcharge/oc_04_volt.webp",
+      "family": "volt",
+      "name_ar": "طوربيد صاعقة تيسلا",
+      "name_en": "Tesla Volt Torpedo",
+      "size_kb": 40.0
+    },
+    "oc_05_laser": {
+      "path": "assets/sprites/overcharge/oc_05_laser.webp",
+      "family": "laser",
+      "name_ar": "حربة الليزر القرمزي",
+      "name_en": "Crimson Hyper-Laser Lance",
+      "size_kb": 22.8
+    },
+    "oc_06_plasma": {
+      "path": "assets/sprites/overcharge/oc_06_plasma.webp",
+      "family": "plasma",
+      "name_ar": "نواة البلازما المزدوجة",
+      "name_en": "Twin-Ring Plasma Core",
+      "size_kb": 29.7
+    },
+    "oc_07_bio_acid": {
+      "path": "assets/sprites/overcharge/oc_07_bio_acid.webp",
+      "family": "bio_acid",
+      "name_ar": "كبسولة السموم الحمضية",
+      "name_en": "Bio-Acid Venom Canister",
+      "size_kb": 27.8
+    },
+    "oc_08_sonic": {
+      "path": "assets/sprites/overcharge/oc_08_sonic.webp",
+      "family": "sonic",
+      "name_ar": "موجة الصدمة الصوتية",
+      "name_en": "Hyper-Sonic Shockwave",
+      "size_kb": 51.2
+    },
+    "oc_09_void": {
+      "path": "assets/sprites/overcharge/oc_09_void.webp",
+      "family": "void",
+      "name_ar": "جرم الثقب الأسود",
+      "name_en": "Void Singularity Core",
+      "size_kb": 43.8
+    },
+    "oc_10_cosmic_omega": {
+      "path": "assets/sprites/overcharge/oc_10_cosmic_omega.webp",
+      "family": "cosmic_omega",
+      "name_ar": "رمح أوميغا الكوني الأسطوري",
+      "name_en": "Cosmic Omega Winged Lance",
+      "size_kb": 51.2
+    }
+  }
+}
