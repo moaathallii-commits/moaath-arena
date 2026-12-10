@@ -41,6 +41,11 @@ export class HudUI {
     this.elBossFill = document.getElementById('hud-boss-fill');
     this.elBossTimer = document.getElementById('hud-boss-timer');
     this.elBossDialogue = document.getElementById('hud-boss-dialogue');
+    this.elOcBadge = document.getElementById('hud-oc-badge');
+    this.elTransformBar = document.getElementById('hud-transform-bar');
+    this.elTransformLbl = document.getElementById('hud-transform-lbl');
+    this.elTransformFill = document.getElementById('hud-transform-fill');
+    this.elTransformSec = document.getElementById('hud-transform-sec');
 
     this.elNitroBtn = document.getElementById('btn-hud-nitro');
     this.elNitroArc = document.getElementById('hud-nitro-arc');
@@ -117,6 +122,7 @@ export class HudUI {
     this.elBossBanner?.classList.add('hidden');
     this.elBossWrap?.classList.add('hidden');
     this.elBossDialogue?.classList.add('hidden');
+    this.elTransformBar?.classList.add('hidden');
     this.elCommsBar?.classList.add('hidden');
     this.elReviveModal?.classList.add('hidden');
     this.elResultModal?.classList.add('hidden');
@@ -153,6 +159,7 @@ export class HudUI {
     this.elLowHp?.classList.add('hidden');
     this.elBossBanner?.classList.add('hidden');
     this.elBossDialogue?.classList.add('hidden');
+    this.elTransformBar?.classList.add('hidden');
     this.elReadyBanner?.classList.add('hidden');
     this.elCommsBar?.classList.add('hidden');
     this.elReviveModal?.classList.add('hidden');
@@ -162,6 +169,10 @@ export class HudUI {
 
   showComms({ commander, text }) {
     if (!this.elCommsBar || !commander) return;
+    if (this.elBossDialogue && !this.elBossDialogue.classList.contains('hidden')) {
+      // Never stack Commander Radio on top of Boss Dialogue!
+      this.elBossDialogue.classList.add('hidden');
+    }
     if (this.commsTimer) clearTimeout(this.commsTimer);
     document.getElementById('comms-avatar').src = commander.avatar;
     document.getElementById('comms-name').textContent = localizeName(commander).split('-')[0].trim();
@@ -181,6 +192,8 @@ export class HudUI {
 
   showBossDialogue({ boss, text }) {
     if (!this.elBossDialogue || !boss) return;
+    // Hide Commander Radio Comms while Boss speaks to eliminate UI overlap!
+    this.elCommsBar?.classList.add('hidden');
     if (this.bossDlgTimer) clearTimeout(this.bossDlgTimer);
     const imgEl = document.getElementById('boss-dlg-img');
     if (imgEl && boss.asset) imgEl.src = boss.asset;
@@ -270,6 +283,23 @@ export class HudUI {
       this.elInstantBtn.classList.toggle('hidden', !showInst);
       if (this.elInstantCount) this.elInstantCount.textContent = String(snap.instantCharges);
     }
+
+    if (this.elOcBadge && snap.overchargeMaxUses != null) {
+      const left = Number(snap.overchargeUsesLeft || 0);
+      const maxU = Number(snap.overchargeMaxUses || 1);
+      this.elOcBadge.textContent = `⚡ ${left}/${maxU}`;
+      this.elOcBadge.classList.toggle('empty', left <= 0);
+    }
+
+    if (this.elTransformBar) {
+      const trOn = Boolean(snap.cmdTransformActive);
+      this.elTransformBar.classList.toggle('hidden', !trOn);
+      if (trOn) {
+        if (this.elTransformLbl) this.elTransformLbl.textContent = `⚡ ${snap.cmdTransformName || t('cmdTransformLbl')}`;
+        if (this.elTransformFill) this.elTransformFill.style.width = `${Math.round((snap.cmdTransformRatio || 0) * 100)}%`;
+        if (this.elTransformSec) this.elTransformSec.textContent = `${Number(snap.cmdTransformSec || 0).toFixed(1)}s`;
+      }
+    }
   }
 
   showReviveOffer(runId) {
@@ -354,10 +384,25 @@ export class HudUI {
     const clearBonus = serverRes?.stageClearBonus ?? 0;
     const roadAwarded = serverRes?.roadAwarded ?? runRes.roadCoins;
     const bossBonus = serverRes?.firstBossBonus ?? 0;
-    const total = serverRes?.totalEarned ?? (clearBonus + roadAwarded + bossBonus);
+    const medalBonus = serverRes?.medalBonus ?? 0;
+    const total = serverRes?.totalEarned ?? (clearBonus + roadAwarded + bossBonus + medalBonus);
+    const m = runRes.medals || {};
+    const medalsHtml = victory ? `
+      <div class="medals-grid">
+        <div class="medal-chip ${m.clear ? 'earned' : ''}"><span>${m.clear ? '🏅' : '○'}</span><span>${t('medalClear')}</span></div>
+        <div class="medal-chip ${m.kills85 ? 'earned' : ''}"><span>${m.kills85 ? '🏅' : '○'}</span><span>${t('medalKills85')}</span></div>
+        <div class="medal-chip ${m.rescue ? 'earned' : ''}"><span>${m.rescue ? '🏅' : '○'}</span><span>${t('medalRescue')}</span></div>
+        <div class="medal-chip ${m.noDmg ? 'earned' : ''}"><span>${m.noDmg ? '🏅' : '○'}</span><span>${t('medalNoDmg')}</span></div>
+      </div>` : '';
 
     if (detailsEl) {
       detailsEl.innerHTML = `
+        ${medalsHtml}
+        ${medalBonus > 0 ? `
+        <div class="res-row bonus">
+          <span>${t('medalBonusLbl')}</span>
+          <strong class="gold"><span dir="ltr">+${fmtNum(medalBonus)}</span> ${t('coinUnit')}</strong>
+        </div>` : ''}
         ${victory && clearBonus > 0 ? `
         <div class="res-row">
           <span>${t('stageClearBonus')}</span>

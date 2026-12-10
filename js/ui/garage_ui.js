@@ -6,7 +6,7 @@
  */
 import { t, localizeName, localizeTier, getLang } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower } from '../config/catalog.js';
+import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
@@ -323,7 +323,28 @@ export class GarageUI {
       `;
     }).join('');
 
+    const ocCur = getOverchargeSpecs(p.overchargeCapacitorLevel || 1);
+    const ocNext = ocCur.level < ocCur.maxLevel ? getOverchargeSpecs(ocCur.level + 1) : null;
+    const canAffordOc = Boolean(ocNext && p.coins >= ocCur.upgradeCost);
+    const arrowCh = getLang() !== 'en' ? '◀' : '→';
+
     area.innerHTML = `
+      <div class="capacitor-bar">
+        <div class="cap-info">
+          <div class="cap-title">⚡ ${t('capacitorTitle')} <span class="dock-lv" dir="ltr">Lv.${ocCur.level}/${ocCur.maxLevel}</span></div>
+          <div class="cap-stats">
+            <span>${t('capacitorUses')}: <strong dir="ltr">${ocCur.maxUses}</strong>${ocNext ? ` <span class="up-next">${arrowCh} ${ocNext.maxUses}</span>` : ''}</span>
+            <span>•</span>
+            <span>${t('capacitorTime')}: <strong dir="ltr">${ocCur.chargeSec}s</strong>${ocNext ? ` <span class="up-next">${arrowCh} ${ocNext.chargeSec}s</span>` : ''}</span>
+          </div>
+        </div>
+        ${ocNext ? `
+          <button class="btn-3d btn-3d-purple btn-3d-compact ${canAffordOc ? 'pulse-glow' : ''}" id="btn-upgrade-capacitor">
+            <span>${t('upgrade')}</span>
+            <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(ocCur.upgradeCost)}</span>
+          </button>
+        ` : `<span class="tier-pill-tag leg">MAX</span>`}
+      </div>
       <div class="slot-tabs">
         ${slots.map((s) => `<button class="slot-tab ${this.slot === s.id ? 'active' : ''}" data-slot="${s.id}">${s.label}</button>`).join('')}
       </div>
@@ -335,6 +356,22 @@ export class GarageUI {
       </div>
       <div class="gear-grid-clean">${cardsHtml}</div>
     `;
+
+    document.getElementById('btn-upgrade-capacitor')?.addEventListener('click', async () => {
+      try {
+        await api.upgradeOverchargeCapacitor();
+        audio.playUpgrade();
+        this.refresh();
+        const toast = document.getElementById('garage-toast');
+        if (toast) { toast.className = 'form-msg ok'; toast.textContent = t('capacitorUpgraded'); }
+      } catch (err) {
+        const toast = document.getElementById('garage-toast');
+        if (toast) {
+          toast.className = 'form-msg err';
+          toast.textContent = err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message;
+        }
+      }
+    });
 
     document.getElementById('btn-auto-equip')?.addEventListener('click', async () => {
       await api.autoEquipBest();
