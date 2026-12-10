@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const VERSION_NAME = process.env.VERSION_NAME || '2.1.0';
-const VERSION_CODE = process.env.VERSION_CODE || '216';
+const VERSION_NAME = process.env.VERSION_NAME || '2.1.1';
+const VERSION_CODE = process.env.VERSION_CODE || '217';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -119,7 +119,8 @@ const modelManifest = {
   supports: {},
   bosses: {},
   raid_bosses: {},
-  enemies: {}
+  enemies: {},
+  overcharge: {}
 };
 
 let glbCount = 0;
