@@ -45,7 +45,7 @@ export class GarageUI {
         try { this.previewRenderer = new Hangar3D(canvas, { fireEnabled: true, width: 320, height: 168 }); }
         catch { this.previewRenderer = new GaragePreviewRenderer(canvas, { fireEnabled: true, width: 320, height: 168 }); }
       }
-      this.previewRenderer.start(api.player, this._getPreviewOverride());
+      this.previewRenderer.start(api.player, this._getPreviewOverride(), this.slot);
     }
   }
 
@@ -66,7 +66,7 @@ export class GarageUI {
     this.renderDock();
     this.renderGrid();
     if (this.previewRenderer) {
-      this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride());
+      this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride(), this.slot);
     }
   }
 
@@ -81,7 +81,7 @@ export class GarageUI {
     });
     this.renderDock();
     if (this.previewRenderer) {
-      this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride());
+      this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride(), this.slot);
     }
   }
 
