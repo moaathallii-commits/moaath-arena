@@ -506,6 +506,21 @@ async function handleRequest(request, env) {
       return jsonRes({ ok: true, itemId: id, newLevel: nextEntry.level, cost, player });
     }
 
+    // --- GARAGE: OVERCHARGE CAPACITOR UPGRADE (Lv.1 -> Lv.10 across all cars) ---
+    if (path === '/api/garage/upgrade-capacitor' && method === 'POST') {
+      const capCosts = [150, 300, 500, 800, 1200, 1700, 2400, 3300, 4500];
+      const curLv = Math.max(1, Math.min(10, Math.floor(Number(player.overchargeCapacitorLevel || 1))));
+      if (curLv >= 10) return jsonRes({ ok: false, error: 'MAX_LEVEL' }, 400);
+      const cost = capCosts[curLv - 1];
+      if (player.coins < cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', cost, have: player.coins }, 400);
+      const nextCoins = player.coins - cost;
+      const nextLv = curLv + 1;
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins, overchargeCapacitorLevel: nextLv });
+      player.coins = nextCoins;
+      player.overchargeCapacitorLevel = nextLv;
+      return jsonRes({ ok: true, newLevel: nextLv, cost, player });
+    }
+
     // --- GARAGE UX #1: UPGRADE SALVAGE (70% Free / 90% Ad — NO referral accrual!) ---
     if (path === '/api/garage/salvage' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
@@ -781,7 +796,20 @@ async function handleRequest(request, env) {
         firstBossKills[bossId] = Date.now();
       }
 
-      const totalEarned = stageCoinsAwarded + firstBossBonus;
+      let medalBonus = 0;
+      const stageMedals = { ...(player.stageMedals || {}) };
+      if (victory && body.medals && typeof body.medals === 'object') {
+        const sKey = `s${stage}`;
+        const prevM = { clear: false, kills85: false, rescue: false, noDmg: false, ...(stageMedals[sKey] || {}) };
+        for (const mk of ['clear', 'kills85', 'rescue', 'noDmg']) {
+          if (body.medals[mk] && !prevM[mk]) {
+            prevM[mk] = true;
+            medalBonus += 12;
+          }
+        }
+        stageMedals[sKey] = prevM;
+      }
+      const totalEarned = stageCoinsAwarded + firstBossBonus + medalBonus;
       const nextCampaignStage = victory ? Math.max(player.campaignStage, stage + 1) : player.campaignStage;
       const nextBestMeters = Math.max(player.bestEndlessMeters, meters);
       const nextCoins = player.coins + totalEarned;
@@ -793,6 +821,7 @@ async function handleRequest(request, env) {
         campaignStage: nextCampaignStage,
         bestEndlessMeters: nextBestMeters,
         firstBossKills,
+        stageMedals,
         // Clear 1-run Test Drive automatically after run completes
         activeTestDrive: null
       };
@@ -809,6 +838,7 @@ async function handleRequest(request, env) {
         roadAwarded,
         stageCoinsAwarded,
         firstBossBonus,
+        medalBonus,
         totalEarned,
         keepRatioUsed: victory ? 1 : keepRatio,
         player
