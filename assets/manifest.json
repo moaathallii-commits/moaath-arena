@@ -1,0 +1,20 @@
+{
+  "cars": {
+    "car_std_01": "assets/models/cars/car_std_01.glb",
+    "car_std_02": "assets/models/cars/car_std_02.glb",
+    "car_std_04": "assets/models/cars/car_std_04.glb",
+    "car_vip_01": "assets/models/cars/car_vip_01.glb",
+    "car_vip_05": "assets/models/cars/car_vip_05.glb",
+    "car_leg_06": "assets/models/cars/car_leg_06.glb"
+  },
+  "drones": {
+    "drn_std_01": "assets/models/drones/drn_std_01.glb"
+  },
+  "weapons": {
+    "wpn_pri_std_01": "assets/models/weapons/wpn_pri_std_01.glb"
+  },
+  "supports": {},
+  "bosses": {},
+  "raid_bosses": {},
+  "enemies": {}
+}
