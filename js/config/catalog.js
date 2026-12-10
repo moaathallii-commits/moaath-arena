@@ -7,6 +7,26 @@ import { registerVfxFamilies } from './vfx_patterns_100.js';
 
 export const TIER_BASE_UPGRADE_COST = Object.freeze({ std: 18, vip: 45, leg: 90 });
 
+// Independent Overcharge Capacitor Upgrades (Lv.1 -> Lv.10):
+// Controls max uses per run (1..10) & lowers full charge time (3.8s -> 2.0s) across ALL cars!
+export const OVERCHARGE_CAPACITOR_MAX_LV = 10;
+export const OVERCHARGE_CAPACITOR_COSTS = Object.freeze([150, 300, 500, 800, 1200, 1700, 2400, 3300, 4500]);
+
+export function getOverchargeSpecs(level = 1) {
+  const lv = Math.max(1, Math.min(OVERCHARGE_CAPACITOR_MAX_LV, Math.floor(Number(level) || 1)));
+  const chargeSec = Number((3.8 - (lv - 1) * 0.20).toFixed(2)); // Lv.1=3.8s -> Lv.10=2.0s
+  return {
+    level: lv,
+    maxLevel: OVERCHARGE_CAPACITOR_MAX_LV,
+    maxUses: lv,                         // 1 use at Lv.1 -> 10 uses max at Lv.10
+    chargeSec,
+    autoFireSec: Number((chargeSec + 0.45).toFixed(2)),
+    cooldownSec: 7.0,
+    critMult: 1.6,
+    upgradeCost: lv >= OVERCHARGE_CAPACITOR_MAX_LV ? 0 : OVERCHARGE_CAPACITOR_COSTS[lv - 1]
+  };
+}
+
 export function calcUpgradeCost(tier, currentLevel) {
   const cBase = TIER_BASE_UPGRADE_COST[tier] ?? 18;
   const lv = Math.max(1, Math.floor(Number(currentLevel) || 1));
@@ -211,11 +231,11 @@ export function registerFullCatalog() {
   ];
   for (const b of bosses) IE_REGISTRY.registerBoss(b);
 
-  // Chapters 1-3 (Tuned targetMeters for exciting 35–42s stages so Ultimate hits 100% every run!)
+  // Chapters 1-3 (GDD v4.0 Decision 18: Epic 90-second 3-wave stages -> 2 natural Ultimates at ~30s & ~90s!)
   const chapters = [
-    { chapter: 1, nameAr: 'الطريق الصحراوي', nameEn: 'Desert Highway', roadAsset: 'assets/roads/road_01_desert.webp', bossId: 'boss_01_juggernaut', hpScale: 1.0, warningSec: 1.30, targetMeters: 3750, stageClearBonus: 18, ambientTint: 'rgba(251, 191, 36, 0.05)' },
-    { chapter: 2, nameAr: 'جسر البحر المشتعل', nameEn: 'Burning Sea Bridge', roadAsset: 'assets/roads/road_02_sea_bridge.webp', bossId: 'boss_02_twin_heli', hpScale: 1.65, warningSec: 1.25, targetMeters: 4100, stageClearBonus: 26, ambientTint: 'rgba(56, 189, 248, 0.06)' },
-    { chapter: 3, nameAr: 'ليالي النيون السريعة', nameEn: 'Neon Night Expressway', roadAsset: 'assets/roads/road_03_neon_night.webp', bossId: 'boss_03_laser_crawler', midBossId: 'boss_04_cryo_plow', hpScale: 2.35, warningSec: 1.20, targetMeters: 4450, stageClearBonus: 34, ambientTint: 'rgba(168, 85, 247, 0.08)' }
+    { chapter: 1, nameAr: 'الطريق الصحراوي', nameEn: 'Desert Highway', roadAsset: 'assets/roads/road_01_desert.webp', bossId: 'boss_01_juggernaut', hpScale: 1.0, warningSec: 1.30, targetMeters: 8200, stageClearBonus: 24, ambientTint: 'rgba(251, 191, 36, 0.05)' },
+    { chapter: 2, nameAr: 'جسر البحر المشتعل', nameEn: 'Burning Sea Bridge', roadAsset: 'assets/roads/road_02_sea_bridge.webp', bossId: 'boss_02_twin_heli', hpScale: 1.65, warningSec: 1.25, targetMeters: 8800, stageClearBonus: 32, ambientTint: 'rgba(56, 189, 248, 0.06)' },
+    { chapter: 3, nameAr: 'ليالي النيون السريعة', nameEn: 'Neon Night Expressway', roadAsset: 'assets/roads/road_03_neon_night.webp', bossId: 'boss_03_laser_crawler', midBossId: 'boss_04_cryo_plow', hpScale: 2.35, warningSec: 1.20, targetMeters: 9400, stageClearBonus: 42, ambientTint: 'rgba(168, 85, 247, 0.08)' }
   ];
   for (const ch of chapters) IE_REGISTRY.registerChapter(ch);
 }
