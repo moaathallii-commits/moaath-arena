@@ -33,6 +33,66 @@ const PROJ_SPRITE_PATHS = Object.freeze({
   proj_leg_07_prism_shard:    'assets/sprites/projectiles/proj_leg_07_prism_shard.webp'
 });
 
+const ENEMY_PROJ_SPRITE_PATHS = Object.freeze({
+  eproj_01_crimson_bolt: 'assets/sprites/enemy_projectiles/eproj_01_crimson_bolt.webp',
+  eproj_02_heli_rocket:  'assets/sprites/enemy_projectiles/eproj_02_heli_rocket.webp',
+  eproj_03_heavy_shell:  'assets/sprites/enemy_projectiles/eproj_03_heavy_shell.webp',
+  eproj_04_plasma_orb:   'assets/sprites/enemy_projectiles/eproj_04_plasma_orb.webp',
+  eproj_05_laser_needle: 'assets/sprites/enemy_projectiles/eproj_05_laser_needle.webp',
+  eproj_06_cryo_spike:   'assets/sprites/enemy_projectiles/eproj_06_cryo_spike.webp'
+});
+
+const _enemySpriteMatCache = new Map();
+let _preloadedEnemySprites = false;
+
+function getEnemyProjectileMaterial(key) {
+  if (!key || !ENEMY_PROJ_SPRITE_PATHS[key]) return null;
+  if (_enemySpriteMatCache.has(key)) return _enemySpriteMatCache.get(key);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 1.0,
+    alphaTest: 0.02,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  mat.userData.ready = false;
+  _enemySpriteMatCache.set(key, mat);
+  _spriteTexLoader.load(
+    ENEMY_PROJ_SPRITE_PATHS[key],
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      mat.map = tex;
+      mat.userData.ready = true;
+      mat.needsUpdate = true;
+    },
+    undefined,
+    () => { mat.userData.ready = false; }
+  );
+  return mat;
+}
+
+export function preloadEnemyProjectileSprites() {
+  if (_preloadedEnemySprites) return;
+  _preloadedEnemySprites = true;
+  for (const key of Object.keys(ENEMY_PROJ_SPRITE_PATHS)) {
+    getEnemyProjectileMaterial(key);
+  }
+}
+
+export function resolveEnemyProjectileKey(sourceId, enraged = false) {
+  if (sourceId === 'car') return 'eproj_01_crimson_bolt';
+  if (sourceId === 'heli') return 'eproj_02_heli_rocket';
+  if (sourceId === 'truck') return 'eproj_03_heavy_shell';
+  if (sourceId === 'boss_01_juggernaut') return enraged ? 'eproj_04_plasma_orb' : 'eproj_03_heavy_shell';
+  if (sourceId === 'boss_02_twin_heli') return enraged ? 'eproj_04_plasma_orb' : 'eproj_02_heli_rocket';
+  if (sourceId === 'boss_03_laser_crawler') return 'eproj_05_laser_needle';
+  if (sourceId === 'boss_04_cryo_plow') return 'eproj_06_cryo_spike';
+  return 'eproj_04_plasma_orb';
+}
+
 const OVERCHARGE_SPRITE_PATHS = Object.freeze({
   oc_01_ballistic:    'assets/sprites/overcharge/oc_01_ballistic.webp',
   oc_02_incendiary:   'assets/sprites/overcharge/oc_02_incendiary.webp',
@@ -164,26 +224,59 @@ export function resolveProjectileSpriteKey(weapon, kind = 'primary', familyId = 
   const idx = Number(weapon?.index || 1);
 
   if (kind === 'drone') {
-    if (tier === 'leg') return idx % 2 === 0 ? 'proj_leg_06_solar_lance' : 'proj_leg_02_storm_orb';
-    if (tier === 'vip') return idx % 2 === 0 ? 'proj_vip_02_laser_pulse' : 'proj_vip_01_plasma_bolt';
-    return idx === 4 ? 'proj_vip_05_tesla_arc' : 'proj_vip_01_plasma_bolt';
+    if (tier === 'leg') {
+      const dLeg = {
+        void: 'proj_leg_01_void_vortex', plasma: 'proj_leg_02_storm_orb', volt: 'proj_leg_03_emp_pulse',
+        bio_acid: 'proj_leg_04_venom_acid', laser: 'proj_leg_06_solar_lance', cosmic_omega: 'proj_leg_06_solar_lance',
+        cryo: 'proj_leg_07_prism_shard', sonic: 'proj_leg_07_prism_shard'
+      };
+      return dLeg[fam] || (idx % 2 === 0 ? 'proj_leg_06_solar_lance' : 'proj_leg_02_storm_orb');
+    }
+    if (tier === 'vip') {
+      const dVip = {
+        ballistic: 'proj_vip_04_rail_dart', incendiary: 'proj_vip_03_solar_fireball', cryo: 'proj_vip_08_cryo_shard',
+        volt: 'proj_vip_05_tesla_arc', laser: 'proj_vip_02_laser_pulse', plasma: 'proj_vip_01_plasma_bolt',
+        bio_acid: 'proj_vip_06_cyber_saw', sonic: 'proj_vip_07_sonic_wave', void: 'proj_leg_01_void_vortex',
+        cosmic_omega: 'proj_vip_10_magma_cluster'
+      };
+      return dVip[fam] || 'proj_vip_01_plasma_bolt';
+    }
+    const dStd = {
+      ballistic: idx === 1 ? 'proj_vip_01_plasma_bolt' : 'proj_vip_09_twin_tracer',
+      incendiary: 'proj_vip_03_solar_fireball', cryo: 'proj_vip_08_cryo_shard', volt: 'proj_vip_05_tesla_arc',
+      laser: 'proj_vip_02_laser_pulse', plasma: 'proj_vip_01_plasma_bolt', bio_acid: 'proj_leg_04_venom_acid',
+      sonic: 'proj_vip_07_sonic_wave', void: 'proj_leg_03_emp_pulse', cosmic_omega: 'proj_vip_04_rail_dart'
+    };
+    return dStd[fam] || 'proj_vip_01_plasma_bolt';
   }
 
   if (kind === 'side') {
     if (tier === 'leg') {
-      if (fam === 'void') return 'proj_leg_01_void_vortex';
-      if (fam === 'bio_acid') return 'proj_leg_04_venom_acid';
-      return 'proj_leg_05_crimson_missile';
+      const sLeg = {
+        void: 'proj_leg_01_void_vortex', plasma: 'proj_leg_02_storm_orb', volt: 'proj_leg_03_emp_pulse',
+        bio_acid: 'proj_leg_04_venom_acid', incendiary: 'proj_leg_05_crimson_missile',
+        laser: 'proj_leg_06_solar_lance', cosmic_omega: 'proj_leg_05_crimson_missile',
+        cryo: 'proj_leg_07_prism_shard', sonic: 'proj_leg_07_prism_shard'
+      };
+      return sLeg[fam] || 'proj_leg_05_crimson_missile';
     }
     if (tier === 'vip') {
-      if (fam === 'cryo') return 'proj_vip_08_cryo_shard';
-      if (fam === 'volt') return 'proj_vip_05_tesla_arc';
-      if (fam === 'incendiary') return 'proj_vip_03_solar_fireball';
-      return 'proj_vip_10_magma_cluster';
+      const sVip = {
+        ballistic: 'proj_leg_05_crimson_missile', incendiary: 'proj_vip_10_magma_cluster', cryo: 'proj_vip_08_cryo_shard',
+        volt: 'proj_vip_05_tesla_arc', laser: 'proj_vip_02_laser_pulse', plasma: 'proj_vip_01_plasma_bolt',
+        bio_acid: 'proj_vip_06_cyber_saw', sonic: 'proj_vip_07_sonic_wave', void: 'proj_leg_01_void_vortex',
+        cosmic_omega: 'proj_vip_10_magma_cluster'
+      };
+      return sVip[fam] || 'proj_vip_10_magma_cluster';
     }
-    if (fam === 'cryo') return 'proj_vip_08_cryo_shard';
-    if (fam === 'incendiary') return 'proj_vip_03_solar_fireball';
-    return 'proj_std_02_rocket';
+    const sStd = {
+      ballistic: idx <= 2 ? 'proj_std_02_rocket' : 'proj_std_03_heavy_shell',
+      incendiary: idx === 5 ? 'proj_vip_03_solar_fireball' : 'proj_std_02_rocket',
+      cryo: 'proj_vip_08_cryo_shard', volt: 'proj_vip_05_tesla_arc', laser: 'proj_vip_02_laser_pulse',
+      plasma: 'proj_vip_01_plasma_bolt', bio_acid: 'proj_leg_04_venom_acid', sonic: 'proj_vip_07_sonic_wave',
+      void: 'proj_leg_01_void_vortex', cosmic_omega: 'proj_vip_10_magma_cluster'
+    };
+    return sStd[fam] || 'proj_std_02_rocket';
   }
 
   if (tier === 'leg') {
@@ -241,6 +334,7 @@ export class Vfx3D {
 
     preloadProjectileSprites();
     preloadOverchargeSprites();
+    preloadEnemyProjectileSprites();
 
     this.glowTex = getSoftGlowTexture();
     this.matCache = new Map();
@@ -251,11 +345,11 @@ export class Vfx3D {
     missileGeo.rotateX(-Math.PI / 2);
 
     // Oriented 2D Projectile Plane: flat (+Y normal) with +X nose rotated to -Z forward!
-    const boltPlaneGeo = new THREE.PlaneGeometry(2.55, 2.55);
+    const boltPlaneGeo = new THREE.PlaneGeometry(2.95, 2.95);
     boltPlaneGeo.rotateX(-Math.PI / 2);
     boltPlaneGeo.rotateY(Math.PI / 2);
 
-    const missilePlaneGeo = new THREE.PlaneGeometry(2.45, 2.45);
+    const missilePlaneGeo = new THREE.PlaneGeometry(2.90, 2.90);
     missilePlaneGeo.rotateX(-Math.PI / 2);
     missilePlaneGeo.rotateY(Math.PI / 2);
 
@@ -288,7 +382,7 @@ export class Vfx3D {
         mesh: grp, coreMesh, spriteMesh,
         friendly: true, kind: 'primary', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
-        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0
+        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0, launchTimer: 0, targetVz: 0, isBeam: false
       };
       this._boltsPool.push(slot);
       this.projectiles.push(slot);
@@ -309,26 +403,36 @@ export class Vfx3D {
         mesh: grp, coreMesh, spriteMesh,
         friendly: true, kind: 'side', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
-        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0
+        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0, launchTimer: 0, targetVz: 0, isBeam: false
       };
       this._missilesPool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // 3. Pre-allocated Enemy Plasma Orb Pool (64 slots)
+    // 3. Pre-allocated High-Contrast Enemy & Boss Projectile Pool (64 slots — 6 .webp Sprites + Fallback Orb!)
+    const enemyPlaneGeo = new THREE.PlaneGeometry(2.35, 2.35);
+    enemyPlaneGeo.rotateX(-Math.PI / 2);
+    enemyPlaneGeo.rotateY(Math.PI / 2);
+    const defaultEnemyMat = getEnemyProjectileMaterial('eproj_01_crimson_bolt') || whiteMat;
     this._enemyPool = [];
     for (let i = 0; i < 64; i++) {
       const grp = new THREE.Group();
-      grp.add(new THREE.Mesh(orbRimGeo, rimMat));
+      const orbFallback = new THREE.Group();
+      orbFallback.add(new THREE.Mesh(orbRimGeo, rimMat));
       const mid = new THREE.Mesh(orbMidGeo, this._getBasicMat(0xf43f5e));
-      grp.add(mid);
-      grp.add(new THREE.Mesh(orbCoreGeo, whiteMat));
+      orbFallback.add(mid);
+      orbFallback.add(new THREE.Mesh(orbCoreGeo, whiteMat));
+      const spriteM = new THREE.Mesh(enemyPlaneGeo, defaultEnemyMat);
+      spriteM.visible = false;
+      grp.add(orbFallback, spriteM);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, midMesh: mid, friendly: false, kind: 'enemy', active: false,
+        mesh: grp, orbFallback, midMesh: mid, spriteMesh: spriteM,
+        friendly: false, kind: 'enemy', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
-        damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1, spin: 0
+        damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1, spin: 0,
+        launchTimer: 0, targetVz: 0, isBeam: false, spriteKey: ''
       };
       this._enemyPool.push(slot);
       this.projectiles.push(slot);
@@ -336,10 +440,10 @@ export class Vfx3D {
 
     // 3B. Pre-allocated 3D-Rendered Overcharge Warhead Pool (4 slots — 10 .webp Warheads + Fallback Core!)
     this._overchargePool = [];
-    const ocPlaneGeo = new THREE.PlaneGeometry(4.4, 4.4);
+    const ocPlaneGeo = new THREE.PlaneGeometry(5.2, 5.2);
     ocPlaneGeo.rotateX(-Math.PI / 2);
     ocPlaneGeo.rotateY(Math.PI / 2);
-    const ocGlowGeo = new THREE.PlaneGeometry(3.4, 5.2);
+    const ocGlowGeo = new THREE.PlaneGeometry(4.0, 6.0);
     ocGlowGeo.rotateX(-Math.PI / 2);
     const ocCoreGeo = new THREE.CylinderGeometry(0.38, 0.52, 3.4, 10);
     ocCoreGeo.rotateX(Math.PI / 2);
@@ -578,7 +682,7 @@ export class Vfx3D {
     for (const om of this.orbitalMissiles) { om.active = false; om.mesh.visible = false; om.reticle.visible = false; }
   }
 
-  spawnFriendlyBolt({ x, y, z, vx, vz, damage, colorHex, kind = 'primary', homing = false, pierce = 1, scale = 1.0, spriteKey = null }) {
+  spawnFriendlyBolt({ x, y, z, vx, vz, damage, colorHex, kind = 'primary', homing = false, pierce = 1, scale = 1.0, stretchZ = 1.0, spriteKey = null, launchBoost = false, targetVz = 0, isBeam = false }) {
     const pool = kind === 'side' ? this._missilesPool : this._boltsPool;
     const slot = pool.find((p) => !p.active);
     if (!slot) return null;
@@ -588,6 +692,9 @@ export class Vfx3D {
     slot.vx = vx; slot.vz = vz;
     slot.damage = damage; slot.colorHex = colorHex;
     slot.homing = homing; slot.pierce = pierce;
+    slot.launchTimer = launchBoost ? 0.22 : 0;
+    slot.targetVz = launchBoost ? (targetVz || vz * 2.15) : vz;
+    slot.isBeam = Boolean(isBeam);
 
     const resolvedKey = spriteKey || (kind === 'side' ? 'proj_std_02_rocket' : (kind === 'drone' ? 'proj_vip_01_plasma_bolt' : 'proj_std_01_bullet'));
     const spriteMat = getProjectileSpriteMaterial(resolvedKey);
@@ -602,25 +709,29 @@ export class Vfx3D {
       slot.spriteMesh.material = spriteMat;
       slot.spriteMesh.visible = true;
       slot.coreMesh.visible = false;
-      const s = kind === 'drone' ? scale * 0.78 : scale;
-      slot.mesh.scale.set(s, s, s);
+      const s = kind === 'drone' ? scale * 0.84 : scale;
+      slot.mesh.scale.set(s * (isBeam ? 0.88 : 1.0), s, s * stretchZ);
     } else {
       slot.spriteMesh.visible = false;
       slot.coreMesh.visible = true;
       slot.coreMesh.material = this._getBasicMat(colorHex);
       if (kind === 'side') slot.mesh.scale.setScalar(scale);
-      else slot.mesh.scale.set(scale * 0.85, scale * 0.85, scale * 1.15);
+      else slot.mesh.scale.set(scale * 0.85, scale * 0.85, scale * 1.15 * stretchZ);
+    }
+
+    if (launchBoost) {
+      this.spawnSmoke(x, y, z + 0.35, false, 0.56);
     }
 
     slot.mesh.visible = true;
     return slot;
   }
 
-  spawnOverchargeBlast({ x, y, z, damage, colorHex = 0x38bdf8, chargeRatio = 1.0, overchargeKey = 'oc_01_ballistic', critical = false }) {
+  spawnOverchargeBlast({ x, y, z, vz = -40, damage, colorHex = 0x38bdf8, chargeRatio = 1.0, overchargeKey = 'oc_01_ballistic', critical = false }) {
     const slot = this._overchargePool.find((p) => !p.active) || this._overchargePool[0];
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
-    slot.vx = 0; slot.vz = -66;
+    slot.vx = 0; slot.vz = vz;
     slot.damage = damage;
     slot.colorHex = colorHex;
     slot.pierce = 99;
@@ -703,15 +814,38 @@ export class Vfx3D {
     }
   }
 
-  spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e }) {
+  spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e, spriteKey = 'eproj_01_crimson_bolt', scale = 1.0 }) {
     const slot = this._enemyPool.find((p) => !p.active);
     if (!slot) return null;
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
     slot.vx = vx; slot.vz = vz;
     slot.damage = damage; slot.colorHex = colorHex;
-    slot.midMesh.material = this._getBasicMat(colorHex);
+    slot.spriteKey = spriteKey;
+
+    const mat = getEnemyProjectileMaterial(spriteKey);
+    const useSprite = Boolean(mat && mat.userData.ready);
+    const isOrb = spriteKey === 'eproj_04_plasma_orb';
+    const isLaser = spriteKey === 'eproj_05_laser_needle';
+
+    slot.spin = isOrb ? 6.5 : 0;
     slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
+    slot.spriteMesh.rotation.set(0, 0, 0);
+
+    if (useSprite) {
+      slot.spriteMesh.material = mat;
+      slot.spriteMesh.visible = true;
+      slot.orbFallback.visible = false;
+      const sx = scale * (isOrb ? 0.86 : 1.0);
+      const sz = scale * (isLaser ? 1.55 : (isOrb ? 0.86 : 1.15));
+      slot.mesh.scale.set(sx, scale, sz);
+    } else {
+      slot.spriteMesh.visible = false;
+      slot.orbFallback.visible = true;
+      slot.midMesh.material = this._getBasicMat(colorHex);
+      slot.mesh.scale.setScalar(scale);
+    }
     slot.mesh.visible = true;
     return slot;
   }
@@ -843,9 +977,22 @@ export class Vfx3D {
         p.spriteMesh.rotation.y += p.spin * dt;
       }
 
+      if (p.friendly && p.launchTimer > 0) {
+        p.launchTimer -= stepDt;
+        if (p.launchTimer <= 0) {
+          p.vz = p.targetVz;
+        }
+      } else if (p.friendly && p.kind === 'side' && p.targetVz && Math.abs(p.vz - p.targetVz) > 0.5) {
+        p.vz += (p.targetVz - p.vz) * Math.min(1, 9.0 * stepDt);
+      }
+
       p.x += p.vx * stepDt;
       p.z += p.vz * stepDt;
       p.mesh.position.set(p.x, p.y, p.z);
+
+      if (!p.friendly && p.spriteKey === 'eproj_02_heli_rocket' && Math.random() < 0.22) {
+        this.spawnSmoke(p.x, p.y, p.z - 0.55, false, 0.44);
+      }
 
       if (p.friendly && p.kind === 'side' && Math.random() < 0.16) {
         this.spawnSmoke(p.x, p.y, p.z + 0.5, false, 0.48);

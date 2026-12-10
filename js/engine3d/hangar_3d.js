@@ -8,7 +8,7 @@
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { buildPlayerRig3D, animateDrone3D } from './vehicle_3d_factory.js';
-import { Vfx3D, resolveProjectileSpriteKey } from './vfx_3d.js';
+import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey } from './vfx_3d.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { assets } from '../engine/asset_loader.js';
@@ -83,6 +83,8 @@ export class Hangar3D {
     this.priCd = 0;
     this.sideCd = 0.4;
     this.droneCd = 0.55;
+    this.overchargeDemoCd = 1.6;
+    this.focusSlot = 'primary';
     this.weldTimer = 0.8;
   }
 
@@ -151,7 +153,9 @@ export class Hangar3D {
     window.addEventListener('touchend', this._onUp);
   }
 
-  _rebuildCar(playerState, previewOverrides = null) {
+  _rebuildCar(playerState, previewOverrides = null, focusSlot = null) {
+    if (focusSlot) this.focusSlot = focusSlot;
+    this.overchargeDemoCd = 1.1;
     while (this.carHolder.children.length > 0) {
       const ch = this.carHolder.children[0];
       disposeDisposable(ch);
@@ -172,10 +176,10 @@ export class Hangar3D {
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
   }
 
-  async start(playerState, previewOverrides = null) {
+  async start(playerState, previewOverrides = null, focusSlot = null) {
     const eq = { ...(playerState?.equipped || {}), ...(previewOverrides || {}) };
     await Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eq)]);
-    this._rebuildCar(playerState, previewOverrides);
+    this._rebuildCar(playerState, previewOverrides, focusSlot);
     this.vfx.reset();
     if (!this.active) {
       this.active = true;
@@ -184,8 +188,9 @@ export class Hangar3D {
     }
   }
 
-  updateLoadout(playerState, previewOverrides = null) {
-    this._rebuildCar(playerState, previewOverrides);
+  updateLoadout(playerState, previewOverrides = null, focusSlot = null) {
+    this._rebuildCar(playerState, previewOverrides, focusSlot);
+    this.vfx.reset();
   }
 
   stop() {
@@ -246,50 +251,112 @@ export class Hangar3D {
       this.carHolder.position.x = swayX;
       this.rig.chassis.rotation.z = -(swayX - prevX) * 2.2;
 
+      const focus = this.focusSlot || 'primary';
+      const allowPri = focus === 'primary' || focus === 'car' || focus === 'armor';
+      const allowSide = focus === 'side' || focus === 'armor';
+      const allowDrone = focus === 'drone' || focus === 'car';
+
+      // Periodic Overcharge Warhead Showcase when browsing Cars tab!
+      if (focus === 'car' && this.loadout?.car) {
+        this.overchargeDemoCd -= dt;
+        if (this.overchargeDemoCd <= 0) {
+          this.overchargeDemoCd = 4.2;
+          const ocKey = resolveOverchargeKey(this.loadout.car);
+          const turretY = this.rig.turretGroup ? this.rig.turretGroup.position.y + 0.24 : 1.35;
+          const wz = 1.4 + this.rig.turretBaseZ - 1.25;
+          this.vfx.spawnMuzzleFlash(swayX, turretY, wz, 0xfacc15, 1.85);
+          this.vfx.spawnOverchargeBlast({
+            x: swayX, y: turretY, z: wz, vz: -13.5,
+            damage: 120, colorHex: 0xfacc15, chargeRatio: 1.0,
+            overchargeKey: ocKey, critical: true
+          });
+        }
+      }
+
+      // Pulse protective Energy Shield Dome when browsing Armor tab!
+      if (this.rig.shieldDome && this.rig.shieldRing) {
+        if (focus === 'armor') {
+          const sp = 0.22 + Math.sin(this.phase * 4.5) * 0.08;
+          this.rig.shieldDome.material.opacity = sp;
+          this.rig.shieldRing.material.opacity = 0.65;
+          this.rig.shieldRing.rotation.y += 2.2 * dt;
+        } else {
+          this.rig.shieldDome.material.opacity = 0;
+          this.rig.shieldRing.material.opacity = 0;
+        }
+      }
+
       const pri = this.loadout?.primary;
-      if (pri) {
+      if (pri && allowPri) {
         this.priCd -= dt;
         if (this.priCd <= 0) {
           const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
-          this.priCd = 1 / Math.min(8.5, pri.stats.fireRate || 5.5);
+          const rateCap = focus === 'car' ? 2.6 : 5.2;
+          this.priCd = 1 / Math.min(rateCap, pri.stats.fireRate || 4.8);
           const colHex = parseInt(pat.color.replace('#', ''), 16);
           const spriteKey = resolveProjectileSpriteKey(pri, 'primary', pat.familyId);
+          const fam = pat.familyId || pri.vfxFamily || 'ballistic';
+          const isBeam = fam === 'laser' || fam === 'volt' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance' || spriteKey === 'proj_vip_04_rail_dart';
+          const spd = isBeam ? 24 : 18.5;
           const spreads = pat.spreadAngles.length > 3 ? [-0.10, 0, 0.10] : pat.spreadAngles;
           const turretY = this.rig.turretGroup ? this.rig.turretGroup.position.y : 1.16;
           for (const pt of this.rig.muzzleLocalPts) {
             const wx = swayX + pt.x, wy = turretY + pt.y, wz = 1.4 + this.rig.turretBaseZ + pt.z;
-            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.85);
+            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
             for (const ang of spreads) {
-              this.vfx.spawnFriendlyBolt({ x: wx, y: wy, z: wz, vx: Math.sin(ang) * 20, vz: -38, damage: 25, colorHex: colHex, kind: 'primary', scale: 0.92, spriteKey });
+              this.vfx.spawnFriendlyBolt({
+                x: wx, y: wy, z: wz, vx: Math.sin(ang) * 11, vz: -spd,
+                damage: 25, colorHex: colHex, kind: 'primary',
+                scale: 1.08, stretchZ: isBeam ? 1.80 : 1.0, isBeam,
+                spriteKey
+              });
             }
           }
         }
       }
 
       const side = this.loadout?.side;
-      if (side && this.rig.sideLocalPts.length) {
+      if (side && allowSide && this.rig.sideLocalPts.length) {
         this.sideCd -= dt;
         if (this.sideCd <= 0) {
           const pat = resolveWeaponPattern(side, this.loadout.sideLv);
-          this.sideCd = 1 / (side.stats.fireRate || 2.2);
+          this.sideCd = 1 / Math.min(3.4, side.stats.fireRate || 2.2);
           const colHex = parseInt(pat.color.replace('#', ''), 16);
           const spriteKey = resolveProjectileSpriteKey(side, 'side', pat.familyId);
-          for (const pt of this.rig.sideLocalPts) {
-            this.vfx.spawnFriendlyBolt({ x: swayX + pt.x, y: pt.y, z: 1.4 + pt.z, vx: 0, vz: -32, damage: 24, colorHex: colHex, kind: 'side', scale: 0.88, spriteKey });
-          }
+          const isSideBeam = side.vfxFamily === 'laser' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance';
+          this.rig.sideLocalPts.forEach((pt, idx) => {
+            const wx = swayX + pt.x, wy = pt.y, wz = 1.4 + pt.z;
+            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
+            this.vfx.spawnFriendlyBolt({
+              x: wx, y: wy, z: wz,
+              vx: (idx === 0 ? -1 : 1) * 1.4,
+              vz: isSideBeam ? -22 : -9.5,
+              targetVz: isSideBeam ? -22 : -18.5,
+              launchBoost: !isSideBeam,
+              damage: 26, colorHex: colHex, kind: 'side',
+              scale: 1.12, stretchZ: isSideBeam ? 1.75 : 1.0, isBeam: isSideBeam,
+              spriteKey
+            });
+          });
         }
       }
 
       const drone = this.loadout?.drone;
-      if (drone && this.rig.droneGroup) {
+      if (drone && allowDrone && this.rig.droneGroup) {
         this.droneCd -= dt;
         if (this.droneCd <= 0) {
-          this.droneCd = 1 / Math.min(4.5, drone.stats?.fireRate || 2.6);
+          this.droneCd = 1 / Math.min(3.8, drone.stats?.fireRate || 2.6);
           const dp = this.rig.droneGroup.position;
           const wx = swayX + dp.x, wy = dp.y, wz = 1.4 + dp.z - 0.55;
           const spriteKey = resolveProjectileSpriteKey(drone, 'drone', drone.vfxFamily);
-          this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.7);
-          this.vfx.spawnFriendlyBolt({ x: wx, y: wy, z: wz, vx: 0, vz: -36, damage: 18, colorHex: 0x22d3ee, kind: 'drone', scale: 0.85, spriteKey });
+          const isDrnBeam = drone.vfxFamily === 'laser' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance';
+          this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.8);
+          this.vfx.spawnFriendlyBolt({
+            x: wx, y: wy, z: wz, vx: 0, vz: isDrnBeam ? -22 : -17,
+            damage: 22, colorHex: 0x22d3ee, kind: 'drone',
+            scale: 1.05, stretchZ: isDrnBeam ? 1.70 : 1.0, isBeam: isDrnBeam,
+            spriteKey
+          });
         }
       }
 
@@ -303,8 +370,9 @@ export class Hangar3D {
         tg.mesh.position.y = 1.25 + Math.sin(this.phase * 3.5 + tg.x) * 0.22;
         for (const p of this.vfx.projectiles) {
           if (!p.active || !p.friendly) continue;
-          if (Math.abs(p.x - tg.x) < 0.95 && Math.abs(p.z - tg.z) < 1.1) {
-            p.active = false; p.mesh.visible = false;
+          const hitPad = p.kind === 'overcharge' ? 1.65 : 0.95;
+          if (Math.abs(p.x - tg.x) < hitPad && Math.abs(p.z - tg.z) < 1.3) {
+            if (p.kind !== 'overcharge') { p.active = false; p.mesh.visible = false; }
             tg.hp -= p.damage;
             this.vfx.spawnSparks(tg.x, tg.mesh.position.y, tg.z, p.colorHex, 3);
             if (tg.hp <= 0) {
