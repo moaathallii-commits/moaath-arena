@@ -20,7 +20,8 @@ const EMPTY_MANIFEST = () => ({
   supports: {},
   bosses: {},
   raid_bosses: {},
-  enemies: {}
+  enemies: {},
+  overcharge: {}
 });
 
 class ModelLoader3D {
@@ -49,7 +50,8 @@ class ModelLoader3D {
             supports: json.supports || {},
             bosses: json.bosses || {},
             raid_bosses: json.raid_bosses || {},
-            enemies: json.enemies || {}
+            enemies: json.enemies || {},
+            overcharge: json.overcharge || {}
           };
         }
       } catch {

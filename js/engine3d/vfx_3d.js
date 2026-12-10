@@ -33,6 +33,78 @@ const PROJ_SPRITE_PATHS = Object.freeze({
   proj_leg_07_prism_shard:    'assets/sprites/projectiles/proj_leg_07_prism_shard.webp'
 });
 
+const OVERCHARGE_SPRITE_PATHS = Object.freeze({
+  oc_01_ballistic:    'assets/sprites/overcharge/oc_01_ballistic.webp',
+  oc_02_incendiary:   'assets/sprites/overcharge/oc_02_incendiary.webp',
+  oc_03_cryo:         'assets/sprites/overcharge/oc_03_cryo.webp',
+  oc_04_volt:         'assets/sprites/overcharge/oc_04_volt.webp',
+  oc_05_laser:        'assets/sprites/overcharge/oc_05_laser.webp',
+  oc_06_plasma:       'assets/sprites/overcharge/oc_06_plasma.webp',
+  oc_07_bio_acid:     'assets/sprites/overcharge/oc_07_bio_acid.webp',
+  oc_08_sonic:        'assets/sprites/overcharge/oc_08_sonic.webp',
+  oc_09_void:         'assets/sprites/overcharge/oc_09_void.webp',
+  oc_10_cosmic_omega: 'assets/sprites/overcharge/oc_10_cosmic_omega.webp'
+});
+
+const FAMILY_TO_OVERCHARGE = Object.freeze({
+  ballistic:    'oc_01_ballistic',
+  incendiary:   'oc_02_incendiary',
+  cryo:         'oc_03_cryo',
+  volt:         'oc_04_volt',
+  laser:        'oc_05_laser',
+  plasma:       'oc_06_plasma',
+  bio_acid:     'oc_07_bio_acid',
+  sonic:        'oc_08_sonic',
+  void:         'oc_09_void',
+  cosmic_omega: 'oc_10_cosmic_omega'
+});
+
+const _overchargeMatCache = new Map();
+let _preloadedOvercharge = false;
+
+function getOverchargeSpriteMaterial(key) {
+  if (!key || !OVERCHARGE_SPRITE_PATHS[key]) return null;
+  if (_overchargeMatCache.has(key)) return _overchargeMatCache.get(key);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 1.0,
+    alphaTest: 0.03,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  mat.userData.ready = false;
+  _overchargeMatCache.set(key, mat);
+  _spriteTexLoader.load(
+    OVERCHARGE_SPRITE_PATHS[key],
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      mat.map = tex;
+      mat.userData.ready = true;
+      mat.needsUpdate = true;
+    },
+    undefined,
+    () => { mat.userData.ready = false; }
+  );
+  return mat;
+}
+
+export function preloadOverchargeSprites() {
+  if (_preloadedOvercharge) return;
+  _preloadedOvercharge = true;
+  for (const key of Object.keys(OVERCHARGE_SPRITE_PATHS)) {
+    getOverchargeSpriteMaterial(key);
+  }
+}
+
+export function resolveOverchargeKey(car) {
+  const fam = car?.vfxFamily || 'ballistic';
+  if (car?.tier === 'leg' && (car?.index === 3 || car?.index === 6)) return 'oc_10_cosmic_omega';
+  return FAMILY_TO_OVERCHARGE[fam] || 'oc_01_ballistic';
+}
+
 const SPINNING_SPRITES = new Set([
   'proj_vip_06_cyber_saw',
   'proj_leg_01_void_vortex',
@@ -168,6 +240,7 @@ export class Vfx3D {
     this.scene.add(this.group);
 
     preloadProjectileSprites();
+    preloadOverchargeSprites();
 
     this.glowTex = getSoftGlowTexture();
     this.matCache = new Map();
@@ -261,38 +334,58 @@ export class Vfx3D {
       this.projectiles.push(slot);
     }
 
-    // 3B. Pre-allocated Tactical Overcharge Blast Mega-Projectile Pool (4 slots — Zero-Alloc!)
+    // 3B. Pre-allocated 3D-Rendered Overcharge Warhead Pool (4 slots — 10 .webp Warheads + Fallback Core!)
     this._overchargePool = [];
-    const ocCoreGeo = new THREE.CylinderGeometry(0.42, 0.56, 3.6, 12);
+    const ocPlaneGeo = new THREE.PlaneGeometry(4.4, 4.4);
+    ocPlaneGeo.rotateX(-Math.PI / 2);
+    ocPlaneGeo.rotateY(Math.PI / 2);
+    const ocGlowGeo = new THREE.PlaneGeometry(3.4, 5.2);
+    ocGlowGeo.rotateX(-Math.PI / 2);
+    const ocCoreGeo = new THREE.CylinderGeometry(0.38, 0.52, 3.4, 10);
     ocCoreGeo.rotateX(Math.PI / 2);
-    const ocShellGeo = new THREE.CylinderGeometry(0.88, 1.05, 4.1, 12, 1, true);
-    ocShellGeo.rotateX(Math.PI / 2);
-    const ocNoseGeo = new THREE.SphereGeometry(0.72, 10, 10);
-    const ocShellMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8, transparent: true, opacity: 0.68,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
-    });
     const ocCoreMat = new THREE.MeshBasicMaterial({
-      color: 0xfef08a, transparent: true, opacity: 0.96,
+      color: 0xfef08a, transparent: true, opacity: 0.92,
       blending: THREE.AdditiveBlending, depthWrite: false
     });
+    const defaultOcMat = getOverchargeSpriteMaterial('oc_01_ballistic') || ocCoreMat;
     for (let i = 0; i < 4; i++) {
       const grp = new THREE.Group();
-      const coreM = new THREE.Mesh(ocCoreGeo, ocCoreMat);
-      const shellM = new THREE.Mesh(ocShellGeo, ocShellMat);
-      const noseM = new THREE.Mesh(ocNoseGeo, ocCoreMat);
-      noseM.position.z = -1.75;
-      grp.add(coreM, shellM, noseM);
+      const spriteM = new THREE.Mesh(ocPlaneGeo, defaultOcMat);
+      spriteM.position.y = 0.08;
+      const glowMat = new THREE.MeshBasicMaterial({
+        map: this.glowTex, color: 0x38bdf8, transparent: true, opacity: 0.58,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const glowM = new THREE.Mesh(ocGlowGeo, glowMat);
+      glowM.position.y = -0.05;
+      const fallbackM = new THREE.Mesh(ocCoreGeo, ocCoreMat);
+      fallbackM.visible = false;
+      grp.add(glowM, spriteM, fallbackM);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, coreMesh: coreM, shellMesh: shellM,
+        mesh: grp, spriteMesh: spriteM, glowMesh: glowM, glowMat, coreMesh: fallbackM,
         friendly: true, kind: 'overcharge', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0x38bdf8, homing: false, pierce: 99, spin: 0, hitIds: new Set()
       };
       this._overchargePool.push(slot);
       this.projectiles.push(slot);
+    }
+
+    // 3C. Pooled 3D Chain-Lightning Arcs (Volt-05 4s Transformation — Zero-Alloc!)
+    this.lightningArcs = [];
+    const arcGeo = new THREE.PlaneGeometry(0.42, 1.0);
+    arcGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const m = new THREE.Mesh(arcGeo, mat);
+      m.visible = false;
+      this.group.add(m);
+      this.lightningArcs.push({ mesh: m, mat, active: false, life: 0, maxLife: 0.16 });
     }
 
     // 4. Pre-allocated Muzzle Flash Pool (20 slots)
@@ -423,7 +516,36 @@ export class Vfx3D {
     beamGrp.visible = false;
     this.group.add(beamGrp);
 
-    return { hole, emp, beamGrp, beamMat: bMat };
+    // D. Steerable Continuous Railgun Beam (Saqr 4s Transformation!)
+    const railgun = new THREE.Group();
+    const rgCoreGeo = new THREE.PlaneGeometry(1.15, 58);
+    rgCoreGeo.rotateX(-Math.PI / 2);
+    const rgCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const rgCore = new THREE.Mesh(rgCoreGeo, rgCoreMat);
+    rgCore.position.set(0, 1.25, -30);
+    const rgOuterGeo = new THREE.PlaneGeometry(2.65, 58);
+    rgOuterGeo.rotateX(-Math.PI / 2);
+    const rgOuterMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const rgOuter = new THREE.Mesh(rgOuterGeo, rgOuterMat);
+    rgOuter.position.set(0, 1.20, -30);
+    railgun.add(rgOuter, rgCore);
+    railgun.visible = false;
+    this.group.add(railgun);
+
+    // E. Jet Inferno Afterburner Flaming Corridor (Rakan 4s Transformation!)
+    const napalm = new THREE.Group();
+    const npGeo = new THREE.PlaneGeometry(5.6, 22);
+    npGeo.rotateX(-Math.PI / 2);
+    const npMat = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0xf97316, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const npFront = new THREE.Mesh(npGeo, npMat);
+    npFront.position.set(0, 0.35, -9.5);
+    const npBack = new THREE.Mesh(npGeo, npMat);
+    npBack.position.set(0, 0.25, 8.5);
+    napalm.add(npFront, npBack);
+    napalm.visible = false;
+    this.group.add(napalm);
+
+    return { hole, emp, beamGrp, beamMat: bMat, railgun, rgOuterMat, napalm, npMat };
   }
 
   _getBasicMat(hexColor) {
@@ -435,6 +557,13 @@ export class Vfx3D {
 
   reset() {
     for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
+    for (const a of this.lightningArcs) {
+      if (!a.active) continue;
+      a.life -= dt;
+      a.mat.opacity = Math.max(0, a.life / a.maxLife);
+      if (a.life <= 0) { a.active = false; a.mesh.visible = false; }
+    }
+
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
     for (const s of this.smoke) { s.active = false; s.mesh.visible = false; }
     for (const e of this.explosions) { e.active = false; e.mesh.visible = false; }
@@ -442,7 +571,10 @@ export class Vfx3D {
     this.ultEffects.hole.visible = false;
     this.ultEffects.emp.visible = false;
     this.ultEffects.beamGrp.visible = false;
+    this.ultEffects.railgun.visible = false;
+    this.ultEffects.napalm.visible = false;
     this.activeUlt = null;
+    for (const a of this.lightningArcs) { a.active = false; a.mesh.visible = false; }
     for (const om of this.orbitalMissiles) { om.active = false; om.mesh.visible = false; om.reticle.visible = false; }
   }
 
@@ -484,21 +616,91 @@ export class Vfx3D {
     return slot;
   }
 
-  spawnOverchargeBlast({ x, y, z, damage, colorHex = 0x38bdf8, chargeRatio = 1.0 }) {
+  spawnOverchargeBlast({ x, y, z, damage, colorHex = 0x38bdf8, chargeRatio = 1.0, overchargeKey = 'oc_01_ballistic', critical = false }) {
     const slot = this._overchargePool.find((p) => !p.active) || this._overchargePool[0];
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
-    slot.vx = 0; slot.vz = -74;
+    slot.vx = 0; slot.vz = -66;
     slot.damage = damage;
     slot.colorHex = colorHex;
     slot.pierce = 99;
     slot.hitIds.clear();
-    const sc = 0.78 + chargeRatio * 0.62;
-    slot.mesh.scale.set(sc, sc, sc * 1.15);
-    slot.mesh.position.set(x, y, z);
+
+    const mat = getOverchargeSpriteMaterial(overchargeKey);
+    const ready = Boolean(mat && mat.userData.ready);
+    if (ready) {
+      slot.spriteMesh.material = mat;
+      slot.spriteMesh.visible = true;
+      slot.coreMesh.visible = false;
+    } else {
+      slot.spriteMesh.visible = false;
+      slot.coreMesh.visible = true;
+    }
+    slot.glowMat.color.setHex(critical ? 0xfacc15 : colorHex);
+    slot.glowMat.opacity = critical ? 0.78 : 0.48;
+
+    const sc = (0.76 + chargeRatio * 0.44) * (critical ? 1.16 : 1.0);
+    slot.mesh.scale.set(sc, sc, sc);
+    slot.mesh.position.set(x, y + 0.15, z);
     slot.mesh.rotation.set(0, 0, 0);
     slot.mesh.visible = true;
     return slot;
+  }
+
+  spawnSingleOrbitalMissile(tx, tz, onImpact = null) {
+    const slot = this.orbitalMissiles.find((m) => !m.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.delay = 0.28;
+    slot.tx = tx;
+    slot.tz = tz;
+    slot.y = 30;
+    slot.vy = 66;
+    slot.onImpact = onImpact;
+    slot.mesh.position.set(tx, slot.y, tz);
+    slot.mesh.visible = false;
+    slot.reticle.position.set(tx, 0.08, tz);
+    slot.reticle.scale.setScalar(1.25);
+    slot.reticle.visible = true;
+  }
+
+  spawnLightningArc(x1, z1, x2, z2, colorHex = 0x22d3ee) {
+    const slot = this.lightningArcs.find((a) => !a.active) || this.lightningArcs[0];
+    const dx = x2 - x1, dz = z2 - z1;
+    const dist = Math.max(0.5, Math.hypot(dx, dz));
+    slot.active = true;
+    slot.life = 0.16;
+    slot.maxLife = 0.16;
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = 0.95;
+    slot.mesh.position.set((x1 + x2) * 0.5, 1.35, (z1 + z2) * 0.5);
+    slot.mesh.rotation.set(0, Math.atan2(dx, dz), 0);
+    slot.mesh.scale.set(1.0 + Math.random() * 0.45, 1, dist);
+    slot.mesh.visible = true;
+  }
+
+  setTransformVisual(type, active, px, pz, colorHex = 0xfacc15) {
+    this.ultEffects.railgun.visible = active && type === 'railgun_beam';
+    this.ultEffects.napalm.visible = active && type === 'napalm_wave';
+    this.ultEffects.emp.visible = active && type === 'emp_dome';
+    this.ultEffects.hole.visible = active && type === 'supernova_hole';
+    if (!active) return;
+
+    const pulse = 0.85 + Math.sin(performance.now() * 0.03) * 0.2;
+    if (type === 'railgun_beam') {
+      this.ultEffects.railgun.position.set(px, 0, pz);
+      this.ultEffects.railgun.scale.set(pulse, 1, 1);
+    } else if (type === 'napalm_wave') {
+      this.ultEffects.napalm.position.set(px, 0, pz);
+      this.ultEffects.npMat.opacity = 0.55 + Math.sin(performance.now() * 0.035) * 0.22;
+    } else if (type === 'emp_dome') {
+      this.ultEffects.emp.position.set(px, 0.22, pz);
+      this.ultEffects.emp.rotation.y += 0.08;
+      this.ultEffects.emp.scale.setScalar(0.92 + Math.sin(performance.now() * 0.02) * 0.1);
+    } else if (type === 'supernova_hole') {
+      this.ultEffects.hole.position.set(0, 2.2, -14.5);
+      this.ultEffects.hole.rotation.y += 0.09;
+    }
   }
 
   spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e }) {
@@ -649,8 +851,7 @@ export class Vfx3D {
         this.spawnSmoke(p.x, p.y, p.z + 0.5, false, 0.48);
       }
       if (p.friendly && p.kind === 'overcharge') {
-        p.mesh.rotation.z += 12 * dt;
-        if (Math.random() < 0.55) this.spawnSparks(p.x, p.y, p.z + 1.2, 0x38bdf8, 1);
+        if (Math.random() < 0.65) this.spawnSparks(p.x, p.y, p.z + 1.5, p.colorHex, 1);
       }
 
       if (p.z < -88 || p.z > 22 || Math.abs(p.x) > 12) {

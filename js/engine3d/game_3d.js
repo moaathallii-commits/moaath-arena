@@ -11,13 +11,13 @@
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
-import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, animateDrone3D } from './vehicle_3d_factory.js';
-import { Vfx3D, resolveProjectileSpriteKey } from './vfx_3d.js';
+import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, buildWreckMesh3D, animateDrone3D } from './vehicle_3d_factory.js';
+import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey } from './vfx_3d.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
-import { t } from '../config/i18n.js';
+import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcScaledPower } from '../config/catalog.js';
+import { calcScaledPower, getOverchargeSpecs } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { getUltCooldownForCast } from '../config/commanders.js';
 import { assets } from '../engine/asset_loader.js';
@@ -32,6 +32,8 @@ const ENEMY_SPECS = {
   mine:       { hp: 28,  speed: 17, dmg: 22, coins: 2, rx: 0.72, rz: 0.72, fires: false },
   barrel:     { hp: 18,  speed: 17, dmg: 14, coins: 1, rx: 0.72, rz: 0.72, fires: false, explosive: true },
   barrier:    { hp: 55,  speed: 17, dmg: 18, coins: 1, rx: 1.15, rz: 0.65, fires: false, destructible: true },
+  fuel_truck: { hp: 135, speed: 11, dmg: 28, coins: 7, rx: 1.18, rz: 2.15, fires: false, armored: true, explosive: true, fuelTanker: true },
+  ally_rescue:{ hp: 9999, speed: 8.5, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
 
@@ -170,10 +172,25 @@ export class Game3D {
     this.dragAnchorCarX = 0;
     this.hasTouchedToSteer = false;
 
-    // Tactical Lift-Finger Bullet-Time Charge (Decision 12: 0.35x slow-mo up to 2.5s, 6s CD)
+    // Upgradeable Overcharge Capacitor (Lv.1-Lv.10: 1..10 uses/run, 3.8s -> 2.0s charge, 7s CD)
+    this.overchargeSpecs = getOverchargeSpecs(1);
+    this.overchargeUsesLeft = 1;
+    this.overchargeMaxUses = 1;
     this.liftChargeActive = false;
     this.liftChargeTime = 0;
     this.liftChargeCooldown = 0;
+
+    // 4-Second Cinematic Commander Transformation Mode (Decisions 13 & 14)
+    this.cmdTransform = null;
+
+    // Phase B Stage Telemetry (3-Wave 90s Rhythm + 4 Medals + Rescues + Chain Kills)
+    this.wavePhase = 1;
+    this.enemiesSpawned = 0;
+    this.rescuesSpawned = 0;
+    this.rescuesCompleted = 0;
+    this.rescueSpawnTimer = 22;
+    this.damageTaken = 0;
+    this.chainKills = 0;
 
     // Shared Pickup Geometries & Materials (Zero per-pickup GPU material leak!)
     this.coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
@@ -265,10 +282,11 @@ export class Game3D {
       this.pointerActive = false;
       this.hittingRailSide = 0;
 
-      // Decision 12: Lifting steering finger enters Tactical 0.35x Bullet-Time Overcharge (6s smart CD)!
+      // Decision 12: Lifting steering finger enters Tactical 0.35x Bullet-Time Overcharge (uses & charge time via Capacitor Lv.1..10)!
       if (
         this.running && !this.paused && this.introTimer <= 0 &&
         this.finisherTimer <= 0 && this.hasTouchedToSteer &&
+        this.overchargeUsesLeft > 0 && !this.cmdTransform?.active &&
         this.liftChargeCooldown <= 0 && !this.liftChargeActive
       ) {
         this.liftChargeActive = true;
@@ -319,6 +337,14 @@ export class Game3D {
     this.liftChargeTime = 0;
     this.liftChargeCooldown = 0;
     this.hasTouchedToSteer = false;
+    this.cmdTransform = null;
+    this.wavePhase = 1;
+    this.enemiesSpawned = 0;
+    this.rescuesSpawned = 0;
+    this.rescuesCompleted = 0;
+    this.rescueSpawnTimer = 22;
+    this.damageTaken = 0;
+    this.chainKills = 0;
     if (this.overlayCtx) this.overlayCtx.clearRect(0, 0, this.width, this.height);
   }
 
@@ -365,6 +391,11 @@ export class Game3D {
     this.openingShield = Math.round(this.maxHp * (commander?.passive?.openingShieldPct || 0));
     this.maxNitro = car?.stats?.nitroCap || 100;
     this.nitro = Math.round(this.maxNitro * 0.5);
+
+    const capLv = this.isPrologue ? 10 : Number(playerState?.overchargeCapacitorLevel || 1);
+    this.overchargeSpecs = getOverchargeSpecs(capLv);
+    this.overchargeMaxUses = this.overchargeSpecs.maxUses;
+    this.overchargeUsesLeft = this.overchargeMaxUses;
 
     this.playerRig = buildPlayerRig3D(this.loadout, this.quality.pointLights);
     this.entityGroup.add(this.playerRig.root);
@@ -518,86 +549,245 @@ export class Game3D {
     this.ultChargeSec = 0;
     this.ultCommsFired = false;
 
+    // Cancel any lift-charge cleanly when activating Ultimate Transformation
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+
     audio.playUltimate(cmd.ultimateType);
     audio.speakCommander(cmd);
     haptics.heavy();
-    this.shakeMs = 340;
+    this.shakeMs = 360;
 
     const accentHex = parseInt((cmd.accentColor || '#facc15').replace('#', ''), 16);
-    if (cmd.ultimateType === 'orbital_missiles') {
-      // Tariq's Upgraded 10-Rocket Falling 3D Orbital Missile Barrage!
-      const targets = [];
-      for (const e of this.enemies) {
-        if (e.active && !e.civilian && targets.length < 7) targets.push({ x: e.x, z: e.z });
-      }
-      if (this.boss?.active) {
-        targets.unshift({ x: this.boss.x, z: this.boss.z });
-        targets.push({ x: this.boss.x - 1.8, z: this.boss.z + 0.5 }, { x: this.boss.x + 1.8, z: this.boss.z + 0.5 });
-      }
-      this.vfx.spawnOrbitalBarrage(targets, (ix, iz) => {
-        this.road.addScorchMark(ix, iz, 3.0);
-        audio.playExplosion(false);
-        haptics.medium();
-        this.shakeMs = Math.max(this.shakeMs, 160);
-      });
-    } else {
-      this.vfx.spawnUltimateEffect3D(cmd.ultimateType, this.px, this.pz, accentHex, 2.2);
-    }
-
-    if (cmd.ultimateType === 'emp_dome') {
-      this.empDomeTimer = 4.5;
-      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.25);
-    } else if (cmd.ultimateType === 'time_dilation') {
-      this.timeDilationTimer = 5.0;
-    }
-
-    if (cmd.ultimateType === 'emp_dome' || cmd.ultimateType === 'time_dilation' || cmd.ultimateType === 'supernova_hole') {
-      for (const p of this.vfx.projectiles) if (!p.friendly) { p.active = false; p.mesh.visible = false; }
-    }
-
     const priDmg = calcScaledPower(this.loadout.primary?.stats?.damage || 16, this.loadout.primaryLv);
     const dmgScale = Math.max(1, priDmg / 16);
     const offenseMult = 1 + (this.loadout.cmdTree.offense || 0) * 0.10 + (this.loadout.cmdStrikeLv - 1) * 0.04;
     const totalDmg = Math.round((cmd.ultimateBaseDamage || 240) * dmgScale * offenseMult * (cmd.passive?.ultDmgMult || 1));
 
-    for (const e of this.enemies) {
-      if (e.active && !e.civilian) {
-        e.hp -= totalDmg;
-        this.vfx.spawnExplosion(e.x, 0.9, e.z, accentHex, false);
-        if (e.hp <= 0) this._killEnemy(e);
-      }
+    // Decisions 13 & 14: 4-Second Extended Cinematic Transformation Mode (Kronos passive extends +20%!)
+    const durMult = (cmd.passive?.ultDurationMult || 1.0) * (1 + (this.loadout.cmdTree.duration_range || 0) * 0.08);
+    const transformDur = Number((4.0 * durMult).toFixed(2));
+
+    this.cmdTransform = {
+      active: true,
+      type: cmd.ultimateType,
+      cmd,
+      colorHex: accentHex,
+      timer: transformDur,
+      maxTimer: transformDur,
+      tickCd: 0.05,
+      totalDmg,
+      perTickDmg: Math.round(totalDmg * 0.24)
+    };
+
+    // Immediate activation perks per Commander
+    if (cmd.ultimateType === 'emp_dome') {
+      this.empDomeTimer = transformDur;
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.22);
+      for (const p of this.vfx.projectiles) if (!p.friendly) { p.active = false; p.mesh.visible = false; }
+    } else if (cmd.ultimateType === 'time_dilation') {
+      this.timeDilationTimer = transformDur;
+      for (const p of this.vfx.projectiles) if (!p.friendly) { p.active = false; p.mesh.visible = false; }
+    } else if (cmd.ultimateType === 'supernova_hole') {
+      for (const p of this.vfx.projectiles) if (!p.friendly) { p.active = false; p.mesh.visible = false; }
     }
-    if (this.boss && this.boss.active) {
-      const bDmg = this.isPrologue ? this.boss.hp + 500 : Math.round(totalDmg * 1.45);
-      this._damageBossSplash(bDmg, accentHex);
-    }
+
+    this.vfx.setTransformVisual(cmd.ultimateType, true, this.px, this.pz, accentHex);
+    this._addFloat3D(this.px, 2.3, this.pz - 1.2, `⚡ ${localizeName(cmd).split('-')[0].trim()}!`, cmd.accentColor || '#facc15', false);
     return true;
   }
 
+  _updateCmdTransform(dt) {
+    const tr = this.cmdTransform;
+    if (!tr || !tr.active) return;
+
+    tr.timer -= dt;
+    this.vfx.setTransformVisual(tr.type, true, this.px, this.pz, tr.colorHex);
+
+    // Continuous per-frame physics effects
+    if (tr.type === 'emp_dome') {
+      // Reflect enemy bullets northward as friendly cyan bolts + ram-destroy enemies!
+      for (const p of this.vfx.projectiles) {
+        if (!p.active || p.friendly) continue;
+        if (Math.hypot(p.x - this.px, p.z - this.pz) < 3.4) {
+          p.active = false; p.mesh.visible = false;
+          this.vfx.spawnFriendlyBolt({
+            x: p.x, y: p.y, z: p.z, vx: (p.x - this.px) * 4, vz: -70,
+            damage: Math.max(40, tr.perTickDmg * 0.8), colorHex: 0x38bdf8, kind: 'drone',
+            spriteKey: 'proj_vip_01_plasma_bolt', scale: 1.05
+          });
+          this.vfx.spawnSparks(p.x, 1.0, p.z, 0x38bdf8, 3);
+        }
+      }
+      for (const e of this.enemies) {
+        if (!e.active || e.civilian || e.rescue || e.airborne) continue;
+        if (Math.hypot(e.x - this.px, e.z - this.pz) < 3.3) {
+          e.hp = 0;
+          this._killEnemy(e, true);
+        }
+      }
+    } else if (tr.type === 'supernova_hole') {
+      // Pull enemies & bullets into the Black Hole at (0, -14.5)!
+      const hx = 0, hz = -14.5;
+      for (const p of this.vfx.projectiles) {
+        if (!p.active || p.friendly) continue;
+        p.x += (hx - p.x) * Math.min(1, 7 * dt);
+        p.z += (hz - p.z) * Math.min(1, 7 * dt);
+        if (Math.hypot(p.x - hx, p.z - hz) < 2.2) { p.active = false; p.mesh.visible = false; }
+      }
+      for (const e of this.enemies) {
+        if (!e.active || e.civilian || e.rescue) continue;
+        e.x += (hx - e.x) * Math.min(1, 3.8 * dt);
+        e.z += (hz - e.z) * Math.min(1, 3.8 * dt);
+      }
+    }
+
+    // Periodic damage ticks during the 4-second transformation
+    tr.tickCd -= dt;
+    if (tr.tickCd <= 0) {
+      if (tr.type === 'orbital_missiles') {
+        tr.tickCd = 0.42;
+        const cand = [];
+        for (const e of this.enemies) {
+          if (e.active && !e.civilian && !e.rescue) cand.push({ x: e.x, z: e.z, ref: e });
+        }
+        const t1 = cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
+        const tx = this.boss?.active ? (this.boss.x + (Math.random() - 0.5) * 3.8) : (t1 ? t1.x : (this.px + (Math.random() - 0.5) * 3.6));
+        const tz = this.boss?.active ? (this.boss.z + (Math.random() - 0.5) * 1.6) : (t1 ? t1.z : (-12 - Math.random() * 18));
+        this.vfx.spawnSingleOrbitalMissile(tx, tz, (ix, iz) => {
+          this.road.addScorchMark(ix, iz, 3.0);
+          audio.playExplosion(false);
+          haptics.medium();
+          this.shakeMs = Math.max(this.shakeMs, 150);
+          for (const e of this.enemies) {
+            if (!e.active || e.civilian || e.rescue) continue;
+            if (Math.hypot(e.x - ix, e.z - iz) < 4.5) {
+              e.hp -= tr.perTickDmg * 1.4;
+              if (e.hp <= 0) this._killEnemy(e, true);
+            }
+          }
+          if (this.boss?.active && Math.hypot(this.boss.x - ix, this.boss.z - iz) < 5.5) {
+            this._damageBossSplash(tr.perTickDmg * 1.25, tr.colorHex);
+          }
+        });
+      } else if (tr.type === 'railgun_beam') {
+        tr.tickCd = 0.14;
+        for (const e of this.enemies) {
+          if (!e.active || e.civilian || e.rescue || e.z > this.pz) continue;
+          if (Math.abs(e.x - this.px) < e.rx + 1.45) {
+            e.hp -= tr.perTickDmg * 0.9;
+            this.vfx.spawnSparks(e.x, 1.2, e.z, 0xf43f5e, 3);
+            if (e.hp <= 0) this._killEnemy(e, true);
+          }
+        }
+        if (this.boss?.active && Math.abs(this.boss.x - this.px) < 3.4) {
+          this._damageBossSplash(tr.perTickDmg * 0.72, 0xf43f5e);
+        }
+      } else if (tr.type === 'napalm_wave') {
+        tr.tickCd = 0.22;
+        this.vfx.spawnExplosion(this.px + (Math.random() - 0.5) * 2.2, 0.7, this.pz - 6 - Math.random() * 12, 0xf97316, false);
+        for (const e of this.enemies) {
+          if (!e.active || e.civilian || e.rescue) continue;
+          if (Math.abs(e.x - this.px) < 3.4 && e.z < this.pz + 6 && e.z > this.pz - 28) {
+            e.hp -= tr.perTickDmg * 1.1;
+            if (e.hp <= 0) this._killEnemy(e, true);
+          }
+        }
+        if (this.boss?.active && Math.abs(this.boss.x - this.px) < 4.2) {
+          this._damageBossSplash(tr.perTickDmg * 0.85, 0xf97316);
+        }
+      } else if (tr.type === 'chain_lightning') {
+        tr.tickCd = 0.24;
+        let prevX = this.px, prevZ = this.pz - 1.0;
+        let zapped = 0;
+        for (const e of this.enemies) {
+          if (!e.active || e.civilian || e.rescue || zapped >= 5) continue;
+          this.vfx.spawnLightningArc(prevX, prevZ, e.x, e.z, 0x22d3ee);
+          this.vfx.spawnSparks(e.x, 1.2, e.z, 0x22d3ee, 4);
+          e.hp -= tr.perTickDmg * 1.05;
+          prevX = e.x; prevZ = e.z;
+          zapped++;
+          if (e.hp <= 0) this._killEnemy(e, true);
+        }
+        if (this.boss?.active) {
+          this.vfx.spawnLightningArc(prevX, prevZ, this.boss.x, this.boss.z, 0x22d3ee);
+          this._damageBossSplash(tr.perTickDmg * 0.9, 0x22d3ee);
+        }
+      } else if (tr.type === 'supernova_hole') {
+        tr.tickCd = 0.24;
+        for (const e of this.enemies) {
+          if (!e.active || e.civilian || e.rescue) continue;
+          if (Math.hypot(e.x, e.z + 14.5) < 9.5) {
+            e.hp -= tr.perTickDmg * 1.25;
+            this.vfx.spawnSparks(e.x, 1.5, e.z, 0xfacc15, 3);
+            if (e.hp <= 0) this._killEnemy(e, true);
+          }
+        }
+        if (this.boss?.active) {
+          this._damageBossSplash(this.isPrologue ? this.boss.maxHp * 0.35 : tr.perTickDmg * 1.15, 0xfacc15);
+        }
+      } else {
+        // time_dilation / emp_dome periodic shock pulse
+        tr.tickCd = 0.5;
+        if (tr.type === 'emp_dome' && this.boss?.active && Math.abs(this.boss.z - this.pz) < 18) {
+          this._damageBossSplash(tr.perTickDmg * 0.7, 0x38bdf8);
+        }
+      }
+    }
+
+    if (tr.timer <= 0) {
+      tr.active = false;
+      this.vfx.setTransformVisual(tr.type, false, this.px, this.pz);
+      this.cmdTransform = null;
+    }
+  }
+
   _fireOverchargeBlast() {
-    const ratio = Math.max(0.25, Math.min(1.0, this.liftChargeTime / 2.0));
+    if (this.overchargeUsesLeft <= 0) {
+      this.liftChargeActive = false;
+      this.liftChargeTime = 0;
+      return;
+    }
+    const specs = this.overchargeSpecs || getOverchargeSpecs(1);
+    const ratio = Math.max(0.25, Math.min(1.0, this.liftChargeTime / Math.max(0.5, specs.chargeSec)));
+    const isCritical = ratio >= 0.95;
+
+    this.overchargeUsesLeft = Math.max(0, this.overchargeUsesLeft - 1);
     this.liftChargeActive = false;
     this.liftChargeTime = 0;
-    this.liftChargeCooldown = 6.0;
+    this.liftChargeCooldown = specs.cooldownSec;
 
     const pri = this.loadout?.primary;
     const baseDmg = calcScaledPower(pri?.stats?.damage || 18, this.loadout?.primaryLv || 1);
-    const blastDmg = Math.round(baseDmg * (6.5 + 8.5 * ratio));
+    const blastDmg = Math.round(baseDmg * (6.8 + 9.2 * ratio) * (isCritical ? specs.critMult : 1.0));
     const turretY = this.playerRig?.turretGroup ? this.playerRig.turretGroup.position.y + 0.25 : 1.35;
     const wz = this.pz + (this.playerRig?.turretBaseZ || 0) - 1.5;
 
-    this.vfx.spawnOverchargeBlast({ x: this.px, y: turretY, z: wz, damage: blastDmg, colorHex: 0x38bdf8, chargeRatio: ratio });
-    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, 0x38bdf8, 2.1);
-    this.recoilZ = 0.42;
-    this.shakeMs = Math.max(this.shakeMs, 210);
+    const overchargeKey = resolveOverchargeKey(this.loadout?.car);
+    const pat = resolveWeaponPattern(pri, this.loadout?.primaryLv || 1);
+    const colHex = isCritical ? 0xfacc15 : parseInt((pat?.color || '#38bdf8').replace('#', ''), 16);
+
+    this.vfx.spawnOverchargeBlast({
+      x: this.px, y: turretY, z: wz,
+      damage: blastDmg, colorHex: colHex, chargeRatio: ratio,
+      overchargeKey, critical: isCritical
+    });
+    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, colHex, isCritical ? 2.5 : 1.9);
+    this.recoilZ = 0.44;
+    this.shakeMs = Math.max(this.shakeMs, isCritical ? 260 : 180);
     if (this.playerRig?.muzzleLight) {
-      this.playerRig.muzzleLight.color.setHex(0x38bdf8);
-      this.playerRig.muzzleLight.intensity = 5.5;
+      this.playerRig.muzzleLight.color.setHex(colHex);
+      this.playerRig.muzzleLight.intensity = isCritical ? 6.5 : 4.8;
     }
     audio.playShot(95);
     audio.playNitro();
     haptics.heavy();
-    this._addFloat3D(this.px, 2.1, this.pz - 1.2, t('floatOvercharge'), '#38bdf8', false);
+    this._addFloat3D(
+      this.px, 2.2, this.pz - 1.2,
+      isCritical ? t('floatOverchargeCrit') : t('floatOvercharge'),
+      isCritical ? '#facc15' : '#38bdf8',
+      false
+    );
   }
 
   _getBossTaunt(bossId, mode = 'intro') {
@@ -745,6 +935,11 @@ export class Game3D {
     const hpScale = this.isPrologue ? 2.8 : (this.chapterCfg?.hpScale || 1.0) * (1 + (sub - 1) * 0.13);
     const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale);
 
+    const isRescue = Boolean(spec.rescue);
+    const isHostile = !spec.civilian && !isRescue && !spec.destructible && !spec.explosive;
+    if (isHostile) this.enemiesSpawned += 1;
+    if (isRescue) this.rescuesSpawned += 1;
+
     this.enemies.push({
       active: true, typeKey, rig, x, z: zOffset, laneIdx,
       hp: maxHp, maxHp, speed: spec.speed, dmg: spec.dmg, coins: spec.coins,
@@ -752,7 +947,9 @@ export class Game3D {
       fires: Boolean(spec.fires), fireTimer: 0.9 + Math.random() * 1.1, fireRate: spec.fireRate || 2.2,
       civilian: Boolean(spec.civilian), armored: Boolean(spec.armored),
       lootCarrier: Boolean(spec.lootCarrier), airborne: Boolean(spec.airborne),
-      explosive: Boolean(spec.explosive), destructible: Boolean(spec.destructible),
+      explosive: Boolean(spec.explosive), fuelTanker: Boolean(spec.fuelTanker),
+      destructible: Boolean(spec.destructible), rescue: isRescue,
+      rescueProgress: 0, rescued: false,
       changedLane: false, blinkTimer: 0, laneDir: 0, targetX: x,
       hoverTimer: spec.airborne ? 2.4 : 0, swayPhase: Math.random() * 6.28, nearMissed: false
     });
@@ -789,8 +986,9 @@ export class Game3D {
       if (Math.random() < 0.55) this._spawnEnemy('civilian', (c1 + 1) % 4, -84);
     } else if (r < 0.70) {
       const gap = Math.floor(Math.random() * 4);
-      this._spawnEnemy('truck', (gap + 2) % 4, -72);
-      this._spawnEnemy('barrel', (gap + 1) % 4, -72);
+      const isFuel = this.wavePhase >= 2 || Math.random() < 0.45;
+      this._spawnEnemy(isFuel ? 'fuel_truck' : 'truck', (gap + 2) % 4, -72);
+      this._spawnEnemy(isFuel ? 'car' : 'barrel', (gap + 1) % 4, -74);
     } else if (r < 0.85 && (this.chapterCfg?.chapter || 1) >= 2) {
       const hl = 1 + Math.floor(Math.random() * 2);
       this._spawnEnemy('heli', hl, -70);
@@ -863,7 +1061,7 @@ export class Game3D {
     this.pickups.push({ active: true, kind, mesh, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 12 : 0 });
   }
 
-  _killEnemy(e) {
+  _killEnemy(e, launchWreck = false) {
     if (!e.active) return;
     e.active = false;
     disposeDisposable(e.rig.root);
@@ -877,16 +1075,44 @@ export class Game3D {
     if (isBig) { this.hitStopMs = 24; this.shakeMs = 170; haptics.heavy(); }
     else haptics.light();
 
-    // Explosive Red Fuel Barrel AoE Chain Blast (Decision 8)!
+    // Explosive Fuel Tanker / Barrel AoE Chain Blast (Decision 15)!
     if (e.explosive) {
+      const blastR = e.fuelTanker ? 8.8 : 6.8;
+      const blastD = e.fuelTanker ? 260 : 140;
+      if (e.fuelTanker) {
+        this.vfx.spawnExplosion(e.x - 1.4, 1.2, e.z, 0xfacc15, true);
+        this.vfx.spawnExplosion(e.x + 1.4, 1.2, e.z - 1.2, 0xef4444, true);
+      }
       for (const other of this.enemies) {
-        if (!other.active || other.civilian || other === e) continue;
-        if (Math.hypot(other.x - e.x, other.z - e.z) < 6.8) {
-          other.hp -= 140;
+        if (!other.active || other.civilian || other.rescue || other === e) continue;
+        if (Math.hypot(other.x - e.x, other.z - e.z) < blastR) {
+          other.hp -= blastD;
           this.vfx.spawnSparks(other.x, 1.0, other.z, 0xf97316, 6);
-          if (other.hp <= 0) this._killEnemy(other);
+          if (other.hp <= 0) {
+            this.chainKills += 1;
+            this.nearMissCoins += 4;
+            this._addFloat3D(other.x, 2.0, other.z, t('floatChainKill'), '#fb923c', false);
+            this._killEnemy(other, false);
+          }
         }
       }
+    }
+
+    // Launch Flying Flaming Wreck on armored / fuel tanker / explosive kills for Chain-Kill Collisions!
+    if ((launchWreck || e.armored || e.fuelTanker) && !e.airborne && this.wrecks.length < 6) {
+      const wMesh = buildWreckMesh3D();
+      wMesh.position.set(e.x, 0.9, e.z);
+      this.entityGroup.add(wMesh);
+      const sideSign = e.x >= 0 ? -1 : 1;
+      this.wrecks.push({
+        active: true, mesh: wMesh,
+        x: e.x, y: 0.9, z: e.z,
+        vx: sideSign * (5.2 + Math.random() * 3.5),
+        vy: 6.5 + Math.random() * 2.5,
+        vz: -(9.0 + Math.random() * 6.0),
+        rotSpd: 7.5 + Math.random() * 4.0,
+        life: 1.25
+      });
     }
 
     // Combo bump
@@ -957,11 +1183,21 @@ export class Game3D {
     }
     const hpRatio = this.hp / Math.max(1, this.maxHp);
     const stars = !victory ? 0 : (hpRatio >= 0.65 && (this.kills >= 8 || this.bossDefeated) ? 3 : (hpRatio >= 0.40 ? 2 : 1));
+    const killRatio = this.enemiesSpawned > 0 ? (this.kills / this.enemiesSpawned) : 1;
+    const medals = {
+      clear: Boolean(victory),
+      kills85: Boolean(victory && killRatio >= 0.85),
+      rescue: Boolean(victory && (this.rescuesSpawned === 0 || this.rescuesCompleted >= this.rescuesSpawned)),
+      noDmg: Boolean(victory && this.damageTaken === 0)
+    };
     const result = {
       runId: this.runId, stage: this.stage, victory, stars,
       bossDefeated: this.bossDefeated, bossId: this.bossId,
       roadCoins: Math.round(this.roadCoins), nearMissCoins: Math.round(this.nearMissCoins),
-      usedInstantCharges: this.usedInstantCharges, meters: Math.round(this.meters), kills: this.kills
+      usedInstantCharges: this.usedInstantCharges, meters: Math.round(this.meters),
+      kills: this.kills, enemiesSpawned: this.enemiesSpawned,
+      rescuesCompleted: this.rescuesCompleted, rescuesSpawned: this.rescuesSpawned,
+      chainKills: this.chainKills, medals
     };
     bus.emit('run:end', result);
     this.onRunEnd?.(result);
@@ -987,8 +1223,14 @@ export class Game3D {
       bossPhase: this.boss?.phaseNum || 1,
       bossEnrageSec: Math.ceil(this.boss?.enrageTimer || 0), bossEnraged: Boolean(this.boss?.enraged),
       chargeActive: this.liftChargeActive,
-      chargeRatio: Math.min(1, this.liftChargeTime / 2.0),
-      chargeCooldown: Math.max(0, this.liftChargeCooldown)
+      chargeRatio: Math.min(1, this.liftChargeTime / Math.max(0.5, this.overchargeSpecs?.chargeSec || 3.8)),
+      chargeCooldown: Math.max(0, this.liftChargeCooldown),
+      overchargeUsesLeft: this.overchargeUsesLeft,
+      overchargeMaxUses: this.overchargeMaxUses,
+      cmdTransformActive: Boolean(this.cmdTransform?.active),
+      cmdTransformName: this.cmdTransform?.cmd ? localizeName(this.cmdTransform.cmd).split('-')[0].trim() : '',
+      cmdTransformSec: this.cmdTransform?.active ? Number(Math.max(0, this.cmdTransform.timer).toFixed(1)) : 0,
+      cmdTransformRatio: this.cmdTransform?.active ? Math.max(0, this.cmdTransform.timer / Math.max(0.1, this.cmdTransform.maxTimer)) : 0
     });
   }
 
@@ -1017,7 +1259,8 @@ export class Game3D {
       if (this.liftChargeCooldown > 0) this.liftChargeCooldown = Math.max(0, this.liftChargeCooldown - dt);
       if (this.liftChargeActive) {
         this.liftChargeTime += dt;
-        if (this.liftChargeTime >= 2.5) {
+        const maxT = this.overchargeSpecs?.autoFireSec || 4.25;
+        if (this.liftChargeTime >= maxT) {
           this._fireOverchargeBlast();
         }
       }
@@ -1152,16 +1395,38 @@ export class Game3D {
       }
     }
 
-    // 6. Enemy Spawns & AI Update
+    // 6. Epic 90s 3-Wave Progression, Ally Rescue Spawns & Enemy AI
     const eDt = dt * timeSlowFactor;
     if (!this.boss?.active && !inBulletTime) {
+      if (!this.isPrologue) {
+        const prog = this.meters / Math.max(1, this.targetMeters);
+        const wantWave = prog >= 0.66 ? 3 : (prog >= 0.33 ? 2 : 1);
+        if (wantWave > this.wavePhase) {
+          this.wavePhase = wantWave;
+          const lbl = wantWave === 2 ? t('wave2Lbl') : t('wave3Lbl');
+          this._addFloat3D(0, 3.0, -10, lbl, '#facc15', false);
+          audio.playUpgrade();
+        }
+        // Spawn 2 Ally Rescue Missions cleanly spaced across regular campaign stages!
+        if (this.rescuesSpawned < 2 && prog > 0.16 && prog < 0.80) {
+          this.rescueSpawnTimer -= eDt;
+          if (this.rescueSpawnTimer <= 0) {
+            this.rescueSpawnTimer = 26;
+            const sideLane = this.rescuesSpawned % 2 === 0 ? 0 : 3;
+            this._spawnEnemy('ally_rescue', sideLane, -74);
+          }
+        }
+      }
       this.spawnTimer -= eDt;
       if (this.spawnTimer <= 0) {
         this._queueWave();
-        this.spawnTimer = this.isPrologue ? 1.05 : Math.max(1.15, 1.85 - this.stage * 0.035) + Math.random() * 0.4;
+        const waveTempo = this.wavePhase === 3 ? 0.82 : (this.wavePhase === 2 ? 0.91 : 1.0);
+        this.spawnTimer = this.isPrologue ? 1.05 : Math.max(0.95, (1.82 - this.stage * 0.032) * waveTempo) + Math.random() * 0.38;
       }
     }
+    this._updateCmdTransform(dt);
     this._updateEnemies(eDt, dt);
+    this._updateWrecks(eDt, dt);
     this._updateBoss(eDt, dt);
     this._updatePickups(dt);
     this.vfx.update(dt, this.enemies, this.boss, timeSlowFactor, worldSpeed);
@@ -1224,7 +1489,7 @@ export class Game3D {
     // Tactical Lift-Finger Bullet-Time Overcharge Orb & Ring Visual
     if (this.playerRig.overchargeOrb && this.playerRig.overchargeRing) {
       if (this.liftChargeActive) {
-        const cr = Math.min(1, this.liftChargeTime / 2.0);
+        const cr = Math.min(1, this.liftChargeTime / Math.max(0.5, this.overchargeSpecs?.chargeSec || 3.8));
         const pulse = 1 + Math.sin(performance.now() * 0.03) * 0.14;
         this.playerRig.overchargeOrb.visible = true;
         this.playerRig.overchargeOrb.scale.setScalar((0.35 + cr * 1.15) * pulse);
@@ -1269,7 +1534,8 @@ export class Game3D {
 
   _updatePlayerWeapons(dt) {
     const cmd = this.loadout?.commander;
-    const rateMult = (cmd?.passive?.fireRateMult || 1.0) * (this.timeDilationTimer > 0 ? 1.8 : 1.0) * (this.nitroActive ? 1.25 : 1.0);
+    const isKronosBoost = this.cmdTransform?.active && this.cmdTransform.type === 'time_dilation';
+    const rateMult = (cmd?.passive?.fireRateMult || 1.0) * (isKronosBoost ? 2.0 : (this.timeDilationTimer > 0 ? 1.8 : 1.0)) * (this.nitroActive ? 1.25 : 1.0);
 
     // 1. Primary Weapon
     const pri = this.loadout?.primary;
@@ -1277,7 +1543,7 @@ export class Game3D {
       this.priCd -= dt;
       if (this.priCd <= 0) {
         const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
-        const dmg = calcScaledPower(pri.stats.damage, this.loadout.primaryLv) * (cmd?.passive?.primaryDmgMult || 1.0);
+        const dmg = calcScaledPower(pri.stats.damage, this.loadout.primaryLv) * (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0);
         const rate = pri.stats.fireRate * (1 + Math.min(this.loadout.primaryLv - 1, 20) * 0.015) * rateMult;
         this.priCd = 1 / rate;
         this.recoilZ = 0.24;
@@ -1446,8 +1712,81 @@ export class Game3D {
       if (e.z > 22) {
         e.active = false;
         disposeDisposable(e.rig.root);
-    this.entityGroup.remove(e.rig.root);
+        this.entityGroup.remove(e.rig.root);
         this.enemies.splice(i, 1);
+        continue;
+      }
+
+      // Quick Ally Rescue Hold Mechanic (Decision 16: Stay beside ally for 2.0 seconds!)
+      if (e.rescue && !e.rescued) {
+        if (e.rig.root.userData.rescueRing) {
+          e.rig.root.userData.rescueRing.rotation.y += 3.2 * dt;
+          const rp = 1.25 + Math.sin(performance.now() * 0.012) * 0.18;
+          e.rig.root.userData.rescueRing.scale.setScalar(rp);
+        }
+        const nearAlly = Math.abs(e.x - this.px) < 2.85 && Math.abs(e.z - this.pz) < 3.8;
+        if (nearAlly) {
+          e.z = Math.min(e.z, this.pz + 0.8); // Keep pace briefly while player rescues!
+          e.rig.root.position.z = e.z;
+          e.rescueProgress += dt;
+          if (e.rescueProgress >= 2.0) {
+            e.rescued = true;
+            e.active = false;
+            this.rescuesCompleted += 1;
+            this.roadCoins += 15;
+            this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
+            this.vfx.spawnExplosion(e.x, 1.1, e.z, 0x4ade80, false);
+            audio.playCrateOpen();
+            haptics.success();
+            this._addFloat3D(e.x, 2.2, e.z, t('floatRescued'), '#4ade80', false);
+            disposeDisposable(e.rig.root);
+            this.entityGroup.remove(e.rig.root);
+            this.enemies.splice(i, 1);
+            continue;
+          }
+        } else {
+          e.rescueProgress = Math.max(0, e.rescueProgress - dt * 0.6);
+        }
+      }
+    }
+  }
+
+  _updateWrecks(eDt, dt) {
+    for (let i = this.wrecks.length - 1; i >= 0; i--) {
+      const w = this.wrecks[i];
+      if (!w.active) { this.wrecks.splice(i, 1); continue; }
+      w.life -= eDt;
+      w.vy -= 18 * eDt;
+      w.x += w.vx * eDt;
+      w.y = Math.max(0.45, w.y + w.vy * eDt);
+      w.z += w.vz * eDt;
+      w.mesh.position.set(w.x, w.y, w.z);
+      w.mesh.rotation.x += w.rotSpd * dt;
+      w.mesh.rotation.z += w.rotSpd * 0.8 * dt;
+      if (Math.random() < 0.45) this.vfx.spawnSmoke(w.x, w.y + 0.3, w.z, true, 0.85);
+
+      // Wreck Chain-Kill Collision with nearby enemies!
+      for (const e of this.enemies) {
+        if (!e.active || e.civilian || e.rescue || e.airborne) continue;
+        if (Math.abs(w.x - e.x) < e.rx + 1.05 && Math.abs(w.z - e.z) < e.rz + 1.15) {
+          e.hp -= 180;
+          this.vfx.spawnExplosion(e.x, 1.0, e.z, 0xf97316, false);
+          if (e.hp <= 0) {
+            this.chainKills += 1;
+            this.nearMissCoins += 4;
+            this._addFloat3D(e.x, 2.1, e.z, t('floatChainKill'), '#fb923c', false);
+            this._killEnemy(e, false);
+          }
+          w.life = 0;
+          break;
+        }
+      }
+
+      if (w.life <= 0 || Math.abs(w.x) > 8.5 || w.z < -85) {
+        w.active = false;
+        disposeDisposable(w.mesh);
+        this.entityGroup.remove(w.mesh);
+        this.wrecks.splice(i, 1);
       }
     }
   }
@@ -1661,7 +2000,7 @@ export class Game3D {
       this.openingShield -= abs;
       dmg -= abs;
     }
-    if (dmg > 0) this.hp = Math.max(0, this.hp - dmg);
+    if (dmg > 0) { this.hp = Math.max(0, this.hp - dmg); this.damageTaken += dmg; }
     this.shieldFlashMs = 220;
     audio.playShieldImpact();
     haptics.medium();
@@ -1738,6 +2077,7 @@ export class Game3D {
           const hitRx = e.rx + (isOvercharge ? 1.15 : 0.35);
           const hitRz = e.rz + (isOvercharge ? 1.25 : 0.55);
           if (Math.abs(p.x - e.x) < hitRx && Math.abs(p.z - e.z) < hitRz) {
+            if (e.rescue) continue;
             if (e.civilian) {
               if (!isOvercharge) {
                 p.active = false; p.mesh.visible = false;
@@ -1775,7 +2115,7 @@ export class Game3D {
 
     // Body collisions
     for (const e of this.enemies) {
-      if (!e.active || e.airborne) continue;
+      if (!e.active || e.airborne || e.rescue) continue;
       if (Math.abs(e.x - this.px) < e.rx + 0.68 && Math.abs(e.z - this.pz) < e.rz + 1.15) {
         const dmg = e.dmg;
         if (e.civilian) {
@@ -1803,7 +2143,7 @@ export class Game3D {
 
       // A. Tactical Lift-Finger Bullet-Time Radial Charge Ring & Edge Focus Tint
       if (this.liftChargeActive && this.running && !this.paused) {
-        const cr = Math.min(1, this.liftChargeTime / 2.0);
+        const cr = Math.min(1, this.liftChargeTime / Math.max(0.5, this.overchargeSpecs?.chargeSec || 3.8));
         const grad = ctx.createRadialGradient(
           this.width * 0.5, this.height * 0.52, this.width * 0.25,
           this.width * 0.5, this.height * 0.52, this.height * 0.65
@@ -1879,6 +2219,37 @@ export class Game3D {
         const coreCol = b.core.shieldActive ? '#38bdf8' : (b.enraged ? '#ef4444' : '#f43f5e');
         const coreTag = b.core.shieldActive ? '🛡' : (b.enraged ? '🔥' : 'CORE');
         drawPartBar(b.x + cp.x, cp.y + 1.45, b.z + cp.z, b.core.hp / b.core.maxHp, coreCol, 56, coreTag);
+      }
+
+      // C. Ally Rescue 2-Second Circular Progress Ring on Overlay Canvas (Decision 16)
+      for (const e of this.enemies) {
+        if (!e.active || !e.rescue || e.rescued) continue;
+        this._projVec.set(e.x, 1.4, e.z).project(this.camera);
+        if (this._projVec.z > 1) continue;
+        const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
+        const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
+        const rPct = Math.max(0, Math.min(1, e.rescueProgress / 2.0));
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(6, 10, 20, 0.78)';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx, sy, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.06, rPct));
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 4.5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.font = '900 10px Cairo, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#86efac';
+        ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        ctx.lineWidth = 2.5;
+        const rLbl = rPct > 0.05 ? `${Math.round(rPct * 100)}%` : t('allyRescueLbl');
+        ctx.strokeText(rLbl, sx, sy - 27);
+        ctx.fillText(rLbl, sx, sy - 27);
+        ctx.restore();
       }
 
       if (this.floatingTexts.length > 0) {

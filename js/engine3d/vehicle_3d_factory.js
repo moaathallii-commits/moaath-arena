@@ -950,6 +950,47 @@ export function buildEnemyRig3D(typeKey) {
     rotor.add(new THREE.Mesh(SHARED.rotorBlade1, SHARED.chromeMat));
     rotor.add(new THREE.Mesh(SHARED.rotorBlade2, SHARED.chromeMat));
     fallback.add(rotor);
+  } else if (typeKey === 'fuel_truck') {
+    const tankGeo = new THREE.CylinderGeometry(0.72, 0.72, 3.05, 12);
+    tankGeo.rotateX(Math.PI / 2);
+    tankGeo.userData.disposable = true;
+    const tankMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.55, roughness: 0.30, emissive: 0x7f1d1d, emissiveIntensity: 0.28 });
+    tankMat.userData.disposable = true;
+    const tank = new THREE.Mesh(tankGeo, tankMat);
+    tank.position.set(0, 1.02, -0.45); tank.castShadow = true; fallback.add(tank);
+    for (const bz of [-1.2, -0.45, 0.3]) {
+      const band = new THREE.Mesh(SHARED.barrelBand, SHARED.yellowBasic);
+      band.scale.set(1.45, 0.85, 1.45);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(0, 1.02, bz);
+      fallback.add(band);
+    }
+    const cab = new THREE.Mesh(SHARED.enemyTruckCab, SHARED.carbonMat);
+    cab.position.set(0, 0.80, 1.38); cab.castShadow = true; fallback.add(cab);
+    const cabGlass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
+    cabGlass.position.set(0, 0.98, 1.86); fallback.add(cabGlass);
+    for (const [wx, wz] of [[-0.92, -1.25], [0.92, -1.25], [-0.92, 0.1], [0.92, 0.1], [-0.92, 1.45], [0.92, 1.45]]) {
+      const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
+      w.position.set(wx, 0.30, wz); fallback.add(w);
+    }
+  } else if (typeKey === 'ally_rescue') {
+    const allyMat = new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.65, roughness: 0.32, emissive: 0x065f46, emissiveIntensity: 0.35 });
+    allyMat.userData.disposable = true;
+    const hull = new THREE.Mesh(SHARED.enemyCarHull, allyMat);
+    hull.castShadow = true; fallback.add(hull);
+    const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
+    glass.position.set(0, 0.86, 0.12); fallback.add(glass);
+    for (const [wx, wz] of [[-0.68, -0.78], [0.68, -0.78], [-0.68, 0.78], [0.68, 0.78]]) {
+      const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
+      w.position.set(wx, 0.28, wz); fallback.add(w);
+    }
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    beaconMat.userData.disposable = true;
+    const beaconRing = new THREE.Mesh(SHARED.shieldRing, beaconMat);
+    beaconRing.scale.setScalar(1.38);
+    beaconRing.position.set(0, 0.14, 0);
+    root.add(beaconRing);
+    root.userData.rescueRing = beaconRing;
   } else if (typeKey === 'mine') {
     const mine = new THREE.Mesh(SHARED.mineGeo, SHARED.trimMat);
     mine.position.y = 0.55; fallback.add(mine);
@@ -994,6 +1035,26 @@ export function buildEnemyRig3D(typeKey) {
 /**
  * Pure Solid Sculpted 3D Boss War Machine + Auto .glb Swap!
  */
+/**
+ * Flaming Tumbling 3D Vehicle Wreck for Chain-Kill Destructive Physics (Decision 15)
+ */
+export function buildWreckMesh3D() {
+  ensureSharedGeos();
+  const grp = new THREE.Group();
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.55, roughness: 0.78, emissive: 0x7c2d12, emissiveIntensity: 0.55 });
+  hullMat.userData.disposable = true;
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.72, 2.15), hullMat);
+  hull.geometry.userData.disposable = true;
+  grp.add(hull);
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  fireMat.userData.disposable = true;
+  const fire = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), fireMat);
+  fire.geometry.userData.disposable = true;
+  fire.position.y = 0.45;
+  grp.add(fire);
+  return grp;
+}
+
 export function buildBossRig3D(bossCfg) {
   ensureSharedGeos();
   const root = new THREE.Group();
