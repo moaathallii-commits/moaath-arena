@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const VERSION_NAME = process.env.VERSION_NAME || '2.0.4';
-const VERSION_CODE = process.env.VERSION_CODE || '214';
+const VERSION_NAME = process.env.VERSION_NAME || '2.0.5';
+const VERSION_CODE = process.env.VERSION_CODE || '215';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -21,6 +21,35 @@ function copyRecursive(src, dest) {
     fs.copyFileSync(src, dest);
   }
   return true;
+}
+
+/**
+ * Fast header inspection: returns true ONLY for valid glTF 2.0 .glb models
+ * that contain at least one embedded UV texture image (filters out old
+ * untextured vertex-color placeholders & broken 1-byte files).
+ */
+function isTexturedGlb(filePath) {
+  try {
+    const stat = fs.statSync(filePath);
+    if (stat.size < 10240) return false;
+    const fd = fs.openSync(filePath, 'r');
+    try {
+      const hdr = Buffer.alloc(20);
+      fs.readSync(fd, hdr, 0, 20, 0);
+      if (hdr.toString('ascii', 0, 4) !== 'glTF') return false;
+      if (hdr.readUInt32LE(4) !== 2) return false;
+      const jsonLen = hdr.readUInt32LE(12);
+      if (hdr.toString('ascii', 16, 20) !== 'JSON' || jsonLen <= 0 || jsonLen > 2 * 1024 * 1024) return false;
+      const jsonBuf = Buffer.alloc(jsonLen);
+      fs.readSync(fd, jsonBuf, 0, jsonLen, 20);
+      const gltf = JSON.parse(jsonBuf.toString('utf8'));
+      return Array.isArray(gltf.images) && gltf.images.length > 0;
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
+  }
 }
 
 console.log(`[prepare_www] Building www/ for v${VERSION_NAME} (#${VERSION_CODE}, flavor=${BUILD_FLAVOR})`);
@@ -52,14 +81,12 @@ if (fs.existsSync(threeSrcDir)) {
   if (!fs.existsSync(minPath) && fs.existsSync(stdPath)) {
     fs.copyFileSync(stdPath, minPath);
   }
-  // Copy GLTFLoader.js & rewrite bare 'three' import -> './three.module.min.js'
   const gltfSrc = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm', 'loaders', 'GLTFLoader.js');
   if (fs.existsSync(gltfSrc)) {
     let gltfCode = fs.readFileSync(gltfSrc, 'utf8');
     gltfCode = gltfCode.replace(/from\s+['"]three['"]/g, "from './three.module.min.js'");
     gltfCode = gltfCode.replace(/from\s+['"]\.\.\/utils\/BufferGeometryUtils\.js['"]/g, "from './BufferGeometryUtils.js'");
     fs.writeFileSync(path.join(threeDestDir, 'GLTFLoader.js'), gltfCode, 'utf8');
-    // Also copy BufferGeometryUtils.js if referenced by GLTFLoader
     const bguSrc = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm', 'utils', 'BufferGeometryUtils.js');
     if (fs.existsSync(bguSrc)) {
       let bguCode = fs.readFileSync(bguSrc, 'utf8');
@@ -74,17 +101,45 @@ if (fs.existsSync(threeSrcDir)) {
   console.warn('[prepare_www] WARNING: node_modules/three/build not found! Run npm install first.');
 }
 
-// 2. Auto-scan assets/models/{cars,drones,bosses,enemies}/*.glb -> www/assets/models/manifest.json!
+// 2. Auto-scan all 7 categories in assets/models/ -> www/assets/models/manifest.json
+//    Includes ONLY valid UV-textured .glb files (prunes untextured/broken placeholders from www/ to save ~40MB APK bloat!)
 const modelsRoot = path.join(WWW, 'assets', 'models');
 fs.mkdirSync(modelsRoot, { recursive: true });
-const modelManifest = { cars: {}, drones: {}, bosses: {}, enemies: {} };
+
+// Remove stray duplicate folder assets/models/car/ from www build if present
+const strayCarDir = path.join(modelsRoot, 'car');
+if (fs.existsSync(strayCarDir)) {
+  fs.rmSync(strayCarDir, { recursive: true, force: true });
+}
+
+const modelManifest = {
+  cars: {},
+  drones: {},
+  weapons: {},
+  supports: {},
+  bosses: {},
+  raid_bosses: {},
+  enemies: {}
+};
+
 let glbCount = 0;
+let skippedCount = 0;
 for (const cat of Object.keys(modelManifest)) {
   const catDir = path.join(modelsRoot, cat);
   if (fs.existsSync(catDir) && fs.statSync(catDir).isDirectory()) {
     for (const file of fs.readdirSync(catDir)) {
-      if (file.toLowerCase().endsWith('.glb') || file.toLowerCase().endsWith('.gltf')) {
-        const id = file.replace(/\.(glb|gltf)$/i, '');
+      const fullPath = path.join(catDir, file);
+      if (file.toLowerCase().endsWith('.glb')) {
+        if (isTexturedGlb(fullPath)) {
+          const id = file.replace(/\.glb$/i, '');
+          modelManifest[cat][id] = `assets/models/${cat}/${file}`;
+          glbCount++;
+        } else {
+          fs.rmSync(fullPath, { force: true });
+          skippedCount++;
+        }
+      } else if (file.toLowerCase().endsWith('.gltf')) {
+        const id = file.replace(/\.gltf$/i, '');
         modelManifest[cat][id] = `assets/models/${cat}/${file}`;
         glbCount++;
       }
@@ -92,7 +147,7 @@ for (const cat of Object.keys(modelManifest)) {
   }
 }
 fs.writeFileSync(path.join(modelsRoot, 'manifest.json'), JSON.stringify(modelManifest, null, 2) + '\n', 'utf8');
-console.log(`[prepare_www] Generated assets/models/manifest.json (${glbCount} custom .glb models detected).`);
+console.log(`[prepare_www] Generated assets/models/manifest.json (${glbCount} textured .glb active, ${skippedCount} untextured/broken pruned from www/).`);
 
 // 3. Bundle offline Arabic Cairo woff2 fonts from @fontsource/cairo
 const cairoFilesDir = path.join(ROOT, 'node_modules', '@fontsource', 'cairo', 'files');
@@ -137,7 +192,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-glb',`,
+  `  engine: 'three-3d-glb-vfx',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''
