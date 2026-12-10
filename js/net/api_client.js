@@ -3,7 +3,7 @@
  */
 import { bus } from '../core/event_bus.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcUpgradeCost, scoreItemPower } from '../config/catalog.js';
+import { calcUpgradeCost, scoreItemPower, getOverchargeSpecs } from '../config/catalog.js';
 import { calcCommanderUpgradeCost } from '../config/commanders.js';
 
 export const WORKER_BASE_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -29,6 +29,7 @@ function createDefaultLocalPlayer() {
     createdAt: Date.now(),
     coins: 0, instantCharges: 1, directTickets: 0,
     campaignStage: 1, bestEndlessMeters: 0, firstBossKills: {},
+    overchargeCapacitorLevel: 1, stageMedals: {},
     testDriveLastAt: 0, activeTestDrive: null,
     equipped: {
       car: 'car_std_01', primary: 'wpn_pri_std_01', side: 'wpn_side_std_01',
@@ -65,6 +66,12 @@ class ApiClient {
 
   _savePlayer(p) {
     if (!p) return;
+    if (p.overchargeCapacitorLevel == null) {
+      p.overchargeCapacitorLevel = this.player?.overchargeCapacitorLevel || 1;
+    }
+    if (!p.stageMedals) {
+      p.stageMedals = this.player?.stageMedals || {};
+    }
     this.player = p;
     try { localStorage.setItem(STORAGE_KEYS.player, JSON.stringify(p)); } catch { /* ignore */ }
     bus.emit('player:updated', p);
@@ -347,6 +354,29 @@ class ApiClient {
     }
   }
 
+  // --- OVERCHARGE CAPACITOR UPGRADE (Lv.1 -> Lv.10 across ALL cars!) ---
+  async upgradeOverchargeCapacitor() {
+    const curLv = Math.max(1, Math.min(10, Math.floor(Number(this.player?.overchargeCapacitorLevel || 1))));
+    const specs = getOverchargeSpecs(curLv);
+    if (curLv >= specs.maxLevel) throw new Error('MAX_LEVEL');
+    const cost = specs.upgradeCost;
+
+    try {
+      const res = await this._req('/api/garage/upgrade-capacitor', { method: 'POST', body: {} });
+      if (res.player) this._savePlayer(res.player);
+      return res;
+    } catch (err) {
+      // Only rethrow genuine business errors from server; fall back locally if worker route not yet deployed (404) or offline
+      if (err.status && err.status !== 404 && err.status < 500) throw err;
+      if ((this.player?.coins || 0) < cost) throw new Error('INSUFFICIENT_COINS');
+      const p = structuredClone(this.player);
+      p.coins -= cost;
+      p.overchargeCapacitorLevel = curLv + 1;
+      this._savePlayer(p);
+      return { ok: true, offline: true, newLevel: p.overchargeCapacitorLevel, cost, player: p };
+    }
+  }
+
   // --- SHOP ---
   async buyInstantCharge(qty = 1) {
     try {
@@ -421,14 +451,29 @@ class ApiClient {
         firstBossBonus = 75 + (ch - 1) * 20;
         p.firstBossKills[payload.bossId] = Date.now();
       }
-      const totalEarned = stageCoinsAwarded + firstBossBonus;
+      let medalBonus = 0;
+      const newMedalsEarned = [];
+      if (payload.victory && payload.medals) {
+        p.stageMedals = { ...(p.stageMedals || {}) };
+        const sKey = `s${payload.stage || 1}`;
+        const prev = p.stageMedals[sKey] || { clear: false, kills85: false, rescue: false, noDmg: false };
+        for (const mk of ['clear', 'kills85', 'rescue', 'noDmg']) {
+          if (payload.medals[mk] && !prev[mk]) {
+            prev[mk] = true;
+            medalBonus += 12;
+            newMedalsEarned.push(mk);
+          }
+        }
+        p.stageMedals[sKey] = prev;
+      }
+      const totalEarned = stageCoinsAwarded + firstBossBonus + medalBonus;
       p.coins += totalEarned;
       p.instantCharges = Math.max(0, (p.instantCharges || 0) - (payload.usedInstantCharges || 0));
       p.activeTestDrive = null;
       if (payload.victory) p.campaignStage = Math.max(p.campaignStage, (payload.stage || 1) + 1);
       p.bestEndlessMeters = Math.max(p.bestEndlessMeters || 0, payload.meters || 0);
       this._savePlayer(p);
-      return { ok: true, offline: true, victory: payload.victory, stageClearBonus, roadAwarded, stageCoinsAwarded, firstBossBonus, totalEarned, player: p };
+      return { ok: true, offline: true, victory: payload.victory, stageClearBonus, roadAwarded, stageCoinsAwarded, firstBossBonus, medalBonus, newMedalsEarned, totalEarned, player: p };
     }
   }
 
