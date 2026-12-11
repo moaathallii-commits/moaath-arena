@@ -1,8 +1,9 @@
 {
-  "version": "1.0",
+  "version": "2.1.6",
   "format": "webp_rgba",
   "resolution": "512x512",
-  "orientation_note": "Overcharge warheads point horizontally left-to-right (+X); rotateX(-PI/2) then rotateY(+PI/2) for forward (-Z) travel in Three.js.",
+  "loading_mode": "lazy_on_demand",
+  "orientation_note": "Directional warheads point horizontally left-to-right (+X); circular vortex/pulse sprites spin smoothly around +Y.",
   "overcharge": {
     "oc_01_ballistic": {
       "path": "assets/sprites/overcharge/oc_01_ballistic.webp",
@@ -73,6 +74,213 @@
       "name_ar": "رمح أوميغا الكوني الأسطوري",
       "name_en": "Cosmic Omega Winged Lance",
       "size_kb": 51.2
+    },
+    "oc_std_02_falcon": {
+      "path": "assets/sprites/overcharge/oc_std_02_falcon.webp",
+      "car_id": "car_std_02",
+      "family": "ballistic",
+      "name_ar": "مروحة صواريخ الصقر",
+      "name_en": "Falcon 3-Rocket Fan",
+      "spin": 0.0,
+      "size_kb": 47.2
+    },
+    "oc_std_07_emp_shield": {
+      "path": "assets/sprites/overcharge/oc_std_07_emp_shield.webp",
+      "car_id": "car_std_07",
+      "family": "sonic",
+      "name_ar": "نبضة الدرع الماحية",
+      "name_en": "Aegis Bullet-Clear Pulse",
+      "spin": 4.5,
+      "size_kb": 112.9
+    },
+    "oc_std_09_cluster": {
+      "path": "assets/sprites/overcharge/oc_std_09_cluster.webp",
+      "car_id": "car_std_09",
+      "family": "ballistic",
+      "name_ar": "مدفعية عنقودية رباعية",
+      "name_en": "Quad Cluster Artillery",
+      "spin": 0.0,
+      "size_kb": 38.2
+    },
+    "oc_std_10_wolf_claws": {
+      "path": "assets/sprites/overcharge/oc_std_10_wolf_claws.webp",
+      "car_id": "car_std_10",
+      "family": "laser",
+      "name_ar": "مخالب الذئب المتقاطعة",
+      "name_en": "Steel Wolf Cross-Claws",
+      "spin": 0.0,
+      "size_kb": 39.2
+    },
+    "oc_std_12_locomotive": {
+      "path": "assets/sprites/overcharge/oc_std_12_locomotive.webp",
+      "car_id": "car_std_12",
+      "family": "sonic",
+      "name_ar": "جدار القاطرة الصوتي",
+      "name_en": "Locomotive Dual Wave",
+      "spin": 0.0,
+      "size_kb": 47.0
+    },
+    "oc_std_13_tri_thunder": {
+      "path": "assets/sprites/overcharge/oc_std_13_tri_thunder.webp",
+      "car_id": "car_std_13",
+      "family": "volt",
+      "name_ar": "صواعق البرق المدرع",
+      "name_en": "Armored Thunder Tri-Arc",
+      "spin": 0.0,
+      "size_kb": 50.4
+    },
+    "oc_std_15_dune_mortar": {
+      "path": "assets/sprites/overcharge/oc_std_15_dune_mortar.webp",
+      "car_id": "car_std_15",
+      "family": "incendiary",
+      "name_ar": "وابل هاون الكثبان",
+      "name_en": "Dune 5-Mortar Barrage",
+      "spin": 0.0,
+      "size_kb": 35.2
+    },
+    "oc_vip_01_phantom": {
+      "path": "assets/sprites/overcharge/oc_vip_01_phantom.webp",
+      "car_id": "car_vip_01",
+      "family": "void",
+      "name_ar": "أهلة الفانتوم المرتدّة",
+      "name_en": "VIP Phantom Ricochet",
+      "spin": 0.0,
+      "size_kb": 59.2
+    },
+    "oc_vip_02_supernova": {
+      "path": "assets/sprites/overcharge/oc_vip_02_supernova.webp",
+      "car_id": "car_vip_02",
+      "family": "plasma",
+      "name_ar": "انفجار السوبرنوفا السداسي",
+      "name_en": "VIP Supernova 6-Burst",
+      "spin": 5.2,
+      "size_kb": 69.0
+    },
+    "oc_vip_03_neon_emperor": {
+      "path": "assets/sprites/overcharge/oc_vip_03_neon_emperor.webp",
+      "car_id": "car_vip_03",
+      "family": "laser",
+      "name_ar": "شعاع إمبراطور النيون",
+      "name_en": "VIP Neon Hyper-Beam",
+      "spin": 0.0,
+      "size_kb": 48.4
+    },
+    "oc_vip_04_valkyrie": {
+      "path": "assets/sprites/overcharge/oc_vip_04_valkyrie.webp",
+      "car_id": "car_vip_04",
+      "family": "cosmic_omega",
+      "name_ar": "رمح الفالكيري الحامي",
+      "name_en": "VIP Valkyrie Aegis Lance",
+      "spin": 0.0,
+      "size_kb": 53.4
+    },
+    "oc_vip_05_dragon": {
+      "path": "assets/sprites/overcharge/oc_vip_05_dragon.webp",
+      "car_id": "car_vip_05",
+      "family": "incendiary",
+      "name_ar": "نَفَس تنين الأسفلت",
+      "name_en": "VIP Asphalt Dragon Breath",
+      "spin": 0.0,
+      "size_kb": 47.7
+    },
+    "oc_vip_06_gold_claws": {
+      "path": "assets/sprites/overcharge/oc_vip_06_gold_claws.webp",
+      "car_id": "car_vip_06",
+      "family": "cosmic_omega",
+      "name_ar": "مخالب الذهب الموجهة",
+      "name_en": "VIP Golden Homing Trio",
+      "spin": 0.0,
+      "size_kb": 60.3
+    },
+    "oc_vip_07_blizzard": {
+      "path": "assets/sprites/overcharge/oc_vip_07_blizzard.webp",
+      "car_id": "car_vip_07",
+      "family": "cryo",
+      "name_ar": "عاصفة الصفر المطلق",
+      "name_en": "VIP Absolute Zero Storm",
+      "spin": 7.5,
+      "size_kb": 70.8
+    },
+    "oc_vip_08_twin_emp": {
+      "path": "assets/sprites/overcharge/oc_vip_08_twin_emp.webp",
+      "car_id": "car_vip_08",
+      "family": "volt",
+      "name_ar": "شعاعا الشبح الكهربائي",
+      "name_en": "VIP Twin EMP Railguns",
+      "spin": 0.0,
+      "size_kb": 45.1
+    },
+    "oc_vip_09_royal_predator": {
+      "path": "assets/sprites/overcharge/oc_vip_09_royal_predator.webp",
+      "car_id": "car_vip_09",
+      "family": "ballistic",
+      "name_ar": "سرب المفترس الملكي",
+      "name_en": "VIP Royal 6-Missile Swarm",
+      "spin": 0.0,
+      "size_kb": 23.7
+    },
+    "oc_vip_10_sonic_throne": {
+      "path": "assets/sprites/overcharge/oc_vip_10_sonic_throne.webp",
+      "car_id": "car_vip_10",
+      "family": "sonic",
+      "name_ar": "زلزال العرش + توربو",
+      "name_en": "VIP Throne Quake + Nitro",
+      "spin": 0.0,
+      "size_kb": 58.8
+    },
+    "oc_leg_01_phoenix": {
+      "path": "assets/sprites/overcharge/oc_leg_01_phoenix.webp",
+      "car_id": "car_leg_01",
+      "family": "incendiary",
+      "name_ar": "سرب أجنحة الفينيق الخالد",
+      "name_en": "LEGEND Phoenix Fire Trio",
+      "spin": 0.0,
+      "size_kb": 66.5
+    },
+    "oc_leg_02_galaxy": {
+      "path": "assets/sprites/overcharge/oc_leg_02_galaxy.webp",
+      "car_id": "car_leg_02",
+      "family": "plasma",
+      "name_ar": "وابل مُدمر المجرة",
+      "name_en": "LEGEND Galaxy Split Trio",
+      "spin": 5.5,
+      "size_kb": 63.4
+    },
+    "oc_leg_03_omega_x": {
+      "path": "assets/sprites/overcharge/oc_leg_03_omega_x.webp",
+      "car_id": "car_leg_03",
+      "family": "cosmic_omega",
+      "name_ar": "شعاع ونصل أوميغا إكس",
+      "name_en": "LEGEND Omega X Beam+Lance",
+      "spin": 0.0,
+      "size_kb": 43.6
+    },
+    "oc_leg_04_titan": {
+      "path": "assets/sprites/overcharge/oc_leg_04_titan.webp",
+      "car_id": "car_leg_04",
+      "family": "volt",
+      "name_ar": "عاصفة تيتان الرعدية",
+      "name_en": "LEGEND Titan Sky Storm",
+      "spin": 0.0,
+      "size_kb": 44.9
+    },
+    "oc_leg_05_blackhole": {
+      "path": "assets/sprites/overcharge/oc_leg_05_blackhole.webp",
+      "car_id": "car_leg_05",
+      "family": "void",
+      "name_ar": "الثقب الأسود المتحرك",
+      "name_en": "LEGEND Moving Black Hole",
+      "spin": 6.8,
+      "size_kb": 52.1
+    },
+    "oc_leg_06_immortal": {
+      "path": "assets/sprites/overcharge/oc_leg_06_immortal.webp",
+      "car_id": "car_leg_06",
+      "family": "cosmic_omega",
+      "name_ar": "الضربة الكونية المطلقة",
+      "name_en": "LEGEND Immortal Apex",
+      "spin": 0.0,
+      "size_kb": 45.5
     }
   }
 }
