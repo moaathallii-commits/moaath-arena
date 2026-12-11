@@ -1,43 +1,28 @@
 /**
- * Infinite Evolution — AAA Luminous 3D Projectile, Real Continuous Laser & Zero-Alloc VFX Engine (v2.1.3)
- * Hybrid Visual Architecture (60fps Mobile Locked):
- *  - Fast Primary & Drone Weapons: True 3D Volumetric Energy Rigs
- *      * Hot blinding white inner core (NormalBlending — razor crisp on sunny & bright roads!)
- *      * Crossed 90° saturated energy aura planes (true 3D volume from 45° oblique camera!)
- *      * Shape-specific 3D geometries per family:
- *          - ballistic / incendiary: Sleek 3D energy spear + alternating dual-barrel brass shell casings
- *          - cryo / bio_acid: Spinning 3D faceted crystal shard
- *          - plasma / volt / cosmic_omega: Luminous orb + DNA-braid sinusoidal wave motion!
- *          - sonic / void: Expanding 3D energy crescent arc that widens dynamically in flight!
- *  - Laser Weapons: REAL Continuous Hitscan 3D Multi-Layered Laser Beams with live target burn flare!
- *  - Dynamic Fading Ribbon Trails behind fast bolts, plasma braids, curving side missiles & overcharge warheads!
- *  - Directional 3D Muzzle Flash Cones + Ejecting Brass Shell Casings + Expanding Luminous Impact Rings!
- *  - Preserves 10 HD Overcharge Warheads (.webp), Heavy Side Missiles (.webp + Launch Boost) &
- *    6 High-Contrast Enemy/Boss Projectiles (.webp)!
+ * Infinite Evolution — AAA High-Contrast NormalBlending Projectile, Scrolling UV Laser,
+ * Live Flamethrower & Zero-Allocation VFX Engine (v2.1.4)
+ * Visual Breakthrough:
+ *  - Replaces additive-washed bolts with 10 AAA High-Contrast .webp projectiles rendered in
+ *    NormalBlending (dark obsidian/metal rims + blazing white cores -> razor-sharp on bright roads!)
+ *  - Real Scrolling-UV Continuous 3D Laser Beams (flowing plasma sheath + dark-saturated edge + burn core!)
+ *  - Live Volumetric 3D Flamethrower Stream Pool (yellow -> orange -> crimson -> smoke expansion!)
+ *  - Ricochet Guardrail Bounces, Split/Cluster Shards, DNA-Braid Helix, Expanding Sonic/Void Waves,
+ *    Chain-Lightning Arcs, Drone Point-Defense Intercept Zaps, Brass Shell Casings & Sleek Impact Rings!
+ *  - Preserves 10 HD Overcharge Warheads (.webp) & 6 High-Contrast Enemy/Boss Projectiles (.webp)!
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
 
-const PROJ_SPRITE_PATHS = Object.freeze({
-  proj_std_01_bullet:         'assets/sprites/projectiles/proj_std_01_bullet.webp',
-  proj_std_02_rocket:         'assets/sprites/projectiles/proj_std_02_rocket.webp',
-  proj_std_03_heavy_shell:    'assets/sprites/projectiles/proj_std_03_heavy_shell.webp',
-  proj_vip_01_plasma_bolt:    'assets/sprites/projectiles/proj_vip_01_plasma_bolt.webp',
-  proj_vip_02_laser_pulse:    'assets/sprites/projectiles/proj_vip_02_laser_pulse.webp',
-  proj_vip_03_solar_fireball: 'assets/sprites/projectiles/proj_vip_03_solar_fireball.webp',
-  proj_vip_04_rail_dart:      'assets/sprites/projectiles/proj_vip_04_rail_dart.webp',
-  proj_vip_05_tesla_arc:      'assets/sprites/projectiles/proj_vip_05_tesla_arc.webp',
-  proj_vip_06_cyber_saw:      'assets/sprites/projectiles/proj_vip_06_cyber_saw.webp',
-  proj_vip_07_sonic_wave:     'assets/sprites/projectiles/proj_vip_07_sonic_wave.webp',
-  proj_vip_08_cryo_shard:     'assets/sprites/projectiles/proj_vip_08_cryo_shard.webp',
-  proj_vip_09_twin_tracer:    'assets/sprites/projectiles/proj_vip_09_twin_tracer.webp',
-  proj_vip_10_magma_cluster:  'assets/sprites/projectiles/proj_vip_10_magma_cluster.webp',
-  proj_leg_01_void_vortex:    'assets/sprites/projectiles/proj_leg_01_void_vortex.webp',
-  proj_leg_02_storm_orb:      'assets/sprites/projectiles/proj_leg_02_storm_orb.webp',
-  proj_leg_03_emp_pulse:      'assets/sprites/projectiles/proj_leg_03_emp_pulse.webp',
-  proj_leg_04_venom_acid:     'assets/sprites/projectiles/proj_leg_04_venom_acid.webp',
-  proj_leg_05_crimson_missile:'assets/sprites/projectiles/proj_leg_05_crimson_missile.webp',
-  proj_leg_06_solar_lance:    'assets/sprites/projectiles/proj_leg_06_solar_lance.webp',
-  proj_leg_07_prism_shard:    'assets/sprites/projectiles/proj_leg_07_prism_shard.webp'
+const AAA_PROJ_SPRITE_PATHS = Object.freeze({
+  p3d_01_ballistic_gold:  'assets/sprites/projectiles_aaa/p3d_01_ballistic_gold.webp',
+  p3d_02_sniper_rail:     'assets/sprites/projectiles_aaa/p3d_02_sniper_rail.webp',
+  p3d_03_fire_phoenix:    'assets/sprites/projectiles_aaa/p3d_03_fire_phoenix.webp',
+  p3d_04_cryo_crystal:    'assets/sprites/projectiles_aaa/p3d_04_cryo_crystal.webp',
+  p3d_05_volt_arc:        'assets/sprites/projectiles_aaa/p3d_05_volt_arc.webp',
+  p3d_06_acid_venom:      'assets/sprites/projectiles_aaa/p3d_06_acid_venom.webp',
+  p3d_07_plasma_star:     'assets/sprites/projectiles_aaa/p3d_07_plasma_star.webp',
+  p3d_08_sonic_wave:      'assets/sprites/projectiles_aaa/p3d_08_sonic_wave.webp',
+  p3d_09_void_crescent:   'assets/sprites/projectiles_aaa/p3d_09_void_crescent.webp',
+  p3d_10_omega_celestial: 'assets/sprites/projectiles_aaa/p3d_10_omega_celestial.webp'
 });
 
 const ENEMY_PROJ_SPRITE_PATHS = Object.freeze({
@@ -75,52 +60,74 @@ const FAMILY_TO_OVERCHARGE = Object.freeze({
   cosmic_omega: 'oc_10_cosmic_omega'
 });
 
-const SPINNING_SPRITES = new Set([
-  'proj_vip_06_cyber_saw',
-  'proj_leg_01_void_vortex',
-  'proj_leg_02_storm_orb',
-  'proj_leg_03_emp_pulse'
-]);
-
 const _spriteTexLoader = new THREE.TextureLoader();
-const _spriteMatCache = new Map();
+const _aaaMatCache = new Map();
 const _enemySpriteMatCache = new Map();
 const _overchargeMatCache = new Map();
-let _preloadedAll = false;
+let _preloadedAAA = false;
 let _preloadedEnemySprites = false;
 let _preloadedOvercharge = false;
 
-// Procedural AAA Energy Textures (baked ONCE, reused globally!)
 let _energyStreakTex = null;
 function getEnergyStreakTexture() {
   if (_energyStreakTex) return _energyStreakTex;
   const c = document.createElement('canvas');
   c.width = 64; c.height = 128;
   const ctx = c.getContext('2d');
-  // Longitudinal bright tapered streak (top = forward nose, bottom = fading tail)
   const gY = ctx.createLinearGradient(0, 0, 0, 128);
   gY.addColorStop(0.00, 'rgba(255,255,255,0)');
-  gY.addColorStop(0.14, 'rgba(255,255,255,1)');
-  gY.addColorStop(0.42, 'rgba(255,255,255,0.88)');
-  gY.addColorStop(0.76, 'rgba(255,255,255,0.28)');
+  gY.addColorStop(0.18, 'rgba(255,255,255,0.9)');
+  gY.addColorStop(0.50, 'rgba(255,255,255,0.55)');
   gY.addColorStop(1.00, 'rgba(255,255,255,0)');
   ctx.fillStyle = gY;
   ctx.fillRect(0, 0, 64, 128);
-
-  // Horizontal radial falloff mask (sharp glowing center, soft outer halo)
   ctx.globalCompositeOperation = 'destination-in';
   const gX = ctx.createLinearGradient(0, 0, 64, 0);
   gX.addColorStop(0.00, 'rgba(255,255,255,0)');
-  gX.addColorStop(0.24, 'rgba(255,255,255,0.45)');
+  gX.addColorStop(0.28, 'rgba(255,255,255,0.55)');
   gX.addColorStop(0.50, 'rgba(255,255,255,1)');
-  gX.addColorStop(0.76, 'rgba(255,255,255,0.45)');
+  gX.addColorStop(0.72, 'rgba(255,255,255,0.55)');
   gX.addColorStop(1.00, 'rgba(255,255,255,0)');
   ctx.fillStyle = gX;
   ctx.fillRect(0, 0, 64, 128);
-
   _energyStreakTex = new THREE.CanvasTexture(c);
   _energyStreakTex.colorSpace = THREE.SRGBColorSpace;
   return _energyStreakTex;
+}
+
+let _laserFlowTex = null;
+function getLaserFlowTexture() {
+  if (_laserFlowTex) return _laserFlowTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 256;
+  const ctx = c.getContext('2d');
+  // Rich outer contrast sheath + pulsing plasma chevrons that scroll along the beam!
+  const gX = ctx.createLinearGradient(0, 0, 64, 0);
+  gX.addColorStop(0.00, 'rgba(0,0,0,0)');
+  gX.addColorStop(0.14, 'rgba(40,40,40,0.65)');
+  gX.addColorStop(0.30, 'rgba(220,220,220,0.92)');
+  gX.addColorStop(0.50, 'rgba(255,255,255,1.0)');
+  gX.addColorStop(0.70, 'rgba(220,220,220,0.92)');
+  gX.addColorStop(0.86, 'rgba(40,40,40,0.65)');
+  gX.addColorStop(1.00, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gX;
+  ctx.fillRect(0, 0, 64, 256);
+
+  // Flowing energy bands & bright surge rings
+  for (let y = 0; y < 256; y += 32) {
+    const gr = ctx.createLinearGradient(0, y, 0, y + 26);
+    gr.addColorStop(0.0, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.45, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(1.0, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(14, y, 36, 26);
+  }
+  _laserFlowTex = new THREE.CanvasTexture(c);
+  _laserFlowTex.colorSpace = THREE.SRGBColorSpace;
+  _laserFlowTex.wrapS = THREE.ClampToEdgeWrapping;
+  _laserFlowTex.wrapT = THREE.RepeatWrapping;
+  _laserFlowTex.repeat.set(1, 3.2);
+  return _laserFlowTex;
 }
 
 let _muzzleConeTex = null;
@@ -129,22 +136,15 @@ function getMuzzleConeTexture() {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 128;
   const ctx = c.getContext('2d');
-  // Forward-pointing jagged V-flare (bottom y=118 is barrel origin, top y=4 is flame tip)
   const g = ctx.createRadialGradient(32, 92, 4, 32, 64, 62);
   g.addColorStop(0.00, 'rgba(255,255,255,1)');
   g.addColorStop(0.32, 'rgba(255,255,255,0.85)');
-  g.addColorStop(0.70, 'rgba(255,255,255,0.25)');
+  g.addColorStop(0.70, 'rgba(255,255,255,0.22)');
   g.addColorStop(1.00, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.moveTo(32, 4);
-  ctx.lineTo(44, 52);
-  ctx.lineTo(60, 74);
-  ctx.lineTo(42, 94);
-  ctx.lineTo(32, 122);
-  ctx.lineTo(22, 94);
-  ctx.lineTo(4, 74);
-  ctx.lineTo(20, 52);
+  ctx.moveTo(32, 4); ctx.lineTo(44, 52); ctx.lineTo(58, 74); ctx.lineTo(42, 94);
+  ctx.lineTo(32, 122); ctx.lineTo(22, 94); ctx.lineTo(6, 74); ctx.lineTo(20, 52);
   ctx.closePath();
   ctx.fill();
   _muzzleConeTex = new THREE.CanvasTexture(c);
@@ -152,22 +152,40 @@ function getMuzzleConeTexture() {
   return _muzzleConeTex;
 }
 
-function getProjectileSpriteMaterial(key) {
-  if (!key || !PROJ_SPRITE_PATHS[key]) return null;
-  if (_spriteMatCache.has(key)) return _spriteMatCache.get(key);
+let _flamePuffTex = null;
+function getFlamePuffTexture() {
+  if (_flamePuffTex) return _flamePuffTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  g.addColorStop(0.00, 'rgba(255,255,255,1)');
+  g.addColorStop(0.38, 'rgba(255,245,210,0.92)');
+  g.addColorStop(0.72, 'rgba(210,90,20,0.58)');
+  g.addColorStop(1.00, 'rgba(30,10,5,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  _flamePuffTex = new THREE.CanvasTexture(c);
+  _flamePuffTex.colorSpace = THREE.SRGBColorSpace;
+  return _flamePuffTex;
+}
+
+function getAAAProjectileMaterial(key) {
+  if (!key || !AAA_PROJ_SPRITE_PATHS[key]) return null;
+  if (_aaaMatCache.has(key)) return _aaaMatCache.get(key);
+  // CRITICAL: NormalBlending preserves dark obsidian/bronze contrast rims on bright Desert & Sea roads!
   const mat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.98,
+    opacity: 1.0,
     alphaTest: 0.02,
-    blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide
   });
   mat.userData.ready = false;
-  _spriteMatCache.set(key, mat);
+  _aaaMatCache.set(key, mat);
   _spriteTexLoader.load(
-    PROJ_SPRITE_PATHS[key],
+    AAA_PROJ_SPRITE_PATHS[key],
     (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
@@ -241,9 +259,9 @@ function getOverchargeSpriteMaterial(key) {
 }
 
 export function preloadProjectileSprites() {
-  if (_preloadedAll) return;
-  _preloadedAll = true;
-  for (const key of Object.keys(PROJ_SPRITE_PATHS)) getProjectileSpriteMaterial(key);
+  if (_preloadedAAA) return;
+  _preloadedAAA = true;
+  for (const key of Object.keys(AAA_PROJ_SPRITE_PATHS)) getAAAProjectileMaterial(key);
 }
 
 export function preloadEnemyProjectileSprites() {
@@ -282,100 +300,21 @@ export function isContinuousLaserWeapon(weapon, familyId = '') {
   return n.includes('ليزر') || n.includes('شعاع');
 }
 
-export function resolveLuminousStyle(familyId = 'ballistic') {
-  if (familyId === 'cryo' || familyId === 'bio_acid') return 'shard';
-  if (familyId === 'plasma' || familyId === 'volt' || familyId === 'cosmic_omega') return 'orb';
-  if (familyId === 'sonic' || familyId === 'void') return 'wave';
-  return 'tracer';
-}
-
 export function resolveProjectileSpriteKey(weapon, kind = 'primary', familyId = '') {
-  const tier = weapon?.tier || 'std';
   const fam = familyId || weapon?.vfxFamily || 'ballistic';
-  const idx = Number(weapon?.index || 1);
-
-  if (kind === 'drone') {
-    if (tier === 'leg') {
-      const dLeg = {
-        void: 'proj_leg_01_void_vortex', plasma: 'proj_leg_02_storm_orb', volt: 'proj_leg_03_emp_pulse',
-        bio_acid: 'proj_leg_04_venom_acid', laser: 'proj_leg_06_solar_lance', cosmic_omega: 'proj_leg_06_solar_lance',
-        cryo: 'proj_leg_07_prism_shard', sonic: 'proj_leg_07_prism_shard'
-      };
-      return dLeg[fam] || (idx % 2 === 0 ? 'proj_leg_06_solar_lance' : 'proj_leg_02_storm_orb');
-    }
-    if (tier === 'vip') {
-      const dVip = {
-        ballistic: 'proj_vip_04_rail_dart', incendiary: 'proj_vip_03_solar_fireball', cryo: 'proj_vip_08_cryo_shard',
-        volt: 'proj_vip_05_tesla_arc', laser: 'proj_vip_02_laser_pulse', plasma: 'proj_vip_01_plasma_bolt',
-        bio_acid: 'proj_vip_06_cyber_saw', sonic: 'proj_vip_07_sonic_wave', void: 'proj_leg_01_void_vortex',
-        cosmic_omega: 'proj_vip_10_magma_cluster'
-      };
-      return dVip[fam] || 'proj_vip_01_plasma_bolt';
-    }
-    const dStd = {
-      ballistic: idx === 1 ? 'proj_vip_01_plasma_bolt' : 'proj_vip_09_twin_tracer',
-      incendiary: 'proj_vip_03_solar_fireball', cryo: 'proj_vip_08_cryo_shard', volt: 'proj_vip_05_tesla_arc',
-      laser: 'proj_vip_02_laser_pulse', plasma: 'proj_vip_01_plasma_bolt', bio_acid: 'proj_leg_04_venom_acid',
-      sonic: 'proj_vip_07_sonic_wave', void: 'proj_leg_03_emp_pulse', cosmic_omega: 'proj_vip_04_rail_dart'
-    };
-    return dStd[fam] || 'proj_vip_01_plasma_bolt';
-  }
-
-  if (kind === 'side') {
-    if (tier === 'leg') {
-      const sLeg = {
-        void: 'proj_leg_01_void_vortex', plasma: 'proj_leg_02_storm_orb', volt: 'proj_leg_03_emp_pulse',
-        bio_acid: 'proj_leg_04_venom_acid', incendiary: 'proj_leg_05_crimson_missile',
-        laser: 'proj_leg_06_solar_lance', cosmic_omega: 'proj_leg_05_crimson_missile',
-        cryo: 'proj_leg_07_prism_shard', sonic: 'proj_leg_07_prism_shard'
-      };
-      return sLeg[fam] || 'proj_leg_05_crimson_missile';
-    }
-    if (tier === 'vip') {
-      const sVip = {
-        ballistic: 'proj_leg_05_crimson_missile', incendiary: 'proj_vip_10_magma_cluster', cryo: 'proj_vip_08_cryo_shard',
-        volt: 'proj_vip_05_tesla_arc', laser: 'proj_vip_02_laser_pulse', plasma: 'proj_vip_01_plasma_bolt',
-        bio_acid: 'proj_vip_06_cyber_saw', sonic: 'proj_vip_07_sonic_wave', void: 'proj_leg_01_void_vortex',
-        cosmic_omega: 'proj_vip_10_magma_cluster'
-      };
-      return sVip[fam] || 'proj_vip_10_magma_cluster';
-    }
-    const sStd = {
-      ballistic: idx <= 2 ? 'proj_std_02_rocket' : 'proj_std_03_heavy_shell',
-      incendiary: idx === 5 ? 'proj_vip_03_solar_fireball' : 'proj_std_02_rocket',
-      cryo: 'proj_vip_08_cryo_shard', volt: 'proj_vip_05_tesla_arc', laser: 'proj_vip_02_laser_pulse',
-      plasma: 'proj_vip_01_plasma_bolt', bio_acid: 'proj_leg_04_venom_acid', sonic: 'proj_vip_07_sonic_wave',
-      void: 'proj_leg_01_void_vortex', cosmic_omega: 'proj_vip_10_magma_cluster'
-    };
-    return sStd[fam] || 'proj_std_02_rocket';
-  }
-
-  if (tier === 'leg') {
-    const legMap = {
-      void: 'proj_leg_01_void_vortex', plasma: 'proj_leg_02_storm_orb', volt: 'proj_leg_03_emp_pulse',
-      bio_acid: 'proj_leg_04_venom_acid', incendiary: 'proj_leg_05_crimson_missile',
-      laser: 'proj_leg_06_solar_lance', cosmic_omega: 'proj_leg_06_solar_lance',
-      cryo: 'proj_leg_07_prism_shard', sonic: 'proj_leg_07_prism_shard'
-    };
-    return legMap[fam] || 'proj_leg_06_solar_lance';
-  }
-  if (tier === 'vip') {
-    const vipMap = {
-      plasma: 'proj_vip_01_plasma_bolt', laser: 'proj_vip_02_laser_pulse', incendiary: 'proj_vip_03_solar_fireball',
-      ballistic: idx >= 7 ? 'proj_vip_04_rail_dart' : 'proj_vip_09_twin_tracer',
-      volt: 'proj_vip_05_tesla_arc', bio_acid: 'proj_vip_06_cyber_saw', sonic: 'proj_vip_07_sonic_wave',
-      cryo: 'proj_vip_08_cryo_shard', void: 'proj_vip_02_laser_pulse', cosmic_omega: 'proj_vip_10_magma_cluster'
-    };
-    return vipMap[fam] || 'proj_vip_01_plasma_bolt';
-  }
-  const stdMap = {
-    ballistic: idx === 1 ? 'proj_std_01_bullet' : (idx === 2 ? 'proj_vip_09_twin_tracer' : 'proj_std_03_heavy_shell'),
-    incendiary: idx === 3 ? 'proj_vip_03_solar_fireball' : 'proj_std_02_rocket',
-    cryo: 'proj_vip_08_cryo_shard', volt: 'proj_vip_05_tesla_arc', laser: 'proj_vip_02_laser_pulse',
-    plasma: 'proj_vip_01_plasma_bolt', bio_acid: 'proj_leg_04_venom_acid', sonic: 'proj_vip_07_sonic_wave',
-    void: 'proj_std_03_heavy_shell', cosmic_omega: 'proj_vip_04_rail_dart'
+  const map = {
+    ballistic: 'p3d_01_ballistic_gold',
+    incendiary: 'p3d_03_fire_phoenix',
+    cryo: 'p3d_04_cryo_crystal',
+    volt: 'p3d_05_volt_arc',
+    laser: 'p3d_02_sniper_rail',
+    plasma: 'p3d_07_plasma_star',
+    bio_acid: 'p3d_06_acid_venom',
+    sonic: 'p3d_08_sonic_wave',
+    void: 'p3d_09_void_crescent',
+    cosmic_omega: 'p3d_10_omega_celestial'
   };
-  return stdMap[fam] || 'proj_std_01_bullet';
+  return map[fam] || 'p3d_01_ballistic_gold';
 }
 
 export class Vfx3D {
@@ -391,52 +330,17 @@ export class Vfx3D {
 
     this.glowTex = getSoftGlowTexture();
     this.streakTex = getEnergyStreakTexture();
+    this.laserFlowTex = getLaserFlowTexture();
     this.muzzleTex = getMuzzleConeTexture();
+    this.flameTex = getFlamePuffTexture();
     this.matCache = new Map();
-    this.addStreakMatCache = new Map();
-    this.addBasicMatCache = new Map();
 
-    // =========================================================================
-    // Shared Geometries (Allocated ONCE — Zero Runtime GPU Allocations!)
-    // =========================================================================
-    // A. Volumetric 3D Tracer Spear (white-hot inner core + colored shell + crossed 90° aura planes)
-    const spearCoreGeo = new THREE.CylinderGeometry(0.055, 0.085, 1.55, 6);
-    spearCoreGeo.rotateX(Math.PI / 2);
-    const spearJacketGeo = new THREE.CylinderGeometry(0.125, 0.165, 1.78, 6);
-    spearJacketGeo.rotateX(Math.PI / 2);
-    const auraPlaneH = new THREE.PlaneGeometry(0.86, 2.55);
-    auraPlaneH.rotateX(-Math.PI / 2);
-    const auraPlaneV = new THREE.PlaneGeometry(0.86, 2.55);
-    auraPlaneV.rotateX(-Math.PI / 2);
-    auraPlaneV.rotateZ(Math.PI / 2);
+    // Shared Geometries (Allocated ONCE!)
+    const boltPlaneGeo = new THREE.PlaneGeometry(2.65, 2.65);
+    boltPlaneGeo.rotateX(-Math.PI / 2);
+    boltPlaneGeo.rotateY(Math.PI / 2);
 
-    // B. 3D Faceted Crystal Shard (cryo / bio_acid)
-    const shardCoreGeo = new THREE.OctahedronGeometry(0.17, 0);
-    shardCoreGeo.scale(0.68, 0.55, 2.45);
-    const shardOuterGeo = new THREE.OctahedronGeometry(0.27, 0);
-    shardOuterGeo.scale(0.82, 0.65, 2.65);
-
-    // C. 3D Luminous Plasma/Volt Orb (hot white core + saturated energy shell + crossed glow)
-    const plasmaCoreGeo = new THREE.SphereGeometry(0.16, 8, 8);
-    const plasmaShellGeo = new THREE.SphereGeometry(0.30, 10, 8);
-    const plasmaGlowH = new THREE.PlaneGeometry(1.15, 1.55);
-    plasmaGlowH.rotateX(-Math.PI / 2);
-    const plasmaGlowV = new THREE.PlaneGeometry(1.15, 1.55);
-    plasmaGlowV.rotateX(-Math.PI / 2);
-    plasmaGlowV.rotateZ(Math.PI / 2);
-
-    // D. Expanding 3D Energy Crescent Arc (sonic / void — belly bows forward toward -Z!)
-    const waveCoreGeo = new THREE.TorusGeometry(0.64, 0.075, 6, 16, Math.PI * 0.84);
-    waveCoreGeo.rotateZ(Math.PI * 0.08);
-    waveCoreGeo.rotateX(-Math.PI / 2);
-    const waveAuraGeo = new THREE.TorusGeometry(0.66, 0.19, 6, 16, Math.PI * 0.88);
-    waveAuraGeo.rotateZ(Math.PI * 0.06);
-    waveAuraGeo.rotateX(-Math.PI / 2);
-
-    // E. Side Missiles, Enemy Projectiles & Overcharge Planes
-    const missileGeo = new THREE.ConeGeometry(0.14, 0.92, 6);
-    missileGeo.rotateX(-Math.PI / 2);
-    const missilePlaneGeo = new THREE.PlaneGeometry(2.90, 2.90);
+    const missilePlaneGeo = new THREE.PlaneGeometry(2.75, 2.75);
     missilePlaneGeo.rotateX(-Math.PI / 2);
     missilePlaneGeo.rotateY(Math.PI / 2);
 
@@ -444,6 +348,8 @@ export class Vfx3D {
     enemyPlaneGeo.rotateX(-Math.PI / 2);
     enemyPlaneGeo.rotateY(Math.PI / 2);
 
+    const fallbackCoreGeo = new THREE.CylinderGeometry(0.11, 0.14, 1.85, 6);
+    fallbackCoreGeo.rotateX(Math.PI / 2);
     const orbRimGeo = new THREE.SphereGeometry(0.38, 8, 8);
     const orbMidGeo = new THREE.SphereGeometry(0.28, 8, 8);
     const orbCoreGeo = new THREE.SphereGeometry(0.15, 6, 6);
@@ -454,104 +360,65 @@ export class Vfx3D {
 
     const rimMat = new THREE.MeshBasicMaterial({ color: 0x090412, transparent: true, opacity: 0.78 });
     const whiteMat = this._getBasicMat(0xffffff);
-    const defaultAuraMat = this._getStreakAddMat(0xfde047);
-    const defaultAddMat = this._getAddBasicMat(0xfde047);
-    const defaultMissileSpriteMat = getProjectileSpriteMaterial('proj_std_02_rocket') || whiteMat;
+    const defaultAAAMat = getAAAProjectileMaterial('p3d_01_ballistic_gold') || whiteMat;
     const defaultEnemyMat = getEnemyProjectileMaterial('eproj_01_crimson_bolt') || whiteMat;
 
-    // =========================================================================
-    // 1. Pre-allocated 3D Luminous Friendly Bolt Pool (120 slots)
-    // =========================================================================
+    // 1. Pre-allocated High-Contrast NormalBlending Friendly Bolt Pool (120 slots)
     this.projectiles = [];
     this._boltsPool = [];
     for (let i = 0; i < 120; i++) {
       const grp = new THREE.Group();
-
-      // 1a) Tracer Spear Rig (ballistic / incendiary)
-      const tracerRig = new THREE.Group();
-      const tCore = new THREE.Mesh(spearCoreGeo, whiteMat);
-      const tJacket = new THREE.Mesh(spearJacketGeo, defaultAddMat);
-      const tAuraH = new THREE.Mesh(auraPlaneH, defaultAuraMat);
-      const tAuraV = new THREE.Mesh(auraPlaneV, defaultAuraMat);
-      tracerRig.add(tAuraH, tAuraV, tJacket, tCore);
-
-      // 1b) Crystal Shard Rig (cryo / bio_acid)
-      const shardRig = new THREE.Group();
-      const sCore = new THREE.Mesh(shardCoreGeo, whiteMat);
-      const sOuter = new THREE.Mesh(shardOuterGeo, defaultAddMat);
-      const sAuraH = new THREE.Mesh(auraPlaneH, defaultAuraMat);
-      const sAuraV = new THREE.Mesh(auraPlaneV, defaultAuraMat);
-      shardRig.add(sAuraH, sAuraV, sOuter, sCore);
-      shardRig.visible = false;
-
-      // 1c) Plasma/Volt Orb Rig (sine-wave helix!)
-      const orbRig = new THREE.Group();
-      const oCore = new THREE.Mesh(plasmaCoreGeo, whiteMat);
-      const oShell = new THREE.Mesh(plasmaShellGeo, defaultAddMat);
-      const oGlowH = new THREE.Mesh(plasmaGlowH, defaultAuraMat);
-      const oGlowV = new THREE.Mesh(plasmaGlowV, defaultAuraMat);
-      orbRig.add(oGlowH, oGlowV, oShell, oCore);
-      orbRig.visible = false;
-
-      // 1d) Expanding Crescent Wave Rig (sonic / void!)
-      const waveRig = new THREE.Group();
-      const wCore = new THREE.Mesh(waveCoreGeo, whiteMat);
-      const wAura = new THREE.Mesh(waveAuraGeo, defaultAddMat);
-      waveRig.add(wAura, wCore);
-      waveRig.visible = false;
-
-      grp.add(tracerRig, shardRig, orbRig, waveRig);
+      const spriteMesh = new THREE.Mesh(boltPlaneGeo, defaultAAAMat);
+      const coreMesh = new THREE.Mesh(fallbackCoreGeo, whiteMat);
+      coreMesh.visible = false;
+      grp.add(spriteMesh, coreMesh);
       grp.visible = false;
       this.group.add(grp);
-
       const slot = {
-        mesh: grp,
-        tracerRig, tJacket, tAuraH, tAuraV,
-        shardRig, sOuter, sAuraH, sAuraV,
-        orbRig, oShell, oGlowH, oGlowV,
-        waveRig, wAura,
-        activeRig: tracerRig,
-        style: 'tracer',
+        mesh: grp, spriteMesh, coreMesh,
         friendly: true, kind: 'primary', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
-        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0,
-        launchTimer: 0, targetVz: 0, isBeam: false,
+        damage: 0, colorHex: 0xf59e0b, homing: false, pierce: 1, spin: 0,
+        launchTimer: 0, targetVz: 0,
         waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
-        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0
+        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0,
+        ricochet: false, bouncesLeft: 0, maxXBound: 4.7,
+        critChance: 0.08, burn: false, acid: false, slow: 0, chain: 0,
+        splash: 0, split: 0, pull: false, knockback: false, armorBreak: 1.0,
+        isShard: false, spriteKey: 'p3d_01_ballistic_gold', hitIds: new Set()
       };
       this._boltsPool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // =========================================================================
-    // 2. Pre-allocated Side Missile Pool (36 slots — Heavy .webp Sprites + Ribbon Trails!)
-    // =========================================================================
+    // 2. Pre-allocated Side Weapon Pool (42 slots — High-Contrast NormalBlending .webp + Launch Boost!)
     this._missilesPool = [];
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 42; i++) {
       const grp = new THREE.Group();
-      const coreMesh = new THREE.Mesh(missileGeo, whiteMat);
-      const spriteMesh = new THREE.Mesh(missilePlaneGeo, defaultMissileSpriteMat);
-      spriteMesh.visible = false;
-      grp.add(coreMesh);
-      grp.add(spriteMesh);
+      const spriteMesh = new THREE.Mesh(missilePlaneGeo, defaultAAAMat);
+      const coreMesh = new THREE.Mesh(fallbackCoreGeo, whiteMat);
+      coreMesh.visible = false;
+      grp.add(spriteMesh, coreMesh);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, coreMesh, spriteMesh,
+        mesh: grp, spriteMesh, coreMesh,
         friendly: true, kind: 'side', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
-        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0,
-        launchTimer: 0, targetVz: 0, isBeam: false,
+        damage: 0, colorHex: 0xf59e0b, homing: false, pierce: 1, spin: 0,
+        launchTimer: 0, targetVz: 0,
         waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
-        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0
+        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0,
+        ricochet: false, bouncesLeft: 0, maxXBound: 4.7,
+        critChance: 0.08, burn: false, acid: false, slow: 0, chain: 0,
+        splash: 0, split: 0, pull: false, knockback: false, armorBreak: 1.0,
+        isShard: false, spriteKey: 'p3d_01_ballistic_gold', hitIds: new Set()
       };
       this._missilesPool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // =========================================================================
     // 3. Pre-allocated High-Contrast Enemy & Boss Projectile Pool (64 slots — 6 .webp Sprites!)
-    // =========================================================================
     this._enemyPool = [];
     for (let i = 0; i < 64; i++) {
       const grp = new THREE.Group();
@@ -570,22 +437,22 @@ export class Vfx3D {
         friendly: false, kind: 'enemy', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1, spin: 0,
-        launchTimer: 0, targetVz: 0, isBeam: false, spriteKey: '',
+        launchTimer: 0, targetVz: 0, spriteKey: '',
         waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
-        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0
+        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0,
+        ricochet: false, bouncesLeft: 0, maxXBound: 4.7,
+        hitIds: new Set()
       };
       this._enemyPool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // =========================================================================
     // 3B. Pre-allocated 3D-Rendered Overcharge Warhead Pool (4 slots — 10 .webp Warheads!)
-    // =========================================================================
     this._overchargePool = [];
     const ocPlaneGeo = new THREE.PlaneGeometry(5.2, 5.2);
     ocPlaneGeo.rotateX(-Math.PI / 2);
     ocPlaneGeo.rotateY(Math.PI / 2);
-    const ocGlowGeo = new THREE.PlaneGeometry(4.0, 6.0);
+    const ocGlowGeo = new THREE.PlaneGeometry(3.8, 5.6);
     ocGlowGeo.rotateX(-Math.PI / 2);
     const ocCoreGeo = new THREE.CylinderGeometry(0.38, 0.52, 3.4, 10);
     ocCoreGeo.rotateX(Math.PI / 2);
@@ -599,7 +466,7 @@ export class Vfx3D {
       const spriteM = new THREE.Mesh(ocPlaneGeo, defaultOcMat);
       spriteM.position.y = 0.08;
       const glowMat = new THREE.MeshBasicMaterial({
-        map: this.glowTex, color: 0x38bdf8, transparent: true, opacity: 0.58,
+        map: this.glowTex, color: 0x38bdf8, transparent: true, opacity: 0.45,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const glowM = new THREE.Mesh(ocGlowGeo, glowMat);
@@ -615,74 +482,93 @@ export class Vfx3D {
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0x38bdf8, homing: false, pierce: 99, spin: 0, hitIds: new Set(),
         waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
-        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0
+        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0,
+        ricochet: false, bouncesLeft: 0, maxXBound: 4.7,
+        critChance: 0, burn: false, acid: false, slow: 0, chain: 0, splash: 0, split: 0, pull: false, knockback: false, armorBreak: 1.0, isShard: false
       };
       this._overchargePool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // =========================================================================
-    // 3C. Pre-allocated REAL Continuous 3D Laser Beams (6 slots — Primary/Side/Drone Lasers!)
-    // =========================================================================
+    // 3C. Pre-allocated REAL Scrolling-UV Continuous 3D Laser Beams (6 slots — High Contrast!)
     this._playerLasers = [];
     const laserUnitH = new THREE.PlaneGeometry(1.0, 1.0);
     laserUnitH.rotateX(-Math.PI / 2);
     const laserUnitV = new THREE.PlaneGeometry(1.0, 1.0);
     laserUnitV.rotateX(-Math.PI / 2);
     laserUnitV.rotateZ(Math.PI / 2);
-    const contactFlareGeo = new THREE.PlaneGeometry(1.45, 1.45);
+    const contactFlareGeo = new THREE.PlaneGeometry(1.4, 1.4);
     contactFlareGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 6; i++) {
       const root = new THREE.Group();
       const beamGrp = new THREE.Group();
-      const outerMat = new THREE.MeshBasicMaterial({
-        color: 0xf43f5e, transparent: true, opacity: 0.68,
-        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      // Dark-edged saturated flowing sheath (NormalBlending so color stays deep & vivid on bright roads!)
+      const sheathMat = new THREE.MeshBasicMaterial({
+        map: this.laserFlowTex, color: 0xf43f5e, transparent: true, opacity: 0.88,
+        side: THREE.DoubleSide, depthWrite: false
       });
       const coreMat = new THREE.MeshBasicMaterial({
         color: 0xffffff, transparent: true, opacity: 0.96,
         side: THREE.DoubleSide, depthWrite: false
       });
-      const outerH = new THREE.Mesh(laserUnitH, outerMat);
-      const outerV = new THREE.Mesh(laserUnitV, outerMat);
+      const sheathH = new THREE.Mesh(laserUnitH, sheathMat);
+      const sheathV = new THREE.Mesh(laserUnitV, sheathMat);
       const coreH = new THREE.Mesh(laserUnitH, coreMat);
       const coreV = new THREE.Mesh(laserUnitV, coreMat);
-      coreH.scale.set(0.36, 1, 1);
-      coreV.scale.set(1, 0.36, 1);
-      beamGrp.add(outerH, outerV, coreH, coreV);
+      coreH.scale.set(0.28, 1, 1);
+      coreV.scale.set(1, 0.28, 1);
+      beamGrp.add(sheathH, sheathV, coreH, coreV);
 
       const originMat = new THREE.MeshBasicMaterial({
-        map: this.glowTex, color: 0xffffff, transparent: true, opacity: 0.95,
+        map: this.glowTex, color: 0xffffff, transparent: true, opacity: 0.90,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const originFlare = new THREE.Mesh(contactFlareGeo, originMat);
 
       const hitMat = new THREE.MeshBasicMaterial({
-        map: this.glowTex, color: 0xf43f5e, transparent: true, opacity: 0.95,
+        map: this.glowTex, color: 0xf43f5e, transparent: true, opacity: 0.92,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const hitFlare = new THREE.Mesh(contactFlareGeo, hitMat);
-      const hitCore = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), whiteMat);
+      const hitCore = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), whiteMat);
 
       root.add(beamGrp, originFlare, hitFlare, hitCore);
       root.visible = false;
       this.group.add(root);
       this._playerLasers.push({
-        root, beamGrp, outerMat, coreMat, originFlare, originMat, hitFlare, hitMat, hitCore,
+        root, beamGrp, sheathMat, coreMat, originFlare, originMat, hitFlare, hitMat, hitCore,
         usedThisFrame: false
       });
     }
 
-    // =========================================================================
-    // 3D. Pre-allocated Dynamic Fading Ribbon Trail Pool (160 slots — Curved Light Streaks!)
-    // =========================================================================
+    // 3D. Pre-allocated Live Volumetric Flamethrower Pool (60 slots — expanding yellow->orange->red->smoke!)
+    this._flamesPool = [];
+    const flameGeo = new THREE.PlaneGeometry(1.1, 1.1);
+    flameGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 60; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.flameTex, color: 0xfef08a, transparent: true, opacity: 0,
+        side: THREE.DoubleSide, depthWrite: false
+      });
+      const m = new THREE.Mesh(flameGeo, mat);
+      m.visible = false;
+      this.group.add(m);
+      this._flamesPool.push({
+        mesh: m, mat, active: false,
+        x: 0, y: 0, z: 0, vx: 0, vz: 0,
+        life: 0, maxLife: 0.55, startScale: 0.65, endScale: 2.6,
+        damage: 0, hitIds: new Set()
+      });
+    }
+
+    // 3E. Pre-allocated Subtle Fading Ribbon Trail Pool (120 slots)
     this._trailsPool = [];
-    const trailGeo = new THREE.PlaneGeometry(0.46, 1.55);
+    const trailGeo = new THREE.PlaneGeometry(0.42, 1.45);
     trailGeo.rotateX(-Math.PI / 2);
-    for (let i = 0; i < 160; i++) {
+    for (let i = 0; i < 120; i++) {
       const mat = new THREE.MeshBasicMaterial({
         map: this.streakTex, color: 0x38bdf8, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+        side: THREE.DoubleSide, depthWrite: false
       });
       const m = new THREE.Mesh(trailGeo, mat);
       m.visible = false;
@@ -690,54 +576,49 @@ export class Vfx3D {
       this._trailsPool.push({ mesh: m, mat, active: false, life: 0, maxLife: 0.14, baseW: 1, baseL: 1 });
     }
 
-    // =========================================================================
-    // 3E. Pre-allocated 3D Brass Shell Casings Pool (42 slots — Ballistic Turret Ejection!)
-    // =========================================================================
+    // 3F. Pre-allocated 3D Brass Shell Casings Pool (40 slots)
     this._casingsPool = [];
     const casingGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.17, 6);
     const casingMat = new THREE.MeshStandardMaterial({
       color: 0xfacc15, emissive: 0x92400e, emissiveIntensity: 0.45, metalness: 0.95, roughness: 0.18
     });
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 40; i++) {
       const m = new THREE.Mesh(casingGeo, casingMat);
       m.visible = false;
       this.group.add(m);
       this._casingsPool.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, vrx: 0, vrz: 0, life: 0, bounced: false });
     }
 
-    // =========================================================================
-    // 3F. Pre-allocated Crisp Expanding Impact Ring Pool (36 slots — Arcade Hit Feedback!)
-    // =========================================================================
+    // 3G. Pre-allocated Sleek Impact Ring Pool (32 slots — thin crisp ring, zero giant white blobs!)
     this._impactRings = [];
-    const impRingGeo = new THREE.RingGeometry(0.32, 0.52, 18);
-    impRingGeo.rotateX(-Math.PI / 3.1); // Tilted toward 45° oblique camera for max pop!
-    const impDotGeo = new THREE.SphereGeometry(0.18, 6, 6);
-    for (let i = 0; i < 36; i++) {
+    const impRingGeo = new THREE.RingGeometry(0.38, 0.50, 18);
+    impRingGeo.rotateX(-Math.PI / 3.0);
+    const impDotGeo = new THREE.SphereGeometry(0.14, 6, 6);
+    for (let i = 0; i < 32; i++) {
       const grp = new THREE.Group();
       const rMat = new THREE.MeshBasicMaterial({
         color: 0xffffff, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+        side: THREE.DoubleSide, depthWrite: false
       });
       const rMesh = new THREE.Mesh(impRingGeo, rMat);
       const dMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, depthWrite: false
+        color: 0xffffff, transparent: true, opacity: 0, depthWrite: false
       });
       const dMesh = new THREE.Mesh(impDotGeo, dMat);
       grp.add(rMesh, dMesh);
       grp.visible = false;
       this.group.add(grp);
-      this._impactRings.push({ mesh: grp, rMesh, rMat, dMesh, dMat, active: false, life: 0, maxLife: 0.14, maxScale: 1.6 });
+      this._impactRings.push({ mesh: grp, rMesh, rMat, dMesh, dMat, active: false, life: 0, maxLife: 0.14, maxScale: 1.4 });
     }
 
-    // 3G. Pooled 3D Chain-Lightning Arcs (Volt-05 4s Transformation — Zero-Alloc!)
+    // 3H. Pooled 3D Chain-Lightning & Drone Point-Defense Zap Arcs (16 slots)
     this.lightningArcs = [];
-    const arcGeo = new THREE.PlaneGeometry(0.42, 1.0);
+    const arcGeo = new THREE.PlaneGeometry(0.32, 1.0);
     arcGeo.rotateX(-Math.PI / 2);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 16; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0x22d3ee, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+        map: this.laserFlowTex, color: 0x22d3ee, transparent: true, opacity: 0,
+        side: THREE.DoubleSide, depthWrite: false
       });
       const m = new THREE.Mesh(arcGeo, mat);
       m.visible = false;
@@ -745,36 +626,31 @@ export class Vfx3D {
       this.lightningArcs.push({ mesh: m, mat, active: false, life: 0, maxLife: 0.16 });
     }
 
-    // =========================================================================
-    // 4. Pre-allocated Directional 3D Muzzle Flash Cones (24 slots — Crossed Starburst Cones!)
-    // =========================================================================
+    // 4. Directional 3D Muzzle Flash Cones (24 slots)
     this.flashes = [];
-    const coneHGeo = new THREE.PlaneGeometry(0.95, 1.65);
+    const coneHGeo = new THREE.PlaneGeometry(0.85, 1.45);
     coneHGeo.rotateX(-Math.PI / 2);
-    coneHGeo.translate(0, 0, -0.68);
-    const coneVGeo = new THREE.PlaneGeometry(0.95, 1.65);
+    coneHGeo.translate(0, 0, -0.60);
+    const coneVGeo = new THREE.PlaneGeometry(0.85, 1.45);
     coneVGeo.rotateX(-Math.PI / 2);
     coneVGeo.rotateZ(Math.PI / 2);
-    coneVGeo.translate(0, 0, -0.68);
-    const coreSpikeGeo = new THREE.ConeGeometry(0.14, 0.95, 6);
+    coneVGeo.translate(0, 0, -0.60);
+    const coreSpikeGeo = new THREE.ConeGeometry(0.11, 0.80, 6);
     coreSpikeGeo.rotateX(-Math.PI / 2);
-    coreSpikeGeo.translate(0, 0, -0.45);
+    coreSpikeGeo.translate(0, 0, -0.38);
     for (let i = 0; i < 24; i++) {
       const grp = new THREE.Group();
       const mat = new THREE.MeshBasicMaterial({
-        map: this.muzzleTex, color: 0xfde047, transparent: true, opacity: 0.95,
+        map: this.muzzleTex, color: 0xfde047, transparent: true, opacity: 0.88,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
-      const cH = new THREE.Mesh(coneHGeo, mat);
-      const cV = new THREE.Mesh(coneVGeo, mat);
-      const cSpike = new THREE.Mesh(coreSpikeGeo, whiteMat);
-      grp.add(cH, cV, cSpike);
+      grp.add(new THREE.Mesh(coneHGeo, mat), new THREE.Mesh(coneVGeo, mat), new THREE.Mesh(coreSpikeGeo, whiteMat));
       grp.visible = false;
       this.group.add(grp);
-      this.flashes.push({ mesh: grp, mat, active: false, life: 0, maxLife: 0.055 });
+      this.flashes.push({ mesh: grp, mat, active: false, life: 0, maxLife: 0.05 });
     }
 
-    // 5. Pre-allocated Smoke Pool (32 slots — ZERO .clone() at runtime!)
+    // 5. Smoke Pool (32 slots)
     this.smoke = [];
     for (let i = 0; i < 32; i++) {
       const mat = new THREE.SpriteMaterial({ map: this.glowTex, color: 0x1e293b, transparent: true, opacity: 0.6, depthWrite: false });
@@ -784,14 +660,14 @@ export class Vfx3D {
       this.smoke.push({ mesh: sp, mat, active: false, vx: 0, vy: 0, vz: 0, size: 1, life: 0, maxLife: 0.5 });
     }
 
-    // 6. Pre-allocated Explosion Pool (14 slots)
+    // 6. Explosion Pool (14 slots)
     this.explosions = [];
     for (let i = 0; i < 14; i++) {
       const grp = new THREE.Group();
       const fbMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
       const fb = new THREE.Mesh(fireballGeo, fbMat);
       grp.add(fb);
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
       const ring = new THREE.Mesh(ringGeo, ringMat);
       grp.add(ring);
       grp.visible = false;
@@ -799,7 +675,7 @@ export class Vfx3D {
       this.explosions.push({ mesh: grp, fb, fbMat, ring, ringMat, active: false, maxScale: 2, life: 0, maxLife: 0.3 });
     }
 
-    // 7. Pre-allocated 3D Debris Pool (48 slots)
+    // 7. 3D Debris Pool (48 slots)
     this.debris = [];
     for (let i = 0; i < 48; i++) {
       const m = new THREE.Mesh(debrisGeo, whiteMat);
@@ -808,7 +684,7 @@ export class Vfx3D {
       this.debris.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, vrot: 10, life: 0, maxLife: 0.6 });
     }
 
-    // 8. Reusable Ultimate Spectacle Nodes + Pooled 3D Orbital Missile Barrage (Tariq!)
+    // 8. Reusable Ultimate Spectacle Nodes + Pooled 3D Orbital Missile Barrage
     this.ultEffects = this._buildReusableUltimates();
     this.activeUlt = null;
     this.orbitalMissiles = this._buildOrbitalMissilePool();
@@ -889,27 +765,25 @@ export class Vfx3D {
     beamGrp.visible = false;
     this.group.add(beamGrp);
 
-    // D. Steerable Continuous Railgun Beam (Saqr 4s Transformation!)
     const railgun = new THREE.Group();
-    const rgCoreGeo = new THREE.PlaneGeometry(1.15, 58);
+    const rgCoreGeo = new THREE.PlaneGeometry(1.05, 58);
     rgCoreGeo.rotateX(-Math.PI / 2);
     const rgCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
     const rgCore = new THREE.Mesh(rgCoreGeo, rgCoreMat);
     rgCore.position.set(0, 1.25, -30);
-    const rgOuterGeo = new THREE.PlaneGeometry(2.65, 58);
+    const rgOuterGeo = new THREE.PlaneGeometry(2.55, 58);
     rgOuterGeo.rotateX(-Math.PI / 2);
-    const rgOuterMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.64, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const rgOuterMat = new THREE.MeshBasicMaterial({ map: this.laserFlowTex, color: 0xf43f5e, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
     const rgOuter = new THREE.Mesh(rgOuterGeo, rgOuterMat);
     rgOuter.position.set(0, 1.20, -30);
     railgun.add(rgOuter, rgCore);
     railgun.visible = false;
     this.group.add(railgun);
 
-    // E. Jet Inferno Afterburner Flaming Corridor (Rakan 4s Transformation!)
     const napalm = new THREE.Group();
     const npGeo = new THREE.PlaneGeometry(5.6, 22);
     npGeo.rotateX(-Math.PI / 2);
-    const npMat = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0xf97316, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const npMat = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0xf97316, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
     const npFront = new THREE.Mesh(npGeo, npMat);
     npFront.position.set(0, 0.35, -9.5);
     const npBack = new THREE.Mesh(npGeo, npMat);
@@ -928,29 +802,10 @@ export class Vfx3D {
     return m;
   }
 
-  _getStreakAddMat(hexColor) {
-    if (this.addStreakMatCache.has(hexColor)) return this.addStreakMatCache.get(hexColor);
-    const m = new THREE.MeshBasicMaterial({
-      map: this.streakTex, color: hexColor, transparent: true, opacity: 0.92,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
-    });
-    this.addStreakMatCache.set(hexColor, m);
-    return m;
-  }
-
-  _getAddBasicMat(hexColor) {
-    if (this.addBasicMatCache.has(hexColor)) return this.addBasicMatCache.get(hexColor);
-    const m = new THREE.MeshBasicMaterial({
-      color: hexColor, transparent: true, opacity: 0.78,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
-    });
-    this.addBasicMatCache.set(hexColor, m);
-    return m;
-  }
-
   reset() {
     for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
+    for (const fl of this._flamesPool) { fl.active = false; fl.mesh.visible = false; }
     for (const s of this.smoke) { s.active = false; s.mesh.visible = false; }
     for (const e of this.explosions) { e.active = false; e.mesh.visible = false; }
     for (const d of this.debris) { d.active = false; d.mesh.visible = false; }
@@ -968,41 +823,37 @@ export class Vfx3D {
     for (const om of this.orbitalMissiles) { om.active = false; om.mesh.visible = false; om.reticle.visible = false; }
   }
 
-  // ===========================================================================
-  // REAL Continuous 3D Laser Beam Control (Primary / Side / Drone Laser Weapons)
-  // ===========================================================================
   beginLaserFrame() {
     for (const lb of this._playerLasers) lb.usedThisFrame = false;
   }
 
-  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.56, hitTarget = false }) {
+  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.62, hitTarget = false }) {
     const lb = this._playerLasers[slotIdx % this._playerLasers.length];
     if (!lb) return;
     lb.usedThisFrame = true;
     const len = Math.max(0.8, z - endZ);
     const midZ = (z + endZ) * 0.5;
-    const pulse = 0.86 + Math.sin(performance.now() * 0.048 + slotIdx * 1.7) * 0.18;
+    const pulse = 0.88 + Math.sin(performance.now() * 0.045 + slotIdx * 1.9) * 0.16;
 
-    lb.outerMat.color.setHex(colorHex);
+    lb.sheathMat.color.setHex(colorHex);
     lb.hitMat.color.setHex(colorHex);
     lb.originMat.color.setHex(colorHex);
 
     lb.beamGrp.position.set(x, y, midZ);
     lb.beamGrp.scale.set(width * pulse, width * pulse, len);
 
-    lb.originFlare.position.set(x, y, z - 0.15);
-    lb.originFlare.scale.setScalar(width * 1.35 * pulse);
+    lb.originFlare.position.set(x, y, z - 0.12);
+    lb.originFlare.scale.setScalar(width * 1.25 * pulse);
 
     lb.hitFlare.visible = hitTarget;
     lb.hitCore.visible = hitTarget;
     if (hitTarget) {
-      lb.hitFlare.position.set(x, y, endZ + 0.15);
-      lb.hitFlare.scale.setScalar(width * 2.15 * pulse);
-      lb.hitFlare.rotation.y += 0.25;
-      lb.hitCore.position.set(x, y, endZ + 0.15);
+      lb.hitFlare.position.set(x, y, endZ + 0.12);
+      lb.hitFlare.scale.setScalar(width * 1.95 * pulse);
+      lb.hitFlare.rotation.y += 0.28;
+      lb.hitCore.position.set(x, y, endZ + 0.12);
       lb.hitCore.scale.setScalar(0.85 * pulse);
     }
-
     lb.root.visible = true;
   }
 
@@ -1012,15 +863,44 @@ export class Vfx3D {
     }
   }
 
-  // ===========================================================================
-  // Spawn Luminous 3D Fast Projectile OR Heavy Side Missile
-  // ===========================================================================
+  /**
+   * Spawns a Live Volumetric Flamethrower Puff (yellow -> orange -> red -> dark smoke!)
+   */
+  spawnFlamePuff({ x, y, z, vx = 0, vz = -24, damage = 14, maxLife = 0.58, endScale = 2.45 }) {
+    const slot = this._flamesPool.find((f) => !f.active);
+    if (!slot) return null;
+    slot.active = true;
+    slot.x = x; slot.y = y; slot.z = z;
+    slot.vx = vx + (Math.random() - 0.5) * 2.2;
+    slot.vz = vz;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.startScale = 0.65;
+    slot.endScale = endScale;
+    slot.damage = damage;
+    slot.hitIds.clear();
+    slot.mat.color.setHex(0xfef08a);
+    slot.mat.opacity = 0.95;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.set(0, Math.random() * 6.28, 0);
+    slot.mesh.scale.setScalar(slot.startScale);
+    slot.mesh.visible = true;
+    return slot;
+  }
+
+  /**
+   * Spawns any of the 10 AAA High-Contrast NormalBlending Projectiles (Primary / Side / Drone / Shard)!
+   */
   spawnFriendlyBolt({
     x, y, z, vx, vz, damage, colorHex,
     kind = 'primary', homing = false, pierce = 1,
-    scale = 1.0, stretchZ = 1.0, spriteKey = null,
-    launchBoost = false, targetVz = 0, isBeam = false,
-    familyId = 'ballistic', waveAmp = 0, waveFreq = 14, waveSign = 1
+    scale = 1.0, stretchZ = 1.0, spriteKey = 'p3d_01_ballistic_gold',
+    launchBoost = false, targetVz = 0,
+    waveAmp = 0, waveFreq = 14, waveSign = 1,
+    expandRate = 0, ricochet = false, maxXBound = 4.7,
+    critChance = 0.08, burn = false, acid = false, slow = 0, chain = 0,
+    splash = 0, split = 0, pull = false, knockback = false, armorBreak = 1.0,
+    isShard = false
   }) {
     const pool = kind === 'side' ? this._missilesPool : this._boltsPool;
     const slot = pool.find((p) => !p.active);
@@ -1034,101 +914,68 @@ export class Vfx3D {
     slot.damage = damage; slot.colorHex = colorHex;
     slot.homing = homing; slot.pierce = pierce;
     slot.launchTimer = launchBoost ? 0.22 : 0;
-    slot.targetVz = launchBoost ? (targetVz || vz * 2.15) : vz;
-    slot.isBeam = Boolean(isBeam);
+    slot.targetVz = launchBoost ? (targetVz || vz * 2.05) : vz;
     slot.age = 0;
     slot.trailCd = 0;
     slot.baseScale = scale;
-    slot.extraRx = 0;
+    slot.extraRx = expandRate > 0 ? 0.48 : 0;
+    slot.waveAmp = waveAmp;
+    slot.waveFreq = waveFreq;
+    slot.wavePhase = waveSign >= 0 ? 0 : Math.PI;
+    slot.expandRate = expandRate;
+    slot.ricochet = Boolean(ricochet);
+    slot.bouncesLeft = ricochet ? 2 : 0;
+    slot.maxXBound = maxXBound;
+    slot.critChance = critChance;
+    slot.burn = burn; slot.acid = acid; slot.slow = slow; slot.chain = chain;
+    slot.splash = splash; slot.split = split; slot.pull = pull;
+    slot.knockback = knockback; slot.armorBreak = armorBreak;
+    slot.isShard = Boolean(isShard);
+    slot.spriteKey = spriteKey;
+    slot.hitIds.clear();
 
-    if (kind === 'side') {
-      // Heavy Side Missiles keep crisp .webp sprites + dynamic ribbon trails & Launch Boost!
-      const resolvedKey = spriteKey || 'proj_std_02_rocket';
-      const spriteMat = getProjectileSpriteMaterial(resolvedKey);
-      const useSprite = Boolean(spriteMat && spriteMat.userData.ready);
-      slot.spin = (useSprite && SPINNING_SPRITES.has(resolvedKey)) ? 11.5 : 0;
-      slot.waveAmp = 0;
-      slot.expandRate = 0;
-      slot.mesh.position.set(x, y, z);
-      slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
-      slot.spriteMesh.rotation.set(0, 0, 0);
-      if (useSprite) {
-        slot.spriteMesh.material = spriteMat;
-        slot.spriteMesh.visible = true;
-        slot.coreMesh.visible = false;
-        slot.mesh.scale.set(scale, scale, scale * stretchZ);
-      } else {
-        slot.spriteMesh.visible = false;
-        slot.coreMesh.visible = true;
-        slot.coreMesh.material = this._getBasicMat(colorHex);
-        slot.mesh.scale.setScalar(scale);
-      }
-      if (launchBoost) this.spawnSmoke(x, y, z + 0.35, false, 0.56);
-    } else {
-      // Fast Primary & Drone Weapons -> True 3D Volumetric Luminous Rigs!
-      const style = resolveLuminousStyle(familyId);
-      slot.style = style;
-      slot.tracerRig.visible = style === 'tracer';
-      slot.shardRig.visible = style === 'shard';
-      slot.orbRig.visible = style === 'orb';
-      slot.waveRig.visible = style === 'wave';
+    const mat = getAAAProjectileMaterial(spriteKey);
+    const ready = Boolean(mat && mat.userData.ready);
+    slot.spin = 0;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
+    slot.spriteMesh.rotation.set(0, 0, 0);
 
-      const auraMat = this._getStreakAddMat(colorHex);
-      const addMat = this._getAddBasicMat(colorHex);
-
-      if (style === 'tracer') {
-        slot.activeRig = slot.tracerRig;
-        slot.tJacket.material = addMat;
-        slot.tAuraH.material = auraMat;
-        slot.tAuraV.material = auraMat;
-        slot.spin = 0;
-        slot.waveAmp = 0;
-        slot.expandRate = 0;
-      } else if (style === 'shard') {
-        slot.activeRig = slot.shardRig;
-        slot.sOuter.material = addMat;
-        slot.sAuraH.material = auraMat;
-        slot.sAuraV.material = auraMat;
-        slot.spin = 9.5;
-        slot.waveAmp = 0;
-        slot.expandRate = 0;
-      } else if (style === 'orb') {
-        slot.activeRig = slot.orbRig;
-        slot.oShell.material = addMat;
-        slot.oGlowH.material = auraMat;
-        slot.oGlowV.material = auraMat;
-        slot.spin = 0;
-        slot.waveAmp = waveAmp;
-        slot.waveFreq = waveFreq;
-        slot.wavePhase = waveSign >= 0 ? 0 : Math.PI;
-        slot.expandRate = 0;
-      } else {
-        // Expanding 3D Sonic / Void Crescent Wave!
-        slot.activeRig = slot.waveRig;
-        slot.wAura.material = addMat;
-        slot.spin = 0;
-        slot.waveAmp = 0;
-        slot.expandRate = 2.65;
-        slot.extraRx = 0.45;
-      }
-
-      slot.mesh.position.set(x, y, z);
-      slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
-      slot.activeRig.rotation.set(0, 0, 0);
-      const s = kind === 'drone' ? scale * 0.84 : scale;
+    if (ready) {
+      slot.spriteMesh.material = mat;
+      slot.spriteMesh.visible = true;
+      slot.coreMesh.visible = false;
+      const s = kind === 'drone' ? scale * 0.82 : scale;
       slot.baseScale = s;
-      if (style === 'wave') {
-        slot.mesh.scale.set(s * 0.85, s, s * 0.95);
-      } else {
-        slot.mesh.scale.set(s, s, s * stretchZ);
-      }
+      slot.mesh.scale.set(s, s, s * stretchZ);
+    } else {
+      slot.spriteMesh.visible = false;
+      slot.coreMesh.visible = true;
+      slot.coreMesh.material = this._getBasicMat(colorHex);
+      slot.mesh.scale.set(scale * 0.85, scale * 0.85, scale * 1.15);
     }
 
+    if (launchBoost) this.spawnSmoke(x, y, z + 0.35, false, 0.52);
     slot.mesh.visible = true;
     return slot;
   }
 
-  spawnTrailRibbon(x, y, z, rotY, colorHex, width = 1.0, length = 1.0, maxLife = 0.13) {
+  /**
+   * Splits an impacting projectile into 2–4 angled secondary AAA shards!
+   */
+  spawnSplitShards(x, y, z, count, damage, colorHex, spriteKey, slow = 0, acid = false, speed = 34) {
+    const angles = count >= 4 ? [-0.52, -0.18, 0.18, 0.52] : (count === 3 ? [-0.38, 0, 0.38] : [-0.34, 0.34]);
+    for (const ang of angles) {
+      this.spawnFriendlyBolt({
+        x: x + Math.sin(ang) * 0.4, y, z: z - 0.3,
+        vx: Math.sin(ang) * speed, vz: -Math.cos(ang) * speed,
+        damage, colorHex, kind: 'primary',
+        scale: 0.66, spriteKey, slow, acid, isShard: true
+      });
+    }
+  }
+
+  spawnTrailRibbon(x, y, z, rotY, colorHex, width = 1.0, length = 1.0, maxLife = 0.12) {
     const slot = this._trailsPool.find((t) => !t.active);
     if (!slot) return;
     slot.active = true;
@@ -1137,8 +984,8 @@ export class Vfx3D {
     slot.baseW = width;
     slot.baseL = length;
     slot.mat.color.setHex(colorHex);
-    slot.mat.opacity = 0.72;
-    slot.mesh.position.set(x, y, z);
+    slot.mat.opacity = 0.55;
+    slot.mesh.position.set(x, y - 0.06, z);
     slot.mesh.rotation.set(0, rotY, 0);
     slot.mesh.scale.set(width, 1, length);
     slot.mesh.visible = true;
@@ -1150,7 +997,7 @@ export class Vfx3D {
     if (!slot) return;
     slot.active = true;
     slot.bounced = false;
-    slot.life = 0.52;
+    slot.life = 0.50;
     slot.vx = sideSign * (2.6 + Math.random() * 2.2);
     slot.vy = 2.8 + Math.random() * 1.8;
     slot.vz = 1.5 + Math.random() * 2.5;
@@ -1164,21 +1011,22 @@ export class Vfx3D {
   spawnImpactRing(x, y, z, colorHex = 0xfde047, scale = 1.0) {
     const slot = this._impactRings.find((r) => !r.active);
     if (!slot) return;
+    const clampedScale = Math.min(2.2, scale);
     slot.active = true;
-    slot.life = 0.14;
-    slot.maxLife = 0.14;
-    slot.maxScale = 1.45 * scale;
+    slot.life = 0.13;
+    slot.maxLife = 0.13;
+    slot.maxScale = 1.25 * clampedScale;
     slot.rMat.color.setHex(colorHex);
-    slot.rMat.opacity = 0.95;
+    slot.rMat.opacity = 0.85;
     slot.dMat.color.setHex(0xffffff);
-    slot.dMat.opacity = 0.92;
+    slot.dMat.opacity = 0.85;
     slot.mesh.position.set(x, y, z);
-    slot.rMesh.scale.setScalar(0.35 * scale);
-    slot.dMesh.scale.setScalar(0.95 * scale);
+    slot.rMesh.scale.setScalar(0.32 * clampedScale);
+    slot.dMesh.scale.setScalar(0.75 * clampedScale);
     slot.mesh.visible = true;
   }
 
-  spawnOverchargeBlast({ x, y, z, vz = -40, damage, colorHex = 0x38bdf8, chargeRatio = 1.0, overchargeKey = 'oc_01_ballistic', critical = false }) {
+  spawnOverchargeBlast({ x, y, z, vz = -36, damage, colorHex = 0x38bdf8, chargeRatio = 1.0, overchargeKey = 'oc_01_ballistic', critical = false }) {
     const slot = this._overchargePool.find((p) => !p.active) || this._overchargePool[0];
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
@@ -1200,9 +1048,9 @@ export class Vfx3D {
       slot.coreMesh.visible = true;
     }
     slot.glowMat.color.setHex(critical ? 0xfacc15 : colorHex);
-    slot.glowMat.opacity = critical ? 0.78 : 0.48;
+    slot.glowMat.opacity = critical ? 0.56 : 0.36;
 
-    const sc = (0.76 + chargeRatio * 0.44) * (critical ? 1.16 : 1.0);
+    const sc = (0.78 + chargeRatio * 0.44) * (critical ? 1.15 : 1.0);
     slot.mesh.scale.set(sc, sc, sc);
     slot.mesh.position.set(x, y + 0.15, z);
     slot.mesh.rotation.set(0, 0, 0);
@@ -1227,7 +1075,7 @@ export class Vfx3D {
     slot.reticle.visible = true;
   }
 
-  spawnLightningArc(x1, z1, x2, z2, colorHex = 0x22d3ee) {
+  spawnLightningArc(x1, z1, x2, z2, colorHex = 0x22d3ee, width = 1.0) {
     const slot = this.lightningArcs.find((a) => !a.active) || this.lightningArcs[0];
     const dx = x2 - x1, dz = z2 - z1;
     const dist = Math.max(0.5, Math.hypot(dx, dz));
@@ -1238,8 +1086,14 @@ export class Vfx3D {
     slot.mat.opacity = 0.95;
     slot.mesh.position.set((x1 + x2) * 0.5, 1.35, (z1 + z2) * 0.5);
     slot.mesh.rotation.set(0, Math.atan2(dx, dz), 0);
-    slot.mesh.scale.set(1.0 + Math.random() * 0.45, 1, dist);
+    slot.mesh.scale.set(width * (0.9 + Math.random() * 0.35), 1, dist);
     slot.mesh.visible = true;
+  }
+
+  spawnInterceptZap(dx, dz, bx, bz, colorHex = 0x38bdf8) {
+    this.spawnLightningArc(dx, dz, bx, bz, colorHex, 0.72);
+    this.spawnImpactRing(bx, 1.15, bz, colorHex, 0.95);
+    this.spawnSparks(bx, 1.15, bz, colorHex, 4);
   }
 
   setTransformVisual(type, active, px, pz, colorHex = 0xfacc15) {
@@ -1249,13 +1103,13 @@ export class Vfx3D {
     this.ultEffects.hole.visible = active && type === 'supernova_hole';
     if (!active) return;
 
-    const pulse = 0.85 + Math.sin(performance.now() * 0.03) * 0.2;
+    const pulse = 0.88 + Math.sin(performance.now() * 0.03) * 0.16;
     if (type === 'railgun_beam') {
       this.ultEffects.railgun.position.set(px, 0, pz);
       this.ultEffects.railgun.scale.set(pulse, 1, 1);
     } else if (type === 'napalm_wave') {
       this.ultEffects.napalm.position.set(px, 0, pz);
-      this.ultEffects.npMat.opacity = 0.55 + Math.sin(performance.now() * 0.035) * 0.22;
+      this.ultEffects.npMat.opacity = 0.52 + Math.sin(performance.now() * 0.035) * 0.2;
     } else if (type === 'emp_dome') {
       this.ultEffects.emp.position.set(px, 0.22, pz);
       this.ultEffects.emp.rotation.y += 0.08;
@@ -1306,12 +1160,12 @@ export class Vfx3D {
     const slot = this.flashes.find((f) => !f.active);
     if (!slot) return;
     slot.active = true;
-    slot.life = 0.055; slot.maxLife = 0.055;
+    slot.life = 0.048; slot.maxLife = 0.048;
     slot.mat.color.setHex(colorHex);
-    slot.mat.opacity = 0.96;
+    slot.mat.opacity = 0.85;
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(0, 0, Math.random() * Math.PI);
-    const s = scale * (0.85 + Math.random() * 0.25);
+    const s = scale * (0.82 + Math.random() * 0.22);
     slot.mesh.scale.set(s, s, s);
     slot.mesh.visible = true;
   }
@@ -1341,7 +1195,7 @@ export class Vfx3D {
     slot.fbMat.color.setHex(large ? 0xfef08a : colorHex);
     slot.fbMat.opacity = 0.95;
     slot.ringMat.color.setHex(colorHex);
-    slot.ringMat.opacity = 0.9;
+    slot.ringMat.opacity = 0.85;
     slot.ring.position.y = -y + 0.14;
     slot.mesh.position.set(x, y, z);
     slot.mesh.visible = true;
@@ -1389,23 +1243,20 @@ export class Vfx3D {
     this.ultEffects.hole.visible = false;
     this.ultEffects.emp.visible = false;
     this.ultEffects.beamGrp.visible = false;
-
     let node = this.ultEffects.beamGrp;
-    if (type === 'supernova_hole') {
-      node = this.ultEffects.hole;
-      node.position.set(0, 2.2, -14);
-    } else if (type === 'emp_dome') {
-      node = this.ultEffects.emp;
-      node.position.set(x, 0.22, z);
-    } else {
-      this.ultEffects.beamMat.color.setHex(colorHex);
-      node.position.set(0, 0, -14);
-    }
+    if (type === 'supernova_hole') { node = this.ultEffects.hole; node.position.set(0, 2.2, -14); }
+    else if (type === 'emp_dome') { node = this.ultEffects.emp; node.position.set(x, 0.22, z); }
+    else { this.ultEffects.beamMat.color.setHex(colorHex); node.position.set(0, 0, -14); }
     node.visible = true;
     this.activeUlt = { node, type, life: duration, maxLife: duration };
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
+    // Scroll Continuous Laser Flow Texture rapidly forward (-Z)!
+    if (this.laserFlowTex) {
+      this.laserFlowTex.offset.y = (this.laserFlowTex.offset.y - 6.8 * dt) % 1;
+    }
+
     for (const p of this.projectiles) {
       if (!p.active) continue;
       const stepDt = p.friendly ? dt : dt * timeSlowFactor;
@@ -1414,7 +1265,7 @@ export class Vfx3D {
       if (p.friendly && p.homing) {
         let tgt = (boss && boss.active) ? { x: boss.x, z: boss.z } : null;
         if (!tgt) {
-          let bestD = 32;
+          let bestD = 34;
           for (const e of enemies) {
             if (!e.active || e.civilian || e.rescue || e.z > p.z) continue;
             const d = Math.hypot(e.x - p.x, e.z - p.z);
@@ -1422,19 +1273,14 @@ export class Vfx3D {
           }
         }
         if (tgt) {
-          const desiredVx = ((tgt.x - p.x) / Math.max(1.5, Math.abs(tgt.z - p.z))) * 34;
-          p.vx += (desiredVx - p.vx) * Math.min(1, 7.5 * dt);
+          const desiredVx = ((tgt.x - p.x) / Math.max(1.5, Math.abs(tgt.z - p.z))) * 30;
+          p.vx += (desiredVx - p.vx) * Math.min(1, 7.0 * dt);
         }
         if (!p.spin) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
       }
 
-      // Spin crystal shards (Z-roll) or enemy plasma orbs (Y-spin)
-      if (p.spin) {
-        if (p.friendly && p.kind !== 'side' && p.activeRig) {
-          p.activeRig.rotation.z += p.spin * dt;
-        } else if (p.spriteMesh) {
-          p.spriteMesh.rotation.y += p.spin * dt;
-        }
+      if (p.spin && p.spriteMesh) {
+        p.spriteMesh.rotation.y += p.spin * dt;
       }
 
       // Side Missile Launch Boost Acceleration
@@ -1442,10 +1288,10 @@ export class Vfx3D {
         p.launchTimer -= stepDt;
         if (p.launchTimer <= 0) p.vz = p.targetVz;
       } else if (p.friendly && p.kind === 'side' && p.targetVz && Math.abs(p.vz - p.targetVz) > 0.5) {
-        p.vz += (p.targetVz - p.vz) * Math.min(1, 9.0 * stepDt);
+        p.vz += (p.targetVz - p.vz) * Math.min(1, 8.5 * stepDt);
       }
 
-      // Advance position (with optional Sinusoidal DNA-Braid Wave for Plasma / Volt / Nova!)
+      // Advance position (with optional DNA-Braid Sine Wave)
       if (p.friendly && p.waveAmp > 0) {
         p.baseX += p.vx * stepDt;
         const prevX = p.x;
@@ -1457,33 +1303,41 @@ export class Vfx3D {
         p.x += p.vx * stepDt;
         p.z += p.vz * stepDt;
       }
-      p.mesh.position.set(p.x, p.y, p.z);
 
-      // Dynamic Wave Expansion for Sonic / Void Crescents!
-      if (p.friendly && p.expandRate > 0) {
-        const wGrow = Math.min(2.35, 0.85 + p.age * p.expandRate);
-        p.mesh.scale.x = p.baseScale * wGrow;
-        p.extraRx = 0.55 * wGrow;
+      // Ricochet Guardrail Bounce for Void / Reaper Weapons!
+      if (p.friendly && p.ricochet && p.bouncesLeft > 0 && Math.abs(p.x) > p.maxXBound) {
+        p.x = Math.sign(p.x) * p.maxXBound;
+        p.vx = -p.vx || (-Math.sign(p.x) * 14);
+        p.bouncesLeft -= 1;
+        p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
+        this.spawnSparks(p.x, p.y, p.z, p.colorHex, 4);
+        this.spawnImpactRing(p.x, p.y, p.z, p.colorHex, 0.72);
       }
 
-      // Dynamic Fading Ribbon Trails behind fast orbs, side missiles & overcharge warheads!
+      p.mesh.position.set(p.x, p.y, p.z);
+
+      // Expanding Sonic / Void Crescent Width
+      if (p.friendly && p.expandRate > 0) {
+        const wGrow = Math.min(2.15, 0.90 + p.age * p.expandRate);
+        p.mesh.scale.x = p.baseScale * wGrow;
+        p.extraRx = 0.52 * wGrow;
+      }
+
+      // Subtle Fading Ribbon Trails (NormalBlending so they never wash to white!)
       if (p.friendly) {
         p.trailCd -= stepDt;
         if (p.trailCd <= 0) {
           if (p.kind === 'overcharge') {
-            p.trailCd = 0.028;
-            this.spawnTrailRibbon(p.x, p.y, p.z + 1.4, 0, p.colorHex, 2.35, 2.4, 0.22);
+            p.trailCd = 0.032;
+            this.spawnTrailRibbon(p.x, p.y, p.z + 1.5, 0, p.colorHex, 2.0, 2.2, 0.22);
             if (Math.random() < 0.55) this.spawnSparks(p.x, p.y, p.z + 1.6, p.colorHex, 1);
           } else if (p.kind === 'side') {
-            p.trailCd = 0.032;
-            this.spawnTrailRibbon(p.x, p.y, p.z + 0.55, p.mesh.rotation.y, p.colorHex, 0.95, 1.35, 0.16);
-            if (Math.random() < 0.28) this.spawnSmoke(p.x, p.y, p.z + 0.65, false, 0.45);
-          } else if (p.style === 'orb' || p.style === 'shard') {
             p.trailCd = 0.036;
-            this.spawnTrailRibbon(p.x, p.y, p.z + 0.45, p.mesh.rotation.y, p.colorHex, 0.72, 1.15, 0.12);
-          } else if (p.style === 'tracer') {
-            p.trailCd = 0.044;
-            this.spawnTrailRibbon(p.x, p.y, p.z + 0.75, p.mesh.rotation.y, p.colorHex, 0.52, 1.25, 0.09);
+            this.spawnTrailRibbon(p.x, p.y, p.z + 0.6, p.mesh.rotation.y, p.colorHex, 0.78, 1.25, 0.15);
+            if (Math.random() < 0.25) this.spawnSmoke(p.x, p.y, p.z + 0.65, false, 0.42);
+          } else if (!p.isShard && (p.waveAmp > 0 || p.homing || p.ricochet)) {
+            p.trailCd = 0.045;
+            this.spawnTrailRibbon(p.x, p.y, p.z + 0.55, p.mesh.rotation.y, p.colorHex, 0.55, 1.05, 0.12);
           }
         }
       } else if (p.spriteKey === 'eproj_02_heli_rocket' && Math.random() < 0.22) {
@@ -1496,12 +1350,31 @@ export class Vfx3D {
       }
     }
 
+    // Update Live Volumetric Flamethrower Puffs!
+    for (const fl of this._flamesPool) {
+      if (!fl.active) continue;
+      fl.life -= dt;
+      const t = 1 - Math.max(0, fl.life / fl.maxLife);
+      fl.x += fl.vx * dt;
+      fl.z += fl.vz * dt;
+      fl.mesh.position.set(fl.x, fl.y + t * 0.25, fl.z);
+      fl.mesh.rotation.y += 4.2 * dt;
+      const sc = fl.startScale + (fl.endScale - fl.startScale) * t;
+      fl.mesh.scale.setScalar(sc);
+      if (t < 0.28) fl.mat.color.setHex(0xfef08a);
+      else if (t < 0.62) fl.mat.color.setHex(0xf97316);
+      else if (t < 0.84) fl.mat.color.setHex(0xdc2626);
+      else fl.mat.color.setHex(0x334155);
+      fl.mat.opacity = Math.max(0, (1 - t) * 0.92);
+      if (fl.life <= 0) { fl.active = false; fl.mesh.visible = false; }
+    }
+
     // Update Fading Ribbon Trails
     for (const tr of this._trailsPool) {
       if (!tr.active) continue;
       tr.life -= dt;
       const ratio = Math.max(0, tr.life / tr.maxLife);
-      tr.mat.opacity = ratio * 0.72;
+      tr.mat.opacity = ratio * 0.55;
       tr.mesh.scale.set(tr.baseW * (0.35 + ratio * 0.65), 1, tr.baseL);
       if (tr.life <= 0) { tr.active = false; tr.mesh.visible = false; }
     }
@@ -1524,19 +1397,18 @@ export class Vfx3D {
       if (cs.life <= 0) { cs.active = false; cs.mesh.visible = false; }
     }
 
-    // Update Crisp Expanding Impact Rings
+    // Update Sleek Impact Rings
     for (const ir of this._impactRings) {
       if (!ir.active) continue;
       ir.life -= dt;
       const t = 1 - Math.max(0, ir.life / ir.maxLife);
-      ir.rMesh.scale.setScalar(0.35 + t * ir.maxScale);
-      ir.rMat.opacity = Math.max(0, 1 - t);
-      ir.dMesh.scale.setScalar(Math.max(0.05, 0.95 * (1 - t * 1.4)));
-      ir.dMat.opacity = Math.max(0, 1 - t * 1.6);
+      ir.rMesh.scale.setScalar(0.32 + t * ir.maxScale);
+      ir.rMat.opacity = Math.max(0, (1 - t) * 0.82);
+      ir.dMesh.scale.setScalar(Math.max(0.05, 0.75 * (1 - t * 1.5)));
+      ir.dMat.opacity = Math.max(0, (1 - t * 1.7) * 0.85);
       if (ir.life <= 0) { ir.active = false; ir.mesh.visible = false; }
     }
 
-    // Update Chain-Lightning Arcs
     for (const a of this.lightningArcs) {
       if (!a.active) continue;
       a.life -= dt;
@@ -1547,7 +1419,7 @@ export class Vfx3D {
     for (const f of this.flashes) {
       if (!f.active) continue;
       f.life -= dt;
-      f.mat.opacity = Math.max(0, f.life / f.maxLife);
+      f.mat.opacity = Math.max(0, (f.life / f.maxLife) * 0.85);
       if (f.life <= 0) { f.active = false; f.mesh.visible = false; }
     }
 
@@ -1557,8 +1429,8 @@ export class Vfx3D {
       const t = 1 - Math.max(0, ex.life / ex.maxLife);
       ex.fb.scale.setScalar(0.38 + t * ex.maxScale);
       ex.fbMat.opacity = Math.max(0, 1 - t * 1.1);
-      ex.ring.scale.setScalar(0.55 + t * ex.maxScale * 1.6);
-      ex.ringMat.opacity = Math.max(0, 1 - t);
+      ex.ring.scale.setScalar(0.55 + t * ex.maxScale * 1.45);
+      ex.ringMat.opacity = Math.max(0, (1 - t) * 0.82);
       ex.mesh.position.z += worldSpeed * 0.42 * dt;
       if (ex.life <= 0) { ex.active = false; ex.mesh.visible = false; }
     }
