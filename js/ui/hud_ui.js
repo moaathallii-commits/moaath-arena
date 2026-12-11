@@ -277,6 +277,7 @@ export class HudUI {
     }
     if (this.elUltPct) this.elUltPct.textContent = snap.ultReady ? t('hudUlt') : `${Math.floor(snap.ultProgress * 100)}%`;
     this.elUltBtn?.classList.toggle('ready', Boolean(snap.ultReady));
+    this.elUltBtn?.classList.toggle('urgent', Boolean(snap.ultReady && (snap.hp / Math.max(1, snap.maxHp)) < 0.35));
 
     if (this.elInstantBtn) {
       const showInst = snap.instantCharges > 0 && !snap.ultReady;
