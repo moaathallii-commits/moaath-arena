@@ -3,7 +3,7 @@
  */
 import { bus } from '../core/event_bus.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcUpgradeCost, scoreItemPower, getOverchargeSpecs } from '../config/catalog.js';
+import { calcUpgradeCost, scoreItemPower, getOverchargeSpecs, ENERGY_MAX_FREE, ENERGY_REGEN_MS, ENERGY_AD_DAILY_MAX, calcEnergyPurchaseCosts } from '../config/catalog.js';
 import { calcCommanderUpgradeCost } from '../config/commanders.js';
 
 export const WORKER_BASE_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
@@ -30,6 +30,8 @@ function createDefaultLocalPlayer() {
     coins: 0, instantCharges: 1, directTickets: 0,
     campaignStage: 1, bestEndlessMeters: 0, firstBossKills: {},
     overchargeCapacitorLevel: 1, stageMedals: {},
+    energy: ENERGY_MAX_FREE, energyUpdatedAt: Date.now(),
+    energyPurchasesToday: 0, energyPurchaseDay: null, energyAdsToday: 0, energyAdDay: null,
     testDriveLastAt: 0, activeTestDrive: null,
     equipped: {
       car: 'car_std_01', primary: 'wpn_pri_std_01', side: 'wpn_side_std_01',
@@ -58,6 +60,83 @@ class ApiClient {
     this.online = false;
     this.player = this._loadJson(STORAGE_KEYS.player) || createDefaultLocalPlayer();
     this.cachedRefStats = this._loadJson(STORAGE_KEYS.refStats) || null;
+    // Anti-Clock-Tamper Monotonic Clock Anchors (immune to phone clock manipulation!)
+    this._serverAnchorMs = 0;
+    this._perfAnchorMs = 0;
+    this._clockTampered = false;
+    this._checkStoredClockIntegrity();
+  }
+
+  _checkStoredClockIntegrity() {
+    try {
+      const lastKnown = Number(localStorage.getItem('ie_last_server_ms') || 0);
+      const now = Date.now();
+      if (lastKnown > 0 && now < lastKnown - 120000) {
+        this._clockTampered = true;
+      }
+    } catch { /* ignore */ }
+  }
+
+  _syncServerClock(serverTimeMs) {
+    const ms = Number(serverTimeMs);
+    if (!ms || ms < 1700000000000) return;
+    this._serverAnchorMs = ms;
+    this._perfAnchorMs = performance.now();
+    this._clockTampered = false;
+    try { localStorage.setItem('ie_last_server_ms', String(ms)); } catch { /* ignore */ }
+  }
+
+  getTrustedNowMs() {
+    if (this._serverAnchorMs > 0) {
+      return Math.round(this._serverAnchorMs + (performance.now() - this._perfAnchorMs));
+    }
+    const lastKnown = Number(localStorage.getItem('ie_last_server_ms') || 0);
+    return Math.max(lastKnown, Date.now());
+  }
+
+  _getSyriaDayKey(nowMs) {
+    const d = new Date(nowMs + 3 * 3600 * 1000);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  }
+
+  getEnergyState() {
+    const p = this.player || {};
+    const maxFree = Number(IE_REGISTRY.liveConfig?.energy_max_free ?? ENERGY_MAX_FREE);
+    const regenMs = Number(IE_REGISTRY.liveConfig?.energy_regen_ms ?? ENERGY_REGEN_MS);
+    const adMax = Number(IE_REGISTRY.liveConfig?.energy_ad_daily_max ?? ENERGY_AD_DAILY_MAX);
+    const hasServerClock = this._serverAnchorMs > 0;
+    const now = this.getTrustedNowMs();
+    const dayKey = this._getSyriaDayKey(now);
+
+    let energy = Math.max(0, Math.floor(Number(p.energy ?? maxFree)));
+    let updatedAt = Number(p.energyUpdatedAt || now);
+    if (updatedAt > now) updatedAt = now;
+
+    let nextInMs = 0;
+    const offlineLocked = !hasServerClock && (energy <= 0 || this._clockTampered);
+    if (energy < maxFree) {
+      if (hasServerClock) {
+        const elapsed = Math.max(0, now - updatedAt);
+        const gained = Math.floor(elapsed / regenMs);
+        if (gained > 0) {
+          energy = Math.min(maxFree, energy + gained);
+          updatedAt = energy >= maxFree ? now : (updatedAt + gained * regenMs);
+        }
+        nextInMs = energy < maxFree ? Math.max(1000, regenMs - (now - updatedAt)) : 0;
+      } else {
+        nextInMs = regenMs;
+      }
+    }
+
+    const purchasesToday = p.energyPurchaseDay === dayKey ? Number(p.energyPurchasesToday || 0) : 0;
+    const adsToday = p.energyAdDay === dayKey ? Number(p.energyAdsToday || 0) : 0;
+    const pricing = calcEnergyPurchaseCosts(p.campaignStage || 1, purchasesToday);
+
+    return {
+      energy, maxFree, nextInMs, offlineLocked, hasServerClock,
+      purchasesToday, adsToday, adsLeft: Math.max(0, adMax - adsToday), adMax,
+      pricing
+    };
   }
 
   _loadJson(key) {
@@ -71,6 +150,14 @@ class ApiClient {
     }
     if (!p.stageMedals) {
       p.stageMedals = this.player?.stageMedals || {};
+    }
+    if (p.energy == null) {
+      p.energy = this.player?.energy ?? ENERGY_MAX_FREE;
+      p.energyUpdatedAt = this.player?.energyUpdatedAt || this.getTrustedNowMs();
+      p.energyPurchasesToday = this.player?.energyPurchasesToday || 0;
+      p.energyPurchaseDay = this.player?.energyPurchaseDay || null;
+      p.energyAdsToday = this.player?.energyAdsToday || 0;
+      p.energyAdDay = this.player?.energyAdDay || null;
     }
     this.player = p;
     try { localStorage.setItem(STORAGE_KEYS.player, JSON.stringify(p)); } catch { /* ignore */ }
@@ -102,6 +189,7 @@ class ApiClient {
         err.data = data;
         throw err;
       }
+      if (data && data.serverTimeMs) this._syncServerClock(data.serverTimeMs);
       this.online = true;
       bus.emit('net:status', true);
       return data;
@@ -403,12 +491,71 @@ class ApiClient {
     }
   }
 
-  // --- RUNS ---
+  // --- ENERGY: BUY EXTRA ATTEMPTS & AD REFILL ---
+  async buyEnergy(qty = 1) {
+    const q = Number(qty) === 5 ? 5 : 1;
+    const est = this.getEnergyState();
+    const cost = q === 5 ? est.pricing.price5 : est.pricing.price1;
+    try {
+      const res = await this._req('/api/energy/buy', { method: 'POST', body: { qty: q } });
+      if (res.player) this._savePlayer(res.player);
+      return res;
+    } catch (err) {
+      if (err.status && err.status !== 404 && err.status < 500) throw err;
+      if ((this.player?.coins || 0) < cost) throw new Error('INSUFFICIENT_COINS');
+      const p = structuredClone(this.player);
+      const now = this.getTrustedNowMs();
+      const dayKey = this._getSyriaDayKey(now);
+      p.coins -= cost;
+      p.energy = est.energy + q;
+      if (p.energy >= est.maxFree) p.energyUpdatedAt = now;
+      p.energyPurchasesToday = est.purchasesToday + 1;
+      p.energyPurchaseDay = dayKey;
+      this._savePlayer(p);
+      return { ok: true, offline: true, qty: q, cost, player: p };
+    }
+  }
+
+  async claimAdEnergy() {
+    const est = this.getEnergyState();
+    if (est.adsLeft <= 0) throw new Error('AD_LIMIT_REACHED');
+    try {
+      const res = await this._req('/api/energy/ad-refill', { method: 'POST', body: {} });
+      if (res.player) this._savePlayer(res.player);
+      return res;
+    } catch (err) {
+      if (err.status && err.status !== 404 && err.status < 500) throw err;
+      const p = structuredClone(this.player);
+      const now = this.getTrustedNowMs();
+      const dayKey = this._getSyriaDayKey(now);
+      p.energy = est.energy + 1;
+      if (p.energy >= est.maxFree) p.energyUpdatedAt = now;
+      p.energyAdsToday = est.adsToday + 1;
+      p.energyAdDay = dayKey;
+      this._savePlayer(p);
+      return { ok: true, offline: true, added: 1, player: p };
+    }
+  }
+
+  // --- RUNS (Anti-Tamper 1 Energy Consumption) ---
   async startRun(stage, mode = 'campaign') {
+    const est = this.getEnergyState();
+    if (est.energy < 1) throw new Error('NO_ENERGY');
     try {
       const res = await this._req('/api/run/start', { method: 'POST', body: { stage, mode } });
+      if (res.player) this._savePlayer(res.player);
       return res.runId || '';
-    } catch {
+    } catch (err) {
+      if (err.status && err.status !== 404 && err.status < 500) {
+        if (err.data?.player) this._savePlayer(err.data.player);
+        throw err;
+      }
+      const p = structuredClone(this.player);
+      const now = this.getTrustedNowMs();
+      const wasFull = est.energy >= est.maxFree;
+      p.energy = Math.max(0, est.energy - 1);
+      if (wasFull) p.energyUpdatedAt = now;
+      this._savePlayer(p);
       return `local_run_${Date.now().toString(36)}`;
     }
   }
@@ -443,7 +590,7 @@ class ApiClient {
       const sub = (((payload.stage || 1) - 1) % 5) + 1;
       const stageClearBonus = payload.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
       const collected = (payload.roadCoins || 0) + (payload.nearMissCoins || 0);
-      const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.75);
+      const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
       const roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
       const stageCoinsAwarded = stageClearBonus + roadAwarded;
       let firstBossBonus = 0;
