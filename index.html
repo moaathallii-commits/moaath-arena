@@ -28,10 +28,21 @@
         </div>
       </button>
 
-      <div class="coin-capsule-3d">
-        <img src="assets/pickups/pk_coin.webp" alt="Coins" />
-        <span id="top-coins" dir="ltr">0</span>
-        <button class="coin-plus-btn" id="btn-top-add-coins" aria-label="Shop">+</button>
+      <div class="top-res-group">
+        <div class="energy-capsule-3d" id="btn-top-energy">
+          <span class="energy-bolt">⚡</span>
+          <div class="energy-meta" dir="ltr">
+            <span id="top-energy-val">6/6</span>
+            <small id="top-energy-timer" class="hidden">59:59</small>
+          </div>
+          <button class="energy-plus-btn" id="btn-top-add-energy" aria-label="Energy">+</button>
+        </div>
+
+        <div class="coin-capsule-3d">
+          <img src="assets/pickups/pk_coin.webp" alt="Coins" />
+          <span id="top-coins" dir="ltr">0</span>
+          <button class="coin-plus-btn" id="btn-top-add-coins" aria-label="Shop">+</button>
+        </div>
       </div>
 
       <button class="gear-btn-3d" id="btn-top-settings" aria-label="Settings">
@@ -360,6 +371,23 @@
       </div>
       <div id="ref-popup-meta" class="ref-popup-meta"></div>
       <button class="btn-3d btn-3d-gold" style="width:100%" id="btn-ref-popup-confirm">تمت الإضافة لرصيدك</button>
+    </div>
+  </div>
+
+  <!-- Anti-Tamper Energy & Extra Attempts Refill Modal -->
+  <div id="modal-energy" class="modal-backdrop hidden">
+    <div class="modal-card energy-modal-card">
+      <div class="energy-modal-icon">⚡</div>
+      <h2 id="energy-modal-title" class="cyan">محاولات اللعب</h2>
+      <div id="energy-modal-status" class="energy-status-box"></div>
+      <p id="energy-modal-rule" class="panel-sub"></p>
+      <div id="energy-modal-msg" class="form-msg"></div>
+      <div class="modal-actions">
+        <button class="btn-3d btn-3d-gold" id="btn-energy-buy-1"></button>
+        <button class="btn-3d btn-3d-purple" id="btn-energy-buy-5"></button>
+        <button class="btn-3d btn-3d-green" id="btn-energy-ad"></button>
+        <button class="btn-3d btn-3d-dark" id="btn-energy-close">إغلاق</button>
+      </div>
     </div>
   </div>
 
