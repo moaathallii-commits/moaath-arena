@@ -320,23 +320,127 @@ export function getWeaponProfile(item) {
  * Returns cadence-tuned per-shot damage, fireRate, slower readable projectile speed & DPS!
  * Preserves total DPS (damage * fireRate) while making Heavy/Sniper shots feel punchy & readable!
  */
+
+// ============================================================================
+// Infinite Visual Evolution System (v2.1.7 — EVO I -> EVO V -> ∞ EVO ★1, ★2...)
+// Every 5 levels (Lv.5, 10, 15, 20) unlocks a major physical & firing evolution;
+// every 10 levels beyond Lv.20 (Lv.30, 40, 50...) unlocks an Infinite Prestige Star!
+// ============================================================================
+const PRESTIGE_AURA_COLORS = Object.freeze([
+  '#22d3ee', // ★1 Cyan Hypernova
+  '#c084fc', // ★2 Astral Violet
+  '#facc15', // ★3 Solar Gold
+  '#f43f5e', // ★4 Crimson Singularity
+  '#fef08a'  // ★5+ Cosmic White-Gold
+]);
+
+export function getEvolutionTier(level = 1) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  if (lv < 5) {
+    return {
+      stage: 1, prestigeRank: 0, label: 'EVO I', shortLabel: 'E1',
+      nextLabel: 'EVO II', prevEvoLv: 1, nextEvoLv: 5,
+      progressRatio: (lv - 1) / 4,
+      primarySpreads: [0], sniperParallel: 1, sidePerWing: 1, droneSpreads: [0],
+      laserStreams: 1, flameJets: 1,
+      scaleMult: 1.00, critBonus: 0.00, pierceBonus: 0, dmgBonus: 1.00,
+      auraHex: '#94a3b8', auraHexInt: 0x94a3b8, flameHexInt: 0xf97316, isPrestige: false
+    };
+  }
+  if (lv < 10) {
+    return {
+      stage: 2, prestigeRank: 0, label: 'EVO II', shortLabel: 'E2',
+      nextLabel: 'EVO III', prevEvoLv: 5, nextEvoLv: 10,
+      progressRatio: (lv - 5) / 5,
+      primarySpreads: [-0.065, 0.065], sniperParallel: 1, sidePerWing: 1, droneSpreads: [0],
+      laserStreams: 1, flameJets: 2,
+      scaleMult: 1.12, critBonus: 0.04, pierceBonus: 0, dmgBonus: 1.06,
+      auraHex: '#38bdf8', auraHexInt: 0x38bdf8, flameHexInt: 0xf59e0b, isPrestige: false
+    };
+  }
+  if (lv < 15) {
+    return {
+      stage: 3, prestigeRank: 0, label: 'EVO III', shortLabel: 'E3',
+      nextLabel: 'EVO IV', prevEvoLv: 10, nextEvoLv: 15,
+      progressRatio: (lv - 10) / 5,
+      primarySpreads: [-0.125, 0, 0.125], sniperParallel: 2, sidePerWing: 2, droneSpreads: [-0.10, 0.10],
+      laserStreams: 2, flameJets: 2,
+      scaleMult: 1.20, critBonus: 0.08, pierceBonus: 0, dmgBonus: 1.13,
+      auraHex: '#c084fc', auraHexInt: 0xc084fc, flameHexInt: 0x38bdf8, isPrestige: false
+    };
+  }
+  if (lv < 20) {
+    return {
+      stage: 4, prestigeRank: 0, label: 'EVO IV', shortLabel: 'E4',
+      nextLabel: 'EVO V', prevEvoLv: 15, nextEvoLv: 20,
+      progressRatio: (lv - 15) / 5,
+      primarySpreads: [-0.175, -0.058, 0.058, 0.175], sniperParallel: 2, sidePerWing: 2, droneSpreads: [-0.11, 0.11],
+      laserStreams: 2, flameJets: 3,
+      scaleMult: 1.26, critBonus: 0.12, pierceBonus: 1, dmgBonus: 1.20,
+      auraHex: '#facc15', auraHexInt: 0xfacc15, flameHexInt: 0xa855f7, isPrestige: false
+    };
+  }
+  if (lv < 30) {
+    return {
+      stage: 5, prestigeRank: 0, label: 'EVO V', shortLabel: 'E5',
+      nextLabel: '∞ EVO ★1', prevEvoLv: 20, nextEvoLv: 30,
+      progressRatio: (lv - 20) / 10,
+      primarySpreads: [-0.22, -0.11, 0, 0.11, 0.22], sniperParallel: 3, sidePerWing: 2, droneSpreads: [-0.17, 0, 0.17],
+      laserStreams: 3, flameJets: 3,
+      scaleMult: 1.32, critBonus: 0.16, pierceBonus: 1, dmgBonus: 1.28,
+      auraHex: '#f43f5e', auraHexInt: 0xf43f5e, flameHexInt: 0xfacc15, isPrestige: false
+    };
+  }
+  const prestigeRank = Math.floor((lv - 20) / 10);
+  const prevEvoLv = 20 + prestigeRank * 10;
+  const nextEvoLv = prevEvoLv + 10;
+  const auraHex = PRESTIGE_AURA_COLORS[(prestigeRank - 1) % PRESTIGE_AURA_COLORS.length];
+  const auraHexInt = parseInt(auraHex.replace('#', ''), 16);
+  return {
+    stage: 5 + prestigeRank,
+    prestigeRank,
+    label: `∞ EVO ★${prestigeRank}`,
+    shortLabel: `★${prestigeRank}`,
+    nextLabel: `∞ EVO ★${prestigeRank + 1}`,
+    prevEvoLv,
+    nextEvoLv,
+    progressRatio: (lv - prevEvoLv) / 10,
+    primarySpreads: [-0.22, -0.11, 0, 0.11, 0.22],
+    sniperParallel: 3,
+    sidePerWing: 3,
+    droneSpreads: [-0.18, 0, 0.18],
+    laserStreams: 3,
+    flameJets: 3,
+    scaleMult: Math.min(1.48, 1.34 + prestigeRank * 0.03),
+    critBonus: Math.min(0.32, 0.16 + prestigeRank * 0.03),
+    pierceBonus: 1 + Math.min(3, prestigeRank),
+    dmgBonus: Number((1.28 + prestigeRank * 0.08).toFixed(2)),
+    auraHex,
+    auraHexInt,
+    flameHexInt: auraHexInt,
+    isPrestige: true
+  };
+}
+
 export function getWeaponCombatStats(item, level = 1) {
   const prof = getWeaponProfile(item);
+  const evo = getEvolutionTier(level);
   const tune = CADENCE_TUNING[prof.cad] || CADENCE_TUNING.balanced;
   const rawDmg = calcScaledPower(item?.stats?.damage || 16, level);
   const rawRate = Number(item?.stats?.fireRate || 4.5);
-  const lvRateScale = item?.slot === 'primary' ? (1 + Math.min(Math.max(1, level) - 1, 20) * 0.015) : 1.0;
+  const lvRateScale = item?.slot === 'primary' ? (1 + Math.min(Math.max(1, level) - 1, 25) * 0.014) : 1.0;
 
   const fireRate = Number((rawRate * lvRateScale * tune.rateMult).toFixed(2));
-  const perShotDmg = Number((rawDmg * tune.dmgMult).toFixed(1));
+  const perShotDmg = Number((rawDmg * tune.dmgMult * evo.dmgBonus).toFixed(1));
   const dps = Math.round(perShotDmg * fireRate);
   return {
     profile: prof,
+    evo,
     perShotDmg,
     fireRate,
     dps,
     projSpeed: tune.speed,
-    projScale: tune.scale * (item?.tier === 'leg' ? 1.12 : (item?.tier === 'vip' ? 1.05 : 0.98))
+    projScale: Number((tune.scale * (item?.tier === 'leg' ? 1.12 : (item?.tier === 'vip' ? 1.05 : 0.98)) * Math.min(1.30, evo.scaleMult)).toFixed(2))
   };
 }
 
