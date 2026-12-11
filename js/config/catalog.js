@@ -57,6 +57,219 @@ export function getPrimaryDisplayStat(item, level = 1) {
   return { key: 'statDamage', value: calcScaledPower(item.stats.damage, level) };
 }
 
+
+// ============================================================================
+// Exact 1-to-1 Weapon / Side / Drone Identity Matrix (v2.1.4 AAA Uniqueness)
+// Maps every single weapon to its TRUE family, AAA NormalBlending sprite,
+// firing cadence (rapid / balanced / heavy / sniper), visual mode & special perk!
+// Note: Effective DPS stays strictly faithful to base stats (damage * fireRate)!
+// ============================================================================
+const CADENCE_TUNING = Object.freeze({
+  rapid:    { rateMult: 0.92, dmgMult: 1.09, speed: 44, scale: 0.96 }, // Crisp rapid autocannon
+  balanced: { rateMult: 0.68, dmgMult: 1.47, speed: 39, scale: 1.12 }, // Rhythmic punchy energy
+  heavy:    { rateMult: 0.48, dmgMult: 2.08, speed: 35, scale: 1.28 }, // Chunky heavy warhead / wave
+  sniper:   { rateMult: 0.38, dmgMult: 2.63, speed: 52, scale: 1.24 }  // High-impact piercing rail
+});
+
+const FAMILY_COLORS = Object.freeze({
+  ballistic:    '#f59e0b',
+  incendiary:   '#f97316',
+  cryo:         '#38bdf8',
+  volt:         '#22d3ee',
+  laser:        '#f43f5e',
+  plasma:       '#c084fc',
+  bio_acid:     '#4ade80',
+  sonic:        '#38bdf8',
+  void:         '#a855f7',
+  cosmic_omega: '#facc15'
+});
+
+const FAMILY_DEFAULT_SPRITE = Object.freeze({
+  ballistic:    'p3d_01_ballistic_gold',
+  incendiary:   'p3d_03_fire_phoenix',
+  cryo:         'p3d_04_cryo_crystal',
+  volt:         'p3d_05_volt_arc',
+  laser:        'p3d_02_sniper_rail',
+  plasma:       'p3d_07_plasma_star',
+  bio_acid:     'p3d_06_acid_venom',
+  sonic:        'p3d_08_sonic_wave',
+  void:         'p3d_09_void_crescent',
+  cosmic_omega: 'p3d_10_omega_celestial'
+});
+
+const PRIMARY_IDENTITY = {
+  // 15 Standard Primary Weapons
+  wpn_pri_std_01: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  cad: 'rapid',    perkAr: 'إطلاق متوازن + فوارغ نحاسية',           perkEn: 'Steady Rapid Fire + Casings' },
+  wpn_pri_std_02: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  cad: 'rapid',    perkAr: 'ماسورتان متبادلتان بإيقاع سريع',        perkEn: 'Alternating Twin Barrels' },
+  wpn_pri_std_03: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'heavy',    perkAr: 'قذائف جمر متفجرة + ضرر حرق',            perkEn: 'Explosive Embers + Burn DoT',      burn: true, splash: 2.2 },
+  wpn_pri_std_04: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'balanced', perkAr: 'نبضات نيون متموجة مزدوجة',              perkEn: 'Helix Neon Plasma Bolts',          helix: true },
+  wpn_pri_std_05: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    cad: 'heavy',    perkAr: 'شظايا جليد تبطئ الأعداء 25%',           perkEn: 'Cryo Shards Slow Enemies 25%',     slow: 0.25 },
+  wpn_pri_std_06: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'صاعقة تقفز لعدو مجاور',                 perkEn: 'Chain Lightning +1 Target',        chain: 1 },
+  wpn_pri_std_07: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     cad: 'balanced', perkAr: 'شعاع ليزر قرمزي متصل متدفق',            perkEn: 'Continuous Crimson Laser',         mode: 'laser', col: '#f43f5e' },
+  wpn_pri_std_08: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'كرات بلازما ثقيلة بضرر عالٍ',           perkEn: 'Heavy High-Impact Plasma',         helix: true },
+  wpn_pri_std_09: { fam: 'bio_acid',     spr: 'p3d_06_acid_venom',      cad: 'balanced', perkAr: 'حمض يذيب الدروع +20% وسم مستمر',        perkEn: 'Acid Armor Shred +20% & DoT',      acid: true },
+  wpn_pri_std_10: { fam: 'sonic',        spr: 'p3d_08_sonic_wave',      cad: 'heavy',    perkAr: 'موجة صوتية تتسع وتدفع الأعداء',         perkEn: 'Expanding Sonic Wave + Push',      expand: true, knockback: true },
+  wpn_pri_std_11: { fam: 'ballistic',    spr: 'p3d_02_sniper_rail',     cad: 'sniper',   perkAr: 'طلقة قناص تخترق عدوين + حرج 35%',       perkEn: 'Sniper Pierce x2 + 35% Crit',      pierce: 2, critChance: 0.35 },
+  wpn_pri_std_12: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'rapid',    perkAr: 'قاذف لهب حراري حي + حرق مستمر',         perkEn: 'Live Flamethrower + Burn DoT',     mode: 'flame', burn: true },
+  wpn_pri_std_13: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    cad: 'heavy',    perkAr: 'بلورة تنشطر لشظيتين عند الارتطام',      perkEn: 'Splits into 2 Cryo Shards',        slow: 0.25, split: 2 },
+  wpn_pri_std_14: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'heavy',    perkAr: 'مدفع رعدي يصعق عدوين متجاورين',         perkEn: 'Thunder Bolt Chains x2',           chain: 2 },
+  wpn_pri_std_15: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  cad: 'rapid',    perkAr: 'فولكان دوّار يتسارع مع الاستمرار',      perkEn: 'Spin-Up Vulcan Rapid Fire',        spinUp: true },
+
+  // 10 VIP Primary Weapons (Exclusive Tactical Perks!)
+  wpn_pri_vip_01: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  cad: 'rapid',    perkAr: 'VIP: تسارع فائق + خارق دروع +20%',      perkEn: 'VIP: Spin-Up +20% Armor Pierce',   spinUp: true, armorBreak: 1.20, critChance: 0.22 },
+  wpn_pri_vip_02: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'VIP: صاعقة متسلسلة تصعق 3 أعداء',       perkEn: 'VIP: Chain Lightning x3',          chain: 3 },
+  wpn_pri_vip_03: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     cad: 'balanced', perkAr: 'VIP: ليزر زمردي يتصاعد ضرره +45%',      perkEn: 'VIP: Ramping Emerald Laser +45%',  mode: 'laser', col: '#10b981', laserRamp: true },
+  wpn_pri_vip_04: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'VIP: كرات بلازما ملكية متفجرة',         perkEn: 'VIP: Explosive Royal Plasma',      helix: true, splash: 3.0 },
+  wpn_pri_vip_05: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'rapid',    perkAr: 'VIP: لهب التنين المزدوج العريض',        perkEn: 'VIP: Twin Dragon Flamethrower',    mode: 'flame', wideFlame: true, burn: true },
+  wpn_pri_vip_06: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    cad: 'heavy',    perkAr: 'VIP: عاصفة 3 شظايا وتجميد 45%',         perkEn: 'VIP: Triple Shard + 45% Freeze',   slow: 0.45, split: 2 },
+  wpn_pri_vip_07: { fam: 'void',         spr: 'p3d_09_void_crescent',   cad: 'heavy',    perkAr: 'VIP: أهلة فراغ تجذب الأعداء وتخترقهم',  perkEn: 'VIP: Gravity Pull + Pierce x2',    pierce: 2, pull: true, expand: true },
+  wpn_pri_vip_08: { fam: 'volt',         spr: 'p3d_02_sniper_rail',     cad: 'sniper',   perkAr: 'VIP: رايلغن يخترق 3 أعداء + حرج 45%',   perkEn: 'VIP: Rail Pierce x3 + 45% Crit',   pierce: 3, critChance: 0.45, armorBreak: 1.25 },
+  wpn_pri_vip_09: { fam: 'sonic',        spr: 'p3d_08_sonic_wave',      cad: 'heavy',    perkAr: 'VIP: نبضة زلزال عريضة + دفع وانفجار',   perkEn: 'VIP: Quake Wave + Push & AoE',     expand: true, knockback: true, splash: 3.0 },
+  wpn_pri_vip_10: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', cad: 'balanced', perkAr: 'VIP: أنصال نجمية موجهة ومنشطرة',        perkEn: 'VIP: Homing Splitting Starblades', homing: true, split: 2 },
+
+  // 6 Legendary Primary Weapons (Dual Mythic Perks!)
+  wpn_pri_leg_01: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'heavy',    perkAr: 'أسطوري: طيور فينيق موجهة + انفجار حارق', perkEn: 'LEGEND: Homing Phoenix + Inferno', homing: true, splash: 3.6, burn: true, critChance: 0.30 },
+  wpn_pri_leg_02: { fam: 'volt',         spr: 'p3d_02_sniper_rail',     cad: 'sniper',   perkAr: 'أسطوري: اختراق كامل + صواعق جانبية x3',  perkEn: 'LEGEND: Full Pierce + Chain x3',   pierce: 5, chain: 3, critChance: 0.50 },
+  wpn_pri_leg_03: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'أسطوري: كرات سوبرنوفا تنشطر لـ 4 شظايا', perkEn: 'LEGEND: Supernova 4-Way Split',    splash: 3.8, split: 4, critChance: 0.28 },
+  wpn_pri_leg_04: { fam: 'laser',        spr: 'p3d_09_void_crescent',   cad: 'balanced', perkAr: 'أسطوري: ليزر ثقب أسود يجذب ويمتص الدرع', perkEn: 'LEGEND: Void Laser Pull & Drain',  mode: 'laser', col: '#a855f7', pull: true, lifesteal: 0.65, laserRamp: true },
+  wpn_pri_leg_05: { fam: 'cosmic_omega', spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'أسطوري: برق كوني x3 + موجة صدمة كل 5',   perkEn: 'LEGEND: Cosmic Chain + Nova Wave', chain: 3, novaPulse: true, critChance: 0.32 },
+  wpn_pri_leg_06: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', cad: 'balanced', perkAr: 'أسطوري: تبديل تلقائي بين 3 أنماط خالدة', perkEn: 'LEGEND: 3-Mode Immortal Cycle',    immortalCycle: true, homing: true, critChance: 0.38 }
+};
+
+const SIDE_IDENTITY = {
+  wpn_side_std_01: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  cad: 'heavy',    perkAr: 'صواريخ مباشرة بانطلاقة نفاثة',          perkEn: 'Direct Boost Rockets' },
+  wpn_side_std_02: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  cad: 'heavy',    perkAr: 'صواريخ موجهة تلاحق الأعداء',            perkEn: 'Homing Tactical Rockets',          homing: true },
+  wpn_side_std_03: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    cad: 'heavy',    perkAr: 'قذائف صقيع تبطئ الأعداء 25%',           perkEn: 'Cryo Slow Missiles 25%',           slow: 0.25, homing: true },
+  wpn_side_std_04: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  cad: 'rapid',    perkAr: 'رشاش جناحي سريع الإطلاق',               perkEn: 'Rapid Wing Autocannons' },
+  wpn_side_std_05: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'rapid',    perkAr: 'قاذف لهب جانبي يحرق المسارين',          perkEn: 'Twin Side Flamethrowers',          mode: 'flame', burn: true },
+  wpn_side_std_06: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'شرارات فولت تقفز بين الأعداء',          perkEn: 'Wing Volt Chain Sparks',           chain: 1, homing: true },
+  wpn_side_std_07: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     cad: 'balanced', perkAr: 'شعاعا ليزر جانبيان متصلان',             perkEn: 'Twin Wing Continuous Lasers',      mode: 'laser', col: '#f43f5e' },
+  wpn_side_std_08: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'كرات طاقة بلازمية موجهة',               perkEn: 'Homing Wing Plasma Orbs',          homing: true },
+  wpn_side_std_09: { fam: 'bio_acid',     spr: 'p3d_06_acid_venom',      cad: 'balanced', perkAr: 'سموم متناثرة تذيب الدروع',              perkEn: 'Corrosive Wing Venom',             acid: true, homing: true },
+  wpn_side_std_10: { fam: 'sonic',        spr: 'p3d_08_sonic_wave',      cad: 'heavy',    perkAr: 'نبضات صوتية جانبية متسعة',              perkEn: 'Expanding Wing Sonic Arcs',        expand: true, knockback: true },
+  wpn_side_std_11: { fam: 'ballistic',    spr: 'p3d_02_sniper_rail',     cad: 'sniper',   perkAr: 'قذائف خارقة للدروع + حرج 30%',          perkEn: 'Armor-Piercing Side Darts',        pierce: 2, critChance: 0.30 },
+  wpn_side_std_12: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    cad: 'heavy',    perkAr: 'شظايا جليد تنشطر عند الإصابة',          perkEn: 'Splitting Wing Ice Shards',        slow: 0.25, split: 2 },
+  wpn_side_std_13: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'heavy',    perkAr: 'صواريخ مزدوجة بانفجار ناري',            perkEn: 'Explosive Twin Warheads',          splash: 2.5, burn: true, homing: true },
+  wpn_side_std_14: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'قوس برق مزدوج يصعق الأعداء',            perkEn: 'Dual Arc Lightning Pods',          chain: 2, homing: true },
+  wpn_side_std_15: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'heavy',    perkAr: 'أجنحة نار موجهة وحارقة',                perkEn: 'Homing Fire Wings',                burn: true, splash: 2.6, homing: true },
+
+  wpn_side_vip_01: { fam: 'ballistic',    spr: 'p3d_02_sniper_rail',     cad: 'heavy',    perkAr: 'VIP: صواريخ صقر عنقودية تنشطر x2',      perkEn: 'VIP: Cluster Falcon Missiles',     homing: true, split: 2, critChance: 0.25 },
+  wpn_side_vip_02: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'VIP: مخالب برق متسلسلة x3',             perkEn: 'VIP: Lightning Claws Chain x3',    chain: 3, homing: true },
+  wpn_side_vip_03: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'heavy',    perkAr: 'VIP: عاصفة نابالم بضرر مساحة واسع',     perkEn: 'VIP: Napalm Cluster AoE + Burn',   splash: 3.4, burn: true, homing: true },
+  wpn_side_vip_04: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    cad: 'heavy',    perkAr: 'VIP: صواريخ كريو تجمد 45% وتنشطر',      perkEn: 'VIP: Deep Freeze Cryo Split',      slow: 0.45, split: 2, homing: true },
+  wpn_side_vip_05: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     cad: 'balanced', perkAr: 'VIP: ليزر جناح مزدوج فائق التوهج',      perkEn: 'VIP: Dual Hyper Wing Lasers',      mode: 'laser', col: '#22d3ee', laserRamp: true },
+  wpn_side_vip_06: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'VIP: بلازما مزدوجة متموجة ومتفجرة',     perkEn: 'VIP: Explosive Helix Plasma',      helix: true, splash: 2.8, homing: true },
+  wpn_side_vip_07: { fam: 'sonic',        spr: 'p3d_08_sonic_wave',      cad: 'heavy',    perkAr: 'VIP: موجات صدمة عريضة تدفع الأعداء',    perkEn: 'VIP: Wide Shockwaves + Push',      expand: true, knockback: true, splash: 2.8 },
+  wpn_side_vip_08: { fam: 'void',         spr: 'p3d_09_void_crescent',   cad: 'heavy',    perkAr: 'VIP: أهلة ظلام ترتدّ عن الحواجز',       perkEn: 'VIP: Ricochet Void Crescents',     ricochet: true, pierce: 2 },
+  wpn_side_vip_09: { fam: 'bio_acid',     spr: 'p3d_06_acid_venom',      cad: 'heavy',    perkAr: 'VIP: قاذفات إعصار حمضي منشطرة',         perkEn: 'VIP: Acid Cyclone Split Pods',     acid: true, split: 2, homing: true },
+  wpn_side_vip_10: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', cad: 'heavy',    perkAr: 'VIP: أجنحة الإمبراطور الموجهة الخارقة', perkEn: 'VIP: Emperor Homing Lances',       homing: true, critChance: 0.35, splash: 2.8 },
+
+  wpn_side_leg_01: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'أسطوري: وابل 4 صواريخ مقوّسة متفجرة',   perkEn: 'LEGEND: 4-Missile Arc Salvo',      salvo4: true, homing: true, splash: 3.2 },
+  wpn_side_leg_02: { fam: 'void',         spr: 'p3d_09_void_crescent',   cad: 'heavy',    perkAr: 'أسطوري: صواريخ جاذبية تجمع الأعداء',    perkEn: 'LEGEND: Gravity Pull & Ricochet',  pull: true, ricochet: true, pierce: 2 },
+  wpn_side_leg_03: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', cad: 'heavy',    perkAr: 'أسطوري: عاصفة أوميغا موجهة + برق x3',   perkEn: 'LEGEND: Omega Storm + Chain x3',   salvo4: true, homing: true, chain: 3 },
+  wpn_side_leg_04: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'heavy',    perkAr: 'أسطوري: أجنحة التنين النارية الحارقة',  perkEn: 'LEGEND: Dragon Wing Inferno AoE',  salvo4: true, homing: true, burn: true, splash: 3.6 },
+  wpn_side_leg_05: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'أسطوري: حاصد المجرة المرتدّ الصاعق',    perkEn: 'LEGEND: Ricochet Volt Reapers',    ricochet: true, chain: 3, pierce: 2 },
+  wpn_side_leg_06: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', cad: 'heavy',    perkAr: 'أسطوري: أجنحة الخلود الرباعية المنشطرة',perkEn: 'LEGEND: Quad Splitting Celestials',salvo4: true, homing: true, split: 2, critChance: 0.40 }
+};
+
+const DRONE_IDENTITY = {
+  drn_std_01: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  perkAr: 'درون كشاف + صدّ رصاص 25%',         perkEn: 'Scout Drone + 25% Intercept' },
+  drn_std_02: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     perkAr: 'شعاع ليزر قرمزي متصل + صدّ',       perkEn: 'Continuous Laser Drone',           mode: 'laser', col: '#f43f5e' },
+  drn_std_03: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    perkAr: 'شظايا صقيع تبطئ الأعداء 25%',      perkEn: 'Cryo Slow Drone 25%',              slow: 0.25 },
+  drn_std_04: { fam: 'volt',         spr: 'p3d_05_volt_arc',        perkAr: 'صواعق فولت تقفز لعدو مجاور',       perkEn: 'Volt Chain Drone +1',              chain: 1 },
+  drn_std_05: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    perkAr: 'قذائف حارقة بضرر اشتعال',          perkEn: 'Incendiary Burn Drone',            burn: true },
+  drn_std_06: { fam: 'sonic',        spr: 'p3d_08_sonic_wave',      perkAr: 'درون دفاعي بموجات دفع وصدّ عالٍ',  perkEn: 'Defense Sonic + High Intercept',   expand: true },
+  drn_std_07: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     perkAr: 'طلقات بلازما موجهة دقيقة',         perkEn: 'Homing Plasma Drone' },
+  drn_std_08: { fam: 'bio_acid',     spr: 'p3d_06_acid_venom',      perkAr: 'قذائف حمضية تذيب الدروع +20%',     perkEn: 'Acid Armor-Shred Drone',           acid: true },
+  drn_std_09: { fam: 'sonic',        spr: 'p3d_08_sonic_wave',      perkAr: 'موجات صوتية متّسعة',               perkEn: 'Sonic Pulse Drone',                expand: true },
+  drn_std_10: { fam: 'ballistic',    spr: 'p3d_02_sniper_rail',     perkAr: 'رادار تحديد + فرصة حرج 25%',       perkEn: 'Radar Crit Drone +25%',            critChance: 0.25 },
+  drn_std_11: { fam: 'ballistic',    spr: 'p3d_02_sniper_rail',     cad: 'sniper', perkAr: 'قناص جوي يخترق عدوين',      perkEn: 'Aerial Sniper Pierce x2',          pierce: 2, critChance: 0.32 },
+  drn_std_12: { fam: 'volt',         spr: 'p3d_05_volt_arc',        perkAr: 'درون عاصفة يصعق عدوين',            perkEn: 'Storm Chain Drone x2',             chain: 2 },
+  drn_std_13: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  perkAr: 'درون مصفح + صدّ صواريخ متطور',     perkEn: 'Armored Interceptor Drone' },
+  drn_std_14: { fam: 'volt',         spr: 'p3d_05_volt_arc',        perkAr: 'شرارات برق سريعة وموجهة',          perkEn: 'Rapid Lightning Drone',            chain: 2 },
+  drn_std_15: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    perkAr: 'طليعة نارية بضرر حرق وانفجار',     perkEn: 'Vanguard Fire Drone',              burn: true, splash: 2.2 },
+
+  drn_vip_01: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', perkAr: 'VIP: حارس السماء — صدّ 62% + حرج', perkEn: 'VIP: 62% Intercept + Crit',        critChance: 0.28 },
+  drn_vip_02: { fam: 'ballistic',    spr: 'p3d_02_sniper_rail',     perkAr: 'VIP: صائد صواريخ فائق + اختراق',   perkEn: 'VIP: Pro Missile Hunter',          pierce: 2 },
+  drn_vip_03: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     perkAr: 'VIP: درون النجم بضرر انفجاري',     perkEn: 'VIP: Starburst AoE Plasma',        splash: 2.6 },
+  drn_vip_04: { fam: 'bio_acid',     spr: 'p3d_06_acid_venom',      perkAr: 'VIP: مُدمر الدروع + تآكل حمضي',    perkEn: 'VIP: Armor Breaker Acid',          acid: true, armorBreak: 1.25 },
+  drn_vip_05: { fam: 'volt',         spr: 'p3d_02_sniper_rail',     cad: 'sniper', perkAr: 'VIP: عين الصقر + حرج 45%',  perkEn: 'VIP: Hawkeye 45% Crit Sniper',     pierce: 2, critChance: 0.45 },
+  drn_vip_06: { fam: 'void',         spr: 'p3d_09_void_crescent',   perkAr: 'VIP: نبضة فراغ تجذب وتخترق',       perkEn: 'VIP: Void Pull Crescent',          pull: true, pierce: 2 },
+  drn_vip_07: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     perkAr: 'VIP: حارس البلازما المنشطرة',      perkEn: 'VIP: Splitting Plasma Guard',      split: 2 },
+  drn_vip_08: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    perkAr: 'VIP: شبح الأفق بتجميد 40%',        perkEn: 'VIP: Cryo Freeze 40% Drone',       slow: 0.40 },
+  drn_vip_09: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     perkAr: 'VIP: عاصفة ليزر زمردية متصلة',     perkEn: 'VIP: Emerald Laser Drone',         mode: 'laser', col: '#10b981', laserRamp: true },
+  drn_vip_10: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', perkAr: 'VIP: درون النخبة بصدّ 85% وحرج',   perkEn: 'VIP: 85% Intercept + Crit',        critChance: 0.35, chain: 2 },
+
+  drn_leg_01: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    perkAr: 'أسطوري: تنين السماء + إصلاح درع',  perkEn: 'LEGEND: Sky Dragon + Shield Repair', burn: true, splash: 3.0, droneHeal: true },
+  drn_leg_02: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     perkAr: 'أسطوري: نواة سوبرنوفا منشطرة + صدّ',perkEn: 'LEGEND: Supernova Split + Repair',  split: 3, splash: 2.8, droneHeal: true },
+  drn_leg_03: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', perkAr: 'أسطوري: حارس الأوميغا + صدّ 90%',  perkEn: 'LEGEND: Omega Guard 90% Intercept', critChance: 0.40, chain: 2, droneHeal: true },
+  drn_leg_04: { fam: 'volt',         spr: 'p3d_05_volt_arc',        perkAr: 'أسطوري: ملاك الصواعق المتسلسلة x3',perkEn: 'LEGEND: Thunder Angel Chain x3',    chain: 3, droneHeal: true },
+  drn_leg_05: { fam: 'void',         spr: 'p3d_09_void_crescent',   perkAr: 'أسطوري: ثقب المجرة الجاذب + صدّ',  perkEn: 'LEGEND: Galaxy Void Pull + Heal',   pull: true, pierce: 3, droneHeal: true },
+  drn_leg_06: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', perkAr: 'أسطوري: الدرون الخالد 96% صدّ وإصلاح', perkEn: 'LEGEND: Immortal 96% Def + Heal', critChance: 0.45, split: 2, chain: 2, droneHeal: true }
+};
+
+export function getWeaponProfile(item) {
+  if (!item) return { fam: 'ballistic', spr: 'p3d_01_ballistic_gold', cad: 'balanced', col: '#f59e0b', perkAr: '', perkEn: '' };
+  const raw = PRIMARY_IDENTITY[item.id] || SIDE_IDENTITY[item.id] || DRONE_IDENTITY[item.id];
+  const fam = raw?.fam || item.vfxFamily || 'ballistic';
+  return {
+    fam,
+    spr: raw?.spr || FAMILY_DEFAULT_SPRITE[fam] || 'p3d_01_ballistic_gold',
+    cad: raw?.cad || (item.slot === 'side' ? 'heavy' : 'balanced'),
+    col: raw?.col || FAMILY_COLORS[fam] || '#f59e0b',
+    mode: raw?.mode || 'projectile',
+    perkAr: raw?.perkAr || '',
+    perkEn: raw?.perkEn || '',
+    burn: Boolean(raw?.burn),
+    acid: Boolean(raw?.acid),
+    slow: Number(raw?.slow || 0),
+    chain: Number(raw?.chain || 0),
+    pierce: Number(raw?.pierce || 1),
+    critChance: Number(raw?.critChance || (item.tier === 'leg' ? 0.22 : (item.tier === 'vip' ? 0.14 : 0.08))),
+    splash: Number(raw?.splash || 0),
+    split: Number(raw?.split || 0),
+    helix: Boolean(raw?.helix),
+    expand: Boolean(raw?.expand),
+    knockback: Boolean(raw?.knockback),
+    pull: Boolean(raw?.pull),
+    ricochet: Boolean(raw?.ricochet),
+    homing: Boolean(raw?.homing || item.stats?.homing),
+    spinUp: Boolean(raw?.spinUp),
+    laserRamp: Boolean(raw?.laserRamp),
+    wideFlame: Boolean(raw?.wideFlame),
+    armorBreak: Number(raw?.armorBreak || 1.0),
+    lifesteal: Number(raw?.lifesteal || 0),
+    novaPulse: Boolean(raw?.novaPulse),
+    immortalCycle: Boolean(raw?.immortalCycle),
+    salvo4: Boolean(raw?.salvo4),
+    droneHeal: Boolean(raw?.droneHeal)
+  };
+}
+
+/**
+ * Returns cadence-tuned per-shot damage, fireRate, slower readable projectile speed & DPS!
+ * Preserves total DPS (damage * fireRate) while making Heavy/Sniper shots feel punchy & readable!
+ */
+export function getWeaponCombatStats(item, level = 1) {
+  const prof = getWeaponProfile(item);
+  const tune = CADENCE_TUNING[prof.cad] || CADENCE_TUNING.balanced;
+  const rawDmg = calcScaledPower(item?.stats?.damage || 16, level);
+  const rawRate = Number(item?.stats?.fireRate || 4.5);
+  const lvRateScale = item?.slot === 'primary' ? (1 + Math.min(Math.max(1, level) - 1, 20) * 0.015) : 1.0;
+
+  const fireRate = Number((rawRate * lvRateScale * tune.rateMult).toFixed(2));
+  const perShotDmg = Number((rawDmg * tune.dmgMult).toFixed(1));
+  const dps = Math.round(perShotDmg * fireRate);
+  return {
+    profile: prof,
+    perShotDmg,
+    fireRate,
+    dps,
+    projSpeed: tune.speed,
+    projScale: tune.scale * (item?.tier === 'leg' ? 1.12 : (item?.tier === 'vip' ? 1.05 : 0.98))
+  };
+}
+
 const VFX_FAMILY_ORDER = [
   'ballistic', 'incendiary', 'cryo', 'volt', 'laser',
   'plasma', 'bio_acid', 'sonic', 'void', 'cosmic_omega'
@@ -158,7 +371,8 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_std_${num}`;
       const coinPrice = spec.stdPrices[i];
       const directUsd = coinPrice === 0 ? 0 : Math.min(3.0, Math.max(1, Math.round((coinPrice / 700) * 2) / 2));
-      const famIdx = Math.min(9, Math.floor(i / 2));
+      const mapped = PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : Math.min(9, Math.floor(i / 2));
       list.push({
         id, slot, tier: 'std', index: i + 1,
         nameAr: spec.stdNamesAr[i],
@@ -168,6 +382,8 @@ export function registerFullCatalog() {
         allowCoins: true, allowDirect: coinPrice > 0,
         vfxFamily: VFX_FAMILY_ORDER[famIdx],
         basePatternId: famIdx * 10 + 1 + (i % 2) * 2,
+        perkAr: mapped?.perkAr || '',
+        perkEn: mapped?.perkEn || '',
         stats: spec.buildStats('std', i)
       });
     }
@@ -176,7 +392,8 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_vip_${num}`;
       const coinPrice = lerpInt(spec.vipCoinMin, spec.vipCoinMax, i, 10, 50);
       const directUsd = lerpUsd(spec.vipUsdMin, spec.vipUsdMax, i, 10);
-      const famIdx = i % 10;
+      const mapped = PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : (i % 10);
       list.push({
         id, slot, tier: 'vip', index: i + 1,
         nameAr: spec.vipNamesAr[i],
@@ -187,6 +404,8 @@ export function registerFullCatalog() {
         allowCoins: true, allowDirect: true,
         vfxFamily: VFX_FAMILY_ORDER[famIdx],
         basePatternId: famIdx * 10 + 5,
+        perkAr: mapped?.perkAr || '',
+        perkEn: mapped?.perkEn || '',
         stats: spec.buildStats('vip', i)
       });
     }
@@ -195,7 +414,8 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_leg_${num}`;
       const coinPrice = lerpInt(spec.legCoinMin, spec.legCoinMax, i, 6, 100);
       const directUsd = lerpUsd(spec.legUsdMin, spec.legUsdMax, i, 6);
-      const famIdx = 4 + i;
+      const mapped = PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : (4 + i);
       list.push({
         id, slot, tier: 'leg', index: i + 1,
         nameAr: spec.legNamesAr[i],
@@ -207,6 +427,8 @@ export function registerFullCatalog() {
         allowCoins: true, allowDirect: true,
         vfxFamily: VFX_FAMILY_ORDER[famIdx],
         basePatternId: famIdx * 10 + 8,
+        perkAr: mapped?.perkAr || '',
+        perkEn: mapped?.perkEn || '',
         stats: spec.buildStats('leg', i)
       });
     }
