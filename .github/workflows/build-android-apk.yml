@@ -24,11 +24,11 @@ on:
       version_name:
         description: 'Version Name'
         required: true
-        default: '2.1.4'
+        default: '2.1.7'
       version_code:
-        description: 'Version Code (>= 220)'
+        description: 'Version Code (>= 223)'
         required: true
-        default: '220'
+        default: '223'
 
 concurrency:
   group: android-build-${{ github.ref }}
@@ -39,8 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BUILD_FLAVOR: ${{ github.event.inputs.flavor || 'direct' }}
-      VERSION_NAME: ${{ github.event.inputs.version_name || '2.1.4' }}
-      VERSION_CODE: ${{ github.event.inputs.version_code || '220' }}
+      VERSION_NAME: ${{ github.event.inputs.version_name || '2.1.7' }}
+      VERSION_CODE: ${{ github.event.inputs.version_code || '223' }}
       ADMOB_APP_ID: ${{ secrets.ADMOB_APP_ID }}
     steps:
       - name: Checkout repository
