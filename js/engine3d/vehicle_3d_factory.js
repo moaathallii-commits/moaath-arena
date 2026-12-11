@@ -14,6 +14,7 @@
 import { THREE, loadTexture3D, getSoftGlowTexture, getCarbonArmorTexture, getPanelBumpTexture } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { assets } from '../engine/asset_loader.js';
+import { getEvolutionTier } from '../config/catalog.js';
 
 const STD_PALETTES = [
   { body: 0x2563eb, stripe: 0x93c5fd, accent: 0x38bdf8 },
@@ -283,7 +284,8 @@ function ensureSharedGeos() {
 /**
  * Builds 1 of 4 Distinct Sculpted 3D Drone Classes + Auto .glb Swap!
  */
-export function buildDroneRig3D(drone) {
+export function buildDroneRig3D(drone, droneLv = 1) {
+  const dEvo = getEvolutionTier(droneLv);
   ensureSharedGeos();
   const group = new THREE.Group();
   const fallback = new THREE.Group();
@@ -396,6 +398,35 @@ export function buildDroneRig3D(drone) {
 
   // Automatic .glb model swap if assets/models/drones/<id>.glb exists!
   modelLoader.attachIfAvailable('drones', drone?.id, group, fallback, { targetSize: 1.55, baseY: 0, rotY: Math.PI });
+  // Physical Drone 3D Evolution (EVO II+ Glowing Halo Ring, EVO III+ Twin Micro-Wings!)
+  if (dEvo.stage >= 2) {
+    const evoRingMat = new THREE.MeshBasicMaterial({
+      color: dEvo.auraHexInt, transparent: true, opacity: 0.78,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    evoRingMat.userData.disposable = true;
+    const evoRingGeo = new THREE.TorusGeometry(0.62, 0.032, 6, 20);
+    evoRingGeo.rotateX(Math.PI / 2);
+    evoRingGeo.userData.disposable = true;
+    const evoRing = new THREE.Mesh(evoRingGeo, evoRingMat);
+    group.add(evoRing);
+    anim.evoRing = evoRing;
+  }
+  if (dEvo.stage >= 3) {
+    const wingGeo = new THREE.BoxGeometry(0.42, 0.05, 0.24);
+    wingGeo.userData.disposable = true;
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: dEvo.auraHexInt, emissive: dEvo.auraHexInt, emissiveIntensity: 0.55,
+      metalness: 0.85, roughness: 0.18
+    });
+    wingMat.userData.disposable = true;
+    for (const s of [-1, 1]) {
+      const w = new THREE.Mesh(wingGeo, wingMat);
+      w.position.set(s * 0.56, 0.04, 0.06);
+      w.rotation.z = s * -0.25;
+      group.add(w);
+    }
+  }
   return { group, anim };
 }
 
@@ -405,6 +436,10 @@ export function buildDroneRig3D(drone) {
 export function animateDrone3D(droneRig, dt, phase) {
   if (!droneRig) return;
   const { anim } = droneRig;
+  if (anim.evoRing) {
+    anim.evoRing.rotation.y += 3.2 * dt;
+    anim.evoRing.rotation.x = Math.sin(phase * 2.5) * 0.24;
+  }
   if (anim.rotors?.length) {
     for (const r of anim.rotors) r.rotation.y += 32 * dt;
   }
@@ -680,6 +715,68 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     muzzleLocalPts.push(new THREE.Vector3(bx, 0.04, -1.32));
   }
 
+  // Physical Primary Turret 3D Evolution (EVO II Collar -> EVO III Side Micro-Barrels -> EVO IV Crown Halo -> EVO V+ Plasma Fins!)
+  const priEvo = getEvolutionTier(loadout?.primaryLv || 1);
+  const carEvo = getEvolutionTier(loadout?.carLv || 1);
+  const sideEvo = getEvolutionTier(loadout?.sideLv || 1);
+  let turretEvoHalo = null;
+
+  if (priEvo.stage >= 2) {
+    const collarMat = new THREE.MeshBasicMaterial({ color: priEvo.auraHexInt, transparent: true, opacity: 0.85 });
+    collarMat.userData.disposable = true;
+    const collarGeo = new THREE.TorusGeometry(0.42, 0.036, 6, 18);
+    collarGeo.rotateX(Math.PI / 2);
+    collarGeo.userData.disposable = true;
+    const collar = new THREE.Mesh(collarGeo, collarMat);
+    collar.position.set(0, -0.05, -0.04);
+    turretFallback.add(collar);
+  }
+  if (priEvo.stage >= 3) {
+    const auxGeo = new THREE.CylinderGeometry(0.042, 0.048, 0.92, 6);
+    auxGeo.rotateX(Math.PI / 2);
+    auxGeo.userData.disposable = true;
+    const auxTipMat = new THREE.MeshBasicMaterial({ color: priEvo.auraHexInt });
+    auxTipMat.userData.disposable = true;
+    const auxTipGeo = new THREE.SphereGeometry(0.062, 6, 6);
+    auxTipGeo.userData.disposable = true;
+    for (const s of [-1, 1]) {
+      const aux = new THREE.Mesh(auxGeo, SHARED.chromeMat);
+      aux.position.set(s * 0.34, 0.01, -0.48);
+      turretFallback.add(aux);
+      const atip = new THREE.Mesh(auxTipGeo, auxTipMat);
+      atip.position.set(s * 0.34, 0.01, -0.96);
+      turretFallback.add(atip);
+    }
+  }
+  if (priEvo.stage >= 4) {
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: priEvo.auraHexInt, transparent: true, opacity: 0.78,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    haloMat.userData.disposable = true;
+    const haloGeo = new THREE.RingGeometry(0.48, 0.58, 20);
+    haloGeo.rotateX(-Math.PI / 2);
+    haloGeo.userData.disposable = true;
+    turretEvoHalo = new THREE.Mesh(haloGeo, haloMat);
+    turretEvoHalo.position.set(0, 0.24, -0.06);
+    turretGroup.add(turretEvoHalo);
+  }
+  if (priEvo.stage >= 5) {
+    const finGeo = new THREE.BoxGeometry(0.08, 0.30, 0.62);
+    finGeo.userData.disposable = true;
+    const finMat = new THREE.MeshStandardMaterial({
+      color: priEvo.auraHexInt, emissive: priEvo.auraHexInt, emissiveIntensity: 0.72,
+      metalness: 0.9, roughness: 0.15
+    });
+    finMat.userData.disposable = true;
+    for (const s of [-1, 1]) {
+      const fin = new THREE.Mesh(finGeo, finMat);
+      fin.position.set(s * 0.42, 0.14, 0.08);
+      fin.rotation.z = s * -0.32;
+      turretGroup.add(fin);
+    }
+  }
+
   const muzzleLight = enablePointLights ? new THREE.PointLight(0xfde047, 0, 7) : null;
   if (muzzleLight) { muzzleLight.position.set(0, 0.35, -1.35); turretGroup.add(muzzleLight); }
 
@@ -706,6 +803,29 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       cap.geometry.userData.disposable = true;
       cap.position.set(0, 0, -0.47);
       podFallback.add(cap);
+      if (sideEvo.stage >= 2) {
+        const sTrimMat = new THREE.MeshBasicMaterial({ color: sideEvo.auraHexInt });
+        sTrimMat.userData.disposable = true;
+        const sTrimGeo = new THREE.BoxGeometry(0.28, 0.05, 0.72);
+        sTrimGeo.userData.disposable = true;
+        const sTrim = new THREE.Mesh(sTrimGeo, sTrimMat);
+        sTrim.position.set(0, 0.12, -0.02);
+        podFallback.add(sTrim);
+      }
+      if (sideEvo.stage >= 3) {
+        const upperPodGeo = new THREE.BoxGeometry(0.20, 0.18, 0.74);
+        upperPodGeo.userData.disposable = true;
+        const upperPod = new THREE.Mesh(upperPodGeo, sideMat);
+        upperPod.position.set(0, 0.22, 0.04);
+        podFallback.add(upperPod);
+        const upperCapGeo = new THREE.BoxGeometry(0.16, 0.12, 0.08);
+        upperCapGeo.userData.disposable = true;
+        const upperCapMat = new THREE.MeshBasicMaterial({ color: sideEvo.auraHexInt });
+        upperCapMat.userData.disposable = true;
+        const upperCap = new THREE.Mesh(upperCapGeo, upperCapMat);
+        upperCap.position.set(0, 0.22, -0.35);
+        podFallback.add(upperCap);
+      }
       podMount.add(podFallback);
       sideGroup.add(podMount);
       modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
@@ -798,7 +918,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   let droneRig = null;
   let droneGroup = null;
   if (drone) {
-    droneRig = buildDroneRig3D(drone);
+    droneRig = buildDroneRig3D(drone, loadout?.droneLv || 1);
     droneGroup = droneRig.group;
     droneGroup.position.set(1.85, 2.20, -0.3);
     root.add(droneGroup);
@@ -855,9 +975,37 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   overchargeRing.visible = false;
   root.add(overchargeRing);
 
+  // Car Chassis 3D Evolution (EVO II+ Side Skirt Neon + EVO IV+ Rotating Ground Evolution Ring!)
+  let carEvoRing = null;
+  if (carEvo.stage >= 2) {
+    const skirtMat = new THREE.MeshBasicMaterial({ color: carEvo.auraHexInt });
+    skirtMat.userData.disposable = true;
+    const skirtGeo = new THREE.BoxGeometry(0.08, 0.08, 2.35);
+    skirtGeo.userData.disposable = true;
+    for (const s of [-1, 1]) {
+      const sk = new THREE.Mesh(skirtGeo, skirtMat);
+      sk.position.set(s * (fenderX + 0.04), 0.20, 0);
+      chassis.add(sk);
+    }
+  }
+  if (carEvo.stage >= 4) {
+    const cRingMat = new THREE.MeshBasicMaterial({
+      color: carEvo.auraHexInt, transparent: true, opacity: 0.42,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    cRingMat.userData.disposable = true;
+    const cRingGeo = new THREE.RingGeometry(1.75, 1.92, 28);
+    cRingGeo.rotateX(-Math.PI / 2);
+    cRingGeo.userData.disposable = true;
+    carEvoRing = new THREE.Mesh(cRingGeo, cRingMat);
+    carEvoRing.position.set(0, 0.09, 0.05);
+    chassis.add(carEvoRing);
+  }
+
   return {
     root, chassis, turretGroup, turretBaseZ: tmZ, sideGroup, droneGroup, droneRig,
-    wheels, flames, auraGroup,
+    wheels, flames, auraGroup, turretEvoHalo, carEvoRing,
+    evoFlameHex: carEvo.flameHexInt, priEvo, carEvo, sideEvo,
     shieldDome, shieldRing, magnetRing, underglowMesh, muzzleLight,
     overchargeOrb, overchargeRing,
     muzzleLocalPts, sideLocalPts

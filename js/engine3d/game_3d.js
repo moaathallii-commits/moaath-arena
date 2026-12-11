@@ -17,7 +17,7 @@ import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile } from '../config/catalog.js';
+import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { getUltCooldownForCast } from '../config/commanders.js';
 import { assets } from '../engine/asset_loader.js';
@@ -1705,7 +1705,7 @@ export class Game3D {
     const pulse = 0.85 + Math.sin(performance.now() * 0.04) * 0.25;
     for (const f of this.playerRig.flames) {
       f.scale.set(this.nitroActive ? 1.45 : 0.9, this.nitroActive ? 1.45 : 0.9, (this.nitroActive ? 2.4 : 1.0) * pulse);
-      f.material.color.setHex(this.nitroActive ? 0x38bdf8 : 0xf97316);
+      f.material.color.setHex(this.nitroActive ? 0x38bdf8 : (this.playerRig.evoFlameHex || 0xf97316));
     }
     // Orbit & Animate 4 Distinct 3D Drone Classes (Quadcopter Rotors / Jet / VIP Gyro / Leg Reactor!)
     if (this.playerRig.droneGroup) {
@@ -1720,6 +1720,12 @@ export class Game3D {
     if (this.playerRig.auraGroup?.userData?.wingsMesh) {
       const wp = 1 + Math.sin(performance.now() * 0.0055) * 0.06;
       this.playerRig.auraGroup.userData.wingsMesh.scale.set(wp, wp, 1);
+    }
+    if (this.playerRig.turretEvoHalo) {
+      this.playerRig.turretEvoHalo.rotation.z += 2.6 * dt;
+    }
+    if (this.playerRig.carEvoRing) {
+      this.playerRig.carEvoRing.rotation.z -= 1.4 * dt;
     }
 
     // Tactical Lift-Finger Bullet-Time Overcharge Orb & Ring Visual
@@ -1924,12 +1930,15 @@ export class Game3D {
         else if (this.immortalMode === 2) { activeSpr = 'p3d_07_plasma_star'; activeSplit = 4; }
       }
 
+      const pEvo = cStats.evo || getEvolutionTier(this.loadout.primaryLv);
       if (activeMode === 'laser') {
         const totalDps = cStats.dps * cmdDmgMult * rateMult;
-        const perDps = totalDps / Math.max(1, this.playerRig.muzzleLocalPts.length);
-        const beamW = pri.tier === 'leg' ? 0.80 : (pri.tier === 'vip' ? 0.66 : 0.56);
-        for (const pt of this.playerRig.muzzleLocalPts) {
-          this._castContinuousLaser(nextLaserSlot++, this.px + pt.x, turretY + pt.y, this.pz + this.playerRig.turretBaseZ + pt.z, colHex, beamW, perDps, dt, dealLaserTick, prof);
+        const beamOffsets = pEvo.laserStreams >= 3 ? [-0.55, 0, 0.55] : (pEvo.laserStreams === 2 ? [-0.34, 0.34] : [0]);
+        const perDps = totalDps / beamOffsets.length;
+        const baseW = pri.tier === 'leg' ? 0.78 : (pri.tier === 'vip' ? 0.64 : 0.52);
+        const beamW = baseW * (1 + Math.min(4, pEvo.stage - 1) * 0.09);
+        for (const ox of beamOffsets) {
+          this._castContinuousLaser(nextLaserSlot++, this.px + ox, turretY + 0.04, this.pz + this.playerRig.turretBaseZ - 1.25, colHex, beamW, perDps, dt, dealLaserTick, prof);
         }
         if (this.playerRig.muzzleLight) {
           this.playerRig.muzzleLight.color.setHex(colHex);
@@ -1942,14 +1951,15 @@ export class Game3D {
         if (this.priCd <= 0) {
           this.priCd = 1 / (9.5 * rateMult);
           const puffDmg = (cStats.dps * cmdDmgMult) / 9.5;
-          const jets = prof.wideFlame ? [-0.45, 0.45] : [0];
+          const jetCnt = Math.max(prof.wideFlame ? 2 : 1, pEvo.flameJets);
+          const jets = jetCnt >= 3 ? [-0.58, 0, 0.58] : (jetCnt === 2 ? [-0.42, 0.42] : [0]);
           for (const ox of jets) {
             this.vfx.spawnFlamePuff({
               x: this.px + ox, y: turretY + 0.15, z: this.pz + this.playerRig.turretBaseZ - 1.2,
-              vx: ox * 4.5, vz: -24,
-              damage: puffDmg / jets.length,
-              maxLife: prof.wideFlame ? 0.68 : 0.56,
-              endScale: prof.wideFlame ? 3.1 : 2.35
+              vx: ox * 4.8, vz: -24,
+              damage: puffDmg / Math.pow(jets.length, 0.85),
+              maxLife: (prof.wideFlame ? 0.68 : 0.56) + (pEvo.stage - 1) * 0.03,
+              endScale: (prof.wideFlame ? 3.0 : 2.3) * Math.min(1.32, pEvo.scaleMult)
             });
           }
           if (Math.random() < 0.35) audio.playShot(12);
@@ -1980,29 +1990,35 @@ export class Game3D {
             if (this.novaCounter === 0) { shotSpr = 'p3d_08_sonic_wave'; shotExpand = 2.4; }
           }
 
-          const rawSpreads = pat.spreadAngles;
-          const spreads = prof.cad === 'sniper' ? [0] : (rawSpreads.length > 3 ? [-0.11, 0, 0.11] : rawSpreads);
-          const activePts = dualAlt
+          // Infinite Visual Evolution Firing Streams (EVO I=1 -> II=2 -> III=3 -> IV=4 -> V+=5 streams!)
+          const isSniper = prof.cad === 'sniper';
+          const spreads = isSniper
+            ? (pEvo.sniperParallel >= 3 ? [-0.04, 0, 0.04] : (pEvo.sniperParallel === 2 ? [-0.03, 0.03] : [0]))
+            : pEvo.primarySpreads;
+          const activePts = (dualAlt && pEvo.stage <= 2)
             ? [this.playerRig.muzzleLocalPts[(this.barrelToggle++) % 2]]
-            : this.playerRig.muzzleLocalPts;
-          const perDmg = perShotDmg / (spreads.length > 1 ? spreads.length * 0.72 : 1) / (activePts.length > 1 ? 1.35 : 1);
+            : (spreads.length >= 3 ? [{ x: 0, y: 0.04, z: -1.32 }] : this.playerRig.muzzleLocalPts);
+          const totalBullets = spreads.length * activePts.length;
+          const perDmg = perShotDmg / Math.pow(Math.max(1, totalBullets), 0.78);
+          const evoColHex = pEvo.isPrestige ? pEvo.auraHexInt : colHex;
 
           for (const pt of activePts) {
             const wx = this.px + pt.x;
             const wy = turretY + pt.y;
             const wz = this.pz + this.playerRig.turretBaseZ + pt.z;
-            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, prof.cad === 'heavy' || prof.cad === 'sniper' ? 1.1 : 0.88);
+            this.vfx.spawnMuzzleFlash(wx, wy, wz, evoColHex, (prof.cad === 'heavy' || isSniper ? 1.1 : 0.88) * Math.min(1.3, pEvo.scaleMult));
             if (isBallistic) {
               const eDir = pt.x < 0 ? -1 : (pt.x > 0 ? 1 : ((this.barrelToggle % 2 === 0) ? 1 : -1));
               this.vfx.spawnShellCasing(wx + eDir * 0.22, wy + 0.05, wz + 0.55, eDir);
             }
             spreads.forEach((ang, sIdx) => {
+              const laneXOff = isSniper && spreads.length > 1 ? (sIdx - (spreads.length - 1) * 0.5) * 0.42 : 0;
               this.vfx.spawnFriendlyBolt({
-                x: wx, y: wy, z: wz,
+                x: wx + laneXOff, y: wy, z: wz,
                 vx: Math.sin(ang) * (cStats.projSpeed * 0.48),
                 vz: -Math.cos(ang) * cStats.projSpeed,
-                damage: perDmg, colorHex: colHex, kind: 'primary',
-                pierce: Math.max(pat.pierce || 1, prof.pierce || 1),
+                damage: perDmg, colorHex: evoColHex, kind: 'primary',
+                pierce: Math.max(pat.pierce || 1, prof.pierce || 1) + pEvo.pierceBonus,
                 scale: cStats.projScale,
                 spriteKey: shotSpr,
                 homing: prof.homing,
@@ -2010,7 +2026,7 @@ export class Game3D {
                 waveFreq: 13, waveSign: sIdx % 2 === 0 ? 1 : -1,
                 expandRate: shotExpand,
                 ricochet: prof.ricochet,
-                critChance: prof.critChance,
+                critChance: Math.min(0.85, prof.critChance + pEvo.critBonus),
                 burn: prof.burn, acid: prof.acid, slow: prof.slow,
                 chain: prof.chain, splash: prof.splash, split: activeSplit,
                 pull: prof.pull, knockback: prof.knockback, armorBreak: prof.armorBreak
@@ -2051,8 +2067,9 @@ export class Game3D {
             const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
             const sideSign = idx === 0 ? -1 : 1;
             this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.88);
-            // Legendary 4-Missile Arc Salvo launches 2 curved rockets per wing!
-            const countPerWing = sProf.salvo4 ? 2 : 1;
+            // Side Weapon Evolution: EVO III+ launches 2 rockets/wing, Legendary/Prestige up to 3!
+            const sEvo = sStats.evo || getEvolutionTier(this.loadout.sideLv);
+            const countPerWing = Math.min(3, Math.max(sProf.salvo4 ? 2 : 1, sEvo.sidePerWing));
             for (let k = 0; k < countPerWing; k++) {
               const outVx = sProf.ricochet ? sideSign * 11.5 : sideSign * (2.6 + k * 3.8);
               this.vfx.spawnFriendlyBolt({
@@ -2127,16 +2144,21 @@ export class Game3D {
         if (this.droneCd <= 0) {
           this.droneCd = 1 / Math.max(0.8, dStats.fireRate);
           this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.78);
-          this.vfx.spawnFriendlyBolt({
-            x: wx, y: wy, z: wz, vx: 0, vz: -40,
-            damage: dStats.perShotDmg, colorHex: colHex, kind: 'drone', homing: true,
-            pierce: dProf.pierce, scale: 0.94, spriteKey: dProf.spr,
-            expandRate: dProf.expand ? 1.5 : 0,
-            critChance: dProf.critChance,
-            burn: dProf.burn, acid: dProf.acid, slow: dProf.slow,
-            chain: dProf.chain, splash: dProf.splash, split: dProf.split,
-            pull: dProf.pull, armorBreak: dProf.armorBreak
-          });
+          const dEvo = dStats.evo || getEvolutionTier(this.loadout.droneLv);
+          const dSpreads = dEvo.droneSpreads;
+          const dPerDmg = dStats.perShotDmg / Math.pow(dSpreads.length, 0.78);
+          for (const dAng of dSpreads) {
+            this.vfx.spawnFriendlyBolt({
+              x: wx, y: wy, z: wz, vx: Math.sin(dAng) * 18, vz: -Math.cos(dAng) * 40,
+              damage: dPerDmg, colorHex: dEvo.isPrestige ? dEvo.auraHexInt : colHex, kind: 'drone', homing: true,
+              pierce: dProf.pierce + dEvo.pierceBonus, scale: 0.94 * Math.min(1.25, dEvo.scaleMult), spriteKey: dProf.spr,
+              expandRate: dProf.expand ? 1.5 : 0,
+              critChance: Math.min(0.85, dProf.critChance + dEvo.critBonus),
+              burn: dProf.burn, acid: dProf.acid, slow: dProf.slow,
+              chain: dProf.chain, splash: dProf.splash, split: dProf.split,
+              pull: dProf.pull, armorBreak: dProf.armorBreak
+            });
+          }
         }
       }
     }
