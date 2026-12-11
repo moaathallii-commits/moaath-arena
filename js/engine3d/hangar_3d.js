@@ -8,8 +8,8 @@
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { buildPlayerRig3D, animateDrone3D } from './vehicle_3d_factory.js';
-import { Vfx3D, resolveOverchargeKey } from './vfx_3d.js';
-import { getWeaponCombatStats } from '../config/catalog.js';
+import { Vfx3D, resolveOverchargeKey, preloadOverchargeSprite } from './vfx_3d.js';
+import { getWeaponCombatStats, getCarOverchargeProfile } from '../config/catalog.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { assets } from '../engine/asset_loader.js';
@@ -91,6 +91,8 @@ export class Hangar3D {
     this.weldTimer = 0.8;
     this.immortalTimer = 0;
     this.immortalMode = 0;
+    this.ocBeamTimer = 0;
+    this.ocBeamCol = 0xfacc15;
     this.overlayCanvas = options.overlayCanvas || null;
     this.overlayCtx = this.overlayCanvas ? this.overlayCanvas.getContext('2d') : null;
     this.damageNums = [];
@@ -189,6 +191,7 @@ export class Hangar3D {
     this.rig = buildPlayerRig3D(this.loadout, true);
     this.carHolder.add(this.rig.root);
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
+    if (car) preloadOverchargeSprite(getCarOverchargeProfile(car).ocKey);
   }
 
   async start(playerState, previewOverrides = null, focusSlot = null) {
@@ -209,6 +212,8 @@ export class Hangar3D {
     this.damageNums = [];
     this.immortalTimer = 0;
     this.immortalMode = 0;
+    this.ocBeamTimer = 0;
+    this.ocBeamCol = 0xfacc15;
   }
 
   _addGarageDmg(x, y, z, amount, kind = 'normal') {
@@ -289,20 +294,73 @@ export class Hangar3D {
       const allowSide = focus === 'side' || focus === 'armor';
       const allowDrone = focus === 'drone' || focus === 'car';
 
-      // Periodic Overcharge Warhead Showcase when browsing Cars tab!
+      // Live 31-Car Unique Overcharge Signature Showcase when browsing Cars tab!
       if (focus === 'car' && this.loadout?.car) {
         this.overchargeDemoCd -= dt;
         if (this.overchargeDemoCd <= 0) {
-          this.overchargeDemoCd = 4.2;
-          const ocKey = resolveOverchargeKey(this.loadout.car);
-          const turretY = this.rig.turretGroup ? this.rig.turretGroup.position.y + 0.24 : 1.35;
+          this.overchargeDemoCd = 3.8;
+          const ocP = getCarOverchargeProfile(this.loadout.car);
+          const colH = parseInt(ocP.col.replace('#', ''), 16);
+          const ty = this.rig.turretGroup ? this.rig.turretGroup.position.y + 0.24 : 1.35;
           const wz = 1.4 + this.rig.turretBaseZ - 1.25;
-          this.vfx.spawnMuzzleFlash(swayX, turretY, wz, 0xfacc15, 1.85);
-          this.vfx.spawnOverchargeBlast({
-            x: swayX, y: turretY, z: wz, vz: -13.5,
-            damage: 120, colorHex: 0xfacc15, chargeRatio: 1.0,
-            overchargeKey: ocKey, critical: true
+          const pat = ocP.pat;
+          this.vfx.spawnMuzzleFlash(swayX, ty, wz, colH, 1.9);
+
+          const fireDemo = (opts = {}) => this.vfx.spawnOverchargeBlast({
+            x: swayX, y: ty, z: wz, vz: -12.5, damage: 120, colorHex: colH,
+            chargeRatio: 1.0, overchargeKey: ocP.ocKey, subSpriteKey: ocP.subSpr,
+            critical: true, maxXBound: 3.6, ...opts
           });
+
+          if (pat === 'fan3' || pat === 'blizzard_freeze' || pat === 'phoenix_trio' || pat === 'galaxy_barrage') {
+            for (const ang of [-0.25, 0, 0.25]) {
+              fireDemo({ vx: Math.sin(ang) * 12, vz: -Math.cos(ang) * 12.5, scaleMult: 0.78, flameTrail: pat === 'phoenix_trio' && ang === 0, split: pat === 'galaxy_barrage' ? 3 : 0 });
+            }
+          } else if (pat === 'double_sniper' || pat === 'twin_rail_volt') {
+            fireDemo({ x: swayX - 0.55, vz: -18, scaleMult: 0.80, chain: pat === 'twin_rail_volt' ? 3 : 0 });
+            fireDemo({ x: swayX + 0.55, z: wz - 0.8, vz: -18, scaleMult: 0.80 });
+          } else if (pat === 'cross_claws') {
+            fireDemo({ x: swayX - 1.3, vx: 3.6, vz: -13.5, scaleMult: 0.82 });
+            fireDemo({ x: swayX + 1.3, vx: -3.6, vz: -13.5, scaleMult: 0.82 });
+          } else if (pat === 'twin_ricochet') {
+            fireDemo({ x: swayX - 0.6, vx: -6.8, vz: -11.5, ricochet: true, scaleMult: 0.84 });
+            fireDemo({ x: swayX + 0.6, vx: 6.8, vz: -11.5, ricochet: true, scaleMult: 0.84 });
+          } else if (pat === 'mega_laser' || pat === 'omega_beam_lance') {
+            this.ocBeamTimer = 1.25;
+            this.ocBeamCol = colH;
+            fireDemo({ vz: -15.5, scaleMult: 0.90 });
+          } else if (pat === 'dragon_breath') {
+            for (let i = 0; i < 9; i++) {
+              const ox = (i % 2 === 0 ? -0.9 : 0.9) + (Math.random() - 0.5) * 0.4;
+              this.vfx.spawnFlamePuff({ x: swayX + ox, y: ty, z: wz - Math.floor(i / 2) * 0.8, vx: ox * 1.4, vz: -12, damage: 45, maxLife: 0.82, endScale: 2.7 });
+            }
+            fireDemo({ scaleMult: 0.86, flameTrail: true });
+          } else if (pat === 'swarm6' || pat === 'mortar5') {
+            const cnt = pat === 'swarm6' ? 6 : 5;
+            for (let i = 0; i < cnt; i++) {
+              const ang = (i - (cnt - 1) * 0.5) * 0.18;
+              this.vfx.spawnFriendlyBolt({ x: swayX + ang * 1.6, y: ty, z: wz - i * 0.3, vx: Math.sin(ang) * 11, vz: -13, damage: 55, colorHex: colH, kind: 'side', scale: 1.05, spriteKey: ocP.subSpr });
+            }
+            fireDemo({ scaleMult: 0.82 });
+          } else if (pat === 'titan_lightning' || pat === 'thunder_storm3') {
+            for (const tg of this.holoTargets) {
+              if (tg.respawn <= 0) this.vfx.spawnLightningArc(swayX, wz, tg.x, tg.z, colH, 1.15);
+            }
+            fireDemo({ chain: 3 });
+          } else if (pat === 'immortal_apex') {
+            fireDemo({ scaleMult: 1.05 });
+            for (const s of [-1, 1]) {
+              this.vfx.spawnFriendlyBolt({ x: swayX + s * 1.1, y: ty, z: wz, vx: s * 3.2, vz: -14, damage: 75, colorHex: 0xfacc15, kind: 'primary', scale: 1.05, spriteKey: 'p3d_10_omega_celestial' });
+            }
+            this.vfx.spawnFriendlyBolt({ x: swayX, y: ty, z: wz - 0.3, vx: 0, vz: -12, damage: 65, colorHex: 0x38bdf8, kind: 'primary', scale: 1.15, spriteKey: 'p3d_08_sonic_wave', expandRate: 1.9 });
+          } else if (pat === 'double_wave' || pat === 'wide_wave' || pat === 'quake_nitro') {
+            fireDemo({ expandRate: 1.75, scaleMult: 0.96 });
+            if (pat === 'double_wave') fireDemo({ z: wz - 1.6, expandRate: 1.75, scaleMult: 0.96 });
+          } else if (pat === 'homing3_crit') {
+            for (const ox of [-1.0, 0, 1.0]) fireDemo({ x: swayX + ox, vx: ox * 1.8, vz: -13.5, scaleMult: 0.76 });
+          } else {
+            fireDemo({ flameTrail: pat === 'flame_trail', split: (pat === 'cryo_split' || pat === 'cluster4' || pat === 'acid_burst' || pat === 'supernova6') ? 4 : 0, chain: pat === 'volt_chain' ? 3 : 0 });
+          }
         }
       }
 
@@ -498,6 +556,12 @@ export class Hangar3D {
             });
           }
         }
+      }
+
+      if (this.ocBeamTimer > 0) {
+        this.ocBeamTimer -= dt;
+        const ty = this.rig.turretGroup ? this.rig.turretGroup.position.y + 0.24 : 1.35;
+        castHangarLaser(swayX, ty, 1.4 + this.rig.turretBaseZ - 1.0, this.ocBeamCol, 1.25, 145);
       }
 
       this.vfx.endLaserFrame();

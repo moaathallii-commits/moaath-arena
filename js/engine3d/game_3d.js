@@ -12,12 +12,12 @@ import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisp
 import { modelLoader } from './model_loader.js';
 import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
 import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, buildWreckMesh3D, animateDrone3D } from './vehicle_3d_factory.js';
-import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyProjectileKey, isContinuousLaserWeapon } from './vfx_3d.js';
+import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyProjectileKey, isContinuousLaserWeapon, preloadOverchargeSprite } from './vfx_3d.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats } from '../config/catalog.js';
+import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { getUltCooldownForCast } from '../config/commanders.js';
 import { assets } from '../engine/asset_loader.js';
@@ -171,14 +171,7 @@ export class Game3D {
     this.novaCounter = 0;
     this.droneInterceptCd = 0;
     this.droneHealTimer = 0;
-    this.damageNums = [];
-    this.spinUpTime = 0;
-    this.laserFocusTime = 0;
-    this.immortalTimer = 0;
-    this.immortalMode = 0;
-    this.novaCounter = 0;
-    this.droneInterceptCd = 0;
-    this.droneHealTimer = 0;
+    this.ocBeam = null;
     this._projVec = new THREE.Vector3();
 
     // Multi-Touch Independent Steering Pointer State
@@ -412,6 +405,8 @@ export class Game3D {
     this.overchargeSpecs = getOverchargeSpecs(capLv);
     this.overchargeMaxUses = this.overchargeSpecs.maxUses;
     this.overchargeUsesLeft = this.overchargeMaxUses;
+    // Lazy-preload ONLY the equipped car's unique 512x512 Overcharge texture before stage begins!
+    preloadOverchargeSprite(getCarOverchargeProfile(car).ocKey);
 
     this.playerRig = buildPlayerRig3D(this.loadout, this.quality.pointLights);
     this.entityGroup.add(this.playerRig.root);
@@ -780,18 +775,179 @@ export class Game3D {
     const turretY = this.playerRig?.turretGroup ? this.playerRig.turretGroup.position.y + 0.25 : 1.35;
     const wz = this.pz + (this.playerRig?.turretBaseZ || 0) - 1.5;
 
-    const overchargeKey = resolveOverchargeKey(this.loadout?.car);
-    const pat = resolveWeaponPattern(pri, this.loadout?.primaryLv || 1);
-    const colHex = isCritical ? 0xfacc15 : parseInt((pat?.color || '#38bdf8').replace('#', ''), 16);
+    const ocProf = getCarOverchargeProfile(this.loadout?.car);
+    const colHex = parseInt((isCritical ? '#facc15' : ocProf.col).replace('#', ''), 16);
+    const pat = ocProf.pat;
+    const ocKey = ocProf.ocKey;
+    const subSpr = ocProf.subSpr;
 
-    this.vfx.spawnOverchargeBlast({
-      x: this.px, y: turretY, z: wz,
+    // Execute the selected car's exact signature Overcharge Strike (31 unique car behaviors!)
+    const spawnMain = (opts = {}) => this.vfx.spawnOverchargeBlast({
+      x: this.px, y: turretY, z: wz, vz: -36,
       damage: blastDmg, colorHex: colHex, chargeRatio: ratio,
-      overchargeKey, critical: isCritical
+      overchargeKey: ocKey, subSpriteKey: subSpr, critical: isCritical,
+      ...opts
     });
-    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, colHex, isCritical ? 2.5 : 1.9);
+
+    if (pat === 'heavy_splash') {
+      spawnMain({ splash: 4.6, knockback: true });
+    } else if (pat === 'fan3') {
+      for (const ang of [-0.24, 0, 0.24]) {
+        spawnMain({ vx: Math.sin(ang) * 34, vz: -Math.cos(ang) * 34, damage: Math.round(blastDmg * 0.62), scaleMult: 0.78 });
+      }
+    } else if (pat === 'flame_trail') {
+      spawnMain({ vz: -30, burn: true, flameTrail: true, splash: 3.2 });
+    } else if (pat === 'wide_wave') {
+      spawnMain({ vz: -32, expandRate: 2.3, knockback: true, scaleMult: 1.08 });
+    } else if (pat === 'double_sniper') {
+      spawnMain({ x: this.px - 0.55, vz: -54, damage: Math.round(blastDmg * 0.72), scaleMult: 0.85, critChance: 1.0 });
+      spawnMain({ x: this.px + 0.55, z: wz - 1.4, vz: -54, damage: Math.round(blastDmg * 0.72), scaleMult: 0.85, critChance: 1.0 });
+    } else if (pat === 'cryo_split') {
+      spawnMain({ slow: 0.45, split: 4 });
+    } else if (pat === 'emp_clear') {
+      for (const p of this.vfx.projectiles) if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
+      this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.08));
+      this.vfx.spawnImpactRing(this.px, 1.2, this.pz, 0x22d3ee, 2.0);
+      spawnMain({ expandRate: 1.8 });
+    } else if (pat === 'volt_chain') {
+      spawnMain({ chain: 4 });
+    } else if (pat === 'cluster4') {
+      spawnMain({ split: 4, splash: 3.4 });
+    } else if (pat === 'cross_claws') {
+      spawnMain({ x: this.px - 1.6, vx: 7.5, vz: -38, damage: Math.round(blastDmg * 0.70), scaleMult: 0.84 });
+      spawnMain({ x: this.px + 1.6, vx: -7.5, vz: -38, damage: Math.round(blastDmg * 0.70), scaleMult: 0.84 });
+    } else if (pat === 'plasma_pull') {
+      spawnMain({ vz: -30, pull: true, splash: 4.2 });
+    } else if (pat === 'double_wave') {
+      spawnMain({ vz: -32, expandRate: 2.2, knockback: true, damage: Math.round(blastDmg * 0.68), scaleMult: 0.96 });
+      spawnMain({ z: wz - 2.6, vz: -34, expandRate: 2.2, knockback: true, damage: Math.round(blastDmg * 0.68), scaleMult: 0.96 });
+    } else if (pat === 'thunder_storm3') {
+      this._triggerChainLightning(this.px, this.pz - 1.0, null, blastDmg * 0.65, 4, colHex);
+      spawnMain({ chain: 3, damage: Math.round(blastDmg * 0.82) });
+    } else if (pat === 'acid_burst') {
+      spawnMain({ acid: true, split: 4, splash: 3.5 });
+    } else if (pat === 'mortar5') {
+      for (let i = 0; i < 5; i++) {
+        const ang = (i - 2) * 0.17;
+        this.vfx.spawnFriendlyBolt({
+          x: this.px + (i - 2) * 0.45, y: turretY, z: wz - i * 0.55,
+          vx: Math.sin(ang) * 28, vz: -Math.cos(ang) * 32,
+          damage: Math.round(blastDmg * 0.42), colorHex: colHex, kind: 'primary',
+          scale: 1.18, spriteKey: subSpr, burn: true, splash: 2.8, pierce: 2
+        });
+      }
+      spawnMain({ scaleMult: 0.82, burn: true });
+    } else if (pat === 'twin_ricochet') {
+      spawnMain({ x: this.px - 0.8, vx: -13, vz: -34, ricochet: true, damage: Math.round(blastDmg * 0.72), scaleMult: 0.86 });
+      spawnMain({ x: this.px + 0.8, vx: 13, vz: -34, ricochet: true, damage: Math.round(blastDmg * 0.72), scaleMult: 0.86 });
+    } else if (pat === 'supernova6') {
+      spawnMain({ vz: -32, splash: 4.5, split: 4 });
+      for (const ang of [-0.45, 0.45]) {
+        this.vfx.spawnFriendlyBolt({
+          x: this.px, y: turretY, z: wz, vx: Math.sin(ang) * 34, vz: -Math.cos(ang) * 34,
+          damage: Math.round(blastDmg * 0.45), colorHex: colHex, kind: 'primary',
+          scale: 1.05, spriteKey: subSpr, homing: true
+        });
+      }
+    } else if (pat === 'mega_laser') {
+      this.ocBeam = { timer: 1.25, colorHex: parseInt(ocProf.col.replace('#', ''), 16), width: 1.45, dps: blastDmg * 1.15 };
+      spawnMain({ vz: -46, scaleMult: 0.88, damage: Math.round(blastDmg * 0.65) });
+    } else if (pat === 'valkyrie_aegis') {
+      for (const p of this.vfx.projectiles) if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
+      const heal = Math.round(this.maxHp * 0.12);
+      this.hp = Math.min(this.maxHp, this.hp + heal);
+      this._addFloat3D(this.px, 2.2, this.pz, `+${heal} HP`, '#4ade80', true);
+      spawnMain({ splash: 4.2 });
+    } else if (pat === 'dragon_breath') {
+      for (let i = 0; i < 12; i++) {
+        const laneOff = (i % 2 === 0 ? -1.1 : 1.1) + (Math.random() - 0.5) * 0.7;
+        this.vfx.spawnFlamePuff({
+          x: this.px + laneOff, y: turretY, z: wz - Math.floor(i / 2) * 1.4,
+          vx: laneOff * 2.2, vz: -26, damage: Math.round(blastDmg * 0.30),
+          maxLife: 0.88, endScale: 3.4
+        });
+      }
+      spawnMain({ burn: true, flameTrail: true, scaleMult: 0.92 });
+    } else if (pat === 'homing3_crit') {
+      for (const ox of [-1.2, 0, 1.2]) {
+        spawnMain({ x: this.px + ox, vx: ox * 4.5, vz: -36, homing: true, damage: Math.round(blastDmg * 0.65), scaleMult: 0.76 });
+      }
+    } else if (pat === 'blizzard_freeze') {
+      for (const e of this.enemies) {
+        if (e.active && !e.civilian && !e.rescue) { e.slowTimer = 2.6; e.slowFactor = 0.35; }
+      }
+      for (const ang of [-0.26, 0, 0.26]) {
+        spawnMain({ vx: Math.sin(ang) * 32, vz: -Math.cos(ang) * 32, slow: 0.55, damage: Math.round(blastDmg * 0.62), scaleMult: 0.82 });
+      }
+    } else if (pat === 'twin_rail_volt') {
+      spawnMain({ x: this.px - 0.85, vz: -48, chain: 3, damage: Math.round(blastDmg * 0.72), scaleMult: 0.86 });
+      spawnMain({ x: this.px + 0.85, vz: -48, chain: 3, damage: Math.round(blastDmg * 0.72), scaleMult: 0.86 });
+    } else if (pat === 'swarm6') {
+      for (let i = 0; i < 6; i++) {
+        const sideSign = i % 2 === 0 ? -1 : 1;
+        this.vfx.spawnFriendlyBolt({
+          x: this.px + sideSign * (0.9 + Math.floor(i / 2) * 0.45), y: turretY, z: wz - Math.floor(i / 2) * 0.5,
+          vx: sideSign * (6 + i * 1.4), vz: -22, targetVz: -40, launchBoost: true,
+          damage: Math.round(blastDmg * 0.38), colorHex: colHex, kind: 'side',
+          homing: true, scale: 1.05, spriteKey: subSpr, splash: 2.2
+        });
+      }
+      spawnMain({ scaleMult: 0.84, damage: Math.round(blastDmg * 0.6) });
+    } else if (pat === 'quake_nitro') {
+      this.nitro = Math.min(this.maxNitro, this.nitro + this.maxNitro * 0.35);
+      spawnMain({ vz: -32, expandRate: 2.5, knockback: true, splash: 4.8, scaleMult: 1.12 });
+    } else if (pat === 'phoenix_trio') {
+      for (const ang of [-0.28, 0, 0.28]) {
+        spawnMain({ vx: Math.sin(ang) * 32, vz: -Math.cos(ang) * 34, homing: true, burn: true, splash: 4.0, flameTrail: ang === 0, damage: Math.round(blastDmg * 0.68), scaleMult: 0.86 });
+      }
+    } else if (pat === 'galaxy_barrage') {
+      for (const ang of [-0.24, 0, 0.24]) {
+        spawnMain({ vx: Math.sin(ang) * 30, vz: -Math.cos(ang) * 32, split: 3, splash: 3.8, damage: Math.round(blastDmg * 0.65), scaleMult: 0.85 });
+      }
+    } else if (pat === 'omega_beam_lance') {
+      this.ocBeam = { timer: 1.35, colorHex: 0xfacc15, width: 1.65, dps: blastDmg * 1.25 };
+      spawnMain({ vz: -42, splash: 4.2, scaleMult: 1.08 });
+    } else if (pat === 'titan_lightning') {
+      let struck = 0;
+      for (const e of this.enemies) {
+        if (!e.active || e.civilian || e.rescue || struck >= 8) continue;
+        this.vfx.spawnLightningArc(this.px, wz, e.x, e.z, 0x22d3ee, 1.25);
+        const zd = Math.round(blastDmg * 0.72);
+        e.hp -= zd;
+        this._addDamageNumber(e.x, 1.5, e.z, zd, 'volt');
+        if (e.hp <= 0) this._killEnemy(e, true);
+        struck++;
+      }
+      if (this.boss?.active) {
+        this.vfx.spawnLightningArc(this.px, wz, this.boss.x, this.boss.z, 0x22d3ee, 1.5);
+        this._damageBossSplash(blastDmg * 0.85, 0x22d3ee);
+      }
+      spawnMain({ chain: 4, scaleMult: 1.05 });
+    } else if (pat === 'moving_blackhole') {
+      spawnMain({ vz: -24, pull: true, eatBullets: true, splash: 5.2, scaleMult: 1.22 });
+    } else if (pat === 'immortal_apex') {
+      for (const p of this.vfx.projectiles) if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
+      this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.10));
+      spawnMain({ vz: -36, splash: 4.8, scaleMult: 1.15 });
+      for (const s of [-1, 1]) {
+        this.vfx.spawnFriendlyBolt({
+          x: this.px + s * 1.4, y: turretY, z: wz, vx: s * 8, vz: -38,
+          damage: Math.round(blastDmg * 0.52), colorHex: 0xfacc15, kind: 'primary',
+          homing: true, scale: 1.15, spriteKey: 'p3d_10_omega_celestial', pierce: 3
+        });
+      }
+      this.vfx.spawnFriendlyBolt({
+        x: this.px, y: turretY, z: wz - 0.5, vx: 0, vz: -34,
+        damage: Math.round(blastDmg * 0.45), colorHex: 0x38bdf8, kind: 'primary',
+        scale: 1.25, spriteKey: 'p3d_08_sonic_wave', expandRate: 2.6, pierce: 5, knockback: true
+      });
+    } else {
+      spawnMain({ splash: 4.0 });
+    }
+
+    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, colHex, isCritical ? 2.4 : 1.9);
     this.recoilZ = 0.44;
-    this.shakeMs = Math.max(this.shakeMs, isCritical ? 260 : 180);
+    this.shakeMs = Math.max(this.shakeMs, isCritical ? 280 : 190);
     if (this.playerRig?.muzzleLight) {
       this.playerRig.muzzleLight.color.setHex(colHex);
       this.playerRig.muzzleLight.intensity = isCritical ? 6.5 : 4.8;
@@ -799,10 +955,11 @@ export class Game3D {
     audio.playShot(95);
     audio.playNitro();
     haptics.heavy();
+    const ocLabel = document.documentElement.lang === 'en' ? ocProf.nameEn : ocProf.nameAr;
     this._addFloat3D(
-      this.px, 2.2, this.pz - 1.2,
-      isCritical ? t('floatOverchargeCrit') : t('floatOvercharge'),
-      isCritical ? '#facc15' : '#38bdf8',
+      this.px, 2.3, this.pz - 1.2,
+      isCritical ? `⚡ ${ocLabel} x1.6!` : `⚡ ${ocLabel}`,
+      isCritical ? '#facc15' : ocProf.col,
       false
     );
   }
@@ -1956,6 +2113,7 @@ export class Game3D {
         this.droneHealTimer += dt;
         if (this.droneHealTimer >= 6.0) {
           this.droneHealTimer = 0;
+    this.ocBeam = null;
           const heal = Math.round(this.maxHp * 0.025);
           this.hp = Math.min(this.maxHp, this.hp + heal);
           this._addFloat3D(this.px, 2.0, this.pz, `+${heal} HP`, '#4ade80', true);
@@ -1981,6 +2139,14 @@ export class Game3D {
           });
         }
       }
+    }
+
+    // Active Car Overcharge Mega-Beam (Neon Emperor VIP-3 & Omega X LEG-3!)
+    if (this.ocBeam && this.ocBeam.timer > 0) {
+      this.ocBeam.timer -= dt;
+      const ty = this.playerRig?.turretGroup ? this.playerRig.turretGroup.position.y + 0.25 : 1.35;
+      this._castContinuousLaser(nextLaserSlot++, this.px, ty, this.pz - 1.2, this.ocBeam.colorHex, this.ocBeam.width, this.ocBeam.dps, dt, dealLaserTick, { armorBreak: 1.25 });
+      if (this.ocBeam.timer <= 0) this.ocBeam = null;
     }
 
     this.vfx.endLaserFrame();
@@ -2600,7 +2766,8 @@ export class Game3D {
               }
             }
             if (p.split > 0 && !p.isShard) {
-              this.vfx.spawnSplitShards(e.x, hitY, e.z, p.split, p.damage * 0.45, p.colorHex, p.spriteKey, p.slow, p.acid);
+              this.vfx.spawnSplitShards(e.x, hitY, e.z, p.split, p.damage * 0.42, p.colorHex, p.subSpriteKey || p.spriteKey, p.slow, p.acid);
+              if (isOvercharge) p.split = 0;
             }
 
             if (e.hp <= 0) this._killEnemy(e);

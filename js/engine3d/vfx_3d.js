@@ -35,16 +35,55 @@ const ENEMY_PROJ_SPRITE_PATHS = Object.freeze({
 });
 
 const OVERCHARGE_SPRITE_PATHS = Object.freeze({
-  oc_01_ballistic:    'assets/sprites/overcharge/oc_01_ballistic.webp',
-  oc_02_incendiary:   'assets/sprites/overcharge/oc_02_incendiary.webp',
-  oc_03_cryo:         'assets/sprites/overcharge/oc_03_cryo.webp',
-  oc_04_volt:         'assets/sprites/overcharge/oc_04_volt.webp',
-  oc_05_laser:        'assets/sprites/overcharge/oc_05_laser.webp',
-  oc_06_plasma:       'assets/sprites/overcharge/oc_06_plasma.webp',
-  oc_07_bio_acid:     'assets/sprites/overcharge/oc_07_bio_acid.webp',
-  oc_08_sonic:        'assets/sprites/overcharge/oc_08_sonic.webp',
-  oc_09_void:         'assets/sprites/overcharge/oc_09_void.webp',
-  oc_10_cosmic_omega: 'assets/sprites/overcharge/oc_10_cosmic_omega.webp'
+  // 10 Original Base Overcharge Warheads (8 assigned uniquely to STD cars + 2 legacy fallbacks)
+  oc_01_ballistic:          'assets/sprites/overcharge/oc_01_ballistic.webp',
+  oc_02_incendiary:         'assets/sprites/overcharge/oc_02_incendiary.webp',
+  oc_03_cryo:               'assets/sprites/overcharge/oc_03_cryo.webp',
+  oc_04_volt:               'assets/sprites/overcharge/oc_04_volt.webp',
+  oc_05_laser:              'assets/sprites/overcharge/oc_05_laser.webp',
+  oc_06_plasma:             'assets/sprites/overcharge/oc_06_plasma.webp',
+  oc_07_bio_acid:           'assets/sprites/overcharge/oc_07_bio_acid.webp',
+  oc_08_sonic:              'assets/sprites/overcharge/oc_08_sonic.webp',
+  oc_09_void:               'assets/sprites/overcharge/oc_09_void.webp',
+  oc_10_cosmic_omega:       'assets/sprites/overcharge/oc_10_cosmic_omega.webp',
+
+  // 7 Custom Standard Car Signature Overcharges
+  oc_std_02_falcon:         'assets/sprites/overcharge/oc_std_02_falcon.webp',
+  oc_std_07_emp_shield:     'assets/sprites/overcharge/oc_std_07_emp_shield.webp',
+  oc_std_09_cluster:        'assets/sprites/overcharge/oc_std_09_cluster.webp',
+  oc_std_10_wolf_claws:     'assets/sprites/overcharge/oc_std_10_wolf_claws.webp',
+  oc_std_12_locomotive:     'assets/sprites/overcharge/oc_std_12_locomotive.webp',
+  oc_std_13_tri_thunder:    'assets/sprites/overcharge/oc_std_13_tri_thunder.webp',
+  oc_std_15_dune_mortar:    'assets/sprites/overcharge/oc_std_15_dune_mortar.webp',
+
+  // 10 Custom VIP Car Signature Overcharges
+  oc_vip_01_phantom:        'assets/sprites/overcharge/oc_vip_01_phantom.webp',
+  oc_vip_02_supernova:      'assets/sprites/overcharge/oc_vip_02_supernova.webp',
+  oc_vip_03_neon_emperor:   'assets/sprites/overcharge/oc_vip_03_neon_emperor.webp',
+  oc_vip_04_valkyrie:       'assets/sprites/overcharge/oc_vip_04_valkyrie.webp',
+  oc_vip_05_dragon:         'assets/sprites/overcharge/oc_vip_05_dragon.webp',
+  oc_vip_06_gold_claws:     'assets/sprites/overcharge/oc_vip_06_gold_claws.webp',
+  oc_vip_07_blizzard:       'assets/sprites/overcharge/oc_vip_07_blizzard.webp',
+  oc_vip_08_twin_emp:       'assets/sprites/overcharge/oc_vip_08_twin_emp.webp',
+  oc_vip_09_royal_predator: 'assets/sprites/overcharge/oc_vip_09_royal_predator.webp',
+  oc_vip_10_sonic_throne:   'assets/sprites/overcharge/oc_vip_10_sonic_throne.webp',
+
+  // 6 Custom Legendary Car Signature Overcharges
+  oc_leg_01_phoenix:        'assets/sprites/overcharge/oc_leg_01_phoenix.webp',
+  oc_leg_02_galaxy:         'assets/sprites/overcharge/oc_leg_02_galaxy.webp',
+  oc_leg_03_omega_x:        'assets/sprites/overcharge/oc_leg_03_omega_x.webp',
+  oc_leg_04_titan:          'assets/sprites/overcharge/oc_leg_04_titan.webp',
+  oc_leg_05_blackhole:      'assets/sprites/overcharge/oc_leg_05_blackhole.webp',
+  oc_leg_06_immortal:       'assets/sprites/overcharge/oc_leg_06_immortal.webp'
+});
+
+// Circular Vortex / Pulse Overcharges rotate smoothly around +Y in flight!
+const SPINNING_OVERCHARGE = Object.freeze({
+  oc_std_07_emp_shield: 4.5,
+  oc_vip_02_supernova:  5.2,
+  oc_vip_07_blizzard:   7.5,
+  oc_leg_02_galaxy:     5.5,
+  oc_leg_05_blackhole:  6.8
 });
 
 const FAMILY_TO_OVERCHARGE = Object.freeze({
@@ -270,10 +309,25 @@ export function preloadEnemyProjectileSprites() {
   for (const key of Object.keys(ENEMY_PROJ_SPRITE_PATHS)) getEnemyProjectileMaterial(key);
 }
 
-export function preloadOverchargeSprites() {
+/**
+ * Lazy On-Demand Overcharge Texture Loader (v2.1.6):
+ * Loads ONLY the active/selected car's 512x512 .webp sprite instead of all 33 at boot,
+ * keeping mobile GPU VRAM lightweight on Redmi Note 10 & budget Android devices!
+ */
+export function preloadOverchargeSprite(key) {
+  if (!key || !OVERCHARGE_SPRITE_PATHS[key]) return null;
+  return getOverchargeSpriteMaterial(key);
+}
+
+export function preloadOverchargeSprites(onlyKey = null) {
+  if (onlyKey) {
+    preloadOverchargeSprite(onlyKey);
+    return;
+  }
   if (_preloadedOvercharge) return;
   _preloadedOvercharge = true;
-  for (const key of Object.keys(OVERCHARGE_SPRITE_PATHS)) getOverchargeSpriteMaterial(key);
+  // Load ONLY the starter default at boot; all other 30 cars load lazily on select/stage start!
+  getOverchargeSpriteMaterial('oc_01_ballistic');
 }
 
 export function resolveOverchargeKey(car) {
@@ -447,7 +501,7 @@ export class Vfx3D {
       this.projectiles.push(slot);
     }
 
-    // 3B. Pre-allocated 3D-Rendered Overcharge Warhead Pool (4 slots — 10 .webp Warheads!)
+    // 3B. Pre-allocated 3D-Rendered Overcharge Warhead Pool (8 slots — 31 Unique Car Strikes!)
     this._overchargePool = [];
     const ocPlaneGeo = new THREE.PlaneGeometry(5.2, 5.2);
     ocPlaneGeo.rotateX(-Math.PI / 2);
@@ -461,7 +515,7 @@ export class Vfx3D {
       blending: THREE.AdditiveBlending, depthWrite: false
     });
     const defaultOcMat = getOverchargeSpriteMaterial('oc_01_ballistic') || ocCoreMat;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       const grp = new THREE.Group();
       const spriteM = new THREE.Mesh(ocPlaneGeo, defaultOcMat);
       spriteM.position.y = 0.08;
@@ -484,7 +538,7 @@ export class Vfx3D {
         waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
         expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0,
         ricochet: false, bouncesLeft: 0, maxXBound: 4.7,
-        critChance: 0, burn: false, acid: false, slow: 0, chain: 0, splash: 0, split: 0, pull: false, knockback: false, armorBreak: 1.0, isShard: false
+        critChance: 0, burn: false, acid: false, slow: 0, chain: 0, splash: 0, split: 0, pull: false, knockback: false, armorBreak: 1.0, isShard: false, eatBullets: false, flameTrail: false, subSpriteKey: 'p3d_01_ballistic_gold'
       };
       this._overchargePool.push(slot);
       this.projectiles.push(slot);
@@ -1026,19 +1080,41 @@ export class Vfx3D {
     slot.mesh.visible = true;
   }
 
-  spawnOverchargeBlast({ x, y, z, vz = -36, damage, colorHex = 0x38bdf8, chargeRatio = 1.0, overchargeKey = 'oc_01_ballistic', critical = false }) {
+  spawnOverchargeBlast({
+    x, y, z, vx = 0, vz = -36, damage, colorHex = 0x38bdf8, chargeRatio = 1.0,
+    overchargeKey = 'oc_01_ballistic', subSpriteKey = 'p3d_01_ballistic_gold',
+    critical = false, scaleMult = 1.0, homing = false, ricochet = false, maxXBound = 4.7,
+    expandRate = 0, burn = false, acid = false, slow = 0, chain = 0, splash = 0, split = 0,
+    pull = false, knockback = false, eatBullets = false, flameTrail = false
+  }) {
     const slot = this._overchargePool.find((p) => !p.active) || this._overchargePool[0];
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
-    slot.vx = 0; slot.vz = vz;
+    slot.baseX = x;
+    slot.vx = vx; slot.vz = vz;
     slot.damage = damage;
     slot.colorHex = colorHex;
     slot.pierce = 99;
+    slot.age = 0;
     slot.trailCd = 0;
+    slot.homing = Boolean(homing);
+    slot.ricochet = Boolean(ricochet);
+    slot.bouncesLeft = ricochet ? 3 : 0;
+    slot.maxXBound = maxXBound;
+    slot.expandRate = expandRate;
+    slot.extraRx = expandRate > 0 ? 0.85 : 0;
+    slot.burn = burn; slot.acid = acid; slot.slow = slow; slot.chain = chain;
+    slot.splash = splash; slot.split = split; slot.pull = pull;
+    slot.knockback = knockback; slot.eatBullets = Boolean(eatBullets);
+    slot.flameTrail = Boolean(flameTrail);
+    slot.subSpriteKey = subSpriteKey;
+    slot.spriteKey = subSpriteKey;
     slot.hitIds.clear();
 
     const mat = getOverchargeSpriteMaterial(overchargeKey);
     const ready = Boolean(mat && mat.userData.ready);
+    slot.spin = SPINNING_OVERCHARGE[overchargeKey] || 0;
+    slot.spriteMesh.rotation.set(0, 0, 0);
     if (ready) {
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
@@ -1050,10 +1126,11 @@ export class Vfx3D {
     slot.glowMat.color.setHex(critical ? 0xfacc15 : colorHex);
     slot.glowMat.opacity = critical ? 0.56 : 0.36;
 
-    const sc = (0.78 + chargeRatio * 0.44) * (critical ? 1.15 : 1.0);
+    const sc = (0.76 + chargeRatio * 0.42) * (critical ? 1.12 : 1.0) * scaleMult;
+    slot.baseScale = sc;
     slot.mesh.scale.set(sc, sc, sc);
     slot.mesh.position.set(x, y + 0.15, z);
-    slot.mesh.rotation.set(0, 0, 0);
+    slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
     slot.mesh.visible = true;
     return slot;
   }
@@ -1316,6 +1393,27 @@ export class Vfx3D {
 
       p.mesh.position.set(p.x, p.y, p.z);
 
+      if (p.friendly && p.kind === 'overcharge') {
+        if (p.eatBullets) {
+          for (const ep of this._enemyPool) {
+            if (!ep.active) continue;
+            if (Math.hypot(ep.x - p.x, ep.z - p.z) < 4.2) {
+              ep.active = false; ep.mesh.visible = false;
+              this.spawnSparks(ep.x, ep.y, ep.z, p.colorHex, 2);
+            }
+          }
+        }
+        if (p.pull && enemies && enemies.length) {
+          for (const en of enemies) {
+            if (!en.active || en.civilian || en.rescue) continue;
+            const d = Math.hypot(en.x - p.x, en.z - p.z);
+            if (d < 6.8 && d > 0.6) {
+              en.x += (p.x - en.x) * Math.min(1, 4.2 * stepDt);
+            }
+          }
+        }
+      }
+
       // Expanding Sonic / Void Crescent Width
       if (p.friendly && p.expandRate > 0) {
         const wGrow = Math.min(2.15, 0.90 + p.age * p.expandRate);
@@ -1328,9 +1426,13 @@ export class Vfx3D {
         p.trailCd -= stepDt;
         if (p.trailCd <= 0) {
           if (p.kind === 'overcharge') {
-            p.trailCd = 0.032;
-            this.spawnTrailRibbon(p.x, p.y, p.z + 1.5, 0, p.colorHex, 2.0, 2.2, 0.22);
-            if (Math.random() < 0.55) this.spawnSparks(p.x, p.y, p.z + 1.6, p.colorHex, 1);
+            p.trailCd = p.flameTrail ? 0.065 : 0.035;
+            this.spawnTrailRibbon(p.x, p.y, p.z + 1.4, p.mesh.rotation.y, p.colorHex, 1.85, 2.0, 0.20);
+            if (p.flameTrail) {
+              this.spawnFlamePuff({ x: p.x, y: p.y, z: p.z + 1.2, vz: -4, damage: Math.max(8, p.damage * 0.14), maxLife: 0.72, endScale: 2.6 });
+            } else if (Math.random() < 0.55) {
+              this.spawnSparks(p.x, p.y, p.z + 1.5, p.colorHex, 1);
+            }
           } else if (p.kind === 'side') {
             p.trailCd = 0.036;
             this.spawnTrailRibbon(p.x, p.y, p.z + 0.6, p.mesh.rotation.y, p.colorHex, 0.78, 1.25, 0.15);
