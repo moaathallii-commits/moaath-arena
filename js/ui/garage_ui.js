@@ -6,7 +6,7 @@
  */
 import { t, localizeName, localizeTier, getLang } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs } from '../config/catalog.js';
+import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs, getWeaponCombatStats } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
@@ -42,7 +42,7 @@ export class GarageUI {
     const canvas = document.getElementById('garage-preview-canvas');
     if (canvas) {
       if (!this.previewRenderer) {
-        try { this.previewRenderer = new Hangar3D(canvas, { fireEnabled: true, width: 320, height: 168 }); }
+        try { this.previewRenderer = new Hangar3D(canvas, { fireEnabled: true, width: 320, height: 168, overlayCanvas: document.getElementById('garage-fx-overlay') }); }
         catch { this.previewRenderer = new GaragePreviewRenderer(canvas, { fireEnabled: true, width: 320, height: 168 }); }
       }
       this.previewRenderer.start(api.player, this._getPreviewOverride(), this.slot);
@@ -109,7 +109,9 @@ export class GarageUI {
         <div class="garage-preview-box">
           <div class="preview-badge" id="garage-preview-badge">${t('livePreview')}</div>
           <div class="preview-pattern-pill hidden" id="garage-pattern-pill"></div>
+          <div class="preview-dps-pill hidden" id="garage-dps-pill" dir="ltr"></div>
           <canvas id="garage-preview-canvas"></canvas>
+          <canvas id="garage-fx-overlay"></canvas>
         </div>
         <div id="garage-action-dock" class="garage-action-dock"></div>
       </div>
@@ -161,6 +163,21 @@ export class GarageUI {
       }
     }
 
+    const dpsEl = document.getElementById('garage-dps-pill');
+    if (dpsEl && sel) {
+      if (sel.slot === 'primary' || sel.slot === 'side' || sel.slot === 'drone') {
+        const curLv = p.owned?.[sel.id]?.level || 1;
+        const cs = getWeaponCombatStats(sel, curLv);
+        const nxt = p.owned?.[sel.id] ? getWeaponCombatStats(sel, curLv + 1) : null;
+        dpsEl.innerHTML = nxt
+          ? `DPS: <strong>${fmtNum(cs.dps)}</strong> <span class="up-next">→ ${fmtNum(nxt.dps)}</span>`
+          : `DPS: <strong>${fmtNum(cs.dps)}</strong>`;
+        dpsEl.classList.remove('hidden');
+      } else {
+        dpsEl.classList.add('hidden');
+      }
+    }
+
     if (!sel) return;
 
     const owned = p.owned?.[sel.id];
@@ -208,6 +225,11 @@ export class GarageUI {
           ${cmpHtml}
         </div>
       </div>
+      ${(sel.perkAr || sel.perkEn) ? `
+        <div class="dock-perk-pill tier-${sel.tier}">
+          ✦ ${isAr ? (sel.perkAr || sel.perkEn) : (sel.perkEn || sel.perkAr)}
+        </div>
+      ` : ''}
 
       <div class="dock-actions-row">
         ${owned ? `
