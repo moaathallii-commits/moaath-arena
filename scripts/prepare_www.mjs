@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const VERSION_NAME = process.env.VERSION_NAME || '2.1.3';
-const VERSION_CODE = process.env.VERSION_CODE || '219';
+const VERSION_NAME = process.env.VERSION_NAME || '2.1.4';
+const VERSION_CODE = process.env.VERSION_CODE || '220';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
