@@ -64,6 +64,76 @@ export function getPrimaryDisplayStat(item, level = 1) {
 // firing cadence (rapid / balanced / heavy / sniper), visual mode & special perk!
 // Note: Effective DPS stays strictly faithful to base stats (damage * fireRate)!
 // ============================================================================
+
+// ============================================================================
+// Energy System (1 Free Attempt / Hour, Max 6/6) + Chapter & Daily +25% Pricing
+// ============================================================================
+export const ENERGY_MAX_FREE = 6;
+export const ENERGY_REGEN_MS = 3600000; // 60 minutes per free attempt
+export const ENERGY_AD_DAILY_MAX = 3;
+
+export function calcEnergyPurchaseCosts(campaignStage = 1, purchasesToday = 0) {
+  const chapter = Math.max(1, Math.ceil((Number(campaignStage) || 1) / 5));
+  const baseSingle = Math.min(55, 15 + (chapter - 1) * 5);
+  const dailyCount = Math.max(0, Math.floor(Number(purchasesToday) || 0));
+  const dailyMult = 1 + 0.25 * dailyCount; // +25% per extra purchase on the same Syria day
+  return {
+    chapter,
+    baseSingle,
+    dailyCount,
+    dailyMult: Number(dailyMult.toFixed(2)),
+    price1: Math.round(baseSingle * dailyMult),
+    price5: Math.round(baseSingle * 4.3 * dailyMult)
+  };
+}
+
+// ============================================================================
+// 31 Unique Car Overcharge Strikes (v2.1.5 — Signature Strike for EVERY Car!)
+// ============================================================================
+export const CAR_OVERCHARGE_PROFILES = Object.freeze({
+  // 15 Standard Cars
+  car_std_01: { fam: 'ballistic',    ocKey: 'oc_01_ballistic',    subSpr: 'p3d_01_ballistic_gold',  pat: 'heavy_splash',   col: '#f59e0b', nameAr: 'خارق الدروع المتفجر',      nameEn: 'Explosive AP Warhead',     perkAr: 'ضربة خارقة: قذيفة متفجرة بمدى انفجار واسع',          perkEn: 'Overcharge: Wide AoE Armor-Piercing Shell' },
+  car_std_02: { fam: 'ballistic',    ocKey: 'oc_std_02_falcon',    subSpr: 'p3d_01_ballistic_gold',  pat: 'fan3',           col: '#facc15', nameAr: 'مروحة صواريخ الصقر',       nameEn: 'Falcon 3-Rocket Fan',      perkAr: 'ضربة خارقة: مروحة 3 صواريخ صقر تغطي الطريق',          perkEn: 'Overcharge: 3-Rocket Wide Fan Salvo' },
+  car_std_03: { fam: 'incendiary',   ocKey: 'oc_02_incendiary',   subSpr: 'p3d_03_fire_phoenix',    pat: 'flame_trail',    col: '#f97316', nameAr: 'جحيم الرمال الحارق',       nameEn: 'Sandstorm Inferno Trail',  perkAr: 'ضربة خارقة: صاروخ حراري يترك مسار لهب مشتعل',         perkEn: 'Overcharge: Thermobaric + Burning Flame Carpet' },
+  car_std_04: { fam: 'sonic',        ocKey: 'oc_08_sonic',        subSpr: 'p3d_08_sonic_wave',      pat: 'wide_wave',      col: '#38bdf8', nameAr: 'موجة الجسر الفولاذية',     nameEn: 'Bridge Steel Shockwave',   perkAr: 'ضربة خارقة: موجة صدمة عريضة تدفع وتحطّم الصفوف',      perkEn: 'Overcharge: Giant Expanding Steel Shockwave' },
+  car_std_05: { fam: 'laser',        ocKey: 'oc_05_laser',        subSpr: 'p3d_02_sniper_rail',     pat: 'double_sniper',  col: '#f43f5e', nameAr: 'طلقتا النمر القانصتان',    nameEn: 'Panther Twin Rail-Snipe',  perkAr: 'ضربة خارقة: طلقتا قنص فائقتان بحرج مضمون',            perkEn: 'Overcharge: Twin Guaranteed-Crit Rail Darts' },
+  car_std_06: { fam: 'cryo',         ocKey: 'oc_03_cryo',         subSpr: 'p3d_04_cryo_crystal',    pat: 'cryo_split',     col: '#67e8f9', nameAr: 'رمح الصقيع المنشطر',       nameEn: 'Splitting Cryo Spear',     perkAr: 'ضربة خارقة: رمح جليدي يجمّد 45% وينشطر 4 شظايا',     perkEn: 'Overcharge: Cryo Spear (45% Slow + 4 Shards)' },
+  car_std_07: { fam: 'sonic',        ocKey: 'oc_std_07_emp_shield',        subSpr: 'p3d_08_sonic_wave',      pat: 'emp_clear',      col: '#22d3ee', nameAr: 'نبضة الدرع الماحية',       nameEn: 'Aegis Bullet-Clear Pulse', perkAr: 'ضربة خارقة: تمحو رصاص الأعداء القريب وتُصلح 8% درع',   perkEn: 'Overcharge: Clears Hostile Bullets + 8% Shield' },
+  car_std_08: { fam: 'volt',         ocKey: 'oc_04_volt',         subSpr: 'p3d_05_volt_arc',        pat: 'volt_chain',     col: '#38bdf8', nameAr: 'طوربيد شبح تيسلا',         nameEn: 'Asphalt Tesla Torpedo',    perkAr: 'ضربة خارقة: طوربيد برق يصعق 4 أعداء متجاورين',        perkEn: 'Overcharge: Tesla Torpedo + Chain Lightning x4' },
+  car_std_09: { fam: 'ballistic',    ocKey: 'oc_std_09_cluster',    subSpr: 'p3d_01_ballistic_gold',  pat: 'cluster4',       col: '#fb923c', nameAr: 'مدفعية عنقودية رباعية',    nameEn: 'Quad Cluster Artillery',   perkAr: 'ضربة خارقة: قذيفة تنفجر منتصف الطريق لـ 4 قنيبلات',   perkEn: 'Overcharge: Heavy Shell Splitting into 4 Bombs' },
+  car_std_10: { fam: 'laser',        ocKey: 'oc_std_10_wolf_claws',        subSpr: 'p3d_02_sniper_rail',     pat: 'cross_claws',    col: '#f43f5e', nameAr: 'مخالب الذئب المتقاطعة',    nameEn: 'Steel Wolf Cross-Claws',   perkAr: 'ضربة خارقة: نصلان جانبيان يتقاطعان لتمزيق الوسط',     perkEn: 'Overcharge: Twin Crisscrossing Crimson Lances' },
+  car_std_11: { fam: 'plasma',       ocKey: 'oc_06_plasma',       subSpr: 'p3d_07_plasma_star',     pat: 'plasma_pull',    col: '#c084fc', nameAr: 'بلازما الإعصار الجاذب',    nameEn: 'Mountain Gravity Plasma',  perkAr: 'ضربة خارقة: كرة بلازما تجذب الأعداء وتنفجر بقوة',     perkEn: 'Overcharge: Gravity-Pull Plasma Core Explosion' },
+  car_std_12: { fam: 'sonic',        ocKey: 'oc_std_12_locomotive',        subSpr: 'p3d_08_sonic_wave',      pat: 'double_wave',    col: '#60a5fa', nameAr: 'جدار القاطرة الصوتي',      nameEn: 'Locomotive Dual Wave',     perkAr: 'ضربة خارقة: موجتا صدمة متتاليتان تغطيان 4 مسارات',    perkEn: 'Overcharge: Dual Expanding 4-Lane Sonic Waves' },
+  car_std_13: { fam: 'volt',         ocKey: 'oc_std_13_tri_thunder',         subSpr: 'p3d_05_volt_arc',        pat: 'thunder_storm3', col: '#22d3ee', nameAr: 'صواعق البرق المدرع',       nameEn: 'Armored Thunder Tri-Arc',  perkAr: 'ضربة خارقة: 3 صواعق فورية تصعق الأعداء + طوربيد',     perkEn: 'Overcharge: Instant Tri-Lightning + Volt Torpedo' },
+  car_std_14: { fam: 'bio_acid',     ocKey: 'oc_07_bio_acid',     subSpr: 'p3d_06_acid_venom',      pat: 'acid_burst',     col: '#4ade80', nameAr: 'سحابة النسر الحمضية',      nameEn: 'Iron Eagle Acid Cloud',    perkAr: 'ضربة خارقة: كبسولة سم تذيب الدروع + 4 قذائف حمض',     perkEn: 'Overcharge: Armor-Shred Canister + 4 Acid Bolts' },
+  car_std_15: { fam: 'incendiary',   ocKey: 'oc_std_15_dune_mortar',   subSpr: 'p3d_03_fire_phoenix',    pat: 'mortar5',        col: '#f97316', nameAr: 'وابل هاون الكثبان',        nameEn: 'Dune 5-Mortar Barrage',    perkAr: 'ضربة خارقة: وابل 5 قذائف نارية متتابعة أمامك',        perkEn: 'Overcharge: 5-Shell Staggered Incendiary Barrage' },
+
+  // 10 VIP Cars (Dual-Effect Tactical Overcharges!)
+  car_vip_01: { fam: 'void',         ocKey: 'oc_vip_01_phantom',         subSpr: 'p3d_09_void_crescent',   pat: 'twin_ricochet',  col: '#a855f7', nameAr: 'أهلة الفانتوم المرتدّة',   nameEn: 'VIP Phantom Ricochet',     perkAr: 'VIP خارقة: هلالا فراغ يرتدّان بين الحواجز كالمنشار',  perkEn: 'VIP Overcharge: Twin Bouncing Void Crescents' },
+  car_vip_02: { fam: 'plasma',       ocKey: 'oc_vip_02_supernova',       subSpr: 'p3d_07_plasma_star',     pat: 'supernova6',     col: '#e879f9', nameAr: 'انفجار السوبرنوفا السداسي',nameEn: 'VIP Supernova 6-Burst',    perkAr: 'VIP خارقة: نواة شمسية تنشطر لـ 6 شظايا بلازما',       perkEn: 'VIP Overcharge: Plasma Core Splitting into 6 Orbs' },
+  car_vip_03: { fam: 'laser',        ocKey: 'oc_vip_03_neon_emperor',        subSpr: 'p3d_02_sniper_rail',     pat: 'mega_laser',     col: '#f43f5e', nameAr: 'شعاع إمبراطور النيون',     nameEn: 'VIP Neon Hyper-Beam',      perkAr: 'VIP خارقة: شعاع نيون عملاق يكتسح المسار لـ 1.2ث',     perkEn: 'VIP Overcharge: 1.2s Sweeping Neon Hyper-Laser' },
+  car_vip_04: { fam: 'cosmic_omega', ocKey: 'oc_vip_04_valkyrie', subSpr: 'p3d_10_omega_celestial', pat: 'valkyrie_aegis', col: '#facc15', nameAr: 'رمح الفالكيري الحامي',     nameEn: 'VIP Valkyrie Aegis Lance', perkAr: 'VIP خارقة: رمح مجنّح + محو الرصاص + إصلاح 12% درع',  perkEn: 'VIP Overcharge: Winged Lance + Bullet Clear + 12% HP' },
+  car_vip_05: { fam: 'incendiary',   ocKey: 'oc_vip_05_dragon',   subSpr: 'p3d_03_fire_phoenix',    pat: 'dragon_breath',  col: '#f97316', nameAr: 'نَفَس تنين الأسفلت',       nameEn: 'VIP Asphalt Dragon Breath',perkAr: 'VIP خارقة: عاصفة لهب تنين مزدوجة تحرق مسارين',        perkEn: 'VIP Overcharge: Twin-Lane Dragon Firestorm' },
+  car_vip_06: { fam: 'cosmic_omega', ocKey: 'oc_vip_06_gold_claws', subSpr: 'p3d_10_omega_celestial', pat: 'homing3_crit',   col: '#fde047', nameAr: 'مخالب الذهب الموجهة',      nameEn: 'VIP Golden Homing Trio',   perkAr: 'VIP خارقة: 3 أنصال ذهبية موجهة بحرج مضاعف للزعيم',    perkEn: 'VIP Overcharge: 3 Homing Guaranteed-Crit Lances' },
+  car_vip_07: { fam: 'cryo',         ocKey: 'oc_vip_07_blizzard',         subSpr: 'p3d_04_cryo_crystal',    pat: 'blizzard_freeze',col: '#38bdf8', nameAr: 'عاصفة الصفر المطلق',       nameEn: 'VIP Absolute Zero Storm',  perkAr: 'VIP خارقة: 3 رماح جليد + تجميد كل أعداء الشاشة 65%',  perkEn: 'VIP Overcharge: 3 Cryo Spears + Global 65% Freeze' },
+  car_vip_08: { fam: 'volt',         ocKey: 'oc_vip_08_twin_emp',         subSpr: 'p3d_02_sniper_rail',     pat: 'twin_rail_volt', col: '#22d3ee', nameAr: 'شعاعا الشبح الكهربائي',    nameEn: 'VIP Twin EMP Railguns',    perkAr: 'VIP خارقة: سهما رايلغن متوازيان + برق متسلسل x4',     perkEn: 'VIP Overcharge: Twin Piercing Rails + Chain x4' },
+  car_vip_09: { fam: 'ballistic',    ocKey: 'oc_vip_09_royal_predator',    subSpr: 'p3d_01_ballistic_gold',  pat: 'swarm6',         col: '#f59e0b', nameAr: 'سرب المفترس الملكي',       nameEn: 'VIP Royal 6-Missile Swarm',perkAr: 'VIP خارقة: سرب 6 صواريخ موجهة تتقوّس نحو الأهداف',    perkEn: 'VIP Overcharge: 6 Curving Homing Royal Missiles' },
+  car_vip_10: { fam: 'sonic',        ocKey: 'oc_vip_10_sonic_throne',        subSpr: 'p3d_08_sonic_wave',      pat: 'quake_nitro',    col: '#facc15', nameAr: 'زلزال العرش + توربو',      nameEn: 'VIP Throne Quake + Nitro', perkAr: 'VIP خارقة: زلزال صوتي شامل + شحن فوري 35% توربو',     perkEn: 'VIP Overcharge: Screen Quake + Instant +35% Nitro' },
+
+  // 6 Legendary Cars (Mythic Spectacle Overcharges!)
+  car_leg_01: { fam: 'incendiary',   ocKey: 'oc_leg_01_phoenix',   subSpr: 'p3d_03_fire_phoenix',    pat: 'phoenix_trio',   col: '#fb923c', nameAr: 'سرب أجنحة الفينيق الخالد', nameEn: 'LEGEND Phoenix Fire Trio', perkAr: 'أسطوري: 3 طيور فينيق موجهة بانفجار وحرق شامل',        perkEn: 'LEGEND: 3 Homing Phoenix Warheads + Inferno AoE' },
+  car_leg_02: { fam: 'plasma',       ocKey: 'oc_leg_02_galaxy',       subSpr: 'p3d_07_plasma_star',     pat: 'galaxy_barrage', col: '#c084fc', nameAr: 'وابل مُدمر المجرة',        nameEn: 'LEGEND Galaxy Split Trio', perkAr: 'أسطوري: 3 نوى مجرية تنشطر كل منها لـ 3 شظايا',        perkEn: 'LEGEND: 3 Plasma Cores Splitting into 9 Star Orbs' },
+  car_leg_03: { fam: 'cosmic_omega', ocKey: 'oc_leg_03_omega_x', subSpr: 'p3d_10_omega_celestial', pat: 'omega_beam_lance',col:'#facc15', nameAr: 'شعاع ونصل أوميغا إكس',     nameEn: 'LEGEND Omega X Beam+Lance',perkAr: 'أسطوري: شعاع أوميغا ذهبي 1.3ث + نصل كوني خارق',       perkEn: 'LEGEND: 1.3s Golden Omega Beam + Winged Lance' },
+  car_leg_04: { fam: 'volt',         ocKey: 'oc_leg_04_titan',         subSpr: 'p3d_05_volt_arc',        pat: 'titan_lightning',col: '#22d3ee', nameAr: 'عاصفة تيتان الرعدية',      nameEn: 'LEGEND Titan Sky Storm',   perkAr: 'أسطوري: عاصفة صواعق تصعق كل عدو وزعيم مرتين',         perkEn: 'LEGEND: Global Double-Strike Thunder Tempest' },
+  car_leg_05: { fam: 'void',         ocKey: 'oc_leg_05_blackhole',         subSpr: 'p3d_09_void_crescent',   pat: 'moving_blackhole',col:'#a855f7', nameAr: 'الثقب الأسود المتحرك',     nameEn: 'LEGEND Moving Black Hole', perkAr: 'أسطوري: ثقب أسود يبتلع الرصاص ويجذب الأعداء وينفجر',  perkEn: 'LEGEND: Moving Singularity Eating Bullets & Foes' },
+  car_leg_06: { fam: 'cosmic_omega', ocKey: 'oc_leg_06_immortal', subSpr: 'p3d_10_omega_celestial', pat: 'immortal_apex',  col: '#fef08a', nameAr: 'الضربة الكونية المطلقة',   nameEn: 'LEGEND Immortal Apex',     perkAr: 'أسطوري: رمح أوميغا + نصلان موجهان + موجة صدمة + درع', perkEn: 'LEGEND: Winged Lance + 2 Homing + Wave + 10% Heal' }
+});
+
+export function getCarOverchargeProfile(car) {
+  const id = typeof car === 'string' ? car : car?.id;
+  return CAR_OVERCHARGE_PROFILES[id] || CAR_OVERCHARGE_PROFILES.car_std_01;
+}
+
 const CADENCE_TUNING = Object.freeze({
   rapid:    { rateMult: 0.92, dmgMult: 1.09, speed: 44, scale: 0.96 }, // Crisp rapid autocannon
   balanced: { rateMult: 0.68, dmgMult: 1.47, speed: 39, scale: 1.12 }, // Rhythmic punchy energy
@@ -371,7 +441,7 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_std_${num}`;
       const coinPrice = spec.stdPrices[i];
       const directUsd = coinPrice === 0 ? 0 : Math.min(3.0, Math.max(1, Math.round((coinPrice / 700) * 2) / 2));
-      const mapped = PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
       const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : Math.min(9, Math.floor(i / 2));
       list.push({
         id, slot, tier: 'std', index: i + 1,
@@ -392,7 +462,7 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_vip_${num}`;
       const coinPrice = lerpInt(spec.vipCoinMin, spec.vipCoinMax, i, 10, 50);
       const directUsd = lerpUsd(spec.vipUsdMin, spec.vipUsdMax, i, 10);
-      const mapped = PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
       const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : (i % 10);
       list.push({
         id, slot, tier: 'vip', index: i + 1,
@@ -414,7 +484,7 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_leg_${num}`;
       const coinPrice = lerpInt(spec.legCoinMin, spec.legCoinMax, i, 6, 100);
       const directUsd = lerpUsd(spec.legUsdMin, spec.legUsdMax, i, 6);
-      const mapped = PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
       const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : (4 + i);
       list.push({
         id, slot, tier: 'leg', index: i + 1,
