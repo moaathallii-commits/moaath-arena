@@ -8,7 +8,7 @@
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { buildPlayerRig3D, animateDrone3D } from './vehicle_3d_factory.js';
-import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey } from './vfx_3d.js';
+import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, isContinuousLaserWeapon } from './vfx_3d.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { assets } from '../engine/asset_loader.js';
@@ -85,6 +85,8 @@ export class Hangar3D {
     this.droneCd = 0.55;
     this.overchargeDemoCd = 1.6;
     this.focusSlot = 'primary';
+    this.barrelToggle = 0;
+    this.laserTickCd = 0;
     this.weldTimer = 0.8;
   }
 
@@ -286,29 +288,76 @@ export class Hangar3D {
         }
       }
 
+      this.vfx.beginLaserFrame();
+      this.laserTickCd = (this.laserTickCd || 0) - dt;
+      let dealLaserTick = false;
+      if (this.laserTickCd <= 0) { this.laserTickCd = 0.10; dealLaserTick = true; }
+      let nextLaserSlot = 0;
+
+      const castHangarLaser = (wx, wy, wz, colorHex, width) => {
+        let hitZ = -10.5;
+        let hitTg = null;
+        for (const tg of this.holoTargets) {
+          if (tg.respawn > 0) continue;
+          if (Math.abs(wx - tg.x) < 1.15 && tg.z > hitZ) {
+            hitZ = tg.z + 0.45;
+            hitTg = tg;
+          }
+        }
+        this.vfx.setContinuousLaser(nextLaserSlot++, { x: wx, y: wy, z: wz, endZ: hitZ, colorHex, width, hitTarget: Boolean(hitTg) });
+        if (hitTg && dealLaserTick) {
+          hitTg.hp -= 16;
+          this.vfx.spawnSparks(wx, hitTg.mesh.position.y, hitZ, colorHex, 2);
+          this.vfx.spawnImpactRing(wx, hitTg.mesh.position.y, hitZ, colorHex, 0.85);
+          if (hitTg.hp <= 0) {
+            hitTg.mesh.visible = false; hitTg.respawn = 1.45;
+            this.vfx.spawnExplosion(hitTg.x, hitTg.mesh.position.y, hitTg.z, colorHex, false);
+          }
+        }
+      };
+
       const pri = this.loadout?.primary;
       if (pri && allowPri) {
-        this.priCd -= dt;
-        if (this.priCd <= 0) {
-          const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
-          const rateCap = focus === 'car' ? 2.6 : 5.2;
-          this.priCd = 1 / Math.min(rateCap, pri.stats.fireRate || 4.8);
-          const colHex = parseInt(pat.color.replace('#', ''), 16);
-          const spriteKey = resolveProjectileSpriteKey(pri, 'primary', pat.familyId);
-          const fam = pat.familyId || pri.vfxFamily || 'ballistic';
-          const isBeam = fam === 'laser' || fam === 'volt' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance' || spriteKey === 'proj_vip_04_rail_dart';
-          const spd = isBeam ? 24 : 18.5;
-          const spreads = pat.spreadAngles.length > 3 ? [-0.10, 0, 0.10] : pat.spreadAngles;
-          const turretY = this.rig.turretGroup ? this.rig.turretGroup.position.y : 1.16;
+        const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
+        const colHex = parseInt(pat.color.replace('#', ''), 16);
+        const fam = pat.familyId || pri.vfxFamily || 'ballistic';
+        const turretY = this.rig.turretGroup ? this.rig.turretGroup.position.y : 1.16;
+
+        if (isContinuousLaserWeapon(pri, fam)) {
+          const bw = pri.tier === 'leg' ? 0.72 : (pri.tier === 'vip' ? 0.58 : 0.48);
           for (const pt of this.rig.muzzleLocalPts) {
-            const wx = swayX + pt.x, wy = turretY + pt.y, wz = 1.4 + this.rig.turretBaseZ + pt.z;
-            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
-            for (const ang of spreads) {
-              this.vfx.spawnFriendlyBolt({
-                x: wx, y: wy, z: wz, vx: Math.sin(ang) * 11, vz: -spd,
-                damage: 25, colorHex: colHex, kind: 'primary',
-                scale: 1.08, stretchZ: isBeam ? 1.80 : 1.0, isBeam,
-                spriteKey
+            castHangarLaser(swayX + pt.x, turretY + pt.y, 1.4 + this.rig.turretBaseZ + pt.z, colHex, bw);
+          }
+        } else {
+          this.priCd -= dt;
+          if (this.priCd <= 0) {
+            const isBallistic = fam === 'ballistic';
+            const dualAlt = isBallistic && this.rig.muzzleLocalPts.length === 2;
+            const rateCap = focus === 'car' ? 2.6 : 5.2;
+            this.priCd = (1 / Math.min(rateCap, pri.stats.fireRate || 4.8)) * (dualAlt ? 0.62 : 1.0);
+            const spriteKey = resolveProjectileSpriteKey(pri, 'primary', fam);
+            const spd = isBallistic ? 21 : (fam === 'sonic' || fam === 'void' ? 14.5 : 17.5);
+            const waveAmp = (fam === 'plasma' || fam === 'volt' || fam === 'cosmic_omega') ? 0.36 : 0;
+            const spreads = pat.spreadAngles.length > 3 ? [-0.10, 0, 0.10] : pat.spreadAngles;
+            const activePts = dualAlt
+              ? [this.rig.muzzleLocalPts[(this.barrelToggle++) % 2]]
+              : this.rig.muzzleLocalPts;
+
+            for (const pt of activePts) {
+              const wx = swayX + pt.x, wy = turretY + pt.y, wz = 1.4 + this.rig.turretBaseZ + pt.z;
+              this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
+              if (isBallistic) {
+                const eDir = pt.x < 0 ? -1 : (pt.x > 0 ? 1 : ((this.barrelToggle % 2 === 0) ? 1 : -1));
+                this.vfx.spawnShellCasing(wx + eDir * 0.20, wy + 0.04, wz + 0.45, eDir);
+              }
+              spreads.forEach((ang, sIdx) => {
+                this.vfx.spawnFriendlyBolt({
+                  x: wx, y: wy, z: wz, vx: Math.sin(ang) * 10, vz: -spd,
+                  damage: 25, colorHex: colHex, kind: 'primary',
+                  scale: 1.06, familyId: fam,
+                  waveAmp, waveFreq: 13, waveSign: sIdx % 2 === 0 ? 1 : -1,
+                  spriteKey
+                });
               });
             }
           }
@@ -317,48 +366,56 @@ export class Hangar3D {
 
       const side = this.loadout?.side;
       if (side && allowSide && this.rig.sideLocalPts.length) {
-        this.sideCd -= dt;
-        if (this.sideCd <= 0) {
-          const pat = resolveWeaponPattern(side, this.loadout.sideLv);
-          this.sideCd = 1 / Math.min(3.4, side.stats.fireRate || 2.2);
-          const colHex = parseInt(pat.color.replace('#', ''), 16);
-          const spriteKey = resolveProjectileSpriteKey(side, 'side', pat.familyId);
-          const isSideBeam = side.vfxFamily === 'laser' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance';
-          this.rig.sideLocalPts.forEach((pt, idx) => {
-            const wx = swayX + pt.x, wy = pt.y, wz = 1.4 + pt.z;
-            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
-            this.vfx.spawnFriendlyBolt({
-              x: wx, y: wy, z: wz,
-              vx: (idx === 0 ? -1 : 1) * 1.4,
-              vz: isSideBeam ? -22 : -9.5,
-              targetVz: isSideBeam ? -22 : -18.5,
-              launchBoost: !isSideBeam,
-              damage: 26, colorHex: colHex, kind: 'side',
-              scale: 1.12, stretchZ: isSideBeam ? 1.75 : 1.0, isBeam: isSideBeam,
-              spriteKey
+        const pat = resolveWeaponPattern(side, this.loadout.sideLv);
+        const colHex = parseInt(pat.color.replace('#', ''), 16);
+        const sideFam = pat.familyId || side.vfxFamily || 'ballistic';
+        if (isContinuousLaserWeapon(side, sideFam)) {
+          for (const pt of this.rig.sideLocalPts) {
+            castHangarLaser(swayX + pt.x, pt.y, 1.4 + pt.z, colHex, 0.42);
+          }
+        } else {
+          this.sideCd -= dt;
+          if (this.sideCd <= 0) {
+            this.sideCd = 1 / Math.min(3.4, side.stats.fireRate || 2.2);
+            const spriteKey = resolveProjectileSpriteKey(side, 'side', sideFam);
+            this.rig.sideLocalPts.forEach((pt, idx) => {
+              const wx = swayX + pt.x, wy = pt.y, wz = 1.4 + pt.z;
+              this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.9);
+              this.vfx.spawnFriendlyBolt({
+                x: wx, y: wy, z: wz,
+                vx: (idx === 0 ? -1 : 1) * 1.4,
+                vz: -9.5, targetVz: -18.5, launchBoost: true,
+                damage: 26, colorHex: colHex, kind: 'side',
+                scale: 1.12, familyId: sideFam, spriteKey
+              });
             });
-          });
+          }
         }
       }
 
       const drone = this.loadout?.drone;
       if (drone && allowDrone && this.rig.droneGroup) {
-        this.droneCd -= dt;
-        if (this.droneCd <= 0) {
-          this.droneCd = 1 / Math.min(3.8, drone.stats?.fireRate || 2.6);
-          const dp = this.rig.droneGroup.position;
-          const wx = swayX + dp.x, wy = dp.y, wz = 1.4 + dp.z - 0.55;
-          const spriteKey = resolveProjectileSpriteKey(drone, 'drone', drone.vfxFamily);
-          const isDrnBeam = drone.vfxFamily === 'laser' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance';
-          this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.8);
-          this.vfx.spawnFriendlyBolt({
-            x: wx, y: wy, z: wz, vx: 0, vz: isDrnBeam ? -22 : -17,
-            damage: 22, colorHex: 0x22d3ee, kind: 'drone',
-            scale: 1.05, stretchZ: isDrnBeam ? 1.70 : 1.0, isBeam: isDrnBeam,
-            spriteKey
-          });
+        const dp = this.rig.droneGroup.position;
+        const wx = swayX + dp.x, wy = dp.y, wz = 1.4 + dp.z - 0.55;
+        const drnFam = drone.vfxFamily || 'plasma';
+        if (isContinuousLaserWeapon(drone, drnFam)) {
+          castHangarLaser(wx, wy, wz, 0x22d3ee, 0.36);
+        } else {
+          this.droneCd -= dt;
+          if (this.droneCd <= 0) {
+            this.droneCd = 1 / Math.min(3.8, drone.stats?.fireRate || 2.6);
+            const spriteKey = resolveProjectileSpriteKey(drone, 'drone', drnFam);
+            this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.8);
+            this.vfx.spawnFriendlyBolt({
+              x: wx, y: wy, z: wz, vx: 0, vz: -17,
+              damage: 22, colorHex: 0x22d3ee, kind: 'drone',
+              scale: 1.0, familyId: drnFam, spriteKey
+            });
+          }
         }
       }
+
+      this.vfx.endLaserFrame();
 
       for (const tg of this.holoTargets) {
         if (tg.respawn > 0) {
@@ -370,11 +427,12 @@ export class Hangar3D {
         tg.mesh.position.y = 1.25 + Math.sin(this.phase * 3.5 + tg.x) * 0.22;
         for (const p of this.vfx.projectiles) {
           if (!p.active || !p.friendly) continue;
-          const hitPad = p.kind === 'overcharge' ? 1.65 : 0.95;
+          const hitPad = p.kind === 'overcharge' ? 1.65 : (0.95 + (p.extraRx || 0));
           if (Math.abs(p.x - tg.x) < hitPad && Math.abs(p.z - tg.z) < 1.3) {
             if (p.kind !== 'overcharge') { p.active = false; p.mesh.visible = false; }
             tg.hp -= p.damage;
             this.vfx.spawnSparks(tg.x, tg.mesh.position.y, tg.z, p.colorHex, 3);
+            this.vfx.spawnImpactRing(tg.x, tg.mesh.position.y, tg.z, p.colorHex, p.kind === 'overcharge' ? 1.8 : 0.95);
             if (tg.hp <= 0) {
               tg.mesh.visible = false; tg.respawn = 1.45;
               this.vfx.spawnExplosion(tg.x, tg.mesh.position.y, tg.z, p.colorHex, false);
@@ -387,7 +445,8 @@ export class Hangar3D {
 
     if (this.rig) {
       if (this.rig.droneGroup) {
-        this.rig.droneGroup.position.set(Math.cos(this.phase * 2.2) * 1.82, 2.05 + Math.sin(this.phase * 4.4) * 0.18, -0.1);
+        const dRad = this.fireEnabled ? 1.35 : 1.72;
+        this.rig.droneGroup.position.set(Math.cos(this.phase * 2.1) * dRad, 1.98 + Math.sin(this.phase * 4.2) * 0.14, this.fireEnabled ? -0.55 : -0.1);
         if (this.rig.droneRig) animateDrone3D(this.rig.droneRig, dt, this.phase);
       }
       for (const w of this.rig.wheels) w.rotation.x -= (this.fireEnabled ? 9 : 1.8) * dt;

@@ -12,7 +12,7 @@ import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisp
 import { modelLoader } from './model_loader.js';
 import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
 import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, buildWreckMesh3D, animateDrone3D } from './vehicle_3d_factory.js';
-import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyProjectileKey } from './vfx_3d.js';
+import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyProjectileKey, isContinuousLaserWeapon } from './vfx_3d.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
@@ -33,7 +33,7 @@ const ENEMY_SPECS = {
   barrel:     { hp: 18,  speed: 17, dmg: 14, coins: 1, rx: 0.72, rz: 0.72, fires: false, explosive: true },
   barrier:    { hp: 55,  speed: 17, dmg: 18, coins: 1, rx: 1.15, rz: 0.65, fires: false, destructible: true },
   fuel_truck: { hp: 135, speed: 11, dmg: 28, coins: 7, rx: 1.18, rz: 2.15, fires: false, armored: true, explosive: true, fuelTanker: true },
-  ally_rescue:{ hp: 9999, speed: 8.5, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
+  ally_rescue:{ hp: 9999, speed: 7.0, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
 
@@ -137,7 +137,7 @@ export class Game3D {
     this.hittingRailSide = 0;
 
     // Weapons & Ultimate state
-    this.priCd = 0; this.sideCd = 0.35; this.droneCd = 0.5;
+    this.priCd = 0; this.sideCd = 0.35; this.droneCd = 0.5; this.barrelToggle = 0; this.laserTickCd = 0;
     this.ultCastCount = 0; this.ultRequiredSec = 30; this.ultChargeSec = 0; this.ultReady = false;
 
     // Run state
@@ -500,7 +500,7 @@ export class Game3D {
     this.availableInstantCharges = Math.max(0, Number(playerState?.instantCharges || 0));
     this.usedInstantCharges = 0;
 
-    this.priCd = 0; this.sideCd = 0.35; this.droneCd = 0.5;
+    this.priCd = 0; this.sideCd = 0.35; this.droneCd = 0.5; this.barrelToggle = 0; this.laserTickCd = 0;
     this.ultCastCount = 0; this.ultRequiredSec = getUltCooldownForCast(0);
     this.ultChargeSec = 0; this.ultReady = false;
     this.spawnTimer = 0.6; this.waveCount = 0;
@@ -823,11 +823,16 @@ export class Game3D {
     this.shakeMs = Math.max(this.shakeMs, 280);
     this._addFloat3D(wx, 2.6, wz, t('floatTurretBroken'), '#facc15', false);
 
-    // Check transition to Phase 2 (Core Exposed + Sweeping Laser!)
+    // Check transition to Phase 2 (Core Exposed + Sweeping Laser + Protective Bullet-Clear Shockwave!)
     if (!b.leftTurret.alive && !b.rightTurret.alive && b.phaseNum < 2) {
       b.phaseNum = 2;
       b.core.shieldActive = false;
       if (b.rig.coreShieldMesh) b.rig.coreShieldMesh.visible = false;
+      // Clear nearby hostile orbs on phase break for fair arcade pacing (Sky Force rule!)
+      for (const p of this.vfx.projectiles) {
+        if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
+      }
+      this.vfx.spawnImpactRing(b.x, 2.2, b.z, 0x38bdf8, 4.2);
       this.vfx.spawnExplosion(b.x, 2.6, b.z + 0.6, 0x38bdf8, true);
       audio.playBossWarning();
       this._addFloat3D(b.x, 3.3, b.z, t('floatCoreExposed'), '#38bdf8', false);
@@ -1522,10 +1527,11 @@ export class Game3D {
     this.playerRig.shieldRing.rotation.y += 2.0 * dt;
 
     if (this.magnetTimer > 0) {
-      const mPulse = 0.8 + ((performance.now() * 0.003) % 1) * 0.6;
+      const mPulse = 0.84 + Math.sin(performance.now() * 0.006) * 0.14;
       this.playerRig.magnetRing.scale.setScalar(mPulse);
-      this.playerRig.magnetRing.material.opacity = 0.65;
-      this.playerRig.magnetRing.rotation.y += 2.2 * dt;
+      this.playerRig.magnetRing.material.color.setHex(0x818cf8);
+      this.playerRig.magnetRing.material.opacity = 0.28;
+      this.playerRig.magnetRing.rotation.y += 1.6 * dt;
     } else {
       this.playerRig.magnetRing.material.opacity = 0;
     }
@@ -1533,108 +1539,232 @@ export class Game3D {
     this.playerRig.root.visible = !(this.invulnTimer > 0 && Math.floor(this.invulnTimer * 16) % 2 === 0);
   }
 
+  /**
+   * Ray-casts a continuous 3D laser beam forward from (wx, wz) to the closest hostile enemy or boss part.
+   */
+  _castContinuousLaser(slotIdx, wx, wy, wz, colorHex, width, dps, dt, dealTick) {
+    let hitZ = -58;
+    let hitEnemy = null;
+    let hitBossPart = null;
+    const beamHalfW = Math.max(0.75, width * 1.15);
+
+    // Check hostile enemies
+    for (const e of this.enemies) {
+      if (!e.active || e.civilian || e.rescue || e.z > wz) continue;
+      if (Math.abs(e.x - wx) < e.rx + beamHalfW && e.z > hitZ) {
+        hitZ = e.z + e.rz * 0.6;
+        hitEnemy = e;
+      }
+    }
+
+    // Check multi-part boss if closer than enemy
+    if (this.boss?.active && this.boss.z < wz) {
+      const b = this.boss;
+      const ltX = b.x + (b.rig.leftTurret ? b.rig.leftTurret.position.x : b.leftTurret.xOff);
+      const ltZ = b.z + (b.rig.leftTurret ? b.rig.leftTurret.position.z : b.leftTurret.zOff);
+      const rtX = b.x + (b.rig.rightTurret ? b.rig.rightTurret.position.x : b.rightTurret.xOff);
+      const rtZ = b.z + (b.rig.rightTurret ? b.rig.rightTurret.position.z : b.rightTurret.zOff);
+
+      if (b.leftTurret.alive && Math.abs(wx - ltX) < 1.38 + beamHalfW * 0.5 && ltZ > hitZ) {
+        hitZ = ltZ + 0.9; hitBossPart = 'leftTurret'; hitEnemy = null;
+      } else if (b.rightTurret.alive && Math.abs(wx - rtX) < 1.38 + beamHalfW * 0.5 && rtZ > hitZ) {
+        hitZ = rtZ + 0.9; hitBossPart = 'rightTurret'; hitEnemy = null;
+      } else if (Math.abs(wx - b.x) < 2.65 + beamHalfW * 0.4 && b.z + 1.5 > hitZ) {
+        hitZ = b.z + 1.5; hitBossPart = 'core'; hitEnemy = null;
+      }
+    }
+
+    const hitAny = Boolean(hitEnemy || hitBossPart);
+    this.vfx.setContinuousLaser(slotIdx, { x: wx, y: wy, z: wz, endZ: hitZ, colorHex, width, hitTarget: hitAny });
+
+    if (hitAny && dealTick) {
+      const bossArmorMult = this.loadout?.commander?.passive?.bossArmorDmgMult || 1.0;
+      const tickDmg = dps * 0.095;
+      if (hitEnemy) {
+        const d = hitEnemy.armored ? tickDmg * bossArmorMult : tickDmg;
+        hitEnemy.hp -= d;
+        const hy = hitEnemy.airborne ? 3.0 : wy;
+        this.vfx.spawnSparks(wx, hy, hitZ, colorHex, 2);
+        this.vfx.spawnImpactRing(wx, hy, hitZ, colorHex, 0.72);
+        if (hitEnemy.hp <= 0) this._killEnemy(hitEnemy);
+      } else if (hitBossPart && this.boss?.active) {
+        const b = this.boss;
+        const rawD = tickDmg * bossArmorMult;
+        if (hitBossPart === 'leftTurret' || hitBossPart === 'rightTurret') {
+          b[hitBossPart].hp -= rawD;
+          this.vfx.spawnSparks(wx, 1.85, hitZ, colorHex, 2);
+          this.vfx.spawnImpactRing(wx, 1.85, hitZ, colorHex, 0.78);
+          if (b[hitBossPart].hp <= 0) this._destroyBossTurret(b, hitBossPart);
+        } else {
+          const mult = b.core.shieldActive ? 0.35 : 1.0;
+          b.core.hp -= rawD * mult;
+          this.vfx.spawnSparks(wx, 2.1, hitZ, b.core.shieldActive ? 0x38bdf8 : colorHex, 2);
+          this.vfx.spawnImpactRing(wx, 2.1, hitZ, b.core.shieldActive ? 0x38bdf8 : colorHex, 0.85);
+        }
+        if (this.isPrologue && !this.ultReady) b.core.hp = Math.max(b.core.maxHp * 0.35, b.core.hp);
+        this._syncBossTotalHp(b);
+        if (!b.enraged && b.core.hp <= b.core.maxHp * 0.30) this._triggerBossEnrage(b);
+        if (b.core.hp <= 0) this._killBoss();
+      }
+    }
+  }
+
   _updatePlayerWeapons(dt) {
+    this.vfx.beginLaserFrame();
+    this.laserTickCd = (this.laserTickCd || 0) - dt;
+    let dealLaserTick = false;
+    if (this.laserTickCd <= 0) {
+      this.laserTickCd = 0.095;
+      dealLaserTick = true;
+    }
+    let nextLaserSlot = 0;
+
     const cmd = this.loadout?.commander;
     const isKronosBoost = this.cmdTransform?.active && this.cmdTransform.type === 'time_dilation';
     const rateMult = (cmd?.passive?.fireRateMult || 1.0) * (isKronosBoost ? 2.0 : (this.timeDilationTimer > 0 ? 1.8 : 1.0)) * (this.nitroActive ? 1.25 : 1.0);
 
-    // 1. Primary Weapon
+    // 1. Primary Weapon (Continuous 3D Laser OR Luminous 3D Volumetric Bolts!)
     const pri = this.loadout?.primary;
     if (pri) {
-      this.priCd -= dt;
-      if (this.priCd <= 0) {
-        const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
-        const dmg = calcScaledPower(pri.stats.damage, this.loadout.primaryLv) * (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0);
-        const rate = pri.stats.fireRate * (1 + Math.min(this.loadout.primaryLv - 1, 20) * 0.015) * rateMult;
-        this.priCd = 1 / rate;
-        this.recoilZ = 0.24;
-        if (this.playerRig.muzzleLight) {
-          this.playerRig.muzzleLight.color.set(pat.color);
-          this.playerRig.muzzleLight.intensity = 3.2;
-        }
-        audio.playShot(pat.id);
+      const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
+      const dmg = calcScaledPower(pri.stats.damage, this.loadout.primaryLv) * (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0);
+      const rate = pri.stats.fireRate * (1 + Math.min(this.loadout.primaryLv - 1, 20) * 0.015) * rateMult;
+      const colHex = parseInt(pat.color.replace('#', ''), 16);
+      const fam = pat.familyId || pri.vfxFamily || 'ballistic';
+      const turretY = this.playerRig.turretGroup ? this.playerRig.turretGroup.position.y : 1.20;
 
-        const colHex = parseInt(pat.color.replace('#', ''), 16);
-        const spriteKey = resolveProjectileSpriteKey(pri, 'primary', pat.familyId);
-        const fam = pat.familyId || pri.vfxFamily || 'ballistic';
-        const isBeam = fam === 'laser' || fam === 'volt' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance' || spriteKey === 'proj_vip_04_rail_dart';
-        const projSpd = isBeam ? 72 : (fam === 'ballistic' ? 58 : 48);
-        const baseScale = pri.tier === 'leg' ? 1.24 : (pri.tier === 'vip' ? 1.15 : 1.04);
-        const finalScale = isBeam ? baseScale : (fam === 'ballistic' ? baseScale : baseScale * 1.10);
-        const stretchZ = isBeam ? 1.90 : 1.0;
-
-        const rawSpreads = pat.spreadAngles;
-        const spreads = rawSpreads.length > 3 ? [-0.11, 0, 0.11] : rawSpreads;
-        const perDmg = dmg / (spreads.length > 1 ? spreads.length * 0.72 : 1);
-        const turretY = this.playerRig.turretGroup ? this.playerRig.turretGroup.position.y : 1.20;
+      if (isContinuousLaserWeapon(pri, fam)) {
+        // REAL Continuous 3D Laser Beam from each barrel!
+        const perDps = (dmg * rate) / Math.max(1, this.playerRig.muzzleLocalPts.length);
+        const beamW = pri.tier === 'leg' ? 0.82 : (pri.tier === 'vip' ? 0.68 : 0.56);
         for (const pt of this.playerRig.muzzleLocalPts) {
           const wx = this.px + pt.x;
           const wy = turretY + pt.y;
           const wz = this.pz + this.playerRig.turretBaseZ + pt.z;
-          this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, isBeam ? 1.18 : 0.95);
-          for (const ang of spreads) {
-            this.vfx.spawnFriendlyBolt({
-              x: wx, y: wy, z: wz,
-              vx: Math.sin(ang) * (projSpd * 0.56), vz: -Math.cos(ang) * projSpd,
-              damage: perDmg, colorHex: colHex, kind: 'primary',
-              pierce: pat.pierce,
-              scale: finalScale, stretchZ, isBeam,
-              spriteKey
+          this._castContinuousLaser(nextLaserSlot++, wx, wy, wz, colHex, beamW, perDps, dt, dealLaserTick);
+        }
+        if (this.playerRig.muzzleLight) {
+          this.playerRig.muzzleLight.color.setHex(colHex);
+          this.playerRig.muzzleLight.intensity = 2.6;
+        }
+        if (dealLaserTick) audio.playShot(pat.id);
+      } else {
+        this.priCd -= dt;
+        if (this.priCd <= 0) {
+          const isBallistic = fam === 'ballistic';
+          const dualAlt = isBallistic && this.playerRig.muzzleLocalPts.length === 2;
+          // Alternating twin autocannons fire twice as rhythmically (L -> R -> L -> R)!
+          this.priCd = (1 / rate) * (dualAlt ? 0.55 : 1.0);
+          this.recoilZ = dualAlt ? 0.16 : 0.24;
+          if (this.playerRig.muzzleLight) {
+            this.playerRig.muzzleLight.color.set(pat.color);
+            this.playerRig.muzzleLight.intensity = 3.2;
+          }
+          audio.playShot(pat.id);
+
+          const spriteKey = resolveProjectileSpriteKey(pri, 'primary', fam);
+          const projSpd = isBallistic ? 62 : (fam === 'sonic' || fam === 'void' ? 44 : 50);
+          const baseScale = pri.tier === 'leg' ? 1.22 : (pri.tier === 'vip' ? 1.12 : 1.02);
+          const waveAmp = (fam === 'plasma' || fam === 'volt' || fam === 'cosmic_omega') ? 0.42 : 0;
+
+          const rawSpreads = pat.spreadAngles;
+          const spreads = rawSpreads.length > 3 ? [-0.11, 0, 0.11] : rawSpreads;
+          const activePts = dualAlt
+            ? [this.playerRig.muzzleLocalPts[(this.barrelToggle++) % 2]]
+            : this.playerRig.muzzleLocalPts;
+          const perDmg = dmg / (spreads.length > 1 ? spreads.length * 0.72 : 1);
+
+          for (const pt of activePts) {
+            const wx = this.px + pt.x;
+            const wy = turretY + pt.y;
+            const wz = this.pz + this.playerRig.turretBaseZ + pt.z;
+            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.95);
+
+            // Eject gleaming brass shell casings on ballistic cannons!
+            if (isBallistic) {
+              const ejectDir = pt.x < 0 ? -1 : (pt.x > 0 ? 1 : ((this.barrelToggle % 2 === 0) ? 1 : -1));
+              this.vfx.spawnShellCasing(wx + ejectDir * 0.22, wy + 0.05, wz + 0.55, ejectDir);
+            }
+
+            spreads.forEach((ang, sIdx) => {
+              this.vfx.spawnFriendlyBolt({
+                x: wx, y: wy, z: wz,
+                vx: Math.sin(ang) * (projSpd * 0.54), vz: -Math.cos(ang) * projSpd,
+                damage: perDmg, colorHex: colHex, kind: 'primary',
+                pierce: pat.pierce,
+                scale: baseScale, familyId: fam,
+                waveAmp, waveFreq: 16, waveSign: sIdx % 2 === 0 ? 1 : -1,
+                spriteKey
+              });
             });
           }
         }
       }
     }
 
-    // 2. Side Weapon (with Tactical Launch Boost: kicks out at -22 -> accelerates to -48!)
+    // 2. Side Weapon (Continuous Side Lasers OR Heavy Missiles with Launch Boost + Curved Ribbon Trails!)
     const side = this.loadout?.side;
     if (side && this.playerRig.sideLocalPts.length) {
-      this.sideCd -= dt;
-      if (this.sideCd <= 0) {
-        const pat = resolveWeaponPattern(side, this.loadout.sideLv);
-        const dmg = calcScaledPower(side.stats.damage, this.loadout.sideLv);
-        this.sideCd = 1 / ((side.stats.fireRate || 2.2) * rateMult);
-        audio.playSideShot();
-        const colHex = parseInt(pat.color.replace('#', ''), 16);
-        const spriteKey = resolveProjectileSpriteKey(side, 'side', pat.familyId);
-        const isSideBeam = side.vfxFamily === 'laser' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance';
-        this.playerRig.sideLocalPts.forEach((pt, idx) => {
-          const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
-          this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.95);
-          this.vfx.spawnFriendlyBolt({
-            x: wx, y: wy, z: wz,
-            vx: (idx === 0 ? -1 : 1) * 3.2, vz: isSideBeam ? -64 : -22,
-            targetVz: isSideBeam ? -64 : -48,
-            launchBoost: !isSideBeam,
-            damage: dmg, colorHex: colHex, kind: 'side', homing: Boolean(side.stats.homing),
-            scale: side.tier === 'leg' ? 1.18 : (side.tier === 'vip' ? 1.10 : 1.02),
-            stretchZ: isSideBeam ? 1.80 : 1.0, isBeam: isSideBeam,
-            spriteKey
+      const pat = resolveWeaponPattern(side, this.loadout.sideLv);
+      const dmg = calcScaledPower(side.stats.damage, this.loadout.sideLv);
+      const colHex = parseInt(pat.color.replace('#', ''), 16);
+      const sideFam = pat.familyId || side.vfxFamily || 'ballistic';
+
+      if (isContinuousLaserWeapon(side, sideFam)) {
+        const perDps = (dmg * (side.stats.fireRate || 2.2) * rateMult);
+        for (const pt of this.playerRig.sideLocalPts) {
+          this._castContinuousLaser(nextLaserSlot++, this.px + pt.x, pt.y, this.pz + pt.z, colHex, 0.46, perDps, dt, dealLaserTick);
+        }
+      } else {
+        this.sideCd -= dt;
+        if (this.sideCd <= 0) {
+          this.sideCd = 1 / ((side.stats.fireRate || 2.2) * rateMult);
+          audio.playSideShot();
+          const spriteKey = resolveProjectileSpriteKey(side, 'side', sideFam);
+          this.playerRig.sideLocalPts.forEach((pt, idx) => {
+            const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
+            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.92);
+            this.vfx.spawnFriendlyBolt({
+              x: wx, y: wy, z: wz,
+              vx: (idx === 0 ? -1 : 1) * 3.4, vz: -22,
+              targetVz: -48,
+              launchBoost: true,
+              damage: dmg, colorHex: colHex, kind: 'side', homing: Boolean(side.stats.homing),
+              scale: side.tier === 'leg' ? 1.18 : (side.tier === 'vip' ? 1.10 : 1.02),
+              familyId: sideFam,
+              spriteKey
+            });
           });
-        });
+        }
       }
     }
 
-    // 3. Drone
+    // 3. Drone (Continuous Laser Drone OR Luminous 3D Homing Bolts!)
     const drone = this.loadout?.drone;
     if (drone && this.playerRig.droneGroup) {
-      this.droneCd -= dt;
-      if (this.droneCd <= 0) {
-        const dmg = calcScaledPower(drone.stats.damage, this.loadout.droneLv);
-        this.droneCd = 1 / (drone.stats.fireRate || 2.6);
-        const dp = this.playerRig.droneGroup.position;
-        const wx = this.px + dp.x, wy = dp.y, wz = this.pz + dp.z - 0.5;
-        const spriteKey = resolveProjectileSpriteKey(drone, 'drone', drone.vfxFamily);
-        const isDrnBeam = drone.vfxFamily === 'laser' || spriteKey === 'proj_vip_02_laser_pulse' || spriteKey === 'proj_leg_06_solar_lance';
-        this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.85);
-        this.vfx.spawnFriendlyBolt({
-          x: wx, y: wy, z: wz, vx: 0, vz: isDrnBeam ? -64 : -52,
-          damage: dmg, colorHex: 0x22d3ee, kind: 'drone', homing: true,
-          scale: 1.05, stretchZ: isDrnBeam ? 1.75 : 1.0, isBeam: isDrnBeam,
-          spriteKey
-        });
+      const dp = this.playerRig.droneGroup.position;
+      const wx = this.px + dp.x, wy = dp.y, wz = this.pz + dp.z - 0.5;
+      const drnFam = drone.vfxFamily || 'plasma';
+      if (isContinuousLaserWeapon(drone, drnFam)) {
+        const dps = calcScaledPower(drone.stats.damage, this.loadout.droneLv) * (drone.stats.fireRate || 2.6);
+        this._castContinuousLaser(nextLaserSlot++, wx, wy, wz, 0x22d3ee, 0.40, dps, dt, dealLaserTick);
+      } else {
+        this.droneCd -= dt;
+        if (this.droneCd <= 0) {
+          const dmg = calcScaledPower(drone.stats.damage, this.loadout.droneLv);
+          this.droneCd = 1 / (drone.stats.fireRate || 2.6);
+          const spriteKey = resolveProjectileSpriteKey(drone, 'drone', drnFam);
+          this.vfx.spawnMuzzleFlash(wx, wy, wz, 0x22d3ee, 0.80);
+          this.vfx.spawnFriendlyBolt({
+            x: wx, y: wy, z: wz, vx: 0, vz: -52,
+            damage: dmg, colorHex: 0x22d3ee, kind: 'drone', homing: true,
+            scale: 0.98, familyId: drnFam, spriteKey
+          });
+        }
       }
     }
+
+    this.vfx.endLaserFrame();
   }
 
   _updateEnemies(eDt, dt) {
@@ -1755,7 +1885,7 @@ export class Game3D {
           const rp = 1.25 + Math.sin(performance.now() * 0.012) * 0.18;
           e.rig.root.userData.rescueRing.scale.setScalar(rp);
         }
-        const nearAlly = Math.abs(e.x - this.px) < 2.85 && Math.abs(e.z - this.pz) < 3.8;
+        const nearAlly = Math.abs(e.x - this.px) < 3.25 && Math.abs(e.z - this.pz) < 4.2;
         if (nearAlly) {
           e.z = Math.min(e.z, this.pz + 0.8); // Keep pace briefly while player rescues!
           e.rig.root.position.z = e.z;
@@ -1776,7 +1906,7 @@ export class Game3D {
             continue;
           }
         } else {
-          e.rescueProgress = Math.max(0, e.rescueProgress - dt * 0.6);
+          e.rescueProgress = Math.max(0, e.rescueProgress - dt * 0.22);
         }
       }
     }
@@ -2059,7 +2189,7 @@ export class Game3D {
         // Multi-Part Boss Hit (Left Turret -> Right Turret -> Central Core!)
         if (this.boss?.active) {
           const b = this.boss;
-          const padX = isOvercharge ? 1.15 : 0;
+          const padX = isOvercharge ? 1.15 : (p.extraRx || 0);
           const ltX = b.x + (b.rig.leftTurret ? b.rig.leftTurret.position.x : b.leftTurret.xOff);
           const ltZ = b.z + (b.rig.leftTurret ? b.rig.leftTurret.position.z : b.leftTurret.zOff);
           const rtX = b.x + (b.rig.rightTurret ? b.rig.rightTurret.position.x : b.rightTurret.xOff);
@@ -2085,6 +2215,7 @@ export class Game3D {
             if (hitPart === 'leftTurret' || hitPart === 'rightTurret') {
               b[hitPart].hp -= rawDmg;
               this.vfx.spawnSparks(p.x, 1.85, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 7 : 3);
+              this.vfx.spawnImpactRing(p.x, 1.85, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 2.1 : 1.0);
               if (b[hitPart].hp <= 0) this._destroyBossTurret(b, hitPart);
               else audio.playHit();
             } else {
@@ -2099,6 +2230,7 @@ export class Game3D {
                 }
               } else {
                 this.vfx.spawnSparks(p.x, 2.1, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 8 : 4);
+                this.vfx.spawnImpactRing(p.x, 2.1, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 2.3 : 1.05);
                 audio.playHit();
               }
             }
@@ -2115,7 +2247,7 @@ export class Game3D {
         // Enemies hit
         for (const e of this.enemies) {
           if (!e.active) continue;
-          const hitRx = e.rx + (isOvercharge ? 1.15 : 0.35);
+          const hitRx = e.rx + (isOvercharge ? 1.15 : 0.35 + (p.extraRx || 0));
           const hitRz = e.rz + (isOvercharge ? 1.25 : 0.55);
           if (Math.abs(p.x - e.x) < hitRx && Math.abs(p.z - e.z) < hitRz) {
             if (e.rescue) continue;
@@ -2138,8 +2270,9 @@ export class Game3D {
             }
             const dmg = e.armored ? p.damage * bossArmorMult : p.damage;
             e.hp -= dmg;
-            this.vfx.spawnSparks(p.x, e.airborne ? 3.2 : 0.95, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 6 : 3);
-            if (p.isBeam) this.vfx.spawnMuzzleFlash(p.x, e.airborne ? 3.2 : 1.05, p.z, p.colorHex, 1.15);
+            const hitY = e.airborne ? 3.1 : 0.95;
+            this.vfx.spawnSparks(p.x, hitY, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 6 : 3);
+            this.vfx.spawnImpactRing(p.x, hitY, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 1.9 : 0.92);
             if (e.hp <= 0) this._killEnemy(e);
             else audio.playHit();
             if (!isOvercharge) break;

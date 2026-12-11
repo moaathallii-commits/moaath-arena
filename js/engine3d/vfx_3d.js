@@ -1,12 +1,19 @@
 /**
- * Infinite Evolution — Strict Zero-Allocation 3D Object Pool + 20 Projectile .webp Sprites (v2.0.5)
- * Features:
- *  - Pre-allocates ALL bolts, missiles, enemy orbs, muzzle flashes, fireballs, shockwaves,
- *    smoke puffs, and metal debris ONCE in the constructor!
- *  - ZERO runtime `new Material`, ZERO `.clone()`, ZERO `new Geometry` during gameplay!
- *  - Integrates all 20 high-contrast 256x256 .webp projectile sprites (assets/sprites/projectiles/)
- *    oriented horizontally (+X nose rotated to -Z forward), with dynamic flight alignment & spin!
- *  - Graceful instant fallback to sleek 3D bolt/missile geometry while sprites decode on first frame.
+ * Infinite Evolution — AAA Luminous 3D Projectile, Real Continuous Laser & Zero-Alloc VFX Engine (v2.1.3)
+ * Hybrid Visual Architecture (60fps Mobile Locked):
+ *  - Fast Primary & Drone Weapons: True 3D Volumetric Energy Rigs
+ *      * Hot blinding white inner core (NormalBlending — razor crisp on sunny & bright roads!)
+ *      * Crossed 90° saturated energy aura planes (true 3D volume from 45° oblique camera!)
+ *      * Shape-specific 3D geometries per family:
+ *          - ballistic / incendiary: Sleek 3D energy spear + alternating dual-barrel brass shell casings
+ *          - cryo / bio_acid: Spinning 3D faceted crystal shard
+ *          - plasma / volt / cosmic_omega: Luminous orb + DNA-braid sinusoidal wave motion!
+ *          - sonic / void: Expanding 3D energy crescent arc that widens dynamically in flight!
+ *  - Laser Weapons: REAL Continuous Hitscan 3D Multi-Layered Laser Beams with live target burn flare!
+ *  - Dynamic Fading Ribbon Trails behind fast bolts, plasma braids, curving side missiles & overcharge warheads!
+ *  - Directional 3D Muzzle Flash Cones + Ejecting Brass Shell Casings + Expanding Luminous Impact Rings!
+ *  - Preserves 10 HD Overcharge Warheads (.webp), Heavy Side Missiles (.webp + Launch Boost) &
+ *    6 High-Contrast Enemy/Boss Projectiles (.webp)!
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
 
@@ -42,57 +49,6 @@ const ENEMY_PROJ_SPRITE_PATHS = Object.freeze({
   eproj_06_cryo_spike:   'assets/sprites/enemy_projectiles/eproj_06_cryo_spike.webp'
 });
 
-const _enemySpriteMatCache = new Map();
-let _preloadedEnemySprites = false;
-
-function getEnemyProjectileMaterial(key) {
-  if (!key || !ENEMY_PROJ_SPRITE_PATHS[key]) return null;
-  if (_enemySpriteMatCache.has(key)) return _enemySpriteMatCache.get(key);
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 1.0,
-    alphaTest: 0.02,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  });
-  mat.userData.ready = false;
-  _enemySpriteMatCache.set(key, mat);
-  _spriteTexLoader.load(
-    ENEMY_PROJ_SPRITE_PATHS[key],
-    (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-      mat.map = tex;
-      mat.userData.ready = true;
-      mat.needsUpdate = true;
-    },
-    undefined,
-    () => { mat.userData.ready = false; }
-  );
-  return mat;
-}
-
-export function preloadEnemyProjectileSprites() {
-  if (_preloadedEnemySprites) return;
-  _preloadedEnemySprites = true;
-  for (const key of Object.keys(ENEMY_PROJ_SPRITE_PATHS)) {
-    getEnemyProjectileMaterial(key);
-  }
-}
-
-export function resolveEnemyProjectileKey(sourceId, enraged = false) {
-  if (sourceId === 'car') return 'eproj_01_crimson_bolt';
-  if (sourceId === 'heli') return 'eproj_02_heli_rocket';
-  if (sourceId === 'truck') return 'eproj_03_heavy_shell';
-  if (sourceId === 'boss_01_juggernaut') return enraged ? 'eproj_04_plasma_orb' : 'eproj_03_heavy_shell';
-  if (sourceId === 'boss_02_twin_heli') return enraged ? 'eproj_04_plasma_orb' : 'eproj_02_heli_rocket';
-  if (sourceId === 'boss_03_laser_crawler') return 'eproj_05_laser_needle';
-  if (sourceId === 'boss_04_cryo_plow') return 'eproj_06_cryo_spike';
-  return 'eproj_04_plasma_orb';
-}
-
 const OVERCHARGE_SPRITE_PATHS = Object.freeze({
   oc_01_ballistic:    'assets/sprites/overcharge/oc_01_ballistic.webp',
   oc_02_incendiary:   'assets/sprites/overcharge/oc_02_incendiary.webp',
@@ -119,52 +75,6 @@ const FAMILY_TO_OVERCHARGE = Object.freeze({
   cosmic_omega: 'oc_10_cosmic_omega'
 });
 
-const _overchargeMatCache = new Map();
-let _preloadedOvercharge = false;
-
-function getOverchargeSpriteMaterial(key) {
-  if (!key || !OVERCHARGE_SPRITE_PATHS[key]) return null;
-  if (_overchargeMatCache.has(key)) return _overchargeMatCache.get(key);
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 1.0,
-    alphaTest: 0.03,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  });
-  mat.userData.ready = false;
-  _overchargeMatCache.set(key, mat);
-  _spriteTexLoader.load(
-    OVERCHARGE_SPRITE_PATHS[key],
-    (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-      mat.map = tex;
-      mat.userData.ready = true;
-      mat.needsUpdate = true;
-    },
-    undefined,
-    () => { mat.userData.ready = false; }
-  );
-  return mat;
-}
-
-export function preloadOverchargeSprites() {
-  if (_preloadedOvercharge) return;
-  _preloadedOvercharge = true;
-  for (const key of Object.keys(OVERCHARGE_SPRITE_PATHS)) {
-    getOverchargeSpriteMaterial(key);
-  }
-}
-
-export function resolveOverchargeKey(car) {
-  const fam = car?.vfxFamily || 'ballistic';
-  if (car?.tier === 'leg' && (car?.index === 3 || car?.index === 6)) return 'oc_10_cosmic_omega';
-  return FAMILY_TO_OVERCHARGE[fam] || 'oc_01_ballistic';
-}
-
 const SPINNING_SPRITES = new Set([
   'proj_vip_06_cyber_saw',
   'proj_leg_01_void_vortex',
@@ -174,7 +84,73 @@ const SPINNING_SPRITES = new Set([
 
 const _spriteTexLoader = new THREE.TextureLoader();
 const _spriteMatCache = new Map();
+const _enemySpriteMatCache = new Map();
+const _overchargeMatCache = new Map();
 let _preloadedAll = false;
+let _preloadedEnemySprites = false;
+let _preloadedOvercharge = false;
+
+// Procedural AAA Energy Textures (baked ONCE, reused globally!)
+let _energyStreakTex = null;
+function getEnergyStreakTexture() {
+  if (_energyStreakTex) return _energyStreakTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const ctx = c.getContext('2d');
+  // Longitudinal bright tapered streak (top = forward nose, bottom = fading tail)
+  const gY = ctx.createLinearGradient(0, 0, 0, 128);
+  gY.addColorStop(0.00, 'rgba(255,255,255,0)');
+  gY.addColorStop(0.14, 'rgba(255,255,255,1)');
+  gY.addColorStop(0.42, 'rgba(255,255,255,0.88)');
+  gY.addColorStop(0.76, 'rgba(255,255,255,0.28)');
+  gY.addColorStop(1.00, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gY;
+  ctx.fillRect(0, 0, 64, 128);
+
+  // Horizontal radial falloff mask (sharp glowing center, soft outer halo)
+  ctx.globalCompositeOperation = 'destination-in';
+  const gX = ctx.createLinearGradient(0, 0, 64, 0);
+  gX.addColorStop(0.00, 'rgba(255,255,255,0)');
+  gX.addColorStop(0.24, 'rgba(255,255,255,0.45)');
+  gX.addColorStop(0.50, 'rgba(255,255,255,1)');
+  gX.addColorStop(0.76, 'rgba(255,255,255,0.45)');
+  gX.addColorStop(1.00, 'rgba(255,255,255,0)');
+  ctx.fillStyle = gX;
+  ctx.fillRect(0, 0, 64, 128);
+
+  _energyStreakTex = new THREE.CanvasTexture(c);
+  _energyStreakTex.colorSpace = THREE.SRGBColorSpace;
+  return _energyStreakTex;
+}
+
+let _muzzleConeTex = null;
+function getMuzzleConeTexture() {
+  if (_muzzleConeTex) return _muzzleConeTex;
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const ctx = c.getContext('2d');
+  // Forward-pointing jagged V-flare (bottom y=118 is barrel origin, top y=4 is flame tip)
+  const g = ctx.createRadialGradient(32, 92, 4, 32, 64, 62);
+  g.addColorStop(0.00, 'rgba(255,255,255,1)');
+  g.addColorStop(0.32, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.70, 'rgba(255,255,255,0.25)');
+  g.addColorStop(1.00, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(32, 4);
+  ctx.lineTo(44, 52);
+  ctx.lineTo(60, 74);
+  ctx.lineTo(42, 94);
+  ctx.lineTo(32, 122);
+  ctx.lineTo(22, 94);
+  ctx.lineTo(4, 74);
+  ctx.lineTo(20, 52);
+  ctx.closePath();
+  ctx.fill();
+  _muzzleConeTex = new THREE.CanvasTexture(c);
+  _muzzleConeTex.colorSpace = THREE.SRGBColorSpace;
+  return _muzzleConeTex;
+}
 
 function getProjectileSpriteMaterial(key) {
   if (!key || !PROJ_SPRITE_PATHS[key]) return null;
@@ -206,18 +182,113 @@ function getProjectileSpriteMaterial(key) {
   return mat;
 }
 
+function getEnemyProjectileMaterial(key) {
+  if (!key || !ENEMY_PROJ_SPRITE_PATHS[key]) return null;
+  if (_enemySpriteMatCache.has(key)) return _enemySpriteMatCache.get(key);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 1.0,
+    alphaTest: 0.02,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  mat.userData.ready = false;
+  _enemySpriteMatCache.set(key, mat);
+  _spriteTexLoader.load(
+    ENEMY_PROJ_SPRITE_PATHS[key],
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      mat.map = tex;
+      mat.userData.ready = true;
+      mat.needsUpdate = true;
+    },
+    undefined,
+    () => { mat.userData.ready = false; }
+  );
+  return mat;
+}
+
+function getOverchargeSpriteMaterial(key) {
+  if (!key || !OVERCHARGE_SPRITE_PATHS[key]) return null;
+  if (_overchargeMatCache.has(key)) return _overchargeMatCache.get(key);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 1.0,
+    alphaTest: 0.03,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  mat.userData.ready = false;
+  _overchargeMatCache.set(key, mat);
+  _spriteTexLoader.load(
+    OVERCHARGE_SPRITE_PATHS[key],
+    (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      mat.map = tex;
+      mat.userData.ready = true;
+      mat.needsUpdate = true;
+    },
+    undefined,
+    () => { mat.userData.ready = false; }
+  );
+  return mat;
+}
+
 export function preloadProjectileSprites() {
   if (_preloadedAll) return;
   _preloadedAll = true;
-  for (const key of Object.keys(PROJ_SPRITE_PATHS)) {
-    getProjectileSpriteMaterial(key);
-  }
+  for (const key of Object.keys(PROJ_SPRITE_PATHS)) getProjectileSpriteMaterial(key);
 }
 
-/**
- * Deterministically maps any weapon (primary / side / drone), tier (std / vip / leg),
- * and VFX family to its matching .webp projectile sprite from assets/sprites/projectiles/.
- */
+export function preloadEnemyProjectileSprites() {
+  if (_preloadedEnemySprites) return;
+  _preloadedEnemySprites = true;
+  for (const key of Object.keys(ENEMY_PROJ_SPRITE_PATHS)) getEnemyProjectileMaterial(key);
+}
+
+export function preloadOverchargeSprites() {
+  if (_preloadedOvercharge) return;
+  _preloadedOvercharge = true;
+  for (const key of Object.keys(OVERCHARGE_SPRITE_PATHS)) getOverchargeSpriteMaterial(key);
+}
+
+export function resolveOverchargeKey(car) {
+  const fam = car?.vfxFamily || 'ballistic';
+  if (car?.tier === 'leg' && (car?.index === 3 || car?.index === 6)) return 'oc_10_cosmic_omega';
+  return FAMILY_TO_OVERCHARGE[fam] || 'oc_01_ballistic';
+}
+
+export function resolveEnemyProjectileKey(sourceId, enraged = false) {
+  if (sourceId === 'car') return 'eproj_01_crimson_bolt';
+  if (sourceId === 'heli') return 'eproj_02_heli_rocket';
+  if (sourceId === 'truck') return 'eproj_03_heavy_shell';
+  if (sourceId === 'boss_01_juggernaut') return enraged ? 'eproj_04_plasma_orb' : 'eproj_03_heavy_shell';
+  if (sourceId === 'boss_02_twin_heli') return enraged ? 'eproj_04_plasma_orb' : 'eproj_02_heli_rocket';
+  if (sourceId === 'boss_03_laser_crawler') return 'eproj_05_laser_needle';
+  if (sourceId === 'boss_04_cryo_plow') return 'eproj_06_cryo_spike';
+  return 'eproj_04_plasma_orb';
+}
+
+export function isContinuousLaserWeapon(weapon, familyId = '') {
+  const fam = familyId || weapon?.vfxFamily || '';
+  if (fam === 'laser') return true;
+  const n = (weapon?.nameAr || '').toLowerCase();
+  return n.includes('ليزر') || n.includes('شعاع');
+}
+
+export function resolveLuminousStyle(familyId = 'ballistic') {
+  if (familyId === 'cryo' || familyId === 'bio_acid') return 'shard';
+  if (familyId === 'plasma' || familyId === 'volt' || familyId === 'cosmic_omega') return 'orb';
+  if (familyId === 'sonic' || familyId === 'void') return 'wave';
+  return 'tracer';
+}
+
 export function resolveProjectileSpriteKey(weapon, kind = 'primary', familyId = '') {
   const tier = weapon?.tier || 'std';
   const fam = familyId || weapon?.vfxFamily || 'ballistic';
@@ -281,46 +352,28 @@ export function resolveProjectileSpriteKey(weapon, kind = 'primary', familyId = 
 
   if (tier === 'leg') {
     const legMap = {
-      void: 'proj_leg_01_void_vortex',
-      plasma: 'proj_leg_02_storm_orb',
-      volt: 'proj_leg_03_emp_pulse',
-      bio_acid: 'proj_leg_04_venom_acid',
-      incendiary: 'proj_leg_05_crimson_missile',
-      laser: 'proj_leg_06_solar_lance',
-      cosmic_omega: 'proj_leg_06_solar_lance',
-      cryo: 'proj_leg_07_prism_shard',
-      sonic: 'proj_leg_07_prism_shard'
+      void: 'proj_leg_01_void_vortex', plasma: 'proj_leg_02_storm_orb', volt: 'proj_leg_03_emp_pulse',
+      bio_acid: 'proj_leg_04_venom_acid', incendiary: 'proj_leg_05_crimson_missile',
+      laser: 'proj_leg_06_solar_lance', cosmic_omega: 'proj_leg_06_solar_lance',
+      cryo: 'proj_leg_07_prism_shard', sonic: 'proj_leg_07_prism_shard'
     };
     return legMap[fam] || 'proj_leg_06_solar_lance';
   }
-
   if (tier === 'vip') {
     const vipMap = {
-      plasma: 'proj_vip_01_plasma_bolt',
-      laser: 'proj_vip_02_laser_pulse',
-      incendiary: 'proj_vip_03_solar_fireball',
+      plasma: 'proj_vip_01_plasma_bolt', laser: 'proj_vip_02_laser_pulse', incendiary: 'proj_vip_03_solar_fireball',
       ballistic: idx >= 7 ? 'proj_vip_04_rail_dart' : 'proj_vip_09_twin_tracer',
-      volt: 'proj_vip_05_tesla_arc',
-      bio_acid: 'proj_vip_06_cyber_saw',
-      sonic: 'proj_vip_07_sonic_wave',
-      cryo: 'proj_vip_08_cryo_shard',
-      void: 'proj_vip_02_laser_pulse',
-      cosmic_omega: 'proj_vip_10_magma_cluster'
+      volt: 'proj_vip_05_tesla_arc', bio_acid: 'proj_vip_06_cyber_saw', sonic: 'proj_vip_07_sonic_wave',
+      cryo: 'proj_vip_08_cryo_shard', void: 'proj_vip_02_laser_pulse', cosmic_omega: 'proj_vip_10_magma_cluster'
     };
     return vipMap[fam] || 'proj_vip_01_plasma_bolt';
   }
-
   const stdMap = {
     ballistic: idx === 1 ? 'proj_std_01_bullet' : (idx === 2 ? 'proj_vip_09_twin_tracer' : 'proj_std_03_heavy_shell'),
     incendiary: idx === 3 ? 'proj_vip_03_solar_fireball' : 'proj_std_02_rocket',
-    cryo: 'proj_vip_08_cryo_shard',
-    volt: 'proj_vip_05_tesla_arc',
-    laser: 'proj_vip_02_laser_pulse',
-    plasma: 'proj_vip_01_plasma_bolt',
-    bio_acid: 'proj_leg_04_venom_acid',
-    sonic: 'proj_vip_07_sonic_wave',
-    void: 'proj_std_03_heavy_shell',
-    cosmic_omega: 'proj_vip_04_rail_dart'
+    cryo: 'proj_vip_08_cryo_shard', volt: 'proj_vip_05_tesla_arc', laser: 'proj_vip_02_laser_pulse',
+    plasma: 'proj_vip_01_plasma_bolt', bio_acid: 'proj_leg_04_venom_acid', sonic: 'proj_vip_07_sonic_wave',
+    void: 'proj_std_03_heavy_shell', cosmic_omega: 'proj_vip_04_rail_dart'
   };
   return stdMap[fam] || 'proj_std_01_bullet';
 }
@@ -337,21 +390,59 @@ export class Vfx3D {
     preloadEnemyProjectileSprites();
 
     this.glowTex = getSoftGlowTexture();
+    this.streakTex = getEnergyStreakTexture();
+    this.muzzleTex = getMuzzleConeTexture();
     this.matCache = new Map();
+    this.addStreakMatCache = new Map();
+    this.addBasicMatCache = new Map();
 
-    // Shared sleek geometries (created ONCE!)
-    const tracerGeo = new THREE.BoxGeometry(0.11, 0.11, 2.15);
+    // =========================================================================
+    // Shared Geometries (Allocated ONCE — Zero Runtime GPU Allocations!)
+    // =========================================================================
+    // A. Volumetric 3D Tracer Spear (white-hot inner core + colored shell + crossed 90° aura planes)
+    const spearCoreGeo = new THREE.CylinderGeometry(0.055, 0.085, 1.55, 6);
+    spearCoreGeo.rotateX(Math.PI / 2);
+    const spearJacketGeo = new THREE.CylinderGeometry(0.125, 0.165, 1.78, 6);
+    spearJacketGeo.rotateX(Math.PI / 2);
+    const auraPlaneH = new THREE.PlaneGeometry(0.86, 2.55);
+    auraPlaneH.rotateX(-Math.PI / 2);
+    const auraPlaneV = new THREE.PlaneGeometry(0.86, 2.55);
+    auraPlaneV.rotateX(-Math.PI / 2);
+    auraPlaneV.rotateZ(Math.PI / 2);
+
+    // B. 3D Faceted Crystal Shard (cryo / bio_acid)
+    const shardCoreGeo = new THREE.OctahedronGeometry(0.17, 0);
+    shardCoreGeo.scale(0.68, 0.55, 2.45);
+    const shardOuterGeo = new THREE.OctahedronGeometry(0.27, 0);
+    shardOuterGeo.scale(0.82, 0.65, 2.65);
+
+    // C. 3D Luminous Plasma/Volt Orb (hot white core + saturated energy shell + crossed glow)
+    const plasmaCoreGeo = new THREE.SphereGeometry(0.16, 8, 8);
+    const plasmaShellGeo = new THREE.SphereGeometry(0.30, 10, 8);
+    const plasmaGlowH = new THREE.PlaneGeometry(1.15, 1.55);
+    plasmaGlowH.rotateX(-Math.PI / 2);
+    const plasmaGlowV = new THREE.PlaneGeometry(1.15, 1.55);
+    plasmaGlowV.rotateX(-Math.PI / 2);
+    plasmaGlowV.rotateZ(Math.PI / 2);
+
+    // D. Expanding 3D Energy Crescent Arc (sonic / void — belly bows forward toward -Z!)
+    const waveCoreGeo = new THREE.TorusGeometry(0.64, 0.075, 6, 16, Math.PI * 0.84);
+    waveCoreGeo.rotateZ(Math.PI * 0.08);
+    waveCoreGeo.rotateX(-Math.PI / 2);
+    const waveAuraGeo = new THREE.TorusGeometry(0.66, 0.19, 6, 16, Math.PI * 0.88);
+    waveAuraGeo.rotateZ(Math.PI * 0.06);
+    waveAuraGeo.rotateX(-Math.PI / 2);
+
+    // E. Side Missiles, Enemy Projectiles & Overcharge Planes
     const missileGeo = new THREE.ConeGeometry(0.14, 0.92, 6);
     missileGeo.rotateX(-Math.PI / 2);
-
-    // Oriented 2D Projectile Plane: flat (+Y normal) with +X nose rotated to -Z forward!
-    const boltPlaneGeo = new THREE.PlaneGeometry(2.95, 2.95);
-    boltPlaneGeo.rotateX(-Math.PI / 2);
-    boltPlaneGeo.rotateY(Math.PI / 2);
-
     const missilePlaneGeo = new THREE.PlaneGeometry(2.90, 2.90);
     missilePlaneGeo.rotateX(-Math.PI / 2);
     missilePlaneGeo.rotateY(Math.PI / 2);
+
+    const enemyPlaneGeo = new THREE.PlaneGeometry(2.35, 2.35);
+    enemyPlaneGeo.rotateX(-Math.PI / 2);
+    enemyPlaneGeo.rotateY(Math.PI / 2);
 
     const orbRimGeo = new THREE.SphereGeometry(0.38, 8, 8);
     const orbMidGeo = new THREE.SphereGeometry(0.28, 8, 8);
@@ -363,32 +454,78 @@ export class Vfx3D {
 
     const rimMat = new THREE.MeshBasicMaterial({ color: 0x090412, transparent: true, opacity: 0.78 });
     const whiteMat = this._getBasicMat(0xffffff);
-    const defaultSpriteMat = getProjectileSpriteMaterial('proj_std_01_bullet') || whiteMat;
+    const defaultAuraMat = this._getStreakAddMat(0xfde047);
+    const defaultAddMat = this._getAddBasicMat(0xfde047);
     const defaultMissileSpriteMat = getProjectileSpriteMaterial('proj_std_02_rocket') || whiteMat;
+    const defaultEnemyMat = getEnemyProjectileMaterial('eproj_01_crimson_bolt') || whiteMat;
 
-    // 1. Pre-allocated Friendly Bolt Pool (120 slots — Group with Sprite + Core Fallback)
+    // =========================================================================
+    // 1. Pre-allocated 3D Luminous Friendly Bolt Pool (120 slots)
+    // =========================================================================
     this.projectiles = [];
     this._boltsPool = [];
     for (let i = 0; i < 120; i++) {
       const grp = new THREE.Group();
-      const coreMesh = new THREE.Mesh(tracerGeo, whiteMat);
-      const spriteMesh = new THREE.Mesh(boltPlaneGeo, defaultSpriteMat);
-      spriteMesh.visible = false;
-      grp.add(coreMesh);
-      grp.add(spriteMesh);
+
+      // 1a) Tracer Spear Rig (ballistic / incendiary)
+      const tracerRig = new THREE.Group();
+      const tCore = new THREE.Mesh(spearCoreGeo, whiteMat);
+      const tJacket = new THREE.Mesh(spearJacketGeo, defaultAddMat);
+      const tAuraH = new THREE.Mesh(auraPlaneH, defaultAuraMat);
+      const tAuraV = new THREE.Mesh(auraPlaneV, defaultAuraMat);
+      tracerRig.add(tAuraH, tAuraV, tJacket, tCore);
+
+      // 1b) Crystal Shard Rig (cryo / bio_acid)
+      const shardRig = new THREE.Group();
+      const sCore = new THREE.Mesh(shardCoreGeo, whiteMat);
+      const sOuter = new THREE.Mesh(shardOuterGeo, defaultAddMat);
+      const sAuraH = new THREE.Mesh(auraPlaneH, defaultAuraMat);
+      const sAuraV = new THREE.Mesh(auraPlaneV, defaultAuraMat);
+      shardRig.add(sAuraH, sAuraV, sOuter, sCore);
+      shardRig.visible = false;
+
+      // 1c) Plasma/Volt Orb Rig (sine-wave helix!)
+      const orbRig = new THREE.Group();
+      const oCore = new THREE.Mesh(plasmaCoreGeo, whiteMat);
+      const oShell = new THREE.Mesh(plasmaShellGeo, defaultAddMat);
+      const oGlowH = new THREE.Mesh(plasmaGlowH, defaultAuraMat);
+      const oGlowV = new THREE.Mesh(plasmaGlowV, defaultAuraMat);
+      orbRig.add(oGlowH, oGlowV, oShell, oCore);
+      orbRig.visible = false;
+
+      // 1d) Expanding Crescent Wave Rig (sonic / void!)
+      const waveRig = new THREE.Group();
+      const wCore = new THREE.Mesh(waveCoreGeo, whiteMat);
+      const wAura = new THREE.Mesh(waveAuraGeo, defaultAddMat);
+      waveRig.add(wAura, wCore);
+      waveRig.visible = false;
+
+      grp.add(tracerRig, shardRig, orbRig, waveRig);
       grp.visible = false;
       this.group.add(grp);
+
       const slot = {
-        mesh: grp, coreMesh, spriteMesh,
+        mesh: grp,
+        tracerRig, tJacket, tAuraH, tAuraV,
+        shardRig, sOuter, sAuraH, sAuraV,
+        orbRig, oShell, oGlowH, oGlowV,
+        waveRig, wAura,
+        activeRig: tracerRig,
+        style: 'tracer',
         friendly: true, kind: 'primary', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
-        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0, launchTimer: 0, targetVz: 0, isBeam: false
+        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0,
+        launchTimer: 0, targetVz: 0, isBeam: false,
+        waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
+        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0
       };
       this._boltsPool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // 2. Pre-allocated Side Missile Pool (36 slots — Group with Sprite + Core Fallback)
+    // =========================================================================
+    // 2. Pre-allocated Side Missile Pool (36 slots — Heavy .webp Sprites + Ribbon Trails!)
+    // =========================================================================
     this._missilesPool = [];
     for (let i = 0; i < 36; i++) {
       const grp = new THREE.Group();
@@ -403,17 +540,18 @@ export class Vfx3D {
         mesh: grp, coreMesh, spriteMesh,
         friendly: true, kind: 'side', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
-        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0, launchTimer: 0, targetVz: 0, isBeam: false
+        damage: 0, colorHex: 0xffffff, homing: false, pierce: 1, spin: 0,
+        launchTimer: 0, targetVz: 0, isBeam: false,
+        waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
+        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0
       };
       this._missilesPool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // 3. Pre-allocated High-Contrast Enemy & Boss Projectile Pool (64 slots — 6 .webp Sprites + Fallback Orb!)
-    const enemyPlaneGeo = new THREE.PlaneGeometry(2.35, 2.35);
-    enemyPlaneGeo.rotateX(-Math.PI / 2);
-    enemyPlaneGeo.rotateY(Math.PI / 2);
-    const defaultEnemyMat = getEnemyProjectileMaterial('eproj_01_crimson_bolt') || whiteMat;
+    // =========================================================================
+    // 3. Pre-allocated High-Contrast Enemy & Boss Projectile Pool (64 slots — 6 .webp Sprites!)
+    // =========================================================================
     this._enemyPool = [];
     for (let i = 0; i < 64; i++) {
       const grp = new THREE.Group();
@@ -432,13 +570,17 @@ export class Vfx3D {
         friendly: false, kind: 'enemy', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1, spin: 0,
-        launchTimer: 0, targetVz: 0, isBeam: false, spriteKey: ''
+        launchTimer: 0, targetVz: 0, isBeam: false, spriteKey: '',
+        waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
+        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0
       };
       this._enemyPool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // 3B. Pre-allocated 3D-Rendered Overcharge Warhead Pool (4 slots — 10 .webp Warheads + Fallback Core!)
+    // =========================================================================
+    // 3B. Pre-allocated 3D-Rendered Overcharge Warhead Pool (4 slots — 10 .webp Warheads!)
+    // =========================================================================
     this._overchargePool = [];
     const ocPlaneGeo = new THREE.PlaneGeometry(5.2, 5.2);
     ocPlaneGeo.rotateX(-Math.PI / 2);
@@ -471,13 +613,124 @@ export class Vfx3D {
         mesh: grp, spriteMesh: spriteM, glowMesh: glowM, glowMat, coreMesh: fallbackM,
         friendly: true, kind: 'overcharge', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
-        damage: 0, colorHex: 0x38bdf8, homing: false, pierce: 99, spin: 0, hitIds: new Set()
+        damage: 0, colorHex: 0x38bdf8, homing: false, pierce: 99, spin: 0, hitIds: new Set(),
+        waveAmp: 0, waveFreq: 0, wavePhase: 0, baseX: 0, age: 0,
+        expandRate: 0, baseScale: 1.0, extraRx: 0, trailCd: 0
       };
       this._overchargePool.push(slot);
       this.projectiles.push(slot);
     }
 
-    // 3C. Pooled 3D Chain-Lightning Arcs (Volt-05 4s Transformation — Zero-Alloc!)
+    // =========================================================================
+    // 3C. Pre-allocated REAL Continuous 3D Laser Beams (6 slots — Primary/Side/Drone Lasers!)
+    // =========================================================================
+    this._playerLasers = [];
+    const laserUnitH = new THREE.PlaneGeometry(1.0, 1.0);
+    laserUnitH.rotateX(-Math.PI / 2);
+    const laserUnitV = new THREE.PlaneGeometry(1.0, 1.0);
+    laserUnitV.rotateX(-Math.PI / 2);
+    laserUnitV.rotateZ(Math.PI / 2);
+    const contactFlareGeo = new THREE.PlaneGeometry(1.45, 1.45);
+    contactFlareGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 6; i++) {
+      const root = new THREE.Group();
+      const beamGrp = new THREE.Group();
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e, transparent: true, opacity: 0.68,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.96,
+        side: THREE.DoubleSide, depthWrite: false
+      });
+      const outerH = new THREE.Mesh(laserUnitH, outerMat);
+      const outerV = new THREE.Mesh(laserUnitV, outerMat);
+      const coreH = new THREE.Mesh(laserUnitH, coreMat);
+      const coreV = new THREE.Mesh(laserUnitV, coreMat);
+      coreH.scale.set(0.36, 1, 1);
+      coreV.scale.set(1, 0.36, 1);
+      beamGrp.add(outerH, outerV, coreH, coreV);
+
+      const originMat = new THREE.MeshBasicMaterial({
+        map: this.glowTex, color: 0xffffff, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const originFlare = new THREE.Mesh(contactFlareGeo, originMat);
+
+      const hitMat = new THREE.MeshBasicMaterial({
+        map: this.glowTex, color: 0xf43f5e, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const hitFlare = new THREE.Mesh(contactFlareGeo, hitMat);
+      const hitCore = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), whiteMat);
+
+      root.add(beamGrp, originFlare, hitFlare, hitCore);
+      root.visible = false;
+      this.group.add(root);
+      this._playerLasers.push({
+        root, beamGrp, outerMat, coreMat, originFlare, originMat, hitFlare, hitMat, hitCore,
+        usedThisFrame: false
+      });
+    }
+
+    // =========================================================================
+    // 3D. Pre-allocated Dynamic Fading Ribbon Trail Pool (160 slots — Curved Light Streaks!)
+    // =========================================================================
+    this._trailsPool = [];
+    const trailGeo = new THREE.PlaneGeometry(0.46, 1.55);
+    trailGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 160; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.streakTex, color: 0x38bdf8, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const m = new THREE.Mesh(trailGeo, mat);
+      m.visible = false;
+      this.group.add(m);
+      this._trailsPool.push({ mesh: m, mat, active: false, life: 0, maxLife: 0.14, baseW: 1, baseL: 1 });
+    }
+
+    // =========================================================================
+    // 3E. Pre-allocated 3D Brass Shell Casings Pool (42 slots — Ballistic Turret Ejection!)
+    // =========================================================================
+    this._casingsPool = [];
+    const casingGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.17, 6);
+    const casingMat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15, emissive: 0x92400e, emissiveIntensity: 0.45, metalness: 0.95, roughness: 0.18
+    });
+    for (let i = 0; i < 42; i++) {
+      const m = new THREE.Mesh(casingGeo, casingMat);
+      m.visible = false;
+      this.group.add(m);
+      this._casingsPool.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, vrx: 0, vrz: 0, life: 0, bounced: false });
+    }
+
+    // =========================================================================
+    // 3F. Pre-allocated Crisp Expanding Impact Ring Pool (36 slots — Arcade Hit Feedback!)
+    // =========================================================================
+    this._impactRings = [];
+    const impRingGeo = new THREE.RingGeometry(0.32, 0.52, 18);
+    impRingGeo.rotateX(-Math.PI / 3.1); // Tilted toward 45° oblique camera for max pop!
+    const impDotGeo = new THREE.SphereGeometry(0.18, 6, 6);
+    for (let i = 0; i < 36; i++) {
+      const grp = new THREE.Group();
+      const rMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const rMesh = new THREE.Mesh(impRingGeo, rMat);
+      const dMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const dMesh = new THREE.Mesh(impDotGeo, dMat);
+      grp.add(rMesh, dMesh);
+      grp.visible = false;
+      this.group.add(grp);
+      this._impactRings.push({ mesh: grp, rMesh, rMat, dMesh, dMat, active: false, life: 0, maxLife: 0.14, maxScale: 1.6 });
+    }
+
+    // 3G. Pooled 3D Chain-Lightning Arcs (Volt-05 4s Transformation — Zero-Alloc!)
     this.lightningArcs = [];
     const arcGeo = new THREE.PlaneGeometry(0.42, 1.0);
     arcGeo.rotateX(-Math.PI / 2);
@@ -492,14 +745,33 @@ export class Vfx3D {
       this.lightningArcs.push({ mesh: m, mat, active: false, life: 0, maxLife: 0.16 });
     }
 
-    // 4. Pre-allocated Muzzle Flash Pool (20 slots)
+    // =========================================================================
+    // 4. Pre-allocated Directional 3D Muzzle Flash Cones (24 slots — Crossed Starburst Cones!)
+    // =========================================================================
     this.flashes = [];
-    for (let i = 0; i < 20; i++) {
-      const mat = new THREE.SpriteMaterial({ map: this.glowTex, color: 0xfde047, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-      const sp = new THREE.Sprite(mat);
-      sp.visible = false;
-      this.group.add(sp);
-      this.flashes.push({ mesh: sp, mat, active: false, life: 0, maxLife: 0.05 });
+    const coneHGeo = new THREE.PlaneGeometry(0.95, 1.65);
+    coneHGeo.rotateX(-Math.PI / 2);
+    coneHGeo.translate(0, 0, -0.68);
+    const coneVGeo = new THREE.PlaneGeometry(0.95, 1.65);
+    coneVGeo.rotateX(-Math.PI / 2);
+    coneVGeo.rotateZ(Math.PI / 2);
+    coneVGeo.translate(0, 0, -0.68);
+    const coreSpikeGeo = new THREE.ConeGeometry(0.14, 0.95, 6);
+    coreSpikeGeo.rotateX(-Math.PI / 2);
+    coreSpikeGeo.translate(0, 0, -0.45);
+    for (let i = 0; i < 24; i++) {
+      const grp = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.muzzleTex, color: 0xfde047, transparent: true, opacity: 0.95,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const cH = new THREE.Mesh(coneHGeo, mat);
+      const cV = new THREE.Mesh(coneVGeo, mat);
+      const cSpike = new THREE.Mesh(coreSpikeGeo, whiteMat);
+      grp.add(cH, cV, cSpike);
+      grp.visible = false;
+      this.group.add(grp);
+      this.flashes.push({ mesh: grp, mat, active: false, life: 0, maxLife: 0.055 });
     }
 
     // 5. Pre-allocated Smoke Pool (32 slots — ZERO .clone() at runtime!)
@@ -573,9 +845,6 @@ export class Vfx3D {
     return pool;
   }
 
-  /**
-   * Launches a cinematic staggered rain of 10 3D Orbital Missiles with target reticles on the highway!
-   */
   spawnOrbitalBarrage(targets = [], onImpact = null) {
     const lanes = [-3.85, -1.28, 1.28, 3.85];
     for (let i = 0; i < this.orbitalMissiles.length; i++) {
@@ -624,12 +893,12 @@ export class Vfx3D {
     const railgun = new THREE.Group();
     const rgCoreGeo = new THREE.PlaneGeometry(1.15, 58);
     rgCoreGeo.rotateX(-Math.PI / 2);
-    const rgCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const rgCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
     const rgCore = new THREE.Mesh(rgCoreGeo, rgCoreMat);
     rgCore.position.set(0, 1.25, -30);
     const rgOuterGeo = new THREE.PlaneGeometry(2.65, 58);
     rgOuterGeo.rotateX(-Math.PI / 2);
-    const rgOuterMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const rgOuterMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.64, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
     const rgOuter = new THREE.Mesh(rgOuterGeo, rgOuterMat);
     rgOuter.position.set(0, 1.20, -30);
     railgun.add(rgOuter, rgCore);
@@ -659,72 +928,254 @@ export class Vfx3D {
     return m;
   }
 
+  _getStreakAddMat(hexColor) {
+    if (this.addStreakMatCache.has(hexColor)) return this.addStreakMatCache.get(hexColor);
+    const m = new THREE.MeshBasicMaterial({
+      map: this.streakTex, color: hexColor, transparent: true, opacity: 0.92,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+    });
+    this.addStreakMatCache.set(hexColor, m);
+    return m;
+  }
+
+  _getAddBasicMat(hexColor) {
+    if (this.addBasicMatCache.has(hexColor)) return this.addBasicMatCache.get(hexColor);
+    const m = new THREE.MeshBasicMaterial({
+      color: hexColor, transparent: true, opacity: 0.78,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+    });
+    this.addBasicMatCache.set(hexColor, m);
+    return m;
+  }
+
   reset() {
     for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
-    for (const a of this.lightningArcs) {
-      if (!a.active) continue;
-      a.life -= dt;
-      a.mat.opacity = Math.max(0, a.life / a.maxLife);
-      if (a.life <= 0) { a.active = false; a.mesh.visible = false; }
-    }
-
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
     for (const s of this.smoke) { s.active = false; s.mesh.visible = false; }
     for (const e of this.explosions) { e.active = false; e.mesh.visible = false; }
     for (const d of this.debris) { d.active = false; d.mesh.visible = false; }
+    for (const a of this.lightningArcs) { a.active = false; a.mesh.visible = false; }
+    for (const tr of this._trailsPool) { tr.active = false; tr.mesh.visible = false; }
+    for (const cs of this._casingsPool) { cs.active = false; cs.mesh.visible = false; }
+    for (const ir of this._impactRings) { ir.active = false; ir.mesh.visible = false; }
+    for (const lb of this._playerLasers) { lb.root.visible = false; lb.usedThisFrame = false; }
     this.ultEffects.hole.visible = false;
     this.ultEffects.emp.visible = false;
     this.ultEffects.beamGrp.visible = false;
     this.ultEffects.railgun.visible = false;
     this.ultEffects.napalm.visible = false;
     this.activeUlt = null;
-    for (const a of this.lightningArcs) { a.active = false; a.mesh.visible = false; }
     for (const om of this.orbitalMissiles) { om.active = false; om.mesh.visible = false; om.reticle.visible = false; }
   }
 
-  spawnFriendlyBolt({ x, y, z, vx, vz, damage, colorHex, kind = 'primary', homing = false, pierce = 1, scale = 1.0, stretchZ = 1.0, spriteKey = null, launchBoost = false, targetVz = 0, isBeam = false }) {
+  // ===========================================================================
+  // REAL Continuous 3D Laser Beam Control (Primary / Side / Drone Laser Weapons)
+  // ===========================================================================
+  beginLaserFrame() {
+    for (const lb of this._playerLasers) lb.usedThisFrame = false;
+  }
+
+  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.56, hitTarget = false }) {
+    const lb = this._playerLasers[slotIdx % this._playerLasers.length];
+    if (!lb) return;
+    lb.usedThisFrame = true;
+    const len = Math.max(0.8, z - endZ);
+    const midZ = (z + endZ) * 0.5;
+    const pulse = 0.86 + Math.sin(performance.now() * 0.048 + slotIdx * 1.7) * 0.18;
+
+    lb.outerMat.color.setHex(colorHex);
+    lb.hitMat.color.setHex(colorHex);
+    lb.originMat.color.setHex(colorHex);
+
+    lb.beamGrp.position.set(x, y, midZ);
+    lb.beamGrp.scale.set(width * pulse, width * pulse, len);
+
+    lb.originFlare.position.set(x, y, z - 0.15);
+    lb.originFlare.scale.setScalar(width * 1.35 * pulse);
+
+    lb.hitFlare.visible = hitTarget;
+    lb.hitCore.visible = hitTarget;
+    if (hitTarget) {
+      lb.hitFlare.position.set(x, y, endZ + 0.15);
+      lb.hitFlare.scale.setScalar(width * 2.15 * pulse);
+      lb.hitFlare.rotation.y += 0.25;
+      lb.hitCore.position.set(x, y, endZ + 0.15);
+      lb.hitCore.scale.setScalar(0.85 * pulse);
+    }
+
+    lb.root.visible = true;
+  }
+
+  endLaserFrame() {
+    for (const lb of this._playerLasers) {
+      if (!lb.usedThisFrame && lb.root.visible) lb.root.visible = false;
+    }
+  }
+
+  // ===========================================================================
+  // Spawn Luminous 3D Fast Projectile OR Heavy Side Missile
+  // ===========================================================================
+  spawnFriendlyBolt({
+    x, y, z, vx, vz, damage, colorHex,
+    kind = 'primary', homing = false, pierce = 1,
+    scale = 1.0, stretchZ = 1.0, spriteKey = null,
+    launchBoost = false, targetVz = 0, isBeam = false,
+    familyId = 'ballistic', waveAmp = 0, waveFreq = 14, waveSign = 1
+  }) {
     const pool = kind === 'side' ? this._missilesPool : this._boltsPool;
     const slot = pool.find((p) => !p.active);
     if (!slot) return null;
+
     slot.active = true;
     slot.kind = kind;
     slot.x = x; slot.y = y; slot.z = z;
+    slot.baseX = x;
     slot.vx = vx; slot.vz = vz;
     slot.damage = damage; slot.colorHex = colorHex;
     slot.homing = homing; slot.pierce = pierce;
     slot.launchTimer = launchBoost ? 0.22 : 0;
     slot.targetVz = launchBoost ? (targetVz || vz * 2.15) : vz;
     slot.isBeam = Boolean(isBeam);
+    slot.age = 0;
+    slot.trailCd = 0;
+    slot.baseScale = scale;
+    slot.extraRx = 0;
 
-    const resolvedKey = spriteKey || (kind === 'side' ? 'proj_std_02_rocket' : (kind === 'drone' ? 'proj_vip_01_plasma_bolt' : 'proj_std_01_bullet'));
-    const spriteMat = getProjectileSpriteMaterial(resolvedKey);
-    const useSprite = Boolean(spriteMat && spriteMat.userData.ready);
-
-    slot.spin = (useSprite && SPINNING_SPRITES.has(resolvedKey)) ? 11.5 : 0;
-    slot.mesh.position.set(x, y, z);
-    slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
-    slot.spriteMesh.rotation.set(0, 0, 0);
-
-    if (useSprite) {
-      slot.spriteMesh.material = spriteMat;
-      slot.spriteMesh.visible = true;
-      slot.coreMesh.visible = false;
-      const s = kind === 'drone' ? scale * 0.84 : scale;
-      slot.mesh.scale.set(s * (isBeam ? 0.88 : 1.0), s, s * stretchZ);
+    if (kind === 'side') {
+      // Heavy Side Missiles keep crisp .webp sprites + dynamic ribbon trails & Launch Boost!
+      const resolvedKey = spriteKey || 'proj_std_02_rocket';
+      const spriteMat = getProjectileSpriteMaterial(resolvedKey);
+      const useSprite = Boolean(spriteMat && spriteMat.userData.ready);
+      slot.spin = (useSprite && SPINNING_SPRITES.has(resolvedKey)) ? 11.5 : 0;
+      slot.waveAmp = 0;
+      slot.expandRate = 0;
+      slot.mesh.position.set(x, y, z);
+      slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
+      slot.spriteMesh.rotation.set(0, 0, 0);
+      if (useSprite) {
+        slot.spriteMesh.material = spriteMat;
+        slot.spriteMesh.visible = true;
+        slot.coreMesh.visible = false;
+        slot.mesh.scale.set(scale, scale, scale * stretchZ);
+      } else {
+        slot.spriteMesh.visible = false;
+        slot.coreMesh.visible = true;
+        slot.coreMesh.material = this._getBasicMat(colorHex);
+        slot.mesh.scale.setScalar(scale);
+      }
+      if (launchBoost) this.spawnSmoke(x, y, z + 0.35, false, 0.56);
     } else {
-      slot.spriteMesh.visible = false;
-      slot.coreMesh.visible = true;
-      slot.coreMesh.material = this._getBasicMat(colorHex);
-      if (kind === 'side') slot.mesh.scale.setScalar(scale);
-      else slot.mesh.scale.set(scale * 0.85, scale * 0.85, scale * 1.15 * stretchZ);
-    }
+      // Fast Primary & Drone Weapons -> True 3D Volumetric Luminous Rigs!
+      const style = resolveLuminousStyle(familyId);
+      slot.style = style;
+      slot.tracerRig.visible = style === 'tracer';
+      slot.shardRig.visible = style === 'shard';
+      slot.orbRig.visible = style === 'orb';
+      slot.waveRig.visible = style === 'wave';
 
-    if (launchBoost) {
-      this.spawnSmoke(x, y, z + 0.35, false, 0.56);
+      const auraMat = this._getStreakAddMat(colorHex);
+      const addMat = this._getAddBasicMat(colorHex);
+
+      if (style === 'tracer') {
+        slot.activeRig = slot.tracerRig;
+        slot.tJacket.material = addMat;
+        slot.tAuraH.material = auraMat;
+        slot.tAuraV.material = auraMat;
+        slot.spin = 0;
+        slot.waveAmp = 0;
+        slot.expandRate = 0;
+      } else if (style === 'shard') {
+        slot.activeRig = slot.shardRig;
+        slot.sOuter.material = addMat;
+        slot.sAuraH.material = auraMat;
+        slot.sAuraV.material = auraMat;
+        slot.spin = 9.5;
+        slot.waveAmp = 0;
+        slot.expandRate = 0;
+      } else if (style === 'orb') {
+        slot.activeRig = slot.orbRig;
+        slot.oShell.material = addMat;
+        slot.oGlowH.material = auraMat;
+        slot.oGlowV.material = auraMat;
+        slot.spin = 0;
+        slot.waveAmp = waveAmp;
+        slot.waveFreq = waveFreq;
+        slot.wavePhase = waveSign >= 0 ? 0 : Math.PI;
+        slot.expandRate = 0;
+      } else {
+        // Expanding 3D Sonic / Void Crescent Wave!
+        slot.activeRig = slot.waveRig;
+        slot.wAura.material = addMat;
+        slot.spin = 0;
+        slot.waveAmp = 0;
+        slot.expandRate = 2.65;
+        slot.extraRx = 0.45;
+      }
+
+      slot.mesh.position.set(x, y, z);
+      slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
+      slot.activeRig.rotation.set(0, 0, 0);
+      const s = kind === 'drone' ? scale * 0.84 : scale;
+      slot.baseScale = s;
+      if (style === 'wave') {
+        slot.mesh.scale.set(s * 0.85, s, s * 0.95);
+      } else {
+        slot.mesh.scale.set(s, s, s * stretchZ);
+      }
     }
 
     slot.mesh.visible = true;
     return slot;
+  }
+
+  spawnTrailRibbon(x, y, z, rotY, colorHex, width = 1.0, length = 1.0, maxLife = 0.13) {
+    const slot = this._trailsPool.find((t) => !t.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.baseW = width;
+    slot.baseL = length;
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = 0.72;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.set(0, rotY, 0);
+    slot.mesh.scale.set(width, 1, length);
+    slot.mesh.visible = true;
+  }
+
+  spawnShellCasing(x, y, z, sideSign = 1) {
+    if (this.quality?.id === 'medium' && Math.random() < 0.5) return;
+    const slot = this._casingsPool.find((c) => !c.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.bounced = false;
+    slot.life = 0.52;
+    slot.vx = sideSign * (2.6 + Math.random() * 2.2);
+    slot.vy = 2.8 + Math.random() * 1.8;
+    slot.vz = 1.5 + Math.random() * 2.5;
+    slot.vrx = 18 + Math.random() * 14;
+    slot.vrz = 14 + Math.random() * 12;
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    slot.mesh.visible = true;
+  }
+
+  spawnImpactRing(x, y, z, colorHex = 0xfde047, scale = 1.0) {
+    const slot = this._impactRings.find((r) => !r.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.life = 0.14;
+    slot.maxLife = 0.14;
+    slot.maxScale = 1.45 * scale;
+    slot.rMat.color.setHex(colorHex);
+    slot.rMat.opacity = 0.95;
+    slot.dMat.color.setHex(0xffffff);
+    slot.dMat.opacity = 0.92;
+    slot.mesh.position.set(x, y, z);
+    slot.rMesh.scale.setScalar(0.35 * scale);
+    slot.dMesh.scale.setScalar(0.95 * scale);
+    slot.mesh.visible = true;
   }
 
   spawnOverchargeBlast({ x, y, z, vz = -40, damage, colorHex = 0x38bdf8, chargeRatio = 1.0, overchargeKey = 'oc_01_ballistic', critical = false }) {
@@ -735,6 +1186,7 @@ export class Vfx3D {
     slot.damage = damage;
     slot.colorHex = colorHex;
     slot.pierce = 99;
+    slot.trailCd = 0;
     slot.hitIds.clear();
 
     const mat = getOverchargeSpriteMaterial(overchargeKey);
@@ -854,11 +1306,13 @@ export class Vfx3D {
     const slot = this.flashes.find((f) => !f.active);
     if (!slot) return;
     slot.active = true;
-    slot.life = 0.05; slot.maxLife = 0.05;
+    slot.life = 0.055; slot.maxLife = 0.055;
     slot.mat.color.setHex(colorHex);
-    slot.mat.opacity = 0.92;
+    slot.mat.opacity = 0.96;
     slot.mesh.position.set(x, y, z);
-    slot.mesh.scale.set(scale, scale, 1);
+    slot.mesh.rotation.set(0, 0, Math.random() * Math.PI);
+    const s = scale * (0.85 + Math.random() * 0.25);
+    slot.mesh.scale.set(s, s, s);
     slot.mesh.visible = true;
   }
 
@@ -955,13 +1409,14 @@ export class Vfx3D {
     for (const p of this.projectiles) {
       if (!p.active) continue;
       const stepDt = p.friendly ? dt : dt * timeSlowFactor;
+      p.age = (p.age || 0) + stepDt;
 
       if (p.friendly && p.homing) {
         let tgt = (boss && boss.active) ? { x: boss.x, z: boss.z } : null;
         if (!tgt) {
           let bestD = 32;
           for (const e of enemies) {
-            if (!e.active || e.civilian || e.z > p.z) continue;
+            if (!e.active || e.civilian || e.rescue || e.z > p.z) continue;
             const d = Math.hypot(e.x - p.x, e.z - p.z);
             if (d < bestD) { bestD = d; tgt = e; }
           }
@@ -973,38 +1428,120 @@ export class Vfx3D {
         if (!p.spin) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
       }
 
-      if (p.spin && p.spriteMesh) {
-        p.spriteMesh.rotation.y += p.spin * dt;
+      // Spin crystal shards (Z-roll) or enemy plasma orbs (Y-spin)
+      if (p.spin) {
+        if (p.friendly && p.kind !== 'side' && p.activeRig) {
+          p.activeRig.rotation.z += p.spin * dt;
+        } else if (p.spriteMesh) {
+          p.spriteMesh.rotation.y += p.spin * dt;
+        }
       }
 
+      // Side Missile Launch Boost Acceleration
       if (p.friendly && p.launchTimer > 0) {
         p.launchTimer -= stepDt;
-        if (p.launchTimer <= 0) {
-          p.vz = p.targetVz;
-        }
+        if (p.launchTimer <= 0) p.vz = p.targetVz;
       } else if (p.friendly && p.kind === 'side' && p.targetVz && Math.abs(p.vz - p.targetVz) > 0.5) {
         p.vz += (p.targetVz - p.vz) * Math.min(1, 9.0 * stepDt);
       }
 
-      p.x += p.vx * stepDt;
-      p.z += p.vz * stepDt;
+      // Advance position (with optional Sinusoidal DNA-Braid Wave for Plasma / Volt / Nova!)
+      if (p.friendly && p.waveAmp > 0) {
+        p.baseX += p.vx * stepDt;
+        const prevX = p.x;
+        p.x = p.baseX + Math.sin(p.age * p.waveFreq + p.wavePhase) * p.waveAmp;
+        p.z += p.vz * stepDt;
+        const instVx = stepDt > 0 ? (p.x - prevX) / stepDt : p.vx;
+        p.mesh.rotation.y = Math.atan2(-instVx, -p.vz);
+      } else {
+        p.x += p.vx * stepDt;
+        p.z += p.vz * stepDt;
+      }
       p.mesh.position.set(p.x, p.y, p.z);
 
-      if (!p.friendly && p.spriteKey === 'eproj_02_heli_rocket' && Math.random() < 0.22) {
-        this.spawnSmoke(p.x, p.y, p.z - 0.55, false, 0.44);
+      // Dynamic Wave Expansion for Sonic / Void Crescents!
+      if (p.friendly && p.expandRate > 0) {
+        const wGrow = Math.min(2.35, 0.85 + p.age * p.expandRate);
+        p.mesh.scale.x = p.baseScale * wGrow;
+        p.extraRx = 0.55 * wGrow;
       }
 
-      if (p.friendly && p.kind === 'side' && Math.random() < 0.16) {
-        this.spawnSmoke(p.x, p.y, p.z + 0.5, false, 0.48);
-      }
-      if (p.friendly && p.kind === 'overcharge') {
-        if (Math.random() < 0.65) this.spawnSparks(p.x, p.y, p.z + 1.5, p.colorHex, 1);
+      // Dynamic Fading Ribbon Trails behind fast orbs, side missiles & overcharge warheads!
+      if (p.friendly) {
+        p.trailCd -= stepDt;
+        if (p.trailCd <= 0) {
+          if (p.kind === 'overcharge') {
+            p.trailCd = 0.028;
+            this.spawnTrailRibbon(p.x, p.y, p.z + 1.4, 0, p.colorHex, 2.35, 2.4, 0.22);
+            if (Math.random() < 0.55) this.spawnSparks(p.x, p.y, p.z + 1.6, p.colorHex, 1);
+          } else if (p.kind === 'side') {
+            p.trailCd = 0.032;
+            this.spawnTrailRibbon(p.x, p.y, p.z + 0.55, p.mesh.rotation.y, p.colorHex, 0.95, 1.35, 0.16);
+            if (Math.random() < 0.28) this.spawnSmoke(p.x, p.y, p.z + 0.65, false, 0.45);
+          } else if (p.style === 'orb' || p.style === 'shard') {
+            p.trailCd = 0.036;
+            this.spawnTrailRibbon(p.x, p.y, p.z + 0.45, p.mesh.rotation.y, p.colorHex, 0.72, 1.15, 0.12);
+          } else if (p.style === 'tracer') {
+            p.trailCd = 0.044;
+            this.spawnTrailRibbon(p.x, p.y, p.z + 0.75, p.mesh.rotation.y, p.colorHex, 0.52, 1.25, 0.09);
+          }
+        }
+      } else if (p.spriteKey === 'eproj_02_heli_rocket' && Math.random() < 0.22) {
+        this.spawnSmoke(p.x, p.y, p.z - 0.55, false, 0.44);
       }
 
       if (p.z < -88 || p.z > 22 || Math.abs(p.x) > 12) {
         p.active = false;
         p.mesh.visible = false;
       }
+    }
+
+    // Update Fading Ribbon Trails
+    for (const tr of this._trailsPool) {
+      if (!tr.active) continue;
+      tr.life -= dt;
+      const ratio = Math.max(0, tr.life / tr.maxLife);
+      tr.mat.opacity = ratio * 0.72;
+      tr.mesh.scale.set(tr.baseW * (0.35 + ratio * 0.65), 1, tr.baseL);
+      if (tr.life <= 0) { tr.active = false; tr.mesh.visible = false; }
+    }
+
+    // Update Spinning Brass Shell Casings
+    for (const cs of this._casingsPool) {
+      if (!cs.active) continue;
+      cs.life -= dt;
+      cs.vy -= 18 * dt;
+      cs.mesh.position.x += cs.vx * dt;
+      cs.mesh.position.y += cs.vy * dt;
+      cs.mesh.position.z += (cs.vz + worldSpeed * 0.35) * dt;
+      if (cs.mesh.position.y <= 0.10) {
+        cs.mesh.position.y = 0.10;
+        if (!cs.bounced) { cs.bounced = true; cs.vy = Math.abs(cs.vy) * 0.38; cs.vx *= 0.65; }
+        else { cs.vy = 0; cs.vx *= 0.85; }
+      }
+      cs.mesh.rotation.x += cs.vrx * dt;
+      cs.mesh.rotation.z += cs.vrz * dt;
+      if (cs.life <= 0) { cs.active = false; cs.mesh.visible = false; }
+    }
+
+    // Update Crisp Expanding Impact Rings
+    for (const ir of this._impactRings) {
+      if (!ir.active) continue;
+      ir.life -= dt;
+      const t = 1 - Math.max(0, ir.life / ir.maxLife);
+      ir.rMesh.scale.setScalar(0.35 + t * ir.maxScale);
+      ir.rMat.opacity = Math.max(0, 1 - t);
+      ir.dMesh.scale.setScalar(Math.max(0.05, 0.95 * (1 - t * 1.4)));
+      ir.dMat.opacity = Math.max(0, 1 - t * 1.6);
+      if (ir.life <= 0) { ir.active = false; ir.mesh.visible = false; }
+    }
+
+    // Update Chain-Lightning Arcs
+    for (const a of this.lightningArcs) {
+      if (!a.active) continue;
+      a.life -= dt;
+      a.mat.opacity = Math.max(0, a.life / a.maxLife);
+      if (a.life <= 0) { a.active = false; a.mesh.visible = false; }
     }
 
     for (const f of this.flashes) {
