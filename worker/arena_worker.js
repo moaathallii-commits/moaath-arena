@@ -195,6 +195,72 @@ async function getPlayer(env, uid) {
   return normalizePlayerState(uid, raw, generateReferralCode);
 }
 
+/**
+ * Server-Authoritative Anti-Clock-Tamper Energy Regeneration (1 free attempt / 60 min, cap 6/6)
+ * Always uses Cloudflare edge Date.now() — phone clock changes have ZERO effect!
+ */
+async function syncPlayerEnergy(env, liveCfg, uid, player) {
+  const now = Date.now();
+  const maxFree = Number(liveCfg.energy_max_free ?? 6);
+  const regenMs = Number(liveCfg.energy_regen_ms ?? 3600000);
+  const tzOffset = Number(liveCfg.referral_tz_offset_hours ?? 3);
+  const { dayKey } = getSyriaDateInfo(now, tzOffset);
+
+  let energy = Math.max(0, Math.floor(Number(player.energy ?? maxFree)));
+  let updatedAt = Number(player.energyUpdatedAt || now);
+  if (updatedAt > now) updatedAt = now;
+  let changed = false;
+
+  if (energy < maxFree) {
+    const elapsed = Math.max(0, now - updatedAt);
+    const gained = Math.floor(elapsed / regenMs);
+    if (gained > 0) {
+      energy = Math.min(maxFree, energy + gained);
+      updatedAt = energy >= maxFree ? now : (updatedAt + gained * regenMs);
+      changed = true;
+    }
+  } else if (now - updatedAt > regenMs) {
+    updatedAt = now;
+    changed = true;
+  }
+
+  let purchasesToday = Number(player.energyPurchasesToday || 0);
+  let purchaseDay = player.energyPurchaseDay || dayKey;
+  if (purchaseDay !== dayKey) { purchasesToday = 0; purchaseDay = dayKey; changed = true; }
+
+  let adsToday = Number(player.energyAdsToday || 0);
+  let adDay = player.energyAdDay || dayKey;
+  if (adDay !== dayKey) { adsToday = 0; adDay = dayKey; changed = true; }
+
+  if (changed) {
+    const patch = {
+      energy,
+      energyUpdatedAt: updatedAt,
+      energyPurchasesToday: purchasesToday,
+      energyPurchaseDay: purchaseDay,
+      energyAdsToday: adsToday,
+      energyAdDay: adDay
+    };
+    await fbPatch(env, `players/${uid}`, patch);
+    Object.assign(player, patch);
+  }
+  return { energy, updatedAt, dayKey, maxFree, regenMs, now };
+}
+
+function calcWorkerEnergyPricing(player) {
+  const chapter = Math.max(1, Math.ceil((Number(player.campaignStage) || 1) / 5));
+  const baseSingle = Math.min(55, 15 + (chapter - 1) * 5);
+  const dailyCount = Math.max(0, Math.floor(Number(player.energyPurchasesToday || 0)));
+  const mult = 1 + 0.25 * dailyCount;
+  return {
+    chapter,
+    baseSingle,
+    dailyCount,
+    price1: Math.round(baseSingle * mult),
+    price5: Math.round(baseSingle * 4.3 * mult)
+  };
+}
+
 /* ============================================================================
  * SMART 2% REFERRAL ENGINE — ANTI-ABUSE + MIDNIGHT SYRIA SETTLEMENT
  * ========================================================================== */
@@ -457,6 +523,7 @@ async function handleRequest(request, env) {
           player = await getPlayer(env, uid);
         } catch { /* non-blocking */ }
       }
+      await syncPlayerEnergy(env, liveCfg, uid, player);
       return jsonRes({ ok: true, player, serverTimeMs: Date.now() });
     }
 
@@ -720,14 +787,69 @@ async function handleRequest(request, env) {
       return jsonRes({ ok: true, txId, receipt });
     }
 
-    // --- RUNS: START / REVIVE / SUBMIT ---
+    // --- ENERGY: BUY EXTRA ATTEMPTS (Chapter + 25% Daily Escalation) & AD REFILL ---
+    if (path === '/api/energy/buy' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const qty = Number(body.qty) === 5 ? 5 : 1;
+      const sync = await syncPlayerEnergy(env, liveCfg, uid, player);
+      const pricing = calcWorkerEnergyPricing(player);
+      const cost = qty === 5 ? pricing.price5 : pricing.price1;
+      if (player.coins < cost) {
+        return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', cost, have: player.coins, pricing, serverTimeMs: sync.now }, 400);
+      }
+      const nextCoins = player.coins - cost;
+      const nextEnergy = player.energy + qty;
+      const nextPurchases = (player.energyPurchasesToday || 0) + 1;
+      const patch = {
+        coins: nextCoins,
+        energy: nextEnergy,
+        energyUpdatedAt: nextEnergy >= sync.maxFree ? sync.now : player.energyUpdatedAt,
+        energyPurchasesToday: nextPurchases,
+        energyPurchaseDay: sync.dayKey
+      };
+      await fbPatch(env, `players/${uid}`, patch);
+      Object.assign(player, patch);
+      return jsonRes({ ok: true, qty, cost, player, serverTimeMs: Date.now() });
+    }
+
+    if (path === '/api/energy/ad-refill' && method === 'POST') {
+      const sync = await syncPlayerEnergy(env, liveCfg, uid, player);
+      const adMax = Number(liveCfg.energy_ad_daily_max ?? 3);
+      if ((player.energyAdsToday || 0) >= adMax) {
+        return jsonRes({ ok: false, error: 'AD_LIMIT_REACHED', adMax, serverTimeMs: sync.now }, 400);
+      }
+      const nextEnergy = player.energy + 1;
+      const nextAds = (player.energyAdsToday || 0) + 1;
+      const patch = {
+        energy: nextEnergy,
+        energyUpdatedAt: nextEnergy >= sync.maxFree ? sync.now : player.energyUpdatedAt,
+        energyAdsToday: nextAds,
+        energyAdDay: sync.dayKey
+      };
+      await fbPatch(env, `players/${uid}`, patch);
+      Object.assign(player, patch);
+      return jsonRes({ ok: true, added: 1, player, serverTimeMs: Date.now() });
+    }
+
+    // --- RUNS: START (Server-Authoritative 1 Energy Deduct) / REVIVE / SUBMIT ---
     if (path === '/api/run/start' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const mode = String(body.mode || 'campaign');
       const stage = Math.max(1, Math.min(70, Math.floor(Number(body.stage || 1))));
+      const sync = await syncPlayerEnergy(env, liveCfg, uid, player);
+      if (player.energy < 1) {
+        return jsonRes({ ok: false, error: 'NO_ENERGY', player, serverTimeMs: sync.now }, 400);
+      }
+      const wasFull = player.energy >= sync.maxFree;
+      const nextEnergy = player.energy - 1;
+      const nextUpdatedAt = wasFull ? sync.now : player.energyUpdatedAt;
+      await fbPatch(env, `players/${uid}`, { energy: nextEnergy, energyUpdatedAt: nextUpdatedAt });
+      player.energy = nextEnergy;
+      player.energyUpdatedAt = nextUpdatedAt;
+
       const runId = generateUid('run');
-      await fbPut(env, `active_runs/${uid}/${runId}`, { runId, uid, mode, stage, startedAt: Date.now(), revived: false, submitted: false });
-      return jsonRes({ ok: true, runId, stage, mode });
+      await fbPut(env, `active_runs/${uid}/${runId}`, { runId, uid, mode, stage, startedAt: sync.now, revived: false, submitted: false });
+      return jsonRes({ ok: true, runId, stage, mode, player, serverTimeMs: sync.now });
     }
 
     if (path === '/api/run/revive' && method === 'POST') {
@@ -785,7 +907,7 @@ async function handleRequest(request, env) {
       const tacticsRank = Number(cmdOwned?.tree?.tactics || 0);
       const coinMult = (cmdDef?.passive?.coinsMult || 1.0) * (1 + tacticsRank * 0.06);
 
-      const keepRatio = Number(liveCfg.defeat_keep_coins_ratio ?? 0.75);
+      const keepRatio = Number(liveCfg.defeat_keep_coins_ratio ?? 0.25);
       const roadAwarded = Math.round((victory ? clampedCollected : Math.floor(clampedCollected * keepRatio)) * coinMult);
       const stageCoinsAwarded = Math.round(stageClearBonus * coinMult) + roadAwarded;
 
