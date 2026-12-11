@@ -57,6 +57,21 @@ export class ShopUI {
 
       <div id="shop-toast" class="form-msg"></div>
 
+      <div class="shop-instant-card shop-energy-card">
+        <div class="instant-head">
+          <div class="shop-energy-icon">⚡</div>
+          <div>
+            <h3>${t('energyModalTitle')} (<span dir="ltr">${api.getEnergyState().energy}/${api.getEnergyState().maxFree}</span>)</h3>
+            <p class="panel-sub">${t('energyRuleDesc')}</p>
+            <div class="cyan" style="font-size:11.5px;font-weight:800">${t('chapterLabel')} ${api.getEnergyState().pricing.chapter} • ${t('energyDailyBuys')}: <strong dir="ltr">${api.getEnergyState().purchasesToday}</strong></div>
+          </div>
+        </div>
+        <div class="dock-actions-row" style="margin-top:10px">
+          <button class="btn-3d btn-3d-gold" id="btn-shop-en-1">${t('energyBuy1')} (<span dir="ltr">${api.getEnergyState().pricing.price1.toLocaleString('en-US')}</span>)</button>
+          <button class="btn-3d btn-3d-purple" id="btn-shop-en-5">${t('energyBuy5')} (<span dir="ltr">${api.getEnergyState().pricing.price5.toLocaleString('en-US')}</span>)</button>
+        </div>
+      </div>
+
       <div class="shop-instant-card">
         <div class="instant-head">
           <img src="assets/pickups/pk_instant_charge.webp" alt="Instant Charge" />
@@ -82,6 +97,15 @@ export class ShopUI {
       const el = document.getElementById('shop-toast');
       if (el) { el.className = `form-msg ${ok ? 'ok' : 'err'}`; el.textContent = msg; }
     };
+
+    document.getElementById('btn-shop-en-1')?.addEventListener('click', async () => {
+      try { await api.buyEnergy(1); audio.playUpgrade(); showToast(t('energyAddedOk'), true); this.render(); }
+      catch (err) { showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message); }
+    });
+    document.getElementById('btn-shop-en-5')?.addEventListener('click', async () => {
+      try { await api.buyEnergy(5); audio.playUpgrade(); showToast(t('energyAddedOk'), true); this.render(); }
+      catch (err) { showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message); }
+    });
 
     document.getElementById('btn-buy-ic-1')?.addEventListener('click', async () => {
       try {

@@ -6,7 +6,7 @@
  */
 import { t, localizeName, localizeTier, getLang } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs, getWeaponCombatStats } from '../config/catalog.js';
+import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
@@ -146,7 +146,11 @@ export class GarageUI {
     }
 
     if (patEl) {
-      if (sel && sel.slot === 'drone') {
+      if (sel && sel.slot === 'car') {
+        const ocP = getCarOverchargeProfile(sel);
+        patEl.innerHTML = `⚡ ${isAr ? ocP.nameAr : ocP.nameEn}`;
+        patEl.classList.remove('hidden');
+      } else if (sel && sel.slot === 'drone') {
         const pct = Math.round((sel.stats?.interceptChance || 0.25) * 100);
         patEl.innerHTML = `${t('droneSupportTag')} • <span dir="ltr">${pct}%</span>`;
         patEl.classList.remove('hidden');
@@ -213,18 +217,33 @@ export class GarageUI {
         : `<span class="cmp-pill down" dir="ltr">▼ ${deltaPct}%</span>`)
       : '';
 
+    const curEvo = getEvolutionTier(lv);
+    const nextLvEvo = getEvolutionTier(lv + 1);
+    const willEvolveNext = owned && (nextLvEvo.stage > curEvo.stage || nextLvEvo.prestigeRank > curEvo.prestigeRank);
+    const evoPct = Math.round(Math.min(1, Math.max(0, curEvo.progressRatio)) * 100);
+    const evoStepText = `${curEvo.label} ${arrowChar} ${curEvo.nextLabel} (${t('levelShort')} ${curEvo.nextEvoLv})`;
+
     dock.innerHTML = `
       <div class="dock-meta-row">
         <div class="dock-title-grp">
           <span class="tier-pill-tag ${sel.tier}">${localizeTier(sel.tier)}</span>
           <strong>${localizeName(sel)}</strong>
-          ${owned ? `<span class="dock-lv">${t('levelShort')} ${lv}</span>` : ''}
+          ${owned ? `<span class="dock-lv">${t('levelShort')} ${lv}</span><span class="evo-badge-pill ${curEvo.isPrestige ? 'prestige' : ''}" style="border-color:${curEvo.auraHex};color:${curEvo.auraHex}" dir="ltr">${curEvo.label}</span>` : ''}
         </div>
         <div class="dock-stat-grp">
           <span>${statHtml}</span>
           ${cmpHtml}
         </div>
       </div>
+      ${owned ? `
+        <div class="evo-progress-wrap">
+          <div class="evo-prog-head">
+            <span>✨ ${t('evoNextLbl')}: <strong dir="ltr">${evoStepText}</strong></span>
+            <span dir="ltr">${lv}/${curEvo.nextEvoLv}</span>
+          </div>
+          <div class="evo-prog-track"><div class="evo-prog-fill" style="width:${evoPct}%;background:${curEvo.auraHex}"></div></div>
+        </div>
+      ` : ''}
       ${(sel.perkAr || sel.perkEn) ? `
         <div class="dock-perk-pill tier-${sel.tier}">
           ✦ ${isAr ? (sel.perkAr || sel.perkEn) : (sel.perkEn || sel.perkAr)}
@@ -233,8 +252,8 @@ export class GarageUI {
 
       <div class="dock-actions-row">
         ${owned ? `
-          <button class="btn-3d btn-3d-gold ${canAffordUp ? 'pulse-glow' : ''}" data-dock-act="upgrade" data-id="${sel.id}">
-            <span>${t('upgrade')}</span>
+          <button class="btn-3d ${willEvolveNext ? 'btn-3d-evo' : 'btn-3d-gold'} ${canAffordUp ? 'pulse-glow' : ''}" data-dock-act="upgrade" data-id="${sel.id}">
+            <span>${willEvolveNext ? `⚡ ${t('evoUpgradeBtn')} ${nextLvEvo.label}!` : t('upgrade')}</span>
             <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(upCost)}</span>
           </button>
           <button class="btn-3d btn-3d-cyan" data-dock-act="equip" data-id="${sel.id}" ${isEquipped ? 'disabled' : ''}>
@@ -272,7 +291,18 @@ export class GarageUI {
         const id = btn.dataset.id;
         try {
           if (act === 'equip') { await api.equipItem(id); audio.playCoin(); }
-          else if (act === 'upgrade') { await api.upgradeItem(id); audio.playUpgrade(); }
+          else if (act === 'upgrade') {
+            const oldLv = api.player?.owned?.[id]?.level || 1;
+            const oldEvo = getEvolutionTier(oldLv);
+            await api.upgradeItem(id);
+            const newLv = api.player?.owned?.[id]?.level || (oldLv + 1);
+            const newEvo = getEvolutionTier(newLv);
+            audio.playUpgrade();
+            if (newEvo.stage > oldEvo.stage || newEvo.prestigeRank > oldEvo.prestigeRank) {
+              this.previewRenderer?.triggerEvolutionBurst?.(newEvo.label, newEvo.auraHex);
+              showToast(`✨ ${t('evoUnlockedToast')} ${newEvo.label}!`, true);
+            }
+          }
           else if (act === 'buy') { await api.buyItem(id); audio.playUpgrade(); }
           else if (act === 'salvage') { this._openSalvageModal(id); }
           else if (act === 'test-drive') { await api.activateTestDrive(id); audio.playUpgrade(); showToast(t('testDriveActivated'), true); }
@@ -336,7 +366,7 @@ export class GarageUI {
             <div class="tile-name">${localizeName(it)}</div>
             <div class="tile-sub">
               ${owned
-                ? `<span class="cyan">${t('levelShort')} ${lv}</span>`
+                ? `<span class="cyan">${t('levelShort')} ${lv}</span>${lv >= 5 ? ` <span class="tile-evo-tag" style="color:${getEvolutionTier(lv).auraHex}" dir="ltr">${getEvolutionTier(lv).shortLabel}</span>` : ''}`
                 : `<span class="gold tile-coin-tag" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(it.coinPrice)}</span>`
               }
             </div>

@@ -39,6 +39,7 @@ export class AppUI {
     this.viewChapter = 1;
     this.authMode = 'register';
     this.hangarRenderer = null;
+    this.energyTickId = null;
 
     this._bindGlobalControls();
 
@@ -75,6 +76,13 @@ export class AppUI {
       audio.playClick();
       this.switchTab('shop');
     });
+    document.getElementById('btn-top-energy')?.addEventListener('click', () => {
+      audio.playClick();
+      this.openEnergyModal();
+    });
+    if (!this.energyTickId) {
+      this.energyTickId = setInterval(() => this._updateEnergyTopBar(), 1000);
+    }
     document.getElementById('btn-top-settings')?.addEventListener('click', () => {
       audio.playClick();
       this.openSettingsModal(true);
@@ -191,6 +199,7 @@ export class AppUI {
 
     const coinsEl = document.getElementById('top-coins');
     if (coinsEl) coinsEl.textContent = (p?.coins ?? 0).toLocaleString('en-US');
+    this._updateEnergyTopBar();
 
     // Bottom Nav labels + FTUE upgrade indicator
     document.querySelector('[data-tab="home"] .nav-lbl').textContent = t('navHome');
@@ -369,7 +378,129 @@ export class AppUI {
     await this.game.startPrologue();
   }
 
+  _fmtCountdown(ms) {
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  _updateEnergyTopBar() {
+    const st = api.getEnergyState();
+    const valEl = document.getElementById('top-energy-val');
+    const tmrEl = document.getElementById('top-energy-timer');
+    const capEl = document.getElementById('btn-top-energy');
+    if (valEl) valEl.textContent = `${st.energy}/${st.maxFree}`;
+    if (capEl) capEl.classList.toggle('empty', st.energy <= 0);
+    if (tmrEl) {
+      if (st.energy < st.maxFree) {
+        tmrEl.textContent = st.offlineLocked ? 'SYNC' : this._fmtCountdown(st.nextInMs);
+        tmrEl.classList.remove('hidden');
+      } else {
+        tmrEl.classList.add('hidden');
+      }
+    }
+    const modal = document.getElementById('modal-energy');
+    if (modal && !modal.classList.contains('hidden')) {
+      this._renderEnergyModalBody();
+    }
+  }
+
+  openEnergyModal(reasonMsg = '') {
+    const modal = document.getElementById('modal-energy');
+    if (!modal) return;
+    this._renderEnergyModalBody(reasonMsg);
+    modal.classList.remove('hidden');
+  }
+
+  _renderEnergyModalBody(reasonMsg = '') {
+    const st = api.getEnergyState();
+    const titleEl = document.getElementById('energy-modal-title');
+    const statusEl = document.getElementById('energy-modal-status');
+    const ruleEl = document.getElementById('energy-modal-rule');
+    const msgEl = document.getElementById('energy-modal-msg');
+    const btn1 = document.getElementById('btn-energy-buy-1');
+    const btn5 = document.getElementById('btn-energy-buy-5');
+    const btnAd = document.getElementById('btn-energy-ad');
+    const btnClose = document.getElementById('btn-energy-close');
+
+    if (titleEl) titleEl.textContent = t('energyModalTitle');
+    if (statusEl) {
+      const nextTxt = st.energy >= st.maxFree
+        ? t('energyFullLbl')
+        : (st.offlineLocked ? t('energyOfflineSync') : `${t('energyNextFree')}: <strong dir="ltr">${this._fmtCountdown(st.nextInMs)}</strong>`);
+      statusEl.innerHTML = `
+        <div class="energy-big-count" dir="ltr">⚡ ${st.energy} / ${st.maxFree}</div>
+        <div class="energy-next-sub">${nextTxt}</div>
+      `;
+    }
+    if (ruleEl) {
+      const dailyPct = Math.round((st.pricing.dailyMult - 1) * 100);
+      const dailyTag = dailyPct > 0 ? ` • +${dailyPct}% ${t('energyDailyScaleTag')}` : '';
+      ruleEl.textContent = `${t('energyRuleDesc')} (${t('chapterLabel')} ${st.pricing.chapter}${dailyTag})`;
+    }
+    if (msgEl && reasonMsg) {
+      msgEl.className = 'form-msg err';
+      msgEl.textContent = reasonMsg;
+    } else if (msgEl && !reasonMsg && msgEl.className === 'form-msg') {
+      msgEl.textContent = '';
+    }
+
+    if (btn1) {
+      btn1.innerHTML = `${t('energyBuy1')} — <span dir="ltr">${st.pricing.price1.toLocaleString('en-US')}</span> ${t('coinUnit')}`;
+      btn1.onclick = async () => {
+        try {
+          await api.buyEnergy(1);
+          audio.playUpgrade();
+          if (msgEl) { msgEl.className = 'form-msg ok'; msgEl.textContent = t('energyAddedOk'); }
+          this.refreshAll();
+        } catch (err) {
+          if (msgEl) { msgEl.className = 'form-msg err'; msgEl.textContent = err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message; }
+        }
+      };
+    }
+    if (btn5) {
+      btn5.innerHTML = `${t('energyBuy5')} — <span dir="ltr">${st.pricing.price5.toLocaleString('en-US')}</span> ${t('coinUnit')}`;
+      btn5.onclick = async () => {
+        try {
+          await api.buyEnergy(5);
+          audio.playUpgrade();
+          if (msgEl) { msgEl.className = 'form-msg ok'; msgEl.textContent = t('energyAddedOk'); }
+          this.refreshAll();
+        } catch (err) {
+          if (msgEl) { msgEl.className = 'form-msg err'; msgEl.textContent = err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message; }
+        }
+      };
+    }
+    if (btnAd) {
+      btnAd.disabled = st.adsLeft <= 0;
+      btnAd.textContent = st.adsLeft > 0
+        ? `${t('energyWatchAd')} (${st.adsLeft}/${st.adMax})`
+        : t('energyAdLimitHit');
+      btnAd.onclick = async () => {
+        try {
+          await api.claimAdEnergy();
+          audio.playUpgrade();
+          if (msgEl) { msgEl.className = 'form-msg ok'; msgEl.textContent = t('energyAddedOk'); }
+          this.refreshAll();
+        } catch (err) {
+          if (msgEl) { msgEl.className = 'form-msg err'; msgEl.textContent = t('energyAdLimitHit'); }
+        }
+      };
+    }
+    if (btnClose) {
+      btnClose.textContent = t('close');
+      btnClose.onclick = () => document.getElementById('modal-energy')?.classList.add('hidden');
+    }
+  }
+
   async launchStage(stageNum) {
+    const eState = api.getEnergyState();
+    if (eState.energy < 1) {
+      audio.playClick();
+      this.openEnergyModal(eState.offlineLocked ? t('energyOfflineSync') : t('energyEmptyMsg'));
+      return;
+    }
     audio.unlock();
     this.garageUI.leave();
     this._destroyHangar();
@@ -388,7 +519,7 @@ export class AppUI {
       const sub = (((runRes.stage || 1) - 1) % 5) + 1;
       const stageClearBonus = runRes.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
       const collected = (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0);
-      const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.75);
+      const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
       const roadAwarded = runRes.victory ? collected : Math.floor(collected * keepRatio);
       const firstBossBonus = (runRes.victory && runRes.bossDefeated && runRes.bossId && !api.player?.firstBossKills?.[runRes.bossId])
         ? (75 + (ch - 1) * 20)
@@ -402,10 +533,17 @@ export class AppUI {
       this.hud.showResult(runRes, optimistic);
       api.submitRun(runRes).catch(() => {});
     };
-    await this.game.startStage(stageNum, api.player, '');
-    api.startRun(stageNum, 'campaign').then((rid) => {
-      if (rid && this.game.running) this.game.runId = rid;
-    }).catch(() => {});
+    let runId = '';
+    try {
+      runId = await api.startRun(stageNum, 'campaign');
+    } catch (err) {
+      if (err?.message === 'NO_ENERGY') {
+        this.exitToHome();
+        this.openEnergyModal(t('energyEmptyMsg'));
+        return;
+      }
+    }
+    await this.game.startStage(stageNum, api.player, runId);
   }
 
   exitToHome() {
