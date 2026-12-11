@@ -1,1 +1,79 @@
-
+{
+  "version": "2.1.4",
+  "format": "webp_rgba",
+  "resolution": "256x256",
+  "blending": "NormalBlending",
+  "orientation_note": "Projectiles point horizontally left-to-right (+X); rotateX(-PI/2) + rotateY(+PI/2) aligns nose toward -Z forward.",
+  "projectiles_aaa": {
+    "p3d_01_ballistic_gold": {
+      "path": "assets/sprites/projectiles_aaa/p3d_01_ballistic_gold.webp",
+      "family": "ballistic",
+      "name_ar": "طلقة باليستية ذهبية",
+      "name_en": "Golden Ballistic Tracer",
+      "size_kb": 10.3
+    },
+    "p3d_02_sniper_rail": {
+      "path": "assets/sprites/projectiles_aaa/p3d_02_sniper_rail.webp",
+      "family": "rail_sniper",
+      "name_ar": "سهم قناص رايلغن",
+      "name_en": "Hyper Sniper Rail Dart",
+      "size_kb": 11.1
+    },
+    "p3d_03_fire_phoenix": {
+      "path": "assets/sprites/projectiles_aaa/p3d_03_fire_phoenix.webp",
+      "family": "incendiary",
+      "name_ar": "طائر الفينيق الناري",
+      "name_en": "Blazing Phoenix Firebolt",
+      "size_kb": 12.6
+    },
+    "p3d_04_cryo_crystal": {
+      "path": "assets/sprites/projectiles_aaa/p3d_04_cryo_crystal.webp",
+      "family": "cryo",
+      "name_ar": "بلورة الصقيع الماسية",
+      "name_en": "Cryo Diamond Spear",
+      "size_kb": 12.7
+    },
+    "p3d_05_volt_arc": {
+      "path": "assets/sprites/projectiles_aaa/p3d_05_volt_arc.webp",
+      "family": "volt",
+      "name_ar": "صاعقة فولت تيسلا",
+      "name_en": "Tesla Volt Arc Dart",
+      "size_kb": 12.0
+    },
+    "p3d_06_acid_venom": {
+      "path": "assets/sprites/projectiles_aaa/p3d_06_acid_venom.webp",
+      "family": "bio_acid",
+      "name_ar": "قذيفة السم الزمردي",
+      "name_en": "Bio-Acid Venom Bolt",
+      "size_kb": 16.0
+    },
+    "p3d_07_plasma_star": {
+      "path": "assets/sprites/projectiles_aaa/p3d_07_plasma_star.webp",
+      "family": "plasma",
+      "name_ar": "نواة البلازما الملكية",
+      "name_en": "Royal Plasma Star Orb",
+      "size_kb": 16.5
+    },
+    "p3d_08_sonic_wave": {
+      "path": "assets/sprites/projectiles_aaa/p3d_08_sonic_wave.webp",
+      "family": "sonic",
+      "name_ar": "هلال الموجة الصوتية",
+      "name_en": "Sonic Shockwave Arc",
+      "size_kb": 23.1
+    },
+    "p3d_09_void_crescent": {
+      "path": "assets/sprites/projectiles_aaa/p3d_09_void_crescent.webp",
+      "family": "void",
+      "name_ar": "هلال الثقب الأسود",
+      "name_en": "Void Singularity Crescent",
+      "size_kb": 22.9
+    },
+    "p3d_10_omega_celestial": {
+      "path": "assets/sprites/projectiles_aaa/p3d_10_omega_celestial.webp",
+      "family": "cosmic_omega",
+      "name_ar": "نصل أوميغا الخالد",
+      "name_en": "Cosmic Omega Celestial Lance",
+      "size_kb": 20.0
+    }
+  }
+}
