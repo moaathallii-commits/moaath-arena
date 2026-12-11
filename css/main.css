@@ -971,3 +971,76 @@ html, body {
   border-color: rgba(250, 204, 21, 0.78);
   color: #fef08a;
 }
+
+/* v2.1.5: Top Bar Energy Capsule & Anti-Tamper Refill Modal */
+.top-res-group { display: flex; align-items: center; gap: 6px; }
+.energy-capsule-3d {
+  display: flex; align-items: center; gap: 5px;
+  background: linear-gradient(180deg, #162646, #0b1326);
+  border: 1.5px solid rgba(56, 189, 248, 0.70);
+  border-radius: 999px; padding: 3px 4px 3px 8px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.energy-capsule-3d.empty {
+  border-color: rgba(244, 63, 94, 0.85);
+  background: linear-gradient(180deg, #3b1020, #1a0912);
+}
+.energy-bolt { font-size: 13px; color: var(--cyan); line-height: 1; }
+.energy-capsule-3d.empty .energy-bolt { color: var(--red); }
+.energy-meta { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
+#top-energy-val { font-size: 12px; font-weight: 900; color: #e0f2fe; }
+#top-energy-timer { font-size: 9px; font-weight: 800; color: var(--gold); }
+.energy-plus-btn {
+  width: 21px; height: 21px; border-radius: 50%; border: none;
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  color: #06101e; font-size: 14px; font-weight: 900; line-height: 1;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.energy-modal-card { text-align: center; }
+.energy-modal-icon { font-size: 38px; line-height: 1; margin-bottom: 4px; text-shadow: 0 0 18px rgba(56,189,248,0.8); }
+.energy-status-box {
+  background: rgba(10, 18, 38, 0.85);
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  border-radius: 12px; padding: 10px; margin: 8px 0;
+}
+.energy-big-count { font-size: 24px; font-weight: 900; color: var(--gold); }
+.energy-next-sub { font-size: 11.5px; color: #bae6fd; margin-top: 3px; font-weight: 700; }
+.shop-energy-card { border-color: rgba(56, 189, 248, 0.55) !important; margin-bottom: 10px; }
+.shop-energy-icon {
+  width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 26px;
+  background: linear-gradient(135deg, rgba(56,189,248,0.28), rgba(168,85,247,0.28));
+  border: 1.5px solid rgba(56,189,248,0.65);
+}
+
+/* v2.1.7: Infinite Visual Evolution Badges, Progress Bar & Evolve Button */
+.evo-badge-pill {
+  font-size: 9.5px; font-weight: 900; padding: 1px 6px; border-radius: 999px;
+  border: 1px solid #38bdf8; background: rgba(10, 18, 36, 0.9);
+  letter-spacing: 0.3px; white-space: nowrap;
+}
+.evo-badge-pill.prestige {
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.55);
+  background: linear-gradient(135deg, rgba(250,204,21,0.22), rgba(56,189,248,0.22));
+}
+.evo-progress-wrap {
+  margin: -2px 0 7px; padding: 5px 8px; border-radius: 8px;
+  background: rgba(8, 14, 28, 0.84);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+}
+.evo-prog-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 10px; font-weight: 800; color: #cbd5e1; margin-bottom: 4px;
+}
+.evo-prog-track {
+  height: 5px; width: 100%; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12); overflow: hidden;
+}
+.evo-prog-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+.btn-3d-evo {
+  background: linear-gradient(180deg, #facc15, #ea580c);
+  color: #0b0f19; border: 1.5px solid #fef08a;
+  box-shadow: 0 4px 0 #9a3412, 0 0 18px rgba(250, 204, 21, 0.72);
+}
+.tile-evo-tag { font-size: 9.5px; font-weight: 900; margin-inline-start: 3px; }
