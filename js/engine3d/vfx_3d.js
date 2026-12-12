@@ -413,6 +413,15 @@ export class Vfx3D {
     needleTailGeo.rotateX(-Math.PI / 2);
     const enemyHaloGeo = new THREE.PlaneGeometry(2.15, 2.15);
     enemyHaloGeo.rotateX(-Math.PI / 2);
+    // AAA 3D Side Rocket Geometries (Replaces flat orange circle droplets on side launchers!)
+    const sideBodyGeo = new THREE.CylinderGeometry(0.11, 0.12, 1.05, 8);
+    sideBodyGeo.rotateX(Math.PI / 2);
+    const sideNoseGeo = new THREE.ConeGeometry(0.125, 0.42, 8);
+    sideNoseGeo.rotateX(-Math.PI / 2);
+    const sideFinGeo = new THREE.BoxGeometry(0.40, 0.035, 0.26);
+    const sideFlameGeo = new THREE.ConeGeometry(0.11, 0.72, 6);
+    sideFlameGeo.rotateX(Math.PI / 2);
+    const sideMetalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.22 });
     const orbRimGeo = new THREE.SphereGeometry(0.38, 8, 8);
     const orbMidGeo = new THREE.SphereGeometry(0.28, 8, 8);
     const orbCoreGeo = new THREE.SphereGeometry(0.15, 6, 6);
@@ -463,18 +472,33 @@ export class Vfx3D {
       this.projectiles.push(slot);
     }
 
-    // 2. Pre-allocated Side Weapon Pool (42 slots — High-Contrast NormalBlending .webp + Launch Boost!)
+    // 2. Pre-allocated Side Weapon Pool (42 slots — Real 3D Micro-Missiles + AAA Sprites, Zero-Alloc!)
     this._missilesPool = [];
     for (let i = 0; i < 42; i++) {
       const grp = new THREE.Group();
       const spriteMesh = new THREE.Mesh(missilePlaneGeo, defaultAAAMat);
       const coreMesh = new THREE.Mesh(fallbackCoreGeo, whiteMat);
       coreMesh.visible = false;
-      grp.add(spriteMesh, coreMesh);
+      const missile3DGroup = new THREE.Group();
+      const mBody = new THREE.Mesh(sideBodyGeo, sideMetalMat);
+      const mNoseMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+      const mNose = new THREE.Mesh(sideNoseGeo, mNoseMat);
+      mNose.position.z = -0.72;
+      const mFinH = new THREE.Mesh(sideFinGeo, sideMetalMat);
+      mFinH.position.z = 0.34;
+      const mFinV = new THREE.Mesh(sideFinGeo, sideMetalMat);
+      mFinV.rotation.z = Math.PI / 2;
+      mFinV.position.z = 0.34;
+      const mFlameMat = new THREE.MeshBasicMaterial({ color: 0xffa600, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+      const mFlame = new THREE.Mesh(sideFlameGeo, mFlameMat);
+      mFlame.position.z = 0.85;
+      missile3DGroup.add(mBody, mNose, mFinH, mFinV, mFlame);
+      missile3DGroup.visible = false;
+      grp.add(spriteMesh, coreMesh, missile3DGroup);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, spriteMesh, coreMesh,
+        mesh: grp, spriteMesh, coreMesh, missile3DGroup, mNoseMat, mFlameMat,
         friendly: true, kind: 'side', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf59e0b, homing: false, pierce: 1, spin: 0,
@@ -1036,8 +1060,18 @@ export class Vfx3D {
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
     slot.spriteMesh.rotation.set(0, 0, 0);
 
+    const useSideRocket3D = Boolean(slot.missile3DGroup && kind === 'side' && (spriteKey === 'p3d_01_ballistic_gold' || spriteKey === 'p3d_03_fire_phoenix'));
     const useNeedle3D = Boolean(slot.needleGroup && spriteKey === 'p3d_01_ballistic_gold' && (kind === 'primary' || kind === 'drone'));
-    if (useNeedle3D) {
+    if (useSideRocket3D) {
+      slot.spriteMesh.visible = false;
+      slot.coreMesh.visible = false;
+      slot.missile3DGroup.visible = true;
+      slot.mNoseMat.color.setHex(colorHex || 0xf43f5e);
+      slot.mFlameMat.color.setHex(spriteKey === 'p3d_03_fire_phoenix' ? 0xff5500 : 0xffb703);
+      const ms = scale * 0.96;
+      slot.baseScale = ms;
+      slot.mesh.scale.set(ms, ms, ms);
+    } else if (useNeedle3D) {
       slot.spriteMesh.visible = false;
       slot.coreMesh.visible = false;
       slot.needleGroup.visible = true;
@@ -1050,6 +1084,7 @@ export class Vfx3D {
       slot.mesh.scale.set(ns, ns, ns * stretchZ);
     } else if (ready) {
       if (slot.needleGroup) slot.needleGroup.visible = false;
+      if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
       slot.coreMesh.visible = false;

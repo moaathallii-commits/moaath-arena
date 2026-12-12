@@ -1,37 +1,65 @@
 /**
- * Infinite Evolution — Studio Web Audio Engine with Screen-Lock & Background Auto-Suspend (v2.0.3)
- * Fixes Screen-Lock Audio Leak:
- *  - Hooks Capacitor native App.addListener('appStateChange'), visibilitychange, pagehide & blur
- *  - Immediately suspends AudioContext & cancels speechSynthesis when screen locks or app minimizes
- *  - Resumes seamlessly when player returns to the app!
+ * Infinite Evolution — Phase C Studio Web Audio Engine (v2.2.0 #226)
+ * GDD v4.0 Decisions 29–35 (Mono Centered, Offline Zero-API, Mobile Speaker Optimized):
+ * - Offline Pre-Baked MP3 Voice Banks (7 Commanders + Announcer + Boss Taunts, AR/EN with safe AR fallback)
+ * - 10 Distinct Weapon Family Sound Signatures (Ballistic -> Cosmic Omega)
+ * - 3-Tier Seamless Vehicle Engine Loops (STD V8 / VIP Twin-Turbo / LEG Energy Turbine)
+ * - Dynamic Music Ducking when Commander / Announcer / Boss speaks
+ * - Native Capacitor App + visibilitychange Screen-Lock Auto-Suspend (Zero Background Leak!)
  */
 import { getLang } from '../config/i18n.js';
 
-const AUDIO_FILES = {
-  bgm_menu: 'assets/audio/bgm_menu.wav',
-  bgm_combat: 'assets/audio/bgm_combat.wav',
-  gun: 'assets/audio/sfx_gun.wav',
-  laser: 'assets/audio/sfx_laser.wav',
-  missile: 'assets/audio/sfx_missile.wav',
-  exp_sm: 'assets/audio/sfx_exp_sm.wav',
-  exp_lg: 'assets/audio/sfx_exp_lg.wav',
-  coin: 'assets/audio/sfx_coin.wav',
-  nitro: 'assets/audio/sfx_nitro.wav',
-  boss_alarm: 'assets/audio/sfx_boss_alarm.wav',
-  ultimate: 'assets/audio/sfx_ultimate.wav',
-  click: 'assets/audio/sfx_click.wav',
-  upgrade: 'assets/audio/sfx_upgrade.wav',
-  nearmiss: 'assets/audio/sfx_nearmiss.wav',
-  shield_hit: 'assets/audio/sfx_shield_hit.wav',
-  star: 'assets/audio/sfx_star.wav'
+const AUDIO_BASE_FILES = {
+  bgm_menu:     ['assets/audio/bgm_menu.mp3',     'assets/audio/bgm_menu.wav'],
+  bgm_combat:   ['assets/audio/bgm_combat.mp3',   'assets/audio/bgm_combat.wav'],
+  // 10 Weapon Family Signatures
+  wpn_ballistic:    ['assets/audio/sfx_wpn_01_ballistic.mp3',    'assets/audio/sfx_gun.wav'],
+  wpn_incendiary:   ['assets/audio/sfx_wpn_02_incendiary.mp3',   'assets/audio/sfx_gun.wav'],
+  wpn_cryo:         ['assets/audio/sfx_wpn_03_cryo.mp3',         'assets/audio/sfx_laser.wav'],
+  wpn_volt:         ['assets/audio/sfx_wpn_04_volt.mp3',         'assets/audio/sfx_laser.wav'],
+  wpn_laser:        ['assets/audio/sfx_wpn_05_laser.mp3',        'assets/audio/sfx_laser.wav'],
+  wpn_plasma:       ['assets/audio/sfx_wpn_06_plasma.mp3',       'assets/audio/sfx_laser.wav'],
+  wpn_bio_acid:     ['assets/audio/sfx_wpn_07_bio_acid.mp3',     'assets/audio/sfx_gun.wav'],
+  wpn_sonic:        ['assets/audio/sfx_wpn_08_sonic.mp3',        'assets/audio/sfx_missile.wav'],
+  wpn_void:         ['assets/audio/sfx_wpn_09_void.mp3',         'assets/audio/sfx_laser.wav'],
+  wpn_cosmic_omega: ['assets/audio/sfx_wpn_10_cosmic_omega.mp3', 'assets/audio/sfx_laser.wav'],
+  // 3 Tier Vehicle Engines
+  eng_std:      ['assets/audio/sfx_engine_std.mp3'],
+  eng_vip:      ['assets/audio/sfx_engine_vip.mp3'],
+  eng_leg:      ['assets/audio/sfx_engine_leg.mp3'],
+  // Core Combat & UI SFX
+  missile:      ['assets/audio/sfx_missile.mp3',    'assets/audio/sfx_missile.wav'],
+  exp_sm:       ['assets/audio/sfx_exp_sm.mp3',     'assets/audio/sfx_exp_sm.wav'],
+  exp_lg:       ['assets/audio/sfx_exp_lg.mp3',     'assets/audio/sfx_exp_lg.wav'],
+  hit:          ['assets/audio/sfx_hit.mp3',        'assets/audio/sfx_click.wav'],
+  coin:         ['assets/audio/sfx_coin.mp3',       'assets/audio/sfx_coin.wav'],
+  nitro:        ['assets/audio/sfx_nitro.mp3',      'assets/audio/sfx_nitro.wav'],
+  overcharge:   ['assets/audio/sfx_overcharge.mp3', 'assets/audio/sfx_ultimate.wav'],
+  boss_alarm:   ['assets/audio/sfx_boss_alarm.mp3', 'assets/audio/sfx_boss_alarm.wav'],
+  ultimate:     ['assets/audio/sfx_ultimate.mp3',   'assets/audio/sfx_ultimate.wav'],
+  click:        ['assets/audio/sfx_click.mp3',      'assets/audio/sfx_click.wav'],
+  upgrade:      ['assets/audio/sfx_upgrade.mp3',    'assets/audio/sfx_upgrade.wav'],
+  nearmiss:     ['assets/audio/sfx_nearmiss.mp3',   'assets/audio/sfx_nearmiss.wav'],
+  shield_hit:   ['assets/audio/sfx_shield_hit.mp3', 'assets/audio/sfx_shield_hit.wav'],
+  star:         ['assets/audio/sfx_star.mp3',       'assets/audio/sfx_star.wav']
 };
+
+const FAMILY_BY_INDEX = [
+  'ballistic', 'incendiary', 'cryo', 'volt', 'laser',
+  'plasma', 'bio_acid', 'sonic', 'void', 'cosmic_omega'
+];
 
 class AudioEngine {
   constructor() {
     this.ctx = null;
     this.sfxGain = null;
     this.musicGain = null;
+    this.voiceGain = null;
+    this.engineGain = null;
+
     this.buffers = new Map();
+    this.voiceCache = new Map();
+    this.voiceMissing = new Set();
     this.loadingStarted = false;
 
     this.sfxEnabled = localStorage.getItem('ie_sfx') !== '0';
@@ -42,11 +70,17 @@ class AudioEngine {
     this.activeMusicGain = null;
     this.desiredMusicKey = 'bgm_menu';
     this.bossMusicMode = false;
-    this.appInBackground = false;
 
+    this.engineSrc = null;
+    this.engineTier = null;
+    this.activeVoiceSrc = null;
+    this.voiceDuckTimer = null;
+
+    this.appInBackground = false;
     this.lastShotAt = 0;
     this.lastHitAt = 0;
     this.lastScrapeAt = 0;
+    this.lastVoiceAt = 0;
     this.coinCombo = 0;
     this.lastCoinAt = 0;
 
@@ -57,7 +91,6 @@ class AudioEngine {
     const goBackground = () => this.suspendAll();
     const goForeground = () => this.resumeAll();
 
-    // 1. Standard Web/WebView screen-lock & tab-switch events
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) goBackground();
       else goForeground();
@@ -67,7 +100,6 @@ class AudioEngine {
     window.addEventListener('focus', goForeground);
     window.addEventListener('pageshow', goForeground);
 
-    // 2. Native Android Capacitor App lifecycle (captures power-button screen lock immediately!)
     const attachCapApp = () => {
       const capApp = window.Capacitor?.Plugins?.App;
       if (capApp?.addListener) {
@@ -110,12 +142,21 @@ class AudioEngine {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
+
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.sfxEnabled ? 0.92 : 0;
+      this.sfxGain.gain.value = this.sfxEnabled ? 0.90 : 0;
       this.sfxGain.connect(this.ctx.destination);
 
+      this.voiceGain = this.ctx.createGain();
+      this.voiceGain.gain.value = this.sfxEnabled ? 1.0 : 0;
+      this.voiceGain.connect(this.ctx.destination);
+
+      this.engineGain = this.ctx.createGain();
+      this.engineGain.gain.value = this.sfxEnabled ? 0.14 : 0;
+      this.engineGain.connect(this.ctx.destination);
+
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = this.musicEnabled ? 0.42 : 0;
+      this.musicGain.gain.value = this.musicEnabled ? 0.36 : 0;
       this.musicGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
@@ -129,25 +170,30 @@ class AudioEngine {
   }
 
   async _preloadAll() {
-    const entries = Object.entries(AUDIO_FILES);
-    await Promise.allSettled(entries.map(([key, url]) => this._loadBuffer(key, url)));
+    const entries = Object.entries(AUDIO_BASE_FILES);
+    await Promise.allSettled(entries.map(([key, urls]) => this._loadBufferWithFallback(key, urls)));
     if (!this.appInBackground && this.musicEnabled && this.desiredMusicKey && !this.activeMusicSrc) {
       this._startMusicBuffer(this.desiredMusicKey);
     }
   }
 
-  async _loadBuffer(key, url) {
+  async _loadBufferWithFallback(key, urls) {
     if (this.buffers.has(key) || !this.ctx) return;
-    try {
-      const res = await fetch(url);
-      if (!res.ok) return;
-      const ab = await res.arrayBuffer();
-      const decoded = await this.ctx.decodeAudioData(ab);
-      this.buffers.set(key, decoded);
-      if (!this.appInBackground && key === this.desiredMusicKey && this.musicEnabled && !this.activeMusicSrc && this.ctx.state === 'running') {
-        this._startMusicBuffer(key);
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const ab = await res.arrayBuffer();
+        const decoded = await this.ctx.decodeAudioData(ab);
+        this.buffers.set(key, decoded);
+        if (!this.appInBackground && key === this.desiredMusicKey && this.musicEnabled && !this.activeMusicSrc && this.ctx.state === 'running') {
+          this._startMusicBuffer(key);
+        }
+        return;
+      } catch {
+        // Try next candidate URL
       }
-    } catch { /* ignore decode issues */ }
+    }
   }
 
   unlock() {
@@ -162,8 +208,15 @@ class AudioEngine {
   setSfxEnabled(flag) {
     this.sfxEnabled = Boolean(flag);
     localStorage.setItem('ie_sfx', this.sfxEnabled ? '1' : '0');
-    if (this.sfxGain && this.ctx) {
-      this.sfxGain.gain.setTargetAtTime(this.sfxEnabled ? 0.92 : 0, this.ctx.currentTime, 0.04);
+    if (this.ctx) {
+      const t = this.ctx.currentTime;
+      this.sfxGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.90 : 0, t, 0.04);
+      this.voiceGain?.gain.setTargetAtTime(this.sfxEnabled ? 1.0 : 0, t, 0.04);
+      this.engineGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.14 : 0, t, 0.04);
+    }
+    if (!this.sfxEnabled) {
+      this._stopVoiceNode();
+      this.stopEngine();
     }
   }
 
@@ -171,7 +224,7 @@ class AudioEngine {
     this.musicEnabled = Boolean(flag);
     localStorage.setItem('ie_music', this.musicEnabled ? '1' : '0');
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.42 : 0, this.ctx.currentTime, 0.08);
+      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.36 : 0, this.ctx.currentTime, 0.08);
     }
     if (!this.musicEnabled) {
       this._stopMusicNode();
@@ -179,6 +232,18 @@ class AudioEngine {
       this._ensureCtx();
       this._startMusicBuffer(this.desiredMusicKey);
     }
+  }
+
+  _duckMusic(durationSec = 2.0) {
+    if (!this.musicEnabled || !this.musicGain || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.musicGain.gain.setTargetAtTime(0.18, now, 0.06);
+    if (this.voiceDuckTimer) clearTimeout(this.voiceDuckTimer);
+    this.voiceDuckTimer = setTimeout(() => {
+      if (this.musicEnabled && this.musicGain && this.ctx) {
+        this.musicGain.gain.setTargetAtTime(0.36, this.ctx.currentTime, 0.22);
+      }
+    }, Math.max(400, Math.round(durationSec * 1000)));
   }
 
   _stopMusicNode() {
@@ -210,7 +275,7 @@ class AudioEngine {
 
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, this.ctx.currentTime);
-      g.gain.linearRampToValueAtTime(key === 'bgm_menu' ? 0.65 : 0.92, this.ctx.currentTime + 0.45);
+      g.gain.linearRampToValueAtTime(key === 'bgm_menu' ? 0.68 : 0.90, this.ctx.currentTime + 0.45);
 
       src.connect(g);
       g.connect(this.musicGain);
@@ -225,6 +290,7 @@ class AudioEngine {
   startMenuMusic() {
     this.desiredMusicKey = 'bgm_menu';
     this.bossMusicMode = false;
+    this.stopEngine();
     if (!this.musicEnabled || this.appInBackground) return;
     this._ensureCtx();
     this._startMusicBuffer('bgm_menu');
@@ -248,8 +314,57 @@ class AudioEngine {
     }
   }
 
-  stopCombatMusic() { this._stopMusicNode(); }
+  stopCombatMusic() {
+    this._stopMusicNode();
+    this.stopEngine();
+  }
 
+  // ============================================================================
+  // 3-TIER VEHICLE ENGINE LOOP (STD V8 / VIP Twin-Turbo / LEG Energy Turbine)
+  // ============================================================================
+  startEngine(tier = 'std') {
+    if (!this.sfxEnabled || this.appInBackground) return;
+    const ctx = this._ensureCtx();
+    if (!ctx || !this.engineGain) return;
+    const normTier = tier === 'leg' ? 'leg' : (tier === 'vip' ? 'vip' : 'std');
+    const key = `eng_${normTier}`;
+    if (this.engineSrc && this.engineTier === normTier) return;
+
+    this.stopEngine();
+    const buf = this.buffers.get(key);
+    if (!buf) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.playbackRate.value = 1.0;
+      src.connect(this.engineGain);
+      src.start();
+      this.engineSrc = src;
+      this.engineTier = normTier;
+    } catch { /* ignore */ }
+  }
+
+  updateEngine(nitroActive = false, timeSlowFactor = 1.0) {
+    if (!this.engineSrc || !this.ctx || !this.engineGain) return;
+    const now = this.ctx.currentTime;
+    const targetRate = (nitroActive ? 1.24 : 1.0) * (timeSlowFactor < 0.8 ? 0.72 : 1.0);
+    const targetVol = this.sfxEnabled ? (nitroActive ? 0.21 : 0.13) : 0;
+    this.engineSrc.playbackRate.setTargetAtTime(targetRate, now, 0.12);
+    this.engineGain.gain.setTargetAtTime(targetVol, now, 0.12);
+  }
+
+  stopEngine() {
+    if (this.engineSrc) {
+      try { this.engineSrc.stop(); } catch { /* ignore */ }
+      this.engineSrc = null;
+      this.engineTier = null;
+    }
+  }
+
+  // ============================================================================
+  // SFX & 10 WEAPON FAMILY SOUND SIGNATURES
+  // ============================================================================
   _playSfx(key, volume = 0.8, rate = 1.0, jitter = 0.0) {
     if (!this.sfxEnabled || this.appInBackground || document.hidden) return false;
     const ctx = this._ensureCtx();
@@ -272,29 +387,36 @@ class AudioEngine {
     }
   }
 
-  playClick() { this._playSfx('click', 0.55, 1.0, 0.04); }
+  playClick() { this._playSfx('click', 0.52, 1.0, 0.04); }
 
-  playShot(patternId = 1) {
+  playShot(patternId = 1, familyId = '') {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastShotAt < 110) return;
+    if (now - this.lastShotAt < 95) return;
     this.lastShotAt = now;
-    const fam = Math.floor((patternId - 1) / 10);
-    if (fam >= 4) this._playSfx('laser', 0.26, 1.0 + (fam - 4) * 0.04, 0.07);
-    else this._playSfx('gun', 0.28, 1.0, 0.08);
+
+    const famIdx = Math.max(0, Math.min(9, Math.floor((Math.max(1, patternId) - 1) / 10)));
+    const fam = familyId || FAMILY_BY_INDEX[famIdx] || 'ballistic';
+    const key = `wpn_${fam}`;
+    const vol = (fam === 'laser' || fam === 'incendiary') ? 0.30 : 0.36;
+    if (!this._playSfx(key, vol, 1.0, 0.07)) {
+      this._playSfx('wpn_ballistic', 0.34, 1.0, 0.07);
+    }
   }
 
-  playSideShot() { this._playSfx('missile', 0.30, 1.05, 0.07); }
+  playSideShot() { this._playSfx('missile', 0.34, 1.04, 0.08); }
 
-  playHit() {
+  playOvercharge() { this._playSfx('overcharge', 0.92, 1.0, 0.04); }
+
+  playHit(armored = false) {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastHitAt < 75) return;
+    if (now - this.lastHitAt < 80) return;
     this.lastHitAt = now;
-    this._playSfx('click', 0.24, 1.45, 0.12);
+    this._playSfx('hit', armored ? 0.32 : 0.24, armored ? 0.88 : 1.08, 0.10);
   }
 
-  playRicochet() { this._playSfx('coin', 0.22, 1.55, 0.12); }
+  playRicochet() { this._playSfx('hit', 0.26, 1.48, 0.12); }
 
   playGuardrailScrape() {
     if (!this.sfxEnabled || this.appInBackground) return;
@@ -304,12 +426,12 @@ class AudioEngine {
     this._playSfx('shield_hit', 0.22, 1.35, 0.1);
   }
 
-  playShieldImpact() { this._playSfx('shield_hit', 0.72, 1.0, 0.06); }
-  playNearMiss() { this._playSfx('nearmiss', 0.65, 1.0, 0.06); }
-  playCombo(comboCount = 2) { this._playSfx('coin', 0.52, 0.9 + Math.min(comboCount, 10) * 0.055, 0.02); }
+  playShieldImpact() { this._playSfx('shield_hit', 0.76, 1.0, 0.06); }
+  playNearMiss() { this._playSfx('nearmiss', 0.68, 1.0, 0.06); }
+  playCombo(comboCount = 2) { this._playSfx('coin', 0.50, 0.92 + Math.min(comboCount, 10) * 0.05, 0.02); }
   playExplosion(large = false) {
-    if (large) this._playSfx('exp_lg', 0.92, 1.0, 0.08);
-    else this._playSfx('exp_sm', 0.68, 1.05, 0.10);
+    if (large) this._playSfx('exp_lg', 0.92, 1.0, 0.07);
+    else this._playSfx('exp_sm', 0.68, 1.04, 0.09);
   }
   playCoin() {
     if (!this.sfxEnabled || this.appInBackground) return;
@@ -317,32 +439,99 @@ class AudioEngine {
     if (now - this.lastCoinAt < 850) this.coinCombo = Math.min(8, this.coinCombo + 1);
     else this.coinCombo = 0;
     this.lastCoinAt = now;
-    this._playSfx('coin', 0.55, 0.92 + this.coinCombo * 0.055, 0.02);
+    this._playSfx('coin', 0.52, 0.92 + this.coinCombo * 0.055, 0.02);
   }
   playCrateOpen() { this._playSfx('upgrade', 0.85, 1.12, 0); }
-  playNitro() { this._playSfx('nitro', 0.82, 1.0, 0.04); }
+  playNitro() { this._playSfx('nitro', 0.84, 1.0, 0.04); }
   playUpgrade() { this._playSfx('upgrade', 0.78, 1.0, 0.02); }
   playSalvage() { this._playSfx('upgrade', 0.65, 0.84, 0.02); }
-  playBossWarning() { this._playSfx('boss_alarm', 0.85, 1.0, 0); }
-  playUltimate() { this._playSfx('ultimate', 0.95, 1.0, 0.03); }
+  playBossWarning() { this._playSfx('boss_alarm', 0.88, 1.0, 0); }
+  playUltimate() { this._playSfx('ultimate', 0.94, 1.0, 0.03); }
   playStarSlam(idx = 0) { this._playSfx('star', 0.82, 0.94 + idx * 0.11, 0); }
   playReferralCelebration() { this._playSfx('upgrade', 0.90, 1.08, 0); }
 
-  speakCommander(commander) {
-    if (!this.sfxEnabled || this.appInBackground || !commander || typeof window.speechSynthesis === 'undefined') return;
+  // ============================================================================
+  // OFFLINE PRE-BAKED MP3 VOICE BANK (7 COMMANDERS + ANNOUNCER + BOSS TAUNTS)
+  // Zero internet dependency — automatic safe fallback (en -> ar)
+  // ============================================================================
+  _stopVoiceNode() {
+    if (this.activeVoiceSrc) {
+      try { this.activeVoiceSrc.stop(); } catch { /* ignore */ }
+      this.activeVoiceSrc = null;
+    }
+  }
+
+  async _fetchVoiceBuffer(url) {
+    if (this.voiceCache.has(url)) return this.voiceCache.get(url);
+    if (this.voiceMissing.has(url)) return null;
+    const ctx = this._ensureCtx();
+    if (!ctx) return null;
     try {
-      window.speechSynthesis.cancel();
-      const lang = getLang();
-      const text = lang === 'en' ? commander.voiceLineEn : commander.voiceLineAr;
-      if (!text) return;
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = lang === 'en' ? 'en-US' : 'ar-SA';
-      if (commander.voiceProfile === 'robotic_decisive') { u.pitch = 0.68; u.rate = 1.10; }
-      else if (commander.voiceProfile === 'cosmic_echo' || commander.voiceProfile === 'human_deep') { u.pitch = 0.80; u.rate = 0.94; }
-      else { u.pitch = 0.96; u.rate = 1.02; }
-      u.volume = 0.88;
-      window.speechSynthesis.speak(u);
-    } catch { /* safe fallback */ }
+      const res = await fetch(url);
+      if (!res.ok) { this.voiceMissing.add(url); return null; }
+      const ab = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(ab);
+      this.voiceCache.set(url, decoded);
+      return decoded;
+    } catch {
+      this.voiceMissing.add(url);
+      return null;
+    }
+  }
+
+  async _playVoiceFile(relFilename, { priority = false, volume = 0.96 } = {}) {
+    if (!this.sfxEnabled || this.appInBackground || document.hidden) return false;
+    const now = performance.now();
+    if (!priority && (now - this.lastVoiceAt) < 1100) return false;
+    const ctx = this._ensureCtx();
+    if (!ctx || !this.voiceGain) return false;
+
+    const lang = getLang() === 'en' ? 'en' : 'ar';
+    const primaryUrl = `assets/audio/voices/${lang}/${relFilename}`;
+    let buf = await this._fetchVoiceBuffer(primaryUrl);
+    if (!buf && lang !== 'ar') {
+      buf = await this._fetchVoiceBuffer(`assets/audio/voices/ar/${relFilename}`);
+    }
+    if (!buf || !this.sfxEnabled || this.appInBackground) return false;
+
+    this._stopVoiceNode();
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const g = ctx.createGain();
+      g.gain.value = volume;
+      src.connect(g);
+      g.connect(this.voiceGain);
+      src.onended = () => { if (this.activeVoiceSrc === src) this.activeVoiceSrc = null; };
+      src.start();
+      this.activeVoiceSrc = src;
+      this.lastVoiceAt = performance.now();
+      this._duckMusic(Math.min(4.2, buf.duration + 0.2));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  speakCommander(commander, cue = 'ult') {
+    if (!commander?.id) return;
+    const safeCue = ['select', 'start', 'ready', 'ult', 'win'].includes(cue) ? cue : 'ult';
+    const priority = safeCue === 'ult' || safeCue === 'select' || safeCue === 'win';
+    this._playVoiceFile(`${commander.id}__${safeCue}.mp3`, { priority, volume: 0.98 });
+  }
+
+  playAnnouncer(cue = 'streak') {
+    const valid = ['double', 'streak', 'unstoppable', 'boss', 'overcharge', 'victory'];
+    if (!valid.includes(cue)) return;
+    const priority = cue === 'boss' || cue === 'victory';
+    this._playVoiceFile(`ann_${cue}.mp3`, { priority, volume: 1.0 });
+  }
+
+  speakBoss(bossId, phase = 'intro') {
+    const known = ['boss_01_juggernaut', 'boss_02_twin_heli', 'boss_03_laser_crawler', 'boss_04_cryo_plow'];
+    const id = known.includes(bossId) ? bossId : 'boss_default';
+    const ph = phase === 'enrage' ? 'enrage' : 'intro';
+    this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, volume: 1.0 });
   }
 }
 

@@ -559,6 +559,8 @@ export class Game3D {
 
     this.running = true; this.paused = false;
     audio.startCombatMusic(false);
+    audio.startEngine(this.loadout?.car?.tier || 'std');
+    if (this.loadout?.commander) audio.speakCommander(this.loadout.commander, 'start');
     this.lastTs = performance.now();
     this.hitIframes = 0;
     this._render();
@@ -570,7 +572,7 @@ export class Game3D {
   setPaused(flag) {
     this.paused = Boolean(flag);
     if (this.paused) audio.stopCombatMusic();
-    else if (this.running) { audio.startCombatMusic(Boolean(this.boss?.active)); this.lastTs = performance.now(); }
+    else if (this.running) { audio.startCombatMusic(Boolean(this.boss?.active)); audio.startEngine(this.loadout?.car?.tier || 'std'); this.lastTs = performance.now(); }
   }
 
   stop() {
@@ -991,8 +993,8 @@ export class Game3D {
       this.playerRig.muzzleLight.color.setHex(colHex);
       this.playerRig.muzzleLight.intensity = isCritical ? 6.5 : 4.8;
     }
-    audio.playShot(95);
-    audio.playNitro();
+    audio.playOvercharge();
+    audio.playAnnouncer('overcharge');
     haptics.heavy();
     const ocLabel = document.documentElement.lang === 'en' ? ocProf.nameEn : ocProf.nameAr;
     this._addFloat3D(
@@ -1065,6 +1067,7 @@ export class Game3D {
     haptics.heavy();
     this.shakeMs = Math.max(this.shakeMs, 240);
     this._addFloat3D(b.x, 3.4, b.z, t('bossEnrage'), '#f43f5e', false);
+    audio.speakBoss(b.cfg.id, 'enrage');
     bus.emit('boss:dialogue', {
       boss: b.cfg,
       phase: 'enrage',
@@ -1296,6 +1299,7 @@ export class Game3D {
     audio.setBossMusic(true);
     haptics.heavy();
     bus.emit('boss:spawned', { boss: cfg });
+    audio.speakBoss(cfg.id, 'intro');
     bus.emit('boss:dialogue', {
       boss: cfg,
       phase: 'intro',
@@ -1397,6 +1401,9 @@ export class Game3D {
     // Combo bump
     this.combo = Math.min(10, this.combo + 1);
     this.comboTimer = 3.8;
+    if (this.combo === 2) audio.playAnnouncer('double');
+    else if (this.combo === 5) audio.playAnnouncer('streak');
+    else if (this.combo === 8) audio.playAnnouncer('unstoppable');
     if (this.combo >= 3) {
       audio.playCombo(this.combo);
       if (this.combo === 5 && !this.comboCommsFired && !this.isPrologue) {
@@ -1478,6 +1485,10 @@ export class Game3D {
       rescuesCompleted: this.rescuesCompleted, rescuesSpawned: this.rescuesSpawned,
       chainKills: this.chainKills, medals
     };
+    if (victory) {
+      audio.playAnnouncer('victory');
+      if (this.loadout?.commander) setTimeout(() => audio.speakCommander(this.loadout.commander, 'win'), 1150);
+    }
     bus.emit('run:end', result);
     this.onRunEnd?.(result);
   }
@@ -1553,6 +1564,7 @@ export class Game3D {
     const worldSpeed = 28 * speedMult * (this.liftChargeActive ? 0.48 : 1.0);
 
     this.road.update(dt, worldSpeed, this.nitroActive);
+    audio.updateEngine(this.nitroActive, timeSlowFactor);
 
     // 1. Roll-In Stage Intro
     if (this.introTimer > 0) {
@@ -1647,6 +1659,7 @@ export class Game3D {
           bus.emit('comms:show', { commander: this.loadout.commander, text: t('prologueUltPrompt') });
         } else if (!this.ultCommsFired) {
           this.ultCommsFired = true;
+          audio.speakCommander(this.loadout.commander, 'ready');
           bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsUltReady') });
         }
       }
@@ -1661,6 +1674,7 @@ export class Game3D {
       if (this.bossId && !this.bossWarningFired && this.meters >= this.targetMeters * 0.86) {
         this.bossWarningFired = true;
         audio.playBossWarning();
+        audio.playAnnouncer('boss');
         if (!this.isPrologue) bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsBossAlert') });
         bus.emit('boss:warning', { boss: IE_REGISTRY.getBossSafe(this.bossId) });
       }
@@ -1998,7 +2012,7 @@ export class Game3D {
           this.playerRig.muzzleLight.color.setHex(colHex);
           this.playerRig.muzzleLight.intensity = 2.4;
         }
-        if (dealLaserTick) audio.playShot(pat.id);
+        if (dealLaserTick) audio.playShot(pat.id, prof.fam);
       } else if (activeMode === 'flame') {
         // Live Volumetric Flamethrower Stream (Standard Flame #12 & VIP Twin Dragon Flame #5!)
         this.priCd -= dt;
@@ -2016,7 +2030,7 @@ export class Game3D {
               endScale: (prof.wideFlame ? 3.0 : 2.3) * Math.min(1.32, pEvo.scaleMult)
             });
           }
-          if (Math.random() < 0.35) audio.playShot(12);
+          if (Math.random() < 0.35) audio.playShot(12, 'incendiary');
         }
       } else {
         // Spin-Up Bonus for Vulcan #15 & VIP Minigun #1

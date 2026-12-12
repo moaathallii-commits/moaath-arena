@@ -148,14 +148,14 @@ export class CommanderUI {
 
     document.getElementById('btn-cmd-test-voice')?.addEventListener('click', () => {
       audio.playUltimate(sel.ultimateType);
-      audio.speakCommander(sel);
+      audio.speakCommander(sel, 'ult');
       this._openStrikePreview(sel, strikeLv);
     });
 
     document.getElementById('btn-cmd-equip')?.addEventListener('click', async () => {
       await api.equipCommander(sel.id);
       audio.playUpgrade();
-      audio.speakCommander(sel);
+      audio.speakCommander(sel, 'select');
       this.render();
     });
 
