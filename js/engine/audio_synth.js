@@ -561,7 +561,12 @@ class AudioEngine {
   }
 
   speakBoss(bossId, phase = 'intro') {
-    const known = ['boss_01_juggernaut', 'boss_02_twin_heli', 'boss_03_laser_crawler', 'boss_04_cryo_plow'];
+    const known = [
+      'boss_01_juggernaut', 'boss_02_twin_heli', 'boss_03_laser_crawler', 'boss_04_cryo_plow',
+      'raid_boss_01_ignis', 'boss_05_drill_rig', 'boss_06_heavy_gunship', 'boss_07_swamp_mech',
+      'boss_08_hydro_tank', 'boss_09_scrap_rig', 'boss_10_isotope_carrier', 'boss_11_sky_mothership',
+      'boss_12_molten_walker', 'boss_13_omega_dreadnought'
+    ];
     const id = known.includes(bossId) ? bossId : 'boss_default';
     const ph = phase === 'enrage' ? 'enrage' : 'intro';
     this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 3800, volume: 1.0 });

@@ -618,20 +618,41 @@ export function registerFullCatalog() {
     { id: 'pack_legend', nameAr: 'باقة الأسطورة', nameEn: 'Legend Pack', usd: 25, syp: 3750, coins: 4600, bonusPct: 23 }
   ]);
 
-  // First 4 Bosses
+  // Full Phase D1 Campaign Boss Roster: 13 Campaign Bosses + Ch4 Ignis Foundry Warden (14 Unique Showdowns!)
   const bosses = [
-    { id: 'boss_01_juggernaut', nameAr: 'المدمرة المدرعة', nameEn: 'Iron Juggernaut', asset: 'assets/bosses/boss_01_juggernaut.webp', baseHp: 1350, enrageSec: 58, accentColor: '#f59e0b' },
-    { id: 'boss_02_twin_heli', nameAr: 'المروحية المزدوجة', nameEn: 'Twin Gunship', asset: 'assets/bosses/boss_02_twin_heli.webp', baseHp: 2200, enrageSec: 56, accentColor: '#38bdf8' },
-    { id: 'boss_03_laser_crawler', nameAr: 'زاحفة الليزر', nameEn: 'Laser Crawler', asset: 'assets/bosses/boss_03_laser_crawler.webp', baseHp: 3150, enrageSec: 54, accentColor: '#a855f7' },
-    { id: 'boss_04_cryo_plow', nameAr: 'كاسحة الصقيع', nameEn: 'Cryo Plow', asset: 'assets/bosses/boss_04_cryo_plow.webp', baseHp: 3850, enrageSec: 52, accentColor: '#22d3ee' }
+    { id: 'boss_01_juggernaut',       nameAr: 'المدمرة المدرعة',       nameEn: 'Iron Juggernaut',       asset: 'assets/bosses/boss_01_juggernaut.webp',       baseHp: 1350,  enrageSec: 58, accentColor: '#f59e0b', archetype: 'heavy' },
+    { id: 'boss_02_twin_heli',        nameAr: 'المروحية المزدوجة',     nameEn: 'Twin Gunship',          asset: 'assets/bosses/boss_02_twin_heli.webp',        baseHp: 2200,  enrageSec: 56, accentColor: '#38bdf8', archetype: 'aerial' },
+    { id: 'boss_03_laser_crawler',    nameAr: 'زاحفة الليزر',          nameEn: 'Laser Crawler',         asset: 'assets/bosses/boss_03_laser_crawler.webp',    baseHp: 3150,  enrageSec: 54, accentColor: '#a855f7', archetype: 'laser' },
+    { id: 'raid_boss_01_ignis',       nameAr: 'حارس الصهارة إغنيس',    nameEn: 'Ignis Foundry Warden',  asset: 'assets/raid_bosses/raid_boss_01_ignis.webp',  baseHp: 4400,  enrageSec: 54, accentColor: '#f97316', archetype: 'molten', mortar: true },
+    { id: 'boss_04_cryo_plow',        nameAr: 'كاسحة الصقيع',          nameEn: 'Cryo Plow',             asset: 'assets/bosses/boss_04_cryo_plow.webp',        baseHp: 5600,  enrageSec: 52, accentColor: '#22d3ee', archetype: 'cryo' },
+    { id: 'boss_05_drill_rig',        nameAr: 'حفّارة الأنفاق العملاقة',nameEn: 'Colossal Drill Rig',    asset: 'assets/bosses/boss_05_drill_rig.webp',        baseHp: 7200,  enrageSec: 52, accentColor: '#f59e0b', archetype: 'drill',  mortar: true },
+    { id: 'boss_06_heavy_gunship',    nameAr: 'القاذفة الحربية الثقيلة',nameEn: 'Heavy Assault Gunship', asset: 'assets/bosses/boss_06_heavy_gunship.webp',    baseHp: 9200,  enrageSec: 50, accentColor: '#ef4444', archetype: 'aerial', mortar: true },
+    { id: 'boss_07_swamp_mech',       nameAr: 'عملاق المستنقع الآلي',  nameEn: 'Swamp Siege Mech',      asset: 'assets/bosses/boss_07_swamp_mech.webp',       baseHp: 11600, enrageSec: 50, accentColor: '#10b981', archetype: 'heavy',  mortar: true },
+    { id: 'boss_08_hydro_tank',       nameAr: 'الدبابة الهيدروليكية',  nameEn: 'Hydro Fortress Tank',   asset: 'assets/bosses/boss_08_hydro_tank.webp',       baseHp: 14500, enrageSec: 48, accentColor: '#0ea5e9', archetype: 'heavy',  mortar: true },
+    { id: 'boss_09_scrap_rig',        nameAr: 'قاطرة الخردة المدمّرة', nameEn: 'Wasteland Scrap Rig',   asset: 'assets/bosses/boss_09_scrap_rig.webp',        baseHp: 17800, enrageSec: 48, accentColor: '#fb923c', archetype: 'drill',  mortar: true },
+    { id: 'boss_10_isotope_carrier',  nameAr: 'ناقلة النظائر النووية', nameEn: 'Isotope Reactor Rig',   asset: 'assets/bosses/boss_10_isotope_carrier.webp',  baseHp: 21600, enrageSec: 46, accentColor: '#4ade80', archetype: 'laser',  mortar: true },
+    { id: 'boss_11_sky_mothership',   nameAr: 'سفينة السماء الأم',     nameEn: 'Sky Citadel Mothership',asset: 'assets/bosses/boss_11_sky_mothership.webp',   baseHp: 26000, enrageSec: 46, accentColor: '#facc15', archetype: 'aerial', mortar: true },
+    { id: 'boss_12_molten_walker',    nameAr: 'سائر الحمم المنصهرة',   nameEn: 'Molten Rift Walker',    asset: 'assets/bosses/boss_12_molten_walker.webp',    baseHp: 31000, enrageSec: 45, accentColor: '#ef4444', archetype: 'molten', mortar: true },
+    { id: 'boss_13_omega_dreadnought',nameAr: 'البارجة الكونية أوميغا',nameEn: 'Omega Dreadnought',     asset: 'assets/bosses/boss_13_omega_dreadnought.webp',baseHp: 38000, enrageSec: 44, accentColor: '#facc15', archetype: 'omega',  mortar: true }
   ];
   for (const b of bosses) IE_REGISTRY.registerBoss(b);
 
-  // Chapters 1-3 (GDD v4.0 Decision 18: Epic 90-second 3-wave stages -> 2 natural Ultimates at ~30s & ~90s!)
+  // Full 14 Campaign Chapters (70 Stages — Epic 90-second 3-wave pacing!)
   const chapters = [
-    { chapter: 1, nameAr: 'الطريق الصحراوي', nameEn: 'Desert Highway', roadAsset: 'assets/roads/road_01_desert.webp', bossId: 'boss_01_juggernaut', hpScale: 1.0, warningSec: 1.30, targetMeters: 8200, stageClearBonus: 24, ambientTint: 'rgba(251, 191, 36, 0.05)' },
-    { chapter: 2, nameAr: 'جسر البحر المشتعل', nameEn: 'Burning Sea Bridge', roadAsset: 'assets/roads/road_02_sea_bridge.webp', bossId: 'boss_02_twin_heli', hpScale: 1.65, warningSec: 1.25, targetMeters: 8800, stageClearBonus: 32, ambientTint: 'rgba(56, 189, 248, 0.06)' },
-    { chapter: 3, nameAr: 'ليالي النيون السريعة', nameEn: 'Neon Night Expressway', roadAsset: 'assets/roads/road_03_neon_night.webp', bossId: 'boss_03_laser_crawler', midBossId: 'boss_04_cryo_plow', hpScale: 2.35, warningSec: 1.20, targetMeters: 9400, stageClearBonus: 42, ambientTint: 'rgba(168, 85, 247, 0.08)' }
+    { chapter: 1,  nameAr: 'الطريق الصحراوي',       nameEn: 'Desert Highway',        roadAsset: 'assets/roads/road_01_desert.webp',          bossId: 'boss_01_juggernaut',       hpScale: 1.00, warningSec: 1.30, targetMeters: 8200,  stageClearBonus: 24,  ambientTint: 'rgba(251, 191, 36, 0.05)' },
+    { chapter: 2,  nameAr: 'جسر البحر المشتعل',     nameEn: 'Burning Sea Bridge',    roadAsset: 'assets/roads/road_02_sea_bridge.webp',      bossId: 'boss_02_twin_heli',        hpScale: 1.65, warningSec: 1.25, targetMeters: 8600,  stageClearBonus: 32,  ambientTint: 'rgba(56, 189, 248, 0.06)' },
+    { chapter: 3,  nameAr: 'ليالي النيون السريعة',  nameEn: 'Neon Night Expressway', roadAsset: 'assets/roads/road_03_neon_night.webp',      bossId: 'boss_03_laser_crawler',    midBossId: 'boss_04_cryo_plow', hpScale: 2.35, warningSec: 1.20, targetMeters: 9000, stageClearBonus: 42, ambientTint: 'rgba(168, 85, 247, 0.08)' },
+    { chapter: 4,  nameAr: 'المصنع البركاني',       nameEn: 'Volcanic Foundry',      roadAsset: 'assets/roads/road_04_volcanic_ind.webp',    bossId: 'raid_boss_01_ignis',       hpScale: 3.20, warningSec: 1.18, targetMeters: 9200,  stageClearBonus: 50,  ambientTint: 'rgba(249, 115, 22, 0.08)' },
+    { chapter: 5,  nameAr: 'طريق الصقيع القطبي',    nameEn: 'Arctic Ice Highway',    roadAsset: 'assets/roads/road_05_arctic_ice.webp',      bossId: 'boss_04_cryo_plow',        hpScale: 4.15, warningSec: 1.16, targetMeters: 9400,  stageClearBonus: 58,  ambientTint: 'rgba(56, 189, 248, 0.08)' },
+    { chapter: 6,  nameAr: 'نفق الجبال المصفّح',    nameEn: 'Armored Mountain Tunnel',roadAsset: 'assets/roads/road_06_mountain_tunnel.webp',bossId: 'boss_05_drill_rig',        hpScale: 5.25, warningSec: 1.15, targetMeters: 9600,  stageClearBonus: 66,  ambientTint: 'rgba(245, 158, 11, 0.06)' },
+    { chapter: 7,  nameAr: 'المدرج الحربي',         nameEn: 'Military Airfield',     roadAsset: 'assets/roads/road_07_military_runway.webp', bossId: 'boss_06_heavy_gunship',    hpScale: 6.50, warningSec: 1.12, targetMeters: 9800,  stageClearBonus: 74,  ambientTint: 'rgba(239, 68, 68, 0.06)' },
+    { chapter: 8,  nameAr: 'غابة العواصف المطيرة',  nameEn: 'Rainy Storm Jungle',    roadAsset: 'assets/roads/road_08_rainy_jungle.webp',    bossId: 'boss_07_swamp_mech',       hpScale: 7.90, warningSec: 1.10, targetMeters: 10000, stageClearBonus: 82,  ambientTint: 'rgba(16, 185, 129, 0.07)' },
+    { chapter: 9,  nameAr: 'السد العملاق',          nameEn: 'Hydro Mega Dam',        roadAsset: 'assets/roads/road_09_mega_dam.webp',        bossId: 'boss_08_hydro_tank',       hpScale: 9.40, warningSec: 1.08, targetMeters: 10100, stageClearBonus: 90,  ambientTint: 'rgba(14, 165, 233, 0.07)' },
+    { chapter: 10, nameAr: 'المدينة المدمّرة',      nameEn: 'Ruined Metropolis',     roadAsset: 'assets/roads/road_10_ruined_city.webp',     bossId: 'boss_09_scrap_rig',        hpScale: 11.1, warningSec: 1.06, targetMeters: 10200, stageClearBonus: 98,  ambientTint: 'rgba(239, 68, 68, 0.07)' },
+    { chapter: 11, nameAr: 'طريق المفاعل النووي',   nameEn: 'Nuclear Reactor Road',  roadAsset: 'assets/roads/road_11_reactor_road.webp',    bossId: 'boss_10_isotope_carrier',  hpScale: 12.9, warningSec: 1.04, targetMeters: 10400, stageClearBonus: 106, ambientTint: 'rgba(74, 222, 128, 0.08)' },
+    { chapter: 12, nameAr: 'جسر السحاب السماوي',    nameEn: 'Cloud Sky Bridge',      roadAsset: 'assets/roads/road_12_sky_bridge.webp',      bossId: 'boss_11_sky_mothership',   hpScale: 14.8, warningSec: 1.02, targetMeters: 10500, stageClearBonus: 114, ambientTint: 'rgba(250, 204, 21, 0.07)' },
+    { chapter: 13, nameAr: 'صدع الحمم البركانية',   nameEn: 'Molten Lava Rift',      roadAsset: 'assets/roads/road_13_lava_rift.webp',       bossId: 'boss_12_molten_walker',    hpScale: 16.8, warningSec: 1.00, targetMeters: 10600, stageClearBonus: 122, ambientTint: 'rgba(239, 68, 68, 0.09)' },
+    { chapter: 14, nameAr: 'الطريق المداري الكوني', nameEn: 'Cosmic Orbital Highway',roadAsset: 'assets/roads/road_14_orbital_highway.webp', bossId: 'boss_13_omega_dreadnought',hpScale: 19.0, warningSec: 0.98, targetMeters: 10800, stageClearBonus: 130, ambientTint: 'rgba(192, 132, 252, 0.09)' }
   ];
   for (const ch of chapters) IE_REGISTRY.registerChapter(ch);
 }

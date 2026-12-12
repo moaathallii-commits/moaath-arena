@@ -338,12 +338,19 @@ export function resolveOverchargeKey(car) {
 
 export function resolveEnemyProjectileKey(sourceId, enraged = false) {
   if (sourceId === 'car') return 'eproj_01_crimson_bolt';
-  if (sourceId === 'heli') return 'eproj_02_heli_rocket';
-  if (sourceId === 'truck') return 'eproj_03_heavy_shell';
-  if (sourceId === 'boss_01_juggernaut') return enraged ? 'eproj_04_plasma_orb' : 'eproj_03_heavy_shell';
-  if (sourceId === 'boss_02_twin_heli') return enraged ? 'eproj_04_plasma_orb' : 'eproj_02_heli_rocket';
-  if (sourceId === 'boss_03_laser_crawler') return 'eproj_05_laser_needle';
+  if (sourceId === 'heli' || sourceId === 'boss_02_twin_heli' || sourceId === 'boss_06_heavy_gunship') {
+    return enraged ? 'eproj_04_plasma_orb' : 'eproj_02_heli_rocket';
+  }
+  if (sourceId === 'truck' || sourceId === 'mortar_truck' || sourceId === 'boss_01_juggernaut' || sourceId === 'boss_05_drill_rig' || sourceId === 'boss_08_hydro_tank' || sourceId === 'boss_09_scrap_rig') {
+    return enraged ? 'eproj_04_plasma_orb' : 'eproj_03_heavy_shell';
+  }
+  if (sourceId === 'boss_03_laser_crawler' || sourceId === 'boss_10_isotope_carrier' || sourceId === 'boss_11_sky_mothership' || sourceId === 'boss_13_omega_dreadnought') {
+    return enraged ? 'eproj_04_plasma_orb' : 'eproj_05_laser_needle';
+  }
   if (sourceId === 'boss_04_cryo_plow') return 'eproj_06_cryo_spike';
+  if (sourceId === 'raid_boss_01_ignis' || sourceId === 'boss_12_molten_walker' || sourceId === 'boss_07_swamp_mech') {
+    return enraged ? 'eproj_04_plasma_orb' : 'eproj_03_heavy_shell';
+  }
   return 'eproj_04_plasma_orb';
 }
 
@@ -806,7 +813,8 @@ export class Vfx3D {
     this.ultEffects = this._buildReusableUltimates();
     this.activeUlt = null;
     this.orbitalMissiles = this._buildOrbitalMissilePool();
-  }
+    this._enemyMortars = this._buildEnemyMortarPool();
+    }
 
   _buildOrbitalMissilePool() {
     const pool = [];
@@ -837,6 +845,57 @@ export class Vfx3D {
       pool.push({ mesh: mGrp, reticle: ret, retMat, active: false, delay: 0, tx: 0, tz: 0, y: 30, vy: 56, onImpact: null });
     }
     return pool;
+  }
+
+  _buildEnemyMortarPool() {
+    const pool = [];
+    const shellGeo = new THREE.SphereGeometry(0.38, 10, 8);
+    const retRingGeo = new THREE.RingGeometry(1.55, 1.92, 24);
+    retRingGeo.rotateX(-Math.PI / 2);
+    const retFillGeo = new THREE.CircleGeometry(1.55, 24);
+    retFillGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 12; i++) {
+      const sMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      const shell = new THREE.Mesh(shellGeo, sMat);
+      shell.visible = false;
+      this.group.add(shell);
+
+      const rGrp = new THREE.Group();
+      const rMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const fMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const fMesh = new THREE.Mesh(retFillGeo, fMat);
+      rGrp.add(new THREE.Mesh(retRingGeo, rMat), fMesh);
+      rGrp.visible = false;
+      this.group.add(rGrp);
+
+      pool.push({
+        active: false, shell, sMat, reticle: rGrp, rMat, fMat, fMesh,
+        sx: 0, sz: 0, tx: 0, tz: 0, age: 0, flightSec: 0.95,
+        damage: 22, colorHex: 0xf97316, onImpact: null
+      });
+    }
+    return pool;
+  }
+
+  spawnEnemyMortar({ sx, sz, tx, tz, damage = 22, colorHex = 0xf97316, flightSec = 0.95, onImpact = null }) {
+    if (!this._enemyMortars) return null;
+    const slot = this._enemyMortars.find((m) => !m.active);
+    if (!slot) return null;
+    slot.active = true;
+    slot.sx = sx; slot.sz = sz;
+    slot.tx = tx; slot.tz = tz;
+    slot.age = 0;
+    slot.flightSec = flightSec;
+    slot.damage = damage;
+    slot.colorHex = colorHex;
+    slot.onImpact = onImpact;
+    slot.sMat.color.setHex(colorHex);
+    slot.shell.position.set(sx, 2.0, sz);
+    slot.shell.visible = true;
+    slot.reticle.position.set(tx, 0.08, tz);
+    slot.fMesh.scale.setScalar(0.1);
+    slot.reticle.visible = true;
+    return slot;
   }
 
   spawnOrbitalBarrage(targets = [], onImpact = null) {
@@ -939,7 +998,30 @@ export class Vfx3D {
     this.ultEffects.railgun.visible = false;
     this.ultEffects.napalm.visible = false;
     this.activeUlt = null;
+    if (this._enemyMortars) {
+      for (const em of this._enemyMortars) {
+        if (!em.active) continue;
+        em.age += dt * timeSlowFactor;
+        const t = Math.min(1, em.age / Math.max(0.2, em.flightSec));
+        const cx = em.sx + (em.tx - em.sx) * t;
+        const cz = em.sz + (em.tz - em.sz) * t;
+        const cy = 1.6 + Math.sin(t * Math.PI) * 11.5;
+        em.shell.position.set(cx, cy, cz);
+        em.fMesh.scale.setScalar(0.15 + t * 0.85);
+        em.rMat.opacity = 0.55 + Math.abs(Math.sin(performance.now() * 0.025)) * 0.40;
+        em.reticle.rotation.y += 2.6 * dt;
+        if (t >= 1) {
+          em.active = false;
+          em.shell.visible = false;
+          em.reticle.visible = false;
+          this.spawnExplosion(em.tx, 0.85, em.tz, em.colorHex, false);
+          if (em.onImpact) em.onImpact(em.tx, em.tz, em.damage);
+        }
+      }
+    }
+
     for (const om of this.orbitalMissiles) { om.active = false; om.mesh.visible = false; om.reticle.visible = false; }
+    if (this._enemyMortars) for (const em of this._enemyMortars) { em.active = false; em.shell.visible = false; em.reticle.visible = false; }
   }
 
   beginLaserFrame() {

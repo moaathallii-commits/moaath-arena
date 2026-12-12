@@ -33,7 +33,10 @@ const ENEMY_SPECS = {
   barrel:     { hp: 18,  speed: 17, dmg: 14, coins: 1, rx: 0.72, rz: 0.72, fires: false, explosive: true },
   barrier:    { hp: 55,  speed: 17, dmg: 18, coins: 1, rx: 1.15, rz: 0.65, fires: false, destructible: true },
   fuel_truck: { hp: 135, speed: 11, dmg: 28, coins: 7, rx: 1.18, rz: 2.15, fires: false, armored: true, explosive: true, fuelTanker: true },
-  ally_rescue:{ hp: 9999, speed: 7.0, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
+  shield_carrier: { hp: 210, speed: 10.5, dmg: 22, coins: 8, rx: 1.15, rz: 1.85, fires: false, armored: true, shieldAura: true },
+  suicide_drone:  { hp: 46,  speed: 14.5, dmg: 26, coins: 5, rx: 0.82, rz: 1.05, fires: false, airborne: false, suicide: true },
+  mortar_truck:   { hp: 185, speed: 10.0, dmg: 24, coins: 7, rx: 1.18, rz: 2.05, fires: true, fireRate: 2.85, armored: true, mortar: true },
+  ally_rescue:    { hp: 9999, speed: 7.0, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
 
@@ -61,6 +64,66 @@ const BOSS_TAUNTS = {
     enrageAr: 'عاصفة الصفر المطلق! تجمّد مكانك!',
     introEn: 'I will freeze your engine solid in cryo-frost!',
     enrageEn: 'ABSOLUTE ZERO STORM! Freeze in your tracks!'
+  },
+  raid_boss_01_ignis: {
+    introAr: 'مصنع الصهارة مقبرتك! سأذيب مركبتك في الحمم!',
+    enrageAr: 'ثوران المصنع الكامل! احترق حتى الرماد!',
+    introEn: 'The molten foundry is your grave! Your chassis will melt!',
+    enrageEn: 'FULL FOUNDRY ERUPTION! Burn to ashes!'
+  },
+  boss_05_drill_rig: {
+    introAr: 'مثقابي الفولاذي يسحق الجبال... ومركبتك التالية!',
+    enrageAr: 'سرعة الحفر القصوى! سأمزّق هذا النفق فوقك!',
+    introEn: 'My steel drill crushes mountains... and your car is next!',
+    enrageEn: 'MAXIMUM DRILL OVERDRIVE! I will tear this tunnel apart!'
+  },
+  boss_06_heavy_gunship: {
+    introAr: 'المدرج تحت حصار القاذفة الثقيلة! لا مفر من القصف!',
+    enrageAr: 'إسقاط كامل الحمولة الحربية! دمار شامل!',
+    introEn: 'Heavy gunship on approach! Nowhere to hide from my barrage!',
+    enrageEn: 'DROPPING FULL PAYLOAD! Total airstrike annihilation!'
+  },
+  boss_07_swamp_mech: {
+    introAr: 'غابة العواصف تبتلع الدخلاء... وحمضي سيذيب دروعك!',
+    enrageAr: 'السموم القصوى! لن تخرج من هذا المستنقع حيّاً!',
+    introEn: 'The storm jungle swallows intruders... my acid melts steel!',
+    enrageEn: 'MAXIMUM VENOM OVERLOAD! You will never leave this swamp!'
+  },
+  boss_08_hydro_tank: {
+    introAr: 'السد العملاق حصني المنيع! مدافعي ستجرفك في لحظة!',
+    enrageAr: 'فتح بوابات الطوفان الناري! تحطّم أمام قوتي!',
+    introEn: 'The Mega Dam is my fortress! My cannons will wash you away!',
+    enrageEn: 'FLOODGATES OF FIRE OPEN! Shatter before my might!'
+  },
+  boss_09_scrap_rig: {
+    introAr: 'سأجمع حطام مركبتك وأضيفه إلى قاطرتي!',
+    enrageAr: 'تدمير فوضوي شامل! اسحق كل ما في الطريق!',
+    introEn: 'I will weld your wreckage right onto my scrap rig!',
+    enrageEn: 'TOTAL WASTELAND CHAOS! Crush everything on the road!'
+  },
+  boss_10_isotope_carrier: {
+    introAr: 'إشعاع المفاعل النووي سيقضي على أنظمتك فوراً!',
+    enrageAr: 'انصهار نووي حرج! طاقة المفاعل تبتلع الطريق!',
+    introEn: 'Reactor radiation will fry your systems in seconds!',
+    enrageEn: 'CRITICAL MELTDOWN! Reactor core power unleashed!'
+  },
+  boss_11_sky_mothership: {
+    introAr: 'فوق السحاب... أنا سيدة السماء المطلقة!',
+    enrageAr: 'مدافع السماء المدارية بكامل طاقتها! السقوط حتمي!',
+    introEn: 'Above the clouds... I command the entire sky!',
+    enrageEn: 'SKY CITADEL CANNONS AT FULL POWER! Prepare to fall!'
+  },
+  boss_12_molten_walker: {
+    introAr: 'خرجتُ من قلب البركان لأحوّل هذا الصدع إلى جحيم!',
+    enrageAr: 'نهر الحمم يتفجّر الآن! لا نجاة من الصهارة!',
+    introEn: 'I rose from the volcano core to turn this rift into inferno!',
+    enrageEn: 'LAVA ERUPTION UNLEASHED! No escape from the magma!'
+  },
+  boss_13_omega_dreadnought: {
+    introAr: 'لقد وصلتَ إلى حدود المجرة... هنا تنتهي أسطورتك أمام أوميغا!',
+    enrageAr: 'بروتوكول أوميغا المطلق! سأمحي وجودك من الفضاء!',
+    introEn: 'You reached the edge of the galaxy... your legend ends before Omega!',
+    enrageEn: 'ABSOLUTE OMEGA PROTOCOL! Erasing you from orbit!'
   },
   default: {
     introAr: 'توقف هنا! هذا الطريق سينتهي عندك!',
@@ -515,7 +578,7 @@ export class Game3D {
 
   async startStage(stageNum, playerState, runId = '') {
     this.isPrologue = false;
-    this.stage = Math.max(1, Math.min(15, Number(stageNum) || 1));
+    this.stage = Math.max(1, Math.min(70, Number(stageNum) || 1));
     const chapterNum = Math.ceil(this.stage / 5);
     this.chapterCfg = IE_REGISTRY.getChapterSafe(chapterNum);
     const subStage = ((this.stage - 1) % 5) + 1;
@@ -1215,6 +1278,8 @@ export class Game3D {
       civilian: Boolean(spec.civilian), armored: Boolean(spec.armored),
       lootCarrier: Boolean(spec.lootCarrier), airborne: Boolean(spec.airborne),
       explosive: Boolean(spec.explosive), fuelTanker: Boolean(spec.fuelTanker),
+      shieldAura: Boolean(spec.shieldAura), suicide: Boolean(spec.suicide), mortar: Boolean(spec.mortar),
+      suicideState: spec.suicide ? 'approach' : '', suicideTimer: 0.65,
       destructible: Boolean(spec.destructible), rescue: isRescue,
       rescueProgress: 0, rescued: false,
       changedLane: false, blinkTimer: 0, laneDir: 0, targetX: x,
@@ -1259,7 +1324,27 @@ export class Game3D {
       const isFuel = this.wavePhase >= 2 || Math.random() < 0.45;
       this._spawnEnemy(isFuel ? 'fuel_truck' : 'truck', (gap + 2) % 4, -72);
       this._spawnEnemy(isFuel ? 'car' : 'barrel', (gap + 1) % 4, -74);
-    } else if (r < 0.85 && (this.chapterCfg?.chapter || 1) >= 2) {
+    } else if (r < 0.78 && (this.chapterCfg?.chapter || 1) >= 2) {
+      const chNum = this.chapterCfg?.chapter || 1;
+      const pick = Math.random();
+      if (chNum >= 4 && pick < 0.36) {
+        // Mortar Truck + Escort Shield Carrier (or Car)
+        const ml = 1 + Math.floor(Math.random() * 2);
+        this._spawnEnemy('mortar_truck', ml, -72);
+        this._spawnEnemy(chNum >= 3 ? 'shield_carrier' : 'car', ml === 1 ? 2 : 1, -78);
+      } else if (chNum >= 3 && pick < 0.68) {
+        // Shield Carrier protecting 2 front cars!
+        const sl = 1 + Math.floor(Math.random() * 2);
+        this._spawnEnemy('shield_carrier', sl, -74);
+        this._spawnEnemy('car', sl === 1 ? 0 : 3, -68);
+        this._spawnEnemy('bike', sl === 1 ? 2 : 1, -70);
+      } else {
+        // Suicide Drone Squad + Heli!
+        const dl = Math.floor(Math.random() * 4);
+        this._spawnEnemy('suicide_drone', dl, -68);
+        this._spawnEnemy('suicide_drone', (dl + 2) % 4, -76);
+      }
+    } else if (r < 0.88 && (this.chapterCfg?.chapter || 1) >= 2) {
       const hl = 1 + Math.floor(Math.random() * 2);
       this._spawnEnemy('heli', hl, -70);
       this._spawnEnemy('barrier', hl === 1 ? 3 : 0, -74);
@@ -1416,6 +1501,9 @@ export class Game3D {
       }
     }
 
+    if (e.shieldAura) {
+      this._addFloat3D(e.x, 2.2, e.z, t('floatShieldBroken'), '#38bdf8', false);
+    }
     if (e.lootCarrier) {
       this._spawnPowerup3D(e.x, e.z, 'crate');
     } else if (e.coins > 0) {
@@ -2246,9 +2334,33 @@ export class Game3D {
       const e = this.enemies[i];
       if (!e.active) { this.enemies.splice(i, 1); continue; }
 
-      if (e.rig.rotor) e.rig.rotor.rotation.y += 26 * dt;
+      if (e.rig.rotor) e.rig.rotor.rotation.y += (e.shieldAura ? 5.5 : 26) * dt;
+      if (e.shieldAura && e.rig.root.userData.shieldAuraRing) {
+        e.rig.root.userData.shieldAuraRing.rotation.z += 1.8 * dt;
+      }
 
-      if (e.airborne && e.z >= -20 && e.hoverTimer > 0) {
+      if (e.suicide) {
+        if (e.suicideState === 'approach') {
+          e.z += e.speed * (e.slowFactor || 1.0) * eDt;
+          e.x += (this.px - e.x) * Math.min(1, 2.8 * eDt);
+          if (e.z >= -24) {
+            e.suicideState = 'lock';
+            e.suicideTimer = 0.65;
+            audio.playGuardrailScrape();
+          }
+        } else if (e.suicideState === 'lock') {
+          e.suicideTimer -= eDt;
+          e.x += (this.px - e.x) * Math.min(1, 4.2 * eDt);
+          if (e.rig.laserBeam) e.rig.laserBeam.material.opacity = 0.48 + Math.abs(Math.sin(performance.now() * 0.03)) * 0.45;
+          if (e.suicideTimer <= 0) {
+            e.suicideState = 'dash';
+            if (e.rig.laserBeam) e.rig.laserBeam.material.opacity = 0;
+            audio.playSideShot();
+          }
+        } else {
+          e.z += 41 * (e.slowFactor || 1.0) * eDt;
+        }
+      } else if (e.airborne && e.z >= -20 && e.hoverTimer > 0) {
         e.hoverTimer -= eDt;
         e.swayPhase += eDt * 2.6;
         e.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, e.x + Math.sin(e.swayPhase) * 4.2 * eDt));
@@ -2349,7 +2461,22 @@ export class Game3D {
           const dx = this.px - e.x, dz = Math.max(4, this.pz - e.z);
           const len = Math.hypot(dx, dz);
           const eKey = resolveEnemyProjectileKey(e.typeKey);
-          if (e.typeKey === 'heli') {
+          if (e.mortar) {
+            // Arcing Heavy Mortar Shell with 0.95s Pulsing Crimson Warning Reticle!
+            const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (Math.random() - 0.5) * 1.4));
+            const tz = this.pz;
+            audio.playSideShot();
+            this.vfx.spawnEnemyMortar({
+              sx: e.x, sz: e.z, tx, tz, damage: e.dmg * 0.85, colorHex: 0xf97316, flightSec: 0.95,
+              onImpact: (ix, iz, mDmg) => {
+                this.road.addScorchMark(ix, iz, 2.6);
+                audio.playExplosion(false);
+                if (Math.hypot(this.px - ix, this.pz - iz) < 2.05) {
+                  this._takePlayerDamage(mDmg);
+                }
+              }
+            });
+          } else if (e.typeKey === 'heli') {
             // Twin Tactical Micro-Rockets from Helicopter Pods!
             for (const ox of [-0.62, 0.62]) {
               this.vfx.spawnEnemyOrb({
@@ -2371,7 +2498,7 @@ export class Game3D {
       }
 
       // Near Miss Detection on Civilians & Mines!
-      if (!e.nearMissed && (e.civilian || e.typeKey === 'mine') && e.z > this.pz + 1.0 && e.z < this.pz + 4.5) {
+      if (!e.nearMissed && (e.civilian || e.typeKey === 'mine' || e.suicide) && e.z > this.pz + 1.0 && e.z < this.pz + 4.5) {
         const dx = Math.abs(e.x - this.px);
         if (dx > 1.25 && dx < 3.1) {
           e.nearMissed = true;
@@ -2616,12 +2743,28 @@ export class Game3D {
         }
       }
 
-      // Escort Bikes during Phase 2 & 3
+      // Escort & Mortar Artillery Support during Phase 2 & 3
       b.escortTimer -= eDt;
-      if (b.escortTimer <= 0 && this.enemies.length < 4) {
-        b.escortTimer = b.enraged ? 6.5 : 9.0;
-        this._spawnEnemy('bike', 0, b.z + 3);
-        this._spawnEnemy('bike', 3, b.z + 3);
+      if (b.escortTimer <= 0) {
+        b.escortTimer = b.enraged ? 5.6 : 8.2;
+        if (b.cfg?.mortar) {
+          const colHex = parseInt((b.cfg.accentColor || '#f97316').replace('#', ''), 16);
+          for (let mk = 0; mk < (b.enraged ? 2 : 1); mk++) {
+            const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (mk === 0 ? 0 : (Math.random() < 0.5 ? -2.4 : 2.4))));
+            this.vfx.spawnEnemyMortar({
+              sx: b.x, sz: b.z + 1.5, tx, tz: this.pz, damage: b.enraged ? 26 : 19, colorHex: colHex, flightSec: 0.95,
+              onImpact: (ix, iz, mDmg) => {
+                this.road.addScorchMark(ix, iz, 2.9);
+                audio.playExplosion(false);
+                if (Math.hypot(this.px - ix, this.pz - iz) < 2.15) this._takePlayerDamage(mDmg);
+              }
+            });
+          }
+        }
+        if (this.enemies.length < 4) {
+          this._spawnEnemy(b.enraged ? 'suicide_drone' : 'bike', 0, b.z + 3);
+          this._spawnEnemy('bike', 3, b.z + 3);
+        }
       }
     }
   }
@@ -2853,14 +2996,23 @@ export class Game3D {
               else p.pierce -= 1;
             }
 
+            let carrierShieldMult = 1.0;
+            if (!e.shieldAura && !e.civilian && !e.rescue) {
+              for (const sc of this.enemies) {
+                if (sc.active && sc.shieldAura && Math.hypot(sc.x - e.x, sc.z - e.z) < 7.8) {
+                  carrierShieldMult = 0.50;
+                  break;
+                }
+              }
+            }
             const acidMult = e.acidTimer > 0 ? 1.20 : 1.0;
-            const dmg = (e.armored ? p.damage * bossArmorMult * (p.armorBreak || 1.0) : p.damage) * critMult * acidMult;
+            const dmg = (e.armored ? p.damage * bossArmorMult * (p.armorBreak || 1.0) : p.damage) * critMult * acidMult * carrierShieldMult;
             e.hp -= dmg;
             e.hitFlashTimer = 0.05;
             e.rig.setHitFlash?.(true);
 
             const hitY = e.airborne ? 3.1 : 0.95;
-            const numKind = isOvercharge ? 'mega' : (isCrit ? 'crit' : (p.slow > 0 ? 'cryo' : (p.acid ? 'acid' : 'normal')));
+            const numKind = carrierShieldMult < 1 ? 'shield' : (isOvercharge ? 'mega' : (isCrit ? 'crit' : (p.slow > 0 ? 'cryo' : (p.acid ? 'acid' : 'normal'))));
             this._addDamageNumber(e.x, hitY + 0.3, e.z, dmg, numKind);
             this.vfx.spawnSparks(p.x, hitY, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 6 : 3);
             this.vfx.spawnImpactRing(p.x, hitY, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 1.75 : 0.88);

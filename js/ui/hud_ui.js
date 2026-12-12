@@ -443,10 +443,10 @@ export class HudUI {
     }
 
     if (nextBtn) {
-      nextBtn.textContent = victory && runRes.stage < 15 ? t('playNext') : t('retry');
+      nextBtn.textContent = victory && runRes.stage < 70 ? t('playNext') : t('retry');
       nextBtn.onclick = () => {
         this.elResultModal.classList.add('hidden');
-        const nextStage = victory && runRes.stage < 15 ? runRes.stage + 1 : runRes.stage;
+        const nextStage = victory && runRes.stage < 70 ? runRes.stage + 1 : runRes.stage;
         this.handlers.onReplayStage?.(nextStage);
       };
     }

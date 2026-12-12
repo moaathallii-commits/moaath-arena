@@ -1166,6 +1166,61 @@ export function buildEnemyRig3D(typeKey) {
     cyl.position.y = 0.6; cyl.castShadow = true; fallback.add(cyl);
     const band = new THREE.Mesh(SHARED.barrelBand, SHARED.yellowBasic);
     band.position.y = 0.62; fallback.add(band);
+  } else if (typeKey === 'shield_carrier') {
+    // TACTICAL CLASS 1: SHIELD CARRIER (Projects 50% protective dome to nearby enemies!)
+    const scMat = new THREE.MeshStandardMaterial({ color: 0x0e7490, metalness: 0.82, roughness: 0.24, emissive: 0x0369a1, emissiveIntensity: 0.32 });
+    scMat.userData.disposable = true;
+    const hull = new THREE.Mesh(SHARED.enemyTruckCargo, scMat);
+    hull.scale.set(0.95, 0.78, 0.92); hull.position.set(0, 0.74, 0); hull.castShadow = true; fallback.add(hull);
+    const genCore = new THREE.Mesh(SHARED.droneLegCoreGeo, new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    genCore.material.userData.disposable = true;
+    genCore.scale.setScalar(1.45); genCore.position.set(0, 1.62, 0); fallback.add(genCore);
+    rotor = genCore;
+    for (const [wx, wz] of [[-0.86, -0.95], [0.86, -0.95], [-0.86, 0.95], [0.86, 0.95]]) {
+      const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
+      w.position.set(wx, 0.28, wz); fallback.add(w);
+    }
+    const auraMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    auraMat.userData.disposable = true;
+    const auraRing = new THREE.Mesh(SHARED.shieldRing, auraMat);
+    auraRing.scale.setScalar(3.3); auraRing.position.set(0, 0.16, 0);
+    root.add(auraRing);
+    root.userData.shieldAuraRing = auraRing;
+  } else if (typeKey === 'suicide_drone') {
+    // TACTICAL CLASS 2: SUICIDE LOCK-ON DRONE (Flashes red laser sight then dashes at player!)
+    bodyGroup.position.y = 1.55;
+    const sdMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, metalness: 0.84, roughness: 0.22, emissive: 0xef4444, emissiveIntensity: 0.45 });
+    sdMat.userData.disposable = true;
+    const delta = new THREE.Mesh(SHARED.deltaJetGeo, sdMat);
+    delta.scale.set(1.25, 1.25, 1.35); delta.rotation.y = Math.PI;
+    fallback.add(delta);
+    const warhead = new THREE.Mesh(SHARED.mineCore, SHARED.redGlow);
+    warhead.scale.setScalar(1.2); warhead.position.set(0, 0.12, 0.55); fallback.add(warhead);
+    const lMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    lMat.userData.disposable = true;
+    laserBeam = new THREE.Mesh(SHARED.laserPlane, lMat);
+    laserBeam.position.set(0, 0.48, 15.5);
+    root.add(laserBeam);
+  } else if (typeKey === 'mortar_truck') {
+    // TACTICAL CLASS 3: HEAVY MORTAR ARTILLERY TRUCK (Launches arcing shells with ground reticles!)
+    const mtMat = new THREE.MeshStandardMaterial({ color: 0x3f4f3c, metalness: 0.68, roughness: 0.36 });
+    mtMat.userData.disposable = true;
+    const bed = new THREE.Mesh(SHARED.enemyTruckCargo, mtMat);
+    bed.position.set(0, 0.88, -0.52); bed.castShadow = true; fallback.add(bed);
+    const cab = new THREE.Mesh(SHARED.enemyTruckCab, SHARED.carbonMat);
+    cab.position.set(0, 0.78, 1.28); cab.castShadow = true; fallback.add(cab);
+    const tubeGeo = new THREE.CylinderGeometry(0.24, 0.30, 1.85, 10);
+    tubeGeo.userData.disposable = true;
+    const tube = new THREE.Mesh(tubeGeo, SHARED.chromeMat);
+    tube.position.set(0, 1.82, -0.58); tube.rotation.x = 0.58;
+    fallback.add(tube);
+    const collar = new THREE.Mesh(SHARED.barrelBand, SHARED.orangeBasic);
+    collar.scale.set(0.68, 0.8, 0.68); collar.position.set(0, 2.25, -0.25); collar.rotation.x = 0.58;
+    fallback.add(collar);
+    for (const [wx, wz] of [[-0.92, -1.25], [0.92, -1.25], [-0.92, 0.1], [0.92, 0.1], [-0.92, 1.35], [0.92, 1.35]]) {
+      const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
+      w.position.set(wx, 0.30, wz); fallback.add(w);
+    }
   } else if (typeKey === 'barrier') {
     const blk = new THREE.Mesh(SHARED.barrierBlk, SHARED.concreteMat);
     blk.position.y = 0.42; blk.castShadow = true; fallback.add(blk);
@@ -1281,6 +1336,34 @@ export function buildBossRig3D(bossCfg) {
   trimFront.geometry.userData.disposable = true;
   trimFront.position.set(0, 1.35, 2.25);
   fallback.add(trimFront);
+
+  const bArch = bossCfg?.archetype || 'heavy';
+  if (bArch === 'aerial') {
+    const wingGeo = new THREE.BoxGeometry(8.2, 0.24, 1.45);
+    wingGeo.userData.disposable = true;
+    const wing = new THREE.Mesh(wingGeo, plateMat);
+    wing.position.set(0, 1.85, -0.1);
+    fallback.add(wing);
+    for (const sx of [-3.1, 3.1]) {
+      const disc = new THREE.Mesh(SHARED.quadDiscGeo, SHARED.rotorDiscMat);
+      disc.scale.setScalar(6.5); disc.position.set(sx, 2.65, -0.1);
+      fallback.add(disc);
+    }
+  } else if (bArch === 'drill') {
+    const drillGeo = new THREE.ConeGeometry(1.15, 2.4, 8);
+    drillGeo.rotateX(Math.PI / 2);
+    drillGeo.userData.disposable = true;
+    const drill = new THREE.Mesh(drillGeo, SHARED.chromeMat);
+    drill.position.set(0, 1.15, 3.35);
+    fallback.add(drill);
+  } else if (bArch === 'omega' || bArch === 'molten') {
+    const haloGeo = new THREE.TorusGeometry(3.6, 0.16, 8, 28);
+    haloGeo.rotateX(Math.PI / 2);
+    haloGeo.userData.disposable = true;
+    const halo = new THREE.Mesh(haloGeo, glowMat);
+    halo.position.set(0, 2.45, 0);
+    fallback.add(halo);
+  }
 
   for (const sx of [-2.95, 2.95]) {
     const tread = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.05, 4.7), SHARED.tireMat);

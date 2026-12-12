@@ -180,7 +180,7 @@ export class AppUI {
 
   refreshAll() {
     const p = api.player;
-    const unlockedStage = Math.min(15, Math.max(1, p?.campaignStage || 1));
+    const unlockedStage = Math.min(70, Math.max(1, p?.campaignStage || 1));
     if (unlockedStage > this.highestUnlockedSeen) {
       this.highestUnlockedSeen = unlockedStage;
       this.selectedStage = unlockedStage;
@@ -232,7 +232,7 @@ export class AppUI {
     if (!root) return;
     this._destroyHangar();
     const p = api.player;
-    const unlockedStage = Math.min(15, Math.max(1, p?.campaignStage || 1));
+    const unlockedStage = Math.min(70, Math.max(1, p?.campaignStage || 1));
     const chapters = IE_REGISTRY.getAllChapters();
     const ch = IE_REGISTRY.getChapterSafe(this.viewChapter);
     const boss = IE_REGISTRY.getBossSafe(ch.bossId);
