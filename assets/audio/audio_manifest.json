@@ -1,9 +1,9 @@
 {
-  "version": "2.2.1-b227",
+  "version": "2.2.2-b228",
+  "voice_engine": "gemini-2.5-flash-preview-tts (v1beta)",
   "format": "mp3_mono_centered_mastered",
-  "gpu_ai_audio": false,
   "file_count": 131,
-  "total_mb": 2.2,
+  "total_mb": 3.68,
   "files": [
     "assets/audio/bgm_combat.mp3",
     "assets/audio/bgm_menu.mp3",

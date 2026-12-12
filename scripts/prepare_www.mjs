@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const VERSION_NAME = process.env.VERSION_NAME || '2.2.1';
-const VERSION_CODE = process.env.VERSION_CODE || '227';
+const VERSION_NAME = process.env.VERSION_NAME || '2.2.2';
+const VERSION_CODE = process.env.VERSION_CODE || '228';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -66,7 +66,6 @@ for (const d of ['css', 'js', 'assets']) {
   }
 }
 
-// Prune legacy redundant .wav files from www/assets/audio/ whenever the upgraded .mp3 exists
 const wwwAudioDir = path.join(WWW, 'assets', 'audio');
 if (fs.existsSync(wwwAudioDir)) {
   let prunedWav = 0;
@@ -206,7 +205,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-aaa-audio-master',`,
+  `  engine: 'three-3d-gemini-tts-aaa',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

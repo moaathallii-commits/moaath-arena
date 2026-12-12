@@ -1,11 +1,10 @@
 /**
- * Infinite Evolution — AAA Mastered Studio Web Audio Engine (v2.2.1 #227)
- * Upgrades over v2.2.0:
- * - Master DynamicsCompressorNode (Limiter) + Mobile-Speaker Warmth Filter (prevents distortion & harshness!)
- * - Strict Voice Priority Lock (voicePriorityUntil): low-priority combo calls NEVER interrupt Boss Warning,
- *   Boss Taunts, or Commander Ultimates!
- * - Refined Hit SFX throttling (135ms) and balanced mix so boss battles sound punchy and clean, not clicky!
- * - Offline Gemini TTS + AI Audio MP3 Banks (Mono Centered, Zero API at runtime) + Screen-Lock Auto-Suspend.
+ * Infinite Evolution — AAA Mastered Studio Web Audio Engine (v2.2.2 #228)
+ * Upgrades over v2.2.1:
+ * - Monotonic Voice Request Sequencer (_voiceReqSeq): prevents async double-voice overlap completely!
+ * - Automatic +170ms cue delay on Commander 'ult' voice so ultimate blast impact lands cleanly BEFORE speech!
+ * - Fatigue-free rapid shooter mixing (ballistic autocannon sits neatly underneath voices & explosions!)
+ * - Master DynamicsCompressorNode Limiter + Voice Priority Lock + Native Screen-Lock Auto-Suspend.
  */
 import { getLang } from '../config/i18n.js';
 
@@ -73,7 +72,9 @@ class AudioEngine {
     this.engineTier = null;
     this.activeVoiceSrc = null;
     this.voiceDuckTimer = null;
+    this.voiceDelayTimer = null;
     this.voicePriorityUntil = 0;
+    this._voiceReqSeq = 0;
 
     this.appInBackground = false;
     this.lastShotAt = 0;
@@ -142,7 +143,6 @@ class AudioEngine {
       if (!AC) return null;
       this.ctx = new AC();
 
-      // Master Bus Limiter / Compressor (prevents mobile speaker clipping & glues mix!)
       this.masterComp = this.ctx.createDynamicsCompressor();
       this.masterComp.threshold.value = -10;
       this.masterComp.knee.value = 14;
@@ -152,19 +152,19 @@ class AudioEngine {
       this.masterComp.connect(this.ctx.destination);
 
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.sfxEnabled ? 0.86 : 0;
+      this.sfxGain.gain.value = this.sfxEnabled ? 0.84 : 0;
       this.sfxGain.connect(this.masterComp);
 
       this.voiceGain = this.ctx.createGain();
-      this.voiceGain.gain.value = this.sfxEnabled ? 1.05 : 0;
+      this.voiceGain.gain.value = this.sfxEnabled ? 1.12 : 0;
       this.voiceGain.connect(this.masterComp);
 
       this.engineGain = this.ctx.createGain();
-      this.engineGain.gain.value = this.sfxEnabled ? 0.15 : 0;
+      this.engineGain.gain.value = this.sfxEnabled ? 0.14 : 0;
       this.engineGain.connect(this.masterComp);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = this.musicEnabled ? 0.32 : 0;
+      this.musicGain.gain.value = this.musicEnabled ? 0.30 : 0;
       this.musicGain.connect(this.masterComp);
     }
     if (this.ctx.state === 'suspended') {
@@ -218,9 +218,9 @@ class AudioEngine {
     localStorage.setItem('ie_sfx', this.sfxEnabled ? '1' : '0');
     if (this.ctx) {
       const t = this.ctx.currentTime;
-      this.sfxGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.86 : 0, t, 0.04);
-      this.voiceGain?.gain.setTargetAtTime(this.sfxEnabled ? 1.05 : 0, t, 0.04);
-      this.engineGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.15 : 0, t, 0.04);
+      this.sfxGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.84 : 0, t, 0.04);
+      this.voiceGain?.gain.setTargetAtTime(this.sfxEnabled ? 1.12 : 0, t, 0.04);
+      this.engineGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.14 : 0, t, 0.04);
     }
     if (!this.sfxEnabled) {
       this._stopVoiceNode();
@@ -232,7 +232,7 @@ class AudioEngine {
     this.musicEnabled = Boolean(flag);
     localStorage.setItem('ie_music', this.musicEnabled ? '1' : '0');
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.32 : 0, this.ctx.currentTime, 0.08);
+      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.30 : 0, this.ctx.currentTime, 0.08);
     }
     if (!this.musicEnabled) {
       this._stopMusicNode();
@@ -245,11 +245,11 @@ class AudioEngine {
   _duckMusic(durationSec = 2.0) {
     if (!this.musicEnabled || !this.musicGain || !this.ctx) return;
     const now = this.ctx.currentTime;
-    this.musicGain.gain.setTargetAtTime(0.14, now, 0.06);
+    this.musicGain.gain.setTargetAtTime(0.13, now, 0.05);
     if (this.voiceDuckTimer) clearTimeout(this.voiceDuckTimer);
     this.voiceDuckTimer = setTimeout(() => {
       if (this.musicEnabled && this.musicGain && this.ctx) {
-        this.musicGain.gain.setTargetAtTime(0.32, this.ctx.currentTime, 0.25);
+        this.musicGain.gain.setTargetAtTime(0.30, this.ctx.currentTime, 0.25);
       }
     }, Math.max(450, Math.round(durationSec * 1000)));
   }
@@ -283,7 +283,7 @@ class AudioEngine {
 
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, this.ctx.currentTime);
-      g.gain.linearRampToValueAtTime(key === 'bgm_menu' ? 0.72 : 0.88, this.ctx.currentTime + 0.5);
+      g.gain.linearRampToValueAtTime(key === 'bgm_menu' ? 0.72 : 0.86, this.ctx.currentTime + 0.5);
 
       src.connect(g);
       g.connect(this.musicGain);
@@ -354,7 +354,7 @@ class AudioEngine {
     if (!this.engineSrc || !this.ctx || !this.engineGain) return;
     const now = this.ctx.currentTime;
     const targetRate = (nitroActive ? 1.22 : 1.0) * (timeSlowFactor < 0.8 ? 0.72 : 1.0);
-    const targetVol = this.sfxEnabled ? (nitroActive ? 0.22 : 0.14) : 0;
+    const targetVol = this.sfxEnabled ? (nitroActive ? 0.20 : 0.13) : 0;
     this.engineSrc.playbackRate.setTargetAtTime(targetRate, now, 0.12);
     this.engineGain.gain.setTargetAtTime(targetVol, now, 0.12);
   }
@@ -389,50 +389,51 @@ class AudioEngine {
     }
   }
 
-  playClick() { this._playSfx('click', 0.48, 1.0, 0.04); }
+  playClick() { this._playSfx('click', 0.45, 1.0, 0.04); }
 
   playShot(patternId = 1, familyId = '') {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastShotAt < 105) return;
+    if (now - this.lastShotAt < 110) return;
     this.lastShotAt = now;
 
     const famIdx = Math.max(0, Math.min(9, Math.floor((Math.max(1, patternId) - 1) / 10)));
     const fam = familyId || FAMILY_BY_INDEX[famIdx] || 'ballistic';
     const key = `wpn_${fam}`;
-    const vol = (fam === 'laser' || fam === 'incendiary') ? 0.30 : 0.38;
-    if (!this._playSfx(key, vol, 1.0, 0.06)) {
-      this._playSfx('wpn_ballistic', 0.36, 1.0, 0.06);
+    // Fatigue-free rapid shooter mixing: sits crisp & punchy underneath voices & explosions!
+    const vol = fam === 'ballistic' ? 0.24 : ((fam === 'laser' || fam === 'incendiary') ? 0.26 : 0.30);
+    if (!this._playSfx(key, vol, 1.0, 0.07)) {
+      this._playSfx('wpn_ballistic', 0.24, 1.0, 0.07);
     }
   }
 
-  playSideShot() { this._playSfx('missile', 0.34, 1.04, 0.07); }
-  playOvercharge() { this._playSfx('overcharge', 0.90, 1.0, 0.04); }
+  playSideShot() { this._playSfx('missile', 0.28, 1.04, 0.07); }
+  playOvercharge() { this._playSfx('overcharge', 0.88, 1.0, 0.04); }
 
   playHit(armored = false) {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastHitAt < 135) return;
+    if (now - this.lastHitAt < 145) return;
     this.lastHitAt = now;
-    this._playSfx('hit', armored ? 0.24 : 0.17, armored ? 0.88 : 1.06, 0.10);
+    this._playSfx('hit', armored ? 0.20 : 0.14, armored ? 0.88 : 1.06, 0.10);
   }
 
-  playRicochet() { this._playSfx('hit', 0.22, 1.42, 0.12); }
+  playRicochet() { this._playSfx('hit', 0.20, 1.42, 0.12); }
 
   playGuardrailScrape() {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
     if (now - this.lastScrapeAt < 180) return;
     this.lastScrapeAt = now;
-    this._playSfx('shield_hit', 0.20, 1.32, 0.1);
+    this._playSfx('shield_hit', 0.18, 1.32, 0.1);
   }
 
-  playShieldImpact() { this._playSfx('shield_hit', 0.72, 1.0, 0.06); }
-  playNearMiss() { this._playSfx('nearmiss', 0.65, 1.0, 0.06); }
-  playCombo(comboCount = 2) { this._playSfx('coin', 0.44, 0.92 + Math.min(comboCount, 10) * 0.05, 0.02); }
+  playShieldImpact() { this._playSfx('shield_hit', 0.68, 1.0, 0.06); }
+  playNearMiss() { this._playSfx('nearmiss', 0.58, 1.0, 0.06); }
+  playCombo(comboCount = 2) { this._playSfx('coin', 0.40, 0.92 + Math.min(comboCount, 10) * 0.05, 0.02); }
   playExplosion(large = false) {
-    if (large) this._playSfx('exp_lg', 0.92, 1.0, 0.07);
-    else this._playSfx('exp_sm', 0.68, 1.04, 0.09);
+    if (large) this._playSfx('exp_lg', 0.90, 1.0, 0.07);
+    else this._playSfx('exp_sm', 0.66, 1.04, 0.09);
   }
   playCoin() {
     if (!this.sfxEnabled || this.appInBackground) return;
@@ -440,21 +441,22 @@ class AudioEngine {
     if (now - this.lastCoinAt < 850) this.coinCombo = Math.min(8, this.coinCombo + 1);
     else this.coinCombo = 0;
     this.lastCoinAt = now;
-    this._playSfx('coin', 0.48, 0.92 + this.coinCombo * 0.055, 0.02);
+    this._playSfx('coin', 0.45, 0.92 + this.coinCombo * 0.055, 0.02);
   }
-  playCrateOpen() { this._playSfx('upgrade', 0.82, 1.12, 0); }
-  playNitro() { this._playSfx('nitro', 0.82, 1.0, 0.04); }
-  playUpgrade() { this._playSfx('upgrade', 0.74, 1.0, 0.02); }
-  playSalvage() { this._playSfx('upgrade', 0.62, 0.84, 0.02); }
-  playBossWarning() { this._playSfx('boss_alarm', 0.86, 1.0, 0); }
-  playUltimate() { this._playSfx('ultimate', 0.92, 1.0, 0.03); }
-  playStarSlam(idx = 0) { this._playSfx('star', 0.78, 0.94 + idx * 0.11, 0); }
-  playReferralCelebration() { this._playSfx('upgrade', 0.88, 1.08, 0); }
+  playCrateOpen() { this._playSfx('upgrade', 0.80, 1.12, 0); }
+  playNitro() { this._playSfx('nitro', 0.78, 1.0, 0.04); }
+  playUpgrade() { this._playSfx('upgrade', 0.72, 1.0, 0.02); }
+  playSalvage() { this._playSfx('upgrade', 0.60, 0.84, 0.02); }
+  playBossWarning() { this._playSfx('boss_alarm', 0.82, 1.0, 0); }
+  playUltimate() { this._playSfx('ultimate', 0.86, 1.0, 0.03); }
+  playStarSlam(idx = 0) { this._playSfx('star', 0.76, 0.94 + idx * 0.11, 0); }
+  playReferralCelebration() { this._playSfx('upgrade', 0.84, 1.08, 0); }
 
   // ============================================================================
-  // OFFLINE PRE-BAKED VOICE BANK WITH STRICT PRIORITY LOCK
+  // OFFLINE GEMINI 2.5 TTS VOICE BANK (STRICT ANTI-OVERLAP + PRIORITY LOCK)
   // ============================================================================
   _stopVoiceNode() {
+    if (this.voiceDelayTimer) { clearTimeout(this.voiceDelayTimer); this.voiceDelayTimer = null; }
     if (this.activeVoiceSrc) {
       try { this.activeVoiceSrc.stop(); } catch { /* ignore */ }
       this.activeVoiceSrc = null;
@@ -479,16 +481,16 @@ class AudioEngine {
     }
   }
 
-  async _playVoiceFile(relFilename, { priority = false, lockMs = 0, volume = 0.98 } = {}) {
+  async _playVoiceFile(relFilename, { priority = false, lockMs = 0, delayMs = 0, volume = 1.0 } = {}) {
     if (!this.sfxEnabled || this.appInBackground || document.hidden) return false;
     const now = performance.now();
-    // Never allow low-priority chatter (e.g. Double Kill!) to interrupt Boss Warning / Taunt / Ultimate!
     if (!priority && now < this.voicePriorityUntil) return false;
-    if (!priority && (now - this.lastVoiceAt) < 1300) return false;
+    if (!priority && (now - this.lastVoiceAt) < 1400) return false;
 
     const ctx = this._ensureCtx();
     if (!ctx || !this.voiceGain) return false;
 
+    const reqId = ++this._voiceReqSeq;
     const lang = getLang() === 'en' ? 'en' : 'ar';
     const primaryUrl = `assets/audio/voices/${lang}/${relFilename}`;
     let buf = await this._fetchVoiceBuffer(primaryUrl);
@@ -496,53 +498,73 @@ class AudioEngine {
       buf = await this._fetchVoiceBuffer(`assets/audio/voices/ar/${relFilename}`);
     }
     if (!buf || !this.sfxEnabled || this.appInBackground) return false;
+    // Discard stale async load if a newer voice line was requested!
+    if (reqId !== this._voiceReqSeq) return false;
 
-    // Re-check priority after async decode
-    const now2 = performance.now();
-    if (!priority && now2 < this.voicePriorityUntil) return false;
+    const startNow = () => {
+      if (reqId !== this._voiceReqSeq || !this.sfxEnabled || this.appInBackground) return;
+      const tNow = performance.now();
+      if (!priority && tNow < this.voicePriorityUntil) return;
+      this._stopVoiceNode();
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.value = volume;
+        src.connect(g);
+        g.connect(this.voiceGain);
+        src.onended = () => { if (this.activeVoiceSrc === src) this.activeVoiceSrc = null; };
+        src.start();
+        this.activeVoiceSrc = src;
+        this.lastVoiceAt = tNow;
+        if (priority) {
+          const durMs = Math.round(buf.duration * 1000) + 280;
+          this.voicePriorityUntil = tNow + Math.max(lockMs, durMs);
+        }
+        this._duckMusic(Math.min(4.8, buf.duration + 0.25));
+      } catch { /* ignore */ }
+    };
 
-    this._stopVoiceNode();
-    try {
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      const g = ctx.createGain();
-      g.gain.value = volume;
-      src.connect(g);
-      g.connect(this.voiceGain);
-      src.onended = () => { if (this.activeVoiceSrc === src) this.activeVoiceSrc = null; };
-      src.start();
-      this.activeVoiceSrc = src;
-      this.lastVoiceAt = now2;
-      if (priority) {
-        const durMs = Math.round(buf.duration * 1000) + 250;
-        this.voicePriorityUntil = now2 + Math.max(lockMs, durMs);
-      }
-      this._duckMusic(Math.min(4.6, buf.duration + 0.25));
-      return true;
-    } catch {
-      return false;
+    if (delayMs > 0) {
+      if (this.voiceDelayTimer) clearTimeout(this.voiceDelayTimer);
+      this.voiceDelayTimer = setTimeout(startNow, delayMs);
+    } else {
+      startNow();
     }
+    return true;
   }
 
   speakCommander(commander, cue = 'ult') {
     if (!commander?.id) return;
     const safeCue = ['select', 'start', 'ready', 'ult', 'win'].includes(cue) ? cue : 'ult';
     const priority = safeCue === 'ult' || safeCue === 'select' || safeCue === 'win' || safeCue === 'start';
-    this._playVoiceFile(`${commander.id}__${safeCue}.mp3`, { priority, lockMs: priority ? 2400 : 0, volume: 1.0 });
+    // Delay 'ult' voice by 170ms so the ultimate blast hits first and speech cuts through clearly!
+    const delayMs = safeCue === 'ult' ? 170 : 0;
+    this._playVoiceFile(`${commander.id}__${safeCue}.mp3`, {
+      priority,
+      lockMs: priority ? 2600 : 0,
+      delayMs,
+      volume: 1.0
+    });
   }
 
   playAnnouncer(cue = 'streak') {
     const valid = ['double', 'streak', 'unstoppable', 'boss', 'overcharge', 'victory'];
     if (!valid.includes(cue)) return;
     const priority = cue === 'boss' || cue === 'victory';
-    this._playVoiceFile(`ann_${cue}.mp3`, { priority, lockMs: cue === 'boss' ? 3200 : 2200, volume: 1.0 });
+    this._playVoiceFile(`ann_${cue}.mp3`, {
+      priority,
+      lockMs: cue === 'boss' ? 3400 : 2200,
+      delayMs: cue === 'boss' ? 200 : 0,
+      volume: 1.0
+    });
   }
 
   speakBoss(bossId, phase = 'intro') {
     const known = ['boss_01_juggernaut', 'boss_02_twin_heli', 'boss_03_laser_crawler', 'boss_04_cryo_plow'];
     const id = known.includes(bossId) ? bossId : 'boss_default';
     const ph = phase === 'enrage' ? 'enrage' : 'intro';
-    this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 3600, volume: 1.0 });
+    this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 3800, volume: 1.0 });
   }
 }
 

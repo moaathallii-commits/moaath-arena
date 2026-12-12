@@ -40,6 +40,7 @@ export class AppUI {
     this.authMode = 'register';
     this.hangarRenderer = null;
     this.energyTickId = null;
+    this._launching = false;
 
     this._bindGlobalControls();
 
@@ -497,26 +498,42 @@ export class AppUI {
   }
 
   async launchStage(stageNum) {
+    if (this._launching) return;
     const eState = api.getEnergyState();
     if (eState.energy < 1) {
       audio.playClick();
       this.openEnergyModal(eState.offlineLocked ? t('energyOfflineSync') : t('energyEmptyMsg'));
       return;
     }
+    this._launching = true;
+    const launchBtn = document.getElementById('btn-launch-stage');
+    const prevBtnHtml = launchBtn ? launchBtn.innerHTML : '';
+    if (launchBtn) {
+      launchBtn.disabled = true;
+      launchBtn.innerHTML = `<span>⏳ ${document.documentElement.lang === 'en' ? 'Loading Arena...' : 'جاري تجهيز الساحة...'}</span>`;
+    }
+    const resetLaunchBtn = () => {
+      this._launching = false;
+      if (launchBtn) {
+        launchBtn.disabled = false;
+        if (prevBtnHtml) launchBtn.innerHTML = prevBtnHtml;
+      }
+    };
     audio.unlock();
-    this.garageUI.leave();
-    this._destroyHangar();
 
-    // Fetch runId BEFORE swapping out shell-ui to eliminate the 1.5s black screen on launch!
+    // Fetch runId BEFORE swapping out shell-ui (with immediate visual loading feedback!)
     let runId = '';
     try {
       runId = await api.startRun(stageNum, 'campaign');
     } catch (err) {
       if (err?.message === 'NO_ENERGY') {
+        resetLaunchBtn();
         this.openEnergyModal(t('energyEmptyMsg'));
         return;
       }
     }
+    this.garageUI.leave();
+    this._destroyHangar();
 
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');
@@ -545,10 +562,15 @@ export class AppUI {
       this.hud.showResult(runRes, optimistic);
       api.submitRun(runRes).catch(() => {});
     };
-    await this.game.startStage(stageNum, api.player, runId);
+    try {
+      await this.game.startStage(stageNum, api.player, runId);
+    } finally {
+      resetLaunchBtn();
+    }
   }
 
   exitToHome() {
+    this._launching = false;
     // Switch DOM visibility FIRST so player NEVER gets stuck on frozen stage frame!
     try { this.hud.hide(); } catch { /* ignore */ }
     document.getElementById('modal-result')?.classList.add('hidden');
