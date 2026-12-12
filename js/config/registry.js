@@ -1,5 +1,9 @@
 /**
- * Infinite Evolution — Future-Proof Dynamic Content Registry
+ * Infinite Evolution — Future-Proof Dynamic Content Registry (v2.1.8 #224)
+ * Patch-Only:
+ * - Aligns default defeat_keep_coins_ratio to 0.25 (matching Worker & Economy)
+ * - Preserves client-side 100-pattern weapon visual identity (vfxFamily, basePatternId, perkAr/En)
+ *   when merging Worker live catalog payloads unless explicitly overridden in prices_override.
  */
 import { bus } from '../core/event_bus.js';
 
@@ -16,7 +20,7 @@ class ContentRegistry {
       coins_per_syp: 1,
       instant_charge_price_coins: 60,
       revive_price_coins: 30,
-      defeat_keep_coins_ratio: 0.75,
+      defeat_keep_coins_ratio: 0.25,
       salvage_free_ratio: 0.70,
       salvage_ad_ratio: 0.90,
       test_drive_cooldown_hours: 24,
@@ -55,7 +59,13 @@ class ContentRegistry {
     const overrides = payload.config?.prices_override || {};
     for (const [id, item] of Object.entries(payload.catalog?.items || {})) {
       const existing = this.items.get(id) || {};
-      this.items.set(id, { ...existing, ...item, ...(overrides[id] || {}), id });
+      const ov = overrides[id] || {};
+      const merged = { ...existing, ...item, ...ov, id };
+      if (existing.vfxFamily && !ov.vfxFamily) merged.vfxFamily = existing.vfxFamily;
+      if (existing.basePatternId && !ov.basePatternId) merged.basePatternId = existing.basePatternId;
+      if (existing.perkAr && !ov.perkAr) merged.perkAr = existing.perkAr;
+      if (existing.perkEn && !ov.perkEn) merged.perkEn = existing.perkEn;
+      this.items.set(id, merged);
     }
     for (const [id, cmd] of Object.entries(payload.catalog?.commanders || {})) {
       const existing = this.commanders.get(id) || {};

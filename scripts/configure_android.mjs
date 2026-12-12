@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const ANDROID_DIR = path.join(ROOT, 'android');
 const APP_DIR = path.join(ANDROID_DIR, 'app');
-const VERSION_CODE = Number(process.env.VERSION_CODE || 214);
-const VERSION_NAME = process.env.VERSION_NAME || '2.0.4';
+const VERSION_CODE = Number(process.env.VERSION_CODE || 224);
+const VERSION_NAME = process.env.VERSION_NAME || '2.1.8';
 const BUILD_FLAVOR = (process.env.BUILD_FLAVOR || 'direct').toLowerCase();
 const APP_NAME = 'تطور لانهائي';
 const SAFE_ADMOB_TEST_ID = 'ca-app-pub-3940256099942544~3347511713';
@@ -40,8 +40,8 @@ if (fs.existsSync(manifestPath)) {
   let mf = fs.readFileSync(manifestPath, 'utf8');
   mf = mf.replace(/\s*<meta-data\s+android:name="com\.google\.android\.gms\.ads\.APPLICATION_ID"[^>]*\/>/g, '');
   if (BUILD_FLAVOR === 'play') {
-    const metaTag = `\n        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${ADMOB_APP_ID}" />`;
-    mf = mf.replace('</application>', `${metaTag}\n    </application>`);
+    const metaTag = `\n    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${ADMOB_APP_ID}" />`;
+    mf = mf.replace('</application>', `${metaTag}\n  </application>`);
   }
   if (!mf.includes('android:screenOrientation=')) {
     mf = mf.replace(

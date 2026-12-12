@@ -704,6 +704,21 @@ export class Vfx3D {
       this.flashes.push({ mesh: grp, mat, active: false, life: 0, maxLife: 0.05 });
     }
 
+    // 4B. Pre-allocated Asphalt Light-Reflection Pool (28 flat PlaneGeometry slots — ZERO PointLights, 60 FPS!)
+    this._groundGlowPool = [];
+    const groundGlowGeo = new THREE.PlaneGeometry(2.05, 2.85);
+    groundGlowGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 28; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.glowTex, color: 0xf59e0b, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const m = new THREE.Mesh(groundGlowGeo, mat);
+      m.visible = false;
+      this.group.add(m);
+      this._groundGlowPool.push({ mesh: m, mat, active: false, life: 0, maxLife: 0.085, baseOpacity: 0.30 });
+    }
+
     // 5. Smoke Pool (32 slots)
     this.smoke = [];
     for (let i = 0; i < 32; i++) {
@@ -858,7 +873,18 @@ export class Vfx3D {
 
   reset() {
     for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
+    if (this._groundGlowPool) {
+      for (const g of this._groundGlowPool) {
+        if (!g.active) continue;
+        g.life -= dt;
+        const r = Math.max(0, g.life / g.maxLife);
+        g.mat.opacity = r * g.baseOpacity;
+        if (g.life <= 0) { g.active = false; g.mesh.visible = false; }
+      }
+    }
+
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
+    if (this._groundGlowPool) for (const g of this._groundGlowPool) { g.active = false; g.mesh.visible = false; }
     for (const fl of this._flamesPool) { fl.active = false; fl.mesh.visible = false; }
     for (const s of this.smoke) { s.active = false; s.mesh.visible = false; }
     for (const e of this.explosions) { e.active = false; e.mesh.visible = false; }
@@ -999,9 +1025,12 @@ export class Vfx3D {
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
       slot.coreMesh.visible = false;
-      const s = kind === 'drone' ? scale * 0.82 : scale;
+      const s = kind === 'drone' ? scale * 0.80 : scale;
       slot.baseScale = s;
-      slot.mesh.scale.set(s, s, s * stretchZ);
+      const isNeedle = (spriteKey === 'p3d_01_ballistic_gold' || spriteKey === 'p3d_02_sniper_rail');
+      const sx = isNeedle ? s * 0.74 : s;
+      const sz = isNeedle ? s * stretchZ * 1.36 : s * stretchZ;
+      slot.mesh.scale.set(sx, s, sz);
     } else {
       slot.spriteMesh.visible = false;
       slot.coreMesh.visible = true;
@@ -1233,7 +1262,23 @@ export class Vfx3D {
     return slot;
   }
 
+  spawnAsphaltGlow(x, z, colorHex = 0xf59e0b, scale = 1.0, maxLife = 0.085, opacity = 0.26) {
+    if (!this._groundGlowPool || this.quality?.id === 'medium') return;
+    const slot = this._groundGlowPool.find((g) => !g.active);
+    if (!slot) return;
+    slot.active = true;
+    slot.life = maxLife;
+    slot.maxLife = maxLife;
+    slot.baseOpacity = opacity;
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = opacity;
+    slot.mesh.position.set(x, 0.06, z);
+    slot.mesh.scale.setScalar(scale);
+    slot.mesh.visible = true;
+  }
+
   spawnMuzzleFlash(x, y, z, colorHex = 0xfde047, scale = 1.0) {
+    this.spawnAsphaltGlow(x, z - 0.35, colorHex, Math.min(1.5, scale * 0.95), 0.075, 0.24);
     const slot = this.flashes.find((f) => !f.active);
     if (!slot) return;
     slot.active = true;
@@ -1439,10 +1484,15 @@ export class Vfx3D {
             if (Math.random() < 0.25) this.spawnSmoke(p.x, p.y, p.z + 0.65, false, 0.42);
           } else if (!p.isShard && (p.waveAmp > 0 || p.homing || p.ricochet)) {
             p.trailCd = 0.045;
-            this.spawnTrailRibbon(p.x, p.y, p.z + 0.55, p.mesh.rotation.y, p.colorHex, 0.55, 1.05, 0.12);
-          }
-        }
-      } else if (p.spriteKey === 'eproj_02_heli_rocket' && Math.random() < 0.22) {
+              this.spawnTrailRibbon(p.x, p.y, p.z + 0.55, p.mesh.rotation.y, p.colorHex, 0.55, 1.05, 0.12);
+            }
+            if (p.kind === 'overcharge') {
+              this.spawnAsphaltGlow(p.x, p.z, p.colorHex, 1.55, 0.09, 0.32);
+            } else if (!p.isShard && (p.kind === 'primary' || p.kind === 'side' || p.kind === 'drone')) {
+              this.spawnAsphaltGlow(p.x, p.z, p.kind === 'drone' ? 0x00f0ff : p.colorHex, 0.78, 0.065, 0.18);
+            }
+            }
+            } else if (p.spriteKey === 'eproj_02_heli_rocket' && Math.random() < 0.22) {
         this.spawnSmoke(p.x, p.y, p.z - 0.55, false, 0.44);
       }
 

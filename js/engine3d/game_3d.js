@@ -124,6 +124,8 @@ export class Game3D {
     this.scene.add(this.entityGroup);
     this.pickupGroup = new THREE.Group();
     this.scene.add(this.pickupGroup);
+    this.wreckGroup = new THREE.Group();
+    this.scene.add(this.wreckGroup);
 
     // Player state
     this.playerRig = null;
@@ -211,8 +213,32 @@ export class Game3D {
       crate:  new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.72, roughness: 0.22 }),
       repair: new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x16a34a, emissiveIntensity: 0.55, metalness: 0.6, roughness: 0.25 }),
       nitro:  new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 }),
-      magnet: new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 })
-    };
+        magnet: new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 })
+      };
+
+      // Zero-Allocation Object Pools (Coins, Powerups & Flaming Wrecks — 60 FPS lock!)
+      this._coinPool = [];
+      for (let i = 0; i < 44; i++) {
+        const m = new THREE.Mesh(this.coinGeo, this.coinMat);
+        m.visible = false;
+        this.pickupGroup.add(m);
+        this._coinPool.push({ mesh: m, inUse: false });
+      }
+      this._powerupPool = [];
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(this.orbGeo, this.powerupMats.nitro);
+        m.visible = false;
+        this.pickupGroup.add(m);
+        this._powerupPool.push({ mesh: m, inUse: false });
+      }
+      this._wreckPool = [];
+      for (let i = 0; i < 6; i++) {
+        const wMesh = buildWreckMesh3D();
+        wMesh.visible = false;
+        this.wreckGroup.add(wMesh);
+        this._wreckPool.push({ mesh: wMesh, inUse: false });
+      }
+      this._btGradCache = null;
 
     // Callbacks
     this.onHudTick = null;
@@ -325,7 +351,16 @@ export class Game3D {
       this.overlayCanvas.width = Math.round(this.width * dpr);
       this.overlayCanvas.height = Math.round(this.height * dpr);
       this.overlayCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
+      if (this.overlayCtx) {
+        const g = this.overlayCtx.createRadialGradient(
+          this.width * 0.5, this.height * 0.52, this.width * 0.25,
+          this.width * 0.5, this.height * 0.52, this.height * 0.65
+        );
+        g.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        g.addColorStop(1, 'rgba(14, 165, 233, 0.28)');
+        this._btGradCache = g;
+      }
+      }
   }
 
   _clearEntities() {
@@ -334,7 +369,9 @@ export class Game3D {
       disposeDisposable(ch);
       this.entityGroup.remove(ch);
     }
-    while (this.pickupGroup.children.length > 0) this.pickupGroup.remove(this.pickupGroup.children[0]);
+    for (const c of this._coinPool) { c.inUse = false; c.mesh.visible = false; }
+    for (const pk of this._powerupPool) { pk.inUse = false; pk.mesh.visible = false; }
+    for (const w of this._wreckPool) { w.inUse = false; w.mesh.visible = false; }
     this.enemies = [];
     this.wrecks = [];
     this.pickups = [];
@@ -625,7 +662,7 @@ export class Game3D {
           this.vfx.spawnFriendlyBolt({
             x: p.x, y: p.y, z: p.z, vx: (p.x - this.px) * 4, vz: -70,
             damage: Math.max(40, tr.perTickDmg * 0.8), colorHex: 0x38bdf8, kind: 'drone',
-            spriteKey: 'proj_vip_01_plasma_bolt', scale: 1.05
+            spriteKey: 'p3d_05_volt_arc', scale: 1.05
           });
           this.vfx.spawnSparks(p.x, 1.0, p.z, 0x38bdf8, 3);
         }
@@ -1179,7 +1216,7 @@ export class Game3D {
       hoverTimer: spec.airborne ? 2.4 : 0, swayPhase: Math.random() * 6.28, nearMissed: false,
       burnTimer: 0, burnDps: 0, burnTickCd: 0,
       acidTimer: 0, acidDps: 0, acidTickCd: 0,
-      slowTimer: 0, slowFactor: 1.0
+      slowTimer: 0, slowFactor: 1.0, hitFlashTimer: 0
     });
   }
 
@@ -1251,7 +1288,7 @@ export class Game3D {
       enrageTimer: cfg.enrageSec || 55, enraged: false,
       fireTimer: 1.4, phase: 0,
       laserState: 'idle', laserTimer: 3.0, laserTargetX: 0, laserSweepDir: 1, laserDmgCd: 0,
-      escortTimer: 7.5, shieldHintCd: 0
+      escortTimer: 7.5, shieldHintCd: 0, hitFlashTimer: 0
     };
     audio.playBossWarning();
     audio.setBossMusic(true);
@@ -1269,12 +1306,15 @@ export class Game3D {
     const per = Math.max(1, Math.floor(totalValue / pieces));
     const rem = Math.max(0, totalValue - per * pieces);
     for (let i = 0; i < pieces; i++) {
-      const mesh = new THREE.Mesh(this.coinGeo, this.coinMat);
+      const slot = this._coinPool.find((c) => !c.inUse);
+      if (!slot) { this.roadCoins += (per + (i === 0 ? rem : 0)); continue; }
+      slot.inUse = true;
+      const mesh = slot.mesh;
       mesh.position.set(x, 0.7, z);
-      this.pickupGroup.add(mesh);
+      mesh.visible = true;
       const ang = (i - (pieces - 1) * 0.5) * 0.7 + (Math.random() - 0.5) * 0.2;
       this.pickups.push({
-        active: true, kind: 'coin', mesh, x, y: 0.7, z,
+        active: true, kind: 'coin', mesh, poolSlot: slot, x, y: 0.7, z,
         vx: Math.sin(ang) * 4.2, vy: 5.2 + Math.random() * 2.2, vz: -1.5,
         popTimer: 0.42, value: per + (i === 0 ? rem : 0)
       });
@@ -1282,11 +1322,15 @@ export class Game3D {
   }
 
   _spawnPowerup3D(x, z, kind) {
-    const mat = this.powerupMats[kind] || this.powerupMats.nitro;
-    const mesh = new THREE.Mesh(kind === 'crate' ? this.crateGeo : this.orbGeo, mat);
+    const slot = this._powerupPool.find((p) => !p.inUse);
+    if (!slot) return;
+    slot.inUse = true;
+    const mesh = slot.mesh;
+    mesh.geometry = kind === 'crate' ? this.crateGeo : this.orbGeo;
+    mesh.material = this.powerupMats[kind] || this.powerupMats.nitro;
     mesh.position.set(x, 0.75, z);
-    this.pickupGroup.add(mesh);
-    this.pickups.push({ active: true, kind, mesh, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 12 : 0 });
+    mesh.visible = true;
+    this.pickups.push({ active: true, kind, mesh, poolSlot: slot, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 12 : 0 });
   }
 
   _killEnemy(e, launchWreck = false) {
@@ -1328,19 +1372,24 @@ export class Game3D {
 
     // Launch Flying Flaming Wreck on armored / fuel tanker / explosive kills for Chain-Kill Collisions!
     if ((launchWreck || e.armored || e.fuelTanker) && !e.airborne && this.wrecks.length < 6) {
-      const wMesh = buildWreckMesh3D();
-      wMesh.position.set(e.x, 0.9, e.z);
-      this.entityGroup.add(wMesh);
-      const sideSign = e.x >= 0 ? -1 : 1;
-      this.wrecks.push({
-        active: true, mesh: wMesh,
-        x: e.x, y: 0.9, z: e.z,
-        vx: sideSign * (5.2 + Math.random() * 3.5),
-        vy: 6.5 + Math.random() * 2.5,
-        vz: -(9.0 + Math.random() * 6.0),
-        rotSpd: 7.5 + Math.random() * 4.0,
-        life: 1.25
-      });
+      const wSlot = this._wreckPool.find((w) => !w.inUse);
+      if (wSlot) {
+        wSlot.inUse = true;
+        const wMesh = wSlot.mesh;
+        wMesh.position.set(e.x, 0.9, e.z);
+        wMesh.rotation.set(0, 0, 0);
+        wMesh.visible = true;
+        const sideSign = e.x >= 0 ? -1 : 1;
+        this.wrecks.push({
+          active: true, mesh: wMesh, poolSlot: wSlot,
+          x: e.x, y: 0.9, z: e.z,
+          vx: sideSign * (5.2 + Math.random() * 3.5),
+          vy: 6.5 + Math.random() * 2.5,
+          vz: -(9.0 + Math.random() * 6.0),
+          rotSpd: 7.5 + Math.random() * 4.0,
+          life: 1.25
+        });
+      }
     }
 
     // Combo bump
@@ -1755,7 +1804,7 @@ export class Game3D {
     // Sleek Translucent Energy Shield + Ground Ring (Zero ugly wireframe!)
     const domeOp = this.empDomeTimer > 0 ? 0.24 : (this.shieldFlashMs > 0 ? (this.shieldFlashMs / 220) * 0.34 : (this.openingShield > 0 ? 0.12 : 0));
     const ringOp = this.empDomeTimer > 0 ? 0.78 : (this.shieldFlashMs > 0 ? (this.shieldFlashMs / 220) * 0.85 : (this.openingShield > 0 ? 0.42 : 0));
-    const shCol = (this.openingShield > 0 && this.shieldFlashMs <= 0 && this.empDomeTimer <= 0) ? 0xfacc15 : 0x38bdf8;
+    const shCol = (this.openingShield > 0 && this.shieldFlashMs <= 0 && this.empDomeTimer <= 0) ? 0xfacc15 : (this.playerRig.armorShieldHex || 0x38bdf8);
     this.playerRig.shieldDome.material.opacity = domeOp;
     this.playerRig.shieldDome.material.color.setHex(shCol);
     this.playerRig.shieldRing.material.opacity = ringOp;
@@ -1859,6 +1908,8 @@ export class Game3D {
         const acidMult = hitEnemy.acidTimer > 0 ? 1.20 : 1.0;
         const d = (hitEnemy.armored ? tickDmg * bossArmorMult : tickDmg) * acidMult;
         hitEnemy.hp -= d;
+        hitEnemy.hitFlashTimer = 0.05;
+        if (hitEnemy.rig.hitFlashMesh) hitEnemy.rig.hitFlashMesh.visible = true;
         const hy = hitEnemy.airborne ? 3.0 : wy;
         this._addDamageNumber(wx, hy, hitZ, d, rampMult > 1.28 ? 'crit' : 'normal');
         this.vfx.spawnSparks(wx, hy, hitZ, colorHex, 2);
@@ -2130,7 +2181,6 @@ export class Game3D {
         this.droneHealTimer += dt;
         if (this.droneHealTimer >= 6.0) {
           this.droneHealTimer = 0;
-    this.ocBeam = null;
           const heal = Math.round(this.maxHp * 0.025);
           this.hp = Math.min(this.maxHp, this.hp + heal);
           this._addFloat3D(this.px, 2.0, this.pz, `+${heal} HP`, '#4ade80', true);
@@ -2251,9 +2301,21 @@ export class Game3D {
         }
       }
 
-      // Damaged Enemy Smoke Trail (<55% HP)
-      if (!e.civilian && !e.explosive && !e.destructible && e.typeKey !== 'mine' && e.hp < e.maxHp * 0.55 && Math.random() < 0.14) {
-        this.vfx.spawnSmoke(e.x, e.airborne ? 3.2 : 1.0, e.z, true, 0.9);
+      // 50ms Individual Enemy Hit-Flash decay
+      if (e.hitFlashTimer > 0) {
+        e.hitFlashTimer -= dt;
+        if (e.rig.hitFlashMesh) e.rig.hitFlashMesh.visible = e.hitFlashTimer > 0;
+      }
+
+      // Progressive Visual Damage (<60% black smoke, <30% burning fire sparks!)
+      if (!e.civilian && !e.explosive && !e.destructible && e.typeKey !== 'mine') {
+        const eRatio = e.hp / Math.max(1, e.maxHp);
+        if (eRatio < 0.60 && Math.random() < (eRatio < 0.30 ? 0.24 : 0.13)) {
+          this.vfx.spawnSmoke(e.x, e.airborne ? 3.2 : 1.0, e.z, true, eRatio < 0.30 ? 1.1 : 0.85);
+          if (eRatio < 0.30 && Math.random() < 0.55) {
+            this.vfx.spawnSparks(e.x, e.airborne ? 3.0 : 0.95, e.z, 0xf97316, 2);
+          }
+        }
       }
 
       // Armored Truck Red Laser Sightline before firing
@@ -2379,8 +2441,8 @@ export class Game3D {
 
       if (w.life <= 0 || Math.abs(w.x) > 8.5 || w.z < -85) {
         w.active = false;
-        disposeDisposable(w.mesh);
-        this.entityGroup.remove(w.mesh);
+        if (w.poolSlot) { w.poolSlot.inUse = false; w.poolSlot.mesh.visible = false; }
+        else { disposeDisposable(w.mesh); this.entityGroup.remove(w.mesh); }
         this.wrecks.splice(i, 1);
       }
     }
@@ -2397,6 +2459,10 @@ export class Game3D {
     }
 
     if (b.shieldHintCd > 0) b.shieldHintCd -= dt;
+    if (b.hitFlashTimer > 0) {
+      b.hitFlashTimer -= dt;
+      if (b.rig.hitFlashMesh) b.rig.hitFlashMesh.visible = b.hitFlashTimer > 0;
+    }
 
     const moveMult = b.enraged ? 1.62 : (b.phaseNum >= 2 ? 1.25 : 0.92);
     b.phase += eDt * moveMult;
@@ -2534,7 +2600,7 @@ export class Game3D {
     const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0);
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pk = this.pickups[i];
-      if (!pk.active) { this.pickupGroup.remove(pk.mesh); this.pickups.splice(i, 1); continue; }
+      if (!pk.active) { if (pk.poolSlot) { pk.poolSlot.inUse = false; pk.poolSlot.mesh.visible = false; } else this.pickupGroup.remove(pk.mesh); this.pickups.splice(i, 1); continue; }
 
       pk.mesh.rotation.y += 4.2 * dt;
       if (pk.popTimer > 0) {
@@ -2557,10 +2623,11 @@ export class Game3D {
       }
       pk.mesh.position.set(pk.x, pk.y, pk.z);
 
-      // Collect
-      if (Math.hypot(pk.x - this.px, pk.z - this.pz) < 1.85) {
+      // Collect (Fair generous pickup magnet radius)
+      if (Math.hypot(pk.x - this.px, pk.z - this.pz) < 2.08) {
         pk.active = false;
-        this.pickupGroup.remove(pk.mesh);
+        if (pk.poolSlot) { pk.poolSlot.inUse = false; pk.poolSlot.mesh.visible = false; }
+        else this.pickupGroup.remove(pk.mesh);
         this.pickups.splice(i, 1);
         if (pk.kind === 'coin') {
           this.roadCoins += pk.value;
@@ -2589,7 +2656,8 @@ export class Game3D {
 
       if (pk.z > 20) {
         pk.active = false;
-        this.pickupGroup.remove(pk.mesh);
+        if (pk.poolSlot) { pk.poolSlot.inUse = false; pk.poolSlot.mesh.visible = false; }
+        else this.pickupGroup.remove(pk.mesh);
         this.pickups.splice(i, 1);
       }
     }
@@ -2686,6 +2754,8 @@ export class Game3D {
             }
 
             const rawDmg = p.damage * bossArmorMult * (p.armorBreak || 1.0) * critMult;
+            b.hitFlashTimer = 0.05;
+            if (b.rig.hitFlashMesh) b.rig.hitFlashMesh.visible = true;
             if (hitPart === 'leftTurret' || hitPart === 'rightTurret') {
               b[hitPart].hp -= rawDmg;
               this._addDamageNumber(p.x, 2.0, p.z, rawDmg, isOvercharge ? 'mega' : (isCrit ? 'crit' : 'normal'));
@@ -2752,6 +2822,8 @@ export class Game3D {
             const acidMult = e.acidTimer > 0 ? 1.20 : 1.0;
             const dmg = (e.armored ? p.damage * bossArmorMult * (p.armorBreak || 1.0) : p.damage) * critMult * acidMult;
             e.hp -= dmg;
+            e.hitFlashTimer = 0.05;
+            if (e.rig.hitFlashMesh) e.rig.hitFlashMesh.visible = true;
 
             const hitY = e.airborne ? 3.1 : 0.95;
             const numKind = isOvercharge ? 'mega' : (isCrit ? 'crit' : (p.slow > 0 ? 'cryo' : (p.acid ? 'acid' : 'normal')));
@@ -2798,7 +2870,8 @@ export class Game3D {
           }
         }
       } else {
-        if (Math.abs(p.x - this.px) < 1.05 && Math.abs(p.z - this.pz) < 1.55) {
+        // Fair Hitbox (-19% tighter player hurtbox for AAA Sky Force near-miss feel)
+        if (Math.abs(p.x - this.px) < 0.84 && Math.abs(p.z - this.pz) < 1.24) {
           p.active = false; p.mesh.visible = false;
           this.vfx.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 5);
           this._takePlayerDamage(p.damage);
@@ -2810,7 +2883,8 @@ export class Game3D {
     // Body collisions
     for (const e of this.enemies) {
       if (!e.active || e.airborne || e.rescue) continue;
-      if (Math.abs(e.x - this.px) < e.rx + 0.68 && Math.abs(e.z - this.pz) < e.rz + 1.15) {
+      // Fair Body Hitbox (-18% tighter player hurtbox)
+      if (Math.abs(e.x - this.px) < e.rx + 0.54 && Math.abs(e.z - this.pz) < e.rz + 0.94) {
         const dmg = e.dmg;
         if (e.civilian) {
           e.active = false;
@@ -2838,14 +2912,13 @@ export class Game3D {
       // A. Tactical Lift-Finger Bullet-Time Radial Charge Ring & Edge Focus Tint
       if (this.liftChargeActive && this.running && !this.paused) {
         const cr = Math.min(1, this.liftChargeTime / Math.max(0.5, this.overchargeSpecs?.chargeSec || 3.8));
-        const grad = ctx.createRadialGradient(
-          this.width * 0.5, this.height * 0.52, this.width * 0.25,
-          this.width * 0.5, this.height * 0.52, this.height * 0.65
-        );
-        grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
-        grad.addColorStop(1, `rgba(14, 165, 233, ${(0.18 + cr * 0.14).toFixed(2)})`);
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, this.width, this.height);
+        if (this._btGradCache) {
+          ctx.save();
+          ctx.globalAlpha = 0.65 + cr * 0.45;
+          ctx.fillStyle = this._btGradCache;
+          ctx.fillRect(0, 0, this.width, this.height);
+          ctx.restore();
+        }
 
         this._projVec.set(this.px, 1.3, this.pz).project(this.camera);
         const cx = (this._projVec.x * 0.5 + 0.5) * this.width;

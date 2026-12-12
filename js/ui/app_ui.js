@@ -195,7 +195,9 @@ export class AppUI {
     const nameEl = document.getElementById('top-player-name');
     if (nameEl) nameEl.textContent = p?.displayName || 'بطل الطريق';
     const subEl = document.getElementById('top-player-sub');
-    if (subEl) subEl.textContent = `${t('chapterLabel')} ${Math.ceil(unlockedStage / 5)} • ${p?.isGuest ? t('accountGuest') : t('accountRegistered')}`;
+    const maxCh = Math.max(1, IE_REGISTRY.getAllChapters().length || 3);
+    const curCh = Math.min(maxCh, Math.max(1, Math.ceil(unlockedStage / 5)));
+    if (subEl) subEl.textContent = `${t('chapterLabel')} ${curCh} • ${p?.isGuest ? t('accountGuest') : t('accountRegistered')}`;
 
     const coinsEl = document.getElementById('top-coins');
     if (coinsEl) coinsEl.textContent = (p?.coins ?? 0).toLocaleString('en-US');

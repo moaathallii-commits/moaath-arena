@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const VERSION_NAME = process.env.VERSION_NAME || '2.1.7';
-const VERSION_CODE = process.env.VERSION_CODE || '223';
+const VERSION_NAME = process.env.VERSION_NAME || '2.1.8';
+const VERSION_CODE = process.env.VERSION_CODE || '224';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -23,11 +23,6 @@ function copyRecursive(src, dest) {
   return true;
 }
 
-/**
- * Fast header inspection: returns true ONLY for valid glTF 2.0 .glb models
- * that contain at least one embedded UV texture image (filters out old
- * untextured vertex-color placeholders & broken 1-byte files).
- */
 function isTexturedGlb(filePath) {
   try {
     const stat = fs.statSync(filePath);
@@ -101,15 +96,23 @@ if (fs.existsSync(threeSrcDir)) {
   console.warn('[prepare_www] WARNING: node_modules/three/build not found! Run npm install first.');
 }
 
-// 2. Auto-scan all 7 categories in assets/models/ -> www/assets/models/manifest.json
-//    Includes ONLY valid UV-textured .glb files (prunes untextured/broken placeholders from www/ to save ~40MB APK bloat!)
+// 2. Auto-scan all 8 categories in assets/models/ -> www/assets/models/manifest.json
 const modelsRoot = path.join(WWW, 'assets', 'models');
 fs.mkdirSync(modelsRoot, { recursive: true });
 
-// Remove stray duplicate folder assets/models/car/ from www build if present
+// Remove stray duplicate folder assets/models/car/ & stray .glb files inside 2D assets/cars/ from www build
 const strayCarDir = path.join(modelsRoot, 'car');
 if (fs.existsSync(strayCarDir)) {
   fs.rmSync(strayCarDir, { recursive: true, force: true });
+}
+const www2dCars = path.join(WWW, 'assets', 'cars');
+if (fs.existsSync(www2dCars)) {
+  for (const fn of fs.readdirSync(www2dCars)) {
+    if (fn.toLowerCase().endsWith('.glb')) {
+      fs.rmSync(path.join(www2dCars, fn), { force: true });
+      console.log(`[prepare_www] Pruned stray 3D file from 2D folder: www/assets/cars/${fn}`);
+    }
+  }
 }
 
 const modelManifest = {

@@ -1,13 +1,40 @@
 {
   "cars": {
-    "car_std_01": "assets/models/cars/car_std_01.glb"
+    "car_leg_01": "assets/models/cars/car_leg_01.glb",
+    "car_leg_02": "assets/models/cars/car_leg_02.glb",
+    "car_leg_03": "assets/models/cars/car_leg_03.glb",
+    "car_leg_04": "assets/models/cars/car_leg_04.glb",
+    "car_leg_05": "assets/models/cars/car_leg_05.glb",
+    "car_leg_06": "assets/models/cars/car_leg_06.glb",
+    "car_std_01": "assets/models/cars/car_std_01.glb",
+    "car_std_02": "assets/models/cars/car_std_02.glb",
+    "car_std_03": "assets/models/cars/car_std_03.glb",
+    "car_std_04": "assets/models/cars/car_std_04.glb",
+    "car_std_05": "assets/models/cars/car_std_05.glb",
+    "car_std_06": "assets/models/cars/car_std_06.glb",
+    "car_vip_01": "assets/models/cars/car_vip_01.glb",
+    "car_vip_05": "assets/models/cars/car_vip_05.glb"
   },
   "drones": {
     "drn_std_01": "assets/models/drones/drn_std_01.glb"
   },
   "weapons": {
-    "wpn_pri_01": "assets/models/weapons/wpn_pri_01.glb"
+    "wpn_pri_std_01": "assets/models/weapons/wpn_pri_std_01.glb",
+    "wpn_pri_std_02": "assets/models/weapons/wpn_pri_std_02.glb",
+    "wpn_pri_std_03": "assets/models/weapons/wpn_pri_std_03.glb",
+    "wpn_pri_std_04": "assets/models/weapons/wpn_pri_std_04.glb",
+    "wpn_pri_std_05": "assets/models/weapons/wpn_pri_std_05.glb",
+    "wpn_pri_std_06": "assets/models/weapons/wpn_pri_std_06.glb",
+    "wpn_pri_std_07": "assets/models/weapons/wpn_pri_std_07.glb",
+    "wpn_pri_std_08": "assets/models/weapons/wpn_pri_std_08.glb",
+    "wpn_pri_std_09": "assets/models/weapons/wpn_pri_std_09.glb",
+    "wpn_pri_std_10": "assets/models/weapons/wpn_pri_std_10.glb",
+    "wpn_pri_std_11": "assets/models/weapons/wpn_pri_std_11.glb",
+    "wpn_pri_std_12": "assets/models/weapons/wpn_pri_std_12.glb"
   },
+  "supports": {},
   "bosses": {},
-  "enemies": {}
+  "raid_bosses": {},
+  "enemies": {},
+  "overcharge": {}
 }

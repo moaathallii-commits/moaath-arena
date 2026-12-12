@@ -279,6 +279,9 @@ function ensureSharedGeos() {
     (c) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.55, roughness: 0.32, envMapIntensity: 1.15 })
   );
   SHARED.rotorDiscMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  SHARED.hitFlashGeo = new THREE.BoxGeometry(1, 1, 1);
+  SHARED.hitFlashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
+  SHARED.shieldCageGeo = new THREE.SphereGeometry(2.14, 12, 8);
 }
 
 /**
@@ -935,8 +938,22 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   shieldDome.position.set(0, 0.72, 0);
   root.add(shieldDome);
 
+  const armTier = loadout?.armor?.tier || 'std';
+  const armorShieldHex = armTier === 'leg' ? 0xfacc15 : (armTier === 'vip' ? 0xc084fc : 0x38bdf8);
+  shDomeMat.color.setHex(armorShieldHex);
+
+  const shCageMat = new THREE.MeshBasicMaterial({
+    color: armorShieldHex, wireframe: true, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  shCageMat.userData.disposable = true;
+  const shieldCage = new THREE.Mesh(SHARED.shieldCageGeo, shCageMat);
+  shieldCage.scale.set(1.02, 0.68, 1.28);
+  shieldCage.position.set(0, 0.72, 0);
+  root.add(shieldCage);
+
   const shRingMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8, transparent: true, opacity: 0,
+    color: armorShieldHex, transparent: true, opacity: 0,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
   });
   shRingMat.userData.disposable = true;
@@ -1006,7 +1023,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     root, chassis, turretGroup, turretBaseZ: tmZ, sideGroup, droneGroup, droneRig,
     wheels, flames, auraGroup, turretEvoHalo, carEvoRing,
     evoFlameHex: carEvo.flameHexInt, priEvo, carEvo, sideEvo,
-    shieldDome, shieldRing, magnetRing, underglowMesh, muzzleLight,
+    shieldDome, shieldCage, shieldRing, armorShieldHex, magnetRing, underglowMesh, muzzleLight,
     overchargeOrb, overchargeRing,
     muzzleLocalPts, sideLocalPts
   };
@@ -1177,7 +1194,16 @@ export function buildEnemyRig3D(typeKey) {
     });
   }
 
-  return { root, bodyGroup, rotor, leftBlink, rightBlink, laserBeam };
+  const hfMesh = new THREE.Mesh(SHARED.hitFlashGeo, SHARED.hitFlashMat);
+  const hfSc = (typeKey === 'truck' || typeKey === 'loot_truck' || typeKey === 'fuel_truck')
+    ? [2.05, 1.45, 3.85]
+    : (typeKey === 'heli' ? [2.1, 1.05, 2.7] : (typeKey === 'bike' ? [0.85, 0.95, 1.95] : [1.55, 1.05, 2.85]));
+  hfMesh.scale.set(hfSc[0], hfSc[1], hfSc[2]);
+  hfMesh.position.set(0, hfSc[1] * 0.55, 0);
+  hfMesh.visible = false;
+  bodyGroup.add(hfMesh);
+
+  return { root, bodyGroup, rotor, leftBlink, rightBlink, laserBeam, hitFlashMesh: hfMesh };
 }
 
 /**
@@ -1369,8 +1395,15 @@ export function buildBossRig3D(bossCfg) {
     }
   });
 
+  const bossFlashMesh = new THREE.Mesh(SHARED.hitFlashGeo, SHARED.hitFlashMat);
+  bossFlashMesh.scale.set(6.1, 2.5, 4.7);
+  bossFlashMesh.position.set(0, 1.45, 0);
+  bossFlashMesh.visible = false;
+  root.add(bossFlashMesh);
+
   return {
     root, coreMesh, coreShieldMesh, leftTurret, rightTurret,
-    sweepLaserGroup, sweepWarnMat, sweepBeamMat, beamOuterMat, glowMat
+    sweepLaserGroup, sweepWarnMat, sweepBeamMat, beamOuterMat, glowMat,
+    armorMat, plateMat, hitFlashMesh: bossFlashMesh
   };
 }

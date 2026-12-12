@@ -154,6 +154,11 @@ export class GarageUI {
         const pct = Math.round((sel.stats?.interceptChance || 0.25) * 100);
         patEl.innerHTML = `${t('droneSupportTag')} • <span dir="ltr">${pct}%</span>`;
         patEl.classList.remove('hidden');
+      } else if (sel && sel.slot === 'armor') {
+        const resPct = Math.round((sel.stats?.hazardResist || 0.05) * 100);
+        const reg = Number(sel.stats?.regenPerSec || 0).toFixed(1);
+        patEl.innerHTML = `🛡 ${isAr ? 'مقاومة' : 'Resist'} <span dir="ltr">${resPct}% • +${reg}/s</span>`;
+        patEl.classList.remove('hidden');
       } else {
         const activeWpn = (sel && (sel.slot === 'primary' || sel.slot === 'side'))
           ? sel
@@ -337,7 +342,7 @@ export class GarageUI {
     ];
 
     const items = IE_REGISTRY.getItemsBySlot(this.slot, this.tierFilter);
-    const cardsHtml = items.map((it) => {
+    const cardsHtml = items.map((it, idx) => {
       const owned = p.owned?.[it.id];
       const isEquipped = p.equipped?.[it.slot] === it.id;
       const isSelected = this.selectedItemId === it.id;
@@ -360,7 +365,7 @@ export class GarageUI {
             }
           </div>
           <div class="tile-art">
-            <img src="${it.asset}" alt="${localizeName(it)}" loading="lazy" />
+            <img src="${it.asset}" alt="${localizeName(it)}" loading="${idx < 8 ? 'eager' : 'lazy'}" decoding="async" />
           </div>
           <div class="tile-foot">
             <div class="tile-name">${localizeName(it)}</div>

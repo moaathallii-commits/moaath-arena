@@ -114,8 +114,9 @@ export class Hangar3D {
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
 
-    const grid = new THREE.GridHelper(28, 18, 0x38bdf8, 0x1e3a5f);
+    const grid = new THREE.GridHelper(28, 18, 0x1e3a5f, 0x0f1d38);
     grid.position.y = 0.01;
+    if (grid.material) { grid.material.transparent = true; grid.material.opacity = 0.36; }
     this.scene.add(grid);
 
     // Glowing Turntable Rings
@@ -152,7 +153,7 @@ export class Hangar3D {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(tx, 1.25, tz);
       this.scene.add(mesh);
-      this.holoTargets.push({ mesh, x: tx, z: tz, hp: 90, maxHp: 90, respawn: 0 });
+      this.holoTargets.push({ mesh, x: tx, z: tz, hp: 90, maxHp: 90, respawn: 0, hitFlash: 0 });
     }
   }
 
@@ -218,8 +219,17 @@ export class Hangar3D {
 
   _addGarageDmg(x, y, z, amount, kind = 'normal') {
     if (!this.overlayCtx) return;
-    if (this.damageNums.length > 22) this.damageNums.shift();
     const val = Math.max(1, Math.round(amount));
+    const now = performance.now();
+    for (let i = this.damageNums.length - 1; i >= Math.max(0, this.damageNums.length - 5); i--) {
+      const prev = this.damageNums[i];
+      if (!prev.textOverride && prev.kind === kind && (now - (prev.ts || 0)) < 115 && Math.abs(prev.x - x) < 1.1) {
+        prev.val += val;
+        prev.life = Math.max(prev.life, prev.maxLife * 0.85);
+        return;
+      }
+    }
+    if (this.damageNums.length > 18) this.damageNums.shift();
     const col = kind === 'mega' ? '#38bdf8' : (kind === 'crit' ? '#facc15' : (kind === 'burn' ? '#fb923c' : (kind === 'acid' ? '#4ade80' : (kind === 'volt' ? '#22d3ee' : '#f8fafc'))));
     const sz = kind === 'mega' ? 17 : (kind === 'crit' ? 14 : 11.5);
     const pre = kind === 'mega' ? '💥' : (kind === 'crit' ? '⚡' : '');
@@ -227,8 +237,9 @@ export class Hangar3D {
       x: x + (Math.random() - 0.5) * 0.55,
       y: y + 0.5, z,
       vy: 1.9, val, color: col, size: sz, pre,
-      life: 0.60, maxLife: 0.60
-    });
+        kind, ts: now,
+        life: 0.60, maxLife: 0.60
+      });
   }
 
   /**
@@ -384,16 +395,23 @@ export class Hangar3D {
         }
       }
 
-      // Pulse protective Energy Shield Dome when browsing Armor tab!
+      // Dramatic Tier-Colored 3D Energy Shield Dome + Hex Cage when browsing Armor tab!
       if (this.rig.shieldDome && this.rig.shieldRing) {
         if (focus === 'armor') {
-          const sp = 0.22 + Math.sin(this.phase * 4.5) * 0.08;
+          const armTier = this.loadout?.armor?.tier || 'std';
+          const baseOp = armTier === 'leg' ? 0.34 : (armTier === 'vip' ? 0.28 : 0.22);
+          const sp = baseOp + Math.sin(this.phase * 4.8) * 0.09;
           this.rig.shieldDome.material.opacity = sp;
-          this.rig.shieldRing.material.opacity = 0.65;
-          this.rig.shieldRing.rotation.y += 2.2 * dt;
+          this.rig.shieldRing.material.opacity = 0.82;
+          this.rig.shieldRing.rotation.y += 2.6 * dt;
+          if (this.rig.shieldCage) {
+            this.rig.shieldCage.material.opacity = armTier === 'leg' ? 0.56 : (armTier === 'vip' ? 0.44 : 0.32);
+            this.rig.shieldCage.rotation.y -= 1.4 * dt;
+          }
         } else {
           this.rig.shieldDome.material.opacity = 0;
           this.rig.shieldRing.material.opacity = 0;
+          if (this.rig.shieldCage) this.rig.shieldCage.material.opacity = 0;
         }
       }
 
@@ -416,6 +434,9 @@ export class Hangar3D {
         this.vfx.setContinuousLaser(nextLaserSlot++, { x: wx, y: wy, z: wz, endZ: hitZ, colorHex, width, hitTarget: Boolean(hitTg) });
         if (hitTg && dealLaserTick) {
           hitTg.hp -= 16;
+          hitTg.hitFlash = 0.055;
+          hitTg.mesh.material.color.setHex(0xffffff);
+          hitTg.mesh.scale.setScalar(1.14);
           this._addGarageDmg(hitTg.x, hitTg.mesh.position.y, hitTg.z, tickDmg, 'normal');
           this.vfx.spawnSparks(wx, hitTg.mesh.position.y, hitZ, colorHex, 2);
           this.vfx.spawnImpactRing(wx, hitTg.mesh.position.y, hitZ, colorHex, 0.72);
@@ -605,6 +626,13 @@ export class Hangar3D {
         }
         tg.mesh.rotation.y += 2.6 * dt;
         tg.mesh.position.y = 1.25 + Math.sin(this.phase * 3.5 + tg.x) * 0.22;
+        if (tg.hitFlash > 0) {
+          tg.hitFlash -= dt;
+          if (tg.hitFlash <= 0) {
+            tg.mesh.material.color.setHex(0x38bdf8);
+            tg.mesh.scale.setScalar(1.0);
+          }
+        }
 
         // Flame hits on holo target
         for (const fl of this.vfx._flamesPool) {
@@ -647,7 +675,10 @@ export class Hangar3D {
             }
 
             tg.hp -= (p.kind === 'overcharge' ? 95 : 26);
-            this.vfx.spawnSparks(tg.x, tg.mesh.position.y, tg.z, p.colorHex, 3);
+            tg.hitFlash = 0.055;
+            tg.mesh.material.color.setHex(0xffffff);
+            tg.mesh.scale.setScalar(1.18);
+            this.vfx.spawnSparks(tg.x, tg.mesh.position.y, tg.z, p.colorHex, 4);
             this.vfx.spawnImpactRing(tg.x, tg.mesh.position.y, tg.z, p.colorHex, p.kind === 'overcharge' ? 1.6 : 0.82);
             if (tg.hp <= 0) {
               tg.mesh.visible = false; tg.respawn = 1.45;
