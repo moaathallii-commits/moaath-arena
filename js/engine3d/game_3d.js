@@ -1293,7 +1293,7 @@ export class Game3D {
       enrageTimer: cfg.enrageSec || 55, enraged: false,
       fireTimer: 1.4, phase: 0,
       laserState: 'idle', laserTimer: 3.0, laserTargetX: 0, laserSweepDir: 1, laserDmgCd: 0,
-      escortTimer: 7.5, shieldHintCd: 0, hitFlashTimer: 0, telegraphFired: false
+      escortTimer: 7.5, shieldHintCd: 0, hitFlashTimer: 0, hitFlashCd: 0, telegraphFired: false
     };
     audio.playBossWarning();
     audio.setBossMusic(true);
@@ -2476,6 +2476,7 @@ export class Game3D {
     }
 
     if (b.shieldHintCd > 0) b.shieldHintCd -= dt;
+    if (b.hitFlashCd > 0) b.hitFlashCd = Math.max(0, b.hitFlashCd - dt);
     if (b.hitFlashTimer > 0) {
       b.hitFlashTimer -= dt;
       if (b.hitFlashTimer <= 0) b.rig.setHitFlash?.(false);
@@ -2550,12 +2551,12 @@ export class Game3D {
       } else {
         // Phase 2 & 3: Core Radial Fan Barrage!
         b.fireTimer = b.enraged ? 0.72 : 1.15;
-        const fan = b.enraged ? [-0.34, -0.17, 0, 0.17, 0.34] : [-0.24, 0, 0.24];
+        const fan = b.enraged ? [-0.46, -0.23, 0, 0.23, 0.46] : [-0.26, 0, 0.26];
         const coreKey = b.enraged ? 'eproj_04_plasma_orb' : bKey;
         for (const ang of fan) {
           this.vfx.spawnEnemyOrb({
             x: b.x, y: 1.6, z: b.z + 2.5,
-            vx: Math.sin(ang) * 20.5, vz: Math.cos(ang) * 22.5,
+            vx: Math.sin(ang) * 19.5, vz: Math.cos(ang) * (b.enraged ? 20.2 : 21.8),
             damage: dmg, colorHex: col, spriteKey: coreKey, scale: bScale * 1.05
           });
         }
@@ -2784,8 +2785,11 @@ export class Game3D {
             }
 
             const rawDmg = p.damage * bossArmorMult * (p.armorBreak || 1.0) * critMult;
-            b.hitFlashTimer = 0.055;
-            b.rig.setHitFlash?.(true);
+            if ((b.hitFlashCd || 0) <= 0) {
+              b.hitFlashTimer = 0.045;
+              b.hitFlashCd = 0.13;
+              b.rig.setHitFlash?.(true);
+            }
             if (hitPart === 'leftTurret' || hitPart === 'rightTurret') {
               b[hitPart].hp -= rawDmg;
               this._addDamageNumber(p.x, 2.0, p.z, rawDmg, isOvercharge ? 'mega' : (isCrit ? 'crit' : 'normal'));

@@ -1,18 +1,17 @@
 /**
- * Infinite Evolution — Phase C Studio Web Audio Engine (v2.2.0 #226)
- * GDD v4.0 Decisions 29–35 (Mono Centered, Offline Zero-API, Mobile Speaker Optimized):
- * - Offline Pre-Baked MP3 Voice Banks (7 Commanders + Announcer + Boss Taunts, AR/EN with safe AR fallback)
- * - 10 Distinct Weapon Family Sound Signatures (Ballistic -> Cosmic Omega)
- * - 3-Tier Seamless Vehicle Engine Loops (STD V8 / VIP Twin-Turbo / LEG Energy Turbine)
- * - Dynamic Music Ducking when Commander / Announcer / Boss speaks
- * - Native Capacitor App + visibilitychange Screen-Lock Auto-Suspend (Zero Background Leak!)
+ * Infinite Evolution — AAA Mastered Studio Web Audio Engine (v2.2.1 #227)
+ * Upgrades over v2.2.0:
+ * - Master DynamicsCompressorNode (Limiter) + Mobile-Speaker Warmth Filter (prevents distortion & harshness!)
+ * - Strict Voice Priority Lock (voicePriorityUntil): low-priority combo calls NEVER interrupt Boss Warning,
+ *   Boss Taunts, or Commander Ultimates!
+ * - Refined Hit SFX throttling (135ms) and balanced mix so boss battles sound punchy and clean, not clicky!
+ * - Offline Gemini TTS + AI Audio MP3 Banks (Mono Centered, Zero API at runtime) + Screen-Lock Auto-Suspend.
  */
 import { getLang } from '../config/i18n.js';
 
 const AUDIO_BASE_FILES = {
-  bgm_menu:     ['assets/audio/bgm_menu.mp3',     'assets/audio/bgm_menu.wav'],
-  bgm_combat:   ['assets/audio/bgm_combat.mp3',   'assets/audio/bgm_combat.wav'],
-  // 10 Weapon Family Signatures
+  bgm_menu:         ['assets/audio/bgm_menu.mp3',     'assets/audio/bgm_menu.wav'],
+  bgm_combat:       ['assets/audio/bgm_combat.mp3',   'assets/audio/bgm_combat.wav'],
   wpn_ballistic:    ['assets/audio/sfx_wpn_01_ballistic.mp3',    'assets/audio/sfx_gun.wav'],
   wpn_incendiary:   ['assets/audio/sfx_wpn_02_incendiary.mp3',   'assets/audio/sfx_gun.wav'],
   wpn_cryo:         ['assets/audio/sfx_wpn_03_cryo.mp3',         'assets/audio/sfx_laser.wav'],
@@ -23,25 +22,23 @@ const AUDIO_BASE_FILES = {
   wpn_sonic:        ['assets/audio/sfx_wpn_08_sonic.mp3',        'assets/audio/sfx_missile.wav'],
   wpn_void:         ['assets/audio/sfx_wpn_09_void.mp3',         'assets/audio/sfx_laser.wav'],
   wpn_cosmic_omega: ['assets/audio/sfx_wpn_10_cosmic_omega.mp3', 'assets/audio/sfx_laser.wav'],
-  // 3 Tier Vehicle Engines
-  eng_std:      ['assets/audio/sfx_engine_std.mp3'],
-  eng_vip:      ['assets/audio/sfx_engine_vip.mp3'],
-  eng_leg:      ['assets/audio/sfx_engine_leg.mp3'],
-  // Core Combat & UI SFX
-  missile:      ['assets/audio/sfx_missile.mp3',    'assets/audio/sfx_missile.wav'],
-  exp_sm:       ['assets/audio/sfx_exp_sm.mp3',     'assets/audio/sfx_exp_sm.wav'],
-  exp_lg:       ['assets/audio/sfx_exp_lg.mp3',     'assets/audio/sfx_exp_lg.wav'],
-  hit:          ['assets/audio/sfx_hit.mp3',        'assets/audio/sfx_click.wav'],
-  coin:         ['assets/audio/sfx_coin.mp3',       'assets/audio/sfx_coin.wav'],
-  nitro:        ['assets/audio/sfx_nitro.mp3',      'assets/audio/sfx_nitro.wav'],
-  overcharge:   ['assets/audio/sfx_overcharge.mp3', 'assets/audio/sfx_ultimate.wav'],
-  boss_alarm:   ['assets/audio/sfx_boss_alarm.mp3', 'assets/audio/sfx_boss_alarm.wav'],
-  ultimate:     ['assets/audio/sfx_ultimate.mp3',   'assets/audio/sfx_ultimate.wav'],
-  click:        ['assets/audio/sfx_click.mp3',      'assets/audio/sfx_click.wav'],
-  upgrade:      ['assets/audio/sfx_upgrade.mp3',    'assets/audio/sfx_upgrade.wav'],
-  nearmiss:     ['assets/audio/sfx_nearmiss.mp3',   'assets/audio/sfx_nearmiss.wav'],
-  shield_hit:   ['assets/audio/sfx_shield_hit.mp3', 'assets/audio/sfx_shield_hit.wav'],
-  star:         ['assets/audio/sfx_star.mp3',       'assets/audio/sfx_star.wav']
+  eng_std:          ['assets/audio/sfx_engine_std.mp3'],
+  eng_vip:          ['assets/audio/sfx_engine_vip.mp3'],
+  eng_leg:          ['assets/audio/sfx_engine_leg.mp3'],
+  missile:          ['assets/audio/sfx_missile.mp3',    'assets/audio/sfx_missile.wav'],
+  exp_sm:           ['assets/audio/sfx_exp_sm.mp3',     'assets/audio/sfx_exp_sm.wav'],
+  exp_lg:           ['assets/audio/sfx_exp_lg.mp3',     'assets/audio/sfx_exp_lg.wav'],
+  hit:              ['assets/audio/sfx_hit.mp3',        'assets/audio/sfx_click.wav'],
+  coin:             ['assets/audio/sfx_coin.mp3',       'assets/audio/sfx_coin.wav'],
+  nitro:            ['assets/audio/sfx_nitro.mp3',      'assets/audio/sfx_nitro.wav'],
+  overcharge:       ['assets/audio/sfx_overcharge.mp3', 'assets/audio/sfx_ultimate.wav'],
+  boss_alarm:       ['assets/audio/sfx_boss_alarm.mp3', 'assets/audio/sfx_boss_alarm.wav'],
+  ultimate:         ['assets/audio/sfx_ultimate.mp3',   'assets/audio/sfx_ultimate.wav'],
+  click:            ['assets/audio/sfx_click.mp3',      'assets/audio/sfx_click.wav'],
+  upgrade:          ['assets/audio/sfx_upgrade.mp3',    'assets/audio/sfx_upgrade.wav'],
+  nearmiss:         ['assets/audio/sfx_nearmiss.mp3',   'assets/audio/sfx_nearmiss.wav'],
+  shield_hit:       ['assets/audio/sfx_shield_hit.mp3', 'assets/audio/sfx_shield_hit.wav'],
+  star:             ['assets/audio/sfx_star.mp3',       'assets/audio/sfx_star.wav']
 };
 
 const FAMILY_BY_INDEX = [
@@ -52,6 +49,7 @@ const FAMILY_BY_INDEX = [
 class AudioEngine {
   constructor() {
     this.ctx = null;
+    this.masterComp = null;
     this.sfxGain = null;
     this.musicGain = null;
     this.voiceGain = null;
@@ -75,6 +73,7 @@ class AudioEngine {
     this.engineTier = null;
     this.activeVoiceSrc = null;
     this.voiceDuckTimer = null;
+    this.voicePriorityUntil = 0;
 
     this.appInBackground = false;
     this.lastShotAt = 0;
@@ -143,21 +142,30 @@ class AudioEngine {
       if (!AC) return null;
       this.ctx = new AC();
 
+      // Master Bus Limiter / Compressor (prevents mobile speaker clipping & glues mix!)
+      this.masterComp = this.ctx.createDynamicsCompressor();
+      this.masterComp.threshold.value = -10;
+      this.masterComp.knee.value = 14;
+      this.masterComp.ratio.value = 6;
+      this.masterComp.attack.value = 0.004;
+      this.masterComp.release.value = 0.14;
+      this.masterComp.connect(this.ctx.destination);
+
       this.sfxGain = this.ctx.createGain();
-      this.sfxGain.gain.value = this.sfxEnabled ? 0.90 : 0;
-      this.sfxGain.connect(this.ctx.destination);
+      this.sfxGain.gain.value = this.sfxEnabled ? 0.86 : 0;
+      this.sfxGain.connect(this.masterComp);
 
       this.voiceGain = this.ctx.createGain();
-      this.voiceGain.gain.value = this.sfxEnabled ? 1.0 : 0;
-      this.voiceGain.connect(this.ctx.destination);
+      this.voiceGain.gain.value = this.sfxEnabled ? 1.05 : 0;
+      this.voiceGain.connect(this.masterComp);
 
       this.engineGain = this.ctx.createGain();
-      this.engineGain.gain.value = this.sfxEnabled ? 0.14 : 0;
-      this.engineGain.connect(this.ctx.destination);
+      this.engineGain.gain.value = this.sfxEnabled ? 0.15 : 0;
+      this.engineGain.connect(this.masterComp);
 
       this.musicGain = this.ctx.createGain();
-      this.musicGain.gain.value = this.musicEnabled ? 0.36 : 0;
-      this.musicGain.connect(this.ctx.destination);
+      this.musicGain.gain.value = this.musicEnabled ? 0.32 : 0;
+      this.musicGain.connect(this.masterComp);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -191,7 +199,7 @@ class AudioEngine {
         }
         return;
       } catch {
-        // Try next candidate URL
+        // Try next URL
       }
     }
   }
@@ -210,9 +218,9 @@ class AudioEngine {
     localStorage.setItem('ie_sfx', this.sfxEnabled ? '1' : '0');
     if (this.ctx) {
       const t = this.ctx.currentTime;
-      this.sfxGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.90 : 0, t, 0.04);
-      this.voiceGain?.gain.setTargetAtTime(this.sfxEnabled ? 1.0 : 0, t, 0.04);
-      this.engineGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.14 : 0, t, 0.04);
+      this.sfxGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.86 : 0, t, 0.04);
+      this.voiceGain?.gain.setTargetAtTime(this.sfxEnabled ? 1.05 : 0, t, 0.04);
+      this.engineGain?.gain.setTargetAtTime(this.sfxEnabled ? 0.15 : 0, t, 0.04);
     }
     if (!this.sfxEnabled) {
       this._stopVoiceNode();
@@ -224,7 +232,7 @@ class AudioEngine {
     this.musicEnabled = Boolean(flag);
     localStorage.setItem('ie_music', this.musicEnabled ? '1' : '0');
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.36 : 0, this.ctx.currentTime, 0.08);
+      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.32 : 0, this.ctx.currentTime, 0.08);
     }
     if (!this.musicEnabled) {
       this._stopMusicNode();
@@ -237,13 +245,13 @@ class AudioEngine {
   _duckMusic(durationSec = 2.0) {
     if (!this.musicEnabled || !this.musicGain || !this.ctx) return;
     const now = this.ctx.currentTime;
-    this.musicGain.gain.setTargetAtTime(0.18, now, 0.06);
+    this.musicGain.gain.setTargetAtTime(0.14, now, 0.06);
     if (this.voiceDuckTimer) clearTimeout(this.voiceDuckTimer);
     this.voiceDuckTimer = setTimeout(() => {
       if (this.musicEnabled && this.musicGain && this.ctx) {
-        this.musicGain.gain.setTargetAtTime(0.36, this.ctx.currentTime, 0.22);
+        this.musicGain.gain.setTargetAtTime(0.32, this.ctx.currentTime, 0.25);
       }
-    }, Math.max(400, Math.round(durationSec * 1000)));
+    }, Math.max(450, Math.round(durationSec * 1000)));
   }
 
   _stopMusicNode() {
@@ -271,11 +279,11 @@ class AudioEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
-      src.playbackRate.value = (key === 'bgm_combat' && this.bossMusicMode) ? 1.07 : 1.0;
+      src.playbackRate.value = (key === 'bgm_combat' && this.bossMusicMode) ? 1.06 : 1.0;
 
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, this.ctx.currentTime);
-      g.gain.linearRampToValueAtTime(key === 'bgm_menu' ? 0.68 : 0.90, this.ctx.currentTime + 0.45);
+      g.gain.linearRampToValueAtTime(key === 'bgm_menu' ? 0.72 : 0.88, this.ctx.currentTime + 0.5);
 
       src.connect(g);
       g.connect(this.musicGain);
@@ -303,14 +311,14 @@ class AudioEngine {
     this._ensureCtx();
     this._startMusicBuffer('bgm_combat');
     if (this.activeMusicSrc && this.activeMusicKey === 'bgm_combat' && this.ctx) {
-      this.activeMusicSrc.playbackRate.setTargetAtTime(this.bossMusicMode ? 1.07 : 1.0, this.ctx.currentTime, 0.3);
+      this.activeMusicSrc.playbackRate.setTargetAtTime(this.bossMusicMode ? 1.06 : 1.0, this.ctx.currentTime, 0.3);
     }
   }
 
   setBossMusic(flag) {
     this.bossMusicMode = Boolean(flag);
     if (this.activeMusicSrc && this.activeMusicKey === 'bgm_combat' && this.ctx) {
-      this.activeMusicSrc.playbackRate.setTargetAtTime(this.bossMusicMode ? 1.07 : 1.0, this.ctx.currentTime, 0.25);
+      this.activeMusicSrc.playbackRate.setTargetAtTime(this.bossMusicMode ? 1.06 : 1.0, this.ctx.currentTime, 0.25);
     }
   }
 
@@ -319,9 +327,6 @@ class AudioEngine {
     this.stopEngine();
   }
 
-  // ============================================================================
-  // 3-TIER VEHICLE ENGINE LOOP (STD V8 / VIP Twin-Turbo / LEG Energy Turbine)
-  // ============================================================================
   startEngine(tier = 'std') {
     if (!this.sfxEnabled || this.appInBackground) return;
     const ctx = this._ensureCtx();
@@ -348,8 +353,8 @@ class AudioEngine {
   updateEngine(nitroActive = false, timeSlowFactor = 1.0) {
     if (!this.engineSrc || !this.ctx || !this.engineGain) return;
     const now = this.ctx.currentTime;
-    const targetRate = (nitroActive ? 1.24 : 1.0) * (timeSlowFactor < 0.8 ? 0.72 : 1.0);
-    const targetVol = this.sfxEnabled ? (nitroActive ? 0.21 : 0.13) : 0;
+    const targetRate = (nitroActive ? 1.22 : 1.0) * (timeSlowFactor < 0.8 ? 0.72 : 1.0);
+    const targetVol = this.sfxEnabled ? (nitroActive ? 0.22 : 0.14) : 0;
     this.engineSrc.playbackRate.setTargetAtTime(targetRate, now, 0.12);
     this.engineGain.gain.setTargetAtTime(targetVol, now, 0.12);
   }
@@ -362,9 +367,6 @@ class AudioEngine {
     }
   }
 
-  // ============================================================================
-  // SFX & 10 WEAPON FAMILY SOUND SIGNATURES
-  // ============================================================================
   _playSfx(key, volume = 0.8, rate = 1.0, jitter = 0.0) {
     if (!this.sfxEnabled || this.appInBackground || document.hidden) return false;
     const ctx = this._ensureCtx();
@@ -387,48 +389,47 @@ class AudioEngine {
     }
   }
 
-  playClick() { this._playSfx('click', 0.52, 1.0, 0.04); }
+  playClick() { this._playSfx('click', 0.48, 1.0, 0.04); }
 
   playShot(patternId = 1, familyId = '') {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastShotAt < 95) return;
+    if (now - this.lastShotAt < 105) return;
     this.lastShotAt = now;
 
     const famIdx = Math.max(0, Math.min(9, Math.floor((Math.max(1, patternId) - 1) / 10)));
     const fam = familyId || FAMILY_BY_INDEX[famIdx] || 'ballistic';
     const key = `wpn_${fam}`;
-    const vol = (fam === 'laser' || fam === 'incendiary') ? 0.30 : 0.36;
-    if (!this._playSfx(key, vol, 1.0, 0.07)) {
-      this._playSfx('wpn_ballistic', 0.34, 1.0, 0.07);
+    const vol = (fam === 'laser' || fam === 'incendiary') ? 0.30 : 0.38;
+    if (!this._playSfx(key, vol, 1.0, 0.06)) {
+      this._playSfx('wpn_ballistic', 0.36, 1.0, 0.06);
     }
   }
 
-  playSideShot() { this._playSfx('missile', 0.34, 1.04, 0.08); }
-
-  playOvercharge() { this._playSfx('overcharge', 0.92, 1.0, 0.04); }
+  playSideShot() { this._playSfx('missile', 0.34, 1.04, 0.07); }
+  playOvercharge() { this._playSfx('overcharge', 0.90, 1.0, 0.04); }
 
   playHit(armored = false) {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastHitAt < 80) return;
+    if (now - this.lastHitAt < 135) return;
     this.lastHitAt = now;
-    this._playSfx('hit', armored ? 0.32 : 0.24, armored ? 0.88 : 1.08, 0.10);
+    this._playSfx('hit', armored ? 0.24 : 0.17, armored ? 0.88 : 1.06, 0.10);
   }
 
-  playRicochet() { this._playSfx('hit', 0.26, 1.48, 0.12); }
+  playRicochet() { this._playSfx('hit', 0.22, 1.42, 0.12); }
 
   playGuardrailScrape() {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastScrapeAt < 170) return;
+    if (now - this.lastScrapeAt < 180) return;
     this.lastScrapeAt = now;
-    this._playSfx('shield_hit', 0.22, 1.35, 0.1);
+    this._playSfx('shield_hit', 0.20, 1.32, 0.1);
   }
 
-  playShieldImpact() { this._playSfx('shield_hit', 0.76, 1.0, 0.06); }
-  playNearMiss() { this._playSfx('nearmiss', 0.68, 1.0, 0.06); }
-  playCombo(comboCount = 2) { this._playSfx('coin', 0.50, 0.92 + Math.min(comboCount, 10) * 0.05, 0.02); }
+  playShieldImpact() { this._playSfx('shield_hit', 0.72, 1.0, 0.06); }
+  playNearMiss() { this._playSfx('nearmiss', 0.65, 1.0, 0.06); }
+  playCombo(comboCount = 2) { this._playSfx('coin', 0.44, 0.92 + Math.min(comboCount, 10) * 0.05, 0.02); }
   playExplosion(large = false) {
     if (large) this._playSfx('exp_lg', 0.92, 1.0, 0.07);
     else this._playSfx('exp_sm', 0.68, 1.04, 0.09);
@@ -439,20 +440,19 @@ class AudioEngine {
     if (now - this.lastCoinAt < 850) this.coinCombo = Math.min(8, this.coinCombo + 1);
     else this.coinCombo = 0;
     this.lastCoinAt = now;
-    this._playSfx('coin', 0.52, 0.92 + this.coinCombo * 0.055, 0.02);
+    this._playSfx('coin', 0.48, 0.92 + this.coinCombo * 0.055, 0.02);
   }
-  playCrateOpen() { this._playSfx('upgrade', 0.85, 1.12, 0); }
-  playNitro() { this._playSfx('nitro', 0.84, 1.0, 0.04); }
-  playUpgrade() { this._playSfx('upgrade', 0.78, 1.0, 0.02); }
-  playSalvage() { this._playSfx('upgrade', 0.65, 0.84, 0.02); }
-  playBossWarning() { this._playSfx('boss_alarm', 0.88, 1.0, 0); }
-  playUltimate() { this._playSfx('ultimate', 0.94, 1.0, 0.03); }
-  playStarSlam(idx = 0) { this._playSfx('star', 0.82, 0.94 + idx * 0.11, 0); }
-  playReferralCelebration() { this._playSfx('upgrade', 0.90, 1.08, 0); }
+  playCrateOpen() { this._playSfx('upgrade', 0.82, 1.12, 0); }
+  playNitro() { this._playSfx('nitro', 0.82, 1.0, 0.04); }
+  playUpgrade() { this._playSfx('upgrade', 0.74, 1.0, 0.02); }
+  playSalvage() { this._playSfx('upgrade', 0.62, 0.84, 0.02); }
+  playBossWarning() { this._playSfx('boss_alarm', 0.86, 1.0, 0); }
+  playUltimate() { this._playSfx('ultimate', 0.92, 1.0, 0.03); }
+  playStarSlam(idx = 0) { this._playSfx('star', 0.78, 0.94 + idx * 0.11, 0); }
+  playReferralCelebration() { this._playSfx('upgrade', 0.88, 1.08, 0); }
 
   // ============================================================================
-  // OFFLINE PRE-BAKED MP3 VOICE BANK (7 COMMANDERS + ANNOUNCER + BOSS TAUNTS)
-  // Zero internet dependency — automatic safe fallback (en -> ar)
+  // OFFLINE PRE-BAKED VOICE BANK WITH STRICT PRIORITY LOCK
   // ============================================================================
   _stopVoiceNode() {
     if (this.activeVoiceSrc) {
@@ -479,10 +479,13 @@ class AudioEngine {
     }
   }
 
-  async _playVoiceFile(relFilename, { priority = false, volume = 0.96 } = {}) {
+  async _playVoiceFile(relFilename, { priority = false, lockMs = 0, volume = 0.98 } = {}) {
     if (!this.sfxEnabled || this.appInBackground || document.hidden) return false;
     const now = performance.now();
-    if (!priority && (now - this.lastVoiceAt) < 1100) return false;
+    // Never allow low-priority chatter (e.g. Double Kill!) to interrupt Boss Warning / Taunt / Ultimate!
+    if (!priority && now < this.voicePriorityUntil) return false;
+    if (!priority && (now - this.lastVoiceAt) < 1300) return false;
+
     const ctx = this._ensureCtx();
     if (!ctx || !this.voiceGain) return false;
 
@@ -493,6 +496,10 @@ class AudioEngine {
       buf = await this._fetchVoiceBuffer(`assets/audio/voices/ar/${relFilename}`);
     }
     if (!buf || !this.sfxEnabled || this.appInBackground) return false;
+
+    // Re-check priority after async decode
+    const now2 = performance.now();
+    if (!priority && now2 < this.voicePriorityUntil) return false;
 
     this._stopVoiceNode();
     try {
@@ -505,8 +512,12 @@ class AudioEngine {
       src.onended = () => { if (this.activeVoiceSrc === src) this.activeVoiceSrc = null; };
       src.start();
       this.activeVoiceSrc = src;
-      this.lastVoiceAt = performance.now();
-      this._duckMusic(Math.min(4.2, buf.duration + 0.2));
+      this.lastVoiceAt = now2;
+      if (priority) {
+        const durMs = Math.round(buf.duration * 1000) + 250;
+        this.voicePriorityUntil = now2 + Math.max(lockMs, durMs);
+      }
+      this._duckMusic(Math.min(4.6, buf.duration + 0.25));
       return true;
     } catch {
       return false;
@@ -516,22 +527,22 @@ class AudioEngine {
   speakCommander(commander, cue = 'ult') {
     if (!commander?.id) return;
     const safeCue = ['select', 'start', 'ready', 'ult', 'win'].includes(cue) ? cue : 'ult';
-    const priority = safeCue === 'ult' || safeCue === 'select' || safeCue === 'win';
-    this._playVoiceFile(`${commander.id}__${safeCue}.mp3`, { priority, volume: 0.98 });
+    const priority = safeCue === 'ult' || safeCue === 'select' || safeCue === 'win' || safeCue === 'start';
+    this._playVoiceFile(`${commander.id}__${safeCue}.mp3`, { priority, lockMs: priority ? 2400 : 0, volume: 1.0 });
   }
 
   playAnnouncer(cue = 'streak') {
     const valid = ['double', 'streak', 'unstoppable', 'boss', 'overcharge', 'victory'];
     if (!valid.includes(cue)) return;
     const priority = cue === 'boss' || cue === 'victory';
-    this._playVoiceFile(`ann_${cue}.mp3`, { priority, volume: 1.0 });
+    this._playVoiceFile(`ann_${cue}.mp3`, { priority, lockMs: cue === 'boss' ? 3200 : 2200, volume: 1.0 });
   }
 
   speakBoss(bossId, phase = 'intro') {
     const known = ['boss_01_juggernaut', 'boss_02_twin_heli', 'boss_03_laser_crawler', 'boss_04_cryo_plow'];
     const id = known.includes(bossId) ? bossId : 'boss_default';
     const ph = phase === 'enrage' ? 'enrage' : 'intro';
-    this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, volume: 1.0 });
+    this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 3600, volume: 1.0 });
   }
 }
 

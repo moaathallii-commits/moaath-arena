@@ -1420,8 +1420,8 @@ export function buildBossRig3D(bossCfg) {
     const want = Boolean(on);
     if (want === _bossFlashing) return;
     _bossFlashing = want;
-    const col = want ? 0xffe8cc : 0x000000;
-    const inten = want ? 0.68 : 0.0;
+    const col = want ? 0xffd6a5 : 0x000000;
+    const inten = want ? 0.26 : 0.0;
     armorMat.emissive.setHex(col);
     armorMat.emissiveIntensity = inten;
     plateMat.emissive.setHex(col);

@@ -1,8 +1,9 @@
 {
-  "version": "2.2.0-b226",
-  "format": "mp3_mono_centered",
+  "version": "2.2.1-b227",
+  "format": "mp3_mono_centered_mastered",
+  "gpu_ai_audio": false,
   "file_count": 131,
-  "total_mb": 3.0,
+  "total_mb": 2.2,
   "files": [
     "assets/audio/bgm_combat.mp3",
     "assets/audio/bgm_menu.mp3",
