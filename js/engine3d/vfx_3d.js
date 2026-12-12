@@ -404,6 +404,15 @@ export class Vfx3D {
 
     const fallbackCoreGeo = new THREE.CylinderGeometry(0.11, 0.14, 1.85, 6);
     fallbackCoreGeo.rotateX(Math.PI / 2);
+    // AAA 3D Needle Tracer Geometries (Ballistic Rapid Autocannon — Zero-Allocation!)
+    const needleCoreGeo = new THREE.CapsuleGeometry(0.052, 1.08, 4, 8);
+    needleCoreGeo.rotateX(Math.PI / 2);
+    const needleGlowGeo = new THREE.CapsuleGeometry(0.125, 1.32, 4, 8);
+    needleGlowGeo.rotateX(Math.PI / 2);
+    const needleTailGeo = new THREE.ConeGeometry(0.095, 1.85, 6);
+    needleTailGeo.rotateX(-Math.PI / 2);
+    const enemyHaloGeo = new THREE.PlaneGeometry(2.15, 2.15);
+    enemyHaloGeo.rotateX(-Math.PI / 2);
     const orbRimGeo = new THREE.SphereGeometry(0.38, 8, 8);
     const orbMidGeo = new THREE.SphereGeometry(0.28, 8, 8);
     const orbCoreGeo = new THREE.SphereGeometry(0.15, 6, 6);
@@ -425,11 +434,20 @@ export class Vfx3D {
       const spriteMesh = new THREE.Mesh(boltPlaneGeo, defaultAAAMat);
       const coreMesh = new THREE.Mesh(fallbackCoreGeo, whiteMat);
       coreMesh.visible = false;
-      grp.add(spriteMesh, coreMesh);
+      const needleGroup = new THREE.Group();
+      const nCore = new THREE.Mesh(needleCoreGeo, whiteMat);
+      const nGlowMat = new THREE.MeshBasicMaterial({ color: 0xffa600, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+      const nGlow = new THREE.Mesh(needleGlowGeo, nGlowMat);
+      const nTailMat = new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
+      const nTail = new THREE.Mesh(needleTailGeo, nTailMat);
+      nTail.position.z = 1.15;
+      needleGroup.add(nCore, nGlow, nTail);
+      needleGroup.visible = false;
+      grp.add(spriteMesh, coreMesh, needleGroup);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, spriteMesh, coreMesh,
+        mesh: grp, spriteMesh, coreMesh, needleGroup, nGlowMat, nTailMat,
         friendly: true, kind: 'primary', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf59e0b, homing: false, pierce: 1, spin: 0,
@@ -483,11 +501,18 @@ export class Vfx3D {
       orbFallback.add(new THREE.Mesh(orbCoreGeo, whiteMat));
       const spriteM = new THREE.Mesh(enemyPlaneGeo, defaultEnemyMat);
       spriteM.visible = false;
-      grp.add(orbFallback, spriteM);
+      const haloMat = new THREE.MeshBasicMaterial({
+        map: this.glowTex, color: 0xff2a55, transparent: true, opacity: 0.62,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const haloMesh = new THREE.Mesh(enemyHaloGeo, haloMat);
+      haloMesh.position.y = -0.06;
+      haloMesh.visible = false;
+      grp.add(haloMesh, orbFallback, spriteM);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, orbFallback, midMesh: mid, spriteMesh: spriteM,
+        mesh: grp, orbFallback, midMesh: mid, spriteMesh: spriteM, haloMesh, haloMat,
         friendly: false, kind: 'enemy', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1, spin: 0,
@@ -873,16 +898,6 @@ export class Vfx3D {
 
   reset() {
     for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
-    if (this._groundGlowPool) {
-      for (const g of this._groundGlowPool) {
-        if (!g.active) continue;
-        g.life -= dt;
-        const r = Math.max(0, g.life / g.maxLife);
-        g.mat.opacity = r * g.baseOpacity;
-        if (g.life <= 0) { g.active = false; g.mesh.visible = false; }
-      }
-    }
-
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
     if (this._groundGlowPool) for (const g of this._groundGlowPool) { g.active = false; g.mesh.visible = false; }
     for (const fl of this._flamesPool) { fl.active = false; fl.mesh.visible = false; }
@@ -1021,17 +1036,29 @@ export class Vfx3D {
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
     slot.spriteMesh.rotation.set(0, 0, 0);
 
-    if (ready) {
+    const useNeedle3D = Boolean(slot.needleGroup && spriteKey === 'p3d_01_ballistic_gold' && (kind === 'primary' || kind === 'drone'));
+    if (useNeedle3D) {
+      slot.spriteMesh.visible = false;
+      slot.coreMesh.visible = false;
+      slot.needleGroup.visible = true;
+      const gCol = kind === 'drone' ? 0x00f0ff : (colorHex || 0xff9d00);
+      const tCol = kind === 'drone' ? 0x0284c7 : 0xff4d00;
+      slot.nGlowMat.color.setHex(gCol);
+      slot.nTailMat.color.setHex(tCol);
+      const ns = kind === 'drone' ? scale * 0.85 : scale * 1.05;
+      slot.baseScale = ns;
+      slot.mesh.scale.set(ns, ns, ns * stretchZ);
+    } else if (ready) {
+      if (slot.needleGroup) slot.needleGroup.visible = false;
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
       slot.coreMesh.visible = false;
       const s = kind === 'drone' ? scale * 0.80 : scale;
       slot.baseScale = s;
-      const isNeedle = (spriteKey === 'p3d_01_ballistic_gold' || spriteKey === 'p3d_02_sniper_rail');
-      const sx = isNeedle ? s * 0.74 : s;
-      const sz = isNeedle ? s * stretchZ * 1.36 : s * stretchZ;
-      slot.mesh.scale.set(sx, s, sz);
+      const isRail = spriteKey === 'p3d_02_sniper_rail';
+      slot.mesh.scale.set(isRail ? s * 0.72 : s, s, isRail ? s * stretchZ * 1.40 : s * stretchZ);
     } else {
+      if (slot.needleGroup) slot.needleGroup.visible = false;
       slot.spriteMesh.visible = false;
       slot.coreMesh.visible = true;
       slot.coreMesh.material = this._getBasicMat(colorHex);
@@ -1245,17 +1272,24 @@ export class Vfx3D {
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
     slot.spriteMesh.rotation.set(0, 0, 0);
 
+    const isCryo = spriteKey === 'eproj_06_cryo_spike';
+    const haloCol = isCryo ? 0x7df9ff : (isLaser ? 0xe879f9 : (colorHex || 0xff2a55));
+    if (slot.haloMesh && slot.haloMat) {
+      slot.haloMat.color.setHex(haloCol);
+      slot.haloMat.opacity = isCryo ? 0.78 : 0.52;
+      slot.haloMesh.visible = true;
+    }
     if (useSprite) {
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
       slot.orbFallback.visible = false;
-      const sx = scale * (isOrb ? 0.86 : 1.0);
-      const sz = scale * (isLaser ? 1.55 : (isOrb ? 0.86 : 1.15));
+      const sx = scale * (isOrb ? 0.86 : (isCryo ? 1.12 : 1.0));
+      const sz = scale * (isLaser ? 1.55 : (isCryo ? 1.32 : (isOrb ? 0.86 : 1.15)));
       slot.mesh.scale.set(sx, scale, sz);
     } else {
       slot.spriteMesh.visible = false;
       slot.orbFallback.visible = true;
-      slot.midMesh.material = this._getBasicMat(colorHex);
+      slot.midMesh.material = this._getBasicMat(haloCol);
       slot.mesh.scale.setScalar(scale);
     }
     slot.mesh.visible = true;
@@ -1311,11 +1345,11 @@ export class Vfx3D {
   spawnExplosion(x, y, z, colorHex = 0xf97316, large = false) {
     const slot = this.explosions.find((e) => !e.active) || this.explosions[0];
     slot.active = true;
-    slot.maxScale = large ? 3.5 : 1.95;
-    slot.life = large ? 0.36 : 0.24;
+    slot.maxScale = large ? 2.55 : 1.65;
+    slot.life = large ? 0.34 : 0.22;
     slot.maxLife = slot.life;
-    slot.fbMat.color.setHex(large ? 0xfef08a : colorHex);
-    slot.fbMat.opacity = 0.95;
+    slot.fbMat.color.setHex(large ? 0xff7b00 : colorHex);
+    slot.fbMat.opacity = 0.86;
     slot.ringMat.color.setHex(colorHex);
     slot.ringMat.opacity = 0.85;
     slot.ring.position.y = -y + 0.14;
@@ -1566,6 +1600,16 @@ export class Vfx3D {
       a.life -= dt;
       a.mat.opacity = Math.max(0, a.life / a.maxLife);
       if (a.life <= 0) { a.active = false; a.mesh.visible = false; }
+    }
+
+    if (this._groundGlowPool) {
+      for (const g of this._groundGlowPool) {
+        if (!g.active) continue;
+        g.life -= dt;
+        const r = Math.max(0, g.life / g.maxLife);
+        g.mat.opacity = r * g.baseOpacity;
+        if (g.life <= 0) { g.active = false; g.mesh.visible = false; }
+      }
     }
 
     for (const f of this.flashes) {

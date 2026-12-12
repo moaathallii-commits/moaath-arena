@@ -134,7 +134,7 @@ export class Game3D {
     this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
     this.hp = 200; this.maxHp = 200; this.openingShield = 0;
     this.nitro = 50; this.maxNitro = 100; this.nitroActive = false;
-    this.invulnTimer = 0; this.shieldFlashMs = 0;
+    this.invulnTimer = 0; this.hitIframes = 0; this.shieldFlashMs = 0;
     this.empDomeTimer = 0; this.timeDilationTimer = 0; this.magnetTimer = 0;
     this.hittingRailSide = 0;
 
@@ -560,6 +560,8 @@ export class Game3D {
     this.running = true; this.paused = false;
     audio.startCombatMusic(false);
     this.lastTs = performance.now();
+    this.hitIframes = 0;
+    this._render();
     this._emitHud();
     bus.emit('run:start', { stage: this.stage, chapter: chapterNum, hasBoss: Boolean(this.bossId) });
     this._tick(this.lastTs);
@@ -1288,7 +1290,7 @@ export class Game3D {
       enrageTimer: cfg.enrageSec || 55, enraged: false,
       fireTimer: 1.4, phase: 0,
       laserState: 'idle', laserTimer: 3.0, laserTargetX: 0, laserSweepDir: 1, laserDmgCd: 0,
-      escortTimer: 7.5, shieldHintCd: 0, hitFlashTimer: 0
+      escortTimer: 7.5, shieldHintCd: 0, hitFlashTimer: 0, telegraphFired: false
     };
     audio.playBossWarning();
     audio.setBossMusic(true);
@@ -1615,6 +1617,7 @@ export class Game3D {
 
     // Timers & Nitro / Regen
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.hitIframes > 0) this.hitIframes = Math.max(0, this.hitIframes - dt);
     if (this.shieldFlashMs > 0) this.shieldFlashMs = Math.max(0, this.shieldFlashMs - dt * 1000);
     if (this.empDomeTimer > 0) this.empDomeTimer = Math.max(0, this.empDomeTimer - dt);
     if (this.timeDilationTimer > 0) this.timeDilationTimer = Math.max(0, this.timeDilationTimer - dt);
@@ -1909,7 +1912,7 @@ export class Game3D {
         const d = (hitEnemy.armored ? tickDmg * bossArmorMult : tickDmg) * acidMult;
         hitEnemy.hp -= d;
         hitEnemy.hitFlashTimer = 0.05;
-        if (hitEnemy.rig.hitFlashMesh) hitEnemy.rig.hitFlashMesh.visible = true;
+        hitEnemy.rig.setHitFlash?.(true);
         const hy = hitEnemy.airborne ? 3.0 : wy;
         this._addDamageNumber(wx, hy, hitZ, d, rampMult > 1.28 ? 'crit' : 'normal');
         this.vfx.spawnSparks(wx, hy, hitZ, colorHex, 2);
@@ -2304,7 +2307,7 @@ export class Game3D {
       // 50ms Individual Enemy Hit-Flash decay
       if (e.hitFlashTimer > 0) {
         e.hitFlashTimer -= dt;
-        if (e.rig.hitFlashMesh) e.rig.hitFlashMesh.visible = e.hitFlashTimer > 0;
+        if (e.hitFlashTimer <= 0) e.rig.setHitFlash?.(false);
       }
 
       // Progressive Visual Damage (<60% black smoke, <30% burning fire sparks!)
@@ -2461,7 +2464,7 @@ export class Game3D {
     if (b.shieldHintCd > 0) b.shieldHintCd -= dt;
     if (b.hitFlashTimer > 0) {
       b.hitFlashTimer -= dt;
-      if (b.rig.hitFlashMesh) b.rig.hitFlashMesh.visible = b.hitFlashTimer > 0;
+      if (b.hitFlashTimer <= 0) b.rig.setHitFlash?.(false);
     }
 
     const moveMult = b.enraged ? 1.62 : (b.phaseNum >= 2 ? 1.25 : 0.92);
@@ -2496,10 +2499,22 @@ export class Game3D {
       this._triggerBossEnrage(b);
     }
 
-    // Turret & Core Orb Barrage
+    // Turret & Core Orb Barrage with 0.45s Visual Telegraph Warning
     b.fireTimer -= eDt;
+    const isCryoBoss = b.cfg?.id === 'boss_04_cryo_plow';
+    const telegraphCol = b.enraged ? 0xef4444 : (isCryoBoss ? 0x7df9ff : parseInt((b.cfg.accentColor || '#f59e0b').replace('#', ''), 16));
+    if (!b.telegraphFired && b.fireTimer > 0 && b.fireTimer <= 0.45) {
+      b.telegraphFired = true;
+      if (b.phaseNum === 1) {
+        if (b.leftTurret.alive) this.vfx.spawnImpactRing(b.x + (b.rig.leftTurret?.position.x || -2.25), 1.6, b.z + 2.6, telegraphCol, 1.45);
+        if (b.rightTurret.alive) this.vfx.spawnImpactRing(b.x + (b.rig.rightTurret?.position.x || 2.25), 1.6, b.z + 2.6, telegraphCol, 1.45);
+      } else {
+        this.vfx.spawnImpactRing(b.x, 1.7, b.z + 2.5, telegraphCol, 1.85);
+      }
+    }
     if (b.fireTimer <= 0) {
-      const col = b.enraged ? 0xef4444 : parseInt((b.cfg.accentColor || '#f59e0b').replace('#', ''), 16);
+      b.telegraphFired = false;
+      const col = telegraphCol;
       const dmg = b.enraged ? 24 : 15;
       const bKey = resolveEnemyProjectileKey(b.cfg?.id, b.enraged);
       const bScale = b.enraged ? 1.28 : 1.16;
@@ -2664,7 +2679,8 @@ export class Game3D {
   }
 
   _takePlayerDamage(raw) {
-    if (this.invulnTimer > 0) return;
+    if (this.invulnTimer > 0 || this.hitIframes > 0) return;
+    this.hitIframes = 0.24;
     if (this.empDomeTimer > 0) raw *= 0.25;
     const resist = this.loadout?.armor?.stats?.hazardResist || 0;
     let dmg = Math.max(1, raw * (1 - resist));
@@ -2754,8 +2770,8 @@ export class Game3D {
             }
 
             const rawDmg = p.damage * bossArmorMult * (p.armorBreak || 1.0) * critMult;
-            b.hitFlashTimer = 0.05;
-            if (b.rig.hitFlashMesh) b.rig.hitFlashMesh.visible = true;
+            b.hitFlashTimer = 0.055;
+            b.rig.setHitFlash?.(true);
             if (hitPart === 'leftTurret' || hitPart === 'rightTurret') {
               b[hitPart].hp -= rawDmg;
               this._addDamageNumber(p.x, 2.0, p.z, rawDmg, isOvercharge ? 'mega' : (isCrit ? 'crit' : 'normal'));
@@ -2823,7 +2839,7 @@ export class Game3D {
             const dmg = (e.armored ? p.damage * bossArmorMult * (p.armorBreak || 1.0) : p.damage) * critMult * acidMult;
             e.hp -= dmg;
             e.hitFlashTimer = 0.05;
-            if (e.rig.hitFlashMesh) e.rig.hitFlashMesh.visible = true;
+            e.rig.setHitFlash?.(true);
 
             const hitY = e.airborne ? 3.1 : 0.95;
             const numKind = isOvercharge ? 'mega' : (isCrit ? 'crit' : (p.slow > 0 ? 'cryo' : (p.acid ? 'acid' : 'normal')));

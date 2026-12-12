@@ -224,7 +224,7 @@ class ModelLoader3D {
 
     // Auto-seat the mounted roof turret snugly on top of the GLB car roof!
     if (specs.turretGroup) {
-      specs.turretGroup.position.y = Math.max(0.94, fittedHeight - 0.04);
+      specs.turretGroup.position.y = Math.max(0.86, fittedHeight - 0.11);
     }
 
     // Auto-hug symmetrical Side Weapon Pods flush against real GLB car doors (no floating gap!)

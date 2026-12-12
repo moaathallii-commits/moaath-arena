@@ -507,6 +507,17 @@ export class AppUI {
     this.garageUI.leave();
     this._destroyHangar();
 
+    // Fetch runId BEFORE swapping out shell-ui to eliminate the 1.5s black screen on launch!
+    let runId = '';
+    try {
+      runId = await api.startRun(stageNum, 'campaign');
+    } catch (err) {
+      if (err?.message === 'NO_ENERGY') {
+        this.openEnergyModal(t('energyEmptyMsg'));
+        return;
+      }
+    }
+
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');
     this.game.clearFrame();
@@ -515,7 +526,6 @@ export class AppUI {
 
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
-    // Build #210 Video 3 Fix: Show Victory/Defeat modal in 0ms immediately while syncing server in background!
     this.game.onRunEnd = (runRes) => {
       const ch = Math.ceil((runRes.stage || 1) / 5);
       const sub = (((runRes.stage || 1) - 1) % 5) + 1;
@@ -535,16 +545,6 @@ export class AppUI {
       this.hud.showResult(runRes, optimistic);
       api.submitRun(runRes).catch(() => {});
     };
-    let runId = '';
-    try {
-      runId = await api.startRun(stageNum, 'campaign');
-    } catch (err) {
-      if (err?.message === 'NO_ENERGY') {
-        this.exitToHome();
-        this.openEnergyModal(t('energyEmptyMsg'));
-        return;
-      }
-    }
     await this.game.startStage(stageNum, api.player, runId);
   }
 

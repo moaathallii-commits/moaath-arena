@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const VERSION_NAME = process.env.VERSION_NAME || '2.1.8';
-const VERSION_CODE = process.env.VERSION_CODE || '224';
+const VERSION_NAME = process.env.VERSION_NAME || '2.1.9';
+const VERSION_CODE = process.env.VERSION_CODE || '225';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -66,7 +66,6 @@ for (const d of ['css', 'js', 'assets']) {
   }
 }
 
-// 1. Bundle Three.js + GLTFLoader locally for 100% offline Android APK & GitHub Pages WebGL!
 const threeSrcDir = path.join(ROOT, 'node_modules', 'three', 'build');
 const threeDestDir = path.join(WWW, 'vendor', 'three');
 if (fs.existsSync(threeSrcDir)) {
@@ -96,11 +95,9 @@ if (fs.existsSync(threeSrcDir)) {
   console.warn('[prepare_www] WARNING: node_modules/three/build not found! Run npm install first.');
 }
 
-// 2. Auto-scan all 8 categories in assets/models/ -> www/assets/models/manifest.json
 const modelsRoot = path.join(WWW, 'assets', 'models');
 fs.mkdirSync(modelsRoot, { recursive: true });
 
-// Remove stray duplicate folder assets/models/car/ & stray .glb files inside 2D assets/cars/ from www build
 const strayCarDir = path.join(modelsRoot, 'car');
 if (fs.existsSync(strayCarDir)) {
   fs.rmSync(strayCarDir, { recursive: true, force: true });
@@ -110,7 +107,6 @@ if (fs.existsSync(www2dCars)) {
   for (const fn of fs.readdirSync(www2dCars)) {
     if (fn.toLowerCase().endsWith('.glb')) {
       fs.rmSync(path.join(www2dCars, fn), { force: true });
-      console.log(`[prepare_www] Pruned stray 3D file from 2D folder: www/assets/cars/${fn}`);
     }
   }
 }
@@ -153,7 +149,6 @@ for (const cat of Object.keys(modelManifest)) {
 fs.writeFileSync(path.join(modelsRoot, 'manifest.json'), JSON.stringify(modelManifest, null, 2) + '\n', 'utf8');
 console.log(`[prepare_www] Generated assets/models/manifest.json (${glbCount} textured .glb active, ${skippedCount} untextured/broken pruned from www/).`);
 
-// 3. Bundle offline Arabic Cairo woff2 fonts from @fontsource/cairo
 const cairoFilesDir = path.join(ROOT, 'node_modules', '@fontsource', 'cairo', 'files');
 const fontsDestDir = path.join(WWW, 'assets', 'fonts');
 const cssFontsPath = path.join(WWW, 'css', 'fonts.css');
@@ -187,7 +182,6 @@ if (fs.existsSync(cairoFilesDir)) {
   console.log(`[prepare_www] Bundled ${fontRules.length} offline Cairo .woff2 font faces.`);
 }
 
-// 4. Inject build metadata
 const buildMetaPath = path.join(WWW, 'js', 'config', 'build_meta.js');
 fs.mkdirSync(path.dirname(buildMetaPath), { recursive: true });
 const metaLines = [
@@ -203,7 +197,6 @@ const metaLines = [
 ].join('\n');
 fs.writeFileSync(buildMetaPath, metaLines, 'utf8');
 
-// 5. Auto-bump CACHE_VERSION in www/sw.js
 const wwwSwPath = path.join(WWW, 'sw.js');
 if (fs.existsSync(wwwSwPath)) {
   let swText = fs.readFileSync(wwwSwPath, 'utf8');

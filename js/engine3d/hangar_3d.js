@@ -234,7 +234,7 @@ export class Hangar3D {
     const sz = kind === 'mega' ? 17 : (kind === 'crit' ? 14 : 11.5);
     const pre = kind === 'mega' ? '💥' : (kind === 'crit' ? '⚡' : '');
     this.damageNums.push({
-      x: x + (Math.random() - 0.5) * 0.55,
+      x: x + (Math.random() - 0.5) * 1.18,
       y: y + 0.5, z,
       vy: 1.9, val, color: col, size: sz, pre,
         kind, ts: now,

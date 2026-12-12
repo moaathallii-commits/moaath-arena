@@ -279,8 +279,8 @@ function ensureSharedGeos() {
     (c) => new THREE.MeshStandardMaterial({ color: c, metalness: 0.55, roughness: 0.32, envMapIntensity: 1.15 })
   );
   SHARED.rotorDiscMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.34, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-  SHARED.hitFlashGeo = new THREE.BoxGeometry(1, 1, 1);
-  SHARED.hitFlashMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
+  // True Silhouette Hit-Flash material (swapped onto actual hull meshes for 50ms — ZERO white boxes, Zero-Alloc!)
+  SHARED.silhouetteFlashMat = new THREE.MeshBasicMaterial({ color: 0xfff7ed, fog: false });
   SHARED.shieldCageGeo = new THREE.SphereGeometry(2.14, 12, 8);
 }
 
@@ -1190,20 +1190,39 @@ export function buildEnemyRig3D(typeKey) {
     modelLoader.attachIfAvailable('enemies', enemyGlbId, bodyGroup, fallback, {
       targetSize: enemyTargetSize,
       baseY: 0,
-      rotY: 0
+      rotY: 0,
+      onAttached: ({ clone }) => {
+        clone.traverse((ch) => {
+          if (ch.isMesh && ch.material) {
+            ch.userData._ieEnemyGlbMesh = true;
+          }
+        });
+      }
     });
   }
 
-  const hfMesh = new THREE.Mesh(SHARED.hitFlashGeo, SHARED.hitFlashMat);
-  const hfSc = (typeKey === 'truck' || typeKey === 'loot_truck' || typeKey === 'fuel_truck')
-    ? [2.05, 1.45, 3.85]
-    : (typeKey === 'heli' ? [2.1, 1.05, 2.7] : (typeKey === 'bike' ? [0.85, 0.95, 1.95] : [1.55, 1.05, 2.85]));
-  hfMesh.scale.set(hfSc[0], hfSc[1], hfSc[2]);
-  hfMesh.position.set(0, hfSc[1] * 0.55, 0);
-  hfMesh.visible = false;
-  bodyGroup.add(hfMesh);
+  // True Silhouette 50ms Hit-Flash (Zero per-enemy material allocation, zero floating boxes!)
+  const flashTargets = [];
+  const collectFlashMeshes = (node) => {
+    node.traverse((ch) => {
+      if (ch.isMesh && ch.material && ch.material !== SHARED.tireMat && ch.material !== SHARED.glassMat) {
+        flashTargets.push({ mesh: ch, origMat: ch.material });
+      }
+    });
+  };
+  collectFlashMeshes(fallback);
+  let _flashing = false;
+  const setHitFlash = (on) => {
+    const want = Boolean(on);
+    if (want === _flashing) return;
+    _flashing = want;
+    for (let i = 0; i < flashTargets.length; i++) {
+      const t = flashTargets[i];
+      t.mesh.material = want ? SHARED.silhouetteFlashMat : t.origMat;
+    }
+  };
 
-  return { root, bodyGroup, rotor, leftBlink, rightBlink, laserBeam, hitFlashMesh: hfMesh };
+  return { root, bodyGroup, rotor, leftBlink, rightBlink, laserBeam, setHitFlash, _collectFlashMeshes: collectFlashMeshes };
 }
 
 /**
@@ -1395,15 +1414,23 @@ export function buildBossRig3D(bossCfg) {
     }
   });
 
-  const bossFlashMesh = new THREE.Mesh(SHARED.hitFlashGeo, SHARED.hitFlashMat);
-  bossFlashMesh.scale.set(6.1, 2.5, 4.7);
-  bossFlashMesh.position.set(0, 1.45, 0);
-  bossFlashMesh.visible = false;
-  root.add(bossFlashMesh);
+  // True Emissive 50ms Boss Hit-Flash (illuminates real armor plates without any white box!)
+  let _bossFlashing = false;
+  const setHitFlash = (on) => {
+    const want = Boolean(on);
+    if (want === _bossFlashing) return;
+    _bossFlashing = want;
+    const col = want ? 0xffe8cc : 0x000000;
+    const inten = want ? 0.68 : 0.0;
+    armorMat.emissive.setHex(col);
+    armorMat.emissiveIntensity = inten;
+    plateMat.emissive.setHex(col);
+    plateMat.emissiveIntensity = inten;
+  };
 
   return {
     root, coreMesh, coreShieldMesh, leftTurret, rightTurret,
     sweepLaserGroup, sweepWarnMat, sweepBeamMat, beamOuterMat, glowMat,
-    armorMat, plateMat, hitFlashMesh: bossFlashMesh
+    armorMat, plateMat, setHitFlash
   };
 }

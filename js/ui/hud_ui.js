@@ -64,6 +64,7 @@ export class HudUI {
     this.elResultModal = document.getElementById('modal-result');
 
     this._bindEvents();
+    bus.on('run:start', () => this.triggerReadyGoBanner());
     bus.on('boss:warning', ({ boss }) => this.showBossBanner(boss));
     bus.on('boss:dialogue', (payload) => this.showBossDialogue(payload));
     bus.on('comms:show', (payload) => this.showComms(payload));
@@ -134,20 +135,25 @@ export class HudUI {
       if (this.elPrologueSkip) this.elPrologueSkip.textContent = t('prologueSkip');
     }
 
-    // Cinematic Roll-In "استعد... انطلق!" flash
-    if (this.elReadyBanner) {
-      const txtEl = document.getElementById('ready-banner-text');
-      if (txtEl) txtEl.textContent = t('readyGoReady');
-      this.elReadyBanner.className = 'ready-banner show-ready';
-      this.readyTimers.push(setTimeout(() => {
-        if (txtEl) txtEl.textContent = t('readyGoLaunch');
-        this.elReadyBanner.className = 'ready-banner show-go';
-        audio.playUpgrade();
-      }, 520));
-      this.readyTimers.push(setTimeout(() => {
-        this.elReadyBanner?.classList.add('hidden');
-      }, 1050));
-    }
+    // Ready/GO banner now fires cleanly on 'run:start' once 3D Frame 1 is painted (zero black-screen delay!)
+    this.elReadyBanner?.classList.add('hidden');
+  }
+
+  triggerReadyGoBanner() {
+    if (!this.elReadyBanner) return;
+    for (const id of this.readyTimers) clearTimeout(id);
+    this.readyTimers = [];
+    const txtEl = document.getElementById('ready-banner-text');
+    if (txtEl) txtEl.textContent = t('readyGoReady');
+    this.elReadyBanner.className = 'ready-banner show-ready';
+    this.readyTimers.push(setTimeout(() => {
+      if (txtEl) txtEl.textContent = t('readyGoLaunch');
+      this.elReadyBanner.className = 'ready-banner show-go';
+      audio.playUpgrade();
+    }, 460));
+    this.readyTimers.push(setTimeout(() => {
+      this.elReadyBanner?.classList.add('hidden');
+    }, 980));
   }
 
   show() { this.elHud?.classList.remove('hidden'); }
