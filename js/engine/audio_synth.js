@@ -11,6 +11,7 @@ import { getLang } from '../config/i18n.js';
 const AUDIO_BASE_FILES = {
   bgm_menu:         ['assets/audio/bgm_menu.mp3',     'assets/audio/bgm_menu.wav'],
   bgm_combat:       ['assets/audio/bgm_combat.mp3',   'assets/audio/bgm_combat.wav'],
+    bgm_boss:         ['assets/audio/bgm_boss.mp3',     'assets/audio/bgm_combat.mp3'],
   wpn_ballistic:    ['assets/audio/sfx_wpn_01_ballistic.mp3',    'assets/audio/sfx_gun.wav'],
   wpn_incendiary:   ['assets/audio/sfx_wpn_02_incendiary.mp3',   'assets/audio/sfx_gun.wav'],
   wpn_cryo:         ['assets/audio/sfx_wpn_03_cryo.mp3',         'assets/audio/sfx_laser.wav'],
@@ -81,6 +82,7 @@ class AudioEngine {
     this.lastHitAt = 0;
     this.lastScrapeAt = 0;
     this.lastVoiceAt = 0;
+    this.lastAnnouncerAt = 0;
     this.coinCombo = 0;
     this.lastCoinAt = 0;
 
@@ -317,6 +319,11 @@ class AudioEngine {
 
   setBossMusic(flag) {
     this.bossMusicMode = Boolean(flag);
+    if (this.bossMusicMode && this.buffers.has('bgm_boss') && this.activeMusicKey !== 'bgm_boss') {
+      this.desiredMusicKey = 'bgm_boss';
+      this._startMusicBuffer(this.buffers.has('bgm_boss') ? 'bgm_boss' : 'bgm_combat');
+      return;
+    }
     if (this.activeMusicSrc && this.activeMusicKey === 'bgm_combat' && this.ctx) {
       this.activeMusicSrc.playbackRate.setTargetAtTime(this.bossMusicMode ? 1.06 : 1.0, this.ctx.currentTime, 0.25);
     }
@@ -430,18 +437,19 @@ class AudioEngine {
 
   playShieldImpact() { this._playSfx('shield_hit', 0.68, 1.0, 0.06); }
   playNearMiss() { this._playSfx('nearmiss', 0.58, 1.0, 0.06); }
-  playCombo(comboCount = 2) { this._playSfx('coin', 0.40, 0.92 + Math.min(comboCount, 10) * 0.05, 0.02); }
+  playCombo(comboCount = 2) { this._playSfx('coin', 0.20, 0.92 + Math.min(comboCount, 8) * 0.035, 0.02); }
   playExplosion(large = false) {
-    if (large) this._playSfx('exp_lg', 0.90, 1.0, 0.07);
-    else this._playSfx('exp_sm', 0.66, 1.04, 0.09);
+    if (large) this._playSfx('exp_lg', 0.96, 0.96, 0.07);
+    else this._playSfx('exp_sm', 0.76, 1.02, 0.09);
   }
   playCoin() {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastCoinAt < 850) this.coinCombo = Math.min(8, this.coinCombo + 1);
+    if (now - this.lastCoinAt < 48) return;
+    if (now - this.lastCoinAt < 850) this.coinCombo = Math.min(6, this.coinCombo + 1);
     else this.coinCombo = 0;
     this.lastCoinAt = now;
-    this._playSfx('coin', 0.45, 0.92 + this.coinCombo * 0.055, 0.02);
+    this._playSfx('coin', 0.21, 0.90 + this.coinCombo * 0.035, 0.02);
   }
   playCrateOpen() { this._playSfx('upgrade', 0.80, 1.12, 0); }
   playNitro() { this._playSfx('nitro', 0.78, 1.0, 0.04); }
@@ -551,7 +559,11 @@ class AudioEngine {
   playAnnouncer(cue = 'streak') {
     const valid = ['double', 'streak', 'unstoppable', 'boss', 'overcharge', 'victory'];
     if (!valid.includes(cue)) return;
-    const priority = cue === 'boss' || cue === 'victory';
+    const isComboCue = cue === 'double' || cue === 'streak' || cue === 'unstoppable';
+    const now = performance.now();
+    if (isComboCue && (now - this.lastAnnouncerAt < 14500)) return;
+    if (isComboCue) this.lastAnnouncerAt = now;
+    const priority = cue === 'boss' || cue === 'victory' || cue === 'overcharge';
     this._playVoiceFile(`ann_${cue}.mp3`, {
       priority,
       lockMs: cue === 'boss' ? 3400 : 2200,

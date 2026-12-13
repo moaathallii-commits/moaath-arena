@@ -958,14 +958,15 @@ export class Vfx3D {
     this.group.add(railgun);
 
     const napalm = new THREE.Group();
-    const npGeo = new THREE.PlaneGeometry(5.6, 22);
+    const npGeo = new THREE.PlaneGeometry(10.8, 30);
     npGeo.rotateX(-Math.PI / 2);
-    const npMat = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0xf97316, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const npMat = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0xf97316, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const npCoreMat = new THREE.MeshBasicMaterial({ map: this.flameTex, color: 0xfef08a, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
     const npFront = new THREE.Mesh(npGeo, npMat);
-    npFront.position.set(0, 0.35, -9.5);
-    const npBack = new THREE.Mesh(npGeo, npMat);
-    npBack.position.set(0, 0.25, 8.5);
-    napalm.add(npFront, npBack);
+    npFront.position.set(0, 0.42, -13.5);
+    const npCore = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 26).rotateX(-Math.PI / 2), npCoreMat);
+    npCore.position.set(0, 0.56, -12.5);
+    napalm.add(npFront, npCore);
     napalm.visible = false;
     this.group.add(napalm);
 
@@ -998,28 +999,7 @@ export class Vfx3D {
     this.ultEffects.railgun.visible = false;
     this.ultEffects.napalm.visible = false;
     this.activeUlt = null;
-    if (this._enemyMortars) {
-      for (const em of this._enemyMortars) {
-        if (!em.active) continue;
-        em.age += dt * timeSlowFactor;
-        const t = Math.min(1, em.age / Math.max(0.2, em.flightSec));
-        const cx = em.sx + (em.tx - em.sx) * t;
-        const cz = em.sz + (em.tz - em.sz) * t;
-        const cy = 1.6 + Math.sin(t * Math.PI) * 11.5;
-        em.shell.position.set(cx, cy, cz);
-        em.fMesh.scale.setScalar(0.15 + t * 0.85);
-        em.rMat.opacity = 0.55 + Math.abs(Math.sin(performance.now() * 0.025)) * 0.40;
-        em.reticle.rotation.y += 2.6 * dt;
-        if (t >= 1) {
-          em.active = false;
-          em.shell.visible = false;
-          em.reticle.visible = false;
-          this.spawnExplosion(em.tx, 0.85, em.tz, em.colorHex, false);
-          if (em.onImpact) em.onImpact(em.tx, em.tz, em.damage);
-        }
-      }
-    }
-
+    // Clean reset of pools (mortars update strictly inside update())
     for (const om of this.orbitalMissiles) { om.active = false; om.mesh.visible = false; om.reticle.visible = false; }
     if (this._enemyMortars) for (const em of this._enemyMortars) { em.active = false; em.shell.visible = false; em.reticle.visible = false; }
   }
@@ -1299,7 +1279,7 @@ export class Vfx3D {
     slot.glowMat.color.setHex(critical ? 0xfacc15 : colorHex);
     slot.glowMat.opacity = critical ? 0.56 : 0.36;
 
-    const sc = (0.76 + chargeRatio * 0.42) * (critical ? 1.12 : 1.0) * scaleMult;
+    const sc = (1.04 + chargeRatio * 0.52) * (critical ? 1.18 : 1.0) * scaleMult;
     slot.baseScale = sc;
     slot.mesh.scale.set(sc, sc, sc);
     slot.mesh.position.set(x, y + 0.15, z);
@@ -1358,8 +1338,8 @@ export class Vfx3D {
       this.ultEffects.railgun.position.set(px, 0, pz);
       this.ultEffects.railgun.scale.set(pulse, 1, 1);
     } else if (type === 'napalm_wave') {
-      this.ultEffects.napalm.position.set(px, 0, pz);
-      this.ultEffects.npMat.opacity = 0.52 + Math.sin(performance.now() * 0.035) * 0.2;
+      this.ultEffects.napalm.position.set(0, 0, pz);
+      this.ultEffects.npMat.opacity = 0.72 + Math.sin(performance.now() * 0.04) * 0.20;
     } else if (type === 'emp_dome') {
       this.ultEffects.emp.position.set(px, 0.22, pz);
       this.ultEffects.emp.rotation.y += 0.08;
@@ -1462,18 +1442,20 @@ export class Vfx3D {
   spawnExplosion(x, y, z, colorHex = 0xf97316, large = false) {
     const slot = this.explosions.find((e) => !e.active) || this.explosions[0];
     slot.active = true;
-    slot.maxScale = large ? 2.55 : 1.65;
-    slot.life = large ? 0.34 : 0.22;
+    slot.maxScale = large ? 3.45 : 2.25;
+    slot.life = large ? 0.44 : 0.30;
     slot.maxLife = slot.life;
-    slot.fbMat.color.setHex(large ? 0xff7b00 : colorHex);
-    slot.fbMat.opacity = 0.86;
-    slot.ringMat.color.setHex(colorHex);
-    slot.ringMat.opacity = 0.85;
+    slot.fbMat.color.setHex(large ? 0xff8c00 : colorHex);
+    slot.fbMat.opacity = 0.96;
+    slot.ringMat.color.setHex(large ? 0xfef08a : colorHex);
+    slot.ringMat.opacity = 0.94;
     slot.ring.position.y = -y + 0.14;
     slot.mesh.position.set(x, y, z);
     slot.mesh.visible = true;
+    this.spawnAsphaltGlow(x, z, colorHex, large ? 3.2 : 2.1, large ? 0.32 : 0.20, large ? 0.56 : 0.42);
+    this.spawnImpactRing(x, y + 0.25, z, 0xfef08a, large ? 2.1 : 1.35);
 
-    const dCount = Math.round((large ? 8 : 4) * (this.quality?.particleScale || 1));
+    const dCount = Math.round((large ? 14 : 7) * (this.quality?.particleScale || 1));
     let spawned = 0;
     for (const db of this.debris) {
       if (db.active) continue;
@@ -1782,6 +1764,29 @@ export class Vfx3D {
       if (this.activeUlt.life <= 0) {
         this.activeUlt.node.visible = false;
         this.activeUlt = null;
+      }
+    }
+
+    // Update Pooled Enemy Mortar Shells & Ground Warning Reticles
+    if (this._enemyMortars) {
+      for (const em of this._enemyMortars) {
+        if (!em.active) continue;
+        em.age += dt * timeSlowFactor;
+        const t = Math.min(1, em.age / Math.max(0.2, em.flightSec));
+        const cx = em.sx + (em.tx - em.sx) * t;
+        const cz = em.sz + (em.tz - em.sz) * t;
+        const cy = 1.6 + Math.sin(t * Math.PI) * 11.5;
+        em.shell.position.set(cx, cy, cz);
+        em.fMesh.scale.setScalar(0.15 + t * 0.85);
+        em.rMat.opacity = 0.55 + Math.abs(Math.sin(performance.now() * 0.025)) * 0.40;
+        em.reticle.rotation.y += 2.6 * dt;
+        if (t >= 1) {
+          em.active = false;
+          em.shell.visible = false;
+          em.reticle.visible = false;
+          this.spawnExplosion(em.tx, 0.85, em.tz, em.colorHex, false);
+          if (em.onImpact) em.onImpact(em.tx, em.tz, em.damage);
+        }
       }
     }
 

@@ -4,8 +4,8 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const VERSION_NAME = process.env.VERSION_NAME || '2.4.0';
-const VERSION_CODE = process.env.VERSION_CODE || '232';
+const VERSION_NAME = process.env.VERSION_NAME || '2.4.5';
+const VERSION_CODE = process.env.VERSION_CODE || '233';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -205,7 +205,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-phase-e1-liveops',`,
+  `  engine: 'three-3d-aaa-overhaul-v245',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

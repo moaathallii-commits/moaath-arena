@@ -603,7 +603,7 @@ export class Game3D {
     this.meters = 0;
     const isBossStage = subStage === 5 || this.stage === 14;
     const baseMeters = this.chapterCfg.targetMeters || 3750;
-    this.targetMeters = Math.round(isBossStage ? baseMeters * 0.78 : baseMeters * (0.94 + subStage * 0.04));
+    this.targetMeters = Math.round(isBossStage ? baseMeters * 0.68 : baseMeters * (0.62 + subStage * 0.025));
 
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
     this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
@@ -804,17 +804,31 @@ export class Game3D {
           this._damageBossSplash(tr.perTickDmg * 0.72, 0xf43f5e);
         }
       } else if (tr.type === 'napalm_wave') {
-        tr.tickCd = 0.22;
-        this.vfx.spawnExplosion(this.px + (Math.random() - 0.5) * 2.2, 0.7, this.pz - 6 - Math.random() * 12, 0xf97316, false);
+        tr.tickCd = 0.16;
+        this.shakeMs = Math.max(this.shakeMs, 110);
+        // Full 4-lane sweeping Wall of Fire across the entire highway!
+        for (const lx of LANE_CENTERS_3D) {
+          this.vfx.spawnFlamePuff({
+            x: lx + (Math.random() - 0.5) * 0.8, y: 0.75, z: this.pz - 2.2,
+            vx: (Math.random() - 0.5) * 1.8, vz: -34,
+            damage: tr.perTickDmg * 0.45, maxLife: 0.78, endScale: 3.6
+          });
+        }
+        const exX = LANE_CENTERS_3D[Math.floor(Math.random() * 4)];
+        const exZ = this.pz - 8 - Math.random() * 18;
+        this.vfx.spawnExplosion(exX, 0.9, exZ, 0xf97316, true);
+        this.road.addScorchMark(exX, exZ, 3.2);
         for (const e of this.enemies) {
           if (!e.active || e.civilian || e.rescue) continue;
-          if (Math.abs(e.x - this.px) < 3.4 && e.z < this.pz + 6 && e.z > this.pz - 28) {
-            e.hp -= tr.perTickDmg * 1.1;
+          if (e.z < this.pz + 4 && e.z > this.pz - 34) {
+            e.hp -= tr.perTickDmg * 1.15;
+            e.burnTimer = 2.8;
+            e.burnDps = Math.max(e.burnDps || 0, tr.perTickDmg * 0.75);
             if (e.hp <= 0) this._killEnemy(e, true);
           }
         }
-        if (this.boss?.active && Math.abs(this.boss.x - this.px) < 4.2) {
-          this._damageBossSplash(tr.perTickDmg * 0.85, 0xf97316);
+        if (this.boss?.active) {
+          this._damageBossSplash(tr.perTickDmg * 0.90, 0xf97316);
         }
       } else if (tr.type === 'chain_lightning') {
         tr.tickCd = 0.24;
@@ -1053,9 +1067,12 @@ export class Game3D {
       spawnMain({ splash: 4.0 });
     }
 
-    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, colHex, isCritical ? 2.4 : 1.9);
-    this.recoilZ = 0.44;
-    this.shakeMs = Math.max(this.shakeMs, isCritical ? 280 : 190);
+    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, colHex, isCritical ? 3.2 : 2.5);
+    this.vfx.spawnImpactRing(this.px, turretY, wz, colHex, 2.2);
+    this.vfx.spawnAsphaltGlow(this.px, wz - 1.5, colHex, 3.4, 0.28, 0.62);
+    this.vfx.spawnSparks(this.px, turretY, wz, 0xfef08a, 10);
+    this.recoilZ = 0.54;
+    this.shakeMs = Math.max(this.shakeMs, isCritical ? 320 : 230);
     if (this.playerRig?.muzzleLight) {
       this.playerRig.muzzleLight.color.setHex(colHex);
       this.playerRig.muzzleLight.intensity = isCritical ? 6.5 : 4.8;
@@ -1439,8 +1456,8 @@ export class Game3D {
     this.vfx.spawnExplosion(e.x, e.airborne ? 3.2 : 0.85, e.z, e.lootCarrier ? 0xfacc15 : 0xf97316, isBig);
     if (!e.airborne) this.road.addScorchMark(e.x, e.z, isBig ? 3.2 : 2.1);
     audio.playExplosion(isBig);
-    if (isBig) { this.hitStopMs = 24; this.shakeMs = 170; haptics.heavy(); }
-    else haptics.light();
+    if (isBig) { this.hitStopMs = 32; this.shakeMs = Math.max(this.shakeMs, 210); haptics.heavy(); }
+    else { this.shakeMs = Math.max(this.shakeMs, 95); haptics.light(); }
 
     // Explosive Fuel Tanker / Barrel AoE Chain Blast (Decision 15)!
     if (e.explosive) {
@@ -3191,6 +3208,20 @@ export class Game3D {
         const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
         const rPct = Math.max(0, Math.min(1, e.rescueProgress / 2.0));
         ctx.save();
+        // Draw Emerald Rescue Tether Beam between player car and ally!
+        if (rPct > 0.02) {
+          this._projVec.set(this.px, 1.1, this.pz).project(this.camera);
+          const px2d = (this._projVec.x * 0.5 + 0.5) * this.width;
+          const py2d = (-this._projVec.y * 0.5 + 0.5) * this.height;
+          ctx.beginPath();
+          ctx.moveTo(px2d, py2d);
+          ctx.lineTo(sx, sy);
+          ctx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
+          ctx.lineWidth = 4;
+          ctx.setLineDash([8, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
         ctx.beginPath();
         ctx.arc(sx, sy, 22, 0, Math.PI * 2);
         ctx.strokeStyle = 'rgba(6, 10, 20, 0.78)';

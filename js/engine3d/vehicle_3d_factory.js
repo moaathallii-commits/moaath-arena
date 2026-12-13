@@ -265,8 +265,8 @@ function ensureSharedGeos() {
   SHARED.tailMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
   SHARED.headlightMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
   SHARED.redGlow = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-  SHARED.shadowMat = new THREE.MeshBasicMaterial({ map: getSoftGlowTexture(), color: 0x000000, transparent: true, opacity: 0.58, depthWrite: false });
-  SHARED.beamMat = new THREE.MeshBasicMaterial({ map: getSoftGlowTexture(), color: 0xfef9c3, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false });
+  SHARED.shadowMat = new THREE.MeshBasicMaterial({ map: getSoftGlowTexture(), color: 0x000000, transparent: true, opacity: 0.84, depthWrite: false });
+  SHARED.beamMat = new THREE.MeshBasicMaterial({ map: getSoftGlowTexture(), color: 0xfef9c3, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false });
   SHARED.barrelMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0x7f1d1d, emissiveIntensity: 0.35, metalness: 0.62, roughness: 0.34 });
   SHARED.yellowBasic = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
   SHARED.concreteMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 });
@@ -675,7 +675,8 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   for (const s of [-1, 1]) {
     const bm = new THREE.Mesh(SHARED.beamPlane, SHARED.beamMat);
-    bm.position.set(s * 0.58, 0.06, -3.9);
+    bm.scale.set(1.22, 1, 1.32);
+    bm.position.set(s * 0.62, 0.06, -4.6);
     root.add(bm);
   }
 
@@ -1114,13 +1115,30 @@ export function buildEnemyRig3D(typeKey) {
     const hl = new THREE.Mesh(SHARED.blinkSphere, SHARED.redGlow);
     hl.position.set(0, 0.56, 0.88); fallback.add(hl);
   } else if (typeKey === 'car') {
+    // AAA Sculpted Interceptor Enemy (carbon hood, alloy rims, headlights, tailbar, spoiler & roof turret!)
     const hull = new THREE.Mesh(SHARED.enemyCarHull, SHARED.enemyCarMat);
     hull.castShadow = true; fallback.add(hull);
+    const hood = new THREE.Mesh(SHARED.carbonHoodGeo, SHARED.carbonMat);
+    hood.scale.set(0.86, 1, 0.80); hood.position.set(0, 0.62, 0.72); hood.rotation.x = -0.15; fallback.add(hood);
     const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
     glass.position.set(0, 0.86, 0.18); glass.rotation.x = -0.25; fallback.add(glass);
+    const rGlass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
+    rGlass.scale.set(0.92, 0.8, 0.75); rGlass.position.set(0, 0.82, -0.58); rGlass.rotation.x = 0.25; fallback.add(rGlass);
+    const spoiler = new THREE.Mesh(SHARED.barrierStripe, SHARED.carbonMat);
+    spoiler.scale.set(0.72, 0.42, 0.46); spoiler.position.set(0, 0.92, -1.12); fallback.add(spoiler);
+    const roofGun = new THREE.Mesh(SHARED.droneBarrelGeo, SHARED.chromeMat);
+    roofGun.position.set(0, 1.04, 0.42); fallback.add(roofGun);
+    for (const s of [-1, 1]) {
+      const hl = new THREE.Mesh(SHARED.blinkSphere, SHARED.headlightMat);
+      hl.scale.set(1.2, 0.6, 0.6); hl.position.set(s * 0.48, 0.44, 1.28); fallback.add(hl);
+      const tl = new THREE.Mesh(SHARED.blinkSphere, SHARED.tailMat);
+      tl.scale.set(1.3, 0.55, 0.5); tl.position.set(s * 0.46, 0.52, -1.26); fallback.add(tl);
+    }
     for (const [wx, wz] of [[-0.68, -0.78], [0.68, -0.78], [-0.68, 0.78], [0.68, 0.78]]) {
       const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
       w.position.set(wx, 0.28, wz); fallback.add(w);
+      const r = new THREE.Mesh(SHARED.rimGeo, SHARED.chromeMat);
+      r.scale.setScalar(0.76); r.position.set(wx, 0.28, wz); fallback.add(r);
     }
     const bMatL = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0 });
     const bMatR = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0 });
@@ -1134,15 +1152,31 @@ export function buildEnemyRig3D(typeKey) {
     const isLoot = typeKey === 'loot_truck';
     const cargo = new THREE.Mesh(SHARED.enemyTruckCargo, isLoot ? SHARED.lootTruckMat : SHARED.enemyTruckMat);
     cargo.position.set(0, 0.92, -0.58); cargo.castShadow = true; fallback.add(cargo);
+    for (const s of [-1, 1]) {
+      const rail = new THREE.Mesh(SHARED.quadArmGeo, isLoot ? SHARED.yellowBasic : SHARED.chromeMat);
+      rail.scale.set(2.15, 1.1, 1.0); rail.rotation.y = Math.PI / 2;
+      rail.position.set(s * 0.95, 1.12, -0.58); fallback.add(rail);
+      const hl = new THREE.Mesh(SHARED.blinkSphere, SHARED.headlightMat);
+      hl.scale.set(1.2, 0.7, 0.7); hl.position.set(s * 0.62, 0.58, 1.82); fallback.add(hl);
+      const stack = new THREE.Mesh(SHARED.droneBarrelGeo, SHARED.chromeMat);
+      stack.rotation.x = Math.PI / 2; stack.scale.set(1.8, 1.8, 1.6);
+      stack.position.set(s * 0.88, 1.38, 0.75); fallback.add(stack);
+    }
+    const bullbar = new THREE.Mesh(SHARED.barrierStripe, SHARED.chromeMat);
+    bullbar.scale.set(0.84, 1.35, 0.38); bullbar.position.set(0, 0.48, 1.85); fallback.add(bullbar);
     const cab = new THREE.Mesh(SHARED.enemyTruckCab, SHARED.carbonMat);
     cab.position.set(0, 0.80, 1.24); cab.castShadow = true; fallback.add(cab);
     const cabGlass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
     cabGlass.position.set(0, 0.98, 1.72); fallback.add(cabGlass);
     const turret = new THREE.Mesh(SHARED.enemyTruckTurret, isLoot ? SHARED.yellowBasic : SHARED.trimMat);
     turret.position.set(0, 1.56, -0.3); fallback.add(turret);
+    const tBarrel = new THREE.Mesh(SHARED.barrelGeo, SHARED.chromeMat);
+    tBarrel.scale.set(1.1, 1.1, 0.88); tBarrel.position.set(0, 1.58, 0.55); fallback.add(tBarrel);
     for (const [wx, wz] of [[-0.92, -1.25], [0.92, -1.25], [-0.92, 0.1], [0.92, 0.1], [-0.92, 1.35], [0.92, 1.35]]) {
       const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
       w.position.set(wx, 0.30, wz); fallback.add(w);
+      const r = new THREE.Mesh(SHARED.rimGeo, isLoot ? SHARED.yellowBasic : SHARED.chromeMat);
+      r.scale.setScalar(0.75); r.position.set(wx, 0.30, wz); fallback.add(r);
     }
     if (!isLoot) {
       const lMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -1152,19 +1186,33 @@ export function buildEnemyRig3D(typeKey) {
       root.add(laserBeam);
     }
   } else if (typeKey === 'heli') {
+    // AAA Attack Gunship Silhouette (Angled nose, twin missile pods, tail stabilizer & translucent rotor blur disc!)
     bodyGroup.position.y = 3.2;
     const fuse = new THREE.Mesh(SHARED.enemyHeliBody, SHARED.heliMat);
     fuse.castShadow = true; fallback.add(fuse);
+    const nose = new THREE.Mesh(SHARED.noseWedgeGeo, SHARED.heliMat);
+    nose.scale.set(0.95, 1.4, 1.15); nose.position.set(0, -0.05, 1.35); nose.rotation.x = 0.28; fallback.add(nose);
     const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
-    glass.position.set(0, 0.12, 0.92); fallback.add(glass);
+    glass.scale.set(0.85, 1.25, 1.05); glass.position.set(0, 0.14, 1.05); glass.rotation.x = -0.35; fallback.add(glass);
     const tail = new THREE.Mesh(SHARED.enemyHeliTail, SHARED.carbonMat);
     tail.position.set(0, 0.12, -1.85); fallback.add(tail);
+    const tailFin = new THREE.Mesh(SHARED.barrierStripe, SHARED.heliMat);
+    tailFin.scale.set(0.08, 4.2, 0.9); tailFin.position.set(0, 0.42, -2.55); fallback.add(tailFin);
     fallback.add(new THREE.Mesh(SHARED.enemyHeliWing, SHARED.carbonMat));
+    for (const s of [-1, 1]) {
+      const pod = new THREE.Mesh(SHARED.droneBarrelGeo, SHARED.trimMat);
+      pod.scale.set(4.4, 4.4, 1.6); pod.position.set(s * 1.15, -0.16, 0.15); fallback.add(pod);
+      const tip = new THREE.Mesh(SHARED.blinkSphere, SHARED.redGlow);
+      tip.position.set(s * 1.15, -0.16, 0.65); fallback.add(tip);
+    }
 
     rotor = new THREE.Group();
     rotor.position.set(0, 0.56, 0.1);
     rotor.add(new THREE.Mesh(SHARED.rotorBlade1, SHARED.chromeMat));
     rotor.add(new THREE.Mesh(SHARED.rotorBlade2, SHARED.chromeMat));
+    const blurDisc = new THREE.Mesh(SHARED.quadDiscGeo, SHARED.rotorDiscMat);
+    blurDisc.scale.setScalar(7.4);
+    rotor.add(blurDisc);
     fallback.add(rotor);
   } else if (typeKey === 'fuel_truck') {
     const tankGeo = new THREE.CylinderGeometry(0.72, 0.72, 3.05, 12);
@@ -1278,14 +1326,27 @@ export function buildEnemyRig3D(typeKey) {
     const st = new THREE.Mesh(SHARED.barrierStripe, SHARED.orangeBasic);
     st.position.y = 0.62; fallback.add(st);
   } else {
+    // AAA Sculpted Civilian Traffic Sedan (distinct front/rear windows, warm headlights, crimson brake lights & silver rims!)
     const mat = SHARED.civMats[Math.floor(Math.random() * SHARED.civMats.length)];
     const hull = new THREE.Mesh(SHARED.enemyCarHull, mat);
     hull.castShadow = true; fallback.add(hull);
-    const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
-    glass.position.set(0, 0.86, 0.12); fallback.add(glass);
+    const fGlass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
+    fGlass.position.set(0, 0.86, 0.22); fGlass.rotation.x = -0.22; fallback.add(fGlass);
+    const rGlass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
+    rGlass.scale.set(0.92, 0.85, 0.72); rGlass.position.set(0, 0.84, -0.54); rGlass.rotation.x = 0.22; fallback.add(rGlass);
+    const trim = new THREE.Mesh(SHARED.barrierStripe, SHARED.trimMat);
+    trim.scale.set(0.62, 0.55, 0.22); trim.position.set(0, 0.34, 1.28); fallback.add(trim);
+    for (const s of [-1, 1]) {
+      const hl = new THREE.Mesh(SHARED.blinkSphere, SHARED.headlightMat);
+      hl.scale.set(1.0, 0.55, 0.5); hl.position.set(s * 0.45, 0.46, 1.26); fallback.add(hl);
+      const tl = new THREE.Mesh(SHARED.blinkSphere, SHARED.tailMat);
+      tl.scale.set(1.25, 0.55, 0.5); tl.position.set(s * 0.45, 0.50, -1.26); fallback.add(tl);
+    }
     for (const [wx, wz] of [[-0.68, -0.78], [0.68, -0.78], [-0.68, 0.78], [0.68, 0.78]]) {
       const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
       w.position.set(wx, 0.28, wz); fallback.add(w);
+      const r = new THREE.Mesh(SHARED.rimGeo, SHARED.chromeMat);
+      r.scale.setScalar(0.72); r.position.set(wx, 0.28, wz); fallback.add(r);
     }
   }
 

@@ -258,82 +258,85 @@ export class AppUI {
       `;
     }).join('');
 
+    const albSt = computeBonusCardStats(p?.bonusCards);
+    const ls = getLoginStreakState(p, undefined);
+    const dm = getDailyMissionState(p, undefined);
+    const sp = getSeasonProgress(p);
+    const mReady = [2, 12000, 100, 1, 1].filter((tgt, idx) => {
+      const ids = ['m_runs_2', 'm_meters_12k', 'm_coins_100', 'm_upgrade_1', 'm_win_1'];
+      return !dm.claimed[ids[idx]] && Number(dm.progress[ids[idx]] || 0) >= tgt;
+    }).length + (dm.bonusReady ? 1 : 0);
+    let pReady = 0;
+    for (let lv = 1; lv <= sp.tier; lv++) {
+      if (!sp.claimedFree[`t${lv}`]) pReady++;
+      if (sp.vip && !sp.claimedVip[`t${lv}`]) pReady++;
+    }
+
     root.innerHTML = `
-      <div class="hangar-stage-card">
-        <div class="hangar-top-strip">
-          <span class="hangar-car-tag">${localizeName(car)}</span>
-          <span class="hangar-ver-tag" dir="ltr">v${BUILD_META.versionName} #${BUILD_META.versionCode}</span>
-        </div>
-
-        <div class="hangar-visual-wrap">
-          <span class="orbit-hint-pill">↻ ${t('hangarOrbitHint')}</span>
-          <canvas id="home-hangar-canvas"></canvas>
-          <div class="hangar-cmd-card" id="btn-home-cmd-jump">
-            <img src="${cmd.portrait}" alt="${localizeName(cmd)}" />
-            <span>${localizeName(cmd).split('-')[0].trim()}</span>
-          </div>
-        </div>
-
-        ${(() => {
-          if (tdItem) return `<div class="hangar-tip-strip td">⚡ ${t('testDriveActiveTag')}: <strong>${localizeName(tdItem)}</strong></div>`;
-          const albSt = computeBonusCardStats(p?.bonusCards);
-          if (unlockedStage > 3 && albSt.ownedCount > 0) {
-            return `<div class="hangar-tip-strip">🃏 ${t('albumTitle')} (${albSt.ownedCount}/30): <strong dir="ltr">🔥+${albSt.dmgPct}% • 🛡+${albSt.hpPct}% • 🪙+${albSt.coinsPct}%</strong></div>`;
-          }
-          return `<div class="hangar-tip-strip">${t('ftueBanner')}</div>`;
-        })()}
+    <div class="aaa-lobby-stage">
+      <div class="hangar-top-strip">
+        <span class="hangar-car-tag">${localizeName(car)}</span>
+        <span class="hangar-ver-tag" dir="ltr">v${BUILD_META.versionName} #${BUILD_META.versionCode}</span>
       </div>
 
-      <div class="d2-quick-bar">
-        <button class="d2-quick-btn" id="btn-home-album">
-          <span>🃏 ${t('albumTitle')}</span>
-          <small dir="ltr">${computeBonusCardStats(p?.bonusCards).ownedCount}/30</small>
-        </button>
-        <button class="d2-quick-btn gold-b" id="btn-home-crates">
-          <span>🎁 ${t('openCrates3D')}</span>
-          <small>${t('openNowBtn')}</small>
-        </button>
-        <button class="d2-quick-btn purp-b" id="btn-home-cosmetics">
-          <span>🎨 ${t('cosmeticsTitle')}</span>
-          <small dir="ltr">${String(p?.cosmetics?.plate || 'SY-001')}</small>
+      <div class="aaa-hangar-canvas-wrap">
+        <span class="orbit-hint-pill">↻ ${t('hangarOrbitHint')}</span>
+        <canvas id="home-hangar-canvas"></canvas>
+
+        <!-- Start Floating Rail: Meta (Album / 3D Crates / Cosmetics) -->
+        <div class="lobby-side-rail rail-start">
+          <button class="rail-fab cyan" id="btn-home-album">
+            <span class="rf-ico">🃏</span>
+            <span class="rf-lbl">${t('albumTitle').split(' ')[0]}</span>
+            <span class="rf-sub" dir="ltr">${albSt.ownedCount}/30</span>
+          </button>
+          <button class="rail-fab gold" id="btn-home-crates">
+            <span class="rf-ico">🎁</span>
+            <span class="rf-lbl">${t('openCrates3D')}</span>
+          </button>
+          <button class="rail-fab purple" id="btn-home-cosmetics">
+            <span class="rf-ico">🎨</span>
+            <span class="rf-lbl">${t('cosmeticsTitle').split(' ')[0]}</span>
+            <span class="rf-sub" dir="ltr">${String(p?.cosmetics?.plate || 'SY-001')}</span>
+          </button>
+        </div>
+
+        <!-- End Floating Rail: LiveOps (7-Day Login / Daily Missions / Season Pass S1) -->
+        <div class="lobby-side-rail rail-end">
+          <button class="rail-fab gold" id="btn-home-login">
+            <span class="rf-ico">📅</span>
+            <span class="rf-lbl">7 ${t('loDayLbl')}</span>
+            ${ls.canClaim ? '<span class="lo-badge-dot">1</span>' : ''}
+          </button>
+          <button class="rail-fab cyan" id="btn-home-missions">
+            <span class="rf-ico">🎯</span>
+            <span class="rf-lbl">${t('loTabMissions').split(' ')[0]}</span>
+            ${mReady > 0 ? `<span class="lo-badge-dot">${mReady}</span>` : ''}
+          </button>
+          <button class="rail-fab purple" id="btn-home-pass">
+            <span class="rf-ico">🏆</span>
+            <span class="rf-lbl">${t('loTabPass')}</span>
+            <span class="rf-sub" dir="ltr">Lv.${sp.tier}</span>
+            ${pReady > 0 ? `<span class="lo-badge-dot">${pReady}</span>` : ''}
+          </button>
+        </div>
+
+        <!-- Sleek Commander Avatar Chip -->
+        <button class="aaa-cmd-chip" id="btn-home-cmd-jump">
+          <img src="${cmd.avatar || cmd.portrait}" alt="${localizeName(cmd)}" />
+          <span>${localizeName(cmd).split('-')[0].trim()}</span>
         </button>
       </div>
 
-      ${(() => {
-        const nowMs = api.getTrustedNowMs();
-        const ls = getLoginStreakState(p, undefined);
-        const dm = getDailyMissionState(p, undefined);
-        const sp = getSeasonProgress(p);
-        const mReady = Object.keys(dm.progress || {}).length >= 0
-          ? [2, 12000, 100, 1, 1].filter((tgt, idx) => {
-              const ids = ['m_runs_2', 'm_meters_12k', 'm_coins_100', 'm_upgrade_1', 'm_win_1'];
-              return !dm.claimed[ids[idx]] && Number(dm.progress[ids[idx]] || 0) >= tgt;
-            }).length + (dm.bonusReady ? 1 : 0)
-          : 0;
-        let pReady = 0;
-        for (let lv = 1; lv <= sp.tier; lv++) {
-          if (!sp.claimedFree[`t${lv}`]) pReady++;
-          if (sp.vip && !sp.claimedVip[`t${lv}`]) pReady++;
-        }
-        return `
-          <div class="lo-home-strip">
-            <button class="lo-home-pill" id="btn-home-login">
-              <span>📅 ${t('loTabLogin')}</span>
-              ${ls.canClaim ? '<span class="lo-badge-dot">1</span>' : ''}
-            </button>
-            <button class="lo-home-pill" id="btn-home-missions">
-              <span>🎯 ${t('loTabMissions')}</span>
-              ${mReady > 0 ? `<span class="lo-badge-dot">${mReady}</span>` : ''}
-            </button>
-            <button class="lo-home-pill" id="btn-home-pass">
-              <span>🏆 ${t('loTabPass')} ${sp.tier}</span>
-              ${pReady > 0 ? `<span class="lo-badge-dot">${pReady}</span>` : ''}
-            </button>
-          </div>
-        `;
-      })()}
+      ${tdItem
+        ? `<div class="hangar-tip-strip td">⚡ ${t('testDriveActiveTag')}: <strong>${localizeName(tdItem)}</strong></div>`
+        : (unlockedStage > 3 && albSt.ownedCount > 0
+          ? `<div class="hangar-tip-strip">🃏 ${t('albumTitle')} (${albSt.ownedCount}/30): <strong dir="ltr">🔥+${albSt.dmgPct}% • 🛡+${albSt.hpPct}% • 🪙+${albSt.coinsPct}%</strong></div>`
+          : `<div class="hangar-tip-strip">${t('ftueBanner')}</div>`)
+      }
+    </div>
 
-      <div class="chapter-carousel-card" style="background-image: linear-gradient(135deg, rgba(7,12,24,0.88), rgba(7,12,24,0.68)), url('${ch.roadAsset}')">
+    <div class="chapter-carousel-card compact-aaa" style="background-image: linear-gradient(135deg, rgba(7,12,24,0.88), rgba(7,12,24,0.68)), url('${ch.roadAsset}')">
         <div class="carousel-head">
           <button class="carousel-arrow" id="btn-ch-prev" ${this.viewChapter <= 1 ? 'disabled' : ''}>‹</button>
           <div class="carousel-title-mid">
@@ -364,8 +367,8 @@ export class AppUI {
     // Start Live Hangar Showcase Renderer
     const hCanvas = document.getElementById('home-hangar-canvas');
     if (hCanvas) {
-      try { this.hangarRenderer = new Hangar3D(hCanvas, { fireEnabled: false, width: 320, height: 184 }); }
-      catch { this.hangarRenderer = new GaragePreviewRenderer(hCanvas, { fireEnabled: false, width: 320, height: 184 }); }
+      try { this.hangarRenderer = new Hangar3D(hCanvas, { fireEnabled: false, width: 340, height: 222 }); }
+      catch { this.hangarRenderer = new GaragePreviewRenderer(hCanvas, { fireEnabled: false, width: 340, height: 222 }); }
       this.hangarRenderer.start(p, null);
     }
 
@@ -585,10 +588,18 @@ export class AppUI {
     };
     audio.unlock();
 
-    // Fetch runId BEFORE swapping out shell-ui (with immediate visual loading feedback!)
+    // Parallel fast-launch: cap network wait at 1.4s so arena opens in <1s even on slow mobile links!
+    const runPromise = api.startRun(stageNum, 'campaign');
     let runId = '';
     try {
-      runId = await api.startRun(stageNum, 'campaign');
+      runId = await Promise.race([
+        runPromise,
+        new Promise((resolve) => setTimeout(() => resolve('__FAST_LAUNCH__'), 1400))
+      ]);
+      if (runId === '__FAST_LAUNCH__') {
+        runId = '';
+        runPromise.then((rid) => { if (rid && this.game) this.game.runId = rid; }).catch(() => {});
+      }
     } catch (err) {
       if (err?.message === 'NO_ENERGY') {
         resetLaunchBtn();

@@ -1,16 +1,16 @@
 /**
- * Infinite Evolution — Phase E1 LiveOps Hub UI (v2.4.0 Build #232)
- * Clean 3-tab modal (#modal-liveops):
- *  - 'login'    : 7-Day Login Streak Calendar
- *  - 'missions' : 5 Daily Missions + Daily Milestone Bonus Chest (Syria Midnight UTC+3)
- *  - 'pass'     : Season Pass S1 (30 Tiers • Free + VIP Track + Sham Cash / Coin Unlock)
+ * Infinite Evolution — Phase E1 LiveOps Hub UI (AAA Overhaul v2.4.5 Build #233)
+ * Upgrades:
+ *  - Sticky top tab bar (.lo-sticky-head) so tabs NEVER scroll out of view!
+ *  - Sticky bottom Claim CTA (.lo-sticky-foot) on 7-Day Login tab so Claim button is ALWAYS visible!
+ *  - Proper dir="ltr" reward chips so +40 / +350 NEVER flip in Arabic RTL!
  */
 import { t, getLang } from '../config/i18n.js';
 import {
   LOGIN_STREAK_7, DAILY_MISSIONS, DAILY_BONUS_CHEST,
   SEASON_PASS_CONFIG, SEASON_PASS_TIERS,
   getSyriaDayKey, getMsUntilSyriaMidnight,
-  getLoginStreakState, getDailyMissionState, getSeasonProgress, formatRewardSummary
+  getLoginStreakState, getDailyMissionState, getSeasonProgress
 } from '../config/liveops_e1.js';
 import { BONUS_CARD_MAP } from '../config/meta_d2.js';
 import { BUILD_META } from '../config/build_meta.js';
@@ -28,9 +28,31 @@ function fmtHms(ms) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function renderRewardChipsHtml(rew, isAr = true) {
+  if (!rew) return '';
+  const chips = [];
+  if (rew.crateId) {
+    const names = {
+      crate_bronze: isAr ? 'برونزي' : 'Bronze',
+      crate_silver: isAr ? 'فضي' : 'Silver',
+      crate_gold:   isAr ? 'ذهبي' : 'Gold',
+      crate_omega:  isAr ? 'أوميغا' : 'Omega'
+    };
+    chips.push(`<span class="rew-chip epic">🎁 ${names[rew.crateId] || rew.crateId}</span>`);
+  }
+  if (rew.cosmetic) {
+    chips.push(`<span class="rew-chip epic">🎨 ${isAr ? 'مظهر حصري' : 'Style'}</span>`);
+  }
+  if (rew.coins > 0)   chips.push(`<span class="rew-chip gold" dir="ltr">🪙 +${fmtNum(rew.coins)}</span>`);
+  if (rew.instant > 0) chips.push(`<span class="rew-chip cyan" dir="ltr">🚀 +${rew.instant}</span>`);
+  if (rew.energy > 0)  chips.push(`<span class="rew-chip cyan" dir="ltr">⚡ +${rew.energy}</span>`);
+  if (rew.xp > 0)      chips.push(`<span class="rew-chip cyan" dir="ltr">⭐ +${rew.xp} XP</span>`);
+  return `<div class="rew-chips-wrap">${chips.join('')}</div>`;
+}
+
 class LiveOpsUI {
   constructor() {
-    this.activeTab = 'login'; // login | missions | pass
+    this.activeTab = 'login';
     this.shamCashHandler = null;
     this.timerId = null;
   }
@@ -60,10 +82,10 @@ class LiveOpsUI {
 
   _formatGrantedToast(res, isAr) {
     const parts = [];
-    if (res?.coinsAwarded > 0) parts.push(`🪙 +${fmtNum(res.coinsAwarded)}`);
-    if (res?.xpAwarded > 0) parts.push(`⭐ +${res.xpAwarded} XP`);
+    if (res?.coinsAwarded > 0)   parts.push(`🪙 +${fmtNum(res.coinsAwarded)}`);
+    if (res?.xpAwarded > 0)      parts.push(`⭐ +${res.xpAwarded} XP`);
     if (res?.instantAwarded > 0) parts.push(`🚀 +${res.instantAwarded}`);
-    if (res?.energyAwarded > 0) parts.push(`⚡ +${res.energyAwarded}`);
+    if (res?.energyAwarded > 0)  parts.push(`⚡ +${res.energyAwarded}`);
     if (Array.isArray(res?.cards) && res.cards.length) {
       const names = res.cards.map((c) => {
         const def = BONUS_CARD_MAP.get(c.id);
@@ -96,34 +118,45 @@ class LiveOpsUI {
       if (sp.vip && !sp.claimedVip[`t${lv}`]) passReadyCount++;
     }
 
-    const tabsHtml = `
-      <div class="lo-tabs-bar">
-        <button class="lo-tab-btn ${this.activeTab === 'login' ? 'active' : ''}" data-lo-tab="login">
-          <span>📅 ${t('loTabLogin')}</span>
-          ${ls.canClaim ? '<span class="lo-dot">1</span>' : ''}
-        </button>
-        <button class="lo-tab-btn ${this.activeTab === 'missions' ? 'active' : ''}" data-lo-tab="missions">
-          <span>🎯 ${t('loTabMissions')}</span>
-          ${mReadyCount > 0 ? `<span class="lo-dot">${mReadyCount}</span>` : ''}
-        </button>
-        <button class="lo-tab-btn ${this.activeTab === 'pass' ? 'active' : ''}" data-lo-tab="pass">
-          <span>🏆 ${t('loTabPass')}</span>
-          ${passReadyCount > 0 ? `<span class="lo-dot">${passReadyCount}</span>` : ''}
-        </button>
+    const stickyHeaderHtml = `
+      <div class="lo-sticky-head">
+        <div class="lo-tabs-bar">
+          <button class="lo-tab-btn ${this.activeTab === 'login' ? 'active' : ''}" data-lo-tab="login">
+            <span>📅 ${t('loTabLogin')}</span>
+            ${ls.canClaim ? '<span class="lo-dot">1</span>' : ''}
+          </button>
+          <button class="lo-tab-btn ${this.activeTab === 'missions' ? 'active' : ''}" data-lo-tab="missions">
+            <span>🎯 ${t('loTabMissions')}</span>
+            ${mReadyCount > 0 ? `<span class="lo-dot">${mReadyCount}</span>` : ''}
+          </button>
+          <button class="lo-tab-btn ${this.activeTab === 'pass' ? 'active' : ''}" data-lo-tab="pass">
+            <span>🏆 ${t('loTabPass')}</span>
+            ${passReadyCount > 0 ? `<span class="lo-dot">${passReadyCount}</span>` : ''}
+          </button>
+        </div>
+        ${toastMsg ? `<div id="lo-toast" class="form-msg ${toastOk ? 'ok' : 'err'}" dir="ltr">${toastMsg}</div>` : '<div id="lo-toast" class="form-msg"></div>'}
       </div>
-      <div id="lo-toast" class="form-msg ${toastMsg ? (toastOk ? 'ok' : 'err') : ''}">${toastMsg}</div>
     `;
 
-    let contentHtml = '';
+    let scrollContentHtml = '';
+    let stickyFooterHtml = '';
+
     if (this.activeTab === 'login') {
-      contentHtml = this._buildLoginHtml(ls, isAr);
+      scrollContentHtml = this._buildLoginCardsHtml(ls, isAr);
+      stickyFooterHtml = `
+        <div class="lo-sticky-foot">
+          <button class="btn-3d ${ls.canClaim ? 'btn-3d-gold pulse-glow' : 'btn-3d-dark'}" style="width:100%" id="btn-lo-claim-login" ${ls.canClaim ? '' : 'disabled'}>
+            ${ls.canClaim ? `🎁 ${t('loClaimTodayBtn')} (${t('loDayLbl')} ${ls.currentDay})` : `✓ ${t('loAlreadyClaimedToday')}`}
+          </button>
+        </div>
+      `;
     } else if (this.activeTab === 'missions') {
-      contentHtml = this._buildMissionsHtml(dm, nowMs, isAr);
+      scrollContentHtml = this._buildMissionsHtml(dm, nowMs, isAr);
     } else {
-      contentHtml = this._buildPassHtml(sp, p, isAr);
+      scrollContentHtml = this._buildPassHtml(sp, p, isAr);
     }
 
-    body.innerHTML = tabsHtml + contentHtml;
+    body.innerHTML = `${stickyHeaderHtml}<div class="lo-inner-scroll">${scrollContentHtml}</div>${stickyFooterHtml}`;
 
     body.querySelectorAll('[data-lo-tab]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -142,7 +175,7 @@ class LiveOpsUI {
     }
   }
 
-  _buildLoginHtml(ls, isAr) {
+  _buildLoginCardsHtml(ls, isAr) {
     const cards = LOGIN_STREAK_7.map((d) => {
       const isPast = ls.claimedToday ? d.day <= ls.currentDay : d.day < ls.currentDay;
       const isCurrent = !ls.claimedToday && d.day === ls.currentDay;
@@ -154,22 +187,14 @@ class LiveOpsUI {
             <span class="ld-xp" dir="ltr">+${d.xp} XP</span>
           </div>
           <div class="ld-ico">${d.icon}</div>
-          <div class="ld-rew">${isAr ? d.labelAr : d.labelEn}</div>
+          <div class="ld-rew">${renderRewardChipsHtml({ coins: d.coins, instant: d.instant, energy: d.energy, crateId: d.crateId }, isAr)}</div>
           <div class="ld-state">
             ${isPast ? `✓ ${t('loClaimedLbl')}` : (isCurrent ? `✨ ${t('loReadyLbl')}` : '🔒')}
           </div>
         </div>
       `;
     }).join('');
-
-    return `
-      <div class="lo-login-grid">${cards}</div>
-      <div style="margin-top:10px">
-        <button class="btn-3d ${ls.canClaim ? 'btn-3d-gold pulse-glow' : 'btn-3d-dark'}" style="width:100%" id="btn-lo-claim-login" ${ls.canClaim ? '' : 'disabled'}>
-          ${ls.canClaim ? `🎁 ${t('loClaimTodayBtn')} (${t('loDayLbl')} ${ls.currentDay})` : `✓ ${t('loAlreadyClaimedToday')}`}
-        </button>
-      </div>
-    `;
+    return `<div class="lo-login-grid">${cards}</div>`;
   }
 
   _buildMissionsHtml(dm, nowMs, isAr) {
@@ -205,7 +230,7 @@ class LiveOpsUI {
         </div>
         <div class="lm-prog-track" style="height:8px;margin:6px 0"><div class="lm-prog-fill gold" style="width:${pctChest}%"></div></div>
         <div class="lcb-foot">
-          <span class="gold">${formatRewardSummary(DAILY_BONUS_CHEST, isAr)} • +${DAILY_BONUS_CHEST.xp} XP</span>
+          <div>${renderRewardChipsHtml(DAILY_BONUS_CHEST, isAr)}</div>
           <button class="btn-3d btn-3d-compact ${dm.bonusReady ? 'btn-3d-gold pulse-glow' : 'btn-3d-dark'}" id="btn-lo-claim-bonus" ${dm.bonusReady ? '' : 'disabled'}>
             ${dm.bonusClaimed ? `✓ ${t('loClaimedLbl')}` : t('loClaimBtn')}
           </button>
@@ -230,13 +255,13 @@ class LiveOpsUI {
         <div class="lo-pass-row ${unlocked ? 'unlocked' : 'locked'} ${row.tier === sp.tier ? 'current' : ''}">
           <div class="lp-tier" dir="ltr">${row.tier}</div>
           <div class="lp-cell free ${freeClaimed ? 'claimed' : ''} ${canFree ? 'ready' : ''}">
-            <div class="lp-rew">${formatRewardSummary(row.free, isAr)}</div>
+            <div class="lp-rew">${renderRewardChipsHtml(row.free, isAr)}</div>
             <button class="lp-btn ${canFree ? 'can' : ''}" data-claim-pass="${row.tier}" data-track="free" ${canFree ? '' : 'disabled'}>
               ${freeClaimed ? '✓' : (canFree ? t('loClaimBtn') : '🔒')}
             </button>
           </div>
           <div class="lp-cell vip ${vipClaimed ? 'claimed' : ''} ${canVip ? 'ready' : ''}">
-            <div class="lp-rew">${formatRewardSummary(row.vip, isAr)}</div>
+            <div class="lp-rew">${renderRewardChipsHtml(row.vip, isAr)}</div>
             <button class="lp-btn vip ${canVip ? 'can' : ''}" data-claim-pass="${row.tier}" data-track="vip" ${canVip ? '' : 'disabled'}>
               ${vipClaimed ? '✓' : (canVip ? t('loClaimBtn') : (sp.vip ? '🔒' : '👑 VIP'))}
             </button>

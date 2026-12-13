@@ -880,6 +880,11 @@ export class Road3D {
 
     this.roadTexture = loadTexture3D(theme.roadAsset, { repeat: true, repeatX: 1, repeatY: 12 });
     this.roadMat.map = this.roadTexture;
+    // Tame noisy purple/neon textures into glossy dark AAA asphalt so projectiles, explosions & coins POP!
+    const noisyDark = sc === 'neon_city' || sc === 'reactor' || sc === 'orbital';
+    this.roadMat.color.setHex(noisyDark ? 0x7c8ea8 : 0xdbe4ef);
+    this.roadMat.roughness = noisyDark ? 0.34 : 0.54;
+    this.roadMat.metalness = noisyDark ? 0.28 : 0.16;
     this.roadMat.needsUpdate = true;
 
     this._buildChapterScenery(sc, propDensity);
