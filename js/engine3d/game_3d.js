@@ -20,6 +20,7 @@ import { IE_REGISTRY } from '../config/registry.js';
 import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { getUltCooldownForCast } from '../config/commanders.js';
+import { computeBonusCardStats } from '../config/meta_d2.js';
 import { assets } from '../engine/asset_loader.js';
 import { audio } from '../engine/audio_synth.js';
 
@@ -489,16 +490,19 @@ export class Game3D {
       drone, droneLv: drone ? lv(drone.id) : 1,
       commander,
       cmdStrikeLv: Math.max(1, Number(cmdOwned.strikeLevel || 1)),
-      cmdTree: { offense: 0, duration_range: 0, tactics: 0, ...(cmdOwned.tree || {}) }
-    };
+      cmdTree: { offense: 0, duration_range: 0, tactics: 0, ...(cmdOwned.tree || {}) },
+      cosmetics: playerState?.cosmetics || {},
+      cardBuffs: computeBonusCardStats(playerState?.bonusCards)
+      };
 
     const carHp = calcScaledPower(car?.stats?.baseHp || 120, this.loadout.carLv);
     const armHp = calcScaledPower(armor?.stats?.maxHp || 80, this.loadout.armorLv);
     const tacticsMult = 1 + (this.loadout.cmdTree.tactics || 0) * 0.08;
-    this.maxHp = Math.round((carHp + armHp) * tacticsMult);
+    const cb = this.loadout.cardBuffs || { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 };
+    this.maxHp = Math.round((carHp + armHp) * tacticsMult * cb.hpMult);
     this.hp = this.maxHp;
     this.openingShield = Math.round(this.maxHp * (commander?.passive?.openingShieldPct || 0));
-    this.maxNitro = car?.stats?.nitroCap || 100;
+    this.maxNitro = Math.round((car?.stats?.nitroCap || 100) * cb.nitroMult);
     this.nitro = Math.round(this.maxNitro * 0.5);
 
     const capLv = this.isPrologue ? 10 : Number(playerState?.overchargeCapacitorLevel || 1);
@@ -677,7 +681,7 @@ export class Game3D {
     const priDmg = calcScaledPower(this.loadout.primary?.stats?.damage || 16, this.loadout.primaryLv);
     const dmgScale = Math.max(1, priDmg / 16);
     const offenseMult = 1 + (this.loadout.cmdTree.offense || 0) * 0.10 + (this.loadout.cmdStrikeLv - 1) * 0.04;
-    const totalDmg = Math.round((cmd.ultimateBaseDamage || 240) * dmgScale * offenseMult * (cmd.passive?.ultDmgMult || 1));
+    const totalDmg = Math.round((cmd.ultimateBaseDamage || 240) * dmgScale * offenseMult * (cmd.passive?.ultDmgMult || 1) * (this.loadout?.cardBuffs?.ultMult || 1));
 
     // Decisions 13 & 14: 4-Second Extended Cinematic Transformation Mode (Kronos passive extends +20%!)
     const durMult = (cmd.passive?.ultDurationMult || 1.0) * (1 + (this.loadout.cmdTree.duration_range || 0) * 0.08);
@@ -1881,6 +1885,9 @@ export class Game3D {
     if (this.playerRig.carEvoRing) {
       this.playerRig.carEvoRing.rotation.z -= 1.4 * dt;
     }
+    if (this.playerRig.customGlowRainbow && this.playerRig.underglowMesh?.material?.color) {
+      this.playerRig.underglowMesh.material.color.setHSL(((performance.now() * 0.00028) % 1), 0.95, 0.56);
+    }
 
     // Tactical Lift-Finger Bullet-Time Overcharge Orb & Ring Visual
     if (this.playerRig.overchargeOrb && this.playerRig.overchargeRing) {
@@ -2065,7 +2072,7 @@ export class Game3D {
       const cStats = getWeaponCombatStats(pri, this.loadout.primaryLv);
       const prof = cStats.profile;
       const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
-      const cmdDmgMult = (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0);
+      const cmdDmgMult = (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0) * (this.loadout?.cardBuffs?.dmgMult || 1.0);
       const perShotDmg = cStats.perShotDmg * cmdDmgMult;
       const colHex = parseInt((prof.col || pat.color).replace('#', ''), 16);
       const turretY = this.playerRig.turretGroup ? this.playerRig.turretGroup.position.y : 1.20;
@@ -2803,9 +2810,10 @@ export class Game3D {
         else this.pickupGroup.remove(pk.mesh);
         this.pickups.splice(i, 1);
         if (pk.kind === 'coin') {
-          this.roadCoins += pk.value;
+          const cVal = Math.max(1, Math.round(pk.value * (this.loadout?.cardBuffs?.coinsMult || 1)));
+          this.roadCoins += cVal;
           audio.playCoin(); haptics.light();
-          this._addFloat3D(this.px, 1.8, this.pz, `+${pk.value}`, '#facc15', true);
+          this._addFloat3D(this.px, 1.8, this.pz, `+${cVal}`, '#facc15', true);
         } else if (pk.kind === 'crate') {
           this.roadCoins += pk.value;
           this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.22);

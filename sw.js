@@ -1,11 +1,12 @@
 /* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v2.3.0-b229';
+const CACHE_VERSION = 'ie-v2.3.1-b230';
 const CORE_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './css/fonts.css',
   './css/main.css',
+  './css/d2_meta.css',
   './vendor/three/three.module.min.js',
   './js/main.js',
   './js/core/event_bus.js',
@@ -15,6 +16,7 @@ const CORE_SHELL = [
   './js/config/registry.js',
   './js/config/vfx_patterns_100.js',
   './js/config/catalog.js',
+  './js/config/meta_d2.js',
   './js/config/commanders.js',
   './js/net/api_client.js',
   './js/engine/asset_loader.js',
@@ -26,11 +28,13 @@ const CORE_SHELL = [
   './js/engine3d/vfx_3d.js',
   './js/engine3d/game_3d.js',
   './js/engine3d/hangar_3d.js',
+  './js/engine3d/crate_3d.js',
   './js/ui/hud_ui.js',
   './js/ui/garage_ui.js',
   './js/ui/commander_ui.js',
   './js/ui/shop_ui.js',
   './js/ui/referral_ui.js',
+  './js/ui/d2_meta_ui.js',
   './js/ui/app_ui.js',
   './assets/muzzle_anchors.json'
 ];

@@ -13,6 +13,7 @@ import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 import { Hangar3D } from '../engine3d/hangar_3d.js';
 import { GaragePreviewRenderer } from '../engine/game_loop.js';
+import { d2MetaUI } from './d2_meta_ui.js';
 
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
 
@@ -406,7 +407,10 @@ export class GarageUI {
         ${slots.map((s) => `<button class="slot-tab ${this.slot === s.id ? 'active' : ''}" data-slot="${s.id}">${s.label}</button>`).join('')}
       </div>
       <div class="garage-toolbar">
-        <button class="btn-3d btn-3d-cyan btn-3d-compact" id="btn-auto-equip">⚡ ${t('autoEquipBest')}</button>
+        <div style="display:flex;gap:6px">
+          <button class="btn-3d btn-3d-cyan btn-3d-compact" id="btn-auto-equip">⚡ ${t('autoEquipBest')}</button>
+          <button class="btn-3d btn-3d-purple btn-3d-compact" id="btn-garage-cosmetics">🎨 ${t('cosmeticsTitle')}</button>
+        </div>
         <div class="tier-pills">
           ${tiers.map((tr) => `<button class="tier-pill ${this.tierFilter === tr.id ? 'active' : ''}" data-tier="${tr.id}">${tr.label}</button>`).join('')}
         </div>

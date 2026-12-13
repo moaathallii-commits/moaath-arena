@@ -1067,6 +1067,91 @@ async function handleRequest(request, env) {
       return jsonRes({ ok: true, bonusCoins: bonus, player });
     }
 
+    // --- PHASE D2: SERVER-AUTHORITATIVE 3D CRATE OPENING & COSMETICS (Schema v3) ---
+    if (path === '/api/crate/open' && method === 'POST') {
+      const { crateId } = await request.json().catch(() => ({}));
+      const specs = {
+        crate_bronze: { cost: 90,   cnt: 1, guar: 'common',    cMin: 25,  cMax: 55,  ic: 0.00 },
+        crate_silver: { cost: 220,  cnt: 2, guar: 'rare',      cMin: 60,  cMax: 110, ic: 0.08 },
+        crate_gold:   { cost: 480,  cnt: 3, guar: 'epic',      cMin: 120, cMax: 220, ic: 0.25 },
+        crate_omega:  { cost: 1100, cnt: 4, guar: 'legendary', cMin: 250, cMax: 450, ic: 1.00 }
+      };
+      const cr = specs[String(crateId || '')];
+      if (!cr) return jsonRes({ ok: false, error: 'CRATE_NOT_FOUND' }, 404);
+      if (player.coins < cr.cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: cr.cost }, 400);
+
+      const rarityPools = {
+        common:    ['card_01','card_02','card_06','card_07','card_11','card_12','card_16','card_17','card_21','card_22'],
+        rare:      ['card_03','card_08','card_13','card_18','card_23','card_26'],
+        epic:      ['card_04','card_09','card_14','card_19','card_24','card_27','card_28'],
+        legendary: ['card_05','card_10','card_15','card_20','card_25','card_29','card_30']
+      };
+      const dupRefunds = { common: 25, rare: 55, epic: 120, legendary: 280 };
+      const bonusCards = { ...(player.bonusCards || {}) };
+      const cards = [];
+      let dupRefundTotal = 0;
+
+      for (let i = 0; i < cr.cnt; i++) {
+        const r = Math.random() * 100;
+        const rar = i === 0 ? cr.guar : (r < 6 ? 'legendary' : (r < 21 ? 'epic' : (r < 52 ? 'rare' : 'common')));
+        const pool = rarityPools[rar];
+        const cid = pool[Math.floor(Math.random() * pool.length)];
+        const prev = bonusCards[cid];
+        const prevLv = typeof prev === 'number' ? prev : Number(prev?.level || 0);
+        const isNew = prevLv <= 0;
+        const newLevel = Math.min(5, prevLv + 1);
+        const dupRefund = isNew ? 0 : dupRefunds[rar];
+        dupRefundTotal += dupRefund;
+        bonusCards[cid] = { level: newLevel, unlockedAt: prev?.unlockedAt || Date.now() };
+        cards.push({ id: cid, isNew, newLevel, dupRefund, rarity: rar });
+      }
+      const bonusCoins = Math.floor(cr.cMin + Math.random() * (cr.cMax - cr.cMin + 1));
+      const bonusInstant = Math.random() < cr.ic ? 1 : 0;
+      const totalCoinsBack = bonusCoins + dupRefundTotal;
+      const nextCoins = player.coins - cr.cost + totalCoinsBack;
+      const nextCharges = player.instantCharges + bonusInstant;
+
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins, instantCharges: nextCharges, bonusCards });
+      player.coins = nextCoins;
+      player.instantCharges = nextCharges;
+      player.bonusCards = bonusCards;
+      return jsonRes({ ok: true, crateId, cost: cr.cost, cards, bonusCoins, dupRefundTotal, totalCoinsBack, bonusInstant, player });
+    }
+
+    if (path === '/api/cosmetics/buy' && method === 'POST') {
+      const { kind, id } = await request.json().catch(() => ({}));
+      const prices = {
+        paint: { default: 0, midnight_carbon: 180, crimson_fury: 320, arctic_frost: 320, emerald_viper: 380, solar_gold: 450, royal_amethyst: 520, obsidian_chrome: 680, cyber_neon: 850, omega_prismatic: 1400 },
+        underglow: { none: 0, electric_cyan: 150, plasma_magenta: 240, inferno_orange: 240, emerald_pulse: 240, arctic_ice: 300, crimson_rage: 360, solar_gold: 380, void_violet: 420, omega_rainbow: 950 }
+      };
+      const cost = prices[kind]?.[id];
+      if (cost === undefined) return jsonRes({ ok: false, error: 'COSMETIC_NOT_FOUND' }, 404);
+      const cosmetics = { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [], ...(player.cosmetics || {}) };
+      const key = `${kind}:${id}`;
+      if (cost > 0 && !cosmetics.owned.includes(key)) {
+        if (player.coins < cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: cost }, 400);
+        player.coins -= cost;
+        cosmetics.owned.push(key);
+      }
+      cosmetics[kind] = id;
+      await fbPatch(env, `players/${uid}`, { coins: player.coins, cosmetics });
+      player.cosmetics = cosmetics;
+      return jsonRes({ ok: true, kind, id, player });
+    }
+
+    if (path === '/api/cosmetics/equip' && method === 'POST') {
+      const { kind, value } = await request.json().catch(() => ({}));
+      if (!['paint', 'underglow', 'plate'].includes(kind)) return jsonRes({ ok: false, error: 'INVALID_COSMETIC' }, 400);
+      const cosmetics = { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [], ...(player.cosmetics || {}) };
+      const cleanVal = kind === 'plate'
+        ? (String(value || 'SY-001').trim().toUpperCase().replace(/[^A-Z0-9\- ]/g, '').slice(0, 8) || 'SY-001')
+        : String(value || '');
+      cosmetics[kind] = cleanVal;
+      await fbPatch(env, `players/${uid}`, { cosmetics });
+      player.cosmetics = cosmetics;
+      return jsonRes({ ok: true, kind, value: cleanVal, player });
+    }
+
     if (path === '/api/referral/ack-popup' && method === 'POST') {
       await fbPatch(env, `players/${uid}`, { pendingReferralPopup: null });
       return jsonRes({ ok: true });

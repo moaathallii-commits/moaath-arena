@@ -188,7 +188,7 @@ export class Hangar3D {
     const drone = eq.drone ? IE_REGISTRY.getItemSafe(eq.drone, 'drone') : null;
     const lv = (id) => Math.max(1, Number(owned[id]?.level || 1));
 
-    this.loadout = { car, carLv: lv(car?.id), primary, primaryLv: lv(primary?.id), side, sideLv: lv(side?.id), armor, drone, droneLv: drone ? lv(drone.id) : 1 };
+    this.loadout = { car, carLv: lv(car?.id), primary, primaryLv: lv(primary?.id), side, sideLv: lv(side?.id), armor, drone, droneLv: drone ? lv(drone.id) : 1, cosmetics: playerState?.cosmetics || {} };
     this.rig = buildPlayerRig3D(this.loadout, true);
     this.carHolder.add(this.rig.root);
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
@@ -706,6 +706,9 @@ export class Hangar3D {
       }
       if (this.rig.turretEvoHalo) this.rig.turretEvoHalo.rotation.z += 2.4 * dt;
       if (this.rig.carEvoRing) this.rig.carEvoRing.rotation.z -= 1.2 * dt;
+      if (this.rig.customGlowRainbow && this.rig.underglowMesh?.material?.color) {
+        this.rig.underglowMesh.material.color.setHSL((this.phase * 0.25) % 1, 0.95, 0.56);
+      }
       if (this.rig.flames?.length && this.rig.evoFlameHex) {
         for (const fl of this.rig.flames) fl.material.color.setHex(this.rig.evoFlameHex);
       }

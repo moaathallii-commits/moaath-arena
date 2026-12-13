@@ -15,6 +15,8 @@ import { Hangar3D } from '../engine3d/hangar_3d.js';
 import { getGfxQuality, cycleGfxQuality } from '../engine3d/three_bridge.js';
 import { haptics } from '../core/haptics.js';
 import { GaragePreviewRenderer } from '../engine/game_loop.js';
+import { computeBonusCardStats } from '../config/meta_d2.js';
+import { d2MetaUI } from './d2_meta_ui.js';
 
 const TAB_BACKGROUNDS = {
   home: 'assets/ui/backgrounds/bg_modes.webp',
@@ -274,6 +276,21 @@ export class AppUI {
           ? `<div class="hangar-tip-strip td">⚡ ${t('testDriveActiveTag')}: <strong>${localizeName(tdItem)}</strong></div>`
           : `<div class="hangar-tip-strip">${t('ftueBanner')}</div>`
         }
+      </div>
+
+      <div class="d2-quick-bar">
+        <button class="d2-quick-btn" id="btn-home-album">
+          <span>🃏 ${t('albumTitle')}</span>
+          <small dir="ltr">${computeBonusCardStats(p?.bonusCards).ownedCount}/30</small>
+        </button>
+        <button class="d2-quick-btn gold-b" id="btn-home-crates">
+          <span>🎁 ${t('openCrates3D')}</span>
+          <small>${t('openNowBtn')}</small>
+        </button>
+        <button class="d2-quick-btn purp-b" id="btn-home-cosmetics">
+          <span>🎨 ${t('cosmeticsTitle')}</span>
+          <small dir="ltr">${String(p?.cosmetics?.plate || 'SY-001')}</small>
+        </button>
       </div>
 
       <div class="chapter-carousel-card" style="background-image: linear-gradient(135deg, rgba(7,12,24,0.88), rgba(7,12,24,0.68)), url('${ch.roadAsset}')">

@@ -9,6 +9,7 @@
   <link rel="icon" type="image/png" href="assets/branding/app_icon_512.png" />
   <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/main.css" />
+    <link rel="stylesheet" href="css/d2_meta.css" />
 </head>
 <body>
   <div id="boot-splash">
@@ -391,7 +392,37 @@
     </div>
   </div>
 
-  <canvas id="referral-burst-canvas" class="hidden"></canvas>
+  <!-- Phase D2: 30-Card Bonus Album Modal -->
+    <div id="modal-album" class="modal-backdrop hidden">
+      <div class="modal-card d2-modal-card">
+        <h2 id="album-modal-title" class="gold">ألبوم البطاقات (0/30)</h2>
+        <div id="album-modal-body" class="d2-scroll-body"></div>
+        <div class="dock-actions-row">
+          <button class="btn-3d btn-3d-gold" id="btn-album-go-crates">🎁 فتح الصناديق 3D</button>
+          <button class="btn-3d btn-3d-dark" id="btn-album-close">إغلاق</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Phase D2: Interactive 3D Loot Crate Opening Ritual Modal -->
+    <div id="modal-crate-ritual" class="modal-backdrop hidden">
+      <div class="modal-card d2-modal-card">
+        <h2 id="crate-modal-title" class="gold">🎁 صناديق التطور 3D</h2>
+        <div id="crate-ritual-stage" class="d2-scroll-body"></div>
+        <button class="btn-3d btn-3d-dark" style="width:100%" id="btn-crate-close">إغلاق</button>
+      </div>
+    </div>
+
+    <!-- Phase D2: Vehicle Cosmetic Customization Modal -->
+    <div id="modal-cosmetics" class="modal-backdrop hidden">
+      <div class="modal-card d2-modal-card">
+        <h2 id="cosmetics-modal-title" class="cyan">🎨 تخصيص مظهر المركبة</h2>
+        <div id="cosmetics-modal-body" class="d2-scroll-body"></div>
+        <button class="btn-3d btn-3d-dark" style="width:100%" id="btn-cosmetics-close">إغلاق</button>
+      </div>
+    </div>
+
+    <canvas id="referral-burst-canvas" class="hidden"></canvas>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

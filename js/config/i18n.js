@@ -243,8 +243,24 @@ const DICT = {
     offlineBadge: 'محلي',
     onlineBadge: 'متصل',
     close: 'إغلاق',
+    albumTitle: 'ألبوم البطاقات',
+    openCrates3D: 'صناديق 3D',
+    crates3DTitle: 'طقوس فتح الصناديق 3D',
+    cosmeticsTitle: 'تخصيص المظهر',
+    cosPaintTab: 'الطلاء المعدني',
+    cosGlowTab: 'النيون السفلي',
+    cosPlateLbl: 'لوحة المركبة 3D (حتى 8 أحرف إنجليزية/أرقام)',
+    saveBtn: 'حفظ',
+    cosBoughtOk: '✓ تم الشراء والتجهيز فوراً!',
+    cosEquippedOk: '✓ تم تطبيق المظهر على مركبتك!',
+    cosPlateSaved: '✓ تم تحديث لوحة المركبة:',
+    openNowBtn: 'فتح الآن',
+    openAnotherBtn: 'فتح صندوق آخر',
+    crateTapHint: 'انقر على الصندوق للشحن والفتح!',
+    cardNewTag: 'جديدة!',
+    yourCoinsLbl: 'رصيدك الحالي',
     langSwitch: 'English'
-  },
+    },
   en: {
     appTitle: 'Infinite Evolution',
     coinUnit: 'Coins',
@@ -477,9 +493,25 @@ const DICT = {
     offlineBadge: 'Local',
     onlineBadge: 'Online',
     close: 'Close',
+    albumTitle: 'Card Album',
+    openCrates3D: '3D Crates',
+    crates3DTitle: '3D Crate Opening Ritual',
+    cosmeticsTitle: 'Vehicle Cosmetics',
+    cosPaintTab: 'Metallic Paint',
+    cosGlowTab: 'Neon Underglow',
+    cosPlateLbl: '3D License Plate (up to 8 chars)',
+    saveBtn: 'Save',
+    cosBoughtOk: '✓ Purchased & equipped!',
+    cosEquippedOk: '✓ Cosmetic applied to your vehicle!',
+    cosPlateSaved: '✓ License plate updated:',
+    openNowBtn: 'Open Now',
+    openAnotherBtn: 'Open Another',
+    crateTapHint: 'Tap the 3D crate to charge & open!',
+    cardNewTag: 'NEW!',
+    yourCoinsLbl: 'Your Balance',
     langSwitch: 'العربية'
-  }
-};
+    }
+    };
 
 let currentLang = localStorage.getItem('ie_lang') === 'en' ? 'en' : 'ar';
 

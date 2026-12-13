@@ -6,6 +6,8 @@ import { IE_REGISTRY } from '../config/registry.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
+import { computeBonusCardStats } from '../config/meta_d2.js';
+import { d2MetaUI } from './d2_meta_ui.js';
 
 const PACK_ART = {
   pack_starter: 'assets/pickups/pk_coin.webp',
@@ -56,6 +58,21 @@ export class ShopUI {
       </div>
 
       <div id="shop-toast" class="form-msg"></div>
+
+      <div class="shop-instant-card" style="border-color:rgba(250,204,21,0.45)">
+        <div class="instant-head">
+          <img src="assets/pickups/pk_crate_leg.webp" alt="Crates" />
+          <div>
+            <h3>🎁 ${t('crates3DTitle')}</h3>
+            <p class="panel-sub">${t('albumTitle')}: <strong class="gold" dir="ltr">${computeBonusCardStats(p?.bonusCards).ownedCount}/30</strong></p>
+          </div>
+        </div>
+        <div class="dock-actions-row" style="margin-top:10px">
+          <button class="btn-3d btn-3d-gold" id="btn-shop-open-crates">🎁 ${t('openCrates3D')}</button>
+          <button class="btn-3d btn-3d-cyan" id="btn-shop-open-album">🃏 ${t('albumTitle')}</button>
+          <button class="btn-3d btn-3d-purple" id="btn-shop-open-cos">🎨 ${t('cosmeticsTitle')}</button>
+        </div>
+      </div>
 
       <div class="shop-instant-card shop-energy-card">
         <div class="instant-head">

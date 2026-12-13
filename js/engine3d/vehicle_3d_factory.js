@@ -15,6 +15,7 @@ import { THREE, loadTexture3D, getSoftGlowTexture, getCarbonArmorTexture, getPan
 import { modelLoader } from './model_loader.js';
 import { assets } from '../engine/asset_loader.js';
 import { getEvolutionTier } from '../config/catalog.js';
+import { findCosmeticDef } from '../config/meta_d2.js';
 
 const STD_PALETTES = [
   { body: 0x2563eb, stripe: 0x93c5fd, accent: 0x38bdf8 },
@@ -470,7 +471,17 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const drone = loadout?.drone;
   const tier = car?.tier || 'std';
   const style = pickSilhouetteStyle(car);
-  const pal = pickPalette(car);
+  const basePal = pickPalette(car);
+  const cosPaintDef = findCosmeticDef('paint', loadout?.cosmetics?.paint || 'default');
+  const cosGlowDef = findCosmeticDef('underglow', loadout?.cosmetics?.underglow || 'none');
+  const customPaintInt = cosPaintDef?.hex ? parseInt(cosPaintDef.hex.replace('#', ''), 16) : null;
+  const customGlowRainbow = cosGlowDef?.hex === 'rainbow';
+  const customGlowInt = (cosGlowDef?.hex && !customGlowRainbow) ? parseInt(cosGlowDef.hex.replace('#', ''), 16) : null;
+  const pal = {
+    body: customPaintInt ?? basePal.body,
+    stripe: basePal.stripe,
+    accent: customGlowInt ?? basePal.accent
+  };
   const carAnchor = assets.getCarAnchor(car?.id);
 
   const panelBump = getPanelBumpTexture();
@@ -654,7 +665,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   const ugMat = new THREE.MeshBasicMaterial({
     map: getSoftGlowTexture(), color: pal.accent, transparent: true,
-    opacity: tier === 'leg' ? 0.62 : (tier === 'vip' ? 0.42 : 0.22),
+    opacity: (customGlowInt || customGlowRainbow) ? 0.74 : (tier === 'leg' ? 0.62 : (tier === 'vip' ? 0.42 : 0.22)),
     blending: THREE.AdditiveBlending, depthWrite: false
   });
   ugMat.userData.disposable = true;
@@ -843,14 +854,54 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     chassis.add(sideGroup);
   }
 
-  // Automatic .glb Car Model Hot-Swap (auto-seats roof turret & hugs side weapon pods flush!)
+  // Automatic .glb Car Model Hot-Swap + Custom Cosmetic Paint Tint (preserves UV texture detail!)
   modelLoader.attachIfAvailable('cars', car?.id, chassis, proceduralBody, {
     targetSize: 3.65,
     baseY: 0,
     rotY: Math.PI,
     turretGroup,
-    sideMounts
+    sideMounts,
+    onAttached: ({ clone }) => {
+      if (!customPaintInt) return;
+      const tintCol = new THREE.Color(customPaintInt);
+      const white = new THREE.Color(0xffffff);
+      const blended = white.clone().lerp(tintCol, 0.48);
+      clone.traverse((ch) => {
+        if (!ch.isMesh || !ch.material) return;
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        const clonedMats = mats.map((m) => {
+          const cm = m.clone();
+          cm.userData.disposable = true;
+          if (cm.color) cm.color.multiply(blended);
+          if ('emissive' in cm && cm.emissive) {
+            cm.emissive.setHex(customPaintInt);
+            cm.emissiveIntensity = 0.14;
+          }
+          return cm;
+        });
+        ch.material = Array.isArray(ch.material) ? clonedMats : clonedMats[0];
+      });
+    }
   });
+
+  // 3D Rear License Plate Mesh showing player's custom callsign (e.g. SY-001)
+  const plateText = String(loadout?.cosmetics?.plate || 'SY-001').slice(0, 8);
+  const pCanvas = document.createElement('canvas');
+  pCanvas.width = 160; pCanvas.height = 48;
+  const pCtx = pCanvas.getContext('2d');
+  pCtx.fillStyle = '#070e1d'; pCtx.fillRect(0, 0, 160, 48);
+  pCtx.strokeStyle = customGlowInt ? cosGlowDef.hex : '#facc15'; pCtx.lineWidth = 4; pCtx.strokeRect(3, 3, 154, 42);
+  pCtx.fillStyle = '#fef08a'; pCtx.font = '900 26px system-ui, sans-serif'; pCtx.textAlign = 'center'; pCtx.textBaseline = 'middle';
+  pCtx.fillText(plateText, 80, 26);
+  const pTex = new THREE.CanvasTexture(pCanvas);
+  pTex.colorSpace = THREE.SRGBColorSpace;
+  const plateMat = new THREE.MeshBasicMaterial({ map: pTex });
+  plateMat.userData.disposable = true;
+  const plateGeo = new THREE.PlaneGeometry(0.68, 0.21);
+  plateGeo.userData.disposable = true;
+  const plateMesh = new THREE.Mesh(plateGeo, plateMat);
+  plateMesh.position.set(0, 0.42, rearZ + 0.16);
+  chassis.add(plateMesh);
 
   // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
@@ -1023,7 +1074,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     root, chassis, turretGroup, turretBaseZ: tmZ, sideGroup, droneGroup, droneRig,
     wheels, flames, auraGroup, turretEvoHalo, carEvoRing,
     evoFlameHex: carEvo.flameHexInt, priEvo, carEvo, sideEvo,
-    shieldDome, shieldCage, shieldRing, armorShieldHex, magnetRing, underglowMesh, muzzleLight,
+    shieldDome, shieldCage, shieldRing, armorShieldHex, magnetRing, underglowMesh, customGlowRainbow, muzzleLight,
     overchargeOrb, overchargeRing,
     muzzleLocalPts, sideLocalPts
   };

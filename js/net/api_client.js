@@ -5,6 +5,7 @@ import { bus } from '../core/event_bus.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { calcUpgradeCost, scoreItemPower, getOverchargeSpecs, ENERGY_MAX_FREE, ENERGY_REGEN_MS, ENERGY_AD_DAILY_MAX, calcEnergyPurchaseCosts } from '../config/catalog.js';
 import { calcCommanderUpgradeCost } from '../config/commanders.js';
+import { CRATE_MAP, rollCrateOffline, findCosmeticDef } from '../config/meta_d2.js';
 
 export const WORKER_BASE_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
 
@@ -148,9 +149,9 @@ class ApiClient {
     if (p.overchargeCapacitorLevel == null) {
       p.overchargeCapacitorLevel = this.player?.overchargeCapacitorLevel || 1;
     }
-    if (!p.stageMedals) {
-      p.stageMedals = this.player?.stageMedals || {};
-    }
+    if (!p.stageMedals) p.stageMedals = this.player?.stageMedals || {};
+    if (!p.bonusCards) p.bonusCards = this.player?.bonusCards || {};
+    if (!p.cosmetics) p.cosmetics = this.player?.cosmetics || { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [] };
     if (p.energy == null) {
       p.energy = this.player?.energy ?? ENERGY_MAX_FREE;
       p.energyUpdatedAt = this.player?.energyUpdatedAt || this.getTrustedNowMs();
@@ -703,6 +704,64 @@ class ApiClient {
       return { ok: true, offline: true, bonusCoins: wasDone ? 0 : 40, player: p };
     }
   }
+
+    // --- PHASE D2: 3D CRATE OPENING & 30-CARD ALBUM ---
+    async openCrate(crateId) {
+      const crate = CRATE_MAP.get(crateId);
+      if (!crate) throw new Error('CRATE_NOT_FOUND');
+      try {
+        const res = await this._req('/api/crate/open', { method: 'POST', body: { crateId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        if ((this.player?.coins || 0) < crate.coinPrice) throw new Error('INSUFFICIENT_COINS');
+        const p = structuredClone(this.player);
+        const roll = rollCrateOffline(crateId, p.bonusCards);
+        p.coins = Math.max(0, (p.coins || 0) - roll.cost + roll.totalCoinsBack);
+        p.instantCharges = (p.instantCharges || 0) + (roll.bonusInstant || 0);
+        p.bonusCards = roll.nextBonusCards;
+        this._savePlayer(p);
+        return { ok: true, offline: true, ...roll, player: p };
+      }
+    }
+
+    // --- PHASE D2: VEHICLE COSMETICS (Paint / Underglow / License Plate) ---
+    async buyCosmetic(kind, id) {
+      const def = findCosmeticDef(kind, id);
+      if (!def) throw new Error('COSMETIC_NOT_FOUND');
+      try {
+        const res = await this._req('/api/cosmetics/buy', { method: 'POST', body: { kind, id } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        if ((this.player?.coins || 0) < def.price) throw new Error('INSUFFICIENT_COINS');
+        const p = structuredClone(this.player);
+        p.cosmetics = { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [], ...(p.cosmetics || {}) };
+        p.coins = Math.max(0, (p.coins || 0) - def.price);
+        const key = `${kind}:${id}`;
+        if (!p.cosmetics.owned.includes(key)) p.cosmetics.owned.push(key);
+        p.cosmetics[kind] = id;
+        this._savePlayer(p);
+        return { ok: true, offline: true, player: p };
+      }
+    }
+
+    async equipCosmetic(kind, value) {
+      try {
+        const res = await this._req('/api/cosmetics/equip', { method: 'POST', body: { kind, value } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const p = structuredClone(this.player);
+        p.cosmetics = { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [], ...(p.cosmetics || {}) };
+        p.cosmetics[kind] = value;
+        this._savePlayer(p);
+        return { ok: true, offline: true, player: p };
+      }
+    }
 
     async ackReferralPopup() {
     const p = structuredClone(this.player);
