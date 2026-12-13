@@ -1,9 +1,6 @@
 /**
- * Infinite Evolution — Interactive 3D Loot Crate Opening Ritual (Phase D2 v2.3.1 #230)
- * Renders a metallic 3D chest on a glowing pedestal inside #crate-3d-canvas:
- *  - Stage 0: Drop-in & hover on glowing pedestal
- *  - Stage 1: Tap-to-charge shake + intensifying energy glow (3 taps -> instant burst!)
- *  - Stage 2: Lid blasts open upward + 3D golden spark explosion + light pillar!
+ * Infinite Evolution — Interactive 3D Loot Crate Opening Ritual (Polished v2.4.0 #232)
+ * Fix: haloRing spins horizontally around Y axis (rotation.y) instead of Z so it never slices vertically through the chest!
  * Cleanly calls dispose() + forceContextLoss() on close (Zero WebGL leaks on Android WebView!).
  */
 import { THREE, getGfxPreset, applyStudioEnvMap, disposeDisposable } from './three_bridge.js';
@@ -12,7 +9,7 @@ export class Crate3DRitual {
   constructor(canvas, opts = {}) {
     this.canvas = canvas;
     this.w = opts.width || 280;
-    this.h = opts.height || 200;
+    this.h = opts.height || 192;
     const q = getGfxPreset();
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: q.antialias, alpha: true });
@@ -44,8 +41,8 @@ export class Crate3DRitual {
     this.rafId = 0;
     this.lastTs = 0;
     this.t = 0;
-    this.state = 'idle'; // idle | charging | open
-    this.chargeLevel = 0; // 0..3
+    this.state = 'idle';
+    this.chargeLevel = 0;
     this.shakeTimer = 0;
     this.openProgress = 0;
     this.sparks = [];
@@ -54,7 +51,6 @@ export class Crate3DRitual {
   }
 
   _buildPedestalAndCrate() {
-    // Glowing Holographic Pedestal
     const pedGeo = new THREE.CylinderGeometry(1.55, 1.75, 0.22, 24);
     const pedMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.82, roughness: 0.24 });
     pedGeo.userData.disposable = true; pedMat.userData.disposable = true;
@@ -62,15 +58,18 @@ export class Crate3DRitual {
     ped.position.y = -0.12;
     this.scene.add(ped);
 
-    const ringGeo = new THREE.RingGeometry(1.58, 1.74, 32);
+    // Flat horizontal glowing halo ring around pedestal (spins cleanly around Y axis!)
+    const ringGeo = new THREE.RingGeometry(1.58, 1.74, 36);
     ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({ color: this.accentColor, side: THREE.DoubleSide, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: this.accentColor, side: THREE.DoubleSide, transparent: true,
+      opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false
+    });
     ringGeo.userData.disposable = true; ringMat.userData.disposable = true;
     this.haloRing = new THREE.Mesh(ringGeo, ringMat);
     this.haloRing.position.y = 0.02;
     this.scene.add(this.haloRing);
 
-    // Crate Root
     this.crateRoot = new THREE.Group();
     this.crateRoot.position.y = 0.25;
     this.scene.add(this.crateRoot);
@@ -86,7 +85,6 @@ export class Crate3DRitual {
     baseMesh.position.y = 0.48;
     this.crateRoot.add(baseMesh);
 
-    // Armored Bands & Glowing Front Lock
     for (const sx of [-0.66, 0.66]) {
       const bandGeo = new THREE.BoxGeometry(0.18, 1.02, 1.44);
       bandGeo.userData.disposable = true;
@@ -100,7 +98,6 @@ export class Crate3DRitual {
     this.lockMesh.position.set(0, 0.84, 0.74);
     this.crateRoot.add(this.lockMesh);
 
-    // Seam glow inside chest
     const beamGeo = new THREE.CylinderGeometry(0.45, 0.95, 3.8, 14, 1, true);
     beamGeo.userData.disposable = true;
     this.beamMat = new THREE.MeshBasicMaterial({
@@ -112,7 +109,6 @@ export class Crate3DRitual {
     this.lightBeam.position.y = 2.4;
     this.crateRoot.add(this.lightBeam);
 
-    // Hinged Lid Pivot at back edge (-Z)
     this.lidPivot = new THREE.Group();
     this.lidPivot.position.set(0, 0.96, -0.69);
     const lidGeo = new THREE.BoxGeometry(1.94, 0.36, 1.46);
@@ -128,7 +124,6 @@ export class Crate3DRitual {
     this.lidPivot.add(lidTrim);
     this.crateRoot.add(this.lidPivot);
 
-    // Pre-allocated Burst Sparks Pool (28 slots)
     const spGeo = new THREE.OctahedronGeometry(0.11, 0);
     spGeo.userData.disposable = true;
     for (let i = 0; i < 28; i++) {
@@ -187,7 +182,8 @@ export class Crate3DRitual {
     this.lastTs = ts;
     this.t += dt;
 
-    this.haloRing.rotation.z += (this.state === 'open' ? 3.2 : 1.1) * dt;
+    // Spin flat on XZ plane around vertical Y axis!
+    this.haloRing.rotation.y += (this.state === 'open' ? 2.8 : 1.0) * dt;
     this.lockMesh.rotation.y += 3.0 * dt;
 
     if (this.state === 'open') {

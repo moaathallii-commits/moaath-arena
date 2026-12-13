@@ -937,6 +937,20 @@ async function handleRequest(request, env) {
       const nextCoins = player.coins + totalEarned;
       const nextCharges = Math.max(0, player.instantCharges - usedInstantCharges);
 
+      const tzOffRun = Number(liveCfg.referral_tz_offset_hours ?? 3);
+      const { dayKey: runDayKey } = getSyriaDateInfo(Date.now(), tzOffRun);
+      const dmRun = (player.dailyMissions && player.dailyMissions.dayKey === runDayKey)
+        ? { dayKey: runDayKey, progress: {}, claimed: {}, bonusClaimed: false, ...player.dailyMissions }
+        : { dayKey: runDayKey, progress: {}, claimed: {}, bonusClaimed: false };
+      dmRun.progress = { ...(dmRun.progress || {}) };
+      dmRun.progress.m_runs_2 = Number(dmRun.progress.m_runs_2 || 0) + 1;
+      dmRun.progress.m_meters_12k = Number(dmRun.progress.m_meters_12k || 0) + Math.max(1000, meters);
+      dmRun.progress.m_coins_100 = Number(dmRun.progress.m_coins_100 || 0) + clampedCollected;
+      if (victory || bossDefeated) dmRun.progress.m_win_1 = Number(dmRun.progress.m_win_1 || 0) + 1;
+      const runXpGain = (victory ? 45 : 15) + (bossDefeated ? 35 : 0) + (medalBonus > 0 ? 25 : 0);
+      const nextSeasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(player.seasonPass || {}) };
+      nextSeasonPass.xp = Number(nextSeasonPass.xp || 0) + runXpGain;
+
       const patchObj = {
         coins: nextCoins,
         instantCharges: nextCharges,
@@ -944,6 +958,8 @@ async function handleRequest(request, env) {
         bestEndlessMeters: nextBestMeters,
         firstBossKills,
         stageMedals,
+        dailyMissions: dmRun,
+        seasonPass: nextSeasonPass,
         // Clear 1-run Test Drive automatically after run completes
         activeTestDrive: null
       };
@@ -963,6 +979,7 @@ async function handleRequest(request, env) {
         medalBonus,
         totalEarned,
         keepRatioUsed: victory ? 1 : keepRatio,
+        liveopsTracked: true,
         player
       });
     }
@@ -1065,6 +1082,164 @@ async function handleRequest(request, env) {
       player.prologueDone = true;
       player.coins = nextCoins;
       return jsonRes({ ok: true, bonusCoins: bonus, player });
+    }
+
+    // --- PHASE E1: SERVER-AUTHORITATIVE LIVEOPS (7-DAY LOGIN, DAILY MISSIONS, SEASON PASS S1) ---
+    const workerGrantReward = (pl, rew) => {
+      const rarityPools = {
+        common:    ['card_01','card_02','card_06','card_07','card_11','card_12','card_16','card_17','card_21','card_22'],
+        rare:      ['card_03','card_08','card_13','card_18','card_23','card_26'],
+        epic:      ['card_04','card_09','card_14','card_19','card_24','card_27','card_28'],
+        legendary: ['card_05','card_10','card_15','card_20','card_25','card_29','card_30']
+      };
+      const dupRefunds = { common: 25, rare: 55, epic: 120, legendary: 280 };
+      let coinsAwarded = Number(rew.coins || 0);
+      const xpAwarded = Number(rew.xp || 0);
+      const instantAwarded = Number(rew.instant || 0);
+      const energyAwarded = Number(rew.energy || 0);
+      const cards = [];
+      if (rew.crateId) {
+        const cntMap = { crate_bronze: [1, 'common'], crate_silver: [2, 'rare'], crate_gold: [3, 'epic'], crate_omega: [4, 'legendary'] };
+        const [cnt, guar] = cntMap[rew.crateId] || [1, 'common'];
+        pl.bonusCards = { ...(pl.bonusCards || {}) };
+        for (let i = 0; i < cnt; i++) {
+          const r = Math.random() * 100;
+          const rar = i === 0 ? guar : (r < 6 ? 'legendary' : (r < 21 ? 'epic' : (r < 52 ? 'rare' : 'common')));
+          const pool = rarityPools[rar];
+          const cid = pool[Math.floor(Math.random() * pool.length)];
+          const prev = pl.bonusCards[cid];
+          const prevLv = typeof prev === 'number' ? prev : Number(prev?.level || 0);
+          const isNew = prevLv <= 0;
+          const newLevel = Math.min(5, prevLv + 1);
+          const dupRefund = isNew ? 0 : dupRefunds[rar];
+          coinsAwarded += dupRefund;
+          pl.bonusCards[cid] = { level: newLevel, unlockedAt: prev?.unlockedAt || Date.now() };
+          cards.push({ id: cid, isNew, newLevel, dupRefund, rarity: rar });
+        }
+      }
+      if (rew.cosmetic) {
+        pl.cosmetics = { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [], ...(pl.cosmetics || {}) };
+        if (!pl.cosmetics.owned.includes(rew.cosmetic)) pl.cosmetics.owned.push(rew.cosmetic);
+      }
+      pl.coins = Math.max(0, Number(pl.coins || 0) + coinsAwarded);
+      pl.instantCharges = Math.max(0, Number(pl.instantCharges || 0) + instantAwarded);
+      if (energyAwarded > 0) pl.energy = Math.max(0, Number(pl.energy || 0) + energyAwarded);
+      if (xpAwarded > 0) {
+        pl.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(pl.seasonPass || {}) };
+        pl.seasonPass.xp = Number(pl.seasonPass.xp || 0) + xpAwarded;
+      }
+      return { coinsAwarded, xpAwarded, instantAwarded, energyAwarded, cards };
+    };
+
+    if (path === '/api/liveops/claim-login' && method === 'POST') {
+      const tzOffset = Number(liveCfg.referral_tz_offset_hours ?? 3);
+      const { dayKey } = getSyriaDateInfo(Date.now(), tzOffset);
+      const ls = { day: 1, lastClaimDay: null, ...(player.loginStreak || {}) };
+      if (ls.lastClaimDay === dayKey) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED_TODAY' }, 409);
+      const rewards7 = [
+        { coins: 40, xp: 30 },
+        { coins: 60, xp: 35, energy: 1 },
+        { coins: 80, xp: 45, crateId: 'crate_bronze' },
+        { coins: 100, xp: 50, energy: 1 },
+        { coins: 120, xp: 60, instant: 1 },
+        { coins: 160, xp: 75, energy: 2 },
+        { coins: 260, xp: 120, instant: 1, crateId: 'crate_silver' }
+      ];
+      const curDay = Math.max(1, Math.min(7, Number(ls.day || 1)));
+      const granted = workerGrantReward(player, rewards7[curDay - 1]);
+      player.loginStreak = { day: curDay >= 7 ? 1 : curDay + 1, lastClaimDay: dayKey };
+      await fbPatch(env, `players/${uid}`, {
+        coins: player.coins, instantCharges: player.instantCharges, energy: player.energy,
+        bonusCards: player.bonusCards, seasonPass: player.seasonPass, loginStreak: player.loginStreak
+      });
+      return jsonRes({ ok: true, day: curDay, ...granted, player });
+    }
+
+    if (path === '/api/liveops/claim-mission' && method === 'POST') {
+      const { missionId } = await request.json().catch(() => ({}));
+      const tzOffset = Number(liveCfg.referral_tz_offset_hours ?? 3);
+      const { dayKey } = getSyriaDateInfo(Date.now(), tzOffset);
+      const dm = (player.dailyMissions && player.dailyMissions.dayKey === dayKey)
+        ? { dayKey, progress: {}, claimed: {}, bonusClaimed: false, ...player.dailyMissions }
+        : { dayKey, progress: {}, claimed: {}, bonusClaimed: false };
+      const mDefs = {
+        m_runs_2:     { target: 2,     coins: 35, xp: 40 },
+        m_meters_12k: { target: 12000, coins: 45, xp: 50 },
+        m_coins_100:  { target: 100,   coins: 50, xp: 50 },
+        m_upgrade_1:  { target: 1,     coins: 40, xp: 45 },
+        m_win_1:      { target: 1,     coins: 70, xp: 65 }
+      };
+      let rew = null;
+      if (missionId === 'daily_bonus') {
+        const claimedCnt = Object.keys(mDefs).filter((k) => Boolean(dm.claimed[k])).length;
+        if (dm.bonusClaimed) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
+        if (claimedCnt < 4) return jsonRes({ ok: false, error: 'MISSION_INCOMPLETE' }, 400);
+        dm.bonusClaimed = true;
+        rew = { coins: 90, xp: 100, instant: 1, crateId: 'crate_bronze' };
+      } else {
+        const def = mDefs[String(missionId || '')];
+        if (!def) return jsonRes({ ok: false, error: 'MISSION_NOT_FOUND' }, 404);
+        if (dm.claimed[missionId]) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
+        if (Number(dm.progress[missionId] || 0) < def.target) return jsonRes({ ok: false, error: 'MISSION_INCOMPLETE' }, 400);
+        dm.claimed[missionId] = true;
+        rew = def;
+      }
+      const granted = workerGrantReward(player, rew);
+      player.dailyMissions = dm;
+      await fbPatch(env, `players/${uid}`, {
+        coins: player.coins, instantCharges: player.instantCharges,
+        bonusCards: player.bonusCards, seasonPass: player.seasonPass, dailyMissions: dm
+      });
+      if (granted.coinsAwarded > 0) await accrueReferralCommission(env, liveCfg, player, granted.coinsAwarded, 'daily_mission');
+      return jsonRes({ ok: true, missionId, ...granted, player });
+    }
+
+    if (path === '/api/liveops/claim-pass' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const lv = Math.floor(Number(body.tier || 0));
+      const track = body.track === 'vip' ? 'vip' : 'free';
+      if (lv < 1 || lv > 30) return jsonRes({ ok: false, error: 'TIER_NOT_FOUND' }, 404);
+      const sp = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(player.seasonPass || {}) };
+      const unlockedTier = Math.min(30, Math.floor(Number(sp.xp || 0) / 100) + 1);
+      if (lv > unlockedTier) return jsonRes({ ok: false, error: 'TIER_LOCKED' }, 400);
+      if (track === 'vip' && !sp.vip) return jsonRes({ ok: false, error: 'VIP_REQUIRED' }, 403);
+      const bag = track === 'vip' ? (sp.claimedVip = { ...(sp.claimedVip || {}) }) : (sp.claimedFree = { ...(sp.claimedFree || {}) });
+      if (bag[`t${lv}`]) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
+      bag[`t${lv}`] = true;
+      let rew;
+      if (track === 'free') {
+        rew = { coins: 35 + lv * 5 };
+        if (lv === 30) rew = { coins: 350, instant: 1, crateId: 'crate_gold' };
+        else if (lv % 5 === 0) rew = { coins: 60 + lv * 4, crateId: lv >= 20 ? 'crate_silver' : 'crate_bronze' };
+        else if (lv % 6 === 0) rew = { coins: 45 + lv * 3, instant: 1 };
+        else if (lv % 4 === 0) rew = { coins: 40 + lv * 3, energy: 2 };
+      } else {
+        rew = { coins: 90 + lv * 10 };
+        if (lv === 10) rew = { coins: 220, instant: 1, crateId: 'crate_silver', cosmetic: 'paint:solar_gold' };
+        else if (lv === 20) rew = { coins: 350, instant: 2, crateId: 'crate_gold', cosmetic: 'underglow:omega_rainbow' };
+        else if (lv === 30) rew = { coins: 850, instant: 3, crateId: 'crate_omega', cosmetic: 'paint:omega_prismatic' };
+        else if (lv % 5 === 0) rew = { coins: 160 + lv * 8, instant: 1, crateId: lv >= 15 ? 'crate_gold' : 'crate_silver' };
+        else if (lv % 3 === 0) rew = { coins: 120 + lv * 8, instant: 1, energy: 2 };
+      }
+      const granted = workerGrantReward(player, rew);
+      player.seasonPass = sp;
+      await fbPatch(env, `players/${uid}`, {
+        coins: player.coins, instantCharges: player.instantCharges, energy: player.energy,
+        bonusCards: player.bonusCards, cosmetics: player.cosmetics, seasonPass: sp
+      });
+      return jsonRes({ ok: true, tier: lv, track, ...granted, player });
+    }
+
+    if (path === '/api/liveops/buy-pass-vip' && method === 'POST') {
+      const cost = 1500;
+      const sp = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(player.seasonPass || {}) };
+      if (sp.vip) return jsonRes({ ok: false, error: 'ALREADY_OWNED' }, 409);
+      if (player.coins < cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: cost }, 400);
+      player.coins -= cost;
+      sp.vip = true;
+      player.seasonPass = sp;
+      await fbPatch(env, `players/${uid}`, { coins: player.coins, seasonPass: sp });
+      return jsonRes({ ok: true, player });
     }
 
     // --- PHASE D2: SERVER-AUTHORITATIVE 3D CRATE OPENING & COSMETICS (Schema v3) ---

@@ -1,5 +1,5 @@
 /* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v2.3.2-b231';
+const CACHE_VERSION = 'ie-v2.4.0-b232';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const CORE_SHELL = [
   './css/fonts.css',
   './css/main.css',
   './css/d2_meta.css',
+  './css/liveops_e1.css',
   './vendor/three/three.module.min.js',
   './js/main.js',
   './js/core/event_bus.js',
@@ -17,6 +18,7 @@ const CORE_SHELL = [
   './js/config/vfx_patterns_100.js',
   './js/config/catalog.js',
   './js/config/meta_d2.js',
+  './js/config/liveops_e1.js',
   './js/config/commanders.js',
   './js/net/api_client.js',
   './js/engine/asset_loader.js',
@@ -35,6 +37,7 @@ const CORE_SHELL = [
   './js/ui/shop_ui.js',
   './js/ui/referral_ui.js',
   './js/ui/d2_meta_ui.js',
+  './js/ui/liveops_e1_ui.js',
   './js/ui/app_ui.js',
   './assets/muzzle_anchors.json'
 ];

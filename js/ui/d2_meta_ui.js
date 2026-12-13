@@ -82,7 +82,7 @@ class D2MetaUI {
           <div class="album-card rarity-${c.rarity} ${unlocked ? 'unlocked' : 'locked'}" style="--rcol:${rMeta.color}">
             <div class="ac-top">
               <span class="ac-rar">${isAr ? rMeta.labelAr : rMeta.labelEn}</span>
-              ${unlocked ? `<span class="ac-lv" dir="ltr">Lv.${lv}</span>` : `<span class="ac-lock">🔒</span>`}
+              ${unlocked ? `<span class="ac-lv" dir="ltr">Lv.${lv}</span>` : `<span class="ac-lock-dot">—</span>`}
             </div>
             <div class="ac-art-wrap ${unlocked ? '' : 'is-locked'}">
               <img class="ac-art-img" src="${c.art || `assets/cards/${c.id}.webp`}" alt="${isAr ? c.nameAr : c.nameEn}" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
@@ -271,9 +271,11 @@ class D2MetaUI {
       audio.playExplosion(false);
       haptics.heavy();
       if (hintEl) hintEl.classList.add('hidden');
+      tapZone?.classList.add('is-opened');
 
       setTimeout(() => {
         const rev = document.getElementById('crate-rewards-reveal');
+        if (rev) rev.classList.toggle('cols-3', (rollResult.cards || []).length === 3);
         const post = document.getElementById('crate-post-actions');
         if (!rev) return;
 

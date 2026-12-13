@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/main.css" />
     <link rel="stylesheet" href="css/d2_meta.css" />
+      <link rel="stylesheet" href="css/liveops_e1.css" />
 </head>
 <body>
   <div id="boot-splash">
@@ -422,7 +423,16 @@
       </div>
     </div>
 
-    <canvas id="referral-burst-canvas" class="hidden"></canvas>
+    <!-- Phase E1: LiveOps Hub Modal (7-Day Login, Daily Missions, Season Pass S1) -->
+      <div id="modal-liveops" class="modal-backdrop hidden">
+        <div class="modal-card d2-modal-card">
+          <h2 id="liveops-modal-title" class="gold">🏆 المهام والموسم S1</h2>
+          <div id="liveops-modal-body" class="d2-scroll-body"></div>
+          <button class="btn-3d btn-3d-dark" style="width:100%" id="btn-liveops-close">إغلاق</button>
+        </div>
+      </div>
+
+      <canvas id="referral-burst-canvas" class="hidden"></canvas>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

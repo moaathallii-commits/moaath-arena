@@ -6,6 +6,7 @@ import { IE_REGISTRY } from '../config/registry.js';
 import { calcUpgradeCost, scoreItemPower, getOverchargeSpecs, ENERGY_MAX_FREE, ENERGY_REGEN_MS, ENERGY_AD_DAILY_MAX, calcEnergyPurchaseCosts } from '../config/catalog.js';
 import { calcCommanderUpgradeCost } from '../config/commanders.js';
 import { CRATE_MAP, rollCrateOffline, findCosmeticDef } from '../config/meta_d2.js';
+import { LOGIN_STREAK_7, DAILY_MISSIONS, DAILY_BONUS_CHEST, SEASON_PASS_CONFIG, SEASON_PASS_TIERS, getSyriaDayKey } from '../config/liveops_e1.js';
 
 export const WORKER_BASE_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
 
@@ -152,6 +153,9 @@ class ApiClient {
     if (!p.stageMedals) p.stageMedals = this.player?.stageMedals || {};
     if (!p.bonusCards) p.bonusCards = this.player?.bonusCards || {};
     if (!p.cosmetics) p.cosmetics = this.player?.cosmetics || { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [] };
+    if (!p.loginStreak) p.loginStreak = this.player?.loginStreak || { day: 1, lastClaimDay: null };
+    if (!p.seasonPass) p.seasonPass = this.player?.seasonPass || { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {} };
+    if (!p.dailyMissions) p.dailyMissions = this.player?.dailyMissions || { dayKey: getSyriaDayKey(this.getTrustedNowMs()), progress: {}, claimed: {}, bonusClaimed: false };
     if (p.energy == null) {
       p.energy = this.player?.energy ?? ENERGY_MAX_FREE;
       p.energyUpdatedAt = this.player?.energyUpdatedAt || this.getTrustedNowMs();
@@ -275,6 +279,7 @@ class ApiClient {
     try {
       const res = await this._req('/api/garage/upgrade', { method: 'POST', body: { itemId } });
       if (res.player) this._savePlayer(res.player);
+      if (!res?.liveopsTracked) this._bumpLocalMission('m_upgrade_1', 1);
       return res;
     } catch (err) {
       if (err.status) throw err;
@@ -287,6 +292,8 @@ class ApiClient {
       p.coins -= cost;
       owned.level += 1;
       owned.spentCoins = (owned.spentCoins || 0) + cost;
+      const dmUp = this._ensureDailyMissionsOn(p);
+      dmUp.progress.m_upgrade_1 = Number(dmUp.progress.m_upgrade_1 || 0) + 1;
       this._savePlayer(p);
       return { ok: true, offline: true, newLevel: owned.level, cost, player: p };
     }
@@ -582,6 +589,7 @@ class ApiClient {
     try {
       const res = await this._req('/api/run/submit', { method: 'POST', body: payload });
       if (res.player) this._savePlayer(res.player);
+      if (!res?.liveopsTracked) this._recordLocalRunLiveOps(payload);
       return res;
     } catch (err) {
       if (err.status && err.status !== 500) throw err;
@@ -620,6 +628,14 @@ class ApiClient {
       p.activeTestDrive = null;
       if (payload.victory) p.campaignStage = Math.max(p.campaignStage, (payload.stage || 1) + 1);
       p.bestEndlessMeters = Math.max(p.bestEndlessMeters || 0, payload.meters || 0);
+      const dmOff = this._ensureDailyMissionsOn(p);
+      dmOff.progress.m_runs_2 = Number(dmOff.progress.m_runs_2 || 0) + 1;
+      dmOff.progress.m_meters_12k = Number(dmOff.progress.m_meters_12k || 0) + Math.max(1000, Math.floor(Number(payload.meters || 0)));
+      dmOff.progress.m_coins_100 = Number(dmOff.progress.m_coins_100 || 0) + Math.max(0, Math.floor(collected));
+      if (payload.victory || payload.bossDefeated) dmOff.progress.m_win_1 = Number(dmOff.progress.m_win_1 || 0) + 1;
+      const offXp = (payload.victory ? 45 : 15) + (payload.bossDefeated ? 35 : 0) + (medalBonus > 0 ? 25 : 0);
+      p.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(p.seasonPass || {}) };
+      p.seasonPass.xp = Number(p.seasonPass.xp || 0) + offXp;
       this._savePlayer(p);
       return { ok: true, offline: true, victory: payload.victory, stageClearBonus, roadAwarded, stageCoinsAwarded, firstBossBonus, medalBonus, newMedalsEarned, totalEarned, player: p };
     }
@@ -758,6 +774,166 @@ class ApiClient {
         const p = structuredClone(this.player);
         p.cosmetics = { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [], ...(p.cosmetics || {}) };
         p.cosmetics[kind] = value;
+        this._savePlayer(p);
+        return { ok: true, offline: true, player: p };
+      }
+    }
+
+    // --- PHASE E1: LIVEOPS (7-DAY LOGIN, DAILY MISSIONS, SEASON PASS S1) ---
+    _ensureDailyMissionsOn(p) {
+      const dayKey = getSyriaDayKey(this.getTrustedNowMs());
+      if (!p.dailyMissions || p.dailyMissions.dayKey !== dayKey) {
+        p.dailyMissions = { dayKey, progress: {}, claimed: {}, bonusClaimed: false };
+      }
+      p.dailyMissions.progress = p.dailyMissions.progress || {};
+      p.dailyMissions.claimed = p.dailyMissions.claimed || {};
+      return p.dailyMissions;
+    }
+
+    _bumpLocalMission(missionId, delta = 1) {
+      if (!this.player) return;
+      const p = structuredClone(this.player);
+      const dm = this._ensureDailyMissionsOn(p);
+      dm.progress[missionId] = Math.floor(Number(dm.progress[missionId] || 0)) + Math.max(0, Math.floor(delta));
+      this._savePlayer(p);
+    }
+
+    _recordLocalRunLiveOps(payload) {
+      if (!this.player || !payload) return;
+      const p = structuredClone(this.player);
+      const dm = this._ensureDailyMissionsOn(p);
+      dm.progress.m_runs_2 = Number(dm.progress.m_runs_2 || 0) + 1;
+      dm.progress.m_meters_12k = Number(dm.progress.m_meters_12k || 0) + Math.max(1000, Math.floor(Number(payload.meters || 0)));
+      dm.progress.m_coins_100 = Number(dm.progress.m_coins_100 || 0) + Math.max(0, Math.floor(Number(payload.roadCoins || 0) + Number(payload.nearMissCoins || 0)));
+      if (payload.victory || payload.bossDefeated) dm.progress.m_win_1 = Number(dm.progress.m_win_1 || 0) + 1;
+      const xpGain = (payload.victory ? 45 : 15) + (payload.bossDefeated ? 35 : 0);
+      p.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(p.seasonPass || {}) };
+      p.seasonPass.xp = Number(p.seasonPass.xp || 0) + xpGain;
+      this._savePlayer(p);
+    }
+
+    _grantLocalReward(p, rew) {
+      let coinsAwarded = Number(rew.coins || 0);
+      let xpAwarded = Number(rew.xp || 0);
+      let instantAwarded = Number(rew.instant || 0);
+      let energyAwarded = Number(rew.energy || 0);
+      let cards = [];
+      if (rew.crateId) {
+        const roll = rollCrateOffline(rew.crateId, p.bonusCards);
+        p.bonusCards = roll.nextBonusCards;
+        cards = roll.cards || [];
+        coinsAwarded += Number(roll.dupRefundTotal || 0);
+      }
+      if (rew.cosmetic) {
+        p.cosmetics = { underglow: 'none', paint: 'default', plate: 'SY-001', owned: [], ...(p.cosmetics || {}) };
+        if (!p.cosmetics.owned.includes(rew.cosmetic)) p.cosmetics.owned.push(rew.cosmetic);
+      }
+      p.coins = Math.max(0, Number(p.coins || 0) + coinsAwarded);
+      p.instantCharges = Math.max(0, Number(p.instantCharges || 0) + instantAwarded);
+      if (energyAwarded > 0) p.energy = Math.max(0, Number(p.energy || 0) + energyAwarded);
+      if (xpAwarded > 0) {
+        p.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(p.seasonPass || {}) };
+        p.seasonPass.xp = Number(p.seasonPass.xp || 0) + xpAwarded;
+      }
+      return { coinsAwarded, xpAwarded, instantAwarded, energyAwarded, cards };
+    }
+
+    async claimLoginStreak() {
+      try {
+        const res = await this._req('/api/liveops/claim-login', { method: 'POST', body: {} });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const dayKey = getSyriaDayKey(this.getTrustedNowMs());
+        const p = structuredClone(this.player);
+        p.loginStreak = { day: 1, lastClaimDay: null, ...(p.loginStreak || {}) };
+        if (p.loginStreak.lastClaimDay === dayKey) throw new Error('ALREADY_CLAIMED_TODAY');
+        const curDay = Math.max(1, Math.min(7, Number(p.loginStreak.day || 1)));
+        const def = LOGIN_STREAK_7[curDay - 1] || LOGIN_STREAK_7[0];
+        const granted = this._grantLocalReward(p, def);
+        p.loginStreak = { day: curDay >= 7 ? 1 : curDay + 1, lastClaimDay: dayKey };
+        this._savePlayer(p);
+        return { ok: true, offline: true, day: curDay, ...granted, player: p };
+      }
+    }
+
+    async claimDailyMission(missionId) {
+      try {
+        const res = await this._req('/api/liveops/claim-mission', { method: 'POST', body: { missionId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const def = DAILY_MISSIONS.find((m) => m.id === missionId);
+        if (!def) throw new Error('MISSION_NOT_FOUND');
+        const p = structuredClone(this.player);
+        const dm = this._ensureDailyMissionsOn(p);
+        if (dm.claimed[missionId]) throw new Error('ALREADY_CLAIMED');
+        if (Number(dm.progress[missionId] || 0) < def.target) throw new Error('MISSION_INCOMPLETE');
+        dm.claimed[missionId] = true;
+        const granted = this._grantLocalReward(p, def);
+        this._savePlayer(p);
+        return { ok: true, offline: true, missionId, ...granted, player: p };
+      }
+    }
+
+    async claimDailyBonus() {
+      try {
+        const res = await this._req('/api/liveops/claim-mission', { method: 'POST', body: { missionId: 'daily_bonus' } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const p = structuredClone(this.player);
+        const dm = this._ensureDailyMissionsOn(p);
+        const claimedCnt = DAILY_MISSIONS.filter((m) => Boolean(dm.claimed[m.id])).length;
+        if (dm.bonusClaimed) throw new Error('ALREADY_CLAIMED');
+        if (claimedCnt < DAILY_BONUS_CHEST.requiredClaimed) throw new Error('MISSION_INCOMPLETE');
+        dm.bonusClaimed = true;
+        const granted = this._grantLocalReward(p, DAILY_BONUS_CHEST);
+        this._savePlayer(p);
+        return { ok: true, offline: true, missionId: 'daily_bonus', ...granted, player: p };
+      }
+    }
+
+    async claimSeasonPassTier(tier, track = 'free') {
+      try {
+        const res = await this._req('/api/liveops/claim-pass', { method: 'POST', body: { tier, track } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const row = SEASON_PASS_TIERS.find((x) => x.tier === Number(tier));
+        if (!row) throw new Error('TIER_NOT_FOUND');
+        const p = structuredClone(this.player);
+        p.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(p.seasonPass || {}) };
+        const unlockedTier = Math.min(30, Math.floor(Number(p.seasonPass.xp || 0) / SEASON_PASS_CONFIG.xpPerTier) + 1);
+        if (row.tier > unlockedTier) throw new Error('TIER_LOCKED');
+        if (track === 'vip' && !p.seasonPass.vip) throw new Error('VIP_REQUIRED');
+        const bag = track === 'vip' ? (p.seasonPass.claimedVip = p.seasonPass.claimedVip || {}) : (p.seasonPass.claimedFree = p.seasonPass.claimedFree || {});
+        if (bag[`t${row.tier}`]) throw new Error('ALREADY_CLAIMED');
+        bag[`t${row.tier}`] = true;
+        const granted = this._grantLocalReward(p, track === 'vip' ? row.vip : row.free);
+        this._savePlayer(p);
+        return { ok: true, offline: true, tier: row.tier, track, ...granted, player: p };
+      }
+    }
+
+    async buySeasonPassVip() {
+      try {
+        const res = await this._req('/api/liveops/buy-pass-vip', { method: 'POST', body: {} });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const cost = SEASON_PASS_CONFIG.vipPriceCoins;
+        if ((this.player?.coins || 0) < cost) throw new Error('INSUFFICIENT_COINS');
+        const p = structuredClone(this.player);
+        p.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(p.seasonPass || {}) };
+        if (p.seasonPass.vip) throw new Error('ALREADY_OWNED');
+        p.coins -= cost;
+        p.seasonPass.vip = true;
         this._savePlayer(p);
         return { ok: true, offline: true, player: p };
       }

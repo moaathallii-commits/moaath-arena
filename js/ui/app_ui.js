@@ -17,6 +17,8 @@ import { haptics } from '../core/haptics.js';
 import { GaragePreviewRenderer } from '../engine/game_loop.js';
 import { computeBonusCardStats } from '../config/meta_d2.js';
 import { d2MetaUI } from './d2_meta_ui.js';
+import { liveopsUI } from './liveops_e1_ui.js';
+import { countUnclaimedLiveOps, getLoginStreakState, getDailyMissionState, getSeasonProgress } from '../config/liveops_e1.js';
 
 const TAB_BACKGROUNDS = {
   home: 'assets/ui/backgrounds/bg_modes.webp',
@@ -272,10 +274,14 @@ export class AppUI {
           </div>
         </div>
 
-        ${tdItem
-          ? `<div class="hangar-tip-strip td">⚡ ${t('testDriveActiveTag')}: <strong>${localizeName(tdItem)}</strong></div>`
-          : `<div class="hangar-tip-strip">${t('ftueBanner')}</div>`
-        }
+        ${(() => {
+          if (tdItem) return `<div class="hangar-tip-strip td">⚡ ${t('testDriveActiveTag')}: <strong>${localizeName(tdItem)}</strong></div>`;
+          const albSt = computeBonusCardStats(p?.bonusCards);
+          if (unlockedStage > 3 && albSt.ownedCount > 0) {
+            return `<div class="hangar-tip-strip">🃏 ${t('albumTitle')} (${albSt.ownedCount}/30): <strong dir="ltr">🔥+${albSt.dmgPct}% • 🛡+${albSt.hpPct}% • 🪙+${albSt.coinsPct}%</strong></div>`;
+          }
+          return `<div class="hangar-tip-strip">${t('ftueBanner')}</div>`;
+        })()}
       </div>
 
       <div class="d2-quick-bar">
@@ -292,6 +298,40 @@ export class AppUI {
           <small dir="ltr">${String(p?.cosmetics?.plate || 'SY-001')}</small>
         </button>
       </div>
+
+      ${(() => {
+        const nowMs = api.getTrustedNowMs();
+        const ls = getLoginStreakState(p, undefined);
+        const dm = getDailyMissionState(p, undefined);
+        const sp = getSeasonProgress(p);
+        const mReady = Object.keys(dm.progress || {}).length >= 0
+          ? [2, 12000, 100, 1, 1].filter((tgt, idx) => {
+              const ids = ['m_runs_2', 'm_meters_12k', 'm_coins_100', 'm_upgrade_1', 'm_win_1'];
+              return !dm.claimed[ids[idx]] && Number(dm.progress[ids[idx]] || 0) >= tgt;
+            }).length + (dm.bonusReady ? 1 : 0)
+          : 0;
+        let pReady = 0;
+        for (let lv = 1; lv <= sp.tier; lv++) {
+          if (!sp.claimedFree[`t${lv}`]) pReady++;
+          if (sp.vip && !sp.claimedVip[`t${lv}`]) pReady++;
+        }
+        return `
+          <div class="lo-home-strip">
+            <button class="lo-home-pill" id="btn-home-login">
+              <span>📅 ${t('loTabLogin')}</span>
+              ${ls.canClaim ? '<span class="lo-badge-dot">1</span>' : ''}
+            </button>
+            <button class="lo-home-pill" id="btn-home-missions">
+              <span>🎯 ${t('loTabMissions')}</span>
+              ${mReady > 0 ? `<span class="lo-badge-dot">${mReady}</span>` : ''}
+            </button>
+            <button class="lo-home-pill" id="btn-home-pass">
+              <span>🏆 ${t('loTabPass')} ${sp.tier}</span>
+              ${pReady > 0 ? `<span class="lo-badge-dot">${pReady}</span>` : ''}
+            </button>
+          </div>
+        `;
+      })()}
 
       <div class="chapter-carousel-card" style="background-image: linear-gradient(135deg, rgba(7,12,24,0.88), rgba(7,12,24,0.68)), url('${ch.roadAsset}')">
         <div class="carousel-head">
@@ -332,6 +372,10 @@ export class AppUI {
     document.getElementById('btn-home-album')?.addEventListener('click', () => d2MetaUI.openAlbumModal());
     document.getElementById('btn-home-crates')?.addEventListener('click', () => d2MetaUI.openCrateSelector());
     document.getElementById('btn-home-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
+    liveopsUI.setShamCashHandler((order) => this.shopUI.openShamCashModal(order));
+    document.getElementById('btn-home-login')?.addEventListener('click', () => liveopsUI.open('login'));
+    document.getElementById('btn-home-missions')?.addEventListener('click', () => liveopsUI.open('missions'));
+    document.getElementById('btn-home-pass')?.addEventListener('click', () => liveopsUI.open('pass'));
     document.getElementById('btn-home-cmd-jump')?.addEventListener('click', () => {
       audio.playClick();
       this.switchTab('commander');
