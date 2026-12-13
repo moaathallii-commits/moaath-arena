@@ -1,10 +1,11 @@
 {
-  "version": "2.3.0-b229",
+  "version": "2.4.5-b233",
   "voice_engine": "gemini-2.5-flash-preview-tts (v1beta)",
   "format": "mp3_mono_centered_mastered",
-  "file_count": 171,
-  "total_mb": 5.7,
+  "file_count": 172,
+  "total_mb": 5.57,
   "files": [
+    "assets/audio/bgm_boss.mp3",
     "assets/audio/bgm_combat.mp3",
     "assets/audio/bgm_menu.mp3",
     "assets/audio/sfx_boss_alarm.mp3",
@@ -176,5 +177,6 @@
     "assets/audio/voices/en/cmd_07_omega__win.mp3",
     "assets/audio/voices/en/raid_boss_01_ignis__enrage.mp3",
     "assets/audio/voices/en/raid_boss_01_ignis__intro.mp3"
-  ]
+  ],
+  "bgm_engine": "facebook/musicgen-small-cpu"
 }
