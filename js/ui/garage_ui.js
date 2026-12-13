@@ -434,6 +434,7 @@ export class GarageUI {
       }
     });
 
+    document.getElementById('btn-garage-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
     document.getElementById('btn-auto-equip')?.addEventListener('click', async () => {
       await api.autoEquipBest();
       this.selectedItemId = api.player?.equipped?.[this.slot] || this.selectedItemId;

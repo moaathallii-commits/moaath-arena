@@ -905,8 +905,8 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
-    targetSize: 1.24,
-    baseY: -0.02,
+    targetSize: 1.12,
+    baseY: -0.05,
     rotY: Math.PI,
     onAttached: ({ size, scale }) => {
       const yBarrel = Math.max(0.22, size.y * scale * 0.62);

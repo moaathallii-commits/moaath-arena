@@ -1579,7 +1579,7 @@ export class Game3D {
     };
     if (victory) {
       audio.playAnnouncer('victory');
-      if (this.loadout?.commander) setTimeout(() => audio.speakCommander(this.loadout.commander, 'win'), 1150);
+      if (this.loadout?.commander) setTimeout(() => audio.speakCommander(this.loadout.commander, 'win'), 2200);
     }
     bus.emit('run:end', result);
     this.onRunEnd?.(result);

@@ -329,6 +329,9 @@ export class AppUI {
       this.hangarRenderer.start(p, null);
     }
 
+    document.getElementById('btn-home-album')?.addEventListener('click', () => d2MetaUI.openAlbumModal());
+    document.getElementById('btn-home-crates')?.addEventListener('click', () => d2MetaUI.openCrateSelector());
+    document.getElementById('btn-home-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
     document.getElementById('btn-home-cmd-jump')?.addEventListener('click', () => {
       audio.playClick();
       this.switchTab('commander');

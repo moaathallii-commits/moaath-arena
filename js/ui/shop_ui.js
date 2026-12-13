@@ -115,6 +115,9 @@ export class ShopUI {
       if (el) { el.className = `form-msg ${ok ? 'ok' : 'err'}`; el.textContent = msg; }
     };
 
+    document.getElementById('btn-shop-open-crates')?.addEventListener('click', () => d2MetaUI.openCrateSelector());
+    document.getElementById('btn-shop-open-album')?.addEventListener('click', () => d2MetaUI.openAlbumModal());
+    document.getElementById('btn-shop-open-cos')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
     document.getElementById('btn-shop-en-1')?.addEventListener('click', async () => {
       try { await api.buyEnergy(1); audio.playUpgrade(); showToast(t('energyAddedOk'), true); this.render(); }
       catch (err) { showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message); }
