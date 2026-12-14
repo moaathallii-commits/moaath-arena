@@ -1,5 +1,5 @@
 /* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v2.4.8-b234';
+const CACHE_VERSION = 'ie-v2.4.9-b235';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const CORE_SHELL = [
   './css/liveops_e1.css',
   './css/aaa_overhaul_v245.css',
   './css/story_v248.css',
+  './css/v249_evolution.css',
   './vendor/three/three.module.min.js',
   './js/main.js',
   './js/core/event_bus.js',
@@ -22,6 +23,7 @@ const CORE_SHELL = [
   './js/config/meta_d2.js',
   './js/config/liveops_e1.js',
   './js/config/story_lore.js',
+  './js/config/enemy_evolution.js',
   './js/config/commanders.js',
   './js/net/api_client.js',
   './js/engine/asset_loader.js',

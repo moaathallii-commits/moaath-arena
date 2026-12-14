@@ -276,6 +276,11 @@ const DICT = {
     loVipActiveNote: 'مسار VIP للموسم الأول مفعّل بالكامل!',
     loTrackFree: 'مجاني',
     loTrackVip: 'مسار VIP',
+    floatConvoyAmbush: '🎁 كمين قافلة الغنائم!',
+    floatMlrsAlert: '🚀 تحذير: راجمة صواريخ!',
+    floatMineCryo: '❄ تباطؤ صقيع!',
+    floatMineEmp: '⚡ استنزاف توربو EMP!',
+    floatMineAcid: '☠ سحابة حمض!',
     langSwitch: 'English'
     },
   en: {
@@ -543,6 +548,11 @@ const DICT = {
     loVipActiveNote: 'Season 1 VIP Track Active!',
     loTrackFree: 'Free',
     loTrackVip: 'VIP Track',
+    floatConvoyAmbush: '🎁 LOOT CONVOY AMBUSH!',
+    floatMlrsAlert: '🚀 WARNING: MLRS SALVO!',
+    floatMineCryo: '❄ CRYO SLOW!',
+    floatMineEmp: '⚡ EMP TURBO DRAIN!',
+    floatMineAcid: '☠ ACID CLOUD!',
     langSwitch: 'العربية'
     }
     };

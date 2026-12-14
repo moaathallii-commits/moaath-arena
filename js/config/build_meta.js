@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '2.4.8',
-  versionCode: 234,
+  versionName: '2.4.9',
+  versionCode: 235,
   flavor: 'direct',
-  cacheTag: 'ie-v2.4.8-b234-dev',
-  engine: 'three-3d-boss-story-v248',
-  builtAt: '2026-12-14T10:00:00.000Z'
+  cacheTag: 'ie-v2.4.9-b235-dev',
+  engine: 'three-3d-7stage-enemy-evo-v249',
+  builtAt: '2026-12-14T10:30:00.000Z'
 });

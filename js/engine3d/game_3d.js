@@ -16,7 +16,8 @@ import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyPr
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
-import { IE_REGISTRY } from '../config/registry.js';
+import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
+import { resolveEnemyVariant, resolveEnemyProjectileByBiome } from '../config/enemy_evolution.js';
 import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { getUltCooldownForCast } from '../config/commanders.js';
@@ -36,7 +37,8 @@ const ENEMY_SPECS = {
   fuel_truck: { hp: 135, speed: 11, dmg: 28, coins: 7, rx: 1.18, rz: 2.15, fires: false, armored: true, explosive: true, fuelTanker: true },
   shield_carrier: { hp: 210, speed: 10.5, dmg: 22, coins: 8, rx: 1.15, rz: 1.85, fires: false, armored: true, shieldAura: true },
   suicide_drone:  { hp: 46,  speed: 14.5, dmg: 26, coins: 5, rx: 0.82, rz: 1.05, fires: false, airborne: false, suicide: true },
-  mortar_truck:   { hp: 185, speed: 10.0, dmg: 24, coins: 7, rx: 1.18, rz: 2.05, fires: true, fireRate: 2.85, armored: true, mortar: true },
+  mortar_truck: { hp: 185, speed: 10.0, dmg: 24, coins: 7, rx: 1.18, rz: 2.05, fires: true, fireRate: 2.85, armored: true, mortar: true },
+    mlrs_truck:   { hp: 195, speed: 9.8,  dmg: 22, coins: 9, rx: 1.18, rz: 2.10, fires: true, fireRate: 2.95, armored: true, mlrs: true },
   ally_rescue:    { hp: 9999, speed: 7.0, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
@@ -584,10 +586,12 @@ export class Game3D {
   async startStage(stageNum, playerState, runId = '') {
     this.isPrologue = false;
     this.stage = Math.max(1, Math.min(IE_REGISTRY.getMaxCampaignStage(), Number(stageNum) || 1));
-    const chapterNum = Math.ceil(this.stage / 5);
+    const chapterNum = Math.ceil(this.stage / STAGES_PER_CHAPTER);
     this.chapterCfg = IE_REGISTRY.getChapterSafe(chapterNum);
-    const subStage = ((this.stage - 1) % 5) + 1;
-    const preBossId = subStage === 5 ? this.chapterCfg.bossId : null;
+    const subStage = ((this.stage - 1) % STAGES_PER_CHAPTER) + 1;
+    const isFinalBossSub = subStage === STAGES_PER_CHAPTER;
+    this.isConvoyStage = subStage === 4;
+    const preBossId = isFinalBossSub ? this.chapterCfg.bossId : null;
     const eqPre = { ...(playerState?.equipped || {}) };
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
@@ -600,9 +604,9 @@ export class Game3D {
     this._setupPlayerFromState(playerState);
 
     this.meters = 0;
-    const isBossStage = subStage === 5;
+    const isBossStage = subStage === STAGES_PER_CHAPTER;
     const baseMeters = this.chapterCfg.targetMeters || 3750;
-    this.targetMeters = Math.round(isBossStage ? baseMeters * 0.68 : baseMeters * (0.62 + subStage * 0.025));
+    this.targetMeters = Math.round(isBossStage ? baseMeters * 0.66 : baseMeters * (0.58 + subStage * 0.022));
 
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
     this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
@@ -619,7 +623,7 @@ export class Game3D {
     this.ultChargeSec = 0; this.ultReady = false;
     this.spawnTimer = 0.6; this.waveCount = 0;
 
-    this.bossId = subStage === 5 ? this.chapterCfg.bossId : null;
+    this.bossId = subStage === STAGES_PER_CHAPTER ? this.chapterCfg.bossId : null;
 
     this.running = true; this.paused = false;
     audio.startCombatMusic(false);
@@ -1281,12 +1285,14 @@ export class Game3D {
     const x = LANE_CENTERS_3D[Math.max(0, Math.min(3, laneIdx))];
     if (!this._isLaneClear(x, zOffset, 8.8)) return;
     const spec = ENEMY_SPECS[typeKey];
-    const rig = buildEnemyRig3D(typeKey);
+    const chNum = this.chapterCfg?.chapter || 1;
+    const variantCfg = resolveEnemyVariant(typeKey, chNum);
+    const rig = buildEnemyRig3D(typeKey, variantCfg);
     rig.root.position.set(x, 0, zOffset);
     this.entityGroup.add(rig.root);
 
-    const sub = ((Math.max(1, this.stage) - 1) % 5) + 1;
-    const hpScale = this.isPrologue ? 2.8 : (this.chapterCfg?.hpScale || 1.0) * (1 + (sub - 1) * 0.13);
+    const sub = ((Math.max(1, this.stage) - 1) % STAGES_PER_CHAPTER) + 1;
+    const hpScale = this.isPrologue ? 2.8 : (this.chapterCfg?.hpScale || 1.0) * (1 + (sub - 1) * 0.09);
     const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale);
 
     const isRescue = Boolean(spec.rescue);
@@ -1294,15 +1300,23 @@ export class Game3D {
     if (isHostile) this.enemiesSpawned += 1;
     if (isRescue) this.rescuesSpawned += 1;
 
+    const effFires = Boolean(spec.fires || variantCfg?.fires);
+    const effFireRate = variantCfg?.fireRate || spec.fireRate || 2.2;
+    const effSpeed = spec.speed * (variantCfg?.speedMult || 1.0);
+
     this.enemies.push({
-      active: true, typeKey, rig, x, z: zOffset, laneIdx,
-      hp: maxHp, maxHp, speed: spec.speed, dmg: spec.dmg, coins: spec.coins,
+      active: true, typeKey, variantCfg, rig, x, z: zOffset, laneIdx,
+      hp: maxHp, maxHp, speed: effSpeed, dmg: spec.dmg, coins: spec.coins,
       rx: spec.rx, rz: spec.rz,
-      fires: Boolean(spec.fires), fireTimer: 0.9 + Math.random() * 1.1, fireRate: spec.fireRate || 2.2,
+      fires: effFires, fireTimer: 0.85 + Math.random() * 1.05, fireRate: effFireRate,
       civilian: Boolean(spec.civilian), armored: Boolean(spec.armored),
       lootCarrier: Boolean(spec.lootCarrier), airborne: Boolean(spec.airborne),
-      explosive: Boolean(spec.explosive), fuelTanker: Boolean(spec.fuelTanker),
-      shieldAura: Boolean(spec.shieldAura), suicide: Boolean(spec.suicide), mortar: Boolean(spec.mortar),
+      explosive: Boolean(spec.explosive || variantCfg?.effect === 'magma'),
+      fuelTanker: Boolean(spec.fuelTanker),
+      shieldAura: Boolean(spec.shieldAura), suicide: Boolean(spec.suicide),
+      mortar: Boolean(spec.mortar), mlrs: Boolean(spec.mlrs),
+      mineEffect: variantCfg?.effect || null,
+      hover: Boolean(variantCfg?.hover),
       suicideState: spec.suicide ? 'approach' : '', suicideTimer: 0.65,
       destructible: Boolean(spec.destructible), rescue: isRescue,
       rescueProgress: 0, rescued: false,
@@ -1324,11 +1338,29 @@ export class Game3D {
       return;
     }
 
+    if (this.isConvoyStage && this.waveCount === 2) {
+      this._addFloat3D(0, 3.0, -12, t('floatConvoyAmbush'), '#facc15', false);
+    }
+    if (this.isConvoyStage && this.waveCount % 3 === 0) {
+      const cLane = 1 + (this.waveCount % 2);
+      this._spawnEnemy('loot_truck', cLane, -72);
+      this._spawnEnemy('car', cLane === 1 ? 2 : 1, -78);
+      this._spawnEnemy('bike', 0, -84);
+      return;
+    }
     if (this.waveCount % 5 === 0) {
       const cLane = 1 + (this.waveCount % 2);
       this._spawnEnemy('loot_truck', cLane, -74);
       this._spawnEnemy('bike', 0, -84);
       this._spawnEnemy('bike', 3, -84);
+      return;
+    }
+    // Tactical MLRS Rocket Truck Ambush (Chapter 2+ or Wave 2+!)
+    if (this.waveCount % 4 === 0 && ((this.chapterCfg?.chapter || 1) >= 2 || this.wavePhase >= 2)) {
+      const rLane = 1 + (this.waveCount % 2);
+      this._spawnEnemy('mlrs_truck', rLane, -72);
+      this._spawnEnemy('mine', rLane === 1 ? 3 : 0, -76);
+      this._spawnEnemy('bike', rLane === 1 ? 0 : 3, -82);
       return;
     }
 
@@ -2513,7 +2545,8 @@ export class Game3D {
           e.fireTimer = e.fireRate;
           const dx = this.px - e.x, dz = Math.max(4, this.pz - e.z);
           const len = Math.hypot(dx, dz);
-          const eKey = resolveEnemyProjectileKey(e.typeKey);
+          const chNum = this.chapterCfg?.chapter || 1;
+          const eKey = resolveEnemyProjectileByBiome(e.typeKey, chNum, e.variantCfg) || resolveEnemyProjectileKey(e.typeKey);
           if (e.mortar) {
             // Arcing Heavy Mortar Shell with 0.95s Pulsing Crimson Warning Reticle!
             const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (Math.random() - 0.5) * 1.4));
@@ -2538,12 +2571,41 @@ export class Game3D {
                 damage: e.dmg * 0.42, colorHex: 0xf43f5e, spriteKey: eKey, scale: 1.08
               });
             }
+          } else if (e.mlrs) {
+            // Staggered MLRS Rocket Salvo (covers 2-3 lanes while ALWAYS keeping a fair dodge corridor!)
+            const salvoCnt = e.variantCfg?.salvoCount || 3;
+            const colHex = e.variantCfg?.projColor || 0xf97316;
+            audio.playSideShot();
+            for (let k = 0; k < salvoCnt; k++) {
+              const spreadAng = (k - (salvoCnt - 1) * 0.5) * 0.22;
+              this.vfx.spawnEnemyOrb({
+                x: e.x + (k - (salvoCnt - 1) * 0.5) * 0.55,
+                y: 1.55,
+                z: e.z + 1.2 - k * 0.65,
+                vx: Math.sin(spreadAng) * 18.5,
+                vz: Math.cos(spreadAng) * (20.5 + k * 1.4),
+                damage: e.dmg * 0.52,
+                colorHex: colHex,
+                spriteKey: eKey,
+                scale: 1.18
+              });
+            }
+          } else if (e.variantCfg?.twinShot) {
+            // Twin-barrel commando / royal rift interceptors!
+            for (const ox of [-0.46, 0.46]) {
+              this.vfx.spawnEnemyOrb({
+                x: e.x + ox, y: 0.98, z: e.z + 1.35,
+                vx: (dx / len) * 21.5, vz: (dz / len) * 21.5,
+                damage: e.dmg * 0.36, colorHex: e.variantCfg?.accentHex || 0xf43f5e, spriteKey: eKey,
+                scale: 1.02
+              });
+            }
           } else {
-            const spd = e.typeKey === 'truck' ? 23 : 21.5;
+            const spd = e.typeKey === 'truck' ? 23 : (e.typeKey === 'bike' ? 23.5 : 21.5);
             this.vfx.spawnEnemyOrb({
               x: e.x, y: 0.95, z: e.z + 1.35,
               vx: (dx / len) * spd, vz: (dz / len) * spd,
-              damage: e.dmg * 0.55, colorHex: 0xf43f5e, spriteKey: eKey,
+              damage: e.dmg * 0.55, colorHex: e.variantCfg?.accentHex || 0xf43f5e, spriteKey: eKey,
               scale: e.typeKey === 'truck' ? 1.22 : 1.05
             });
           }
@@ -3138,12 +3200,23 @@ export class Game3D {
         if (e.civilian) {
           e.active = false;
           disposeDisposable(e.rig.root);
-    this.entityGroup.remove(e.rig.root);
+          this.entityGroup.remove(e.rig.root);
           this.vfx.spawnExplosion(e.x, 0.8, e.z, 0xef4444, false);
         } else {
+          if (e.typeKey === 'mine' && e.mineEffect) {
+            if (e.mineEffect === 'emp') {
+              this.nitro = Math.max(0, this.nitro - 24);
+              this._addFloat3D(this.px, 2.2, this.pz, t('floatMineEmp'), '#c084fc', false);
+            } else if (e.mineEffect === 'cryo') {
+              this.nitroActive = false;
+              this._addFloat3D(this.px, 2.2, this.pz, t('floatMineCryo'), '#38bdf8', false);
+            } else if (e.mineEffect === 'acid') {
+              this._addFloat3D(this.px, 2.2, this.pz, t('floatMineAcid'), '#4ade80', false);
+            }
+          }
           this._killEnemy(e);
         }
-        this._takePlayerDamage(dmg);
+        this._takePlayerDamage(dmg + (e.mineEffect === 'acid' ? 8 : 0));
         if (!this.running || this.paused) return;
       }
     }

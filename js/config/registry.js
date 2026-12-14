@@ -7,6 +7,8 @@
  */
 import { bus } from '../core/event_bus.js';
 
+export const STAGES_PER_CHAPTER = 7;
+
 class ContentRegistry {
   constructor() {
     this.items = new Map();
@@ -100,7 +102,8 @@ class ContentRegistry {
   getAllCommanders() { return Array.from(this.commanders.values()); }
   getChapterSafe(ch) { return this.chapters.get(ch) || this.chapters.get(1); }
   getAllChapters() { return Array.from(this.chapters.values()).sort((a, b) => a.chapter - b.chapter); }
-    getMaxCampaignStage() { return Math.max(5, this.chapters.size * 5); }
+    getMaxCampaignStage() { return Math.max(STAGES_PER_CHAPTER, this.chapters.size * STAGES_PER_CHAPTER); }
+      getMaxStage() { return this.getMaxCampaignStage(); }
   getBossSafe(id) { return (id && this.bosses.get(id)) || this.bosses.get('boss_01_juggernaut'); }
 }
 

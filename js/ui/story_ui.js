@@ -1,8 +1,11 @@
 /**
- * Infinite Evolution — Story Briefing & 25-Chapter Saga Map Controller (v2.4.8 Build #234)
+ * Infinite Evolution — Full-Screen 9:16 Portrait Story Cutscene & 25-Chapter Saga Map (v2.4.9 Build #235)
+ * Aligned 100% with live #modal-story-briefing DOM & story_lore.js exports (SAGA_ARCS, CHAPTER_LORE_25, BOOK_TWO_TEASER).
+ * - Renders vertical 9:16 key art (assets/story/story_act_01..05_portrait.webp) full-screen on mobile!
+ * - Uses STAGES_PER_CHAPTER = 7 (14 Ch = 98 Stages, 25 Ch = 175 Stages) + Chapter 25 Open-Ended Core Escape Cutscene!
  */
 import { t, getLang, localizeName } from '../config/i18n.js';
-import { IE_REGISTRY } from '../config/registry.js';
+import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
 import {
   SAGA_ARCS, CHAPTER_LORE_25, BOOK_TWO_TEASER,
   getChapterStory, getSagaArcForChapter, markChapterBriefingSeen
@@ -10,15 +13,37 @@ import {
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 
+const ACT_PORTRAIT_ASSETS = Object.freeze({
+  1: 'assets/story/story_act_01_portrait.webp',
+  2: 'assets/story/story_act_02_portrait.webp',
+  3: 'assets/story/story_act_03_portrait.webp',
+  4: 'assets/story/story_act_04_portrait.webp',
+  5: 'assets/story/story_act_05_portrait.webp',
+  finale: 'assets/story/story_finale_escape_portrait.webp'
+});
+
+const ACT_FALLBACK_GRADIENTS = Object.freeze({
+  1: 'radial-gradient(circle at 50% 22%, rgba(245,158,11,0.45), rgba(12,18,36,0.98) 70%)',
+  2: 'radial-gradient(circle at 50% 22%, rgba(14,165,233,0.42), rgba(8,16,30,0.98) 70%)',
+  3: 'radial-gradient(circle at 50% 22%, rgba(168,85,247,0.48), rgba(10,10,32,0.98) 70%)',
+  4: 'radial-gradient(circle at 50% 22%, rgba(244,63,94,0.46), rgba(14,8,24,0.98) 70%)',
+  5: 'radial-gradient(circle at 50% 22%, rgba(250,204,21,0.46), rgba(16,8,28,0.98) 70%)',
+  finale: 'radial-gradient(circle at 50% 24%, rgba(250,204,21,0.52), rgba(59,7,100,0.92) 48%, rgba(5,7,18,0.99) 82%)'
+});
+
 class StoryUI {
   constructor() {
-    this.viewMode = 'briefing'; // briefing | saga
+    this.viewMode = 'briefing'; // briefing | saga | finale
     this.currentChapter = 1;
     this.onDeployCallback = null;
   }
 
+  _getModal() {
+    return document.getElementById('modal-story-briefing') || document.getElementById('modal-story');
+  }
+
   openChapterBriefing(chapterNum, onDeploy = null) {
-    const modal = document.getElementById('modal-story-briefing');
+    const modal = this._getModal();
     if (!modal) {
       if (onDeploy) onDeploy();
       return;
@@ -33,7 +58,7 @@ class StoryUI {
   }
 
   openSagaMap(chapterNum = 1) {
-    const modal = document.getElementById('modal-story-briefing');
+    const modal = this._getModal();
     if (!modal) return;
     this.currentChapter = Math.max(1, Math.min(25, Number(chapterNum) || 1));
     this.viewMode = 'saga';
@@ -43,124 +68,186 @@ class StoryUI {
     modal.classList.remove('hidden');
   }
 
+  openFinaleCoreEscape() {
+    const modal = this._getModal();
+    if (!modal) return;
+    this.currentChapter = 25;
+    this.viewMode = 'finale';
+    this.onDeployCallback = null;
+    audio.playClick();
+    this.render();
+    modal.classList.remove('hidden');
+  }
+
   close(triggerDeploy = false) {
-    document.getElementById('modal-story-briefing')?.classList.add('hidden');
+    const modal = this._getModal();
+    modal?.classList.remove('story-fs-mode');
+    modal?.classList.add('hidden');
     const cb = this.onDeployCallback;
     this.onDeployCallback = null;
     if (triggerDeploy && typeof cb === 'function') cb();
   }
 
   render() {
+    const modal = this._getModal();
     const body = document.getElementById('story-modal-body');
     const titleEl = document.getElementById('story-modal-title');
     const deployBtn = document.getElementById('btn-story-deploy');
     const closeBtn = document.getElementById('btn-story-close');
-    if (!body) return;
+    if (!body || !modal) return;
 
     const isAr = getLang() !== 'en';
     const lore = getChapterStory(this.currentChapter);
     const arc = getSagaArcForChapter(this.currentChapter);
     const unlockedStage = Math.max(1, Number(api.player?.campaignStage || 1));
-    const unlockedCh = Math.ceil(unlockedStage / 5);
+    const unlockedCh = Math.ceil(unlockedStage / STAGES_PER_CHAPTER);
     const playableCount = IE_REGISTRY.getAllChapters().length;
 
+    // 1. FULL-SCREEN 9:16 PORTRAIT BRIEFING CUTSCENE
+    if (this.viewMode === 'briefing') {
+      modal.classList.add('story-fs-mode');
+      const cmd = IE_REGISTRY.getCommanderSafe(lore.speaker);
+      const chCfg = this.currentChapter <= playableCount ? IE_REGISTRY.getChapterSafe(this.currentChapter) : null;
+      const bossCfg = chCfg ? IE_REGISTRY.getBossSafe(chCfg.bossId) : null;
+      const artSrc = ACT_PORTRAIT_ASSETS[arc.num] || ACT_PORTRAIT_ASSETS[1];
+      const fbGrad = ACT_FALLBACK_GRADIENTS[arc.num] || ACT_FALLBACK_GRADIENTS[1];
+      const hasDeploy = typeof this.onDeployCallback === 'function';
+
+      body.innerHTML = `
+        <div class="story-fs-scene" style="background:${fbGrad}">
+          <img class="story-fs-art" src="${artSrc}" alt="" onerror="this.style.display='none'" />
+          <div class="story-fs-top-bar">
+            <span class="story-fs-act-chip" style="border-color:${arc.color};color:${arc.color}">
+              ${isAr ? arc.titleAr : arc.titleEn}
+            </span>
+            <button class="story-fs-skip" id="btn-story-fs-skip">
+              ${hasDeploy ? (isAr ? 'تخطي ⏭' : 'Skip ⏭') : `✕ ${t('close')}`}
+            </button>
+          </div>
+
+          <div class="story-fs-overlay">
+            <div class="story-fs-ch-tag">
+              ${isAr ? `الفصل ${lore.chapter} / 25 • ${STAGES_PER_CHAPTER} مراحل (الزعيم في المرحلة ${lore.chapter * STAGES_PER_CHAPTER})` : `CHAPTER ${lore.chapter} / 25 • ${STAGES_PER_CHAPTER} STAGES (BOSS @ STAGE ${lore.chapter * STAGES_PER_CHAPTER})`}
+            </div>
+            <div class="story-cmd-row">
+              <img class="story-cmd-av" src="${cmd?.avatar || 'assets/commanders/avatars/av_cmd_01.webp'}" alt="" />
+              <div class="story-cmd-meta">
+                <strong>${isAr ? lore.sectorAr : lore.sectorEn}</strong>
+                <small class="gold">☠ ${bossCfg ? localizeName(bossCfg) : (isAr ? 'تهديد الصدع القادم' : 'Upcoming Rift Threat')}</small>
+              </div>
+              ${bossCfg?.asset ? `<img class="story-boss-thumb" src="${bossCfg.asset}" alt="" />` : ''}
+            </div>
+            <p class="story-brief-txt">${isAr ? lore.briefAr : lore.briefEn}</p>
+            <div class="story-radio-quote">🎙️ ${cmd ? localizeName(cmd).split('-')[0].trim() + ': ' : ''}«${isAr ? lore.quoteAr : lore.quoteEn}»</div>
+
+            <div class="story-actions-row" style="margin-top:8px">
+              <button class="btn-3d btn-3d-gold" id="btn-story-fs-go">
+                ${hasDeploy ? (isAr ? '▶ انطلق للمهمة' : '▶ Deploy Now') : `✓ ${t('close')}`}
+              </button>
+              <button class="btn-3d btn-3d-cyan" id="btn-story-fs-saga">
+                🗺️ ${isAr ? 'خريطة 25 فصلاً' : '25-Ch Saga'}
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('btn-story-fs-go')?.addEventListener('click', () => {
+        audio.playClick();
+        this.close(hasDeploy);
+      });
+      document.getElementById('btn-story-fs-skip')?.addEventListener('click', () => {
+        audio.playClick();
+        this.close(hasDeploy);
+      });
+      document.getElementById('btn-story-fs-saga')?.addEventListener('click', () => {
+        audio.playClick();
+        this.viewMode = 'saga';
+        this.render();
+      });
+      return;
+    }
+
+    // 2. FULL-SCREEN 9:16 CHAPTER 25 CORE ESCAPE FINALE
+    if (this.viewMode === 'finale') {
+      modal.classList.add('story-fs-mode');
+      body.innerHTML = `
+        <div class="story-fs-scene" style="background:${ACT_FALLBACK_GRADIENTS.finale}">
+          <img class="story-fs-art" src="${ACT_PORTRAIT_ASSETS.finale}" alt="" onerror="this.style.display='none'" />
+          <div class="story-fs-top-bar">
+            <span class="story-fs-act-chip" style="border-color:#facc15;color:#facc15">
+              ⚡ ${isAr ? BOOK_TWO_TEASER.titleAr : BOOK_TWO_TEASER.titleEn}
+            </span>
+            <button class="story-fs-skip" id="btn-story-fs-skip">✕ ${t('close')}</button>
+          </div>
+
+          <div class="story-fs-overlay finale-overlay">
+            <div class="sf-core-orb">⚡</div>
+            <p class="climax-threat">${isAr ? BOOK_TWO_TEASER.emperorThreatAr : BOOK_TWO_TEASER.emperorThreatEn}</p>
+            <p class="climax-reply">${isAr ? BOOK_TWO_TEASER.omegaReplyAr : BOOK_TWO_TEASER.omegaReplyEn}</p>
+            <div class="climax-badge">👑 ${isAr ? BOOK_TWO_TEASER.rewardTitleAr : BOOK_TWO_TEASER.rewardTitleEn}</div>
+            <button class="btn-3d btn-3d-gold" style="width:100%;margin-top:8px" id="btn-story-fs-go">${t('close')}</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('btn-story-fs-go')?.addEventListener('click', () => this.close(false));
+      document.getElementById('btn-story-fs-skip')?.addEventListener('click', () => this.close(false));
+      return;
+    }
+
+    // 3. 25-CHAPTER SAGA ROADMAP MODAL CARD
+    modal.classList.remove('story-fs-mode');
     if (titleEl) {
-      titleEl.textContent = this.viewMode === 'saga'
-        ? (isAr ? '📖 ملحمة الصدع الحديدي (25 فصلاً)' : '📖 The Iron Rift Saga (25 Chapters)')
-        : `📡 ${isAr ? arc.titleAr : arc.titleEn}`;
+      titleEl.textContent = isAr ? '📖 ملحمة الصدع الحديدي (25 فصلاً • 175 مرحلة)' : '📖 The Iron Rift Saga (25 Ch • 175 Stages)';
     }
 
     const tabsHtml = `
       <div class="story-tabs-row">
-        <button class="story-tab-btn ${this.viewMode === 'briefing' ? 'active' : ''}" data-st-mode="briefing">
+        <button class="story-tab-btn" data-st-mode="briefing">
           📡 ${isAr ? `إحاطة الفصل ${this.currentChapter}` : `Chapter ${this.currentChapter} Briefing`}
         </button>
-        <button class="story-tab-btn ${this.viewMode === 'saga' ? 'active' : ''}" data-st-mode="saga">
+        <button class="story-tab-btn active" data-st-mode="saga">
           🗺️ ${isAr ? 'خريطة الـ 25 فصلاً' : '25-Chapter Saga'}
         </button>
       </div>
     `;
 
-    let innerHtml = '';
-    if (this.viewMode === 'briefing') {
-      const cmd = IE_REGISTRY.getCommanderSafe(lore.speaker);
-      const chCfg = this.currentChapter <= playableCount ? IE_REGISTRY.getChapterSafe(this.currentChapter) : null;
-      const bossCfg = chCfg ? IE_REGISTRY.getBossSafe(chCfg.bossId) : null;
-      const roadImg = chCfg?.roadAsset || 'assets/roads/road_14_orbital_highway.webp';
-
-      innerHtml = `
-        <div class="story-banner" style="background-image: linear-gradient(135deg, rgba(6,11,24,0.86), rgba(6,11,24,0.62)), url('${roadImg}'); border-color:${arc.color}">
-          <span class="story-arc-pill" style="background:${arc.color}">${isAr ? `الفصل ${lore.chapter} / 25` : `Chapter ${lore.chapter} / 25`}</span>
-          <h3>${isAr ? lore.sectorAr : lore.sectorEn}</h3>
-          <p class="story-brief-text">${isAr ? lore.briefAr : lore.briefEn}</p>
-        </div>
-
-        <div class="story-comms-card">
-          <img src="${cmd?.avatar || 'assets/commanders/avatars/av_cmd_01.webp'}" alt="" />
-          <div>
-            <strong class="gold">${cmd ? localizeName(cmd).split('-')[0].trim() : ''}</strong>
-            <p>«${isAr ? lore.quoteAr : lore.quoteEn}»</p>
-          </div>
-        </div>
-
-        ${bossCfg ? `
-          <div class="story-boss-intel">
-            <img src="${bossCfg.asset}" alt="" />
-            <div>
-              <small class="cyan">${isAr ? 'تهديد القطاع (المرحلة ' + (lore.chapter * 5) + ')' : 'Sector Threat (Stage ' + (lore.chapter * 5) + ')'}</small>
-              <strong>☠ ${localizeName(bossCfg)}</strong>
-            </div>
-          </div>
-        ` : `
-          <div class="story-boss-intel soon">
-            <div style="font-size:26px">🌌</div>
-            <div>
-              <small class="gold">${isAr ? 'توسعة قادمة — الكتاب الأول' : 'Upcoming Expansion — Book I'}</small>
-              <strong>${isAr ? 'الفصول 15–25 تُفتح تدريجياً مع الزعماء الجدد' : 'Chapters 15–25 unlock progressively with new bosses'}</strong>
-            </div>
-          </div>
-        `}
-      `;
-    } else {
-      const arcsHtml = SAGA_ARCS.map((a) => {
-        const chs = CHAPTER_LORE_25.filter((c) => c.arc === a.num);
-        const rows = chs.map((c) => {
-          const isPlayable = c.chapter <= playableCount;
-          const isDone = isPlayable && unlockedStage > c.chapter * 5;
-          const isCur = isPlayable && c.chapter === unlockedCh;
-          const status = !isPlayable
-            ? (isAr ? 'قريباً' : 'Soon')
-            : (isDone ? '✓' : (isCur ? (isAr ? 'الآن' : 'NOW') : '🔒'));
-          return `
-            <button class="saga-ch-row ${isPlayable ? 'playable' : 'soon'} ${isCur ? 'cur' : ''} ${isDone ? 'done' : ''}" data-pick-lore="${c.chapter}">
-              <span class="sch-num" dir="ltr">${c.chapter}</span>
-              <span class="sch-name">${isAr ? c.sectorAr.replace(/^القطاع \d+ — /, '') : c.sectorEn.replace(/^Sector \d+ — /, '')}</span>
-              <span class="sch-st">${status}</span>
-            </button>
-          `;
-        }).join('');
+    const arcsHtml = SAGA_ARCS.map((a) => {
+      const chs = CHAPTER_LORE_25.filter((c) => c.arc === a.num);
+      const rows = chs.map((c) => {
+        const isPlayable = c.chapter <= playableCount;
+        const isDone = isPlayable && unlockedStage > c.chapter * STAGES_PER_CHAPTER;
+        const isCur = isPlayable && c.chapter === unlockedCh;
+        const status = !isPlayable
+          ? (isAr ? 'قريباً' : 'Soon')
+          : (isDone ? '✓' : (isCur ? (isAr ? 'الآن' : 'NOW') : '🔒'));
         return `
-          <div class="saga-arc-box" style="border-color:${a.color}55">
-            <div class="saga-arc-head" style="color:${a.color}">${isAr ? a.titleAr : a.titleEn}</div>
-            <div class="saga-ch-list">${rows}</div>
-          </div>
+          <button class="saga-ch-row ${isPlayable ? 'playable' : 'soon'} ${isCur ? 'cur' : ''} ${isDone ? 'done' : ''}" data-pick-lore="${c.chapter}">
+            <span class="sch-num" dir="ltr">${c.chapter}</span>
+            <span class="sch-name">${isAr ? c.sectorAr.replace(/^القطاع \d+ — /, '') : c.sectorEn.replace(/^Sector \d+ — /, '')}</span>
+            <span class="sch-st">${status}</span>
+          </button>
         `;
       }).join('');
-
-      innerHtml = `
-        <div class="saga-roadmap-scroll">
-          ${arcsHtml}
-          <div class="saga-climax-card">
-            <div class="gold" style="font-weight:900;font-size:12.5px">🌌 ${isAr ? BOOK_TWO_TEASER.titleAr : BOOK_TWO_TEASER.titleEn}</div>
-            <p class="climax-threat">${isAr ? BOOK_TWO_TEASER.emperorThreatAr : BOOK_TWO_TEASER.emperorThreatEn}</p>
-            <p class="climax-reply">${isAr ? BOOK_TWO_TEASER.omegaReplyAr : BOOK_TWO_TEASER.omegaReplyEn}</p>
-            <div class="climax-badge">👑 ${isAr ? BOOK_TWO_TEASER.rewardTitleAr : BOOK_TWO_TEASER.rewardTitleEn}</div>
-          </div>
+      return `
+        <div class="saga-arc-box" style="border-color:${a.color}55">
+          <div class="saga-arc-head" style="color:${a.color}">${isAr ? a.titleAr : a.titleEn}</div>
+          <div class="saga-ch-list">${rows}</div>
         </div>
       `;
-    }
+    }).join('');
 
-    body.innerHTML = tabsHtml + innerHtml;
+    body.innerHTML = tabsHtml + `
+      <div class="saga-roadmap-scroll">
+        ${arcsHtml}
+        <div class="saga-climax-card">
+          <div class="gold" style="font-weight:900;font-size:12.5px">🌌 ${isAr ? BOOK_TWO_TEASER.titleAr : BOOK_TWO_TEASER.titleEn}</div>
+          <p class="climax-threat">${isAr ? BOOK_TWO_TEASER.emperorThreatAr : BOOK_TWO_TEASER.emperorThreatEn}</p>
+          <p class="climax-reply">${isAr ? BOOK_TWO_TEASER.omegaReplyAr : BOOK_TWO_TEASER.omegaReplyEn}</p>
+          <div class="climax-badge">👑 ${isAr ? BOOK_TWO_TEASER.rewardTitleAr : BOOK_TWO_TEASER.rewardTitleEn}</div>
+        </div>
+      </div>
+    `;
 
     body.querySelectorAll('[data-st-mode]').forEach((b) => {
       b.addEventListener('click', () => {

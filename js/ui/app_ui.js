@@ -6,7 +6,7 @@
  */
 import { bus } from '../core/event_bus.js';
 import { t, toggleLang, localizeName } from '../config/i18n.js';
-import { IE_REGISTRY } from '../config/registry.js';
+import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
 import { calcUpgradeCost } from '../config/catalog.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
@@ -193,7 +193,7 @@ export class AppUI {
     } else if (this.selectedStage > unlockedStage) {
       this.selectedStage = unlockedStage;
     }
-    this.viewChapter = Math.ceil(this.selectedStage / 5);
+    this.viewChapter = Math.ceil(this.selectedStage / STAGES_PER_CHAPTER);
 
     // Update Clean 3-Element Top Bar
     const cmd = IE_REGISTRY.getCommanderSafe(p?.equipped?.commander);
@@ -203,7 +203,7 @@ export class AppUI {
     if (nameEl) nameEl.textContent = p?.displayName || 'بطل الطريق';
     const subEl = document.getElementById('top-player-sub');
     const maxCh = Math.max(1, IE_REGISTRY.getAllChapters().length || 3);
-    const curCh = Math.min(maxCh, Math.max(1, Math.ceil(unlockedStage / 5)));
+    const curCh = Math.min(maxCh, Math.max(1, Math.ceil(unlockedStage / STAGES_PER_CHAPTER)));
     if (subEl) subEl.textContent = `${t('chapterLabel')} ${curCh} • ${p?.isGuest ? t('accountGuest') : t('accountRegistered')}`;
 
     const coinsEl = document.getElementById('top-coins');
@@ -246,16 +246,17 @@ export class AppUI {
     const car = IE_REGISTRY.getItemSafe(p?.equipped?.car, 'car');
     const tdItem = p?.activeTestDrive?.itemId ? IE_REGISTRY.items.get(p.activeTestDrive.itemId) : null;
 
-    const startStage = (ch.chapter - 1) * 5 + 1;
-    const stagePills = [0, 1, 2, 3, 4].map((offset) => {
+    const startStage = (ch.chapter - 1) * STAGES_PER_CHAPTER + 1;
+    const stagePills = [0, 1, 2, 3, 4, 5, 6].map((offset) => {
       const s = startStage + offset;
       const unlocked = s <= unlockedStage;
-      const isBoss = offset === 4;
+      const isBoss = offset === STAGES_PER_CHAPTER - 1;
+      const isConvoy = offset === 3;
       const active = s === this.selectedStage;
       return `
-        <button class="stage-pill-3d ${unlocked ? 'unlocked' : 'locked'} ${active ? 'selected' : ''} ${isBoss ? 'boss' : ''}"
-                data-stage="${s}" ${unlocked ? '' : 'disabled'}>
-          ${isBoss ? '<span class="skull">☠</span>' : ''}${s}
+        <button class="stage-pill-3d ${unlocked ? 'unlocked' : 'locked'} ${active ? 'selected' : ''} ${isBoss ? 'boss' : ''} ${isConvoy ? 'convoy' : ''}"
+          data-stage="${s}" ${unlocked ? '' : 'disabled'}>
+          ${isBoss ? '<span class="skull">☠</span>' : (isConvoy ? '<span class="convoy-ico">🎁</span>' : '')}${s}
         </button>
       `;
     }).join('');
@@ -359,7 +360,7 @@ export class AppUI {
           <button class="btn-ch-story" id="btn-home-story">📖 ${document.documentElement.lang === 'en' ? 'Story 25' : 'القصة 25'}</button>
         </div>
 
-        <div class="stage-row">${stagePills}</div>
+        <div class="stage-row stages-7">${stagePills}</div>
       </div>
 
       <button class="btn-3d btn-3d-launch" id="btn-launch-stage">
@@ -413,7 +414,7 @@ export class AppUI {
       storyUI.openChapterBriefing(this.viewChapter, null);
     });
     document.getElementById('btn-launch-stage')?.addEventListener('click', () => {
-      const targetCh = Math.ceil(this.selectedStage / 5);
+      const targetCh = Math.ceil(this.selectedStage / STAGES_PER_CHAPTER);
       if (!hasSeenChapterBriefing(targetCh)) {
         storyUI.openChapterBriefing(targetCh, () => this.launchStage(this.selectedStage));
       } else {
@@ -632,8 +633,8 @@ export class AppUI {
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {
-      const ch = Math.ceil((runRes.stage || 1) / 5);
-      const sub = (((runRes.stage || 1) - 1) % 5) + 1;
+      const ch = Math.ceil((runRes.stage || 1) / STAGES_PER_CHAPTER);
+      const sub = (((runRes.stage || 1) - 1) % STAGES_PER_CHAPTER) + 1;
       const stageClearBonus = runRes.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
       const collected = (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0);
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
@@ -651,6 +652,9 @@ export class AppUI {
       };
       this.hud.showResult(runRes, optimistic);
       api.submitRun(runRes).catch(() => {});
+      if (runRes.victory && runRes.stage === 175 && runRes.bossDefeated) {
+        setTimeout(() => storyUI.openFinaleCoreEscape(), 1400);
+      }
     };
     try {
       await this.game.startStage(stageNum, api.player, runId);

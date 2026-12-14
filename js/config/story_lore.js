@@ -214,8 +214,8 @@ export const CHAPTER_LORE_25 = Object.freeze([
   {
     chapter: 25, arc: 5, active: false, speaker: 'cmd_07_omega', bossId: 'boss_24_rift_emperor',
     sectorAr: 'القطاع 25 — عرش الصدع الأبدي (الذروة الكبرى)', sectorEn: 'Sector 25 — Throne of the Eternal Rift (Finale)',
-    briefAr: 'المواجهة الحاسمة للكتاب الأول أمام «إمبراطور الصدع — نواة أوميغا العليا» في المرحلة 125! وعند سقوط هيكله العملاق، تنفصل النواة الحيّة وتفتح بوابة نحو القطاع 26 متوعدة بالعودة!',
-    briefEn: 'Book I Grand Finale at Stage 125 against the Rift Emperor! Upon shattering its colossal hull, its living Core escapes through a rift to Sector 26, vowing to return!',
+    briefAr: 'المواجهة الحاسمة للكتاب الأول أمام «إمبراطور الصدع — نواة أوميغا العليا» في المرحلة 175! وعند سقوط هيكله العملاق، تنفصل النواة الحيّة وتفتح بوابة نحو القطاع 26 متوعدة بالعودة!',
+    briefEn: 'Book I Grand Finale at Stage 175 against the Rift Emperor! Upon shattering its colossal hull, its living Core escapes through a rift to Sector 26, vowing to return!',
     quoteAr: 'النواة الهاربة: «ظننتم أن تحطيم جسدي ينهي الصدع؟ أنا لا أفنى... أنا أتطوّر! سأعود من وراء المجرّة!»',
     quoteEn: 'Escaping Core: "You think shattering my hull ends the Rift? I do not perish—I EVOLVE! I will return from beyond the galaxy!"'
   }

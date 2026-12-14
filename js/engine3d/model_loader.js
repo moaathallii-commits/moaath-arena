@@ -104,21 +104,30 @@ class ModelLoader3D {
    * Automatically discovers any uploaded enemy/civilian .glb matching a gameplay typeKey
    * (e.g., 'car' -> enemy_car_01..03, 'heli' -> enemy_heli_01..03, 'civilian' -> civ_01..06).
    */
-  getEnemyModelId(typeKey) {
+  getEnemyModelId(typeKey, variantId = null) {
     const map = this.manifest?.enemies;
     if (!map) return null;
+    if (variantId && map[variantId]) return variantId;
     const prefixMap = {
       bike: 'enemy_bike_',
       car: 'enemy_car_',
       truck: 'enemy_truck_',
       loot_truck: 'enemy_truck_',
+      fuel_truck: 'enemy_fuel_truck',
+      mlrs_truck: 'enemy_mlrs_',
+      shield_carrier: 'enemy_shield_carrier',
+      suicide_drone: 'enemy_suicide_drone',
+      mortar_truck: 'enemy_mortar_truck',
       heli: 'enemy_heli_',
-      mine: 'enemy_mine_',
+      mine: 'mine_',
       civilian: 'civ_'
     };
     const prefix = prefixMap[typeKey];
     if (!prefix) return null;
-    const keys = Object.keys(map).filter((k) => k.startsWith(prefix));
+    let keys = Object.keys(map).filter((k) => k.startsWith(prefix));
+    if (!keys.length && typeKey === 'mine') {
+      keys = Object.keys(map).filter((k) => k.startsWith('enemy_mine_'));
+    }
     if (!keys.length) return null;
     return keys[Math.floor(Math.random() * keys.length)];
   }

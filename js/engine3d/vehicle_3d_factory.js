@@ -1084,7 +1084,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 /**
  * Pure Solid Sculpted 3D Enemies, Civilians & Destructible Props
  */
-export function buildEnemyRig3D(typeKey) {
+export function buildEnemyRig3D(typeKey, variantCfg = null) {
   ensureSharedGeos();
   const root = new THREE.Group();
   let rotor = null;
@@ -1104,16 +1104,53 @@ export function buildEnemyRig3D(typeKey) {
   bodyGroup.add(fallback);
 
   if (typeKey === 'bike') {
-    const frame = new THREE.Mesh(SHARED.enemyBikeHull, SHARED.enemyBikeMat);
-    frame.position.y = 0.46; frame.castShadow = true; fallback.add(frame);
-    const rider = new THREE.Mesh(SHARED.enemyRider, SHARED.trimMat);
-    rider.position.set(0, 0.90, -0.1); fallback.add(rider);
-    for (const wz of [-0.68, 0.68]) {
-      const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
-      w.position.set(0, 0.28, wz); fallback.add(w);
+    // Evolving 4-Tier Enemy Bikes (Desert Raider -> Armored Trike -> Cyber Neon Jet -> Wheelless Hover-Bike!)
+    const bTier = variantCfg?.tier || 1;
+    const bMat = bTier === 1
+      ? SHARED.enemyBikeMat
+      : new THREE.MeshStandardMaterial({
+          color: variantCfg?.bodyHex ?? 0x4d5d46,
+          metalness: bTier >= 3 ? 0.86 : 0.72,
+          roughness: bTier >= 3 ? 0.18 : 0.30,
+          emissive: bTier >= 3 ? (variantCfg?.accentHex ?? 0x22d3ee) : 0x000000,
+          emissiveIntensity: bTier >= 3 ? 0.22 : 0
+        });
+    if (bMat !== SHARED.enemyBikeMat) bMat.userData.disposable = true;
+    const accMat = new THREE.MeshBasicMaterial({ color: variantCfg?.accentHex ?? 0xf43f5e });
+    accMat.userData.disposable = true;
+
+    if (variantCfg?.hover) {
+      bodyGroup.position.y = 0.48;
+      const hHull = new THREE.Mesh(SHARED.deltaJetGeo, bMat);
+      hHull.scale.set(0.95, 1.35, 1.45); hHull.rotation.y = Math.PI;
+      hHull.position.y = 0.34; fallback.add(hHull);
+      const rider = new THREE.Mesh(SHARED.enemyRider, SHARED.glassMat);
+      rider.position.set(0, 0.68, -0.05); fallback.add(rider);
+      const hRing = new THREE.Mesh(SHARED.quadDiscGeo, accMat);
+      hRing.scale.setScalar(2.6); hRing.position.y = 0.08; fallback.add(hRing);
+    } else {
+      const frame = new THREE.Mesh(SHARED.enemyBikeHull, bMat);
+      frame.scale.set(bTier === 2 ? 1.45 : 1.0, 1.0, bTier >= 3 ? 1.18 : 1.0);
+      frame.position.y = 0.46; frame.castShadow = true; fallback.add(frame);
+      const rider = new THREE.Mesh(SHARED.enemyRider, SHARED.trimMat);
+      rider.position.set(0, 0.90, -0.1); fallback.add(rider);
+      if (bTier === 2) {
+        const shield = new THREE.Mesh(SHARED.barrierStripe, SHARED.carbonMat);
+        shield.scale.set(0.45, 1.8, 0.32); shield.position.set(0, 0.62, 0.82); fallback.add(shield);
+        const gun = new THREE.Mesh(SHARED.droneBarrelGeo, SHARED.chromeMat);
+        gun.position.set(0, 0.62, 1.05); fallback.add(gun);
+      }
+      for (const wz of [-0.68, 0.68]) {
+        const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
+        w.position.set(0, 0.28, wz); fallback.add(w);
+        if (bTier >= 3) {
+          const rim = new THREE.Mesh(SHARED.rimGeo, accMat);
+          rim.scale.setScalar(0.88); rim.position.set(0, 0.28, wz); fallback.add(rim);
+        }
+      }
     }
-    const hl = new THREE.Mesh(SHARED.blinkSphere, SHARED.redGlow);
-    hl.position.set(0, 0.56, 0.88); fallback.add(hl);
+    const hl = new THREE.Mesh(SHARED.blinkSphere, accMat);
+    hl.position.set(0, 0.56, 0.92); fallback.add(hl);
   } else if (typeKey === 'car') {
     // AAA Sculpted Interceptor Enemy (carbon hood, alloy rims, headlights, tailbar, spoiler & roof turret!)
     const hull = new THREE.Mesh(SHARED.enemyCarHull, SHARED.enemyCarMat);
@@ -1256,10 +1293,78 @@ export function buildEnemyRig3D(typeKey) {
     root.add(beaconRing);
     root.userData.rescueRing = beaconRing;
   } else if (typeKey === 'mine') {
-    const mine = new THREE.Mesh(SHARED.mineGeo, SHARED.trimMat);
+    // 5 Biome-Adaptive Mines (Steel / Cryo Crystal / Magma Cluster / Acid Canister / Cosmic EMP Ring!)
+    const mk = variantCfg?.mineKind || 'mine_steel';
+    const mBodyMat = new THREE.MeshStandardMaterial({
+      color: variantCfg?.bodyHex ?? 0x334155,
+      metalness: 0.78, roughness: 0.28,
+      emissive: mk === 'mine_magma' ? 0x7c2d12 : (mk === 'mine_cryo' ? 0x0369a1 : 0x000000),
+      emissiveIntensity: mk === 'mine_magma' ? 0.55 : (mk === 'mine_cryo' ? 0.35 : 0)
+    });
+    mBodyMat.userData.disposable = true;
+    const mCoreMat = new THREE.MeshBasicMaterial({ color: variantCfg?.coreHex ?? 0xf43f5e });
+    mCoreMat.userData.disposable = true;
+    const mine = new THREE.Mesh(SHARED.mineGeo, mBodyMat);
     mine.position.y = 0.55; fallback.add(mine);
-    const core = new THREE.Mesh(SHARED.mineCore, SHARED.redGlow);
-    core.position.y = 0.92; fallback.add(core);
+    const core = new THREE.Mesh(SHARED.mineCore, mCoreMat);
+    core.scale.setScalar(mk === 'mine_magma' ? 1.35 : 1.1);
+    core.position.y = 0.94; fallback.add(core);
+    if (mk === 'mine_emp_void' || mk === 'mine_cryo' || mk === 'mine_acid') {
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: variantCfg?.coreHex ?? 0xc084fc, transparent: true, opacity: 0.72,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      ringMat.userData.disposable = true;
+      const mRing = new THREE.Mesh(SHARED.shieldRing, ringMat);
+      mRing.scale.setScalar(mk === 'mine_emp_void' ? 0.85 : 0.65);
+      mRing.position.y = 0.16;
+      root.add(mRing);
+      rotor = mRing;
+    }
+  } else if (typeKey === 'mlrs_truck') {
+    // NEW ENEMY CLASS: 3-Tier MLRS Multiple-Launch Rocket Truck (Military / Hazard / Imperial Omega!)
+    const mTier = variantCfg?.tier || 1;
+    const bedMat = new THREE.MeshStandardMaterial({
+      color: variantCfg?.bodyHex ?? 0x3f4f3c,
+      metalness: mTier >= 3 ? 0.86 : 0.68,
+      roughness: mTier >= 3 ? 0.22 : 0.34
+    });
+    bedMat.userData.disposable = true;
+    const tipMat = new THREE.MeshBasicMaterial({ color: variantCfg?.accentHex ?? 0xef4444 });
+    tipMat.userData.disposable = true;
+
+    const bed = new THREE.Mesh(SHARED.enemyTruckCargo, bedMat);
+    bed.scale.set(1.0, 0.72, 1.0);
+    bed.position.set(0, 0.74, -0.52); bed.castShadow = true; fallback.add(bed);
+    const cab = new THREE.Mesh(SHARED.enemyTruckCab, SHARED.carbonMat);
+    cab.position.set(0, 0.80, 1.30); cab.castShadow = true; fallback.add(cab);
+    const cabGlass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
+    cabGlass.position.set(0, 0.98, 1.78); fallback.add(cabGlass);
+
+    const rack = new THREE.Group();
+    rack.position.set(0, 1.56, -0.55);
+    rack.rotation.x = 0.42;
+    const podBox = new THREE.Mesh(SHARED.enemyTruckTurret, bedMat);
+    podBox.scale.set(2.0, 1.85, 1.65);
+    rack.add(podBox);
+    for (const rx of [-0.42, 0, 0.42]) {
+      for (const ry of [-0.14, 0.14]) {
+        const tip = new THREE.Mesh(SHARED.blinkSphere, tipMat);
+        tip.scale.setScalar(0.82);
+        tip.position.set(rx, ry, 0.84);
+        rack.add(tip);
+      }
+    }
+    fallback.add(rack);
+    for (const [wx, wz] of [[-0.92, -1.25], [0.92, -1.25], [-0.92, 0.1], [0.92, 0.1], [-0.92, 1.35], [0.92, 1.35]]) {
+      const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
+      w.position.set(wx, 0.30, wz); fallback.add(w);
+    }
+    const lMat = new THREE.MeshBasicMaterial({ color: variantCfg?.accentHex ?? 0xf97316, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    lMat.userData.disposable = true;
+    laserBeam = new THREE.Mesh(SHARED.laserPlane, lMat);
+    laserBeam.position.set(0, 0.46, 15.5);
+    root.add(laserBeam);
   } else if (typeKey === 'barrel') {
     const cyl = new THREE.Mesh(SHARED.barrelCyl, SHARED.barrelMat);
     cyl.position.y = 0.6; cyl.castShadow = true; fallback.add(cyl);
@@ -1350,10 +1455,31 @@ export function buildEnemyRig3D(typeKey) {
     }
   }
 
-  // Automatic Plug & Play .glb Enemy Swap if assets/models/enemies/<type>*.glb is uploaded!
-  const enemyGlbId = modelLoader.getEnemyModelId(typeKey);
+  // Distinct 5-Act Enemy Car Armor Colors & Accent Trim (Acts 2..5)!
+  if (typeKey === 'car' && variantCfg && variantCfg.tier > 1) {
+    const tierCarMat = new THREE.MeshStandardMaterial({
+      color: variantCfg.bodyHex ?? 0x475569,
+      metalness: variantCfg.tier >= 3 ? 0.86 : 0.72,
+      roughness: variantCfg.tier >= 3 ? 0.20 : 0.28,
+      emissive: variantCfg.tier >= 3 ? (variantCfg.accentHex ?? 0x22d3ee) : 0x000000,
+      emissiveIntensity: variantCfg.tier >= 3 ? 0.18 : 0
+    });
+    tierCarMat.userData.disposable = true;
+    fallback.traverse((ch) => {
+      if (ch.isMesh && ch.material === SHARED.enemyCarMat) ch.material = tierCarMat;
+    });
+    const accStripMat = new THREE.MeshBasicMaterial({ color: variantCfg.accentHex ?? 0xfacc15 });
+    accStripMat.userData.disposable = true;
+    const trim = new THREE.Mesh(SHARED.barrierStripe, accStripMat);
+    trim.scale.set(0.62, 0.22, 0.22); trim.position.set(0, 0.98, -0.05);
+    fallback.add(trim);
+  }
+
+  // Automatic Plug & Play .glb Enemy Swap (exact variantId first -> prefix fallback)!
+  const enemyGlbId = modelLoader.getEnemyModelId(typeKey, variantCfg?.modelId || null);
   if (enemyGlbId) {
-    const enemyTargetSize = (typeKey === 'truck' || typeKey === 'loot_truck') ? 4.4 : (typeKey === 'heli' ? 3.5 : (typeKey === 'bike' ? 2.1 : (typeKey === 'mine' ? 1.5 : 3.2)));
+    const isBigVeh = typeKey === 'truck' || typeKey === 'loot_truck' || typeKey === 'mlrs_truck' || typeKey === 'mortar_truck' || typeKey === 'fuel_truck' || typeKey === 'shield_carrier';
+    const enemyTargetSize = isBigVeh ? 4.4 : (typeKey === 'heli' ? 3.5 : (typeKey === 'bike' || typeKey === 'suicide_drone' ? 2.2 : (typeKey === 'mine' ? 1.55 : 3.25)));
     modelLoader.attachIfAvailable('enemies', enemyGlbId, bodyGroup, fallback, {
       targetSize: enemyTargetSize,
       baseY: 0,

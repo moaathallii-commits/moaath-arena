@@ -73,7 +73,7 @@ export const ENERGY_REGEN_MS = 3600000; // 60 minutes per free attempt
 export const ENERGY_AD_DAILY_MAX = 3;
 
 export function calcEnergyPurchaseCosts(campaignStage = 1, purchasesToday = 0) {
-  const chapter = Math.max(1, Math.ceil((Number(campaignStage) || 1) / 5));
+  const chapter = Math.max(1, Math.ceil((Number(campaignStage) || 1) / 7));
   const baseSingle = Math.min(55, 15 + (chapter - 1) * 5);
   const dailyCount = Math.max(0, Math.floor(Number(purchasesToday) || 0));
   const dailyMult = 1 + 0.25 * dailyCount; // +25% per extra purchase on the same Syria day
@@ -641,7 +641,7 @@ export function registerFullCatalog() {
   const chapters = [
     { chapter: 1,  nameAr: 'الطريق الصحراوي',       nameEn: 'Desert Highway',        roadAsset: 'assets/roads/road_01_desert.webp',          bossId: 'boss_01_juggernaut',       hpScale: 1.00, warningSec: 1.30, targetMeters: 8200,  stageClearBonus: 24,  ambientTint: 'rgba(251, 191, 36, 0.05)' },
     { chapter: 2,  nameAr: 'جسر البحر المشتعل',     nameEn: 'Burning Sea Bridge',    roadAsset: 'assets/roads/road_02_sea_bridge.webp',      bossId: 'boss_02_twin_heli',        hpScale: 1.65, warningSec: 1.25, targetMeters: 8600,  stageClearBonus: 32,  ambientTint: 'rgba(56, 189, 248, 0.06)' },
-    { chapter: 3,  nameAr: 'ليالي النيون السريعة',  nameEn: 'Neon Night Expressway', roadAsset: 'assets/roads/road_03_neon_night.webp',      bossId: 'boss_03_laser_crawler',    midBossId: 'boss_04_cryo_plow', hpScale: 2.35, warningSec: 1.20, targetMeters: 9000, stageClearBonus: 42, ambientTint: 'rgba(168, 85, 247, 0.08)' },
+    { chapter: 3,  nameAr: 'ليالي النيون السريعة',  nameEn: 'Neon Night Expressway', roadAsset: 'assets/roads/road_03_neon_night.webp',      bossId: 'boss_03_laser_crawler', hpScale: 2.35, warningSec: 1.20, targetMeters: 9000, stageClearBonus: 42, ambientTint: 'rgba(168, 85, 247, 0.08)' },
     { chapter: 4,  nameAr: 'المصنع البركاني',       nameEn: 'Volcanic Foundry',      roadAsset: 'assets/roads/road_04_volcanic_ind.webp',    bossId: 'raid_boss_01_ignis',       hpScale: 3.20, warningSec: 1.18, targetMeters: 9200,  stageClearBonus: 50,  ambientTint: 'rgba(249, 115, 22, 0.08)' },
     { chapter: 5,  nameAr: 'طريق الصقيع القطبي',    nameEn: 'Arctic Ice Highway',    roadAsset: 'assets/roads/road_05_arctic_ice.webp',      bossId: 'boss_04_cryo_plow',        hpScale: 4.15, warningSec: 1.16, targetMeters: 9400,  stageClearBonus: 58,  ambientTint: 'rgba(56, 189, 248, 0.08)' },
     { chapter: 6,  nameAr: 'نفق الجبال المصفّح',    nameEn: 'Armored Mountain Tunnel',roadAsset: 'assets/roads/road_06_mountain_tunnel.webp',bossId: 'boss_05_drill_rig',        hpScale: 5.25, warningSec: 1.15, targetMeters: 9600,  stageClearBonus: 66,  ambientTint: 'rgba(245, 158, 11, 0.06)' },

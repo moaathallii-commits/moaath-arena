@@ -31,7 +31,11 @@ const ENEMY_PROJ_SPRITE_PATHS = Object.freeze({
   eproj_03_heavy_shell:  'assets/sprites/enemy_projectiles/eproj_03_heavy_shell.webp',
   eproj_04_plasma_orb:   'assets/sprites/enemy_projectiles/eproj_04_plasma_orb.webp',
   eproj_05_laser_needle: 'assets/sprites/enemy_projectiles/eproj_05_laser_needle.webp',
-  eproj_06_cryo_spike:   'assets/sprites/enemy_projectiles/eproj_06_cryo_spike.webp'
+  eproj_06_cryo_spike:   'assets/sprites/enemy_projectiles/eproj_06_cryo_spike.webp',
+    eproj_07_mlrs_salvo:   'assets/sprites/enemy_projectiles/eproj_07_mlrs_salvo.webp',
+    eproj_08_acid_glob:    'assets/sprites/enemy_projectiles/eproj_08_acid_glob.webp',
+    eproj_09_magma_orb:    'assets/sprites/enemy_projectiles/eproj_09_magma_orb.webp',
+    eproj_10_rift_bolt:    'assets/sprites/enemy_projectiles/eproj_10_rift_bolt.webp'
 });
 
 const OVERCHARGE_SPRITE_PATHS = Object.freeze({
@@ -1389,8 +1393,12 @@ export class Vfx3D {
 
     const mat = getEnemyProjectileMaterial(spriteKey);
     const useSprite = Boolean(mat && mat.userData.ready);
-    const isOrb = spriteKey === 'eproj_04_plasma_orb';
+    const isOrb = spriteKey === 'eproj_04_plasma_orb' || spriteKey === 'eproj_09_magma_orb';
     const isLaser = spriteKey === 'eproj_05_laser_needle';
+    const isMlrs = spriteKey === 'eproj_07_mlrs_salvo';
+    const isAcid = spriteKey === 'eproj_08_acid_glob';
+    const isMagma = spriteKey === 'eproj_09_magma_orb';
+    const isRift = spriteKey === 'eproj_10_rift_bolt';
 
     slot.spin = isOrb ? 6.5 : 0;
     slot.mesh.position.set(x, y, z);
@@ -1398,7 +1406,12 @@ export class Vfx3D {
     slot.spriteMesh.rotation.set(0, 0, 0);
 
     const isCryo = spriteKey === 'eproj_06_cryo_spike';
-    const haloCol = isCryo ? 0x7df9ff : (isLaser ? 0xe879f9 : (colorHex || 0xff2a55));
+    const haloCol = isCryo ? 0x7df9ff
+      : (isAcid ? 0x4ade80
+      : (isMagma ? 0xf97316
+      : (isMlrs ? 0xfb923c
+      : (isRift ? 0xfacc15
+      : (isLaser ? 0xe879f9 : (colorHex || 0xff2a55))))));
     if (slot.haloMesh && slot.haloMat) {
       slot.haloMat.color.setHex(haloCol);
       slot.haloMat.opacity = isCryo ? 0.42 : 0.34;
@@ -1408,14 +1421,16 @@ export class Vfx3D {
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
       slot.orbFallback.visible = false;
-      const sx = scale * (isOrb ? 0.86 : (isCryo ? 1.12 : 1.0));
-      const sz = scale * (isLaser ? 1.55 : (isCryo ? 1.32 : (isOrb ? 0.86 : 1.15)));
+      const sx = scale * (isOrb ? 0.88 : (isCryo || isMlrs ? 1.08 : 1.0));
+      const sz = scale * (isLaser || isRift ? 1.58 : (isMlrs ? 1.48 : (isCryo ? 1.32 : (isOrb ? 0.88 : 1.15))));
       slot.mesh.scale.set(sx, scale, sz);
     } else {
       slot.spriteMesh.visible = false;
       slot.orbFallback.visible = true;
       slot.midMesh.material = this._getBasicMat(haloCol);
-      slot.mesh.scale.setScalar(scale);
+      const fz = (isLaser || isRift || isMlrs) ? scale * 2.15 : scale;
+      const fx = (isLaser || isRift || isMlrs) ? scale * 0.72 : scale;
+      slot.mesh.scale.set(fx, scale, fz);
     }
     slot.mesh.visible = true;
     return slot;

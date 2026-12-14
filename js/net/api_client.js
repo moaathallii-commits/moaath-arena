@@ -595,8 +595,8 @@ class ApiClient {
       if (err.status && err.status !== 500) throw err;
       this._enqueueRun(payload);
       const p = structuredClone(this.player);
-      const ch = Math.ceil((payload.stage || 1) / 5);
-      const sub = (((payload.stage || 1) - 1) % 5) + 1;
+      const ch = Math.ceil((payload.stage || 1) / 7);
+      const sub = (((payload.stage || 1) - 1) % 7) + 1;
       const stageClearBonus = payload.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
       const collected = (payload.roadCoins || 0) + (payload.nearMissCoins || 0);
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);

@@ -248,7 +248,7 @@ async function syncPlayerEnergy(env, liveCfg, uid, player) {
 }
 
 function calcWorkerEnergyPricing(player) {
-  const chapter = Math.max(1, Math.ceil((Number(player.campaignStage) || 1) / 5));
+  const chapter = Math.max(1, Math.ceil((Number(player.campaignStage) || 1) / 7));
   const baseSingle = Math.min(55, 15 + (chapter - 1) * 5);
   const dailyCount = Math.max(0, Math.floor(Number(player.energyPurchasesToday || 0)));
   const mult = 1 + 0.25 * dailyCount;
@@ -835,7 +835,7 @@ async function handleRequest(request, env) {
     if (path === '/api/run/start' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const mode = String(body.mode || 'campaign');
-      const stage = Math.max(1, Math.min(70, Math.floor(Number(body.stage || 1))));
+      const stage = Math.max(1, Math.min(250, Math.floor(Number(body.stage || 1))));
       const sync = await syncPlayerEnergy(env, liveCfg, uid, player);
       if (player.energy < 1) {
         return jsonRes({ ok: false, error: 'NO_ENERGY', player, serverTimeMs: sync.now }, 400);
@@ -877,7 +877,7 @@ async function handleRequest(request, env) {
     if (path === '/api/run/submit' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const runId = String(body.runId || '');
-      const stage = Math.max(1, Math.min(70, Math.floor(Number(body.stage || 1))));
+      const stage = Math.max(1, Math.min(250, Math.floor(Number(body.stage || 1))));
       const victory = Boolean(body.victory);
       const bossDefeated = Boolean(body.bossDefeated);
       const bossId = body.bossId ? String(body.bossId) : null;
@@ -893,8 +893,8 @@ async function handleRequest(request, env) {
       }
 
       // FIXED VICTORY REWARD MATH: Stage Completion Bonus + Collected Road Coins + Near Miss Bonus!
-      const chapter = Math.ceil(stage / 5);
-      const subStage = ((stage - 1) % 5) + 1;
+      const chapter = Math.ceil(stage / 7);
+      const subStage = ((stage - 1) % 7) + 1;
       const stageClearBonus = victory ? Math.round(18 + (chapter - 1) * 8 + (subStage - 1) * 2) : 0;
       const maxCollectedCap = Math.round(45 + chapter * 22);
       const clampedCollected = Math.min(collectedCoinsRaw + Math.min(nearMissCoinsRaw, 20), maxCollectedCap);
