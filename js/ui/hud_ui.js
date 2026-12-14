@@ -3,7 +3,9 @@
  * Commander Tactical Radio Comms & 3-Star Animated Victory Spectacle!
  */
 import { bus } from '../core/event_bus.js';
-import { t, localizeName } from '../config/i18n.js';
+import { t, localizeName, getLang } from '../config/i18n.js';
+import { IE_REGISTRY } from '../config/registry.js';
+import { DAILY_MISSIONS, getSeasonProgress, getDailyMissionState } from '../config/liveops_e1.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 import { haptics } from '../core/haptics.js';
@@ -428,7 +430,32 @@ export class HudUI {
           <span>${t('totalReward')}</span>
           <strong class="gold"><span id="res-total-rollup" dir="ltr">+0</span> ${t('coinUnit')}</strong>
         </div>
-      `;
+        ${(() => {
+          const isAr = getLang() !== 'en';
+          const xpGain = Number(serverRes?.xpEarned ?? ((victory ? 45 : 15) + (runRes.bossDefeated ? 35 : 0)));
+          const sp = getSeasonProgress(api.player);
+          const nextXp = sp.xp + xpGain;
+          const nextTier = Math.min(sp.maxTier, Math.floor(nextXp / sp.xpPerTier) + 1);
+          const nextTierXp = nextTier >= sp.maxTier ? sp.xpPerTier : (nextXp % sp.xpPerTier);
+          const barPct = Math.min(100, Math.round((nextTierXp / sp.xpPerTier) * 100));
+          const dm = getDailyMissionState(api.player);
+          const doneMissions = DAILY_MISSIONS.filter((mi) => Boolean(dm.claimed[mi.id]) || Number(dm.progress[mi.id] || 0) >= mi.target).length;
+          const readyToClaim = DAILY_MISSIONS.filter((mi) => !dm.claimed[mi.id] && Number(dm.progress[mi.id] || 0) >= mi.target).length;
+          return `
+            <div class="res-liveops-card">
+              <div class="rlc-head">
+                <span class="gold">🏆 ${t('loTabPass')} • ${t('levelShort')} <span dir="ltr">${nextTier}/${sp.maxTier}</span></span>
+                <span class="cyan" dir="ltr">+${xpGain} XP</span>
+              </div>
+              <div class="rlc-bar-track"><div class="rlc-bar-fill" style="width:${barPct}%"></div></div>
+              <div class="rlc-foot">
+                <span>🎯 ${isAr ? 'المهام اليومية' : 'Daily Missions'}: <strong dir="ltr">${doneMissions}/${DAILY_MISSIONS.length}</strong></span>
+                ${readyToClaim > 0 ? `<span class="rlc-ready-pill">${isAr ? `${readyToClaim} جاهزة للاستلام!` : `${readyToClaim} Ready!`}</span>` : `<span dir="ltr">${nextTierXp}/${sp.xpPerTier} XP</span>`}
+              </div>
+            </div>
+          `;
+        })()}
+        `;
 
       // Smooth animated total counter roll-up
       const startTs = performance.now();
@@ -443,10 +470,11 @@ export class HudUI {
     }
 
     if (nextBtn) {
-      nextBtn.textContent = victory && runRes.stage < 70 ? t('playNext') : t('retry');
+      const maxStg = IE_REGISTRY.getMaxCampaignStage();
+      nextBtn.textContent = victory && runRes.stage < maxStg ? t('playNext') : t('retry');
       nextBtn.onclick = () => {
         this.elResultModal.classList.add('hidden');
-        const nextStage = victory && runRes.stage < 70 ? runRes.stage + 1 : runRes.stage;
+        const nextStage = victory && runRes.stage < maxStg ? runRes.stage + 1 : runRes.stage;
         this.handlers.onReplayStage?.(nextStage);
       };
     }

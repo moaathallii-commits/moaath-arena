@@ -418,7 +418,15 @@ export class Vfx3D {
     needleGlowGeo.rotateX(Math.PI / 2);
     const needleTailGeo = new THREE.ConeGeometry(0.095, 1.85, 6);
     needleTailGeo.rotateX(-Math.PI / 2);
-    const enemyHaloGeo = new THREE.PlaneGeometry(2.15, 2.15);
+    // AAA 3D Razor-Sharp Cryo Crystal Spearhead Geometries (Zero-Allocation — replaces cloudy white frost puffs!)
+    const cryoTipGeo = new THREE.ConeGeometry(0.145, 1.35, 5);
+    cryoTipGeo.rotateX(-Math.PI / 2);
+    const cryoTailGeo = new THREE.ConeGeometry(0.13, 0.95, 5);
+    cryoTailGeo.rotateX(Math.PI / 2);
+    const cryoCoreGeo = new THREE.OctahedronGeometry(0.16, 0);
+    const cryoIceMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 });
+    const cryoEdgeMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff });
+    const enemyHaloGeo = new THREE.PlaneGeometry(1.28, 1.28);
     enemyHaloGeo.rotateX(-Math.PI / 2);
     // AAA 3D Side Rocket Geometries (Replaces flat orange circle droplets on side launchers!)
     const sideBodyGeo = new THREE.CylinderGeometry(0.11, 0.12, 1.05, 8);
@@ -459,11 +467,21 @@ export class Vfx3D {
       nTail.position.z = 1.15;
       needleGroup.add(nCore, nGlow, nTail);
       needleGroup.visible = false;
-      grp.add(spriteMesh, coreMesh, needleGroup);
+      const cryoGroup = new THREE.Group();
+      const cTip = new THREE.Mesh(cryoTipGeo, cryoIceMat);
+      cTip.position.z = -0.35;
+      const cTail = new THREE.Mesh(cryoTailGeo, cryoIceMat);
+      cTail.position.z = 0.78;
+      const cCore = new THREE.Mesh(cryoCoreGeo, cryoEdgeMat);
+      cCore.scale.set(0.82, 0.82, 2.4);
+      cCore.position.z = 0.08;
+      cryoGroup.add(cTip, cTail, cCore);
+      cryoGroup.visible = false;
+      grp.add(spriteMesh, coreMesh, needleGroup, cryoGroup);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, spriteMesh, coreMesh, needleGroup, nGlowMat, nTailMat,
+        mesh: grp, spriteMesh, coreMesh, needleGroup, cryoGroup, nGlowMat, nTailMat,
         friendly: true, kind: 'primary', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf59e0b, homing: false, pierce: 1, spin: 0,
@@ -1124,7 +1142,17 @@ export class Vfx3D {
 
     const useSideRocket3D = Boolean(slot.missile3DGroup && kind === 'side' && (spriteKey === 'p3d_01_ballistic_gold' || spriteKey === 'p3d_03_fire_phoenix'));
     const useNeedle3D = Boolean(slot.needleGroup && spriteKey === 'p3d_01_ballistic_gold' && (kind === 'primary' || kind === 'drone'));
-    if (useSideRocket3D) {
+    const useCryo3D = Boolean(slot.cryoGroup && spriteKey === 'p3d_04_cryo_crystal' && (kind === 'primary' || kind === 'drone'));
+    if (slot.cryoGroup) slot.cryoGroup.visible = false;
+    if (useCryo3D) {
+      slot.spriteMesh.visible = false;
+      slot.coreMesh.visible = false;
+      if (slot.needleGroup) slot.needleGroup.visible = false;
+      slot.cryoGroup.visible = true;
+      const cs = (kind === 'drone' ? scale * 0.85 : scale * 1.12);
+      slot.baseScale = cs;
+      slot.mesh.scale.set(cs, cs, cs * stretchZ);
+    } else if (useSideRocket3D) {
       slot.spriteMesh.visible = false;
       slot.coreMesh.visible = false;
       slot.missile3DGroup.visible = true;
@@ -1373,7 +1401,7 @@ export class Vfx3D {
     const haloCol = isCryo ? 0x7df9ff : (isLaser ? 0xe879f9 : (colorHex || 0xff2a55));
     if (slot.haloMesh && slot.haloMat) {
       slot.haloMat.color.setHex(haloCol);
-      slot.haloMat.opacity = isCryo ? 0.78 : 0.52;
+      slot.haloMat.opacity = isCryo ? 0.42 : 0.34;
       slot.haloMesh.visible = true;
     }
     if (useSprite) {

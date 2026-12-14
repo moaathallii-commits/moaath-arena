@@ -440,6 +440,7 @@ export class Game3D {
     this.wrecks = [];
     this.pickups = [];
     this.boss = null;
+    this._bossDying = null;
     this.playerRig = null;
     this.vfx.reset();
     this.floatingTexts = [];
@@ -582,13 +583,11 @@ export class Game3D {
 
   async startStage(stageNum, playerState, runId = '') {
     this.isPrologue = false;
-    this.stage = Math.max(1, Math.min(70, Number(stageNum) || 1));
+    this.stage = Math.max(1, Math.min(IE_REGISTRY.getMaxCampaignStage(), Number(stageNum) || 1));
     const chapterNum = Math.ceil(this.stage / 5);
     this.chapterCfg = IE_REGISTRY.getChapterSafe(chapterNum);
     const subStage = ((this.stage - 1) % 5) + 1;
-    const preBossId = (this.stage === 14 && this.chapterCfg.midBossId)
-      ? this.chapterCfg.midBossId
-      : (subStage === 5 ? this.chapterCfg.bossId : null);
+    const preBossId = subStage === 5 ? this.chapterCfg.bossId : null;
     const eqPre = { ...(playerState?.equipped || {}) };
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
@@ -601,7 +600,7 @@ export class Game3D {
     this._setupPlayerFromState(playerState);
 
     this.meters = 0;
-    const isBossStage = subStage === 5 || this.stage === 14;
+    const isBossStage = subStage === 5;
     const baseMeters = this.chapterCfg.targetMeters || 3750;
     this.targetMeters = Math.round(isBossStage ? baseMeters * 0.68 : baseMeters * (0.62 + subStage * 0.025));
 
@@ -620,9 +619,7 @@ export class Game3D {
     this.ultChargeSec = 0; this.ultReady = false;
     this.spawnTimer = 0.6; this.waveCount = 0;
 
-    if (this.stage === 14 && this.chapterCfg.midBossId) this.bossId = this.chapterCfg.midBossId;
-    else if (subStage === 5) this.bossId = this.chapterCfg.bossId;
-    else this.bossId = null;
+    this.bossId = subStage === 5 ? this.chapterCfg.bossId : null;
 
     this.running = true; this.paused = false;
     audio.startCombatMusic(false);
@@ -1072,7 +1069,8 @@ export class Game3D {
     this.vfx.spawnAsphaltGlow(this.px, wz - 1.5, colHex, 3.4, 0.28, 0.62);
     this.vfx.spawnSparks(this.px, turretY, wz, 0xfef08a, 10);
     this.recoilZ = 0.54;
-    this.shakeMs = Math.max(this.shakeMs, isCritical ? 320 : 230);
+    this.hitStopMs = Math.max(this.hitStopMs, 28);
+    this.shakeMs = Math.max(this.shakeMs, isCritical ? 340 : 250);
     if (this.playerRig?.muzzleLight) {
       this.playerRig.muzzleLight.color.setHex(colHex);
       this.playerRig.muzzleLight.intensity = isCritical ? 6.5 : 4.8;
@@ -1108,7 +1106,8 @@ export class Game3D {
     part.hp = 0;
 
     if (rigPart?.userData?.intact) rigPart.userData.intact.visible = false;
-    if (rigPart?.userData?.ruin) rigPart.userData.ruin.visible = true;
+    if (rigPart?.userData?.reticle) rigPart.userData.reticle.visible = false;
+    if (rigPart?.userData?.ruin && !b.rig.root.userData.isGlbBoss) rigPart.userData.ruin.visible = true;
 
     const wx = b.x + (rigPart ? rigPart.position.x : part.xOff);
     const wz = b.z + (rigPart ? rigPart.position.z : part.zOff);
@@ -1126,6 +1125,10 @@ export class Game3D {
       b.phaseNum = 2;
       b.core.shieldActive = false;
       if (b.rig.coreShieldMesh) b.rig.coreShieldMesh.visible = false;
+      if (b.rig.coreReticle?.userData?.mat) {
+        b.rig.coreReticle.userData.mat.color.setHex(0xf43f5e);
+        b.rig.coreReticle.userData.mat.opacity = 0.92;
+      }
       // Clear nearby hostile orbs on phase break for fair arcade pacing (Sky Force rule!)
       for (const p of this.vfx.projectiles) {
         if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
@@ -1643,7 +1646,33 @@ export class Game3D {
       if (this.hitStopMs > 0) this.hitStopMs = Math.max(0, this.hitStopMs - rawDt * 1000);
       else if (this.finisherTimer > 0) {
         this.finisherTimer -= rawDt;
-        this._update(rawDt * 0.26, true);
+        if (this._bossDying) {
+          const bd = this._bossDying;
+          bd.burstCd -= rawDt;
+          if (bd.rig?.root && !bd.cleaned) {
+            bd.rig.root.position.x = bd.x + (Math.random() - 0.5) * 0.45;
+            bd.rig.root.rotation.z = (Math.random() - 0.5) * 0.12;
+            bd.rig.setHitFlash?.(Math.floor(this.finisherTimer * 18) % 2 === 0);
+          }
+          if (bd.burstCd <= 0 && this.finisherTimer > 0.35) {
+            bd.burstCd = 0.20;
+            const ox = (Math.random() - 0.5) * 5.2;
+            const oz = (Math.random() - 0.5) * 2.4;
+            this.vfx.spawnExplosion(bd.x + ox, 1.4 + Math.random() * 1.4, bd.z + oz, Math.random() < 0.5 ? 0xfacc15 : 0xf97316, true);
+            audio.playExplosion(true);
+            haptics.medium();
+          }
+          if (this.finisherTimer <= 0.38 && !bd.cleaned) {
+            bd.cleaned = true;
+            this.vfx.spawnExplosion(bd.x, 2.2, bd.z, 0xfef08a, true);
+            this.vfx.spawnExplosion(bd.x - 2.4, 1.5, bd.z + 0.8, 0xf97316, true);
+            this.vfx.spawnExplosion(bd.x + 2.4, 1.5, bd.z + 0.8, 0xef4444, true);
+            disposeDisposable(bd.rig.root);
+            this.entityGroup.remove(bd.rig.root);
+            this._bossDying = null;
+          }
+        }
+        this._update(rawDt * 0.24, true);
         if (this.finisherTimer <= 0) { this._finishRun(true); return; }
       } else {
         this._update(rawDt, false);
@@ -2639,7 +2668,16 @@ export class Game3D {
     b.rig.root.position.set(b.x, 0, b.z);
     b.rig.coreMesh.rotation.y += (b.enraged ? 5.8 : 3.2) * dt;
 
-    if (b.rig.coreShieldMesh && b.core.shieldActive) {
+    if (b.rig.root.userData.isGlbBoss) {
+      if (b.rig.coreShieldMesh) b.rig.coreShieldMesh.visible = false;
+      if (b.rig.leftReticle?.visible) b.rig.leftReticle.rotation.y += 2.6 * dt;
+      if (b.rig.rightReticle?.visible) b.rig.rightReticle.rotation.y -= 2.6 * dt;
+      if (b.rig.coreReticle?.visible) {
+        b.rig.coreReticle.rotation.y += (b.core.shieldActive ? 1.8 : 4.2) * dt;
+        const cp = 1 + Math.sin(performance.now() * 0.01) * 0.10;
+        b.rig.coreReticle.scale.setScalar(cp);
+      }
+    } else if (b.rig.coreShieldMesh && b.core.shieldActive) {
       b.rig.coreShieldMesh.visible = true;
       b.rig.coreShieldMesh.rotation.y -= 1.8 * dt;
       b.rig.coreShieldMesh.material.opacity = 0.26 + Math.sin(performance.now() * 0.008) * 0.09;

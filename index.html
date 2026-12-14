@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="css/d2_meta.css" />
       <link rel="stylesheet" href="css/liveops_e1.css" />
         <link rel="stylesheet" href="css/aaa_overhaul_v245.css" />
+          <link rel="stylesheet" href="css/story_v248.css" />
 </head>
 <body>
   <div id="boot-splash">
@@ -433,7 +434,19 @@
         </div>
       </div>
 
-      <canvas id="referral-burst-canvas" class="hidden"></canvas>
+      <!-- v2.4.8: Expandable 25-Chapter Story Briefing & Saga Map Modal -->
+        <div id="modal-story-briefing" class="modal-backdrop hidden">
+          <div class="modal-card d2-modal-card">
+            <h2 id="story-modal-title" class="gold">📖 ملحمة الصدع الحديدي</h2>
+            <div id="story-modal-body" class="d2-scroll-body"></div>
+            <div class="dock-actions-row">
+              <button class="btn-3d btn-3d-gold hidden" id="btn-story-deploy">▶ انطلق للمهمة</button>
+              <button class="btn-3d btn-3d-dark" id="btn-story-close">إغلاق</button>
+            </div>
+          </div>
+        </div>
+
+        <canvas id="referral-burst-canvas" class="hidden"></canvas>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

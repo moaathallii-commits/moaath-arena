@@ -75,6 +75,8 @@ class AudioEngine {
     this.voiceDuckTimer = null;
     this.voiceDelayTimer = null;
     this.voicePriorityUntil = 0;
+    this._voiceActiveUntil = 0;
+    this._queuedVoice = null;
     this._voiceReqSeq = 0;
 
     this.appInBackground = false;
@@ -463,10 +465,12 @@ class AudioEngine {
   // ============================================================================
   // OFFLINE GEMINI 2.5 TTS VOICE BANK (STRICT ANTI-OVERLAP + PRIORITY LOCK)
   // ============================================================================
-  _stopVoiceNode() {
+  _stopVoiceNode(clearQueue = true) {
     if (this.voiceDelayTimer) { clearTimeout(this.voiceDelayTimer); this.voiceDelayTimer = null; }
+    if (clearQueue) this._queuedVoice = null;
+    this._voiceActiveUntil = 0;
     if (this.activeVoiceSrc) {
-      try { this.activeVoiceSrc.stop(); } catch { /* ignore */ }
+      try { this.activeVoiceSrc.onended = null; this.activeVoiceSrc.stop(); } catch { /* ignore */ }
       this.activeVoiceSrc = null;
     }
   }
@@ -489,11 +493,17 @@ class AudioEngine {
     }
   }
 
-  async _playVoiceFile(relFilename, { priority = false, lockMs = 0, delayMs = 0, volume = 1.0 } = {}) {
+  async _playVoiceFile(relFilename, { priority = false, lockMs = 0, delayMs = 0, volume = 1.0, queueable = true } = {}) {
     if (!this.sfxEnabled || this.appInBackground || document.hidden) return false;
     const now = performance.now();
     if (!priority && now < this.voicePriorityUntil) return false;
     if (!priority && (now - this.lastVoiceAt) < 1400) return false;
+
+    // Smart Anti-Cutoff Queue: if a priority voice is mid-sentence with <2.4s left, queue this line instead of slicing it!
+    if (priority && queueable && this.activeVoiceSrc && now < this._voiceActiveUntil && (this._voiceActiveUntil - now) <= 2400) {
+      this._queuedVoice = { relFilename, opts: { priority, lockMs, delayMs: 120, volume, queueable: false } };
+      return true;
+    }
 
     const ctx = this._ensureCtx();
     if (!ctx || !this.voiceGain) return false;
@@ -506,14 +516,13 @@ class AudioEngine {
       buf = await this._fetchVoiceBuffer(`assets/audio/voices/ar/${relFilename}`);
     }
     if (!buf || !this.sfxEnabled || this.appInBackground) return false;
-    // Discard stale async load if a newer voice line was requested!
     if (reqId !== this._voiceReqSeq) return false;
 
     const startNow = () => {
       if (reqId !== this._voiceReqSeq || !this.sfxEnabled || this.appInBackground) return;
       const tNow = performance.now();
       if (!priority && tNow < this.voicePriorityUntil) return;
-      this._stopVoiceNode();
+      this._stopVoiceNode(false);
       try {
         const src = ctx.createBufferSource();
         src.buffer = buf;
@@ -521,13 +530,24 @@ class AudioEngine {
         g.gain.value = volume;
         src.connect(g);
         g.connect(this.voiceGain);
-        src.onended = () => { if (this.activeVoiceSrc === src) this.activeVoiceSrc = null; };
+        const durMs = Math.round(buf.duration * 1000);
+        this._voiceActiveUntil = tNow + durMs;
+        src.onended = () => {
+          if (this.activeVoiceSrc === src) {
+            this.activeVoiceSrc = null;
+            this._voiceActiveUntil = 0;
+            if (this._queuedVoice) {
+              const nextQ = this._queuedVoice;
+              this._queuedVoice = null;
+              this._playVoiceFile(nextQ.relFilename, nextQ.opts);
+            }
+          }
+        };
         src.start();
         this.activeVoiceSrc = src;
         this.lastVoiceAt = tNow;
         if (priority) {
-          const durMs = Math.round(buf.duration * 1000) + 280;
-          this.voicePriorityUntil = tNow + Math.max(lockMs, durMs);
+          this.voicePriorityUntil = tNow + Math.max(lockMs, durMs + 220);
         }
         this._duckMusic(Math.min(4.8, buf.duration + 0.25));
       } catch { /* ignore */ }

@@ -100,6 +100,7 @@ class ContentRegistry {
   getAllCommanders() { return Array.from(this.commanders.values()); }
   getChapterSafe(ch) { return this.chapters.get(ch) || this.chapters.get(1); }
   getAllChapters() { return Array.from(this.chapters.values()).sort((a, b) => a.chapter - b.chapter); }
+    getMaxCampaignStage() { return Math.max(5, this.chapters.size * 5); }
   getBossSafe(id) { return (id && this.bosses.get(id)) || this.bosses.get('boss_01_juggernaut'); }
 }
 

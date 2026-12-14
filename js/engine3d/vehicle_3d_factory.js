@@ -1593,19 +1593,75 @@ export function buildBossRig3D(bossCfg) {
   shadow.position.y = 0.04;
   root.add(shadow);
 
-  // Automatic Plug & Play .glb Boss Swap — keeps all 3 destructible parts & laser aligned!
+  // Sleek Holographic Laser Target Reticles (activated when a real textured .glb Boss loads!)
+  const makeTargetReticle = (innerR, outerR, hexCol) => {
+    const g = new THREE.Group();
+    const rGeo = new THREE.RingGeometry(innerR, outerR, 28);
+    rGeo.rotateX(-Math.PI / 2);
+    rGeo.userData.disposable = true;
+    const rMat = new THREE.MeshBasicMaterial({
+      color: hexCol, transparent: true, opacity: 0.78,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    rMat.userData.disposable = true;
+    const ring = new THREE.Mesh(rGeo, rMat);
+    g.add(ring);
+    g.userData.mat = rMat;
+    g.visible = false;
+    return g;
+  };
+
+  const leftReticle = makeTargetReticle(0.68, 0.86, 0xf59e0b);
+  const rightReticle = makeTargetReticle(0.68, 0.86, 0xf59e0b);
+  const coreReticle = makeTargetReticle(1.05, 1.28, 0x38bdf8);
+  leftTurret.add(leftReticle);
+  rightTurret.add(rightReticle);
+  root.add(coreReticle);
+  leftTurret.userData.reticle = leftReticle;
+  rightTurret.userData.reticle = rightReticle;
+  root.userData.coreReticle = coreReticle;
+  root.userData.isGlbBoss = false;
+
+  // Automatic Plug & Play .glb Boss Swap — Imposing 8.2 Size + Unobstructed .glb Hull with Laser Reticles!
   modelLoader.attachIfAvailable('bosses', bossCfg?.id, root, fallback, {
-    targetSize: 6.4,
+    targetSize: 8.2,
     baseY: 0,
     rotY: 0,
-    onAttached: ({ fittedWidth, fittedHeight, fittedDepth }) => {
-      const tx = Math.max(1.85, Math.min(2.75, fittedWidth * 0.42));
-      const ty = Math.max(1.55, Math.min(2.65, fittedHeight * 0.65));
-      const tz = Math.max(0.75, fittedDepth * 0.24);
+    onAttached: ({ clone, fittedWidth, fittedHeight, fittedDepth }) => {
+      root.userData.isGlbBoss = true;
+      const tx = Math.max(2.15, Math.min(3.25, fittedWidth * 0.40));
+      const ty = Math.max(1.65, Math.min(2.85, fittedHeight * 0.62));
+      const tz = Math.max(0.85, fittedDepth * 0.24);
       leftTurret.position.set(-tx, ty, tz);
       rightTurret.position.set(tx, ty, tz);
-      coreMesh.position.set(0, Math.max(2.1, fittedHeight * 0.88), tz * 0.5);
+      coreMesh.position.set(0, Math.max(2.2, fittedHeight * 0.82), tz * 0.42);
       coreShieldMesh.position.copy(coreMesh.position);
+      coreReticle.position.set(0, Math.max(2.1, fittedHeight * 0.78), tz * 0.42);
+
+      // Hide clunky procedural cubes & flat blue sphere so the real .glb Boss art shines cleanly!
+      if (leftTurret.userData.intact) leftTurret.userData.intact.visible = false;
+      if (rightTurret.userData.intact) rightTurret.userData.intact.visible = false;
+      coreMesh.visible = false;
+      coreShieldMesh.visible = false;
+      leftReticle.visible = true;
+      rightReticle.visible = true;
+      coreReticle.visible = true;
+      shadow.scale.set(3.5, 1, 2.2);
+
+      // Enable clean emissive hit-flash directly on the real .glb boss materials
+      const glbMats = [];
+      clone.traverse((ch) => {
+        if (!ch.isMesh || !ch.material) return;
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        const cloned = mats.map((m) => {
+          const cm = m.clone();
+          cm.userData.disposable = true;
+          glbMats.push(cm);
+          return cm;
+        });
+        ch.material = Array.isArray(ch.material) ? cloned : cloned[0];
+      });
+      root.userData.glbMats = glbMats;
     }
   });
 
@@ -1621,10 +1677,19 @@ export function buildBossRig3D(bossCfg) {
     armorMat.emissiveIntensity = inten;
     plateMat.emissive.setHex(col);
     plateMat.emissiveIntensity = inten;
+    const glbMats = root.userData.glbMats;
+    if (glbMats && glbMats.length) {
+      for (let i = 0; i < glbMats.length; i++) {
+        if ('emissive' in glbMats[i] && glbMats[i].emissive) {
+          glbMats[i].emissive.setHex(col);
+          glbMats[i].emissiveIntensity = want ? 0.34 : 0.0;
+        }
+      }
+    }
   };
 
   return {
-    root, coreMesh, coreShieldMesh, leftTurret, rightTurret,
+    root, coreMesh, coreShieldMesh, leftTurret, rightTurret, leftReticle, rightReticle, coreReticle,
     sweepLaserGroup, sweepWarnMat, sweepBeamMat, beamOuterMat, glowMat,
     armorMat, plateMat, setHitFlash
   };

@@ -18,6 +18,8 @@ import { GaragePreviewRenderer } from '../engine/game_loop.js';
 import { computeBonusCardStats } from '../config/meta_d2.js';
 import { d2MetaUI } from './d2_meta_ui.js';
 import { liveopsUI } from './liveops_e1_ui.js';
+import { storyUI } from './story_ui.js';
+import { hasSeenChapterBriefing } from '../config/story_lore.js';
 import { countUnclaimedLiveOps, getLoginStreakState, getDailyMissionState, getSeasonProgress } from '../config/liveops_e1.js';
 
 const TAB_BACKGROUNDS = {
@@ -184,7 +186,7 @@ export class AppUI {
 
   refreshAll() {
     const p = api.player;
-    const unlockedStage = Math.min(70, Math.max(1, p?.campaignStage || 1));
+    const unlockedStage = Math.min(IE_REGISTRY.getMaxCampaignStage(), Math.max(1, p?.campaignStage || 1));
     if (unlockedStage > this.highestUnlockedSeen) {
       this.highestUnlockedSeen = unlockedStage;
       this.selectedStage = unlockedStage;
@@ -236,7 +238,7 @@ export class AppUI {
     if (!root) return;
     this._destroyHangar();
     const p = api.player;
-    const unlockedStage = Math.min(70, Math.max(1, p?.campaignStage || 1));
+    const unlockedStage = Math.min(IE_REGISTRY.getMaxCampaignStage(), Math.max(1, p?.campaignStage || 1));
     const chapters = IE_REGISTRY.getAllChapters();
     const ch = IE_REGISTRY.getChapterSafe(this.viewChapter);
     const boss = IE_REGISTRY.getBossSafe(ch.bossId);
@@ -248,7 +250,7 @@ export class AppUI {
     const stagePills = [0, 1, 2, 3, 4].map((offset) => {
       const s = startStage + offset;
       const unlocked = s <= unlockedStage;
-      const isBoss = offset === 4 || s === 14;
+      const isBoss = offset === 4;
       const active = s === this.selectedStage;
       return `
         <button class="stage-pill-3d ${unlocked ? 'unlocked' : 'locked'} ${active ? 'selected' : ''} ${isBoss ? 'boss' : ''}"
@@ -347,11 +349,14 @@ export class AppUI {
         </div>
 
         <div class="carousel-boss-mini">
-          <img src="${boss.asset}" alt="${localizeName(boss)}" />
-          <div>
-            <small>${t('bossStageTag')} ${t('chapterLabel')} ${ch.chapter}</small>
-            <strong>${localizeName(boss)}</strong>
+          <div class="cbm-left">
+            <img src="${boss.asset}" alt="${localizeName(boss)}" />
+            <div>
+              <small>${t('bossStageTag')} ${t('chapterLabel')} ${ch.chapter}</small>
+              <strong>${localizeName(boss)}</strong>
+            </div>
           </div>
+          <button class="btn-ch-story" id="btn-home-story">📖 ${document.documentElement.lang === 'en' ? 'Story 25' : 'القصة 25'}</button>
         </div>
 
         <div class="stage-row">${stagePills}</div>
@@ -404,8 +409,16 @@ export class AppUI {
         this.renderHome();
       });
     });
+    document.getElementById('btn-home-story')?.addEventListener('click', () => {
+      storyUI.openChapterBriefing(this.viewChapter, null);
+    });
     document.getElementById('btn-launch-stage')?.addEventListener('click', () => {
-      this.launchStage(this.selectedStage);
+      const targetCh = Math.ceil(this.selectedStage / 5);
+      if (!hasSeenChapterBriefing(targetCh)) {
+        storyUI.openChapterBriefing(targetCh, () => this.launchStage(this.selectedStage));
+      } else {
+        this.launchStage(this.selectedStage);
+      }
     });
   }
 
@@ -628,10 +641,12 @@ export class AppUI {
       const firstBossBonus = (runRes.victory && runRes.bossDefeated && runRes.bossId && !api.player?.firstBossKills?.[runRes.bossId])
         ? (75 + (ch - 1) * 20)
         : 0;
+      const xpEarned = (runRes.victory ? 45 : 15) + (runRes.bossDefeated ? 35 : 0);
       const optimistic = {
         stageClearBonus,
         roadAwarded,
         firstBossBonus,
+        xpEarned,
         totalEarned: stageClearBonus + roadAwarded + firstBossBonus
       };
       this.hud.showResult(runRes, optimistic);
