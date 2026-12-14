@@ -4,6 +4,7 @@
  */
 import { IE_REGISTRY } from './registry.js';
 import { registerVfxFamilies } from './vfx_patterns_100.js';
+import { RAID_BOSSES_10 } from './endgame_e2.js';
 
 export const TIER_BASE_UPGRADE_COST = Object.freeze({ std: 18, vip: 45, leg: 90 });
 
@@ -636,6 +637,9 @@ export function registerFullCatalog() {
     { id: 'boss_13_omega_dreadnought',nameAr: 'البارجة الكونية أوميغا',nameEn: 'Omega Dreadnought',     asset: 'assets/bosses/boss_13_omega_dreadnought.webp',baseHp: 38000, enrageSec: 44, accentColor: '#facc15', archetype: 'omega',  mortar: true }
   ];
   for (const b of bosses) IE_REGISTRY.registerBoss(b);
+    for (const rb of RAID_BOSSES_10) {
+      if (!IE_REGISTRY.bosses.has(rb.id)) IE_REGISTRY.registerBoss(rb);
+    }
 
   // Full 14 Campaign Chapters (70 Stages — Epic 90-second 3-wave pacing!)
   const chapters = [

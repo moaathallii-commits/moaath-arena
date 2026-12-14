@@ -18,6 +18,7 @@ import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
 import { resolveEnemyVariant, resolveEnemyProjectileByBiome } from '../config/enemy_evolution.js';
+import { ENDLESS_CONFIG, RAID_BOSS_MAP } from '../config/endgame_e2.js';
 import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { getUltCooldownForCast } from '../config/commanders.js';
@@ -211,6 +212,7 @@ export class Game3D {
     // Run state
     this.running = false; this.paused = false; this.rafId = 0; this.lastTs = 0;
     this.isPrologue = false; this.prologueTimer = 0; this.prologueUltPrompted = false; this.prologueBossElapsed = 0;
+      this.runMode = 'campaign'; this.raidBossId = null; this.endlessBiomeIdx = 1; this.nextEndlessBiomeAt = 2500; this.nextEndlessBossAt = 5000; this.endlessBossKills = 0;
     this.stage = 1; this.chapterCfg = null;
     this.meters = 0; this.targetMeters = 3750;
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
@@ -585,6 +587,8 @@ export class Game3D {
 
   async startStage(stageNum, playerState, runId = '') {
     this.isPrologue = false;
+    this.runMode = 'campaign';
+    this.raidBossId = null;
     this.stage = Math.max(1, Math.min(IE_REGISTRY.getMaxCampaignStage(), Number(stageNum) || 1));
     const chapterNum = Math.ceil(this.stage / STAGES_PER_CHAPTER);
     this.chapterCfg = IE_REGISTRY.getChapterSafe(chapterNum);
@@ -634,6 +638,108 @@ export class Game3D {
     this._render();
     this._emitHud();
     bus.emit('run:start', { stage: this.stage, chapter: chapterNum, hasBoss: Boolean(this.bossId) });
+    this._tick(this.lastTs);
+  }
+
+  async startEndless(playerState, runId = '') {
+    this.isPrologue = false;
+    this.runMode = 'endless';
+    this.raidBossId = null;
+    this.stage = 1;
+    this.endlessBiomeIdx = 1;
+    this.nextEndlessBiomeAt = ENDLESS_CONFIG.biomeStepMeters;
+    this.nextEndlessBossAt = ENDLESS_CONFIG.bossStepMeters;
+    this.endlessBossKills = 0;
+    this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(1), hpScale: 1.25 };
+    this.isConvoyStage = false;
+
+    const eqPre = { ...(playerState?.equipped || {}) };
+    if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
+      eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
+    }
+    await Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, null)]);
+    this._clearEntities();
+    this.resize();
+
+    this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+    this._setupPlayerFromState(playerState);
+
+    this.meters = 0;
+    this.targetMeters = 9999999;
+    this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
+    this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
+    this.bossId = null;
+    this.magnetTimer = 0; this.shakeMs = 0; this.hitStopMs = 0;
+    this.combo = 0; this.comboTimer = 0;
+    this.comboCommsFired = false; this.ultCommsFired = false;
+    this.introTimer = 0.82; this.finisherTimer = 0;
+    this.runId = runId; this.revivedOnce = false;
+    this.availableInstantCharges = Math.max(0, Number(playerState?.instantCharges || 0));
+    this.usedInstantCharges = 0;
+    this.priCd = 0; this.sideCd = 0.35; this.droneCd = 0.5; this.barrelToggle = 0; this.laserTickCd = 0;
+    this.ultCastCount = 0; this.ultRequiredSec = getUltCooldownForCast(0);
+    this.ultChargeSec = 0; this.ultReady = false;
+    this.spawnTimer = 0.55; this.waveCount = 0;
+
+    this.running = true; this.paused = false;
+    audio.startCombatMusic(false);
+    audio.startEngine(this.loadout?.car?.tier || 'std');
+    if (this.loadout?.commander) audio.speakCommander(this.loadout.commander, 'start');
+    this.lastTs = performance.now();
+    this.hitIframes = 0;
+    this._render();
+    this._emitHud();
+    bus.emit('run:start', { mode: 'endless', stage: 0, chapter: 1, hasBoss: true });
+    this._tick(this.lastTs);
+  }
+
+  async startRaidBoss(raidBossId, playerState, runId = '') {
+    const rbCfg = RAID_BOSS_MAP.get(raidBossId) || RAID_BOSS_MAP.get('raid_boss_01_ignis');
+    this.isPrologue = false;
+    this.runMode = 'raid';
+    this.raidBossId = rbCfg.id;
+    this.stage = Math.max(1, rbCfg.tier * 7);
+    const arenaCh = rbCfg.arenaChapter || 14;
+    this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(arenaCh), chapter: arenaCh, hpScale: 1.0 + (rbCfg.tier - 1) * 0.65, bossId: rbCfg.id };
+    this.isConvoyStage = false;
+
+    const eqPre = { ...(playerState?.equipped || {}) };
+    if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
+      eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
+    }
+    await Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, rbCfg.id)]);
+    this._clearEntities();
+    this.resize();
+
+    this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+    this._setupPlayerFromState(playerState);
+
+    this.meters = 0;
+    this.targetMeters = 620; // Brief 4.5s dramatic approach before Raid Boss enters!
+    this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
+    this.bossId = rbCfg.id;
+    this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
+    this.magnetTimer = 0; this.shakeMs = 0; this.hitStopMs = 0;
+    this.combo = 0; this.comboTimer = 0;
+    this.comboCommsFired = false; this.ultCommsFired = false;
+    this.introTimer = 0.82; this.finisherTimer = 0;
+    this.runId = runId; this.revivedOnce = false;
+    this.availableInstantCharges = Math.max(0, Number(playerState?.instantCharges || 0));
+    this.usedInstantCharges = 0;
+    this.priCd = 0; this.sideCd = 0.35; this.droneCd = 0.5; this.barrelToggle = 0; this.laserTickCd = 0;
+    this.ultCastCount = 0; this.ultRequiredSec = getUltCooldownForCast(0);
+    this.ultChargeSec = 0; this.ultReady = false;
+    this.spawnTimer = 0.65; this.waveCount = 0;
+
+    this.running = true; this.paused = false;
+    audio.startCombatMusic(false);
+    audio.startEngine(this.loadout?.car?.tier || 'std');
+    if (this.loadout?.commander) audio.speakCommander(this.loadout.commander, 'start');
+    this.lastTs = performance.now();
+    this.hitIframes = 0;
+    this._render();
+    this._emitHud();
+    bus.emit('run:start', { mode: 'raid', raidBossId: rbCfg.id, stage: rbCfg.tier, chapter: arenaCh, hasBoss: true });
     this._tick(this.lastTs);
   }
 
@@ -1418,7 +1524,9 @@ export class Game3D {
     rig.root.position.set(0, 0, -76);
     this.entityGroup.add(rig.root);
 
-    const scale = this.isPrologue ? 1.8 : Math.max(1, (this.chapterCfg?.hpScale || 1) * 0.90);
+    const isRaidMode = this.runMode === 'raid';
+    const isEndlessMode = this.runMode === 'endless';
+    const scale = this.isPrologue ? 1.8 : (isRaidMode ? 1.0 : (isEndlessMode ? (1.0 + this.endlessBossKills * 0.75) : Math.max(1, (this.chapterCfg?.hpScale || 1) * 0.90)));
     const maxHp = this.isPrologue ? 8500 : Math.round((cfg.baseHp || 1350) * scale);
     const tHp = Math.round(maxHp * 0.28);
     const cHp = Math.max(200, maxHp - tHp * 2);
@@ -1586,6 +1694,19 @@ export class Game3D {
     if (!this.isPrologue) this._spawnCoinFountain3D(bx, bz, 12);
     audio.playExplosion(true);
     haptics.heavy();
+    if (this.runMode === 'endless') {
+      this.endlessBossKills += 1;
+      this.roadCoins += ENDLESS_CONFIG.bossKillBonusCoins;
+      this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * ENDLESS_CONFIG.bossKillHealPct));
+      this.bossSpawned = false;
+      this.bossWarningFired = false;
+      this.bossId = null;
+      this.nextEndlessBossAt = Math.max(this.meters + 2500, this.nextEndlessBossAt + ENDLESS_CONFIG.bossStepMeters);
+      audio.setBossMusic(false);
+      this._addFloat3D(bx, 3.0, bz, `☠ +${ENDLESS_CONFIG.bossKillBonusCoins} • +25% HP`, '#4ade80', true);
+      this.shakeMs = 360;
+      return;
+    }
     this.shakeMs = 460;
     this.finisherTimer = 0.78; // Bullet-Time 0.26x Boss Finisher!
   }
@@ -1621,7 +1742,9 @@ export class Game3D {
       noDmg: Boolean(victory && this.damageTaken === 0)
     };
     const result = {
-      runId: this.runId, stage: this.stage, victory, stars,
+      runId: this.runId, mode: this.runMode, raidBossId: this.raidBossId,
+      endlessBossKills: this.endlessBossKills, stage: this.stage,
+      victory: this.runMode === 'endless' ? (this.meters >= 1000) : victory, stars,
       bossDefeated: this.bossDefeated, bossId: this.bossId,
       roadCoins: Math.round(this.roadCoins), nearMissCoins: Math.round(this.nearMissCoins),
       usedInstantCharges: this.usedInstantCharges, meters: Math.round(this.meters),
@@ -1648,10 +1771,12 @@ export class Game3D {
       instantCharges: this.isPrologue ? 0 : this.availableInstantCharges,
       roadCoins: Math.round(this.roadCoins + this.nearMissCoins),
       combo: this.combo, comboRatio: Math.max(0, this.comboTimer / 3.8),
-      progress: this.isPrologue ? Math.min(1, (25 - this.prologueTimer) / 25) : Math.min(1, this.meters / Math.max(1, this.targetMeters)),
-      hasBoss: Boolean(this.bossId),
-      stage: this.stage,
-      isPrologue: this.isPrologue,
+      progress: this.isPrologue ? Math.min(1, (25 - this.prologueTimer) / 25) : (this.runMode === 'endless' ? ((this.meters % ENDLESS_CONFIG.biomeStepMeters) / ENDLESS_CONFIG.biomeStepMeters) : Math.min(1, this.meters / Math.max(1, this.targetMeters))),
+        hasBoss: Boolean(this.bossId),
+        stage: this.stage,
+        runMode: this.runMode,
+        meters: Math.floor(this.meters),
+        isPrologue: this.isPrologue,
       bossActive: Boolean(this.boss?.active), bossName: this.boss?.cfg || null,
       bossHp: this.boss?.hp || 0, bossMaxHp: this.boss?.maxHp || 1,
       bossPhase: this.boss?.phaseNum || 1,
@@ -1841,20 +1966,44 @@ export class Game3D {
     // 5. Distance Progression & Boss Spawn
     if (!this.boss?.active && !inBulletTime) {
       this.meters += 112 * speedMult * dt;
-      if (this.bossId && !this.bossWarningFired && this.meters >= this.targetMeters * 0.86) {
-        this.bossWarningFired = true;
-        audio.playBossWarning();
-        audio.playAnnouncer('boss');
-        if (!this.isPrologue) bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsBossAlert') });
-        bus.emit('boss:warning', { boss: IE_REGISTRY.getBossSafe(this.bossId) });
-      }
-      if (this.meters >= this.targetMeters) {
-        if (this.bossId && !this.bossSpawned) {
+      if (this.runMode === 'endless') {
+        if (this.meters >= this.nextEndlessBiomeAt) {
+          this.nextEndlessBiomeAt += ENDLESS_CONFIG.biomeStepMeters;
+          this.endlessBiomeIdx = (this.endlessBiomeIdx % 14) + 1;
+          const nextScale = 1.25 + (this.meters / 2500) * 0.75;
+          this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx), chapter: this.endlessBiomeIdx, hpScale: nextScale };
+          this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+          this._addFloat3D(0, 3.2, -10, `🌍 ${localizeName(this.chapterCfg)}`, '#38bdf8', false);
+          audio.playUpgrade();
+        }
+        if (!this.bossWarningFired && this.meters >= this.nextEndlessBossAt - 650) {
+          const chBoss = IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx)?.bossId || 'boss_01_juggernaut';
+          this.bossId = chBoss;
+          this.bossWarningFired = true;
+          audio.playBossWarning();
+          audio.playAnnouncer('boss');
+          bus.emit('boss:warning', { boss: IE_REGISTRY.getBossSafe(chBoss) });
+        }
+        if (this.meters >= this.nextEndlessBossAt && this.bossId && !this.bossSpawned) {
           this.bossSpawned = true;
           this._spawnBoss3D();
-        } else if (!this.bossId) {
-          this._finishRun(true);
-          return;
+        }
+      } else {
+        if (this.bossId && !this.bossWarningFired && this.meters >= this.targetMeters * 0.86) {
+          this.bossWarningFired = true;
+          audio.playBossWarning();
+          audio.playAnnouncer('boss');
+          if (!this.isPrologue) bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsBossAlert') });
+          bus.emit('boss:warning', { boss: IE_REGISTRY.getBossSafe(this.bossId) });
+        }
+        if (this.meters >= this.targetMeters) {
+          if (this.bossId && !this.bossSpawned) {
+            this.bossSpawned = true;
+            this._spawnBoss3D();
+          } else if (!this.bossId) {
+            this._finishRun(true);
+            return;
+          }
         }
       }
     }

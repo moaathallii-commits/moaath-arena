@@ -19,6 +19,8 @@ import { computeBonusCardStats } from '../config/meta_d2.js';
 import { d2MetaUI } from './d2_meta_ui.js';
 import { liveopsUI } from './liveops_e1_ui.js';
 import { storyUI } from './story_ui.js';
+import { endgameE2UI } from './endgame_e2_ui.js';
+import { ENDLESS_CONFIG, RAID_BOSS_MAP, countUnclaimedAchievements, getRaidDailyState } from '../config/endgame_e2.js';
 import { hasSeenChapterBriefing } from '../config/story_lore.js';
 import { countUnclaimedLiveOps, getLoginStreakState, getDailyMissionState, getSeasonProgress } from '../config/liveops_e1.js';
 
@@ -204,7 +206,8 @@ export class AppUI {
     const subEl = document.getElementById('top-player-sub');
     const maxCh = Math.max(1, IE_REGISTRY.getAllChapters().length || 3);
     const curCh = Math.min(maxCh, Math.max(1, Math.ceil(unlockedStage / STAGES_PER_CHAPTER)));
-    if (subEl) subEl.textContent = `${t('chapterLabel')} ${curCh} • ${p?.isGuest ? t('accountGuest') : t('accountRegistered')}`;
+    const activeTitle = p?.achievements?.activeTitle || '';
+      if (subEl) subEl.textContent = activeTitle ? `👑 ${activeTitle} • ${t('chapterLabel')} ${curCh}` : `${t('chapterLabel')} ${curCh} • ${p?.isGuest ? t('accountGuest') : t('accountRegistered')}`;
 
     const coinsEl = document.getElementById('top-coins');
     if (coinsEl) coinsEl.textContent = (p?.coins ?? 0).toLocaleString('en-US');
@@ -339,7 +342,13 @@ export class AppUI {
       }
     </div>
 
-    <div class="chapter-carousel-card compact-aaa" style="background-image: linear-gradient(135deg, rgba(7,12,24,0.88), rgba(7,12,24,0.68)), url('${ch.roadAsset}')">
+    <div class="e2-lobby-strip">
+      <button class="e2-strip-btn endless" id="btn-home-endless">∞ ${document.documentElement.lang === 'en' ? 'Endless' : 'اللانهائي'}</button>
+      <button class="e2-strip-btn raids" id="btn-home-raids">👹 ${document.documentElement.lang === 'en' ? '10 Raids' : 'غارات 10'}${getRaidDailyState(p, api.getTrustedNowMs()).left > 0 ? `<span class="e2-strip-dot">${getRaidDailyState(p, api.getTrustedNowMs()).left}</span>` : ''}</button>
+      <button class="e2-strip-btn clans" id="btn-home-clans">🛡️ ${document.documentElement.lang === 'en' ? 'League & Clans' : 'دوري وعشائر'}${countUnclaimedAchievements(p) > 0 ? `<span class="e2-strip-dot">${countUnclaimedAchievements(p)}</span>` : ''}</button>
+    </div>
+
+    <div class="chapter-carousel-card compact-aaa" id="home-chapter-card" style="background-image: linear-gradient(135deg, rgba(7,12,24,0.88), rgba(7,12,24,0.68)), url('${ch.roadAsset}')">
         <div class="carousel-head">
           <button class="carousel-arrow" id="btn-ch-prev" ${this.viewChapter <= 1 ? 'disabled' : ''}>‹</button>
           <div class="carousel-title-mid">
@@ -389,30 +398,14 @@ export class AppUI {
       audio.playClick();
       this.switchTab('commander');
     });
-    document.getElementById('btn-ch-prev')?.addEventListener('click', () => {
-      if (this.viewChapter > 1) {
-        audio.playClick();
-        this.viewChapter -= 1;
-        this.renderHome();
-      }
+    endgameE2UI.setLaunchHandlers({
+      onLaunchEndless: () => this.launchEndless(),
+      onLaunchRaid: (rbId) => this.launchRaidBoss(rbId)
     });
-    document.getElementById('btn-ch-next')?.addEventListener('click', () => {
-      if (this.viewChapter < chapters.length) {
-        audio.playClick();
-        this.viewChapter += 1;
-        this.renderHome();
-      }
-    });
-    root.querySelectorAll('.stage-pill-3d.unlocked').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.selectedStage = Number(btn.dataset.stage);
-        audio.playCoin();
-        this.renderHome();
-      });
-    });
-    document.getElementById('btn-home-story')?.addEventListener('click', () => {
-      storyUI.openChapterBriefing(this.viewChapter, null);
-    });
+    document.getElementById('btn-home-endless')?.addEventListener('click', () => endgameE2UI.open('endless'));
+    document.getElementById('btn-home-raids')?.addEventListener('click', () => endgameE2UI.open('raids'));
+    document.getElementById('btn-home-clans')?.addEventListener('click', () => endgameE2UI.open(countUnclaimedAchievements(p) > 0 ? 'league' : 'clans'));
+    this._bindChapterCardEvents();
     document.getElementById('btn-launch-stage')?.addEventListener('click', () => {
       const targetCh = Math.ceil(this.selectedStage / STAGES_PER_CHAPTER);
       if (!hasSeenChapterBriefing(targetCh)) {
@@ -421,6 +414,185 @@ export class AppUI {
         this.launchStage(this.selectedStage);
       }
     });
+  }
+
+  _bindChapterCardEvents() {
+    const chapters = IE_REGISTRY.getAllChapters();
+    document.getElementById('btn-ch-prev')?.addEventListener('click', () => {
+      if (this.viewChapter > 1) {
+        audio.playClick();
+        this.viewChapter -= 1;
+        this._updateChapterCardOnly();
+      }
+    });
+    document.getElementById('btn-ch-next')?.addEventListener('click', () => {
+      if (this.viewChapter < chapters.length) {
+        audio.playClick();
+        this.viewChapter += 1;
+        this._updateChapterCardOnly();
+      }
+    });
+    document.querySelectorAll('#home-chapter-card .stage-pill-3d.unlocked').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedStage = Number(btn.dataset.stage);
+        audio.playCoin();
+        this._updateChapterCardOnly();
+      });
+    });
+    document.getElementById('btn-home-story')?.addEventListener('click', () => {
+      storyUI.openChapterBriefing(this.viewChapter, null);
+    });
+  }
+
+  /**
+   * Zero-Flicker Chapter & Stage Switcher: updates ONLY the Chapter Card & Launch button
+   * while keeping the live 3D Hangar WebGL scene untouched!
+   */
+  _updateChapterCardOnly() {
+    const card = document.getElementById('home-chapter-card');
+    if (!card) { this.renderHome(); return; }
+    const p = api.player;
+    const unlockedStage = Math.min(IE_REGISTRY.getMaxCampaignStage(), Math.max(1, p?.campaignStage || 1));
+    const chapters = IE_REGISTRY.getAllChapters();
+    const ch = IE_REGISTRY.getChapterSafe(this.viewChapter);
+    const boss = IE_REGISTRY.getBossSafe(ch.bossId);
+    const startStage = (ch.chapter - 1) * STAGES_PER_CHAPTER + 1;
+    const stagePills = [0, 1, 2, 3, 4, 5, 6].map((offset) => {
+      const s = startStage + offset;
+      const unlocked = s <= unlockedStage;
+      const isBoss = offset === STAGES_PER_CHAPTER - 1;
+      const isConvoy = offset === 3;
+      const active = s === this.selectedStage;
+      return `
+        <button class="stage-pill-3d ${unlocked ? 'unlocked' : 'locked'} ${active ? 'selected' : ''} ${isBoss ? 'boss' : ''} ${isConvoy ? 'convoy' : ''}"
+          data-stage="${s}" ${unlocked ? '' : 'disabled'}>
+          ${isBoss ? '<span class="skull">☠</span>' : (isConvoy ? '<span class="convoy-ico">🎁</span>' : '')}${s}
+        </button>
+      `;
+    }).join('');
+
+    card.style.backgroundImage = `linear-gradient(135deg, rgba(7,12,24,0.88), rgba(7,12,24,0.68)), url('${ch.roadAsset}')`;
+    card.innerHTML = `
+      <div class="carousel-head">
+        <button class="carousel-arrow" id="btn-ch-prev" ${this.viewChapter <= 1 ? 'disabled' : ''}>‹</button>
+        <div class="carousel-title-mid">
+          <span class="ch-tag">${t('chapterLabel')} ${ch.chapter} / ${chapters.length}</span>
+          <h3>${localizeName(ch)}</h3>
+        </div>
+        <button class="carousel-arrow" id="btn-ch-next" ${this.viewChapter >= chapters.length ? 'disabled' : ''}>›</button>
+      </div>
+      <div class="carousel-boss-mini">
+        <div class="cbm-left">
+          <img src="${boss.asset}" alt="${localizeName(boss)}" />
+          <div>
+            <small>${t('bossStageTag')} ${t('chapterLabel')} ${ch.chapter}</small>
+            <strong>${localizeName(boss)}</strong>
+          </div>
+        </div>
+        <button class="btn-ch-story" id="btn-home-story">📖 ${document.documentElement.lang === 'en' ? 'Story 25' : 'القصة 25'}</button>
+      </div>
+      <div class="stage-row stages-7">${stagePills}</div>
+    `;
+    const lBtn = document.getElementById('btn-launch-stage');
+    if (lBtn) {
+      lBtn.innerHTML = `<span class="btn-sweep"></span><span class="launch-play-tri">▶</span><span>${t('playNow')} — ${t('stageLabel')} ${this.selectedStage}</span>`;
+    }
+    this._bindChapterCardEvents();
+  }
+
+  async launchEndless() {
+    if (this._launching) return;
+    const eState = api.getEnergyState();
+    if (eState.energy < 1) {
+      audio.playClick();
+      this.openEnergyModal(eState.offlineLocked ? t('energyOfflineSync') : t('energyEmptyMsg'));
+      return;
+    }
+    this._launching = true;
+    audio.unlock();
+    let runId = '';
+    try {
+      const runPromise = api.startRun(1, 'endless');
+      runId = await Promise.race([runPromise, new Promise((res) => setTimeout(() => res('__FAST__'), 1200))]);
+      if (runId === '__FAST__') {
+        runId = '';
+        runPromise.then((rid) => { if (rid && this.game) this.game.runId = rid; }).catch(() => {});
+      }
+    } catch (err) {
+      if (err?.message === 'NO_ENERGY') { this._launching = false; this.openEnergyModal(t('energyEmptyMsg')); return; }
+    }
+    this.garageUI.leave();
+    this._destroyHangar();
+    document.getElementById('shell-ui')?.classList.add('hidden');
+    document.getElementById('game-stage')?.classList.remove('hidden');
+    this.game.clearFrame();
+    this.hud.resetForStage(1);
+    this.hud.show();
+    this.hud.handlers.onReplayMode = () => this.launchEndless();
+    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
+    this.game.onRunEnd = (runRes) => {
+      const kmBonus = Math.round((Number(runRes.meters || 0) / 1000) * ENDLESS_CONFIG.coinsPerKm);
+      const collected = Math.min(ENDLESS_CONFIG.maxRoadCoinsCap, (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0));
+      const optimistic = {
+        stageClearBonus: kmBonus,
+        roadAwarded: collected,
+        firstBossBonus: 0,
+        xpEarned: Math.min(180, 25 + Math.floor(Number(runRes.meters || 0) / 500) * 10),
+        totalEarned: kmBonus + collected
+      };
+      this.hud.showResult(runRes, optimistic);
+      api.submitRun(runRes).catch(() => {});
+    };
+    try { await this.game.startEndless(api.player, runId); }
+    finally { this._launching = false; }
+  }
+
+  async launchRaidBoss(raidBossId) {
+    if (this._launching) return;
+    const rSt = getRaidDailyState(api.player, api.getTrustedNowMs());
+    if (rSt.left <= 0) {
+      audio.playClick();
+      return;
+    }
+    const rbCfg = RAID_BOSS_MAP.get(raidBossId);
+    if (!rbCfg) return;
+    this._launching = true;
+    audio.unlock();
+    let runId = '';
+    try {
+      const runPromise = api.startRun(rbCfg.tier, 'raid');
+      runId = await Promise.race([runPromise, new Promise((res) => setTimeout(() => res('__FAST__'), 1200))]);
+      if (runId === '__FAST__') {
+        runId = '';
+        runPromise.then((rid) => { if (rid && this.game) this.game.runId = rid; }).catch(() => {});
+      }
+    } catch { /* raid runs do not consume campaign energy */ }
+    this.garageUI.leave();
+    this._destroyHangar();
+    document.getElementById('shell-ui')?.classList.add('hidden');
+    document.getElementById('game-stage')?.classList.remove('hidden');
+    this.game.clearFrame();
+    this.hud.resetForStage(rbCfg.tier);
+    this.hud.show();
+    this.hud.handlers.onReplayMode = () => this.launchRaidBoss(raidBossId);
+    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
+    this.game.onRunEnd = (runRes) => {
+      const win = Boolean(runRes.victory && runRes.bossDefeated);
+      const rewardCoins = win ? rbCfg.rewardCoins : Math.floor((runRes.roadCoins || 0) * 0.25);
+      const optimistic = {
+        stageClearBonus: win ? rbCfg.rewardCoins : 0,
+        roadAwarded: win ? (runRes.roadCoins || 0) : rewardCoins,
+        firstBossBonus: 0,
+        xpEarned: win ? 75 : 20,
+        totalEarned: win ? (rbCfg.rewardCoins + (runRes.roadCoins || 0)) : rewardCoins
+      };
+      this.hud.showResult(runRes, optimistic);
+      api.submitRun(runRes).catch(() => {});
+    };
+    try { await this.game.startRaidBoss(raidBossId, api.player, runId); }
+    finally { this._launching = false; }
   }
 
   async launchPrologue() {

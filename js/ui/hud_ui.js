@@ -239,7 +239,7 @@ export class HudUI {
     this.elLowHp?.classList.toggle('hidden', !snap.lowHp);
 
     if (this.elStageProg) this.elStageProg.style.width = `${(snap.progress * 100).toFixed(1)}%`;
-    if (this.elStageText) this.elStageText.textContent = snap.isPrologue ? 'OMEGA 3D' : `${t('stageLabel')} ${snap.stage}`;
+    if (this.elStageText) this.elStageText.textContent = snap.isPrologue ? 'OMEGA 3D' : (snap.runMode === 'endless' ? `∞ ${fmtNum(snap.meters || 0)}m` : (snap.runMode === 'raid' ? '👹 RAID' : `${t('stageLabel')} ${snap.stage}`));
     this.elStageSkull?.classList.toggle('hidden', !snap.hasBoss);
     if (this.elCoinsText) this.elCoinsText.textContent = fmtNum(snap.roadCoins);
 
@@ -471,12 +471,20 @@ export class HudUI {
 
     if (nextBtn) {
       const maxStg = IE_REGISTRY.getMaxCampaignStage();
-      nextBtn.textContent = victory && runRes.stage < maxStg ? t('playNext') : t('retry');
-      nextBtn.onclick = () => {
-        this.elResultModal.classList.add('hidden');
-        const nextStage = victory && runRes.stage < maxStg ? runRes.stage + 1 : runRes.stage;
-        this.handlers.onReplayStage?.(nextStage);
-      };
+      if (runRes.mode === 'endless' || runRes.mode === 'raid') {
+        nextBtn.textContent = t('retry');
+        nextBtn.onclick = () => {
+          this.elResultModal.classList.add('hidden');
+          this.handlers.onReplayMode?.(runRes);
+        };
+      } else {
+        nextBtn.textContent = victory && runRes.stage < maxStg ? t('playNext') : t('retry');
+        nextBtn.onclick = () => {
+          this.elResultModal.classList.add('hidden');
+          const nextStage = victory && runRes.stage < maxStg ? runRes.stage + 1 : runRes.stage;
+          this.handlers.onReplayStage?.(nextStage);
+        };
+      }
     }
     if (homeBtn) {
       homeBtn.textContent = t('backHome');

@@ -7,6 +7,7 @@ import { calcUpgradeCost, scoreItemPower, getOverchargeSpecs, ENERGY_MAX_FREE, E
 import { calcCommanderUpgradeCost } from '../config/commanders.js';
 import { CRATE_MAP, rollCrateOffline, findCosmeticDef } from '../config/meta_d2.js';
 import { LOGIN_STREAK_7, DAILY_MISSIONS, DAILY_BONUS_CHEST, SEASON_PASS_CONFIG, SEASON_PASS_TIERS, getSyriaDayKey } from '../config/liveops_e1.js';
+import { ENDLESS_CONFIG, RAID_BOSS_MAP, ACHIEVEMENT_MAP, CLAN_CREATE_COST, CLAN_WEEKLY_TARGET_DMG, CLAN_WEEKLY_CHEST_REWARD, resolveLeagueTier, getAchievementMetricValue, getSyriaWeekKey } from '../config/endgame_e2.js';
 
 export const WORKER_BASE_URL = 'https://moaath-arena-worker.moaathallii.workers.dev';
 
@@ -548,7 +549,7 @@ class ApiClient {
   // --- RUNS (Anti-Tamper 1 Energy Consumption) ---
   async startRun(stage, mode = 'campaign') {
     const est = this.getEnergyState();
-    if (est.energy < 1) throw new Error('NO_ENERGY');
+    if (mode !== 'raid' && est.energy < 1) throw new Error('NO_ENERGY');
     try {
       const res = await this._req('/api/run/start', { method: 'POST', body: { stage, mode } });
       if (res.player) this._savePlayer(res.player);
@@ -597,11 +598,36 @@ class ApiClient {
       const p = structuredClone(this.player);
       const ch = Math.ceil((payload.stage || 1) / 7);
       const sub = (((payload.stage || 1) - 1) % 7) + 1;
-      const stageClearBonus = payload.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
       const collected = (payload.roadCoins || 0) + (payload.nearMissCoins || 0);
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
-      const roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
+      let stageClearBonus = payload.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
+      let roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
+      let leagueGain = payload.victory ? (90 + ch * 18) : 20;
+      let clanDmgAdd = payload.victory ? 450 : 120;
+      if (payload.mode === 'endless') {
+        stageClearBonus = Math.round((Number(payload.meters || 0) / 1000) * ENDLESS_CONFIG.coinsPerKm);
+        roadAwarded = Math.min(ENDLESS_CONFIG.maxRoadCoinsCap, collected);
+        leagueGain = Math.round((Number(payload.meters || 0) / 100) * ENDLESS_CONFIG.leagueScorePer100m) + (payload.endlessBossKills || 0) * 180;
+        clanDmgAdd = Math.max(300, Math.round(Number(payload.meters || 0) * 0.45));
+      } else if (payload.mode === 'raid') {
+        const rb = RAID_BOSS_MAP.get(payload.raidBossId);
+        const dayKey = getSyriaDayKey(this.getTrustedNowMs());
+        p.extensions = { ...(p.extensions || {}) };
+        const prevR = p.extensions.raidState?.dayKey === dayKey ? Number(p.extensions.raidState.used || 0) : 0;
+        p.extensions.raidState = { dayKey, used: prevR + 1 };
+        stageClearBonus = (payload.victory && payload.bossDefeated && rb) ? rb.rewardCoins : 0;
+        roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
+        leagueGain = (payload.victory && payload.bossDefeated && rb) ? rb.leaguePts : 40;
+        clanDmgAdd = (payload.victory && payload.bossDefeated && rb) ? rb.clanDmg : 350;
+        if (payload.victory && payload.bossDefeated && rb?.rewardCrate) {
+          this._grantLocalReward(p, { crateId: rb.rewardCrate });
+        }
+      }
       const stageCoinsAwarded = stageClearBonus + roadAwarded;
+      p.league = { tier: 'bronze', weeklyScore: 0, ...(p.league || {}) };
+      p.league.weeklyScore = Math.max(0, Math.floor(Number(p.league.weeklyScore || 0)) + leagueGain);
+      p.league.tier = resolveLeagueTier(p.league.weeklyScore).current.id;
+      if (p.clanId) this._bumpLocalClanDamage(p.clanId, clanDmgAdd);
       let firstBossBonus = 0;
       if (payload.victory && payload.bossDefeated && payload.bossId && !p.firstBossKills[payload.bossId]) {
         firstBossBonus = 75 + (ch - 1) * 20;
@@ -626,7 +652,7 @@ class ApiClient {
       p.coins += totalEarned;
       p.instantCharges = Math.max(0, (p.instantCharges || 0) - (payload.usedInstantCharges || 0));
       p.activeTestDrive = null;
-      if (payload.victory) p.campaignStage = Math.max(p.campaignStage, (payload.stage || 1) + 1);
+      if (payload.victory && (!payload.mode || payload.mode === 'campaign')) p.campaignStage = Math.max(p.campaignStage, (payload.stage || 1) + 1);
       p.bestEndlessMeters = Math.max(p.bestEndlessMeters || 0, payload.meters || 0);
       const dmOff = this._ensureDailyMissionsOn(p);
       dmOff.progress.m_runs_2 = Number(dmOff.progress.m_runs_2 || 0) + 1;
@@ -936,6 +962,185 @@ class ApiClient {
         p.seasonPass.vip = true;
         this._savePlayer(p);
         return { ok: true, offline: true, player: p };
+      }
+    }
+
+    // --- PHASE E2: LEAGUES, 20 ACHIEVEMENTS & CLANS ---
+    _loadLocalClans() {
+      try { return JSON.parse(localStorage.getItem('ie_local_clans_v1') || 'null') || null; }
+      catch { return null; }
+    }
+    _saveLocalClans(data) {
+      try { localStorage.setItem('ie_local_clans_v1', JSON.stringify(data)); } catch { /* ignore */ }
+    }
+    _ensureLocalClans() {
+      let db = this._loadLocalClans();
+      if (!db) {
+        db = {
+          clans: {
+            clan_vanguard: { id: 'clan_vanguard', name: 'طليعة التطور', tag: 'EVO', emblem: '🦅', weeklyDamage: 14200, totalScore: 18400, memberCount: 12, membersList: [{ name: 'طارق', role: 'leader', contrib: 6200 }, { name: 'راكان', role: 'member', contrib: 4800 }] },
+            clan_sham:     { id: 'clan_sham',     name: 'صقور الشام',   tag: 'SYR', emblem: '🔥', weeklyDamage: 19600, totalScore: 24900, memberCount: 18, membersList: [{ name: 'معاذ', role: 'leader', contrib: 9100 }, { name: 'صقر', role: 'member', contrib: 5400 }] }
+          },
+          claimedWeeks: {}
+        };
+        this._saveLocalClans(db);
+      }
+      return db;
+    }
+    _bumpLocalClanDamage(clanId, dmg) {
+      const db = this._ensureLocalClans();
+      const c = db.clans[clanId];
+      if (!c) return;
+      c.weeklyDamage = Math.floor(Number(c.weeklyDamage || 0)) + Math.max(0, Math.floor(dmg));
+      c.totalScore = Math.floor(Number(c.totalScore || 0)) + Math.max(0, Math.floor(dmg * 0.25));
+      this._saveLocalClans(db);
+    }
+    getLocalClansFallback() {
+      const db = this._ensureLocalClans();
+      const weekKey = getSyriaWeekKey(this.getTrustedNowMs());
+      const myClan = this.player?.clanId ? (db.clans[this.player.clanId] || null) : null;
+      return {
+        ok: true, offline: true, myClan,
+        weeklyClaimed: Boolean(db.claimedWeeks[weekKey]),
+        clans: Object.values(db.clans).sort((a, b) => (b.weeklyDamage || 0) - (a.weeklyDamage || 0))
+      };
+    }
+
+    async getLeagueLeaderboard() {
+      try {
+        return await this._req('/api/e2/leaderboard');
+      } catch {
+        const p = this.player || {};
+        const mySc = Math.floor(Number(p.league?.weeklyScore || 0));
+        const bots = [
+          { displayName: 'صقر الطريق', weeklyScore: 16200, title: 'قاهر العمالقة' },
+          { displayName: 'فارس النيون', weeklyScore: 8400, title: 'سيد النيون' },
+          { displayName: 'نمر الصحراء', weeklyScore: 3100, title: 'فاتح الصحراء' },
+          { displayName: p.displayName || 'بطل الطريق', weeklyScore: mySc, title: p.achievements?.activeTitle || '', isMe: true }
+        ].sort((a, b) => b.weeklyScore - a.weeklyScore);
+        return { ok: true, offline: true, leaderboard: bots };
+      }
+    }
+
+    async claimAchievement(achId) {
+      const def = ACHIEVEMENT_MAP.get(achId);
+      if (!def) throw new Error('ACHIEVEMENT_NOT_FOUND');
+      try {
+        const res = await this._req('/api/e2/achievement/claim', { method: 'POST', body: { achId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const p = structuredClone(this.player);
+        p.achievements = { claimed: {}, activeTitle: '', ...(p.achievements || {}) };
+        if (p.achievements.claimed[achId]) throw new Error('ALREADY_CLAIMED');
+        if (getAchievementMetricValue(p, def.metric) < def.target) throw new Error('ACHIEVEMENT_LOCKED');
+        p.achievements.claimed[achId] = Date.now();
+        if (!p.achievements.activeTitle) p.achievements.activeTitle = def.titleAr;
+        const granted = this._grantLocalReward(p, { coins: def.coins, xp: def.xp });
+        this._savePlayer(p);
+        return { ok: true, offline: true, achId, ...granted, player: p };
+      }
+    }
+
+    async equipPlayerTitle(titleStr) {
+      const clean = String(titleStr || '').trim().slice(0, 28);
+      try {
+        const res = await this._req('/api/e2/title/equip', { method: 'POST', body: { title: clean } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const p = structuredClone(this.player);
+        p.achievements = { claimed: {}, activeTitle: '', ...(p.achievements || {}) };
+        p.achievements.activeTitle = clean;
+        this._savePlayer(p);
+        return { ok: true, offline: true, title: clean, player: p };
+      }
+    }
+
+    async getClansHub() {
+      try {
+        return await this._req('/api/e2/clans');
+      } catch {
+        return this.getLocalClansFallback();
+      }
+    }
+
+    async createClan({ name, tag, emblem = '🛡️' }) {
+      try {
+        const res = await this._req('/api/e2/clan/create', { method: 'POST', body: { name, tag, emblem } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        if ((this.player?.coins || 0) < CLAN_CREATE_COST) throw new Error('INSUFFICIENT_COINS');
+        const p = structuredClone(this.player);
+        p.coins -= CLAN_CREATE_COST;
+        const cid = `clan_${Date.now().toString(36)}`;
+        p.clanId = cid;
+        const db = this._ensureLocalClans();
+        db.clans[cid] = {
+          id: cid, name, tag, emblem, weeklyDamage: 0, totalScore: Number(p.league?.weeklyScore || 0),
+          memberCount: 1, membersList: [{ name: p.displayName || 'بطل الطريق', role: 'leader', contrib: 0 }]
+        };
+        this._saveLocalClans(db);
+        this._savePlayer(p);
+        return { ok: true, offline: true, clanId: cid, player: p };
+      }
+    }
+
+    async joinClan(clanId) {
+      try {
+        const res = await this._req('/api/e2/clan/join', { method: 'POST', body: { clanId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const db = this._ensureLocalClans();
+        if (!db.clans[clanId]) throw new Error('CLAN_NOT_FOUND');
+        const p = structuredClone(this.player);
+        p.clanId = clanId;
+        db.clans[clanId].memberCount = Math.min(30, Number(db.clans[clanId].memberCount || 1) + 1);
+        db.clans[clanId].membersList = [...(db.clans[clanId].membersList || []), { name: p.displayName || 'بطل الطريق', role: 'member', contrib: 0 }];
+        this._saveLocalClans(db);
+        this._savePlayer(p);
+        return { ok: true, offline: true, clanId, player: p };
+      }
+    }
+
+    async leaveClan() {
+      try {
+        const res = await this._req('/api/e2/clan/leave', { method: 'POST', body: {} });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const p = structuredClone(this.player);
+        p.clanId = null;
+        this._savePlayer(p);
+        return { ok: true, offline: true, player: p };
+      }
+    }
+
+    async claimClanWeeklyChest() {
+      try {
+        const res = await this._req('/api/e2/clan/claim-weekly', { method: 'POST', body: {} });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const db = this._ensureLocalClans();
+        const weekKey = getSyriaWeekKey(this.getTrustedNowMs());
+        const myClan = this.player?.clanId ? db.clans[this.player.clanId] : null;
+        if (!myClan || Number(myClan.weeklyDamage || 0) < CLAN_WEEKLY_TARGET_DMG) throw new Error('CLAN_TARGET_NOT_MET');
+        if (db.claimedWeeks[weekKey]) throw new Error('ALREADY_CLAIMED');
+        db.claimedWeeks[weekKey] = true;
+        this._saveLocalClans(db);
+        const p = structuredClone(this.player);
+        const granted = this._grantLocalReward(p, CLAN_WEEKLY_CHEST_REWARD);
+        this._savePlayer(p);
+        return { ok: true, offline: true, ...granted, player: p };
       }
     }
 

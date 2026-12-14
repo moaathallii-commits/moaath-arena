@@ -837,15 +837,17 @@ async function handleRequest(request, env) {
       const mode = String(body.mode || 'campaign');
       const stage = Math.max(1, Math.min(250, Math.floor(Number(body.stage || 1))));
       const sync = await syncPlayerEnergy(env, liveCfg, uid, player);
-      if (player.energy < 1) {
-        return jsonRes({ ok: false, error: 'NO_ENERGY', player, serverTimeMs: sync.now }, 400);
+      if (mode !== 'raid') {
+        if (player.energy < 1) {
+          return jsonRes({ ok: false, error: 'NO_ENERGY', player, serverTimeMs: sync.now }, 400);
+        }
+        const wasFull = player.energy >= sync.maxFree;
+        const nextEnergy = player.energy - 1;
+        const nextUpdatedAt = wasFull ? sync.now : player.energyUpdatedAt;
+        await fbPatch(env, `players/${uid}`, { energy: nextEnergy, energyUpdatedAt: nextUpdatedAt });
+        player.energy = nextEnergy;
+        player.energyUpdatedAt = nextUpdatedAt;
       }
-      const wasFull = player.energy >= sync.maxFree;
-      const nextEnergy = player.energy - 1;
-      const nextUpdatedAt = wasFull ? sync.now : player.energyUpdatedAt;
-      await fbPatch(env, `players/${uid}`, { energy: nextEnergy, energyUpdatedAt: nextUpdatedAt });
-      player.energy = nextEnergy;
-      player.energyUpdatedAt = nextUpdatedAt;
 
       const runId = generateUid('run');
       await fbPut(env, `active_runs/${uid}/${runId}`, { runId, uid, mode, stage, startedAt: sync.now, revived: false, submitted: false });
@@ -893,10 +895,33 @@ async function handleRequest(request, env) {
       }
 
       // FIXED VICTORY REWARD MATH: Stage Completion Bonus + Collected Road Coins + Near Miss Bonus!
+      const runMode = String(body.mode || 'campaign');
+      const raidBossId = body.raidBossId ? String(body.raidBossId) : null;
+      const endlessBossKills = Math.max(0, Math.min(20, Math.floor(Number(body.endlessBossKills || 0))));
       const chapter = Math.ceil(stage / 7);
       const subStage = ((stage - 1) % 7) + 1;
-      const stageClearBonus = victory ? Math.round(18 + (chapter - 1) * 8 + (subStage - 1) * 2) : 0;
-      const maxCollectedCap = Math.round(45 + chapter * 22);
+      const raidTable = {
+        raid_boss_01_ignis:       { coins: 75,  crate: 'crate_bronze', pts: 220,  dmg: 1500 },
+        raid_boss_02_zero:        { coins: 110, crate: 'crate_bronze', pts: 320,  dmg: 2400 },
+        raid_boss_03_zeus:        { coins: 145, crate: 'crate_silver', pts: 440,  dmg: 3500 },
+        raid_boss_04_venom:       { coins: 185, crate: 'crate_silver', pts: 580,  dmg: 4800 },
+        raid_boss_05_sonic:       { coins: 230, crate: 'crate_silver', pts: 740,  dmg: 6200 },
+        raid_boss_06_singularity: { coins: 285, crate: 'crate_gold',   pts: 950,  dmg: 8000 },
+        raid_boss_07_swarm:       { coins: 340, crate: 'crate_gold',   pts: 1200, dmg: 10200 },
+        raid_boss_08_prism:       { coins: 410, crate: 'crate_gold',   pts: 1500, dmg: 13000 },
+        raid_boss_09_chrono:      { coins: 490, crate: 'crate_omega',  pts: 1900, dmg: 16500 },
+        raid_boss_10_omega:       { coins: 650, crate: 'crate_omega',  pts: 2600, dmg: 22000 }
+      };
+      let stageClearBonus = victory ? Math.round(18 + (chapter - 1) * 8 + (subStage - 1) * 2) : 0;
+      let maxCollectedCap = Math.round(45 + chapter * 22);
+      if (runMode === 'endless') {
+        stageClearBonus = Math.min(500, Math.round((Math.min(meters, 60000) / 1000) * 16));
+        maxCollectedCap = 650;
+      } else if (runMode === 'raid') {
+        const rbDef = raidBossId ? raidTable[raidBossId] : null;
+        stageClearBonus = (victory && bossDefeated && rbDef) ? rbDef.coins : 0;
+        maxCollectedCap = 120;
+      }
       const clampedCollected = Math.min(collectedCoinsRaw + Math.min(nearMissCoinsRaw, 20), maxCollectedCap);
 
       // Commander passive coin bonus (Omega +20% + Skill tree tactics +6% per rank)
@@ -932,8 +957,47 @@ async function handleRequest(request, env) {
         stageMedals[sKey] = prevM;
       }
       const totalEarned = stageCoinsAwarded + firstBossBonus + medalBonus;
-      const nextCampaignStage = victory ? Math.max(player.campaignStage, stage + 1) : player.campaignStage;
-      const nextBestMeters = Math.max(player.bestEndlessMeters, meters);
+      const nextCampaignStage = (victory && runMode === 'campaign') ? Math.max(player.campaignStage, stage + 1) : player.campaignStage;
+      const nextBestMeters = Math.max(player.bestEndlessMeters, runMode === 'endless' ? meters : 0);
+      const rbDef2 = (runMode === 'raid' && raidBossId) ? raidTable[raidBossId] : null;
+      const leagueGain = runMode === 'endless'
+        ? (Math.round((Math.min(meters, 60000) / 100) * 12) + endlessBossKills * 180)
+        : (runMode === 'raid' ? ((victory && bossDefeated && rbDef2) ? rbDef2.pts : 40) : (victory ? 90 + chapter * 18 : 20));
+      const nextLeague = { tier: 'bronze', weeklyScore: 0, ...(player.league || {}) };
+      nextLeague.weeklyScore = Math.max(0, Math.floor(Number(nextLeague.weeklyScore || 0)) + leagueGain);
+      nextLeague.tier = nextLeague.weeklyScore >= 40000 ? 'omega' : (nextLeague.weeklyScore >= 15000 ? 'diamond' : (nextLeague.weeklyScore >= 5000 ? 'gold' : (nextLeague.weeklyScore >= 1500 ? 'silver' : 'bronze')));
+      const nextExtensions = { ...(player.extensions || {}) };
+      if (runMode === 'raid') {
+        const { dayKey: rDay } = getSyriaDateInfo(Date.now(), Number(liveCfg.referral_tz_offset_hours ?? 3));
+        const prevR = nextExtensions.raidState?.dayKey === rDay ? Number(nextExtensions.raidState.used || 0) : 0;
+        nextExtensions.raidState = { dayKey: rDay, used: prevR + 1 };
+      }
+      if (player.clanId) {
+        const cDmg = runMode === 'endless' ? Math.max(300, Math.round(Math.min(meters, 60000) * 0.45)) : (runMode === 'raid' ? ((victory && bossDefeated && rbDef2) ? rbDef2.dmg : 350) : (victory ? 450 : 120));
+        try {
+          const clanRow = await fbGet(env, `clans/${player.clanId}`);
+          if (clanRow) {
+            await fbPatch(env, `clans/${player.clanId}`, {
+              weeklyDamage: Math.floor(Number(clanRow.weeklyDamage || 0)) + cDmg,
+              totalScore: Math.floor(Number(clanRow.totalScore || 0)) + leagueGain
+            });
+          }
+        } catch { /* non-blocking */ }
+      }
+      const nextBonusCards = { ...(player.bonusCards || {}) };
+      if (runMode === 'raid' && victory && bossDefeated && rbDef2?.crate) {
+        const rPool = rbDef2.crate === 'crate_omega'
+          ? ['card_05','card_10','card_15','card_20','card_25','card_29','card_30']
+          : (rbDef2.crate === 'crate_gold'
+            ? ['card_04','card_09','card_14','card_19','card_24','card_27','card_28']
+            : (rbDef2.crate === 'crate_silver'
+              ? ['card_03','card_08','card_13','card_18','card_23','card_26']
+              : ['card_01','card_02','card_06','card_07','card_11','card_12']));
+        const cid = rPool[Math.floor(Math.random() * rPool.length)];
+        const prevC = nextBonusCards[cid];
+        const prevLv = typeof prevC === 'number' ? prevC : Number(prevC?.level || 0);
+        nextBonusCards[cid] = { level: Math.min(5, prevLv + 1), unlockedAt: prevC?.unlockedAt || Date.now() };
+      }
       const nextCoins = player.coins + totalEarned;
       const nextCharges = Math.max(0, player.instantCharges - usedInstantCharges);
 
@@ -960,12 +1024,16 @@ async function handleRequest(request, env) {
         stageMedals,
         dailyMissions: dmRun,
         seasonPass: nextSeasonPass,
+        league: nextLeague,
+        extensions: nextExtensions,
+        bonusCards: nextBonusCards,
         // Clear 1-run Test Drive automatically after run completes
         activeTestDrive: null
-      };
-      await fbPatch(env, `players/${uid}`, patchObj);
+        };
+        await fbPatch(env, `players/${uid}`, patchObj);
 
-      if (stageCoinsAwarded > 0) await accrueReferralCommission(env, liveCfg, player, stageCoinsAwarded, 'campaign_run');
+        const refTag = runMode === 'endless' ? 'endless_run' : 'campaign_run';
+        if (stageCoinsAwarded > 0) await accrueReferralCommission(env, liveCfg, player, stageCoinsAwarded, refTag);
       if (firstBossBonus > 0) await accrueReferralCommission(env, liveCfg, player, firstBossBonus, 'first_boss_bonus');
 
       Object.assign(player, patchObj);
@@ -1325,6 +1393,144 @@ async function handleRequest(request, env) {
       await fbPatch(env, `players/${uid}`, { cosmetics });
       player.cosmetics = cosmetics;
       return jsonRes({ ok: true, kind, value: cleanVal, player });
+    }
+
+    // --- PHASE E2: LEAGUES, 20 ACHIEVEMENTS & CLANS ROUTES ---
+    if (path === '/api/e2/leaderboard' && method === 'GET') {
+      const allP = (await fbGet(env, 'players')) || {};
+      const list = Object.entries(allP)
+        .map(([pid, row]) => ({
+          uid: pid,
+          displayName: row?.displayName || 'بطل الطريق',
+          weeklyScore: Math.max(0, Math.floor(Number(row?.league?.weeklyScore || 0))),
+          bestEndlessMeters: Math.max(0, Math.floor(Number(row?.bestEndlessMeters || 0))),
+          title: row?.achievements?.activeTitle || '',
+          isMe: pid === uid
+        }))
+        .sort((a, b) => b.weeklyScore - a.weeklyScore)
+        .slice(0, 25);
+      return jsonRes({ ok: true, leaderboard: list });
+    }
+
+    if (path === '/api/e2/achievement/claim' && method === 'POST') {
+      const { achId } = await request.json().catch(() => ({}));
+      const id = String(achId || '');
+      const aMap = {
+        ach_01_stage7:  { coins: 50,  xp: 40,  titleAr: 'فاتح الصحراء' },
+        ach_02_stage21: { coins: 90,  xp: 60,  titleAr: 'سيد النيون' },
+        ach_03_stage35: { coins: 140, xp: 80,  titleAr: 'قاهر الجليد' },
+        ach_04_stage70: { coins: 240, xp: 120, titleAr: 'كاسر الحصار' },
+        ach_05_stage98: { coins: 420, xp: 180, titleAr: 'مخترق المدار' },
+        ach_06_end_2k:  { coins: 60,  xp: 50,  titleAr: 'عدّاء الطريق' },
+        ach_07_end_5k:  { coins: 110, xp: 75,  titleAr: 'أسطورة البقاء' },
+        ach_08_end_12k: { coins: 220, xp: 110, titleAr: 'لا يُقهر' },
+        ach_09_end_25k: { coins: 450, xp: 180, titleAr: 'شبح اللانهاية' },
+        ach_10_raid_1:  { coins: 75,  xp: 55,  titleAr: 'صياد الغارات' },
+        ach_11_raid_5:  { coins: 190, xp: 100, titleAr: 'قاهر العمالقة' },
+        ach_12_raid_10: { coins: 550, xp: 240, titleAr: 'إمبراطور الغارات' },
+        ach_13_cards_5: { coins: 60,  xp: 45,  titleAr: 'جامع البطاقات' },
+        ach_14_cards_15:{ coins: 160, xp: 90,  titleAr: 'خزانة النخبة' },
+        ach_15_cards_30:{ coins: 500, xp: 220, titleAr: 'سيد الألبوم' },
+        ach_16_arsenal: { coins: 95,  xp: 60,  titleAr: 'تاجر الترسانة' },
+        ach_17_evo5:    { coins: 130, xp: 75,  titleAr: 'مهندس التطور' },
+        ach_18_cmds:    { coins: 150, xp: 85,  titleAr: 'قائد الطليعة' },
+        ach_19_league:  { coins: 200, xp: 100, titleAr: 'بطل الدوري الذهبي' },
+        ach_20_clan:    { coins: 80,  xp: 60,  titleAr: 'روح العشيرة' }
+      };
+      const def = aMap[id];
+      if (!def) return jsonRes({ ok: false, error: 'ACHIEVEMENT_NOT_FOUND' }, 404);
+      const ach = { claimed: {}, activeTitle: '', ...(player.achievements || {}) };
+      ach.claimed = { ...(ach.claimed || {}) };
+      if (ach.claimed[id]) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
+      ach.claimed[id] = Date.now();
+      if (!ach.activeTitle) ach.activeTitle = def.titleAr;
+      const granted = workerGrantReward(player, { coins: def.coins, xp: def.xp });
+      player.achievements = ach;
+      await fbPatch(env, `players/${uid}`, { coins: player.coins, seasonPass: player.seasonPass, achievements: ach });
+      return jsonRes({ ok: true, achId: id, ...granted, player });
+    }
+
+    if (path === '/api/e2/title/equip' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const title = String(body.title || '').trim().slice(0, 28);
+      const ach = { claimed: {}, activeTitle: '', ...(player.achievements || {}) };
+      ach.activeTitle = title;
+      player.achievements = ach;
+      await fbPatch(env, `players/${uid}`, { achievements: ach });
+      return jsonRes({ ok: true, title, player });
+    }
+
+    if (path === '/api/e2/clans' && method === 'GET') {
+      const allClans = (await fbGet(env, 'clans')) || {};
+      const list = Object.values(allClans).sort((a, b) => (b.weeklyDamage || 0) - (a.weeklyDamage || 0)).slice(0, 25);
+      const myClan = player.clanId ? (allClans[player.clanId] || null) : null;
+      const d = new Date(Date.now() + 3 * 3600 * 1000);
+      const wk = `${d.getUTCFullYear()}-W${Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 604800000) + 1}`;
+      const weeklyClaimed = Boolean(player.extensions?.clanChestClaimedWeek === wk);
+      return jsonRes({ ok: true, myClan, weeklyClaimed, clans: list });
+    }
+
+    if (path === '/api/e2/clan/create' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const name = String(body.name || '').trim().slice(0, 20);
+      const tag = String(body.tag || '').trim().toUpperCase().slice(0, 5);
+      const emblem = String(body.emblem || '🛡️').slice(0, 4);
+      if (name.length < 3 || tag.length < 2) return jsonRes({ ok: false, error: 'INVALID_CLAN_DATA' }, 400);
+      if (player.coins < 250) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: 250 }, 400);
+      const cid = generateUid('cln');
+      const clanObj = {
+        id: cid, name, tag, emblem, leaderUid: uid,
+        weeklyDamage: 0, totalScore: Number(player.league?.weeklyScore || 0),
+        memberCount: 1, membersList: [{ uid, name: player.displayName || 'بطل الطريق', role: 'leader', contrib: 0 }],
+        createdAt: Date.now()
+      };
+      await fbPut(env, `clans/${cid}`, clanObj);
+      player.coins -= 250;
+      player.clanId = cid;
+      await fbPatch(env, `players/${uid}`, { coins: player.coins, clanId: cid });
+      return jsonRes({ ok: true, clan: clanObj, player });
+    }
+
+    if (path === '/api/e2/clan/join' && method === 'POST') {
+      const { clanId } = await request.json().catch(() => ({}));
+      const cid = String(clanId || '');
+      const clan = await fbGet(env, `clans/${cid}`);
+      if (!clan) return jsonRes({ ok: false, error: 'CLAN_NOT_FOUND' }, 404);
+      if ((clan.memberCount || 0) >= 30) return jsonRes({ ok: false, error: 'CLAN_FULL' }, 400);
+      const members = Array.isArray(clan.membersList) ? clan.membersList.filter((m) => m.uid !== uid) : [];
+      members.push({ uid, name: player.displayName || 'بطل الطريق', role: 'member', contrib: 0 });
+      await fbPatch(env, `clans/${cid}`, { memberCount: members.length, membersList: members });
+      player.clanId = cid;
+      await fbPatch(env, `players/${uid}`, { clanId: cid });
+      return jsonRes({ ok: true, clanId: cid, player });
+    }
+
+    if (path === '/api/e2/clan/leave' && method === 'POST') {
+      if (player.clanId) {
+        const clan = await fbGet(env, `clans/${player.clanId}`);
+        if (clan && Array.isArray(clan.membersList)) {
+          const rem = clan.membersList.filter((m) => m.uid !== uid);
+          await fbPatch(env, `clans/${player.clanId}`, { memberCount: rem.length, membersList: rem });
+        }
+      }
+      player.clanId = null;
+      await fbPatch(env, `players/${uid}`, { clanId: null });
+      return jsonRes({ ok: true, player });
+    }
+
+    if (path === '/api/e2/clan/claim-weekly' && method === 'POST') {
+      if (!player.clanId) return jsonRes({ ok: false, error: 'NO_CLAN' }, 400);
+      const clan = await fbGet(env, `clans/${player.clanId}`);
+      if (!clan || Number(clan.weeklyDamage || 0) < 25000) return jsonRes({ ok: false, error: 'CLAN_TARGET_NOT_MET' }, 400);
+      const d = new Date(Date.now() + 3 * 3600 * 1000);
+      const wk = `${d.getUTCFullYear()}-W${Math.floor((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 604800000) + 1}`;
+      const exts = { ...(player.extensions || {}) };
+      if (exts.clanChestClaimedWeek === wk) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
+      exts.clanChestClaimedWeek = wk;
+      const granted = workerGrantReward(player, { coins: 180, xp: 120, crateId: 'crate_silver' });
+      player.extensions = exts;
+      await fbPatch(env, `players/${uid}`, { coins: player.coins, bonusCards: player.bonusCards, seasonPass: player.seasonPass, extensions: exts });
+      return jsonRes({ ok: true, ...granted, player });
     }
 
     if (path === '/api/referral/ack-popup' && method === 'POST') {

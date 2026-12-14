@@ -1,5 +1,5 @@
 /* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v2.4.9-b235';
+const CACHE_VERSION = 'ie-v2.5.0-b236';
 const CORE_SHELL = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const CORE_SHELL = [
   './css/aaa_overhaul_v245.css',
   './css/story_v248.css',
   './css/v249_evolution.css',
+  './css/endgame_e2.css',
   './vendor/three/three.module.min.js',
   './js/main.js',
   './js/core/event_bus.js',
@@ -22,6 +23,7 @@ const CORE_SHELL = [
   './js/config/catalog.js',
   './js/config/meta_d2.js',
   './js/config/liveops_e1.js',
+  './js/config/endgame_e2.js',
   './js/config/story_lore.js',
   './js/config/enemy_evolution.js',
   './js/config/commanders.js',
@@ -43,6 +45,7 @@ const CORE_SHELL = [
   './js/ui/referral_ui.js',
   './js/ui/d2_meta_ui.js',
   './js/ui/liveops_e1_ui.js',
+  './js/ui/endgame_e2_ui.js',
   './js/ui/story_ui.js',
   './js/ui/app_ui.js',
   './assets/muzzle_anchors.json'
