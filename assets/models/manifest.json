@@ -73,7 +73,16 @@
     "pod_side_tactical_3d_02": "assets/models/supports/pod_side_tactical_3d_02.glb",
     "pod_side_tactical_3d_03": "assets/models/supports/pod_side_tactical_3d_03.glb"
   },
-  "bosses": {},
+  "bosses": {
+    "boss_01_juggernaut": "assets/models/bosses/boss_01_juggernaut.glb",
+    "boss_02_twin_heli": "assets/models/bosses/boss_02_twin_heli.glb",
+    "boss_03_laser_crawler": "assets/models/bosses/boss_03_laser_crawler.glb",
+    "boss_04_cryo_plow": "assets/models/bosses/boss_04_cryo_plow.glb",
+    "boss_05_drill_rig": "assets/models/bosses/boss_05_drill_rig.glb",
+    "boss_06_heavy_gunship": "assets/models/bosses/boss_06_heavy_gunship.glb",
+    "boss_07_swamp_mech": "assets/models/bosses/boss_07_swamp_mech.glb",
+    "boss_08_hydro_tank": "assets/models/bosses/boss_08_hydro_tank.glb"
+  },
   "raid_bosses": {},
   "enemies": {},
   "overcharge": {}
