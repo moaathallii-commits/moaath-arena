@@ -617,7 +617,7 @@ export class Game3D {
     this.magnetTimer = 0; this.shakeMs = 0; this.hitStopMs = 0;
     this.combo = 0; this.comboTimer = 0;
     this.comboCommsFired = false; this.ultCommsFired = false;
-    this.introTimer = 0.82; this.finisherTimer = 0;
+    this.introTimer = 0.98; this.finisherTimer = 0;
     this.runId = runId; this.revivedOnce = false;
     this.availableInstantCharges = Math.max(0, Number(playerState?.instantCharges || 0));
     this.usedInstantCharges = 0;
@@ -672,7 +672,7 @@ export class Game3D {
     this.magnetTimer = 0; this.shakeMs = 0; this.hitStopMs = 0;
     this.combo = 0; this.comboTimer = 0;
     this.comboCommsFired = false; this.ultCommsFired = false;
-    this.introTimer = 0.82; this.finisherTimer = 0;
+    this.introTimer = 0.98; this.finisherTimer = 0;
     this.runId = runId; this.revivedOnce = false;
     this.availableInstantCharges = Math.max(0, Number(playerState?.instantCharges || 0));
     this.usedInstantCharges = 0;
@@ -722,7 +722,7 @@ export class Game3D {
     this.magnetTimer = 0; this.shakeMs = 0; this.hitStopMs = 0;
     this.combo = 0; this.comboTimer = 0;
     this.comboCommsFired = false; this.ultCommsFired = false;
-    this.introTimer = 0.82; this.finisherTimer = 0;
+    this.introTimer = 0.98; this.finisherTimer = 0;
     this.runId = runId; this.revivedOnce = false;
     this.availableInstantCharges = Math.max(0, Number(playerState?.instantCharges || 0));
     this.usedInstantCharges = 0;
@@ -745,7 +745,7 @@ export class Game3D {
 
   setPaused(flag) {
     this.paused = Boolean(flag);
-    if (this.paused) audio.stopCombatMusic();
+    if (this.paused) { audio.stopCombatMusic(); audio.stopVoice(); }
     else if (this.running) { audio.startCombatMusic(Boolean(this.boss?.active)); audio.startEngine(this.loadout?.car?.tier || 'std'); this.lastTs = performance.now(); }
   }
 
@@ -753,6 +753,7 @@ export class Game3D {
     this.running = false; this.paused = false;
     this.steerPointerId = null; this.pointerActive = false;
     audio.stopCombatMusic();
+    audio.stopVoice();
     if (this.rafId) cancelAnimationFrame(this.rafId);
   }
 
@@ -1337,6 +1338,7 @@ export class Game3D {
    * Zero DOM overhead — drawn on overlayCanvas with anti-overlap jitter & smart coalescing!
    */
   _addDamageNumber(x, y, z, amount, kind = 'normal') {
+    if (this.introTimer > 0) return;
     const val = Math.max(1, Math.round(amount));
     if (kind === 'normal' || kind === 'dot' || kind === 'shield') {
       // Coalesce rapid same-target ticks within 130ms so numbers stay clean & readable!
@@ -1409,10 +1411,17 @@ export class Game3D {
     const effFires = Boolean(spec.fires || variantCfg?.fires);
     const effFireRate = variantCfg?.fireRate || spec.fireRate || 2.2;
     const effSpeed = spec.speed * (variantCfg?.speedMult || 1.0);
+    const dmgScale = this.isPrologue ? 0.5
+      : (this.runMode === 'endless'
+        ? (1.08 + (this.meters / 2500) * 0.42)
+        : (this.runMode === 'raid'
+          ? (1.15 + Math.max(0, (RAID_BOSS_MAP.get(this.raidBossId)?.tier || 1) - 1) * 0.42)
+          : (1 + (chNum - 1) * 0.34 + (sub - 1) * 0.05)));
+    const scaledDmg = Math.round(spec.dmg * dmgScale);
 
     this.enemies.push({
       active: true, typeKey, variantCfg, rig, x, z: zOffset, laneIdx,
-      hp: maxHp, maxHp, speed: effSpeed, dmg: spec.dmg, coins: spec.coins,
+      hp: maxHp, maxHp, speed: effSpeed, dmg: scaledDmg, coins: spec.coins,
       rx: spec.rx, rz: spec.rz,
       fires: effFires, fireTimer: 0.85 + Math.random() * 1.05, fireRate: effFireRate,
       civilian: Boolean(spec.civilian), armored: Boolean(spec.armored),
@@ -1681,6 +1690,7 @@ export class Game3D {
 
   _killBoss() {
     if (!this.boss || !this.boss.active) return;
+    audio.stopVoice();
     const bx = this.boss.x, bz = this.boss.z;
     this.boss.active = false;
     disposeDisposable(this.boss.rig.root);
@@ -1715,6 +1725,7 @@ export class Game3D {
     if (this.isPrologue) { this.hp = this.maxHp; return; } // Unkillable god-mode feel in Prologue!
     this.vfx.spawnExplosion(this.px, 1.0, this.pz, 0xef4444, true);
     this.road.addScorchMark(this.px, this.pz, 3.2);
+    audio.stopVoice();
     audio.playExplosion(true);
     haptics.heavy();
     if (!this.revivedOnce && this.onOfferRevive) {
@@ -1744,7 +1755,7 @@ export class Game3D {
     const result = {
       runId: this.runId, mode: this.runMode, raidBossId: this.raidBossId,
       endlessBossKills: this.endlessBossKills, stage: this.stage,
-      victory: this.runMode === 'endless' ? (this.meters >= 1000) : victory, stars,
+      victory: this.runMode === 'endless' ? false : victory, stars,
       bossDefeated: this.bossDefeated, bossId: this.bossId,
       roadCoins: Math.round(this.roadCoins), nearMissCoins: Math.round(this.nearMissCoins),
       usedInstantCharges: this.usedInstantCharges, meters: Math.round(this.meters),
@@ -1954,7 +1965,7 @@ export class Game3D {
           bus.emit('comms:show', { commander: this.loadout.commander, text: t('prologueUltPrompt') });
         } else if (!this.ultCommsFired) {
           this.ultCommsFired = true;
-          audio.speakCommander(this.loadout.commander, 'ready');
+          audio.playUpgrade();
           bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsUltReady') });
         }
       }
@@ -2930,7 +2941,13 @@ export class Game3D {
     if (b.fireTimer <= 0) {
       b.telegraphFired = false;
       const col = telegraphCol;
-      const dmg = b.enraged ? 24 : 15;
+      const bDmgScale = this.isPrologue ? 0.5
+        : (this.runMode === 'raid'
+          ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42)
+          : (this.runMode === 'endless'
+            ? (1.15 + this.endlessBossKills * 0.45)
+            : (1 + ((this.chapterCfg?.chapter || 1) - 1) * 0.34)));
+      const dmg = Math.round((b.enraged ? 24 : 15) * bDmgScale);
       const bKey = resolveEnemyProjectileKey(b.cfg?.id, b.enraged);
       const bScale = b.enraged ? 1.28 : 1.16;
       if (b.phaseNum === 1) {
@@ -3006,7 +3023,10 @@ export class Game3D {
 
         if (b.laserDmgCd <= 0 && Math.abs(this.px - b.laserTargetX) < 1.32 && this.pz > b.z) {
           b.laserDmgCd = 0.34;
-          this._takePlayerDamage(b.enraged ? 22 : 16);
+          const lScale = this.runMode === 'raid'
+            ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42)
+            : (1 + ((this.chapterCfg?.chapter || 1) - 1) * 0.34);
+          this._takePlayerDamage(Math.round((b.enraged ? 22 : 16) * lScale));
         }
 
         if (b.laserTimer <= 0) {
@@ -3082,11 +3102,11 @@ export class Game3D {
           this._addFloat3D(this.px, 1.8, this.pz, `+${cVal}`, '#facc15', true);
         } else if (pk.kind === 'crate') {
           this.roadCoins += pk.value;
-          this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.22);
+          this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
           audio.playCrateOpen(); haptics.medium();
           this._addFloat3D(this.px, 2.0, this.pz, t('floatCrate'), '#facc15', false);
         } else if (pk.kind === 'repair') {
-          this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.25);
+          this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.14);
           audio.playUpgrade(); haptics.medium();
           this._addFloat3D(this.px, 2.0, this.pz, t('floatRepair'), '#4ade80', false);
         } else if (pk.kind === 'nitro') {

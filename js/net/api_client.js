@@ -600,7 +600,7 @@ class ApiClient {
       const sub = (((payload.stage || 1) - 1) % 7) + 1;
       const collected = (payload.roadCoins || 0) + (payload.nearMissCoins || 0);
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
-      let stageClearBonus = payload.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
+      let stageClearBonus = payload.victory ? Math.round(12 + (ch - 1) * 6 + (sub - 1) * 1.5) : 0;
       let roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
       let leagueGain = payload.victory ? (90 + ch * 18) : 20;
       let clanDmgAdd = payload.victory ? 450 : 120;
@@ -630,19 +630,19 @@ class ApiClient {
       if (p.clanId) this._bumpLocalClanDamage(p.clanId, clanDmgAdd);
       let firstBossBonus = 0;
       if (payload.victory && payload.bossDefeated && payload.bossId && !p.firstBossKills[payload.bossId]) {
-        firstBossBonus = 75 + (ch - 1) * 20;
+        firstBossBonus = 55 + (ch - 1) * 15;
         p.firstBossKills[payload.bossId] = Date.now();
       }
       let medalBonus = 0;
       const newMedalsEarned = [];
-      if (payload.victory && payload.medals) {
+      if (payload.victory && payload.medals && (!payload.mode || payload.mode === 'campaign')) {
         p.stageMedals = { ...(p.stageMedals || {}) };
         const sKey = `s${payload.stage || 1}`;
         const prev = p.stageMedals[sKey] || { clear: false, kills85: false, rescue: false, noDmg: false };
         for (const mk of ['clear', 'kills85', 'rescue', 'noDmg']) {
           if (payload.medals[mk] && !prev[mk]) {
             prev[mk] = true;
-            medalBonus += 12;
+            medalBonus += 5;
             newMedalsEarned.push(mk);
           }
         }
@@ -659,7 +659,7 @@ class ApiClient {
       dmOff.progress.m_meters_12k = Number(dmOff.progress.m_meters_12k || 0) + Math.max(1000, Math.floor(Number(payload.meters || 0)));
       dmOff.progress.m_coins_100 = Number(dmOff.progress.m_coins_100 || 0) + Math.max(0, Math.floor(collected));
       if (payload.victory || payload.bossDefeated) dmOff.progress.m_win_1 = Number(dmOff.progress.m_win_1 || 0) + 1;
-      const offXp = (payload.victory ? 45 : 15) + (payload.bossDefeated ? 35 : 0) + (medalBonus > 0 ? 25 : 0);
+      const offXp = (payload.victory ? 25 : 10) + (payload.bossDefeated ? 15 : 0) + (medalBonus > 0 ? 10 : 0);
       p.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(p.seasonPass || {}) };
       p.seasonPass.xp = Number(p.seasonPass.xp || 0) + offXp;
       this._savePlayer(p);
@@ -832,7 +832,7 @@ class ApiClient {
       dm.progress.m_meters_12k = Number(dm.progress.m_meters_12k || 0) + Math.max(1000, Math.floor(Number(payload.meters || 0)));
       dm.progress.m_coins_100 = Number(dm.progress.m_coins_100 || 0) + Math.max(0, Math.floor(Number(payload.roadCoins || 0) + Number(payload.nearMissCoins || 0)));
       if (payload.victory || payload.bossDefeated) dm.progress.m_win_1 = Number(dm.progress.m_win_1 || 0) + 1;
-      const xpGain = (payload.victory ? 45 : 15) + (payload.bossDefeated ? 35 : 0);
+      const xpGain = (payload.victory ? 25 : 10) + (payload.bossDefeated ? 15 : 0);
       p.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(p.seasonPass || {}) };
       p.seasonPass.xp = Number(p.seasonPass.xp || 0) + xpGain;
       this._savePlayer(p);

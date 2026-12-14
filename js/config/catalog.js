@@ -621,9 +621,9 @@ export function registerFullCatalog() {
 
   // Full Phase D1 Campaign Boss Roster: 13 Campaign Bosses + Ch4 Ignis Foundry Warden (14 Unique Showdowns!)
   const bosses = [
-    { id: 'boss_01_juggernaut',       nameAr: 'المدمرة المدرعة',       nameEn: 'Iron Juggernaut',       asset: 'assets/bosses/boss_01_juggernaut.webp',       baseHp: 1350,  enrageSec: 58, accentColor: '#f59e0b', archetype: 'heavy' },
-    { id: 'boss_02_twin_heli',        nameAr: 'المروحية المزدوجة',     nameEn: 'Twin Gunship',          asset: 'assets/bosses/boss_02_twin_heli.webp',        baseHp: 2200,  enrageSec: 56, accentColor: '#38bdf8', archetype: 'aerial' },
-    { id: 'boss_03_laser_crawler',    nameAr: 'زاحفة الليزر',          nameEn: 'Laser Crawler',         asset: 'assets/bosses/boss_03_laser_crawler.webp',    baseHp: 3150,  enrageSec: 54, accentColor: '#a855f7', archetype: 'laser' },
+    { id: 'boss_01_juggernaut', nameAr: 'المدمرة المدرعة', nameEn: 'Iron Juggernaut', asset: 'assets/bosses/boss_01_juggernaut.webp', baseHp: 1850, enrageSec: 58, accentColor: '#f59e0b', archetype: 'heavy' },
+      { id: 'boss_02_twin_heli', nameAr: 'المروحية المزدوجة', nameEn: 'Twin Gunship', asset: 'assets/bosses/boss_02_twin_heli.webp', baseHp: 2950, enrageSec: 56, accentColor: '#38bdf8', archetype: 'aerial' },
+      { id: 'boss_03_laser_crawler', nameAr: 'زاحفة الليزر', nameEn: 'Laser Crawler', asset: 'assets/bosses/boss_03_laser_crawler.webp', baseHp: 4200, enrageSec: 54, accentColor: '#a855f7', archetype: 'laser' },
     { id: 'raid_boss_01_ignis',       nameAr: 'حارس الصهارة إغنيس',    nameEn: 'Ignis Foundry Warden',  asset: 'assets/raid_bosses/raid_boss_01_ignis.webp',  baseHp: 4400,  enrageSec: 54, accentColor: '#f97316', archetype: 'molten', mortar: true },
     { id: 'boss_04_cryo_plow',        nameAr: 'كاسحة الصقيع',          nameEn: 'Cryo Plow',             asset: 'assets/bosses/boss_04_cryo_plow.webp',        baseHp: 5600,  enrageSec: 52, accentColor: '#22d3ee', archetype: 'cryo' },
     { id: 'boss_05_drill_rig',        nameAr: 'حفّارة الأنفاق العملاقة',nameEn: 'Colossal Drill Rig',    asset: 'assets/bosses/boss_05_drill_rig.webp',        baseHp: 7200,  enrageSec: 52, accentColor: '#f59e0b', archetype: 'drill',  mortar: true },

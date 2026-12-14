@@ -185,8 +185,10 @@ export class HudUI {
     document.getElementById('comms-avatar').src = commander.avatar;
     document.getElementById('comms-name').textContent = localizeName(commander).split('-')[0].trim();
     document.getElementById('comms-text').textContent = text;
+    const bossVisible = Boolean(this.elBossWrap && !this.elBossWrap.classList.contains('hidden'));
+    this.elCommsBar.classList.toggle('below-boss', bossVisible);
     this.elCommsBar.classList.remove('hidden');
-    this.commsTimer = setTimeout(() => this.elCommsBar?.classList.add('hidden'), 2600);
+    this.commsTimer = setTimeout(() => this.elCommsBar?.classList.add('hidden'), 2300);
   }
 
   showBossBanner(boss) {
@@ -313,6 +315,7 @@ export class HudUI {
 
   showReviveOffer(runId) {
     if (!this.elReviveModal) { this.game.declineRevive(); return; }
+    audio.stopVoice();
     if (this.reviveTimerId) clearInterval(this.reviveTimerId);
     document.getElementById('revive-title').textContent = t('reviveTitle');
     document.getElementById('revive-desc').textContent = t('reviveDesc');
@@ -362,7 +365,10 @@ export class HudUI {
    */
   showResult(runRes, serverRes) {
     if (!this.elResultModal) return;
-    const victory = Boolean(runRes.victory);
+    const isEndless = runRes.mode === 'endless';
+    const isRaid = runRes.mode === 'raid';
+    const isAr = getLang() !== 'en';
+    const victory = !isEndless && Boolean(runRes.victory);
     const stars = victory ? Math.max(1, Math.min(3, Number(runRes.stars || 2))) : 0;
 
     const titleEl = document.getElementById('result-title');
@@ -372,14 +378,19 @@ export class HudUI {
     const homeBtn = document.getElementById('btn-result-home');
 
     if (titleEl) {
-      titleEl.textContent = victory ? t('victory') : t('defeat');
-      titleEl.className = `result-title ${victory ? 'win' : 'lose'}`;
+      if (isEndless) {
+        titleEl.textContent = isAr ? '∞ ملخص الرحلة اللانهائية' : '∞ ENDLESS SUMMARY';
+        titleEl.className = 'result-title endless';
+      } else {
+        titleEl.textContent = victory ? t('victory') : t('defeat');
+        titleEl.className = `result-title ${victory ? 'win' : 'lose'}`;
+      }
     }
 
     if (starsEl) {
-      starsEl.classList.toggle('hidden', !victory);
+      starsEl.classList.toggle('hidden', !victory || isEndless || isRaid);
       starsEl.innerHTML = [1, 2, 3].map((i) => `<span class="res-star" id="res-star-${i}">★</span>`).join('');
-      if (victory) {
+      if (victory && !isEndless && !isRaid) {
         for (let i = 1; i <= stars; i++) {
           setTimeout(() => {
             document.getElementById(`res-star-${i}`)?.classList.add('lit');
@@ -396,13 +407,30 @@ export class HudUI {
     const medalBonus = serverRes?.medalBonus ?? 0;
     const total = serverRes?.totalEarned ?? (clearBonus + roadAwarded + bossBonus + medalBonus);
     const m = runRes.medals || {};
-    const medalsHtml = victory ? `
-      <div class="medals-grid">
-        <div class="medal-chip ${m.clear ? 'earned' : ''}"><span>${m.clear ? '🏅' : '○'}</span><span>${t('medalClear')}</span></div>
-        <div class="medal-chip ${m.kills85 ? 'earned' : ''}"><span>${m.kills85 ? '🏅' : '○'}</span><span>${t('medalKills85')}</span></div>
-        <div class="medal-chip ${m.rescue ? 'earned' : ''}"><span>${m.rescue ? '🏅' : '○'}</span><span>${t('medalRescue')}</span></div>
-        <div class="medal-chip ${m.noDmg ? 'earned' : ''}"><span>${m.noDmg ? '🏅' : '○'}</span><span>${t('medalNoDmg')}</span></div>
-      </div>` : '';
+    let medalsHtml = '';
+    if (isEndless) {
+      const dist = Math.floor(Number(runRes.meters || 0));
+      const prevBest = Math.floor(Number(api.player?.bestEndlessMeters || 0));
+      const isNewRec = dist > prevBest && dist >= 500;
+      const bestShow = Math.max(dist, prevBest);
+      const bKills = Number(runRes.endlessBossKills || 0);
+      medalsHtml = `
+        ${isNewRec ? `<div class="es-record-badge">✨ ${isAr ? 'رقم قياسي جديد!' : 'NEW PERSONAL RECORD!'}</div>` : ''}
+        <div class="endless-summary-grid">
+          <div class="es-box"><small>${isAr ? 'المسافة' : 'Distance'}</small><strong class="cyan" dir="ltr">${fmtNum(dist)}m</strong></div>
+          <div class="es-box"><small>${isAr ? 'أفضل رقم' : 'Best'}</small><strong class="gold" dir="ltr">${fmtNum(bestShow)}m</strong></div>
+          <div class="es-box"><small>${isAr ? 'الزعماء' : 'Bosses'}</small><strong dir="ltr">☠ ${bKills}</strong></div>
+        </div>
+      `;
+    } else if (victory && !isRaid) {
+      medalsHtml = `
+        <div class="medals-grid">
+          <div class="medal-chip ${m.clear ? 'earned' : ''}"><span>${m.clear ? '🏅' : '○'}</span><span>${t('medalClear')}</span></div>
+          <div class="medal-chip ${m.kills85 ? 'earned' : ''}"><span>${m.kills85 ? '🏅' : '○'}</span><span>${t('medalKills85')}</span></div>
+          <div class="medal-chip ${m.rescue ? 'earned' : ''}"><span>${m.rescue ? '🏅' : '○'}</span><span>${t('medalRescue')}</span></div>
+          <div class="medal-chip ${m.noDmg ? 'earned' : ''}"><span>${m.noDmg ? '🏅' : '○'}</span><span>${t('medalNoDmg')}</span></div>
+        </div>`;
+    }
 
     if (detailsEl) {
       detailsEl.innerHTML = `
@@ -412,13 +440,13 @@ export class HudUI {
           <span>${t('medalBonusLbl')}</span>
           <strong class="gold"><span dir="ltr">+${fmtNum(medalBonus)}</span> ${t('coinUnit')}</strong>
         </div>` : ''}
-        ${victory && clearBonus > 0 ? `
+        ${(victory || isEndless) && clearBonus > 0 ? `
         <div class="res-row">
-          <span>${t('stageClearBonus')}</span>
+          <span>${isEndless ? (isAr ? 'مكافأة المسافة' : 'Distance Bonus') : t('stageClearBonus')}</span>
           <strong class="gold"><span dir="ltr">+${fmtNum(clearBonus)}</span> ${t('coinUnit')}</strong>
         </div>` : ''}
         <div class="res-row">
-          <span>${victory ? t('roadCoins') : t('fairConsolation')}</span>
+          <span>${(victory || isEndless) ? t('roadCoins') : t('fairConsolation')}</span>
           <strong class="gold"><span dir="ltr">+${fmtNum(roadAwarded)}</span> ${t('coinUnit')}</strong>
         </div>
         ${bossBonus > 0 ? `
@@ -432,7 +460,7 @@ export class HudUI {
         </div>
         ${(() => {
           const isAr = getLang() !== 'en';
-          const xpGain = Number(serverRes?.xpEarned ?? ((victory ? 45 : 15) + (runRes.bossDefeated ? 35 : 0)));
+          const xpGain = Number(serverRes?.xpEarned ?? ((victory ? 25 : 10) + (runRes.bossDefeated ? 15 : 0)));
           const sp = getSeasonProgress(api.player);
           const nextXp = sp.xp + xpGain;
           const nextTier = Math.min(sp.maxTier, Math.floor(nextXp / sp.xpPerTier) + 1);

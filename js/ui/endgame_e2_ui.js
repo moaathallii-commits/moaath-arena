@@ -1,16 +1,15 @@
 /**
- * Infinite Evolution — Phase E2 Endgame Hub UI (v2.5.0 Build #236)
- * 4 Unified Tabs inside #modal-endgame-e2:
- *  1) Endless Highway (∞) — Record, rules & instant launch
- *  2) 10 Boss Raids (👹) — Daily attempts (3/3), 10 Raid Bosses with coins + 3D crate drops
- *  3) Leagues & Titles (🏅) — Weekly League tier, Top Leaderboard & 20 Achievements + Equipable Titles
- *  4) Clans (🛡️) — Create / Join / Leave Clan, Weekly Clan Raid Damage Chest & Clan Leaderboard
+ * Infinite Evolution — Endgame Arena & Clans Hub UI (v2.5.2 Build #237)
+ * - Clean production title (zero dev tags)
+ * - Sequential Raid Boss Unlock (T1 -> T10) + Recommended CP Readiness Badge
+ * - Updated Endless rewards summary (6 coins/km, +18 coins & +16% HP per boss)
  */
 import { t, getLang } from '../config/i18n.js';
 import {
-  ENDLESS_CONFIG, RAID_BOSSES_10, LEAGUE_TIERS, ACHIEVEMENTS_20,
+  ENDLESS_CONFIG, RAID_BOSSES_10, ACHIEVEMENTS_20,
   CLAN_CREATE_COST, CLAN_WEEKLY_TARGET_DMG, CLAN_EMBLEMS,
-  resolveLeagueTier, getAchievementMetricValue, getRaidDailyState
+  resolveLeagueTier, getAchievementMetricValue, getRaidDailyState,
+  isRaidBossUnlocked, calcPlayerCombatPower, getCpReadiness
 } from '../config/endgame_e2.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
@@ -20,7 +19,7 @@ const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
 
 class EndgameE2UI {
   constructor() {
-    this.activeTab = 'endless'; // endless | raids | league | clans
+    this.activeTab = 'endless';
     this.selectedEmblem = '🛡️';
     this.handlers = {};
     this.leaderboardCache = null;
@@ -78,7 +77,7 @@ class EndgameE2UI {
     if (!body) return;
 
     const isAr = getLang() !== 'en';
-    if (titleEl) titleEl.textContent = isAr ? '⚔️ ساحة التحديات والعشائر (E2)' : '⚔️ Endgame Arena & Clans';
+    if (titleEl) titleEl.textContent = isAr ? '⚔️ ساحة التحديات والعشائر' : '⚔️ Arena Challenges & Clans';
     if (closeBtn) closeBtn.textContent = t('close');
 
     const tabsHtml = `
@@ -115,6 +114,7 @@ class EndgameE2UI {
     const p = api.player || {};
     const bestM = Math.floor(Number(p.bestEndlessMeters || 0));
     const lg = resolveLeagueTier(p.league?.weeklyScore || 0);
+    const myCp = calcPlayerCombatPower(p);
     return `
       <div class="e2-hero-banner endless">
         <div class="e2-hero-kicker">∞ ${isAr ? 'الطريق السريع اللانهائي' : 'ENDLESS HIGHWAY'}</div>
@@ -125,16 +125,16 @@ class EndgameE2UI {
             <strong class="gold" dir="ltr">${fmtNum(bestM)} m</strong>
           </div>
           <div class="e2-stat-box">
-            <small>${isAr ? 'الدوري الحالي' : 'League Tier'}</small>
-            <strong style="color:${lg.current.color}">${lg.current.icon} ${isAr ? lg.current.nameAr : lg.current.nameEn}</strong>
+            <small>${isAr ? 'قوة مركبتك (CP)' : 'Your Power (CP)'}</small>
+            <strong class="cyan" dir="ltr">⚡ ${fmtNum(myCp)}</strong>
           </div>
         </div>
       </div>
 
       <div class="e2-rules-card">
         <div>🌍 ${isAr ? `تتبدّل البيئة والطريق تلقائياً كل <strong>${fmtNum(ENDLESS_CONFIG.biomeStepMeters)} متر</strong>` : `Biome & highway swap automatically every <strong>${fmtNum(ENDLESS_CONFIG.biomeStepMeters)}m</strong>`}</div>
-        <div>☠ ${isAr ? `يدخل زعيم تحدٍّ كل <strong>${fmtNum(ENDLESS_CONFIG.bossStepMeters)} متر</strong> (مكافأة +35 عملة وإصلاح +25% درع)` : `Challenge Boss every <strong>${fmtNum(ENDLESS_CONFIG.bossStepMeters)}m</strong> (+35 coins & +25% heal)`}</div>
-        <div>🪙 ${isAr ? 'مكافآت عملات متصاعدة + عمولة الإحالة 2% + نقاط دوري أسبوعي' : 'Escalating coin rewards + 2% referral accrual + Weekly League points'}</div>
+        <div>☠ ${isAr ? `يدخل زعيم تحدٍّ كل <strong>${fmtNum(ENDLESS_CONFIG.bossStepMeters)} متر</strong> (مكافأة +${ENDLESS_CONFIG.bossKillBonusCoins} عملة وإصلاح +${Math.round(ENDLESS_CONFIG.bossKillHealPct * 100)}% درع)` : `Challenge Boss every <strong>${fmtNum(ENDLESS_CONFIG.bossStepMeters)}m</strong> (+${ENDLESS_CONFIG.bossKillBonusCoins} coins & +${Math.round(ENDLESS_CONFIG.bossKillHealPct * 100)}% heal)`}</div>
+        <div>🪙 ${isAr ? `مكافآت مسافة متوازنة (${ENDLESS_CONFIG.coinsPerKm} عملة/كم) + عمولة الإحالة 2% + نقاط دوري أسبوعي` : `Balanced distance rewards (${ENDLESS_CONFIG.coinsPerKm} coins/km) + 2% referral + League pts`}</div>
       </div>
 
       <button class="btn-3d btn-3d-launch" style="width:100%" id="btn-e2-launch-endless">
@@ -148,6 +148,7 @@ class EndgameE2UI {
     const p = api.player || {};
     const st = getRaidDailyState(p, api.getTrustedNowMs());
     const kills = p.firstBossKills || {};
+    const myCp = calcPlayerCombatPower(p);
     const crateLabel = (cid) => {
       if (cid === 'crate_omega') return isAr ? 'صندوق أوميغا' : 'Omega Crate';
       if (cid === 'crate_gold') return isAr ? 'صندوق ذهبي' : 'Gold Crate';
@@ -157,31 +158,36 @@ class EndgameE2UI {
 
     const rows = RAID_BOSSES_10.map((rb) => {
       const beaten = Boolean(kills[rb.id]);
+      const unlocked = isRaidBossUnlocked(rb.id, p);
+      const rd = getCpReadiness(myCp, rb.recCp);
       return `
-        <div class="e2-raid-card ${beaten ? 'beaten' : ''}" style="border-color:${rb.accentColor}66">
+        <div class="e2-raid-card ${beaten ? 'beaten' : ''} ${unlocked ? '' : 'locked-raid'}" style="border-color:${unlocked ? rb.accentColor + '66' : 'rgba(148,163,184,0.22)'}">
           <img class="e2-raid-img" src="${rb.asset}" alt="${rb.nameAr}" />
           <div class="e2-raid-info">
             <div class="e2-raid-top">
               <span class="e2-tier-pill" style="background:${rb.accentColor}26;color:${rb.accentColor}" dir="ltr">T${rb.tier}</span>
               <strong>${isAr ? rb.nameAr : rb.nameEn}</strong>
-              ${beaten ? '<span class="e2-done-tick">✓</span>' : ''}
+              ${beaten ? '<span class="e2-done-tick">✓</span>' : (!unlocked ? '<span>🔒</span>' : '')}
             </div>
             <div class="e2-raid-meta" dir="ltr">
-              <span>❤️ ${fmtNum(rb.baseHp)}</span>
+              <span style="color:${rd.color}">⚡ CP ${fmtNum(rb.recCp)}</span>
               <span class="gold">🪙 +${rb.rewardCoins}</span>
               <span class="cyan">🎁 ${crateLabel(rb.rewardCrate)}</span>
             </div>
           </div>
-          <button class="btn-3d btn-3d-compact ${st.left > 0 ? 'btn-3d-gold' : 'btn-3d-dark'}" data-launch-raid="${rb.id}" ${st.left <= 0 ? 'disabled' : ''}>
-            ⚔ ${isAr ? 'تحدّي' : 'Raid'}
-          </button>
+          ${unlocked
+            ? `<button class="btn-3d btn-3d-compact ${st.left > 0 ? 'btn-3d-gold' : 'btn-3d-dark'}" data-launch-raid="${rb.id}" ${st.left <= 0 ? 'disabled' : ''}>
+                 ⚔ ${isAr ? 'تحدّي' : 'Raid'}
+               </button>`
+            : `<button class="btn-3d btn-3d-compact btn-3d-dark" disabled>🔒 T${rb.tier - 1}</button>`
+          }
         </div>
       `;
     }).join('');
 
     return `
       <div class="e2-raid-header-pill">
-        <span>👹 ${isAr ? 'غارات الزعماء اليومية (10 عمالقة)' : 'Daily Boss Raids (10 Titans)'}</span>
+        <span>👹 ${isAr ? 'غارات العمالقة الـ 10' : '10 Titan Boss Raids'} • <strong class="cyan" dir="ltr">⚡ CP ${fmtNum(myCp)}</strong></span>
         <strong class="${st.left > 0 ? 'gold' : 'red'}" dir="ltr">${st.left}/${st.max}</strong>
       </div>
       <div class="e2-raid-list">${rows}</div>
@@ -254,7 +260,6 @@ class EndgameE2UI {
   }
 
   _renderClans(isAr) {
-    const p = api.player || {};
     const hub = this.clansCache || api.getLocalClansFallback();
     const myClan = hub?.myClan || null;
     const topClans = hub?.clans || [];
@@ -288,7 +293,7 @@ class EndgameE2UI {
           </div>
           <div class="res-xp-track" style="margin:6px 0"><div class="res-xp-fill" style="width:${pct}%"></div></div>
           <button class="btn-3d ${canClaim ? 'btn-3d-gold' : 'btn-3d-dark'}" style="width:100%" id="btn-clan-claim-weekly" ${canClaim ? '' : 'disabled'}>
-            ${hub?.weeklyClaimed ? (isAr ? 'تم استلام صندوق هذا الأسبوع ✓' : 'Weekly Chest Claimed ✓') : (canClaim ? (isAr ? '🎁 استلام صندوق العشيرة (+180 عملة + صندوق فضي)' : '🎁 Claim Clan Chest (+180 Coins + Silver Crate)') : (isAr ? 'العب الغارات واللانهائي لرفع ضرر العشيرة' : 'Play Raids & Endless to build Clan Damage'))}
+            ${hub?.weeklyClaimed ? (isAr ? 'تم استلام صندوق هذا الأسبوع ✓' : 'Weekly Chest Claimed ✓') : (canClaim ? (isAr ? '🎁 استلام صندوق العشيرة (+120 عملة + صندوق فضي)' : '🎁 Claim Clan Chest (+120 Coins + Silver Crate)') : (isAr ? 'العب الغارات واللانهائي لرفع ضرر العشيرة' : 'Play Raids & Endless to build Clan Damage'))}
           </button>
         </div>
 

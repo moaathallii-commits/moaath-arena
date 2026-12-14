@@ -20,7 +20,7 @@ import { d2MetaUI } from './d2_meta_ui.js';
 import { liveopsUI } from './liveops_e1_ui.js';
 import { storyUI } from './story_ui.js';
 import { endgameE2UI } from './endgame_e2_ui.js';
-import { ENDLESS_CONFIG, RAID_BOSS_MAP, countUnclaimedAchievements, getRaidDailyState } from '../config/endgame_e2.js';
+import { ENDLESS_CONFIG, RAID_BOSS_MAP, countUnclaimedAchievements, getRaidDailyState, calcPlayerCombatPower, calcRecommendedStageCP, getCpReadiness } from '../config/endgame_e2.js';
 import { hasSeenChapterBriefing } from '../config/story_lore.js';
 import { countUnclaimedLiveOps, getLoginStreakState, getDailyMissionState, getSeasonProgress } from '../config/liveops_e1.js';
 
@@ -369,6 +369,16 @@ export class AppUI {
           <button class="btn-ch-story" id="btn-home-story">📖 ${document.documentElement.lang === 'en' ? 'Story 25' : 'القصة 25'}</button>
         </div>
 
+        ${(() => {
+          const myCp = calcPlayerCombatPower(p);
+          const recCp = calcRecommendedStageCP(this.selectedStage);
+          const rd = getCpReadiness(myCp, recCp);
+          const isAr = document.documentElement.lang !== 'en';
+          return `<div id="home-cp-bar-main" class="cp-compare-bar ${rd.status}">
+            <span class="cp-nums">⚡ ${isAr ? 'قوتك' : 'CP'} <strong class="cyan" dir="ltr">${myCp.toLocaleString('en-US')}</strong> / <span dir="ltr">${recCp.toLocaleString('en-US')}</span></span>
+            <span class="cp-status-tag" style="color:${rd.color}">${isAr ? rd.labelAr : rd.labelEn}</span>
+          </div>`;
+        })()}
         <div class="stage-row stages-7">${stagePills}</div>
       </div>
 
@@ -490,8 +500,18 @@ export class AppUI {
           </div>
         </div>
         <button class="btn-ch-story" id="btn-home-story">📖 ${document.documentElement.lang === 'en' ? 'Story 25' : 'القصة 25'}</button>
-      </div>
-      <div class="stage-row stages-7">${stagePills}</div>
+        </div>
+        ${(() => {
+          const myCp = calcPlayerCombatPower(p);
+          const recCp = calcRecommendedStageCP(this.selectedStage);
+          const rd = getCpReadiness(myCp, recCp);
+          const isAr = document.documentElement.lang !== 'en';
+          return `<div id="home-cp-bar-dyn" class="cp-compare-bar ${rd.status}">
+            <span class="cp-nums">⚡ ${isAr ? 'قوتك' : 'CP'} <strong class="cyan" dir="ltr">${myCp.toLocaleString('en-US')}</strong> / <span dir="ltr">${recCp.toLocaleString('en-US')}</span></span>
+            <span class="cp-status-tag" style="color:${rd.color}">${isAr ? rd.labelAr : rd.labelEn}</span>
+          </div>`;
+        })()}
+        <div class="stage-row stages-7">${stagePills}</div>
     `;
     const lBtn = document.getElementById('btn-launch-stage');
     if (lBtn) {
@@ -538,7 +558,7 @@ export class AppUI {
         stageClearBonus: kmBonus,
         roadAwarded: collected,
         firstBossBonus: 0,
-        xpEarned: Math.min(180, 25 + Math.floor(Number(runRes.meters || 0) / 500) * 10),
+        xpEarned: Math.min(75, 10 + Math.floor(Number(runRes.meters || 0) / 1000) * 8),
         totalEarned: kmBonus + collected
       };
       this.hud.showResult(runRes, optimistic);
@@ -807,14 +827,15 @@ export class AppUI {
     this.game.onRunEnd = (runRes) => {
       const ch = Math.ceil((runRes.stage || 1) / STAGES_PER_CHAPTER);
       const sub = (((runRes.stage || 1) - 1) % STAGES_PER_CHAPTER) + 1;
-      const stageClearBonus = runRes.victory ? Math.round(18 + (ch - 1) * 8 + (sub - 1) * 2) : 0;
-      const collected = (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0);
+      const stageClearBonus = runRes.victory ? Math.round(12 + (ch - 1) * 6 + (sub - 1) * 1.5) : 0;
+      const maxRoadCap = Math.round(22 + ch * 14);
+      const collected = Math.min(maxRoadCap, (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0));
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
       const roadAwarded = runRes.victory ? collected : Math.floor(collected * keepRatio);
       const firstBossBonus = (runRes.victory && runRes.bossDefeated && runRes.bossId && !api.player?.firstBossKills?.[runRes.bossId])
-        ? (75 + (ch - 1) * 20)
+        ? (55 + (ch - 1) * 15)
         : 0;
-      const xpEarned = (runRes.victory ? 45 : 15) + (runRes.bossDefeated ? 35 : 0);
+      const xpEarned = (runRes.victory ? 25 : 10) + (runRes.bossDefeated ? 15 : 0);
       const optimistic = {
         stageClearBonus,
         roadAwarded,

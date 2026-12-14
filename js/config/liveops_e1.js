@@ -38,17 +38,17 @@ export const LOGIN_STREAK_7 = Object.freeze([
 // 2. DAILY MISSIONS (5 Verified Daily Tasks + Daily Milestone Bonus at 4/5!)
 // ==============================================================================
 export const DAILY_MISSIONS = Object.freeze([
-  { id: 'm_runs_2',    icon: '🏁', target: 2,     coins: 35, xp: 40, nameAr: 'أكمل جولتين قتاليتين',            nameEn: 'Complete 2 Combat Runs' },
-  { id: 'm_meters_12k',icon: '🛣️', target: 12000, coins: 45, xp: 50, nameAr: 'اقطع 12,000 متر على الطريق',      nameEn: 'Drive 12,000m on the Highway' },
-  { id: 'm_coins_100', icon: '🪙', target: 100,   coins: 50, xp: 50, nameAr: 'اجمع 100 عملة من الطريق',         nameEn: 'Collect 100 Road Coins' },
-  { id: 'm_upgrade_1', icon: '🔧', target: 1,     coins: 40, xp: 45, nameAr: 'نفّذ ترقية في الكراج أو القادة',  nameEn: 'Perform 1 Garage/Hero Upgrade' },
-  { id: 'm_win_1',     icon: '🏆', target: 1,     coins: 70, xp: 65, nameAr: 'حقّق انتصاراً أو اهزم زعيماً',    nameEn: 'Win a Stage or Defeat a Boss' }
+  { id: 'm_runs_2',    icon: '🏁', target: 2,     coins: 20, xp: 30, nameAr: 'أكمل جولتين قتاليتين',          nameEn: 'Complete 2 Combat Runs' },
+  { id: 'm_meters_12k',icon: '🛣️', target: 12000, coins: 25, xp: 35, nameAr: 'اقطع 12,000 متر على الطريق',     nameEn: 'Drive 12,000m on the Highway' },
+  { id: 'm_coins_100', icon: '🪙', target: 100,   coins: 28, xp: 35, nameAr: 'اجمع 100 عملة من الطريق',        nameEn: 'Collect 100 Road Coins' },
+  { id: 'm_upgrade_1', icon: '🔧', target: 1,     coins: 25, xp: 30, nameAr: 'نفّذ ترقية في الكراج أو القادة',  nameEn: 'Perform 1 Garage/Hero Upgrade' },
+  { id: 'm_win_1',     icon: '🏆', target: 1,     coins: 38, xp: 45, nameAr: 'حقّق انتصاراً أو اهزم زعيماً',    nameEn: 'Win a Stage or Defeat a Boss' }
 ]);
 
 export const DAILY_BONUS_CHEST = Object.freeze({
   requiredClaimed: 4,
-  coins: 90,
-  xp: 100,
+  coins: 55,
+  xp: 75,
   instant: 1,
   crateId: 'crate_bronze'
 });
@@ -61,7 +61,7 @@ export const SEASON_PASS_CONFIG = Object.freeze({
   nameAr: 'الموسم 1: فجر أوميغا',
   nameEn: 'Season 1: Dawn of Omega',
   maxTier: 30,
-  xpPerTier: 100,
+  xpPerTier: 250,
   vipPriceCoins: 1500,
   vipPriceSyp: 1500,
   vipPriceUsd: 10
@@ -70,17 +70,17 @@ export const SEASON_PASS_CONFIG = Object.freeze({
 function buildSeasonPassTiers() {
   const tiers = [];
   for (let lv = 1; lv <= 30; lv++) {
-    // Free Track reward
-    let free = { coins: 35 + lv * 5, instant: 0, energy: 0, crateId: null, cosmetic: null };
+    // Free Track reward (Balanced Golden Economy — keeps VIP prestige intact!)
+    let free = { coins: 15 + lv, instant: 0, energy: 0, crateId: null, cosmetic: null };
     if (lv % 5 === 0 && lv < 30) {
-      free = { coins: 60 + lv * 4, instant: 0, energy: 0, crateId: lv >= 20 ? 'crate_silver' : 'crate_bronze', cosmetic: null };
+      free = { coins: 25 + lv, instant: 0, energy: 0, crateId: lv >= 20 ? 'crate_silver' : 'crate_bronze', cosmetic: null };
     } else if (lv % 6 === 0) {
-      free = { coins: 45 + lv * 3, instant: 1, energy: 0, crateId: null, cosmetic: null };
+      free = { coins: 20 + lv, instant: 1, energy: 0, crateId: null, cosmetic: null };
     } else if (lv % 4 === 0) {
-      free = { coins: 40 + lv * 3, instant: 0, energy: 2, crateId: null, cosmetic: null };
+      free = { coins: 18 + lv, instant: 0, energy: 2, crateId: null, cosmetic: null };
     }
     if (lv === 30) {
-      free = { coins: 350, instant: 1, energy: 0, crateId: 'crate_gold', cosmetic: null };
+      free = { coins: 160, instant: 1, energy: 0, crateId: 'crate_gold', cosmetic: null };
     }
 
     // VIP Track reward (Premium value!)

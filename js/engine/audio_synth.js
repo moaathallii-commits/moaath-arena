@@ -465,6 +465,11 @@ class AudioEngine {
   // ============================================================================
   // OFFLINE GEMINI 2.5 TTS VOICE BANK (STRICT ANTI-OVERLAP + PRIORITY LOCK)
   // ============================================================================
+  stopVoice() {
+    this._voiceReqSeq += 1;
+    this._stopVoiceNode(true);
+  }
+
   _stopVoiceNode(clearQueue = true) {
     if (this.voiceDelayTimer) { clearTimeout(this.voiceDelayTimer); this.voiceDelayTimer = null; }
     if (clearQueue) this._queuedVoice = null;
@@ -526,11 +531,14 @@ class AudioEngine {
       try {
         const src = ctx.createBufferSource();
         src.buffer = buf;
+        // Crisp arcade radio pacing: tighten overly long 3s-6s lines cleanly without clipping!
+        const voiceRate = buf.duration > 3.2 ? 1.24 : (buf.duration > 2.2 ? 1.16 : 1.05);
+        src.playbackRate.value = voiceRate;
         const g = ctx.createGain();
         g.gain.value = volume;
         src.connect(g);
         g.connect(this.voiceGain);
-        const durMs = Math.round(buf.duration * 1000);
+        const durMs = Math.round((buf.duration / voiceRate) * 1000);
         this._voiceActiveUntil = tNow + durMs;
         src.onended = () => {
           if (this.activeVoiceSrc === src) {
@@ -549,7 +557,7 @@ class AudioEngine {
         if (priority) {
           this.voicePriorityUntil = tNow + Math.max(lockMs, durMs + 220);
         }
-        this._duckMusic(Math.min(4.8, buf.duration + 0.25));
+        this._duckMusic(Math.min(4.0, (durMs / 1000) + 0.22));
       } catch { /* ignore */ }
     };
 

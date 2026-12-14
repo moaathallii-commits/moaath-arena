@@ -912,15 +912,15 @@ async function handleRequest(request, env) {
         raid_boss_09_chrono:      { coins: 490, crate: 'crate_omega',  pts: 1900, dmg: 16500 },
         raid_boss_10_omega:       { coins: 650, crate: 'crate_omega',  pts: 2600, dmg: 22000 }
       };
-      let stageClearBonus = victory ? Math.round(18 + (chapter - 1) * 8 + (subStage - 1) * 2) : 0;
-      let maxCollectedCap = Math.round(45 + chapter * 22);
+      let stageClearBonus = victory ? Math.round(12 + (chapter - 1) * 6 + (subStage - 1) * 1.5) : 0;
+      let maxCollectedCap = Math.round(22 + chapter * 14);
       if (runMode === 'endless') {
-        stageClearBonus = Math.min(500, Math.round((Math.min(meters, 60000) / 1000) * 16));
-        maxCollectedCap = 650;
+        stageClearBonus = Math.min(200, Math.round((Math.min(meters, 60000) / 1000) * 6));
+        maxCollectedCap = 120;
       } else if (runMode === 'raid') {
         const rbDef = raidBossId ? raidTable[raidBossId] : null;
-        stageClearBonus = (victory && bossDefeated && rbDef) ? rbDef.coins : 0;
-        maxCollectedCap = 120;
+        stageClearBonus = (victory && bossDefeated && rbDef) ? Math.round(rbDef.coins * 0.62) : 0;
+        maxCollectedCap = 45;
       }
       const clampedCollected = Math.min(collectedCoinsRaw + Math.min(nearMissCoinsRaw, 20), maxCollectedCap);
 
@@ -939,19 +939,19 @@ async function handleRequest(request, env) {
       let firstBossBonus = 0;
       const firstBossKills = { ...(player.firstBossKills || {}) };
       if (victory && bossDefeated && bossId && !firstBossKills[bossId]) {
-        firstBossBonus = 75 + (chapter - 1) * 20;
+        firstBossBonus = 55 + (chapter - 1) * 15;
         firstBossKills[bossId] = Date.now();
       }
 
       let medalBonus = 0;
       const stageMedals = { ...(player.stageMedals || {}) };
-      if (victory && body.medals && typeof body.medals === 'object') {
+      if (victory && runMode === 'campaign' && body.medals && typeof body.medals === 'object') {
         const sKey = `s${stage}`;
         const prevM = { clear: false, kills85: false, rescue: false, noDmg: false, ...(stageMedals[sKey] || {}) };
         for (const mk of ['clear', 'kills85', 'rescue', 'noDmg']) {
           if (body.medals[mk] && !prevM[mk]) {
             prevM[mk] = true;
-            medalBonus += 12;
+            medalBonus += 5;
           }
         }
         stageMedals[sKey] = prevM;
@@ -1011,7 +1011,7 @@ async function handleRequest(request, env) {
       dmRun.progress.m_meters_12k = Number(dmRun.progress.m_meters_12k || 0) + Math.max(1000, meters);
       dmRun.progress.m_coins_100 = Number(dmRun.progress.m_coins_100 || 0) + clampedCollected;
       if (victory || bossDefeated) dmRun.progress.m_win_1 = Number(dmRun.progress.m_win_1 || 0) + 1;
-      const runXpGain = (victory ? 45 : 15) + (bossDefeated ? 35 : 0) + (medalBonus > 0 ? 25 : 0);
+      const runXpGain = (victory ? 25 : 10) + (bossDefeated ? 15 : 0) + (medalBonus > 0 ? 10 : 0);
       const nextSeasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(player.seasonPass || {}) };
       nextSeasonPass.xp = Number(nextSeasonPass.xp || 0) + runXpGain;
 
@@ -1268,7 +1268,7 @@ async function handleRequest(request, env) {
       const track = body.track === 'vip' ? 'vip' : 'free';
       if (lv < 1 || lv > 30) return jsonRes({ ok: false, error: 'TIER_NOT_FOUND' }, 404);
       const sp = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(player.seasonPass || {}) };
-      const unlockedTier = Math.min(30, Math.floor(Number(sp.xp || 0) / 100) + 1);
+      const unlockedTier = Math.min(30, Math.floor(Number(sp.xp || 0) / 250) + 1);
       if (lv > unlockedTier) return jsonRes({ ok: false, error: 'TIER_LOCKED' }, 400);
       if (track === 'vip' && !sp.vip) return jsonRes({ ok: false, error: 'VIP_REQUIRED' }, 403);
       const bag = track === 'vip' ? (sp.claimedVip = { ...(sp.claimedVip || {}) }) : (sp.claimedFree = { ...(sp.claimedFree || {}) });
@@ -1276,11 +1276,11 @@ async function handleRequest(request, env) {
       bag[`t${lv}`] = true;
       let rew;
       if (track === 'free') {
-        rew = { coins: 35 + lv * 5 };
-        if (lv === 30) rew = { coins: 350, instant: 1, crateId: 'crate_gold' };
-        else if (lv % 5 === 0) rew = { coins: 60 + lv * 4, crateId: lv >= 20 ? 'crate_silver' : 'crate_bronze' };
-        else if (lv % 6 === 0) rew = { coins: 45 + lv * 3, instant: 1 };
-        else if (lv % 4 === 0) rew = { coins: 40 + lv * 3, energy: 2 };
+        rew = { coins: 15 + lv };
+        if (lv === 30) rew = { coins: 160, instant: 1, crateId: 'crate_gold' };
+        else if (lv % 5 === 0) rew = { coins: 25 + lv, crateId: lv >= 20 ? 'crate_silver' : 'crate_bronze' };
+        else if (lv % 6 === 0) rew = { coins: 20 + lv, instant: 1 };
+        else if (lv % 4 === 0) rew = { coins: 18 + lv, energy: 2 };
       } else {
         rew = { coins: 90 + lv * 10 };
         if (lv === 10) rew = { coins: 220, instant: 1, crateId: 'crate_silver', cosmetic: 'paint:solar_gold' };

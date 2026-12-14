@@ -352,8 +352,15 @@ export function resolveEnemyProjectileKey(sourceId, enraged = false) {
     return enraged ? 'eproj_04_plasma_orb' : 'eproj_05_laser_needle';
   }
   if (sourceId === 'boss_04_cryo_plow') return 'eproj_06_cryo_spike';
-  if (sourceId === 'raid_boss_01_ignis' || sourceId === 'boss_12_molten_walker' || sourceId === 'boss_07_swamp_mech') {
-    return enraged ? 'eproj_04_plasma_orb' : 'eproj_03_heavy_shell';
+  if (sourceId === 'raid_boss_01_ignis' || sourceId === 'boss_12_molten_walker') {
+    return 'eproj_09_magma_orb';
+  }
+  if (sourceId === 'raid_boss_02_zero') return 'eproj_06_cryo_spike';
+  if (sourceId === 'raid_boss_03_zeus' || sourceId === 'raid_boss_08_prism') return 'eproj_05_laser_needle';
+  if (sourceId === 'raid_boss_04_venom' || sourceId === 'boss_07_swamp_mech') return 'eproj_08_acid_glob';
+  if (sourceId === 'raid_boss_05_sonic' || sourceId === 'raid_boss_07_swarm') return 'eproj_07_mlrs_salvo';
+  if (sourceId === 'raid_boss_06_singularity' || sourceId === 'raid_boss_09_chrono' || sourceId === 'raid_boss_10_omega') {
+    return 'eproj_10_rift_bolt';
   }
   return 'eproj_04_plasma_orb';
 }
