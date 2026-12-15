@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '2.5.2',
-  versionCode: 237,
+  versionName: '2.5.3',
+  versionCode: 238,
   flavor: 'direct',
-  cacheTag: 'ie-v2.5.2-b237-dev',
-  engine: 'three-3d-balance-cp-audio-v252',
-  builtAt: '2026-12-14T20:25:00.000Z'
+  cacheTag: 'ie-v2.5.3-b238-dev',
+  engine: 'three-3d-polish-parity-v253',
+  builtAt: '2026-12-15T17:45:17.333Z'
 });

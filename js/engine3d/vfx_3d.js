@@ -449,14 +449,14 @@ export class Vfx3D {
     sideFlameGeo.rotateX(Math.PI / 2);
     const sideMetalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.22 });
     const orbRimGeo = new THREE.SphereGeometry(0.38, 8, 8);
-    const orbMidGeo = new THREE.SphereGeometry(0.28, 8, 8);
-    const orbCoreGeo = new THREE.SphereGeometry(0.15, 6, 6);
+    const orbMidGeo = new THREE.SphereGeometry(0.30, 8, 8);
+    const orbCoreGeo = new THREE.SphereGeometry(0.18, 6, 6);
     const debrisGeo = new THREE.BoxGeometry(0.24, 0.14, 0.30);
     const fireballGeo = new THREE.SphereGeometry(0.72, 10, 10);
     const ringGeo = new THREE.RingGeometry(0.62, 0.96, 20);
     ringGeo.rotateX(-Math.PI / 2);
 
-    const rimMat = new THREE.MeshBasicMaterial({ color: 0x090412, transparent: true, opacity: 0.78 });
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0x090412, side: THREE.BackSide, transparent: true, opacity: 0.86, depthWrite: false });
     const whiteMat = this._getBasicMat(0xffffff);
     const defaultAAAMat = getAAAProjectileMaterial('p3d_01_ballistic_gold') || whiteMat;
     const defaultEnemyMat = getEnemyProjectileMaterial('eproj_01_crimson_bolt') || whiteMat;
@@ -556,7 +556,8 @@ export class Vfx3D {
       const grp = new THREE.Group();
       const orbFallback = new THREE.Group();
       orbFallback.add(new THREE.Mesh(orbRimGeo, rimMat));
-      const mid = new THREE.Mesh(orbMidGeo, this._getBasicMat(0xf43f5e));
+      const midMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.BackSide });
+      const mid = new THREE.Mesh(orbMidGeo, midMat);
       orbFallback.add(mid);
       orbFallback.add(new THREE.Mesh(orbCoreGeo, whiteMat));
       const spriteM = new THREE.Mesh(enemyPlaneGeo, defaultEnemyMat);
@@ -572,7 +573,7 @@ export class Vfx3D {
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, orbFallback, midMesh: mid, spriteMesh: spriteM, haloMesh, haloMat,
+        mesh: grp, orbFallback, midMesh: mid, midMat, spriteMesh: spriteM, haloMesh, haloMat,
         friendly: false, kind: 'enemy', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1, spin: 0,
@@ -1434,7 +1435,7 @@ export class Vfx3D {
     } else {
       slot.spriteMesh.visible = false;
       slot.orbFallback.visible = true;
-      slot.midMesh.material = this._getBasicMat(haloCol);
+      if (slot.midMat) slot.midMat.color.setHex(haloCol); else slot.midMesh.material = this._getBasicMat(haloCol);
       const fz = (isLaser || isRift || isMlrs) ? scale * 2.15 : scale;
       const fx = (isLaser || isRift || isMlrs) ? scale * 0.72 : scale;
       slot.mesh.scale.set(fx, scale, fz);

@@ -598,15 +598,17 @@ class ApiClient {
       const p = structuredClone(this.player);
       const ch = Math.ceil((payload.stage || 1) / 7);
       const sub = (((payload.stage || 1) - 1) % 7) + 1;
-      const collected = (payload.roadCoins || 0) + (payload.nearMissCoins || 0);
+      const collectedRaw = Math.max(0, Math.floor(Number(payload.roadCoins || 0))) + Math.min(20, Math.max(0, Math.floor(Number(payload.nearMissCoins || 0))));
+      const campaignRoadCap = Math.round(22 + ch * 14);
+      const collected = Math.min(collectedRaw, campaignRoadCap);
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
       let stageClearBonus = payload.victory ? Math.round(12 + (ch - 1) * 6 + (sub - 1) * 1.5) : 0;
       let roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
       let leagueGain = payload.victory ? (90 + ch * 18) : 20;
       let clanDmgAdd = payload.victory ? 450 : 120;
       if (payload.mode === 'endless') {
-        stageClearBonus = Math.round((Number(payload.meters || 0) / 1000) * ENDLESS_CONFIG.coinsPerKm);
-        roadAwarded = Math.min(ENDLESS_CONFIG.maxRoadCoinsCap, collected);
+        stageClearBonus = Math.min(200, Math.round((Math.min(Number(payload.meters || 0), 60000) / 1000) * ENDLESS_CONFIG.coinsPerKm));
+        roadAwarded = Math.min(ENDLESS_CONFIG.maxRoadCoinsCap, collectedRaw);
         leagueGain = Math.round((Number(payload.meters || 0) / 100) * ENDLESS_CONFIG.leagueScorePer100m) + (payload.endlessBossKills || 0) * 180;
         clanDmgAdd = Math.max(300, Math.round(Number(payload.meters || 0) * 0.45));
       } else if (payload.mode === 'raid') {
@@ -615,8 +617,9 @@ class ApiClient {
         p.extensions = { ...(p.extensions || {}) };
         const prevR = p.extensions.raidState?.dayKey === dayKey ? Number(p.extensions.raidState.used || 0) : 0;
         p.extensions.raidState = { dayKey, used: prevR + 1 };
+        const raidCollected = Math.min(collectedRaw, 45);
         stageClearBonus = (payload.victory && payload.bossDefeated && rb) ? rb.rewardCoins : 0;
-        roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
+        roadAwarded = payload.victory ? raidCollected : Math.floor(raidCollected * keepRatio);
         leagueGain = (payload.victory && payload.bossDefeated && rb) ? rb.leaguePts : 40;
         clanDmgAdd = (payload.victory && payload.bossDefeated && rb) ? rb.clanDmg : 350;
         if (payload.victory && payload.bossDefeated && rb?.rewardCrate) {

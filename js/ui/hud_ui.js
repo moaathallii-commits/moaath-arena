@@ -114,7 +114,7 @@ export class HudUI {
 
   resetForStage(stageNum, isPrologue = false) {
     this._clearTimers();
-    if (this.elHpFill) this.elHpFill.style.width = '100%';
+    if (this.elHpFill) { this.elHpFill.style.width = '100%'; this.elHpFill.classList.remove('danger'); }
     if (this.elHpText) this.elHpText.textContent = '...';
     if (this.elStageProg) this.elStageProg.style.width = '0%';
     if (this.elStageText) this.elStageText.textContent = `${t('stageLabel')} ${stageNum}`;
@@ -502,16 +502,20 @@ export class HudUI {
       if (runRes.mode === 'endless' || runRes.mode === 'raid') {
         nextBtn.textContent = t('retry');
         nextBtn.onclick = () => {
-          this.elResultModal.classList.add('hidden');
-          this.handlers.onReplayMode?.(runRes);
-        };
+        this.game.clearFrame?.();
+        this.resetForStage(runRes.stage || 1);
+        this.elResultModal.classList.add('hidden');
+        this.handlers.onReplayMode?.(runRes);
+      };
       } else {
         nextBtn.textContent = victory && runRes.stage < maxStg ? t('playNext') : t('retry');
         nextBtn.onclick = () => {
-          this.elResultModal.classList.add('hidden');
-          const nextStage = victory && runRes.stage < maxStg ? runRes.stage + 1 : runRes.stage;
-          this.handlers.onReplayStage?.(nextStage);
-        };
+        const nextStage = victory && runRes.stage < maxStg ? runRes.stage + 1 : runRes.stage;
+        this.game.clearFrame?.();
+        this.resetForStage(nextStage);
+        this.elResultModal.classList.add('hidden');
+        this.handlers.onReplayStage?.(nextStage);
+      };
       }
     }
     if (homeBtn) {

@@ -1231,19 +1231,19 @@ async function handleRequest(request, env) {
         ? { dayKey, progress: {}, claimed: {}, bonusClaimed: false, ...player.dailyMissions }
         : { dayKey, progress: {}, claimed: {}, bonusClaimed: false };
       const mDefs = {
-        m_runs_2:     { target: 2,     coins: 35, xp: 40 },
-        m_meters_12k: { target: 12000, coins: 45, xp: 50 },
-        m_coins_100:  { target: 100,   coins: 50, xp: 50 },
-        m_upgrade_1:  { target: 1,     coins: 40, xp: 45 },
-        m_win_1:      { target: 1,     coins: 70, xp: 65 }
-      };
+          m_runs_2: { target: 2, coins: 20, xp: 30 },
+          m_meters_12k: { target: 12000, coins: 25, xp: 35 },
+          m_coins_100: { target: 100, coins: 28, xp: 35 },
+          m_upgrade_1: { target: 1, coins: 25, xp: 30 },
+          m_win_1: { target: 1, coins: 38, xp: 45 }
+        };
       let rew = null;
       if (missionId === 'daily_bonus') {
         const claimedCnt = Object.keys(mDefs).filter((k) => Boolean(dm.claimed[k])).length;
         if (dm.bonusClaimed) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
         if (claimedCnt < 4) return jsonRes({ ok: false, error: 'MISSION_INCOMPLETE' }, 400);
         dm.bonusClaimed = true;
-        rew = { coins: 90, xp: 100, instant: 1, crateId: 'crate_bronze' };
+        rew = { coins: 55, xp: 75, instant: 1, crateId: 'crate_bronze' };
       } else {
         const def = mDefs[String(missionId || '')];
         if (!def) return jsonRes({ ok: false, error: 'MISSION_NOT_FOUND' }, 404);
@@ -1416,32 +1416,45 @@ async function handleRequest(request, env) {
       const { achId } = await request.json().catch(() => ({}));
       const id = String(achId || '');
       const aMap = {
-        ach_01_stage7:  { coins: 50,  xp: 40,  titleAr: 'فاتح الصحراء' },
-        ach_02_stage21: { coins: 90,  xp: 60,  titleAr: 'سيد النيون' },
-        ach_03_stage35: { coins: 140, xp: 80,  titleAr: 'قاهر الجليد' },
-        ach_04_stage70: { coins: 240, xp: 120, titleAr: 'كاسر الحصار' },
-        ach_05_stage98: { coins: 420, xp: 180, titleAr: 'مخترق المدار' },
-        ach_06_end_2k:  { coins: 60,  xp: 50,  titleAr: 'عدّاء الطريق' },
-        ach_07_end_5k:  { coins: 110, xp: 75,  titleAr: 'أسطورة البقاء' },
-        ach_08_end_12k: { coins: 220, xp: 110, titleAr: 'لا يُقهر' },
-        ach_09_end_25k: { coins: 450, xp: 180, titleAr: 'شبح اللانهاية' },
-        ach_10_raid_1:  { coins: 75,  xp: 55,  titleAr: 'صياد الغارات' },
-        ach_11_raid_5:  { coins: 190, xp: 100, titleAr: 'قاهر العمالقة' },
-        ach_12_raid_10: { coins: 550, xp: 240, titleAr: 'إمبراطور الغارات' },
-        ach_13_cards_5: { coins: 60,  xp: 45,  titleAr: 'جامع البطاقات' },
-        ach_14_cards_15:{ coins: 160, xp: 90,  titleAr: 'خزانة النخبة' },
-        ach_15_cards_30:{ coins: 500, xp: 220, titleAr: 'سيد الألبوم' },
-        ach_16_arsenal: { coins: 95,  xp: 60,  titleAr: 'تاجر الترسانة' },
-        ach_17_evo5:    { coins: 130, xp: 75,  titleAr: 'مهندس التطور' },
-        ach_18_cmds:    { coins: 150, xp: 85,  titleAr: 'قائد الطليعة' },
-        ach_19_league:  { coins: 200, xp: 100, titleAr: 'بطل الدوري الذهبي' },
-        ach_20_clan:    { coins: 80,  xp: 60,  titleAr: 'روح العشيرة' }
-      };
+          ach_01_stage7: { metric: 'campaignStage', target: 8, coins: 35, xp: 50, titleAr: 'فاتح الصحراء' },
+          ach_02_stage21: { metric: 'campaignStage', target: 22, coins: 60, xp: 75, titleAr: 'سيد النيون' },
+          ach_03_stage35: { metric: 'campaignStage', target: 36, coins: 95, xp: 100, titleAr: 'قاهر الجليد' },
+          ach_04_stage70: { metric: 'campaignStage', target: 71, coins: 160, xp: 140, titleAr: 'كاسر الحصار' },
+          ach_05_stage98: { metric: 'campaignStage', target: 99, coins: 280, xp: 200, titleAr: 'مخترق المدار' },
+          ach_06_end_2k: { metric: 'bestEndlessMeters', target: 2500, coins: 40, xp: 60, titleAr: 'عدّاء الطريق' },
+          ach_07_end_5k: { metric: 'bestEndlessMeters', target: 5000, coins: 75, xp: 90, titleAr: 'أسطورة البقاء' },
+          ach_08_end_12k: { metric: 'bestEndlessMeters', target: 12000, coins: 150, xp: 130, titleAr: 'لا يُقهر' },
+          ach_09_end_25k: { metric: 'bestEndlessMeters', target: 25000, coins: 300, xp: 200, titleAr: 'شبح اللانهاية' },
+          ach_10_raid_1: { metric: 'raidKillsCount', target: 1, coins: 50, xp: 65, titleAr: 'صياد الغارات' },
+          ach_11_raid_5: { metric: 'raidKillsCount', target: 5, coins: 130, xp: 120, titleAr: 'قاهر العمالقة' },
+          ach_12_raid_10: { metric: 'raidKillsCount', target: 10, coins: 360, xp: 250, titleAr: 'إمبراطور الغارات' },
+          ach_13_cards_5: { metric: 'cardsOwned', target: 5, coins: 40, xp: 55, titleAr: 'جامع البطاقات' },
+          ach_14_cards_15: { metric: 'cardsOwned', target: 15, coins: 110, xp: 100, titleAr: 'خزانة النخبة' },
+          ach_15_cards_30: { metric: 'cardsOwned', target: 30, coins: 340, xp: 240, titleAr: 'سيد الألبوم' },
+          ach_16_arsenal: { metric: 'ownedCount', target: 10, coins: 65, xp: 70, titleAr: 'تاجر الترسانة' },
+          ach_17_evo5: { metric: 'maxItemLevel', target: 10, coins: 85, xp: 90, titleAr: 'مهندس التطور' },
+          ach_18_cmds: { metric: 'cmdOwnedCount', target: 4, coins: 100, xp: 100, titleAr: 'قائد الطليعة' },
+          ach_19_league: { metric: 'weeklyScore', target: 5000, coins: 130, xp: 120, titleAr: 'بطل الدوري الذهبي' },
+          ach_20_clan: { metric: 'inClan', target: 1, coins: 55, xp: 70, titleAr: 'روح العشيرة' }
+        };
       const def = aMap[id];
       if (!def) return jsonRes({ ok: false, error: 'ACHIEVEMENT_NOT_FOUND' }, 404);
       const ach = { claimed: {}, activeTitle: '', ...(player.achievements || {}) };
       ach.claimed = { ...(ach.claimed || {}) };
       if (ach.claimed[id]) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
+        const getMetricVal = (pl, metric) => {
+          if (metric === 'campaignStage') return Math.max(1, Number(pl.campaignStage || 1));
+          if (metric === 'bestEndlessMeters') return Math.max(0, Number(pl.bestEndlessMeters || 0));
+          if (metric === 'raidKillsCount') { const ks = pl.firstBossKills || {}; return Object.keys(ks).filter((k) => k.startsWith('raid_boss_') && Boolean(ks[k])).length; }
+          if (metric === 'cardsOwned') return Object.values(pl.bonusCards || {}).filter((v) => (typeof v === 'number' ? v : Number(v?.level || 0)) > 0).length;
+          if (metric === 'ownedCount') return Object.keys(pl.owned || {}).length;
+          if (metric === 'maxItemLevel') return Object.values(pl.owned || {}).reduce((mx, o) => Math.max(mx, Number(o?.level || 1)), 1);
+          if (metric === 'cmdOwnedCount') return Object.keys(pl.commanders || {}).length;
+          if (metric === 'weeklyScore') return Math.max(0, Number(pl.league?.weeklyScore || 0));
+          if (metric === 'inClan') return pl.clanId ? 1 : 0;
+          return 0;
+        };
+        if (getMetricVal(player, def.metric) < def.target) return jsonRes({ ok: false, error: 'ACHIEVEMENT_LOCKED' }, 400);
       ach.claimed[id] = Date.now();
       if (!ach.activeTitle) ach.activeTitle = def.titleAr;
       const granted = workerGrantReward(player, { coins: def.coins, xp: def.xp });
@@ -1527,7 +1540,7 @@ async function handleRequest(request, env) {
       const exts = { ...(player.extensions || {}) };
       if (exts.clanChestClaimedWeek === wk) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
       exts.clanChestClaimedWeek = wk;
-      const granted = workerGrantReward(player, { coins: 180, xp: 120, crateId: 'crate_silver' });
+      const granted = workerGrantReward(player, { coins: 120, xp: 120, crateId: 'crate_silver' });
       player.extensions = exts;
       await fbPatch(env, `players/${uid}`, { coins: player.coins, bonusCards: player.bonusCards, seasonPass: player.seasonPass, extensions: exts });
       return jsonRes({ ok: true, ...granted, player });

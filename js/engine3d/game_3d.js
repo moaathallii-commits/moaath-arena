@@ -448,6 +448,8 @@ export class Game3D {
     this.playerRig = null;
     this.vfx.reset();
     this.floatingTexts = [];
+    this.damageNums = [];
+    this.ocBeam = null;
     this.liftChargeActive = false;
     this.liftChargeTime = 0;
     this.liftChargeCooldown = 0;
@@ -1713,7 +1715,7 @@ export class Game3D {
       this.bossId = null;
       this.nextEndlessBossAt = Math.max(this.meters + 2500, this.nextEndlessBossAt + ENDLESS_CONFIG.bossStepMeters);
       audio.setBossMusic(false);
-      this._addFloat3D(bx, 3.0, bz, `☠ +${ENDLESS_CONFIG.bossKillBonusCoins} • +25% HP`, '#4ade80', true);
+      this._addFloat3D(bx, 3.0, bz, `☠ +${ENDLESS_CONFIG.bossKillBonusCoins} • +${Math.round(ENDLESS_CONFIG.bossKillHealPct * 100)}% HP`, '#4ade80', true);
       this.shakeMs = 360;
       return;
     }
@@ -2201,13 +2203,13 @@ export class Game3D {
   }
 
   _castContinuousLaser(slotIdx, wx, wy, wz, colorHex, width, dps, dt, dealTick, prof = {}) {
-    let hitZ = -58;
+    let hitZ = -46;
     let hitEnemy = null;
     let hitBossPart = null;
     const beamHalfW = Math.max(0.75, width * 1.15);
 
     for (const e of this.enemies) {
-      if (!e.active || e.civilian || e.rescue || e.z > wz) continue;
+      if (!e.active || e.civilian || e.rescue || e.z > wz) continue; if (e.z < -46) continue;
       if (Math.abs(e.x - wx) < e.rx + beamHalfW && e.z > hitZ) {
         hitZ = e.z + e.rz * 0.6;
         hitEnemy = e;
@@ -2291,6 +2293,7 @@ export class Game3D {
   }
 
   _updatePlayerWeapons(dt) {
+    if (this.introTimer > 0) { this.vfx?.endLaserFrame?.(); return; }
     this.vfx.beginLaserFrame();
     this.laserTickCd = (this.laserTickCd || 0) - dt;
     let dealLaserTick = false;
@@ -3045,7 +3048,7 @@ export class Game3D {
           for (let mk = 0; mk < (b.enraged ? 2 : 1); mk++) {
             const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (mk === 0 ? 0 : (Math.random() < 0.5 ? -2.4 : 2.4))));
             this.vfx.spawnEnemyMortar({
-              sx: b.x, sz: b.z + 1.5, tx, tz: this.pz, damage: b.enraged ? 26 : 19, colorHex: colHex, flightSec: 0.95,
+              sx: b.x, sz: b.z + 1.5, tx, tz: this.pz, damage: Math.round((b.enraged ? 26 : 19) * (this.isPrologue ? 0.5 : (this.runMode === 'raid' ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42) : (this.runMode === 'endless' ? (1.15 + this.endlessBossKills * 0.45) : (1 + ((this.chapterCfg?.chapter || 1) - 1) * 0.34))))), colorHex: colHex, flightSec: 0.95,
               onImpact: (ix, iz, mDmg) => {
                 this.road.addScorchMark(ix, iz, 2.9);
                 audio.playExplosion(false);
@@ -3267,7 +3270,7 @@ export class Game3D {
 
         // Enemies Hit (with Full Elemental Perks, Splash, Split, Chain Lightning, Pull & Knockback!)
         for (const e of this.enemies) {
-          if (!e.active) continue;
+          if (!e.active) continue; if (e.z < -46) continue;
           const hitRx = e.rx + (isOvercharge ? 1.15 : 0.35 + (p.extraRx || 0));
           const hitRz = e.rz + (isOvercharge ? 1.25 : 0.55);
           if (Math.abs(p.x - e.x) < hitRx && Math.abs(p.z - e.z) < hitRz) {
@@ -3362,7 +3365,7 @@ export class Game3D {
 
     // Body collisions
     for (const e of this.enemies) {
-      if (!e.active || e.airborne || e.rescue) continue;
+      if (!e.active || e.airborne || e.rescue) continue; if (e.z < -46) continue;
       // Fair Body Hitbox (-18% tighter player hurtbox)
       if (Math.abs(e.x - this.px) < e.rx + 0.54 && Math.abs(e.z - this.pz) < e.rz + 0.94) {
         const dmg = e.dmg;
