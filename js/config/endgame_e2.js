@@ -251,3 +251,37 @@ export function getSyriaWeekKey(nowMs = Date.now()) {
   const week = Math.floor(days / 7) + 1;
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
+
+
+// ============================================================================
+// v2.5.8 (#243): Weekly Fair-Play Skill League (Equalized Normalized CP)
+// ============================================================================
+export const SKILL_LEAGUE_CONFIG = Object.freeze({
+  normalizedCp: 1450,
+  normalizedHp: 1250,
+  normalizedLevel: 10,
+  normalizedCapLv: 5,
+  dailyMaxRuns: 3,
+  maxRewardCoins: 45
+});
+
+export function calcSkillLeagueScore(runRes = {}) {
+  const m = Math.max(0, Math.min(60000, Number(runRes.meters || 0)));
+  const k = Math.max(0, Math.min(500, Number(runRes.kills || 0)));
+  const g = Math.max(0, Math.min(120, Number(runRes.grazeCount || 0)));
+  const ck = Math.max(0, Math.min(80, Number(runRes.chainKills || 0)));
+  const bk = Math.max(0, Math.min(15, Number(runRes.endlessBossKills || 0)));
+  return Math.round((m / 10) + (k * 8) + (g * 15) + (ck * 25) + (bk * 250));
+}
+
+export function getSkillLeagueDailyState(player = {}, nowMs = Date.now()) {
+  const dayKey = getSyriaDayKey(nowMs);
+  const raw = player?.extensions?.skillState || {};
+  const used = raw.dayKey === dayKey ? Math.max(0, Math.floor(Number(raw.used || 0))) : 0;
+  return {
+    dayKey,
+    used,
+    max: SKILL_LEAGUE_CONFIG.dailyMaxRuns,
+    left: Math.max(0, SKILL_LEAGUE_CONFIG.dailyMaxRuns - used)
+  };
+}

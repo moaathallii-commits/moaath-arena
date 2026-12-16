@@ -9,7 +9,7 @@ import {
   ENDLESS_CONFIG, RAID_BOSSES_10, ACHIEVEMENTS_20,
   CLAN_CREATE_COST, CLAN_WEEKLY_TARGET_DMG, CLAN_EMBLEMS,
   resolveLeagueTier, getAchievementMetricValue, getRaidDailyState,
-  isRaidBossUnlocked, calcPlayerCombatPower, getCpReadiness
+  isRaidBossUnlocked, calcPlayerCombatPower, getCpReadiness, SKILL_LEAGUE_CONFIG, getSkillLeagueDailyState
 } from '../config/endgame_e2.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
@@ -20,6 +20,7 @@ const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
 class EndgameE2UI {
   constructor() {
     this.activeTab = 'endless';
+    this.leagueBoardMode = 'general';
     this.selectedEmblem = '🛡️';
     this.handlers = {};
     this.leaderboardCache = null;
@@ -200,18 +201,23 @@ class EndgameE2UI {
     const activeTitle = p.achievements?.activeTitle || '';
     const claimed = p.achievements?.claimed || {};
 
-    const boardRows = (this.leaderboardCache?.leaderboard || [
-      { displayName: p.displayName || 'بطل الطريق', weeklyScore: lg.score, bestEndlessMeters: p.bestEndlessMeters || 0, title: activeTitle, isMe: true }
-    ]).slice(0, 10).map((row, idx) => `
+    const skState = getSkillLeagueDailyState(p, api.getTrustedNowMs());
+    const mySkillBest = Math.floor(Number(p.league?.skillBest || 0));
+    const isSkillTab = this.leagueBoardMode === 'skill';
+    const rawBoard = isSkillTab
+      ? (this.leaderboardCache?.skillLeaderboard || [{ displayName: p.displayName || '\u0628\u0637\u0644 \u0627\u0644\u0637\u0631\u064a\u0642', weeklyScore: mySkillBest, title: activeTitle, isMe: true }])
+      : (this.leaderboardCache?.leaderboard || [{ displayName: p.displayName || '\u0628\u0637\u0644 \u0627\u0644\u0637\u0631\u064a\u0642', weeklyScore: lg.score, bestEndlessMeters: p.bestEndlessMeters || 0, title: activeTitle, isMe: true }]);
+    const boardRows = rawBoard.slice(0, 10).map((row, idx) => `
       <div class="e2-lb-row ${row.isMe ? 'me' : ''}">
         <span class="e2-lb-rank" dir="ltr">#${idx + 1}</span>
         <div class="e2-lb-name">
-          <strong>${row.displayName || 'بطل'}</strong>
-          ${row.title ? `<small class="gold">«${row.title}»</small>` : ''}
+          <strong>${row.displayName || '\u0628\u0637\u0644'}</strong>
+          ${row.title ? `<small class="gold">\u00ab${row.title}\u00bb</small>` : ''}
         </div>
         <span class="e2-lb-score gold" dir="ltr">${fmtNum(row.weeklyScore)} pt</span>
       </div>
     `).join('');
+    /* v2.5.8 unified dual boardRows above */
 
     const achRows = ACHIEVEMENTS_20.map((a) => {
       const curVal = getAchievementMetricValue(p, a.metric);
@@ -249,6 +255,24 @@ class EndgameE2UI {
           ${activeTitle ? `<span class="e2-title-chip">👑 ${activeTitle}</span>` : ''}
         </div>
         <div class="res-xp-track"><div class="res-xp-fill" style="width:${lg.pct}%;background:${lg.current.color}"></div></div>
+      </div>
+
+      <div class="e2-skill-league-card">
+        <div class="e2-sk-head">
+          <div>
+            <strong>\u2696 ${isAr ? '\u0628\u0637\u0648\u0644\u0629 \u0627\u0644\u0645\u0647\u0627\u0631\u0629 \u0627\u0644\u0639\u0627\u062f\u0644\u0629 (CP \u0645\u0648\u062d\u0651\u062f)' : 'Fair-Play Skill League (Equal CP)'}</strong>
+            <small>${isAr ? '\u0642\u0648\u0629 \u0645\u062a\u0633\u0627\u0648\u064a\u0629 \u0644\u0644\u062c\u0645\u064a\u0639 (Lv.10) \u2022 \u0627\u0644\u0645\u0647\u0627\u0631\u0629 \u0648\u0627\u0644\u062a\u0641\u0627\u062f\u064a \u0641\u0642\u0637!' : 'Equalized Lv.10 CP for all players -- pure skill!'}</small>
+          </div>
+          <span class="e2-sk-best" dir="ltr">\u26a1 ${fmtNum(mySkillBest)} pt</span>
+        </div>
+        <button class="btn-3d ${skState.left > 0 ? 'btn-3d-cyan' : 'btn-3d-dark'}" style="width:100%" id="btn-e2-launch-skill" ${skState.left <= 0 ? 'disabled' : ''}>
+          \u2696 ${isAr ? ('\u0627\u0628\u062f\u0623 \u062c\u0648\u0644\u0629 \u0627\u0644\u0645\u0647\u0627\u0631\u0629 (' + skState.left + '/' + skState.max + ' \u0645\u062c\u0627\u0646\u0627\u064b)') : ('PLAY SKILL LEAGUE (' + skState.left + '/' + skState.max + ' FREE)')}
+        </button>
+      </div>
+
+      <div class="e2-lb-switch">
+        <button type="button" class="e2-lb-sw-btn ${!isSkillTab ? 'active' : ''}" data-lb-mode="general">${isAr ? '\u0627\u0644\u062f\u0648\u0631\u064a \u0627\u0644\u0639\u0627\u0645' : 'General League'}</button>
+        <button type="button" class="e2-lb-sw-btn ${isSkillTab ? 'active' : ''}" data-lb-mode="skill">\u2696 ${isAr ? '\u0628\u0637\u0648\u0644\u0629 \u0627\u0644\u0645\u0647\u0627\u0631\u0629' : 'Skill League'}</button>
       </div>
 
       <div class="e2-sec-lbl">🏆 ${isAr ? 'لوحة صدارة الدوري الأسبوعي' : 'Weekly League Leaderboard'}</div>
@@ -341,6 +365,20 @@ class EndgameE2UI {
       audio.playClick();
       this.close();
       this.handlers.onLaunchEndless?.();
+    });
+
+    body.querySelector('#btn-e2-launch-skill')?.addEventListener('click', () => {
+      audio.playClick();
+      this.close();
+      this.handlers.onLaunchSkillLeague?.();
+    });
+
+    body.querySelectorAll('[data-lb-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        audio.playClick();
+        this.leagueBoardMode = b.dataset.lbMode;
+        this.render();
+      });
     });
 
     body.querySelectorAll('[data-launch-raid]').forEach((btn) => {

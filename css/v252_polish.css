@@ -122,3 +122,53 @@
   font-size: 10px;
   font-weight: 900;
 }
+
+
+/* v2.5.8 Skill League UI */
+.e2-skill-league-card {
+  margin: 8px 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(15, 23, 42, 0.92));
+  border: 1px solid rgba(56, 189, 248, 0.55);
+}
+.e2-sk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.e2-sk-head strong { display: block; font-size: 12px; color: #f8fafc; }
+.e2-sk-head small { display: block; font-size: 10px; color: #94a3b8; }
+.e2-sk-best {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.e2-lb-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.e2-lb-sw-btn {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(10, 18, 36, 0.85);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.e2-lb-sw-btn.active {
+  border-color: rgba(56, 189, 248, 0.85);
+  background: rgba(14, 165, 233, 0.24);
+  color: #ffffff;
+}

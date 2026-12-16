@@ -837,7 +837,7 @@ async function handleRequest(request, env) {
       const mode = String(body.mode || 'campaign');
       const stage = Math.max(1, Math.min(250, Math.floor(Number(body.stage || 1))));
       const sync = await syncPlayerEnergy(env, liveCfg, uid, player);
-      if (mode !== 'raid') {
+      if (mode !== 'raid' && mode !== 'skill_league') {
         if (player.energy < 1) {
           return jsonRes({ ok: false, error: 'NO_ENERGY', player, serverTimeMs: sync.now }, 400);
         }
@@ -921,6 +921,9 @@ async function handleRequest(request, env) {
         const rbDef = raidBossId ? raidTable[raidBossId] : null;
         stageClearBonus = (victory && bossDefeated && rbDef) ? Math.round(rbDef.coins * 0.62) : 0;
         maxCollectedCap = 45;
+      } else if (runMode === 'skill_league') {
+        stageClearBonus = Math.min(45, Math.round((Math.min(meters, 60000) / 1000) * 6));
+        maxCollectedCap = 45;
       }
       const clampedCollected = Math.min(collectedCoinsRaw + Math.min(nearMissCoinsRaw, 20), maxCollectedCap);
 
@@ -971,6 +974,16 @@ async function handleRequest(request, env) {
         const { dayKey: rDay } = getSyriaDateInfo(Date.now(), Number(liveCfg.referral_tz_offset_hours ?? 3));
         const prevR = nextExtensions.raidState?.dayKey === rDay ? Number(nextExtensions.raidState.used || 0) : 0;
         nextExtensions.raidState = { dayKey: rDay, used: prevR + 1 };
+      }
+      if (runMode === 'skill_league') {
+        const { dayKey: sDay } = getSyriaDateInfo(Date.now(), Number(liveCfg.referral_tz_offset_hours ?? 3));
+        const prevS = nextExtensions.skillState?.dayKey === sDay ? Number(nextExtensions.skillState.used || 0) : 0;
+        nextExtensions.skillState = { dayKey: sDay, used: prevS + 1 };
+        const skKills = Math.max(0, Math.min(500, Math.floor(Number(body.kills || 0))));
+        const skGraze = Math.max(0, Math.min(120, Math.floor(Number(body.grazeCount || 0))));
+        const skChain = Math.max(0, Math.min(80, Math.floor(Number(body.chainKills || 0))));
+        const skScore = Math.round((Math.min(meters, 60000) / 10) + (skKills * 8) + (skGraze * 15) + (skChain * 25) + (endlessBossKills * 250));
+        nextLeague.skillBest = Math.max(Math.floor(Number(nextLeague.skillBest || 0)), skScore);
       }
       if (player.clanId) {
         const cDmg = runMode === 'endless' ? Math.max(300, Math.round(Math.min(meters, 60000) * 0.45)) : (runMode === 'raid' ? ((victory && bossDefeated && rbDef2) ? rbDef2.dmg : 350) : (victory ? 450 : 120));
@@ -1409,7 +1422,18 @@ async function handleRequest(request, env) {
         }))
         .sort((a, b) => b.weeklyScore - a.weeklyScore)
         .slice(0, 25);
-      return jsonRes({ ok: true, leaderboard: list });
+      const skillList = Object.entries(allP)
+        .map(([pid, row]) => ({
+          uid: pid,
+          displayName: row?.displayName || '\u0628\u0637\u0644 \u0627\u0644\u0637\u0631\u064a\u0642',
+          weeklyScore: Math.max(0, Math.floor(Number(row?.league?.skillBest || 0))),
+          title: row?.achievements?.activeTitle || '',
+          isMe: pid === uid
+        }))
+        .filter((r) => r.weeklyScore > 0 || r.isMe)
+        .sort((a, b) => b.weeklyScore - a.weeklyScore)
+        .slice(0, 25);
+      return jsonRes({ ok: true, leaderboard: list, skillLeaderboard: skillList });
     }
 
     if (path === '/api/e2/achievement/claim' && method === 'POST') {

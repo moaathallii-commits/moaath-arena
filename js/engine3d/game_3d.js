@@ -213,7 +213,7 @@ export class Game3D {
     // Run state
     this.running = false; this.paused = false; this.rafId = 0; this.lastTs = 0;
     this.isPrologue = false; this.prologueTimer = 0; this.prologueUltPrompted = false; this.prologueBossElapsed = 0;
-      this.runMode = 'campaign'; this.raidBossId = null; this.endlessBiomeIdx = 1; this.nextEndlessBiomeAt = 2500; this.nextEndlessBossAt = 5000; this.endlessBossKills = 0;
+      this.runMode = 'campaign'; this.raidBossId = null; this.endlessBiomeIdx = 1; this.nextEndlessBiomeAt = 2500; this.nextEndlessBossAt = 5000; this.endlessBossKills = 0; this.boostTunnelTimer = 0; this.skillNormalized = false;
     this.stage = 1; this.chapterCfg = null;
     this.meters = 0; this.targetMeters = 3750;
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
@@ -271,6 +271,7 @@ export class Game3D {
     this.rescueSpawnTimer = 22;
     this.damageTaken = 0;
     this.chainKills = 0;
+    this.boostTunnelTimer = 0;
 
     // Shared Pickup Geometries & Materials (Zero per-pickup GPU material leak!)
     this.coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
@@ -488,7 +489,7 @@ export class Game3D {
     const drone = eq.drone ? IE_REGISTRY.getItemSafe(eq.drone, 'drone') : null;
     const commander = IE_REGISTRY.getCommanderSafe(eq.commander);
     const cmdOwned = playerState?.commanders?.[commander?.id] || { strikeLevel: 1, tree: { offense: 0, duration_range: 0, tactics: 0 } };
-    const lv = (id) => Math.max(1, Number(owned[id]?.level || 1));
+    const lv = (id) => this.skillNormalized ? 10 : Math.max(1, Number(owned[id]?.level || 1));
 
     this.loadout = {
       car, carLv: lv(car?.id),
@@ -510,12 +511,13 @@ export class Game3D {
     const tacticsMult = 1 + (this.loadout.cmdTree.tactics || 0) * 0.08;
     const cb = this.loadout.cardBuffs || { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 };
     this.maxHp = Math.round((carHp + armHp) * tacticsMult * cb.hpMult);
+    if (this.skillNormalized) { this.maxHp = 1250; this.loadout.cardBuffs = { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 }; }
     this.hp = this.maxHp;
     this.openingShield = Math.round(this.maxHp * (commander?.passive?.openingShieldPct || 0));
     this.maxNitro = Math.round((car?.stats?.nitroCap || 100) * cb.nitroMult);
     this.nitro = Math.round(this.maxNitro * 0.5);
 
-    const capLv = this.isPrologue ? 10 : Number(playerState?.overchargeCapacitorLevel || 1);
+    const capLv = this.isPrologue ? 10 : (this.skillNormalized ? 5 : Number(playerState?.overchargeCapacitorLevel || 1));
     this.overchargeSpecs = getOverchargeSpecs(capLv);
     this.overchargeMaxUses = this.overchargeSpecs.maxUses;
     this.overchargeUsesLeft = this.overchargeMaxUses;
@@ -592,6 +594,7 @@ export class Game3D {
 
   async startStage(stageNum, playerState, runId = '') {
     this.isPrologue = false;
+    this.skillNormalized = false;
     this.runMode = 'campaign';
     this.raidBossId = null;
     this.stage = Math.max(1, Math.min(IE_REGISTRY.getMaxCampaignStage(), Number(stageNum) || 1));
@@ -647,8 +650,9 @@ export class Game3D {
     this._tick(this.lastTs);
   }
 
-  async startEndless(playerState, runId = '') {
+  async startEndless(playerState, runId = '', skillMode = false) {
     this.isPrologue = false;
+    this.skillNormalized = Boolean(skillMode);
     this.runMode = 'endless';
     this.raidBossId = null;
     this.stage = 1;
@@ -699,9 +703,17 @@ export class Game3D {
     this._tick(this.lastTs);
   }
 
+  async startSkillLeague(playerState, runId = '') {
+    await this.startEndless(playerState, runId, true);
+    this.runMode = 'skill_league';
+    const isAr = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
+    this._addFloat3D(0, 3.3, -8, isAr ? '\u2696 \u0628\u0637\u0648\u0644\u0629 \u0627\u0644\u0645\u0647\u0627\u0631\u0629 \u0627\u0644\u0639\u0627\u062f\u0644\u0629 (CP \u0645\u0648\u062d\u0651\u062f)' : '\u2696 FAIR-PLAY SKILL LEAGUE', '#facc15', true);
+  }
+
   async startRaidBoss(raidBossId, playerState, runId = '') {
     const rbCfg = RAID_BOSS_MAP.get(raidBossId) || RAID_BOSS_MAP.get('raid_boss_01_ignis');
     this.isPrologue = false;
+    this.skillNormalized = false;
     this.runMode = 'raid';
     this.raidBossId = rbCfg.id;
     this.stage = Math.max(1, rbCfg.tier * 7);
@@ -1233,6 +1245,19 @@ export class Game3D {
     this.hitStopMs = 55;
     this.shakeMs = Math.max(this.shakeMs, 280);
     this._addFloat3D(wx, 2.6, wz, t('floatTurretBroken'), '#facc15', false);
+    // v2.5.8 (#243): Functional Boss Part Disable -- reward player with Repair/Nitro drop & weakened Phase 2 cadence
+    const isArB = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
+    if (sideKey === 'leftTurret') {
+      b.leftDisabled = true;
+      this._spawnPowerup3D(wx, Math.min(wz + 1.5, this.pz - 6), 'repair');
+      this._addFloat3D(wx, 3.25, wz, isArB ? '\u26a1 \u062a\u0639\u0637\u064a\u0644 \u0627\u0644\u0628\u0631\u062c \u0627\u0644\u0623\u064a\u0633\u0631! (-35% \u0646\u064a\u0631\u0627\u0646)' : '\u26a1 LEFT TURRET DISABLED!', '#4ade80', false);
+    } else {
+      b.rightDisabled = true;
+      this._spawnPowerup3D(wx, Math.min(wz + 1.5, this.pz - 6), 'nitro');
+      this._addFloat3D(wx, 3.25, wz, isArB ? '\u26a1 \u062a\u0639\u0637\u064a\u0644 \u0627\u0644\u0628\u0631\u062c \u0627\u0644\u0623\u064a\u0645\u0646! (\u062a\u0628\u0637\u064a\u0621 \u0627\u0644\u0644\u064a\u0632\u0631)' : '\u26a1 RIGHT TURRET DISABLED!', '#38bdf8', false);
+    }
+    this._triggerSoftHitStop?.(48);
+    this._triggerDirectionalShake?.(280, sideKey === 'leftTurret' ? -0.8 : 0.8, 0.9, 1.5);
 
     // Check transition to Phase 2 (Core Exposed + Sweeping Laser + Protective Bullet-Clear Shockwave!)
     if (!b.leftTurret.alive && !b.rightTurret.alive && b.phaseNum < 2) {
@@ -1489,6 +1514,40 @@ export class Game3D {
       return;
     }
 
+    // v2.5.8 (#243): Tactical Coordinated Enemy Formations (Shield Vanguard, Fuel Pincer, Aerial Crossfire, Drone Wedge)
+    const chNow = this.chapterCfg?.chapter || 1;
+    const fRoll = Math.random();
+    if (this.waveCount >= 2 && fRoll < 0.14 && chNow >= 2) {
+      const vLane = 1 + (this.waveCount % 2);
+      this._spawnEnemy('shield_carrier', vLane, -66);
+      this._spawnEnemy('car', vLane === 1 ? 0 : 3, -75);
+      this._spawnEnemy('car', vLane === 1 ? 2 : 1, -76);
+      this._spawnEnemy('mine', vLane === 1 ? 3 : 0, -70);
+      return;
+    }
+    if (this.waveCount >= 3 && fRoll >= 0.14 && fRoll < 0.27) {
+      const fLane = 1 + (this.waveCount % 2);
+      this._spawnEnemy('fuel_truck', fLane, -68);
+      this._spawnEnemy('bike', fLane === 1 ? 0 : 3, -73);
+      this._spawnEnemy('bike', fLane === 1 ? 2 : 1, -74);
+      if (chNow >= 3) this._spawnEnemy('mortar_truck', fLane === 1 ? 3 : 0, -82);
+      return;
+    }
+    if (this.waveCount >= 3 && fRoll >= 0.27 && fRoll < 0.37 && chNow >= 2) {
+      this._spawnEnemy('heli', 0, -68);
+      this._spawnEnemy('heli', 3, -72);
+      this._spawnEnemy('mine', 1, -74);
+      this._spawnEnemy('mine', 2, -78);
+      return;
+    }
+    if (this.waveCount >= 4 && fRoll >= 0.37 && fRoll < 0.45 && chNow >= 3) {
+      const safeLane = this.waveCount % 4;
+      for (let ln = 0; ln < 4; ln++) {
+        if (ln !== safeLane) this._spawnEnemy('suicide_drone', ln, -66 - Math.abs(ln - 1.5) * 4);
+      }
+      return;
+    }
+
     const r = Math.random();
     if (r < 0.24) {
       // V-Formation Bikes + Explosive Fuel Barrel!
@@ -1622,6 +1681,76 @@ export class Game3D {
     else { this.shakeMs = Math.max(this.shakeMs, 95); haptics.light(); }
 
     // Explosive Fuel Tanker / Barrel AoE Chain Blast (Decision 15)!
+    // v2.5.8 (#243): 5 Environmental Mine Tactical Interactions when shot by player!
+    if (e.typeKey === 'mine') {
+      const eff = e.mineEffect || 'blast';
+      const isAr = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
+      if (eff === 'cryo') {
+        this.vfx.spawnImpactRing(e.x, 0.8, e.z, 0x38bdf8, 3.0);
+        this.vfx.spawnSplitShards(e.x, 1.0, e.z, 3, 45, 0x38bdf8, 'p3d_04_cryo_crystal', 0.45, false);
+        for (const other of this.enemies) {
+          if (!other.active || other.civilian || other.rescue || other === e) continue;
+          if (Math.hypot(other.x - e.x, other.z - e.z) < 6.8) {
+            other.slowTimer = Math.max(other.slowTimer || 0, 3.2);
+            other.slowFactor = 0.55;
+            other.hp -= 55;
+            if (other.hp <= 0) { this.chainKills += 1; this._killEnemy(other, false); }
+          }
+        }
+        this._addFloat3D(e.x, 2.0, e.z, isAr ? '\u2744 \u062a\u062c\u0645\u064a\u062f \u0645\u0646\u0637\u0642\u0629!' : '\u2744 CRYO NOVA!', '#38bdf8', false);
+      } else if (eff === 'acid') {
+        this.vfx.spawnImpactRing(e.x, 0.8, e.z, 0x4ade80, 2.9);
+        for (const other of this.enemies) {
+          if (!other.active || other.civilian || other.rescue || other === e) continue;
+          if (Math.hypot(other.x - e.x, other.z - e.z) < 6.4) {
+            other.acidTimer = Math.max(other.acidTimer || 0, 4.0);
+            other.acidDps = Math.max(other.acidDps || 0, 24);
+            other.hp -= 75;
+            if (other.hp <= 0) { this.chainKills += 1; this._killEnemy(other, false); }
+          }
+        }
+        this._addFloat3D(e.x, 2.0, e.z, isAr ? '\u2622 \u0633\u062d\u0627\u0628\u0629 \u062d\u0645\u0636!' : '\u2622 ACID CLOUD!', '#4ade80', false);
+      } else if (eff === 'emp') {
+        this.vfx.spawnImpactRing(e.x, 0.9, e.z, 0xc084fc, 3.6);
+        for (const p of this.vfx.projectiles) {
+          if (p.active && !p.friendly && Math.hypot(p.x - e.x, p.z - e.z) < 8.2) {
+            p.active = false; p.mesh.visible = false;
+          }
+        }
+        for (const other of this.enemies) {
+          if (!other.active || other.civilian || other.rescue || other === e) continue;
+          if (Math.hypot(other.x - e.x, other.z - e.z) < 7.2) {
+            other.x += (e.x - other.x) * 0.45;
+            other.hp -= 65;
+            if (other.hp <= 0) { this.chainKills += 1; this._killEnemy(other, false); }
+          }
+        }
+        this.nitro = Math.min(this.maxNitro, this.nitro + 12);
+        this._addFloat3D(e.x, 2.1, e.z, isAr ? '\u26a1 \u0646\u0628\u0636\u0629 EMP (+12 \u062a\u0648\u0631\u0628\u0648)' : '\u26a1 EMP CLEAR (+12 NITRO)', '#c084fc', false);
+      } else if (eff === 'magma') {
+        this.vfx.spawnImpactRing(e.x, 0.9, e.z, 0xf97316, 3.4);
+        for (const other of this.enemies) {
+          if (!other.active || other.civilian || other.rescue || other === e) continue;
+          if (Math.hypot(other.x - e.x, other.z - e.z) < 7.4) {
+            other.burnTimer = Math.max(other.burnTimer || 0, 3.2);
+            other.burnDps = Math.max(other.burnDps || 0, 28);
+            other.hp -= 120;
+            if (other.hp <= 0) { this.chainKills += 1; this._killEnemy(other, false); }
+          }
+        }
+        this._addFloat3D(e.x, 2.0, e.z, isAr ? '\ud83d\udd25 \u0627\u0646\u0641\u062c\u0627\u0631 \u062d\u0645\u0645!' : '\ud83d\udd25 MAGMA BLAST!', '#f97316', false);
+      } else {
+        this.vfx.spawnImpactRing(e.x, 0.8, e.z, 0xf43f5e, 2.5);
+        for (const other of this.enemies) {
+          if (!other.active || other.civilian || other.rescue || other === e) continue;
+          if (Math.hypot(other.x - e.x, other.z - e.z) < 5.2) {
+            other.hp -= 95;
+            if (other.hp <= 0) { this.chainKills += 1; this._killEnemy(other, false); }
+          }
+        }
+      }
+    }
+
     if (e.explosive) {
       const blastR = e.fuelTanker ? 8.8 : 6.8;
       const blastD = e.fuelTanker ? 260 : 140;
@@ -1764,7 +1893,7 @@ export class Game3D {
     };
     const result = {
       runId: this.runId, mode: this.runMode, raidBossId: this.raidBossId,
-      endlessBossKills: this.endlessBossKills, stage: this.stage,
+      endlessBossKills: this.endlessBossKills, grazeCount: this.grazeCount || 0, chainKills: this.chainKills || 0, stage: this.stage,
       victory: this.runMode === 'endless' ? false : victory, stars,
       bossDefeated: this.bossDefeated, bossId: this.bossId,
       roadCoins: Math.round(this.roadCoins), nearMissCoins: Math.round(this.nearMissCoins),
@@ -1989,15 +2118,37 @@ export class Game3D {
     // 5. Distance Progression & Boss Spawn
     if (!this.boss?.active && !inBulletTime) {
       this.meters += 112 * speedMult * dt;
-      if (this.runMode === 'endless') {
+      if (this.runMode === 'endless' || this.runMode === 'skill_league') {
+        if (this.boostTunnelTimer > 0) {
+          this.boostTunnelTimer = Math.max(0, this.boostTunnelTimer - dt);
+          this.meters += 145 * dt;
+          if (Math.random() < 0.65) {
+            this.vfx.spawnSparks(this.px + (Math.random() - 0.5) * 6.5, 0.8 + Math.random() * 1.4, this.pz - 12, 0x38bdf8, 2);
+          }
+          const targetFov = this.boostTunnelTimer > 0.35 ? 59 : 47;
+          if (this.camera && Math.abs(this.camera.fov - targetFov) > 0.1) {
+            this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 6.5 * dt);
+            this.camera.updateProjectionMatrix();
+          }
+        }
         if (this.meters >= this.nextEndlessBiomeAt) {
           this.nextEndlessBiomeAt += ENDLESS_CONFIG.biomeStepMeters;
-          this.endlessBiomeIdx = (this.endlessBiomeIdx % 14) + 1;
-          const nextScale = 1.25 + (this.meters / 2500) * 0.75;
+          this.endlessBiomeIdx = (this.endlessBiomeIdx % 25) + 1;
+          const nextScale = 1.25 + (this.meters / 2500) * (this.runMode === 'skill_league' ? 0.58 : 0.75);
           this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx), chapter: this.endlessBiomeIdx, hpScale: nextScale };
           this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
-          this._addFloat3D(0, 3.2, -10, `🌍 ${localizeName(this.chapterCfg)}`, '#38bdf8', false);
-          audio.playUpgrade();
+          this.boostTunnelTimer = 2.2;
+          this.invulnTimer = Math.max(this.invulnTimer, 2.45);
+          this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.1));
+          for (const p of this.vfx.projectiles) {
+            if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
+          }
+          this.vfx.spawnImpactRing(this.px, 1.0, this.pz, 0x38bdf8, 3.8);
+          const isArT = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
+          const warpLbl = isArT ? ('\u26a1 \u0646\u0641\u0642 \u0627\u0644\u062a\u0633\u0627\u0631\u0639: ' + localizeName(this.chapterCfg)) : ('\u26a1 WARP TUNNEL: ' + localizeName(this.chapterCfg));
+          this._addFloat3D(0, 3.2, -10, warpLbl, '#38bdf8', true);
+          audio.playNitro();
+          haptics.success();
         }
         if (!this.bossWarningFired && this.meters >= this.nextEndlessBossAt - 650) {
           const chBoss = IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx)?.bossId || 'boss_01_juggernaut';
@@ -2983,7 +3134,7 @@ export class Game3D {
         }
       } else {
         // Phase 2 & 3: Core Radial Fan Barrage!
-        b.fireTimer = b.enraged ? 0.72 : 1.15;
+        b.fireTimer = (b.enraged ? 0.72 : 1.15) * (b.leftDisabled ? 1.28 : 1.0);
         const fan = b.enraged ? [-0.46, -0.23, 0, 0.23, 0.46] : [-0.26, 0, 0.26];
         const coreKey = b.enraged ? 'eproj_04_plasma_orb' : bKey;
         for (const ang of fan) {
@@ -3005,7 +3156,7 @@ export class Game3D {
         b.rig.sweepLaserGroup.visible = false;
         if (b.laserTimer <= 0) {
           b.laserState = 'warn';
-          b.laserTimer = b.enraged ? 0.85 : 1.12;
+          b.laserTimer = (b.enraged ? 0.85 : 1.12) * (b.rightDisabled ? 1.25 : 1.0);
           b.laserSweepDir = this.px >= b.x ? 1 : -1;
           b.laserTargetX = Math.max(-3.6, Math.min(3.6, this.px - b.laserSweepDir * 1.4));
           b.rig.sweepLaserGroup.visible = true;

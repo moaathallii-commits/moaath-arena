@@ -400,7 +400,8 @@ export class AppUI {
     });
     endgameE2UI.setLaunchHandlers({
       onLaunchEndless: () => this.launchEndless(),
-      onLaunchRaid: (rbId) => this.launchRaidBoss(rbId)
+      onLaunchRaid: (rbId) => this.launchRaidBoss(rbId),
+      onLaunchSkillLeague: () => this.launchSkillLeague()
     });
     document.getElementById('btn-home-endless')?.addEventListener('click', () => endgameE2UI.open('endless'));
     document.getElementById('btn-home-raids')?.addEventListener('click', () => endgameE2UI.open('raids'));
@@ -544,6 +545,47 @@ export class AppUI {
       api.submitRun(runRes).catch(() => {});
     };
     try { await this.game.startEndless(api.player, runId); }
+    finally { this._launching = false; }
+  }
+
+  async launchSkillLeague() {
+    if (this._launching) return;
+    this._launching = true;
+    audio.unlock();
+    let runId = '';
+    try {
+      const runPromise = api.startRun(1, 'skill_league');
+      runId = await Promise.race([runPromise, new Promise((res) => setTimeout(() => res('__FAST__'), 1200))]);
+      if (runId === '__FAST__') {
+        runId = '';
+        runPromise.then((rid) => { if (rid && this.game) this.game.runId = rid; }).catch(() => {});
+      }
+    } catch { /* skill league uses daily free runs, never campaign energy */ }
+    this.garageUI.leave();
+    this._destroyHangar();
+    document.getElementById('shell-ui')?.classList.add('hidden');
+    document.getElementById('game-stage')?.classList.remove('hidden');
+    this.game.clearFrame();
+    this.hud.resetForStage(1);
+    this.hud.show();
+    this.hud.handlers.onReplayMode = () => this.launchSkillLeague();
+    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
+    this.game.onRunEnd = (runRes) => {
+      const m = Number(runRes.meters || 0);
+      const kmBonus = Math.min(45, Math.round((m / 1000) * 6));
+      const collected = Math.min(45, (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0));
+      const optimistic = {
+        stageClearBonus: kmBonus,
+        roadAwarded: collected,
+        firstBossBonus: 0,
+        xpEarned: Math.min(60, 15 + Math.floor(m / 1000) * 8),
+        totalEarned: kmBonus + collected
+      };
+      this.hud.showResult(runRes, optimistic);
+      api.submitRun({ ...runRes, mode: 'skill_league' }).catch(() => {});
+    };
+    try { await this.game.startSkillLeague(api.player, runId); }
     finally { this._launching = false; }
   }
 
