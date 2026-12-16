@@ -1,13 +1,14 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 243;
+const MIN_VERSION_CODE = 244;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '2.5.8';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '2.5.9';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -166,6 +167,99 @@ for (const cat of Object.keys(modelManifest)) {
 fs.writeFileSync(path.join(modelsRoot, 'manifest.json'), JSON.stringify(modelManifest, null, 2) + '\n', 'utf8');
 console.log(`[prepare_www] Generated assets/models/manifest.json (${glbCount} textured .glb active, ${skippedCount} untextured/broken pruned from www/).`);
 
+// v2.5.9 (#244): Lite APK Mode (Default ON; pass LITE_APK=0 for full standalone bundle)
+const LITE_APK = process.env.LITE_APK !== '0';
+const CORE_GLB_KEEP = new Set([
+  'assets/models/cars/car_std_01.glb',
+  'assets/models/cars/car_leg_06.glb',
+  'assets/models/weapons/wpn_pri_std_01.glb',
+  'assets/models/weapons/wpn_pri_leg_06.glb',
+  'assets/models/weapons/wpn_side_std_01.glb',
+  'assets/models/weapons/wpn_side_leg_06.glb',
+  'assets/models/drones/drn_std_01.glb',
+  'assets/models/drones/drn_leg_06.glb',
+  'assets/models/bosses/boss_01_juggernaut.glb',
+  'assets/models/bosses/boss_03_laser_crawler.glb',
+  'assets/models/enemies/enemy_bike_01.glb',
+  'assets/models/enemies/enemy_car_01.glb',
+  'assets/models/enemies/enemy_truck_01.glb',
+  'assets/models/enemies/civ_01.glb',
+  'assets/models/enemies/mine_steel.glb'
+]);
+const CORE_ROADS_KEEP = new Set([
+  'assets/roads/road_01_desert.webp',
+  'assets/roads/road_14_orbital_highway.webp'
+]);
+const CORE_STORY_KEEP = new Set([
+  'assets/story/story_act_01_portrait.webp'
+]);
+
+const remoteManifestFiles = [];
+let savedBytes = 0;
+
+function sha1Short(filePath) {
+  return crypto.createHash('sha1').update(fs.readFileSync(filePath)).digest('hex').slice(0, 10);
+}
+
+function walkAssetsForLite(dir, baseDir) {
+  if (!fs.existsSync(dir)) return;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkAssetsForLite(full, baseDir);
+      continue;
+    }
+    const relPosix = path.relative(baseDir, full).split(path.sep).join('/');
+    let externalize = false;
+    let priority = 3;
+    if (relPosix.startsWith('assets/models/') && relPosix.endsWith('.glb')) {
+      if (!CORE_GLB_KEEP.has(relPosix)) {
+        externalize = true;
+        if (relPosix.includes('/cars/car_std_') || relPosix.includes('/weapons/wpn_pri_std_') || relPosix.includes('/enemies/')) priority = 1;
+        else if (relPosix.includes('/bosses/') || relPosix.includes('/drones/')) priority = 2;
+        else priority = 3;
+      }
+    } else if (relPosix.startsWith('assets/roads/') && relPosix.endsWith('.webp')) {
+      if (!CORE_ROADS_KEEP.has(relPosix)) { externalize = true; priority = 1; }
+    } else if (relPosix.startsWith('assets/story/') && relPosix.endsWith('.webp')) {
+      if (!CORE_STORY_KEEP.has(relPosix)) { externalize = true; priority = 2; }
+    } else if (relPosix.startsWith('assets/audio/voices/') && relPosix.endsWith('.mp3')) {
+      if (!relPosix.includes('cmd_01_tariq') && !relPosix.includes('cmd_07_omega') && !relPosix.includes('boss_01_juggernaut')) {
+        externalize = true;
+        priority = 3;
+      }
+    }
+    if (externalize) {
+      const sz = fs.statSync(full).size;
+      remoteManifestFiles.push({ path: relPosix, size: sz, hash: sha1Short(full), p: priority });
+      if (LITE_APK) {
+        fs.rmSync(full, { force: true });
+        savedBytes += sz;
+      }
+    }
+  }
+}
+
+walkAssetsForLite(path.join(WWW, 'assets'), WWW);
+remoteManifestFiles.sort((a, b) => (a.p - b.p) || a.path.localeCompare(b.path));
+const refTag = (process.env.GITHUB_SHA && process.env.GITHUB_SHA.length >= 7) ? process.env.GITHUB_SHA : 'main';
+const remoteManifestObj = {
+  version: VERSION_NAME,
+  versionCode: Number(VERSION_CODE),
+  liteApk: LITE_APK,
+  cdnBases: [
+    `https://cdn.jsdelivr.net/gh/moaathallii-commits/moaath-arena@${refTag}/`,
+    'https://cdn.jsdelivr.net/gh/moaathallii-commits/moaath-arena@main/',
+    'https://raw.githubusercontent.com/moaathallii-commits/moaath-arena/main/'
+  ],
+  totalFiles: LITE_APK ? remoteManifestFiles.length : 0,
+  totalBytes: LITE_APK ? savedBytes : 0,
+  files: LITE_APK ? remoteManifestFiles : []
+};
+fs.writeFileSync(path.join(WWW, 'assets', 'remote_assets_manifest.json'), JSON.stringify(remoteManifestObj) + '\n', 'utf8');
+console.log(`[prepare_www] Lite APK=${LITE_APK} | Offloaded ${LITE_APK ? remoteManifestFiles.length : 0} heavy assets (${(savedBytes / (1024 * 1024)).toFixed(2)} MB trimmed from APK -> streamed in background).`);
+
+
 const cairoFilesDir = path.join(ROOT, 'node_modules', '@fontsource', 'cairo', 'files');
 const fontsDestDir = path.join(WWW, 'assets', 'fonts');
 const cssFontsPath = path.join(WWW, 'css', 'fonts.css');
@@ -207,7 +301,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-evo25-modular-v254',`,
+  `  engine: 'three-3d-lite-streaming-v259',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

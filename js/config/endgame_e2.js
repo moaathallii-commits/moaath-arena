@@ -39,7 +39,7 @@ export const RAID_BOSSES_10 = Object.freeze([
   },
   {
     id: 'raid_boss_03_zeus', tier: 3, arenaChapter: 3, recCp: 1700,
-    nameAr: 'زيوس — عملاق الصواعق', nameEn: 'Zeus — Storm Titan',
+    nameAr: 'رعد — عملاق الصواعق', nameEn: 'Raad — Storm Titan',
     asset: 'assets/raid_bosses/raid_boss_03_zeus.webp',
     baseHp: 10200, enrageSec: 52, accentColor: '#22d3ee', mortar: true,
     rewardCoins: 92, rewardCrate: 'crate_silver', leaguePts: 420, clanDmg: 3500
@@ -88,7 +88,7 @@ export const RAID_BOSSES_10 = Object.freeze([
   },
   {
     id: 'raid_boss_10_omega', tier: 10, arenaChapter: 14, recCp: 22000,
-    nameAr: 'أوميغا الأعلى — إله الغارات', nameEn: 'Supreme Omega — Raid God',
+    nameAr: 'أوميغا الأعلى — سيّد الغارات', nameEn: 'Supreme Omega — Raid Sovereign',
     asset: 'assets/raid_bosses/raid_boss_10_omega.webp',
     baseHp: 82000, enrageSec: 45, accentColor: '#fef08a', mortar: true,
     rewardCoins: 400, rewardCrate: 'crate_omega', leaguePts: 2500, clanDmg: 22000

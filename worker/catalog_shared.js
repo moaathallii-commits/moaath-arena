@@ -5,7 +5,7 @@
  */
 
 export const SCHEMA_VERSION = 3;
-export const CATALOG_VERSION = '2.5.8-b243';
+export const CATALOG_VERSION = '2.5.9-b244';
 
 export const DEFAULT_LIVE_CONFIG = Object.freeze({
   schemaVersion: SCHEMA_VERSION,
@@ -254,7 +254,22 @@ function generateFull155Items() {
       };
     }
   }
+  for (const it of Object.values(out)) normalizeUnifiedDirectPrice(it);
   return out;
+}
+
+function normalizeUnifiedDirectPrice(entity) {
+  if (!entity || !entity.coinPrice || entity.coinPrice <= 0) {
+    if (entity) { entity.directPriceSyp = 0; entity.directPriceUsd = 0; }
+    return entity;
+  }
+  const mult = entity.tier === 'leg' ? 0.8 : (entity.tier === 'vip' ? 0.85 : 1);
+  const syp = entity.tier === 'std'
+    ? Math.round(entity.coinPrice)
+    : Math.max(5, Math.round((entity.coinPrice * mult) / 5) * 5);
+  entity.directPriceSyp = syp;
+  entity.directPriceUsd = Number((syp / 150).toFixed(2));
+  return entity;
 }
 
 export const FULL_ITEMS = generateFull155Items();
@@ -371,6 +386,8 @@ export function resolveCatalog(liveConfig = {}) {
     commanders[id] = { ...cmd, ...ov, id };
   }
 
+  for (const it of Object.values(items)) { if (!overrides[it.id]?.directPriceSyp) normalizeUnifiedDirectPrice(it); }
+  for (const cm of Object.values(commanders)) { if (!overrides[cm.id]?.directPriceSyp) normalizeUnifiedDirectPrice(cm); }
   return { items, commanders, coinPacks: COIN_PACKS };
 }
 

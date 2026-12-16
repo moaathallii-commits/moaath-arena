@@ -5,7 +5,7 @@
 import { bus } from '../core/event_bus.js';
 import { t, localizeName, getLang } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { DAILY_MISSIONS, getSeasonProgress, getDailyMissionState } from '../config/liveops_e1.js';
+import { DAILY_MISSIONS, getSeasonProgress, getDailyMissionState, getSyriaDayKey } from '../config/liveops_e1.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 import { haptics } from '../core/haptics.js';
@@ -69,6 +69,7 @@ export class HudUI {
     bus.on('run:start', () => this.triggerReadyGoBanner());
     bus.on('boss:warning', ({ boss }) => this.showBossBanner(boss));
     bus.on('boss:dialogue', (payload) => this.showBossDialogue(payload));
+    bus.on('boss:defeated', () => { this.elBossDialogue?.classList.add('hidden'); this.elBossBanner?.classList.add('hidden'); });
     bus.on('comms:show', (payload) => this.showComms(payload));
   }
 
@@ -252,6 +253,22 @@ export class HudUI {
         if (this.elComboVal) this.elComboVal.textContent = `${t('comboLabel')} x${snap.combo}`;
         if (this.elComboFill) this.elComboFill.style.width = `${Math.round(snap.comboRatio * 100)}%`;
       }
+      let gEl = document.getElementById('hud-graze-pill');
+      if (!gEl) {
+        gEl = document.createElement('div');
+        gEl.id = 'hud-graze-pill';
+        gEl.className = 'hud-graze-pill hidden';
+        this.elComboBox.parentElement?.appendChild(gEl);
+      }
+      const fTier = Number(snap.grazeFeverTier || 0);
+      const fMult = Number(snap.grazeFeverMult || 1.0);
+      if (fTier > 0) {
+        const isArG = getLang() !== 'en';
+        gEl.textContent = isArG ? ('\u26a1 \u062d\u0645\u0651\u0649 x' + fMult.toFixed(1)) : ('\u26a1 FEVER x' + fMult.toFixed(1));
+        gEl.className = 'hud-graze-pill tier-' + fTier;
+      } else {
+        gEl.classList.add('hidden');
+      }
     }
 
     if (snap.bossActive && snap.bossName) {
@@ -363,7 +380,7 @@ export class HudUI {
   /**
    * 3-Star AAA Victory Spectacle with slamming golden stars & rolling coin counter!
    */
-  showResult(runRes, serverRes) {
+  showResult(runRes, serverRes, isRefresh = false) {
     if (!this.elResultModal) return;
     const isEndless = runRes.mode === 'endless';
     const isRaid = runRes.mode === 'raid';
@@ -390,7 +407,7 @@ export class HudUI {
     if (starsEl) {
       starsEl.classList.toggle('hidden', !victory || isEndless || isRaid);
       starsEl.innerHTML = [1, 2, 3].map((i) => `<span class="res-star" id="res-star-${i}">★</span>`).join('');
-      if (victory && !isEndless && !isRaid) {
+      if (!isRefresh && victory && !isEndless && !isRaid) {
         for (let i = 1; i <= stars; i++) {
           setTimeout(() => {
             document.getElementById(`res-star-${i}`)?.classList.add('lit');
@@ -466,7 +483,7 @@ export class HudUI {
           const nextTier = Math.min(sp.maxTier, Math.floor(nextXp / sp.xpPerTier) + 1);
           const nextTierXp = nextTier >= sp.maxTier ? sp.xpPerTier : (nextXp % sp.xpPerTier);
           const barPct = Math.min(100, Math.round((nextTierXp / sp.xpPerTier) * 100));
-          const dm = getDailyMissionState(api.player);
+          const dm = getDailyMissionState(api.player, getSyriaDayKey(api.getTrustedNowMs()));
           const doneMissions = DAILY_MISSIONS.filter((mi) => Boolean(dm.claimed[mi.id]) || Number(dm.progress[mi.id] || 0) >= mi.target).length;
           const readyToClaim = DAILY_MISSIONS.filter((mi) => !dm.claimed[mi.id] && Number(dm.progress[mi.id] || 0) >= mi.target).length;
           return `

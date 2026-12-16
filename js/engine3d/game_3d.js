@@ -218,7 +218,11 @@ export class Game3D {
     this.meters = 0; this.targetMeters = 3750;
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
     this.combo = 0; this.comboTimer = 0; this.comboCommsFired = false; this.ultCommsFired = false;
-    this.introTimer = 0; this.finisherTimer = 0; this.hitStopMs = 0; this.shakeMs = 0;
+    this.introTimer = 0; this.finisherTimer = 0; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
+    this.shakeMs = 0; this.shakeDirX = 0; this.shakeDirZ = 0; this.shakeStrength = 1.0;
+    this.yawAngle = 0; this.driftSparkCd = 0;
+    this.grazeCount = 0; this.grazeFeverTier = 0; this.grazeFeverMult = 1.0; this.grazeTimer = 0;
+    this.ultSlowMoTimer = 0;
     this.tireTimer = 0; this.damageSmokeTimer = 0;
     this.runId = ''; this.revivedOnce = false;
     this.availableInstantCharges = 0; this.usedInstantCharges = 0;
@@ -271,6 +275,11 @@ export class Game3D {
     this.rescueSpawnTimer = 22;
     this.damageTaken = 0;
     this.chainKills = 0;
+    this.hitStopMs = 0; this.hitStopCooldownMs = 0;
+    this.shakeDirX = 0; this.shakeDirZ = 0; this.shakeStrength = 1.0;
+    this.yawAngle = 0; this.driftSparkCd = 0;
+    this.grazeCount = 0; this.grazeFeverTier = 0; this.grazeFeverMult = 1.0; this.grazeTimer = 0;
+    this.ultSlowMoTimer = 0;
     this.boostTunnelTimer = 0;
 
     // Shared Pickup Geometries & Materials (Zero per-pickup GPU material leak!)
@@ -775,6 +784,57 @@ export class Game3D {
     if (this.rafId) cancelAnimationFrame(this.rafId);
   }
 
+  
+  _triggerSoftHitStop(durationMs = 42) {
+    if (this.hitStopCooldownMs > 0) return;
+    this.hitStopMs = Math.max(this.hitStopMs, durationMs);
+    this.hitStopCooldownMs = 350;
+  }
+
+  _triggerDirectionalShake(ms = 180, dirX = 0, dirZ = 0.6, strength = 1.0) {
+    this.shakeMs = Math.max(this.shakeMs, ms);
+    this.shakeDirX = dirX;
+    this.shakeDirZ = dirZ;
+    this.shakeStrength = Math.max(0.4, Math.min(2.0, strength));
+    haptics.directionalImpact?.(dirX, strength);
+  }
+
+  _registerGraze(gx, gz, coinReward = 1) {
+    if (this.introTimer > 0 || this.finisherTimer > 0) return;
+    this.grazeCount += 1;
+    this.grazeTimer = 5.2;
+    const tiers = [1,1.2,1.5,2,2.5];
+    const thres = [0,4,10,18,28];
+    let nextTier = 0;
+    for (let i = thres.length - 1; i >= 0; i--) {
+      if (this.grazeCount >= thres[i]) { nextTier = i; break; }
+    }
+    const leveledUp = nextTier > this.grazeFeverTier;
+    this.grazeFeverTier = nextTier;
+    this.grazeFeverMult = tiers[nextTier] || 1.0;
+    if (coinReward > 0) this.nearMissCoins += coinReward;
+    const sideSign = gx >= this.px ? 1 : -1;
+    this.vfx.spawnGrazeFlash?.(this.px, this.pz, sideSign, nextTier >= 3 ? 0xfacc15 : 0x38bdf8);
+    audio.playGrazeTick?.(nextTier);
+    haptics.light();
+    if (leveledUp && nextTier > 0) {
+      const isAr = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
+      const lbl = isAr
+        ? ('\u26a1 \u062d\u0645\u0651\u0649 \u0627\u0644\u0645\u0646\u0627\u0648\u0631\u0629 x' + this.grazeFeverMult.toFixed(1) + '!')
+        : ('\u26a1 GRAZE FEVER x' + this.grazeFeverMult.toFixed(1) + '!');
+      this._addFloat3D(this.px, 2.3, this.pz - 0.8, lbl, nextTier >= 3 ? '#facc15' : '#38bdf8', true);
+    }
+  }
+
+  _decayGrazeOnHit() {
+    if (this.grazeFeverTier <= 0 && this.grazeCount <= 0) return;
+    const tiers = [1,1.2,1.5,2,2.5];
+    const thres = [0,4,10,18,28];
+    this.grazeFeverTier = Math.max(0, this.grazeFeverTier - 2);
+    this.grazeFeverMult = tiers[this.grazeFeverTier] || 1.0;
+    this.grazeCount = thres[this.grazeFeverTier] || 0;
+  }
+
   triggerNitro() {
     if (this.running && !this.paused && this.introTimer <= 0 && this.nitro >= 25 && !this.nitroActive) {
       this.nitroActive = true;
@@ -801,7 +861,8 @@ export class Game3D {
     audio.playUltimate(cmd.ultimateType);
     audio.speakCommander(cmd);
     haptics.heavy();
-    this.shakeMs = 360;
+    this._triggerDirectionalShake(360, 0, 1.0, 1.65);
+    this.ultSlowMoTimer = 0.45;
 
     const accentHex = parseInt((cmd.accentColor || '#facc15').replace('#', ''), 16);
     const priDmg = calcScaledPower(this.loadout.primary?.stats?.damage || 16, this.loadout.primaryLv);
@@ -1244,7 +1305,7 @@ export class Game3D {
     haptics.heavy();
     this.hitStopMs = 55;
     this.shakeMs = Math.max(this.shakeMs, 280);
-    this._addFloat3D(wx, 2.6, wz, t('floatTurretBroken'), '#facc15', false);
+    /* merged into tactical disable float below */
     // v2.5.8 (#243): Functional Boss Part Disable -- reward player with Repair/Nitro drop & weakened Phase 2 cadence
     const isArB = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
     if (sideKey === 'leftTurret') {
@@ -1275,7 +1336,7 @@ export class Game3D {
       this.vfx.spawnImpactRing(b.x, 2.2, b.z, 0x38bdf8, 1.9);
       this.vfx.spawnExplosion(b.x, 2.6, b.z + 0.6, 0x38bdf8, true);
       audio.playBossWarning();
-      this._addFloat3D(b.x, 3.3, b.z, t('floatCoreExposed'), '#38bdf8', false);
+      this._addFloat3D(b.x, 3.95, b.z, t('floatCoreExposed'), '#38bdf8', false);
       b.laserState = 'idle';
       b.laserTimer = 1.6;
       this._spawnEnemy('bike', 0, b.z + 4);
@@ -1677,7 +1738,7 @@ export class Game3D {
     this.vfx.spawnExplosion(e.x, e.airborne ? 3.2 : 0.85, e.z, e.lootCarrier ? 0xfacc15 : 0xf97316, isBig);
     if (!e.airborne) this.road.addScorchMark(e.x, e.z, isBig ? 3.2 : 2.1);
     audio.playExplosion(isBig);
-    if (isBig) { this.hitStopMs = 32; this.shakeMs = Math.max(this.shakeMs, 210); haptics.heavy(); }
+    if (isBig) { this._triggerSoftHitStop(42); this._triggerDirectionalShake(210, (e.x - this.px) * 0.25, 0.8, 1.35); }
     else { this.shakeMs = Math.max(this.shakeMs, 95); haptics.light(); }
 
     // Explosive Fuel Tanker / Barrel AoE Chain Blast (Decision 15)!
@@ -1830,6 +1891,10 @@ export class Game3D {
   _killBoss() {
     if (!this.boss || !this.boss.active) return;
     audio.stopVoice();
+    bus.emit('boss:defeated');
+    if (this.vfx._enemyMortars) {
+      for (const em of this.vfx._enemyMortars) { em.active = false; em.shell.visible = false; em.reticle.visible = false; }
+    }
     const bx = this.boss.x, bz = this.boss.z;
     this.boss.active = false;
     disposeDisposable(this.boss.rig.root);
@@ -1861,7 +1926,7 @@ export class Game3D {
   }
 
   _handlePlayerDeath() {
-    if (this.isPrologue) { this.hp = this.maxHp; return; } // Unkillable god-mode feel in Prologue!
+    if (this.isPrologue) { this.hp = this.maxHp; return; } // Invincible showcase mode in Prologue!
     this.vfx.spawnExplosion(this.px, 1.0, this.pz, 0xef4444, true);
     this.road.addScorchMark(this.px, this.pz, 3.2);
     audio.stopVoice();
@@ -1919,7 +1984,11 @@ export class Game3D {
       ultProgress: this.ultRequiredSec > 0 ? Math.min(1, this.ultChargeSec / this.ultRequiredSec) : 0,
       ultReady: this.ultReady,
       instantCharges: this.isPrologue ? 0 : this.availableInstantCharges,
-      roadCoins: Math.round(this.roadCoins + this.nearMissCoins),
+      roadCoins: Math.min(this._getRoadCoinsCap(), Math.round(this.roadCoins + this.nearMissCoins)),
+      roadCoinsCap: this._getRoadCoinsCap(),
+      grazeCount: this.grazeCount || 0,
+      grazeFeverTier: this.grazeFeverTier || 0,
+      grazeFeverMult: this.grazeFeverMult || 1.0,
       combo: this.combo, comboRatio: Math.max(0, this.comboTimer / 3.8),
       progress: this.isPrologue ? Math.min(1, (25 - this.prologueTimer) / 25) : (this.runMode === 'endless' ? ((this.meters % ENDLESS_CONFIG.biomeStepMeters) / ENDLESS_CONFIG.biomeStepMeters) : Math.min(1, this.meters / Math.max(1, this.targetMeters))),
         hasBoss: Boolean(this.bossId),
@@ -1950,8 +2019,17 @@ export class Game3D {
     this.lastTs = ts;
 
     if (!this.paused) {
-      if (this.hitStopMs > 0) this.hitStopMs = Math.max(0, this.hitStopMs - rawDt * 1000);
-      else if (this.finisherTimer > 0) {
+      if (this.hitStopCooldownMs > 0) this.hitStopCooldownMs = Math.max(0, this.hitStopCooldownMs - rawDt * 1000);
+      let stepDt = rawDt;
+      if (this.hitStopMs > 0) {
+        this.hitStopMs = Math.max(0, this.hitStopMs - rawDt * 1000);
+        stepDt *= 0.08;
+      }
+      if (this.ultSlowMoTimer > 0) {
+        this.ultSlowMoTimer = Math.max(0, this.ultSlowMoTimer - rawDt);
+        stepDt *= 0.22;
+      }
+      if (this.finisherTimer > 0) {
         this.finisherTimer -= rawDt;
         if (this._bossDying) {
           const bd = this._bossDying;
@@ -1982,7 +2060,7 @@ export class Game3D {
         this._update(rawDt * 0.24, true);
         if (this.finisherTimer <= 0) { this._finishRun(true); return; }
       } else {
-        this._update(rawDt, false);
+        this._update(stepDt, false);
       }
     }
     this._render();
@@ -2040,6 +2118,26 @@ export class Game3D {
     this.pvx = dt > 0 ? (this.px - prevX) / dt : 0;
     const desiredBank = Math.max(-0.26, Math.min(0.26, -this.pvx * 0.018));
     this.bankAngle += (desiredBank - this.bankAngle) * Math.min(1, 12 * dt);
+    const targetYaw = Math.max(-0.22, Math.min(0.22, -this.pvx * 0.014));
+    this.yawAngle += (targetYaw - this.yawAngle) * Math.min(1, 14 * dt);
+    if (this.playerRig?.root) this.playerRig.root.rotation.y = this.yawAngle;
+    if (this.driftSparkCd > 0) this.driftSparkCd -= dt;
+    if (Math.abs(this.pvx) > 9.2 && this.driftSparkCd <= 0 && this.introTimer <= 0) {
+      this.driftSparkCd = 0.065;
+      const rearSide = this.pvx > 0 ? -0.78 : 0.78;
+      this.vfx.spawnSparks(this.px + rearSide, 0.14, this.pz + 1.35, 0xfbbf24, 2);
+    }
+    if (this.grazeTimer > 0) {
+      this.grazeTimer -= dt;
+      if (this.grazeTimer <= 0 && this.grazeFeverTier > 0) {
+        this.grazeFeverTier = Math.max(0, this.grazeFeverTier - 1);
+        const tiers = [1,1.2,1.5,2,2.5];
+        const thres = [0,4,10,18,28];
+        this.grazeFeverMult = tiers[this.grazeFeverTier] || 1.0;
+        this.grazeCount = thres[this.grazeFeverTier] || 0;
+        if (this.grazeFeverTier > 0) this.grazeTimer = 3.2;
+      }
+    }
 
     const desiredZ = this.nitroActive ? this.basePz - 1.65 : this.basePz;
     this.pz += (desiredZ - this.pz) * Math.min(1, 6 * dt);
@@ -2228,13 +2326,14 @@ export class Game3D {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 5.5 * dt);
       this.camera.updateProjectionMatrix();
     }
-    let shakeX = 0, shakeY = 0;
+    let shakeX = 0, shakeY = 0, shakeZ = 0;
     if (this.shakeMs > 0) {
-      const m = (this.shakeMs / 320) * 0.52;
-      shakeX = (Math.random() - 0.5) * m;
-      shakeY = (Math.random() - 0.5) * m;
+      const m = (this.shakeMs / 320) * 0.48 * (this.shakeStrength || 1.0);
+      shakeX = (this.shakeDirX || 0) * m * 0.55 + (Math.random() - 0.5) * m * 0.75;
+      shakeY = (Math.random() - 0.5) * m * 0.65;
+      shakeZ = (this.shakeDirZ || 0) * m * 0.45;
     }
-    this.camera.position.set(this.camera.position.x + shakeX, 18.2 + shakeY, 22.8);
+    this.camera.position.set(this.camera.position.x + shakeX, 18.2 + shakeY, 22.8 + shakeZ);
     this.camera.lookAt(this.camera.position.x * 0.50, 0.4, -7.5);
     this.camera.rotation.z = this.bankAngle * 0.12;
 
@@ -2475,7 +2574,7 @@ export class Game3D {
       const cStats = getWeaponCombatStats(pri, this.loadout.primaryLv);
       const prof = cStats.profile;
       const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
-      const cmdDmgMult = (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0) * (this.loadout?.cardBuffs?.dmgMult || 1.0);
+      const cmdDmgMult = (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0) * (this.loadout?.cardBuffs?.dmgMult || 1.0) * (this.grazeFeverMult || 1.0);
       const perShotDmg = cStats.perShotDmg * cmdDmgMult;
       const colHex = parseInt((prof.col || pat.color).replace('#', ''), 16);
       const turretY = this.playerRig.turretGroup ? this.playerRig.turretGroup.position.y : 1.20;
@@ -2940,15 +3039,11 @@ export class Game3D {
       }
 
       // Near Miss Detection on Civilians & Mines!
-      if (!e.nearMissed && (e.civilian || e.typeKey === 'mine' || e.suicide) && e.z > this.pz + 1.0 && e.z < this.pz + 4.5) {
+      if (!e.nearMissed && (e.civilian || e.typeKey === 'mine' || e.suicide) && e.z > this.pz + 0.8 && e.z < this.pz + 4.6) {
         const dx = Math.abs(e.x - this.px);
-        if (dx > 1.25 && dx < 3.1) {
+        if (dx > 1.18 && dx < 3.25) {
           e.nearMissed = true;
-          this.nearMissCoins += 2;
-          audio.playNearMiss();
-          haptics.light();
-          this.vfx.spawnSparks(this.px, 1.0, this.pz, 0x38bdf8, 6);
-          this._addFloat3D(this.px, 2.0, this.pz, t('nearMissBonus'), '#38bdf8', false);
+          this._registerGraze(e.x, e.z, 2);
         }
       }
 
@@ -3157,6 +3252,9 @@ export class Game3D {
         if (b.laserTimer <= 0) {
           b.laserState = 'warn';
           b.laserTimer = (b.enraged ? 0.85 : 1.12) * (b.rightDisabled ? 1.25 : 1.0);
+          const tCol = isCryoBoss ? 0x38bdf8 : (b.cfg?.id === 'boss_07_swamp_mech' ? 0x4ade80 : 0xf43f5e);
+          this.vfx.spawnTelegraphLine?.(b.laserTargetX, b.z + 1.5, this.pz + 6, tCol, b.laserTimer, 0.78);
+          audio.playTelegraphCharge?.(isCryoBoss ? 'cryo' : 'laser');
           b.laserSweepDir = this.px >= b.x ? 1 : -1;
           b.laserTargetX = Math.max(-3.6, Math.min(3.6, this.px - b.laserSweepDir * 1.4));
           b.rig.sweepLaserGroup.visible = true;
@@ -3331,7 +3429,9 @@ export class Game3D {
     this.shieldFlashMs = 220;
     audio.playShieldImpact();
     haptics.medium();
-    this.shakeMs = 175;
+    this._decayGrazeOnHit();
+    this.recoilZ = Math.min(0.65, (this.recoilZ || 0) + 0.32);
+    this._triggerDirectionalShake(185, (Math.random() - 0.5) * 1.4, 0.85, 1.15);
     if (this.hp <= 0) this._handlePlayerDeath();
   }
 
@@ -3543,6 +3643,13 @@ export class Game3D {
           }
         }
       } else {
+        if (!p.grazed && this.introTimer <= 0 && Math.abs(p.z - this.pz) < 2.02) {
+          const gDx = Math.abs(p.x - this.px);
+          if (gDx >= 0.84 && gDx <= 1.56) {
+            p.grazed = true;
+            this._registerGraze(p.x, p.z, 1);
+          }
+        }
         // Fair Hitbox (-19% tighter player hurtbox for AAA Sky Force near-miss feel)
         if (Math.abs(p.x - this.px) < 0.84 && Math.abs(p.z - this.pz) < 1.24) {
           p.active = false; p.mesh.visible = false;

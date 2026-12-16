@@ -612,6 +612,53 @@ class AudioEngine {
     const ph = phase === 'enrage' ? 'enrage' : 'intro';
     this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 3800, volume: 1.0 });
   }
+  playTelegraphCharge(kind = 'laser') {
+    if (!this.sfxEnabled) return;
+    this.unlock();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = kind === 'cryo' ? 'sine' : (kind === 'acid' ? 'triangle' : 'sawtooth');
+      const f0 = kind === 'cryo' ? 520 : (kind === 'acid' ? 280 : 340);
+      const f1 = kind === 'cryo' ? 1180 : (kind === 'acid' ? 640 : 960);
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + 0.24);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.085, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(gain);
+      gain.connect(this.masterGain || ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.27);
+    } catch {}
+  }
+
+  playGrazeTick(tier = 1) {
+    if (!this.sfxEnabled) return;
+    this.unlock();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const baseF = 740 + Math.min(4, Math.max(0, tier)) * 145;
+      osc.frequency.setValueAtTime(baseF, now);
+      osc.frequency.exponentialRampToValueAtTime(baseF * 1.38, now + 0.075);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(gain);
+      gain.connect(this.masterGain || ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } catch {}
+  }
+
 }
 
 export const audio = new AudioEngine();

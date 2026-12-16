@@ -62,8 +62,8 @@ export const CHAPTER_THEMES_3D = {
   },
   5: {
     skyColor: 0x15344f, fogColor: 0x255375, fogNear: 50, fogFar: 165,
-    sunColor: 0xf0f9ff, sunIntensity: 1.80,
-    hemiSky: 0xbae6fd, hemiGround: 0x1e3a5f, hemiIntensity: 1.18,
+    sunColor: 0xf0f9ff, sunIntensity: 1.46,
+    hemiSky: 0xbae6fd, hemiGround: 0x1e3a5f, hemiIntensity: 0.95,
     groundColor: 0xcbe8f6, railAccent: 0x38bdf8,
     roadAsset: 'assets/roads/road_05_arctic_ice.webp', scenery: 'arctic'
   },
@@ -882,7 +882,7 @@ export class Road3D {
     this.roadMat.map = this.roadTexture;
     // Tame noisy purple/neon textures into glossy dark AAA asphalt so projectiles, explosions & coins POP!
     const noisyDark = sc === 'neon_city' || sc === 'reactor' || sc === 'orbital';
-    this.roadMat.color.setHex(noisyDark ? 0x7c8ea8 : 0xdbe4ef);
+    this.roadMat.color.setHex(noisyDark ? 0x7c8ea8 : (sc === 'arctic' ? 0x9ab3c8 : 0xdbe4ef));
     this.roadMat.roughness = noisyDark ? 0.34 : 0.54;
     this.roadMat.metalness = noisyDark ? 0.28 : 0.16;
     this.roadMat.needsUpdate = true;

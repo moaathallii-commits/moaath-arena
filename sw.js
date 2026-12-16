@@ -1,5 +1,10 @@
-/* Infinite Evolution Service Worker — Cache version auto-bumped by scripts/prepare_www.mjs */
-const CACHE_VERSION = 'ie-v2.5.8-b243';
+/* Infinite Evolution Service Worker -- Lite APK + Persistent Progressive Asset Streaming (v2.5.9 #244) */
+const CACHE_VERSION = 'ie-v2.5.9-b244';
+const REMOTE_ASSETS_CACHE = 'ie-remote-assets-v1';
+const REMOTE_CDN_BASES = [
+  'https://cdn.jsdelivr.net/gh/moaathallii-commits/moaath-arena@main/',
+  'https://raw.githubusercontent.com/moaathallii-commits/moaath-arena/main/'
+];
 const CORE_SHELL = [
   './',
   './index.html',
@@ -17,6 +22,7 @@ const CORE_SHELL = [
   './js/main.js',
   './js/core/event_bus.js',
   './js/core/haptics.js',
+  './js/core/asset_streamer.js',
   './js/config/build_meta.js',
   './js/config/i18n.js',
   './js/config/registry.js',
@@ -50,7 +56,9 @@ const CORE_SHELL = [
   './js/ui/endgame_e2_ui.js',
   './js/ui/story_ui.js',
   './js/ui/app_ui.js',
-  './assets/muzzle_anchors.json'
+  './assets/muzzle_anchors.json',
+  './assets/models/manifest.json',
+  './assets/remote_assets_manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -64,26 +72,68 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys
+          .filter((k) => k !== CACHE_VERSION && k !== REMOTE_ASSETS_CACHE)
+          .map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });
+
+async function fetchFromCdnFallback(req, relAssetPath) {
+  for (const base of REMOTE_CDN_BASES) {
+    try {
+      const r = await fetch(base + relAssetPath, { mode: 'cors' });
+      if (r && r.ok) {
+        const clone = r.clone();
+        const rCache = await caches.open(REMOTE_ASSETS_CACHE);
+        await rCache.put(req, clone);
+        return r;
+      }
+    } catch {}
+  }
+  return new Response('Not found', { status: 404 });
+}
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.startsWith('/api/') || url.hostname.includes('workers.dev')) return;
-  event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req).then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(req, clone));
-        }
+  if (url.origin !== self.location.origin) return;
+
+  const isAssetReq = url.pathname.includes('/assets/');
+  event.respondWith((async () => {
+    if (isAssetReq) {
+      const rCache = await caches.open(REMOTE_ASSETS_CACHE);
+      const rHit = await rCache.match(req);
+      if (rHit) return rHit;
+    }
+
+    const sCache = await caches.open(CACHE_VERSION);
+    const sHit = await sCache.match(req);
+    if (sHit) return sHit;
+
+    try {
+      const res = await fetch(req);
+      if (res && res.status === 200) {
+        sCache.put(req, res.clone()).catch(() => {});
         return res;
-      }).catch(() => cached);
-      return cached || networkFetch;
-    })
-  );
+      }
+      if (isAssetReq && (!res || res.status === 404)) {
+        const idx = url.pathname.indexOf('/assets/');
+        const relPath = url.pathname.slice(idx + 1);
+        return await fetchFromCdnFallback(req, relPath);
+      }
+      return res;
+    } catch {
+      if (isAssetReq) {
+        const idx = url.pathname.indexOf('/assets/');
+        const relPath = url.pathname.slice(idx + 1);
+        return await fetchFromCdnFallback(req, relPath);
+      }
+      return new Response('Offline', { status: 503 });
+    }
+  })());
 });

@@ -5,6 +5,7 @@
  *  - Unified Settings Modal (SFX, Music, Language, Server Status, Account)
  */
 import { bus } from '../core/event_bus.js';
+import { assetStreamer } from '../core/asset_streamer.js';
 import { t, toggleLang, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
 import { calcUpgradeCost } from '../config/catalog.js';
@@ -56,6 +57,7 @@ export class AppUI {
     bus.on('i18n:changed', () => this.refreshAll());
     bus.on('net:status', () => this._updateSettingsStatus());
     bus.on('run:autopaused', () => this.hud.showPause(true));
+    bus.on('assets:progress', (st) => this._updateAssetSyncPill(st));
   }
 
   _bindGlobalControls() {
@@ -284,6 +286,7 @@ export class AppUI {
         <span class="hangar-car-tag">${localizeName(car)}</span>
         <span class="hangar-ver-tag" dir="ltr">v${BUILD_META.versionName} #${BUILD_META.versionCode}</span>
       </div>
+        <button type="button" class="asset-sync-pill hidden" id="lobby-asset-sync-pill"></button>
 
       <div class="aaa-hangar-canvas-wrap">
         <span class="orbit-hint-pill">↻ ${t('hangarOrbitHint')}</span>
@@ -388,6 +391,8 @@ export class AppUI {
       this.hangarRenderer.start(p, null);
     }
 
+    document.getElementById('lobby-asset-sync-pill')?.addEventListener('click', () => { audio.playClick(); assetStreamer.togglePause(); });
+    this._updateAssetSyncPill(assetStreamer.getStatus());
     document.getElementById('btn-home-album')?.addEventListener('click', () => d2MetaUI.openAlbumModal());
     document.getElementById('btn-home-crates')?.addEventListener('click', () => d2MetaUI.openCrateSelector());
     document.getElementById('btn-home-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
@@ -852,16 +857,25 @@ export class AppUI {
       const firstBossBonus = (runRes.victory && runRes.bossDefeated && runRes.bossId && !api.player?.firstBossKills?.[runRes.bossId])
         ? (55 + (ch - 1) * 15)
         : 0;
-      const xpEarned = (runRes.victory ? 25 : 10) + (runRes.bossDefeated ? 15 : 0);
+      let medalBonus = 0;
+      if (runRes.victory && runRes.medals) {
+        const prevM = api.player?.stageMedals?.[`s${runRes.stage || 1}`] || {};
+        for (const mk of ['clear', 'kills85', 'rescue', 'noDmg']) {
+          if (runRes.medals[mk] && !prevM[mk]) medalBonus += 5;
+        }
+      }
+      const xpEarned = (runRes.victory ? 25 : 10) + (runRes.bossDefeated ? 15 : 0) + (medalBonus > 0 ? 10 : 0);
       const optimistic = {
-        stageClearBonus,
-        roadAwarded,
-        firstBossBonus,
-        xpEarned,
-        totalEarned: stageClearBonus + roadAwarded + firstBossBonus
+        stageClearBonus, roadAwarded, firstBossBonus, medalBonus, xpEarned,
+        totalEarned: stageClearBonus + roadAwarded + firstBossBonus + medalBonus
       };
-      this.hud.showResult(runRes, optimistic);
-      api.submitRun(runRes).catch(() => {});
+      this.hud.showResult(runRes, optimistic, false);
+      api.submitRun(runRes).then((srvRes) => {
+        const resModal = document.getElementById('modal-result');
+        if (srvRes && resModal && !resModal.classList.contains('hidden')) {
+          this.hud.showResult(runRes, { ...optimistic, ...srvRes }, true);
+        }
+      }).catch(() => {});
       if (runRes.victory && runRes.stage === 175 && runRes.bossDefeated) {
         setTimeout(() => storyUI.openFinaleCoreEscape(), 1400);
       }
@@ -907,6 +921,30 @@ export class AppUI {
     }
   }
 
+  _updateAssetSyncPill(st) {
+    const el = document.getElementById('lobby-asset-sync-pill');
+    if (!el || !st) return;
+    if (!st.hasRemote || st.ready) {
+      el.classList.add('hidden');
+      return;
+    }
+    const isAr = document.documentElement.lang !== 'en';
+    const doneMb = (st.doneBytes / (1024 * 1024)).toFixed(1);
+    const totMb = Math.max(0.1, st.totalBytes / (1024 * 1024)).toFixed(1);
+    el.classList.remove('hidden');
+    if (st.mode === 'ondemand' || st.pausedByUser) {
+      el.className = 'asset-sync-pill paused';
+      el.innerHTML = isAr
+        ? ('\u23f8 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0623\u0635\u0648\u0644 \u0645\u062a\u0648\u0642\u0641 (<span dir="ltr">' + st.pct + '%</span>) \u2022 \u0627\u0636\u063a\u0637 \u0644\u0644\u0627\u0633\u062a\u0626\u0646\u0627\u0641')
+        : ('\u23f8 Assets paused (<span dir="ltr">' + st.pct + '%</span>) \u2022 Tap to resume');
+    } else {
+      el.className = 'asset-sync-pill active';
+      el.innerHTML = isAr
+        ? ('\u2b07 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0623\u0635\u0648\u0644 \u0628\u0627\u0644\u062e\u0644\u0641\u064a\u0629 <span dir="ltr">' + st.pct + '% (' + doneMb + '/' + totMb + ' MB)</span>')
+        : ('\u2b07 Downloading assets <span dir="ltr">' + st.pct + '% (' + doneMb + '/' + totMb + ' MB)</span>');
+    }
+  }
+
   _renderSettingsModal() {
     document.getElementById('settings-modal-title').textContent = t('settingsTitle');
     document.getElementById('lbl-set-sfx').textContent = t('settingSfx');
@@ -939,6 +977,35 @@ export class AppUI {
       btnQ.className = `btn-3d btn-3d-compact ${q === 'ultra' ? 'btn-3d-gold' : (q === 'high' ? 'btn-3d-cyan' : 'btn-3d-dark')}`;
     }
 
+    const stBg = assetStreamer.getStatus();
+    let bgRow = document.getElementById('set-bg-dl-row');
+    const qBtnRef = document.getElementById('btn-set-quality');
+    if (!bgRow && qBtnRef?.parentElement?.parentElement) {
+      bgRow = document.createElement('div');
+      bgRow.id = 'set-bg-dl-row';
+      bgRow.className = 'setting-row';
+      bgRow.innerHTML = '<span id="lbl-set-bgdl"></span><button type="button" id="btn-set-bgdl" class="btn-3d btn-3d-compact btn-3d-cyan"></button>';
+      qBtnRef.parentElement.parentElement.insertBefore(bgRow, qBtnRef.parentElement.nextSibling);
+      document.getElementById('btn-set-bgdl')?.addEventListener('click', () => {
+        audio.playClick();
+        const cur = assetStreamer.getStatus().mode;
+        assetStreamer.setMode(cur === 'auto' ? 'ondemand' : 'auto');
+        this._renderSettingsModal();
+      });
+    }
+    if (bgRow) {
+      const isArS = document.documentElement.lang !== 'en';
+      const lblBg = document.getElementById('lbl-set-bgdl');
+      const btnBg = document.getElementById('btn-set-bgdl');
+      if (lblBg) lblBg.textContent = isArS ? '\u0627\u0644\u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u062a\u062f\u0631\u064a\u062c\u064a \u0644\u0644\u0623\u0635\u0648\u0644' : 'Background Asset Sync';
+      if (btnBg) {
+        const isAuto = stBg.mode === 'auto';
+        btnBg.textContent = stBg.ready
+          ? (isArS ? '\u2713 \u0645\u0643\u062a\u0645\u0644 100%' : '\u2713 Complete')
+          : (isAuto ? (isArS ? '\u062a\u0644\u0642\u0627\u0626\u064a (' + stBg.pct + '%)' : 'Auto (' + stBg.pct + '%)') : (isArS ? '\u0639\u0646\u062f \u0627\u0644\u0637\u0644\u0628 \u0641\u0642\u0637' : 'On-Demand'));
+        btnBg.className = 'btn-3d btn-3d-compact ' + (stBg.ready ? 'btn-3d-green' : (isAuto ? 'btn-3d-cyan' : 'btn-3d-dark'));
+      }
+    }
     const btnPro = document.getElementById('btn-set-prologue');
     if (btnPro) btnPro.textContent = `🎬 ${t('replayPrologue')}`;
 

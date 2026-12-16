@@ -9,6 +9,20 @@ import { bus } from '../core/event_bus.js';
 
 export const STAGES_PER_CHAPTER = 7;
 
+function normalizeUnifiedDirectPrice(entity) {
+  if (!entity || !entity.coinPrice || entity.coinPrice <= 0) {
+    if (entity) { entity.directPriceSyp = 0; entity.directPriceUsd = 0; }
+    return entity;
+  }
+  const mult = entity.tier === 'leg' ? 0.8 : (entity.tier === 'vip' ? 0.85 : 1);
+  const syp = entity.tier === 'std'
+    ? Math.round(entity.coinPrice)
+    : Math.max(5, Math.round((entity.coinPrice * mult) / 5) * 5);
+  entity.directPriceSyp = syp;
+  entity.directPriceUsd = Number((syp / 150).toFixed(2));
+  return entity;
+}
+
 class ContentRegistry {
   constructor() {
     this.items = new Map();
@@ -38,9 +52,9 @@ class ContentRegistry {
     };
   }
 
-  registerItem(item) { if (item?.id) this.items.set(item.id, { ...item }); }
+  registerItem(item) { if (item?.id) this.items.set(item.id, normalizeUnifiedDirectPrice({ ...item })); }
   registerItems(list) { for (const it of list) this.registerItem(it); }
-  registerCommander(cmd) { if (cmd?.id) this.commanders.set(cmd.id, { ...cmd }); }
+  registerCommander(cmd) { if (cmd?.id) this.commanders.set(cmd.id, normalizeUnifiedDirectPrice({ ...cmd })); }
   registerChapter(ch) { if (ch?.chapter) this.chapters.set(ch.chapter, { ...ch }); }
   registerBoss(boss) { if (boss?.id) this.bosses.set(boss.id, { ...boss }); }
   registerVfxFamily(f) { if (f?.id) this.vfxFamilies.set(f.id, { ...f }); }
@@ -67,11 +81,14 @@ class ContentRegistry {
       if (existing.basePatternId && !ov.basePatternId) merged.basePatternId = existing.basePatternId;
       if (existing.perkAr && !ov.perkAr) merged.perkAr = existing.perkAr;
       if (existing.perkEn && !ov.perkEn) merged.perkEn = existing.perkEn;
+      if (!ov.directPriceSyp) normalizeUnifiedDirectPrice(merged);
       this.items.set(id, merged);
     }
     for (const [id, cmd] of Object.entries(payload.catalog?.commanders || {})) {
       const existing = this.commanders.get(id) || {};
-      this.commanders.set(id, { ...existing, ...cmd, ...(overrides[id] || {}), id });
+      const mCmd = { ...existing, ...cmd, ...(overrides[id] || {}), id };
+      if (!overrides[id]?.directPriceSyp) normalizeUnifiedDirectPrice(mCmd);
+      this.commanders.set(id, mCmd);
     }
     for (const [id, boss] of Object.entries(payload.config?.extensions?.bosses || {})) {
       const existing = this.bosses.get(id) || {};

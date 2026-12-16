@@ -546,6 +546,10 @@ async function handleRequest(request, env) {
 
       player.coins = nextCoins;
       player.owned[item.id] = entry;
+      if (item.slot === 'drone' && !player.equipped?.drone) {
+        player.equipped = { ...(player.equipped || {}), drone: item.id };
+        await fbPatch(env, `players/${uid}/equipped`, { drone: item.id });
+      }
       return jsonRes({ ok: true, itemId: item.id, coins: nextCoins, player });
     }
 

@@ -12,6 +12,7 @@
  * ZERO code edits required when uploading new .glb batches later!
  */
 import { THREE } from './three_bridge.js';
+import { assetStreamer } from '../core/asset_streamer.js';
 
 const EMPTY_MANIFEST = () => ({
   cars: {},
@@ -138,9 +139,10 @@ class ModelLoader3D {
     const p = (async () => {
       const loader = await this._ensureGltfLoader();
       if (!loader) return null;
+      const resolvedUrl = await assetStreamer.resolveModelUrl(url).catch(() => url);
       return new Promise((resolve) => {
         loader.load(
-          url,
+          resolvedUrl,
           (gltf) => {
             const root = gltf?.scene || null;
             if (root) {
@@ -195,19 +197,40 @@ class ModelLoader3D {
 
   _mountClone(rawScene, category, targetParent, fallbackGroup, specs = {}) {
     const clone = rawScene.clone(true);
-    const box = new THREE.Box3().setFromObject(clone);
+    const orientGroup = new THREE.Group();
+    orientGroup.add(clone);
+    let box = new THREE.Box3().setFromObject(orientGroup);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
     box.getSize(size);
     box.getCenter(center);
 
+    // v2.5.9 (#244): Auto-orient vertical or sideways weapon .glb exports horizontally along Z
+    if (category === 'weapons') {
+      if (size.y > Math.max(size.x, size.z) * 1.15) {
+        clone.rotation.x = -Math.PI / 2;
+        orientGroup.updateMatrixWorld(true);
+        box = new THREE.Box3().setFromObject(orientGroup);
+        box.getSize(size);
+        box.getCenter(center);
+      }
+      if (size.x > size.z * 1.25) {
+        clone.rotation.y += Math.PI / 2;
+        orientGroup.updateMatrixWorld(true);
+        box = new THREE.Box3().setFromObject(orientGroup);
+        box.getSize(size);
+        box.getCenter(center);
+      }
+    }
+
     const maxDim = Math.max(size.x, size.y, size.z, 0.001);
     const desiredSize = specs.targetSize || 3.65;
     const scale = desiredSize / maxDim;
+    const scaleY = (category === 'weapons' && size.y < maxDim * 0.16) ? (scale * 1.45) : scale;
 
     const wrapper = new THREE.Group();
-    clone.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-    clone.scale.setScalar(scale);
+    orientGroup.position.set(-center.x * scale, -box.min.y * scaleY, -center.z * scale);
+    orientGroup.scale.set(scale, scaleY, scale);
 
     // TRELLIS & Hunyuan3D export front nose/barrels toward +Z; player road goes toward -Z!
     const isPlayerFacing = category === 'cars' || category === 'drones' || category === 'weapons' || category === 'supports';
@@ -222,13 +245,13 @@ class ModelLoader3D {
     });
 
     wrapper.position.y = specs.baseY || 0;
-    wrapper.add(clone);
+    wrapper.add(orientGroup);
     targetParent.add(wrapper);
 
     if (fallbackGroup) fallbackGroup.visible = false;
 
     const fittedWidth = size.x * scale;
-    const fittedHeight = size.y * scale;
+    const fittedHeight = size.y * scaleY;
     const fittedDepth = size.z * scale;
 
     // Auto-seat the mounted roof turret snugly on top of the GLB car roof!

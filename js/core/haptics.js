@@ -52,6 +52,12 @@ class HapticsController {
     if (h?.notification) { h.notification({ type: 'SUCCESS' }).catch(() => {}); return; }
     try { navigator.vibrate?.([18, 40, 28]); } catch { /* ignore */ }
   }
+
+  directionalImpact(dirX = 0, intensity = 1.0) {
+    if (intensity >= 1.35) { this.heavy(); return; }
+    if (intensity >= 0.75 || Math.abs(dirX) > 0.4) { this.medium(); return; }
+    this.light();
+  }
 }
 
 export const haptics = new HapticsController();

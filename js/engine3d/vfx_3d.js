@@ -867,6 +867,7 @@ export class Vfx3D {
     this.activeUlt = null;
     this.orbitalMissiles = this._buildOrbitalMissilePool();
     this._enemyMortars = this._buildEnemyMortarPool();
+    this._telegraphPool = this._buildTelegraphPool();
     }
 
   _buildOrbitalMissilePool() {
@@ -928,6 +929,45 @@ export class Vfx3D {
       });
     }
     return pool;
+  }
+
+  
+  _buildTelegraphPool() {
+    const pool = [];
+    const lineGeo = new THREE.PlaneGeometry(0.46, 44);
+    lineGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const mesh = new THREE.Mesh(lineGeo, mat);
+      mesh.visible = false;
+      this.group.add(mesh);
+      pool.push({ mesh, mat, active: false, life: 0, maxLife: 0.72 });
+    }
+    return pool;
+  }
+
+  spawnTelegraphLine(x, zStart = -22, zEnd = 10, colorHex = 0xf43f5e, durationSec = 0.72, width = 0.52) {
+    if (!this._telegraphPool) this._telegraphPool = this._buildTelegraphPool();
+    const slot = this._telegraphPool.find((t) => !t.active);
+    if (!slot) return null;
+    slot.active = true;
+    slot.life = durationSec;
+    slot.maxLife = Math.max(0.15, durationSec);
+    slot.mat.color.setHex(colorHex);
+    slot.mat.opacity = 0.65;
+    const len = Math.max(6, Math.abs(zEnd - zStart));
+    slot.mesh.scale.set(width / 0.46, 1, len / 44);
+    slot.mesh.position.set(x, 0.09, (zStart + zEnd) * 0.5);
+    slot.mesh.visible = true;
+    return slot;
+  }
+
+  spawnGrazeFlash(px, pz, sideSign = 1, colorHex = 0x38bdf8) {
+    this.spawnSparks(px + sideSign * 0.85, 0.95, pz, colorHex, 5);
+    this.spawnImpactRing(px + sideSign * 0.75, 0.85, pz, colorHex, 0.95);
   }
 
   spawnEnemyMortar({ sx, sz, tx, tz, damage = 22, colorHex = 0xf97316, flightSec = 0.95, onImpact = null }) {
@@ -1034,6 +1074,7 @@ export class Vfx3D {
   }
 
   reset() {
+    if (this._telegraphPool) for (const tl of this._telegraphPool) { tl.active = false; tl.mesh.visible = false; }
     for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
     if (this._groundGlowPool) for (const g of this._groundGlowPool) { g.active = false; g.mesh.visible = false; }
@@ -1593,6 +1634,15 @@ export class Vfx3D {
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
+    if (this._telegraphPool) {
+      for (const tl of this._telegraphPool) {
+        if (!tl.active) continue;
+        tl.life -= dt;
+        if (tl.life <= 0) { tl.active = false; tl.mesh.visible = false; continue; }
+        const prog = 1 - (tl.life / tl.maxLife);
+        tl.mat.opacity = (0.28 + Math.abs(Math.sin(prog * Math.PI * 6)) * 0.55) * Math.min(1, tl.life * 5);
+      }
+    }
     // v257_anti_clutter: cap trail alpha & auto-dim by 33% when >25 friendly shots active
     let _actFriendly = 0;
     for (let _fi = 0; _fi < this.projectiles.length; _fi++) {

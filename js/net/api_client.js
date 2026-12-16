@@ -271,6 +271,9 @@ class ApiClient {
       const p = structuredClone(this.player);
       p.coins -= item.coinPrice;
       p.owned[itemId] = { level: 1, spentCoins: 0 };
+      if (item.slot === 'drone' && !p.equipped?.drone) {
+        p.equipped = { ...(p.equipped || {}), drone: itemId };
+      }
       this._savePlayer(p);
       return { ok: true, offline: true, player: p };
     }

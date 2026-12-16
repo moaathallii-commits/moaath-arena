@@ -172,3 +172,52 @@
   background: rgba(14, 165, 233, 0.24);
   color: #ffffff;
 }
+
+
+/* v2.5.9 Lite Streaming & Video Polish */
+.asset-sync-pill {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 4px auto 2px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(8, 18, 38, 0.88);
+  color: #bae6fd;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  cursor: pointer;
+}
+.asset-sync-pill.paused {
+  border-color: rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+}
+.hud-graze-pill {
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  background: rgba(14, 165, 233, 0.24);
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  color: #7dd3fc;
+  text-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+  display: inline-block;
+}
+.hud-graze-pill.tier-3, .hud-graze-pill.tier-4 {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: rgba(250, 204, 21, 0.85);
+  color: #fef08a;
+}
+#boss-dlg-img {
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28), rgba(15, 23, 42, 0.92)) !important;
+  border: 1.5px solid rgba(250, 204, 21, 0.75) !important;
+  filter: brightness(1.22) contrast(1.08);
+}
+#btn-cmd-equip:disabled {
+  opacity: 0.92 !important;
+  background: linear-gradient(180deg, #065f46 0%, #064e3b 100%) !important;
+  border-color: rgba(74, 222, 128, 0.8) !important;
+  color: #d1fae5 !important;
+}

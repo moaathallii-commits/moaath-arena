@@ -1,49 +1,49 @@
 {
-  "version": "1.0",
+  "version": "2.5.9",
   "format": "webp_rgba",
   "resolution": "256x256",
   "orientation_note": "Enemy projectiles point horizontally left-to-right (+X); align to velocity via atan2(-vx, -vz) after rotateX(-PI/2) + rotateY(+PI/2).",
   "enemy_projectiles": {
     "eproj_01_crimson_bolt": {
       "path": "assets/sprites/enemy_projectiles/eproj_01_crimson_bolt.webp",
-      "role": "enemy_car",
-      "name_ar": "طلقة عدو قرمزية",
-      "name_en": "Crimson Enemy Tracer",
+      "role": "enemy_special",
+      "name_ar": "eproj_01_crimson_bolt",
+      "name_en": "eproj_01_crimson_bolt",
       "size_kb": 9.9
     },
     "eproj_02_heli_rocket": {
       "path": "assets/sprites/enemy_projectiles/eproj_02_heli_rocket.webp",
-      "role": "enemy_heli",
-      "name_ar": "صاروخ مروحية تكتيكي",
-      "name_en": "Heli Tactical Rocket",
+      "role": "enemy_special",
+      "name_ar": "eproj_02_heli_rocket",
+      "name_en": "eproj_02_heli_rocket",
       "size_kb": 7.4
     },
     "eproj_03_heavy_shell": {
       "path": "assets/sprites/enemy_projectiles/eproj_03_heavy_shell.webp",
-      "role": "enemy_truck_boss01",
-      "name_ar": "قذيفة مدفعية ثقيلة",
-      "name_en": "Heavy Artillery Shell",
+      "role": "enemy_special",
+      "name_ar": "eproj_03_heavy_shell",
+      "name_en": "eproj_03_heavy_shell",
       "size_kb": 10.0
     },
     "eproj_04_plasma_orb": {
       "path": "assets/sprites/enemy_projectiles/eproj_04_plasma_orb.webp",
-      "role": "boss_02_twin_heli",
-      "name_ar": "كرة بلازما قرمزية",
-      "name_en": "Crimson Boss Plasma Orb",
+      "role": "enemy_special",
+      "name_ar": "eproj_04_plasma_orb",
+      "name_en": "eproj_04_plasma_orb",
       "size_kb": 20.5
     },
     "eproj_05_laser_needle": {
       "path": "assets/sprites/enemy_projectiles/eproj_05_laser_needle.webp",
-      "role": "boss_03_laser_crawler",
-      "name_ar": "إبرة ليزر أرجوانية",
-      "name_en": "Hyper-Laser Needle",
+      "role": "enemy_special",
+      "name_ar": "eproj_05_laser_needle",
+      "name_en": "eproj_05_laser_needle",
       "size_kb": 7.6
     },
     "eproj_06_cryo_spike": {
       "path": "assets/sprites/enemy_projectiles/eproj_06_cryo_spike.webp",
-      "role": "boss_04_cryo_plow",
-      "name_ar": "شظية صقيع تحذيرية",
-      "name_en": "Cryo Danger Spike",
+      "role": "enemy_special",
+      "name_ar": "eproj_06_cryo_spike",
+      "name_en": "eproj_06_cryo_spike",
       "size_kb": 13.7
     }
   }
