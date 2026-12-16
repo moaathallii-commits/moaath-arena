@@ -8,6 +8,7 @@
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { buildPlayerRig3D, animateDrone3D } from './vehicle_3d_factory.js';
+import { animateModularEvo3D, createHangarScanlineRing } from './evo_25_modular.js';
 import { Vfx3D, resolveOverchargeKey, preloadOverchargeSprite } from './vfx_3d.js';
 import { getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier } from '../config/catalog.js';
 import { IE_REGISTRY } from '../config/registry.js';
@@ -60,7 +61,7 @@ export class Hangar3D {
     this.spotLight.position.set(-4, 4.8, 2);
     this.scene.add(this.spotLight);
 
-    this.vfx = new Vfx3D(this.scene, q);
+    this.vfx = new Vfx3D(this.scene, q); this.scanRing = createHangarScanlineRing(this.scene); this.evoCelebrate = null; this._demoVolleyLeft = 0; this._demoVolleyCd = 0; this.canvas.addEventListener('pointerdown', () => { if (this.evoCelebrate) this.evoCelebrate.t = this.evoCelebrate.dur; }, { passive: true });
     this._buildStudioFloor();
 
     this.carHolder = new THREE.Group();
@@ -247,19 +248,12 @@ export class Hangar3D {
    */
   triggerEvolutionBurst(evoLabel = 'EVO II', colorHexStr = '#facc15') {
     const colHex = parseInt(String(colorHexStr || '#facc15').replace('#', ''), 16) || 0xfacc15;
-    const cx = this.carHolder?.position?.x || 0;
-    const cz = this.fireEnabled ? 1.4 : 0;
-    this.vfx.spawnExplosion(cx, 1.35, cz, colHex, true);
-    this.vfx.spawnImpactRing(cx, 1.15, cz, colHex, 2.2);
-    this.vfx.spawnSparks(cx, 1.5, cz, colHex, 14);
-    if (this.overlayCtx) {
-      this.damageNums.push({
-        x: cx, y: 2.1, z: cz,
-        vy: 1.35, val: 0, textOverride: `✨ ${evoLabel}!`,
-        color: colorHexStr || '#facc15', size: 19, pre: '',
-        life: 1.35, maxLife: 1.35
-      });
-    }
+    const cx = this.carHolder?.position?.x || 0, cz = this.fireEnabled ? 1.4 : 0, slot = arguments[2] || this.focusSlot || 'primary';
+    this.evoCelebrate = { t: 0, dur: 1.10, colHex, cx, cz, sparked: false };
+    if (this.scanRing) { this.scanRing.mat.color.setHex(colHex); this.scanRing.mat.opacity = 0.92; this.scanRing.mesh.position.set(cx, 0.08, cz); this.scanRing.mesh.visible = true; }
+    this.vfx.spawnImpactRing(cx, 1.05, cz, colHex, 2.3); this.vfx.spawnSparks(cx, 1.4, cz, colHex, 16);
+    if (slot === 'primary' && this.fireEnabled) { this._demoVolleyLeft = 3; this._demoVolleyCd = 0.05; this.priCd = 0; }
+    if (this.overlayCtx) this.damageNums.push({ x: cx, y: 2.25, z: cz, vy: 1.15, val: 0, textOverride: evoLabel, color: colorHexStr || '#facc15', size: 17, pre: '', life: 1.45, maxLife: 1.45 });
   }
 
   stop() {
@@ -517,7 +511,7 @@ export class Hangar3D {
                   x: wx, y: wy, z: wz, vx: Math.sin(ang) * 7.5, vz: -spd,
                   damage: displayDmg, colorHex: colHex, kind: 'primary',
                   scale: Math.min(1.18, pStats.projScale * 0.92),
-                  spriteKey: activeSpr,
+                  spriteKey: activeSpr, weaponId: pri?.id, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
                   waveAmp: prof.helix ? 0.30 : 0,
                   waveFreq: 11, waveSign: sIdx % 2 === 0 ? 1 : -1,
                   expandRate: prof.expand ? 1.55 : 0,
@@ -706,6 +700,7 @@ export class Hangar3D {
       }
       if (this.rig.turretEvoHalo) this.rig.turretEvoHalo.rotation.z += 2.4 * dt;
       if (this.rig.carEvoRing) this.rig.carEvoRing.rotation.z -= 1.2 * dt;
+      if (this.rig.evoAnim) animateModularEvo3D(this.rig.evoAnim, dt, this.phase);
       if (this.rig.customGlowRainbow && this.rig.underglowMesh?.material?.color) {
         this.rig.underglowMesh.material.color.setHSL((this.phase * 0.25) % 1, 0.95, 0.56);
       }
@@ -714,6 +709,14 @@ export class Hangar3D {
       }
     }
 
+    if (this.evoCelebrate) {
+      const ec = this.evoCelebrate; ec.t += dt; const p = Math.min(1, ec.t / ec.dur); const cxNow = this.carHolder?.position?.x || 0;
+      if (this.scanRing) { this.scanRing.mesh.position.set(cxNow, 0.1 + p * 2.55, ec.cz); this.scanRing.mesh.scale.setScalar(0.92 + Math.sin(p * Math.PI) * 0.22); this.scanRing.mat.opacity = Math.sin(p * Math.PI) * 0.92; }
+      if (!ec.sparked && p >= 0.45) { ec.sparked = true; this.vfx.spawnSparks(cxNow, 1.3, ec.cz, ec.colHex, 14); }
+      if (this.fireEnabled) { const z = Math.sin(p * Math.PI); this.camera.position.set(Math.sin(p * Math.PI * 2) * 1.15 * z, 6.2 - z * 1.25, 9.8 - z * 1.65); this.camera.lookAt(cxNow * 0.35, 0.65, -2.2); }
+      if (p >= 1) { if (this.scanRing) this.scanRing.mesh.visible = false; if (this.fireEnabled) { this.camera.position.set(0, 6.2, 9.8); this.camera.lookAt(0, 0.5, -2.5); } this.evoCelebrate = null; }
+    }
+    if (this._demoVolleyLeft > 0) { this._demoVolleyCd -= dt; if (this._demoVolleyCd <= 0) { this._demoVolleyLeft -= 1; this._demoVolleyCd = 0.22; this.priCd = 0; } }
     this.vfx.update(dt, [], null, 1.0, 0);
     this.renderer.render(this.scene, this.camera);
 

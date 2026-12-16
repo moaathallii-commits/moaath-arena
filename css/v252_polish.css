@@ -73,3 +73,10 @@
   color: #38bdf8;
   text-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
 }
+
+
+/* v2.5.4 Evolution & Capacitor Fix */
+.capacitor-bar { overflow: visible !important; padding: 10px !important; min-height: 58px; align-items: center !important; gap: 8px; }
+.capacitor-bar .btn-3d-compact { min-height: 36px; padding: 6px 10px !important; line-height: 1.15; flex-shrink: 0; margin: 0; }
+.btn-3d-evo-gold { background: linear-gradient(180deg, #fde047 0%, #f59e0b 55%, #b45309 100%) !important; color: #0b1120 !important; border: 1.5px solid #fef08a !important; box-shadow: 0 0 16px rgba(250, 204, 21, 0.65), inset 0 1px 0 rgba(255,255,255,0.65) !important; }
+.hud-coins-max { font-size: 9px; font-weight: 900; color: #facc15; margin-inline-start: 3px; }

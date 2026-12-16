@@ -15,6 +15,7 @@ import { THREE, loadTexture3D, getSoftGlowTexture, getCarbonArmorTexture, getPan
 import { modelLoader } from './model_loader.js';
 import { assets } from '../engine/asset_loader.js';
 import { getEvolutionTier } from '../config/catalog.js';
+import { applyPbrPaintTier, attachCarModularEvo, attachDroneModularEvo, animateModularEvo3D } from './evo_25_modular.js';
 import { findCosmeticDef } from '../config/meta_d2.js';
 
 const STD_PALETTES = [
@@ -431,6 +432,7 @@ export function buildDroneRig3D(drone, droneLv = 1) {
       group.add(w);
     }
   }
+  const evoDrn = attachDroneModularEvo(group, dEvo, pal.accent); anim.evoModular = evoDrn.anim; applyPbrPaintTier(group, dEvo.subTier, dEvo.auraHexInt, false); setTimeout(() => applyPbrPaintTier(group, dEvo.subTier, dEvo.auraHexInt, true), 260);
   return { group, anim };
 }
 
@@ -439,7 +441,7 @@ export function buildDroneRig3D(drone, droneLv = 1) {
  */
 export function animateDrone3D(droneRig, dt, phase) {
   if (!droneRig) return;
-  const { anim } = droneRig;
+  const { anim } = droneRig; if (anim.evoModular) animateModularEvo3D(anim.evoModular, dt, phase);
   if (anim.evoRing) {
     anim.evoRing.rotation.y += 3.2 * dt;
     anim.evoRing.rotation.x = Math.sin(phase * 2.5) * 0.24;
@@ -906,7 +908,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
-    targetSize: 1.12,
+    targetSize: 0.87,
     baseY: -0.05,
     rotY: Math.PI,
     onAttached: ({ size, scale }) => {
@@ -1071,7 +1073,13 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     chassis.add(carEvoRing);
   }
 
-  return {
+  
+  const carEvo25 = getEvolutionTier(loadout?.carLv || 1);
+  const _evoHost = (typeof chassis !== 'undefined' && chassis) ? chassis : root;
+  const evoCarMod = attachCarModularEvo(_evoHost, carEvo25, pal.accent);
+  applyPbrPaintTier(_evoHost, carEvo25.subTier, carEvo25.auraHexInt, false);
+  setTimeout(() => applyPbrPaintTier(_evoHost, carEvo25.subTier, carEvo25.auraHexInt, true), 260);
+  return { evoAnim: evoCarMod.anim, carEvo25,
     root, chassis, turretGroup, turretBaseZ: tmZ, sideGroup, droneGroup, droneRig,
     wheels, flames, auraGroup, turretEvoHalo, carEvoRing,
     evoFlameHex: carEvo.flameHexInt, priEvo, carEvo, sideEvo,
@@ -1797,8 +1805,7 @@ export function buildBossRig3D(bossCfg) {
     const want = Boolean(on);
     if (want === _bossFlashing) return;
     _bossFlashing = want;
-    const col = want ? 0xffd6a5 : 0x000000;
-    const inten = want ? 0.26 : 0.0;
+    const col = want ? 0xf59e0b : 0x000000; const inten = want ? 0.14 : 0.0;
     armorMat.emissive.setHex(col);
     armorMat.emissiveIntensity = inten;
     plateMat.emissive.setHex(col);
@@ -1808,7 +1815,7 @@ export function buildBossRig3D(bossCfg) {
       for (let i = 0; i < glbMats.length; i++) {
         if ('emissive' in glbMats[i] && glbMats[i].emissive) {
           glbMats[i].emissive.setHex(col);
-          glbMats[i].emissiveIntensity = want ? 0.34 : 0.0;
+          glbMats[i].emissiveIntensity = want ? 0.14 : 0.0;
         }
       }
     }

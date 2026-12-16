@@ -428,20 +428,9 @@ export class AppUI {
 
   _bindChapterCardEvents() {
     const chapters = IE_REGISTRY.getAllChapters();
-    document.getElementById('btn-ch-prev')?.addEventListener('click', () => {
-      if (this.viewChapter > 1) {
-        audio.playClick();
-        this.viewChapter -= 1;
-        this._updateChapterCardOnly();
-      }
-    });
-    document.getElementById('btn-ch-next')?.addEventListener('click', () => {
-      if (this.viewChapter < chapters.length) {
-        audio.playClick();
-        this.viewChapter += 1;
-        this._updateChapterCardOnly();
-      }
-    });
+    const syncStageForViewChapter = () => { const uMax = Math.min(IE_REGISTRY.getMaxCampaignStage(), Math.max(1, api.player?.campaignStage || 1)); const cStart = (this.viewChapter - 1) * STAGES_PER_CHAPTER + 1; if (cStart <= uMax) this.selectedStage = Math.min(this.viewChapter * STAGES_PER_CHAPTER, uMax); };
+    document.getElementById('btn-ch-prev')?.addEventListener('click', () => { if (this.viewChapter > 1) { audio.playClick(); this.viewChapter -= 1; syncStageForViewChapter(); this._updateChapterCardOnly(); } });
+    document.getElementById('btn-ch-next')?.addEventListener('click', () => { if (this.viewChapter < chapters.length) { audio.playClick(); this.viewChapter += 1; syncStageForViewChapter(); this._updateChapterCardOnly(); } });
     document.querySelectorAll('#home-chapter-card .stage-pill-3d.unlocked').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.selectedStage = Number(btn.dataset.stage);
@@ -813,14 +802,10 @@ export class AppUI {
         return;
       }
     }
-    this.garageUI.leave();
-    this._destroyHangar();
-
-    document.getElementById('shell-ui')?.classList.add('hidden');
-    document.getElementById('game-stage')?.classList.remove('hidden');
-    this.game.clearFrame();
-    this.hud.resetForStage(stageNum);
-    this.hud.show();
+    try { const stCh = Math.ceil(stageNum / STAGES_PER_CHAPTER), stSub = ((stageNum - 1) % STAGES_PER_CHAPTER) + 1; const preBoss = stSub === STAGES_PER_CHAPTER ? IE_REGISTRY.getChapterSafe(stCh)?.bossId : null; await import('../engine3d/model_loader.js').then((m) => m.modelLoader.preloadLoadout(api.player?.equipped || {}, preBoss)); } catch {} // Preload before hiding lobby
+    this.garageUI.leave(); this._destroyHangar();
+    document.getElementById('shell-ui')?.classList.add('hidden'); document.getElementById('game-stage')?.classList.remove('hidden');
+    this.game.clearFrame(); this.hud.resetForStage(stageNum); this.hud.show();
 
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);

@@ -456,6 +456,7 @@ class AudioEngine {
   playCrateOpen() { this._playSfx('upgrade', 0.80, 1.12, 0); }
   playNitro() { this._playSfx('nitro', 0.78, 1.0, 0.04); }
   playUpgrade() { this._playSfx('upgrade', 0.72, 1.0, 0.02); }
+  playEvoBreakthrough() { this._playSfx('upgrade', 0.82, 0.92, 0); setTimeout(() => this._playSfx('star', 0.88, 1.18, 0), 170); }
   playSalvage() { this._playSfx('upgrade', 0.60, 0.84, 0.02); }
   playBossWarning() { this._playSfx('boss_alarm', 0.82, 1.0, 0); }
   playUltimate() { this._playSfx('ultimate', 0.86, 1.0, 0.03); }

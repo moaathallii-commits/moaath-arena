@@ -337,89 +337,35 @@ const PRESTIGE_AURA_COLORS = Object.freeze([
 
 export function getEvolutionTier(level = 1) {
   const lv = Math.max(1, Math.floor(Number(level) || 1));
-  if (lv < 5) {
-    return {
-      stage: 1, prestigeRank: 0, label: 'EVO I', shortLabel: 'E1',
-      nextLabel: 'EVO II', prevEvoLv: 1, nextEvoLv: 5,
-      progressRatio: (lv - 1) / 4,
-      primarySpreads: [0], sniperParallel: 1, sidePerWing: 1, droneSpreads: [0],
-      laserStreams: 1, flameJets: 1,
-      scaleMult: 1.00, critBonus: 0.00, pierceBonus: 0, dmgBonus: 1.00,
-      auraHex: '#94a3b8', auraHexInt: 0x94a3b8, flameHexInt: 0xf97316, isPrestige: false
-    };
-  }
-  if (lv < 10) {
-    return {
-      stage: 2, prestigeRank: 0, label: 'EVO II', shortLabel: 'E2',
-      nextLabel: 'EVO III', prevEvoLv: 5, nextEvoLv: 10,
-      progressRatio: (lv - 5) / 5,
-      primarySpreads: [-0.065, 0.065], sniperParallel: 1, sidePerWing: 1, droneSpreads: [0],
-      laserStreams: 1, flameJets: 2,
-      scaleMult: 1.12, critBonus: 0.04, pierceBonus: 0, dmgBonus: 1.06,
-      auraHex: '#38bdf8', auraHexInt: 0x38bdf8, flameHexInt: 0xf59e0b, isPrestige: false
-    };
-  }
-  if (lv < 15) {
-    return {
-      stage: 3, prestigeRank: 0, label: 'EVO III', shortLabel: 'E3',
-      nextLabel: 'EVO IV', prevEvoLv: 10, nextEvoLv: 15,
-      progressRatio: (lv - 10) / 5,
-      primarySpreads: [-0.125, 0, 0.125], sniperParallel: 2, sidePerWing: 2, droneSpreads: [-0.10, 0.10],
-      laserStreams: 2, flameJets: 2,
-      scaleMult: 1.20, critBonus: 0.08, pierceBonus: 0, dmgBonus: 1.13,
-      auraHex: '#c084fc', auraHexInt: 0xc084fc, flameHexInt: 0x38bdf8, isPrestige: false
-    };
-  }
-  if (lv < 20) {
-    return {
-      stage: 4, prestigeRank: 0, label: 'EVO IV', shortLabel: 'E4',
-      nextLabel: 'EVO V', prevEvoLv: 15, nextEvoLv: 20,
-      progressRatio: (lv - 15) / 5,
-      primarySpreads: [-0.175, -0.058, 0.058, 0.175], sniperParallel: 2, sidePerWing: 2, droneSpreads: [-0.11, 0.11],
-      laserStreams: 2, flameJets: 3,
-      scaleMult: 1.26, critBonus: 0.12, pierceBonus: 1, dmgBonus: 1.20,
-      auraHex: '#facc15', auraHexInt: 0xfacc15, flameHexInt: 0xa855f7, isPrestige: false
-    };
-  }
-  if (lv < 30) {
-    return {
-      stage: 5, prestigeRank: 0, label: 'EVO V', shortLabel: 'E5',
-      nextLabel: '∞ EVO ★1', prevEvoLv: 20, nextEvoLv: 30,
-      progressRatio: (lv - 20) / 10,
-      primarySpreads: [-0.22, -0.11, 0, 0.11, 0.22], sniperParallel: 3, sidePerWing: 2, droneSpreads: [-0.17, 0, 0.17],
-      laserStreams: 3, flameJets: 3,
-      scaleMult: 1.32, critBonus: 0.16, pierceBonus: 1, dmgBonus: 1.28,
-      auraHex: '#f43f5e', auraHexInt: 0xf43f5e, flameHexInt: 0xfacc15, isPrestige: false
-    };
-  }
-  const prestigeRank = Math.floor((lv - 20) / 10);
-  const prevEvoLv = 20 + prestigeRank * 10;
-  const nextEvoLv = prevEvoLv + 10;
-  const auraHex = PRESTIGE_AURA_COLORS[(prestigeRank - 1) % PRESTIGE_AURA_COLORS.length];
+  const evoRank = Math.min(25, Math.floor(lv / 5));
+  const majorStage = evoRank === 0 ? 0 : Math.min(4, Math.floor((evoRank - 1) / 5));
+  const subTier = evoRank === 0 ? 0 : ((evoRank - 1) % 5);
+  const prevEvoLv = evoRank === 0 ? 1 : evoRank * 5;
+  const nextEvoLv = evoRank >= 25 ? 125 : (evoRank + 1) * 5;
+  const levelsLeft = Math.max(0, nextEvoLv - lv);
+  const progressRatio = evoRank >= 25 ? 1 : Math.max(0, Math.min(1, (lv - prevEvoLv) / Math.max(1, nextEvoLv - prevEvoLv)));
+  const isPreBreakthrough = lv < 125 && (lv % 5 === 4);
+  const stageAuras = ['#94a3b8', '#38bdf8', '#c084fc', '#facc15', '#f43f5e'];
+  const subAuras = ['#cbd5e1', '#38bdf8', '#a855f7', '#facc15', '#fef08a'];
+  const auraHex = evoRank === 0 ? '#94a3b8' : (subTier === 4 ? '#fef08a' : (majorStage >= 3 ? stageAuras[majorStage] : subAuras[subTier]));
   const auraHexInt = parseInt(auraHex.replace('#', ''), 16);
+  const spreadsByStage = [[0], [-0.048, 0.048], [-0.088, 0, 0.088], [-0.068, 0, 0.068], [0]];
+  const compModes = ['core', 'dual', 'triple_v', 'wide_core_blades', 'sovereign_core'];
+  const label = evoRank === 0 ? 'EVO 0' : ('EVO ' + evoRank + '/25');
+  const shortLabel = evoRank === 0 ? 'E0' : ('E' + evoRank);
+  const nextLabel = evoRank >= 25 ? 'MAX 25/25' : ('EVO ' + (evoRank + 1) + '/25');
   return {
-    stage: 5 + prestigeRank,
-    prestigeRank,
-    label: `∞ EVO ★${prestigeRank}`,
-    shortLabel: `★${prestigeRank}`,
-    nextLabel: `∞ EVO ★${prestigeRank + 1}`,
-    prevEvoLv,
-    nextEvoLv,
-    progressRatio: (lv - prevEvoLv) / 10,
-    primarySpreads: [-0.22, -0.11, 0, 0.11, 0.22],
-    sniperParallel: 3,
-    sidePerWing: 3,
-    droneSpreads: [-0.18, 0, 0.18],
-    laserStreams: 3,
-    flameJets: 3,
-    scaleMult: Math.min(1.48, 1.34 + prestigeRank * 0.03),
-    critBonus: Math.min(0.32, 0.16 + prestigeRank * 0.03),
-    pierceBonus: 1 + Math.min(3, prestigeRank),
-    dmgBonus: Number((1.28 + prestigeRank * 0.08).toFixed(2)),
-    auraHex,
-    auraHexInt,
-    flameHexInt: auraHexInt,
-    isPrestige: true
+    evoRank, majorStage, subTier, compressionMode: compModes[majorStage], stage: evoRank + 1,
+    prestigeRank: majorStage >= 4 ? (subTier + 1) : 0,
+    label, shortLabel, nextLabel, prevEvoLv, nextEvoLv, levelsLeft, isPreBreakthrough, progressRatio,
+    primarySpreads: spreadsByStage[majorStage], sniperParallel: majorStage >= 2 ? 2 : 1,
+    sidePerWing: majorStage >= 2 ? 2 : 1, droneSpreads: majorStage >= 2 ? [-0.09, 0.09] : [0],
+    laserStreams: majorStage >= 3 ? 2 : 1, flameJets: majorStage >= 2 ? 2 : 1,
+    scaleMult: Number((1.0 + majorStage * 0.065 + subTier * 0.014 + (majorStage === 4 ? 0.14 : 0)).toFixed(3)),
+    critBonus: Number(Math.min(0.35, evoRank * 0.012).toFixed(3)),
+    pierceBonus: majorStage >= 4 ? 2 : (majorStage >= 3 ? 1 : 0),
+    dmgBonus: Number((1.0 + evoRank * 0.025 + (majorStage === 4 ? 0.45 : 0)).toFixed(3)),
+    auraHex, auraHexInt, flameHexInt: auraHexInt, isPrestige: evoRank >= 21
   };
 }
 

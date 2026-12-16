@@ -11,6 +11,7 @@ import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
+import { haptics } from '../core/haptics.js';
 import { Hangar3D } from '../engine3d/hangar_3d.js';
 import { GaragePreviewRenderer } from '../engine/game_loop.js';
 import { d2MetaUI } from './d2_meta_ui.js';
@@ -167,7 +168,7 @@ export class GarageUI {
         if (activeWpn) {
           const lv = p.owned?.[activeWpn.id]?.level || 1;
           const pat = resolveWeaponPattern(activeWpn, lv);
-          patEl.innerHTML = `${t('statPattern')} <span dir="ltr">#${pat.id}/100</span>`;
+          patEl.innerHTML = isAr ? ('\u26a1 \u0627\u0644\u0645\u0631\u062a\u0628\u0629 <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/25</span>') : ('\u26a1 Tier <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/25</span>');
           patEl.classList.remove('hidden');
         }
       }
@@ -225,9 +226,10 @@ export class GarageUI {
 
     const curEvo = getEvolutionTier(lv);
     const nextLvEvo = getEvolutionTier(lv + 1);
-    const willEvolveNext = owned && (nextLvEvo.stage > curEvo.stage || nextLvEvo.prestigeRank > curEvo.prestigeRank);
+    const willEvolveNext = Boolean(owned && curEvo.isPreBreakthrough);
     const evoPct = Math.round(Math.min(1, Math.max(0, curEvo.progressRatio)) * 100);
-    const evoStepText = `${curEvo.label} ${arrowChar} ${curEvo.nextLabel} (${t('levelShort')} ${curEvo.nextEvoLv})`;
+    const remAr = curEvo.levelsLeft === 1 ? '\u0645\u062a\u0628\u0642\u064a \u0645\u0633\u062a\u0648\u0649 \u0648\u0627\u062d\u062f!' : (curEvo.levelsLeft === 2 ? '\u0645\u062a\u0628\u0642\u064a \u0645\u0633\u062a\u0648\u064a\u0627\u0646' : ('\u0645\u062a\u0628\u0642\u064a ' + curEvo.levelsLeft + ' \u0645\u0633\u062a\u0648\u064a\u0627\u062a'));
+    const evoStepText = curEvo.evoRank >= 25 ? (isAr ? '\u0623\u0642\u0635\u0649 \u062a\u0637\u0648\u0631 \u0634\u0643\u0644\u064a (25/25)' : 'MAX EVOLUTION (25/25)') : (isAr ? ('\u26a1 \u0627\u0644\u062a\u0637\u0648\u0631 \u0627\u0644\u0634\u0643\u0644\u064a \u0627\u0644\u0642\u0627\u062f\u0645 \u0639\u0646\u062f Lv.' + curEvo.nextEvoLv + ' - ' + remAr) : ('\u26a1 Next Visual Evo at Lv.' + curEvo.nextEvoLv + ' - ' + curEvo.levelsLeft + ' left'));
 
     dock.innerHTML = `
       <div class="dock-meta-row">
@@ -258,7 +260,7 @@ export class GarageUI {
 
       <div class="dock-actions-row">
         ${owned ? `
-          <button class="btn-3d ${willEvolveNext ? 'btn-3d-evo' : 'btn-3d-gold'} ${canAffordUp ? 'pulse-glow' : ''}" data-dock-act="upgrade" data-id="${sel.id}">
+          <button class="btn-3d ${willEvolveNext ? 'btn-3d-evo-gold' : 'btn-3d-gold'} ${canAffordUp ? 'pulse-glow' : ''}" data-dock-act="upgrade" data-id="${sel.id}">
             <span>${willEvolveNext ? `⚡ ${t('evoUpgradeBtn')} ${nextLvEvo.label}!` : t('upgrade')}</span>
             <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(upCost)}</span>
           </button>
@@ -304,9 +306,12 @@ export class GarageUI {
             const newLv = api.player?.owned?.[id]?.level || (oldLv + 1);
             const newEvo = getEvolutionTier(newLv);
             audio.playUpgrade();
-            if (newEvo.stage > oldEvo.stage || newEvo.prestigeRank > oldEvo.prestigeRank) {
-              this.previewRenderer?.triggerEvolutionBurst?.(newEvo.label, newEvo.auraHex);
-              showToast(`✨ ${t('evoUnlockedToast')} ${newEvo.label}!`, true);
+            if (newEvo.evoRank > oldEvo.evoRank) {
+              audio.playEvoBreakthrough?.(); haptics.medium?.(); setTimeout(() => haptics.heavy?.(), 140);
+              const bLabel = isAr ? ('\u26a1 \u0637\u0641\u0631\u0629 \u062a\u0637\u0648\u0631 - \u0627\u0644\u0645\u0631\u062a\u0628\u0629 ' + newEvo.evoRank) : ('\u26a1 EVOLUTION TIER ' + newEvo.evoRank);
+              try { localStorage.setItem('ie_pending_evo_flash', '1'); } catch {}
+              this.previewRenderer?.triggerEvolutionBurst?.(bLabel, newEvo.auraHex, sel.slot);
+              showToast(bLabel, true);
             }
           }
           else if (act === 'buy') { await api.buyItem(id); audio.playUpgrade(); }

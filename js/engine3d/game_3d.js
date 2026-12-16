@@ -11,6 +11,7 @@
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
+import { animateModularEvo3D } from './evo_25_modular.js';
 import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, buildWreckMesh3D, animateDrone3D } from './vehicle_3d_factory.js';
 import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyProjectileKey, isContinuousLaserWeapon, preloadOverchargeSprite } from './vfx_3d.js';
 import { bus } from '../core/event_bus.js';
@@ -275,7 +276,7 @@ export class Game3D {
     this.coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
     this.coinGeo.rotateZ(Math.PI / 2); // Sleek gleaming upright 3D gold coin!
     this.coinMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xb45309, emissiveIntensity: 0.38, metalness: 0.96, roughness: 0.10 });
-    this.crateGeo = new THREE.BoxGeometry(0.96, 0.96, 0.96);
+    this.crateGeo = new THREE.BoxGeometry(1.12, 0.72, 0.86);
     this.orbGeo = new THREE.OctahedronGeometry(0.56, 0);
     this.powerupMats = {
       crate:  new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.72, roughness: 0.22 }),
@@ -619,7 +620,8 @@ export class Game3D {
     this.magnetTimer = 0; this.shakeMs = 0; this.hitStopMs = 0;
     this.combo = 0; this.comboTimer = 0;
     this.comboCommsFired = false; this.ultCommsFired = false;
-    this.introTimer = 0.98; this.finisherTimer = 0;
+    this.introTimer = 0.98;
+    try { this.evoRunFlashTimer = localStorage.getItem('ie_pending_evo_flash') === '1' ? 0.60 : 0; if (this.evoRunFlashTimer > 0) localStorage.removeItem('ie_pending_evo_flash'); } catch { this.evoRunFlashTimer = 0; } this.finisherTimer = 0;
     this.runId = runId; this.revivedOnce = false;
     this.availableInstantCharges = Math.max(0, Number(playerState?.instantCharges || 0));
     this.usedInstantCharges = 0;
@@ -1064,8 +1066,7 @@ export class Game3D {
         this.vfx.spawnFriendlyBolt({
           x: this.px + (i - 2) * 0.45, y: turretY, z: wz - i * 0.55,
           vx: Math.sin(ang) * 28, vz: -Math.cos(ang) * 32,
-          damage: Math.round(blastDmg * 0.42), colorHex: colHex, kind: 'primary',
-          scale: 1.18, spriteKey: subSpr, burn: true, splash: 2.8, pierce: 2
+          damage: Math.round(blastDmg * 0.42), colorHex: colHex, kind: 'primary', weaponId: this.loadout?.primary?.id, evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, scale: 1.18, spriteKey: subSpr, burn: true, splash: 2.8, pierce: 2
         });
       }
       spawnMain({ scaleMult: 0.82, burn: true });
@@ -1077,8 +1078,7 @@ export class Game3D {
       for (const ang of [-0.45, 0.45]) {
         this.vfx.spawnFriendlyBolt({
           x: this.px, y: turretY, z: wz, vx: Math.sin(ang) * 34, vz: -Math.cos(ang) * 34,
-          damage: Math.round(blastDmg * 0.45), colorHex: colHex, kind: 'primary',
-          scale: 1.05, spriteKey: subSpr, homing: true
+          damage: Math.round(blastDmg * 0.45), colorHex: colHex, kind: 'primary', weaponId: this.loadout?.primary?.id, evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, scale: 1.05, spriteKey: subSpr, homing: true
         });
       }
     } else if (pat === 'mega_laser') {
@@ -1170,8 +1170,7 @@ export class Game3D {
       }
       this.vfx.spawnFriendlyBolt({
         x: this.px, y: turretY, z: wz - 0.5, vx: 0, vz: -34,
-        damage: Math.round(blastDmg * 0.45), colorHex: 0x38bdf8, kind: 'primary',
-        scale: 1.25, spriteKey: 'p3d_08_sonic_wave', expandRate: 2.6, pierce: 5, knockback: true
+        damage: Math.round(blastDmg * 0.45), colorHex: 0x38bdf8, kind: 'primary', weaponId: this.loadout?.primary?.id, evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, scale: 1.25, spriteKey: 'p3d_08_sonic_wave', expandRate: 2.6, pierce: 5, knockback: true
       });
     } else {
       spawnMain({ splash: 4.0 });
@@ -1226,7 +1225,7 @@ export class Game3D {
     const wz = b.z + (rigPart ? rigPart.position.z : part.zOff);
     this.vfx.spawnExplosion(wx, 1.9, wz, 0xf97316, true);
     this.vfx.spawnSparks(wx, 2.0, wz, 0xfde047, 8);
-    this.roadCoins += 8;
+    this._addRoadCoins(8);
     audio.playExplosion(true);
     haptics.heavy();
     this.hitStopMs = 55;
@@ -1329,10 +1328,17 @@ export class Game3D {
   }
 
   declineRevive() { this._finishRun(false); }
+  _getRoadCoinsCap() { if (this.runMode === 'endless') return ENDLESS_CONFIG.maxRoadCoinsCap || 120; if (this.runMode === 'raid') return 45; const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage) / STAGES_PER_CHAPTER); return Math.round(22 + ch * 14); }
+  _addRoadCoins(amount) { this.roadCoins = Math.min(this._getRoadCoinsCap(), this.roadCoins + Math.max(0, Math.round(amount || 0))); }
 
   _addFloat3D(x, y, z, text, color = '#facc15', forceLtr = false) {
-    if (this.floatingTexts.length > 16) this.floatingTexts.shift();
-    this.floatingTexts.push({ x, y, z, text, color, forceLtr, life: 0.85 });
+    if (this.floatingTexts.length > 14) this.floatingTexts.shift();
+    let yOff = y;
+    for (let i = 0; i < this.floatingTexts.length; i++) {
+      const f = this.floatingTexts[i];
+      if (Math.abs(f.x - x) < 3.2 && Math.abs(f.z - z) < 4.5 && Math.abs(f.y - yOff) < 0.72) yOff += 0.68;
+    }
+    this.floatingTexts.push({ x, y: yOff, z, text, color, forceLtr, life: 0.85 });
   }
 
   /**
@@ -1573,7 +1579,7 @@ export class Game3D {
     const rem = Math.max(0, totalValue - per * pieces);
     for (let i = 0; i < pieces; i++) {
       const slot = this._coinPool.find((c) => !c.inUse);
-      if (!slot) { this.roadCoins += (per + (i === 0 ? rem : 0)); continue; }
+      if (!slot) { this._addRoadCoins((per + (i === 0 ? rem : 0))); continue; }
       slot.inUse = true;
       const mesh = slot.mesh;
       mesh.position.set(x, 0.7, z);
@@ -1698,7 +1704,7 @@ export class Game3D {
     disposeDisposable(this.boss.rig.root);
     this.entityGroup.remove(this.boss.rig.root);
     this.bossDefeated = true;
-    this.roadCoins += 18;
+    this._addRoadCoins(18);
     this.vfx.spawnExplosion(bx, 1.6, bz, 0xf59e0b, true);
     this.vfx.spawnExplosion(bx - 2.0, 1.4, bz + 0.8, 0xfacc15, true);
     this.vfx.spawnExplosion(bx + 2.0, 1.4, bz + 0.8, 0xf97316, true);
@@ -1708,7 +1714,7 @@ export class Game3D {
     haptics.heavy();
     if (this.runMode === 'endless') {
       this.endlessBossKills += 1;
-      this.roadCoins += ENDLESS_CONFIG.bossKillBonusCoins;
+      this._addRoadCoins(ENDLESS_CONFIG.bossKillBonusCoins);
       this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * ENDLESS_CONFIG.bossKillHealPct));
       this.bossSpawned = false;
       this.bossWarningFired = false;
@@ -1875,6 +1881,7 @@ export class Game3D {
     audio.updateEngine(this.nitroActive, timeSlowFactor);
 
     // 1. Roll-In Stage Intro
+    if (this.introTimer <= 0 && this.evoRunFlashTimer > 0) { this.evoRunFlashTimer -= dt; if (this.evoRunFlashTimer > 0.52) { this.vfx.spawnImpactRing(this.px, 0.95, this.pz, 0xfacc15, 2.2); this.vfx.spawnSparks(this.px, 1.15, this.pz, 0x38bdf8, 10); } }
     if (this.introTimer > 0) {
       this.introTimer = Math.max(0, this.introTimer - dt);
       const ease = 1 - Math.pow(this.introTimer / 0.82, 3);
@@ -2615,7 +2622,9 @@ export class Game3D {
         e.rig.bodyGroup.rotation.z = -Math.sin(e.swayPhase) * 0.2;
       } else {
         if (e.slowTimer > 0) { e.slowTimer = Math.max(0, e.slowTimer - dt); if (e.slowTimer <= 0) e.slowFactor = 1.0; }
-        e.z += e.speed * (e.slowFactor || 1.0) * (this.nitroActive ? 1.3 : 1.0) * eDt;
+        let effSpd = e.speed; // v254_lane_spacing
+        if (!e.airborne && !e.civilian) { for (let j = 0; j < this.enemies.length; j++) { const o = this.enemies[j]; if (o === e || !o.active || o.airborne) continue; if (Math.abs(o.x - e.x) < 1.55 && o.z > e.z && (o.z - e.z) < ((e.rz || 1.4) + (o.rz || 1.4) + 1.85)) effSpd = Math.min(effSpd, Math.max(4, o.speed * 0.92)); } }
+        e.z += effSpd * (e.slowFactor || 1.0) * (this.nitroActive ? 1.3 : 1.0) * eDt;
       }
 
       if (e.typeKey === 'bike') {
@@ -2812,7 +2821,7 @@ export class Game3D {
             e.rescued = true;
             e.active = false;
             this.rescuesCompleted += 1;
-            this.roadCoins += 15;
+            this._addRoadCoins(15);
             this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
             this.vfx.spawnExplosion(e.x, 1.1, e.z, 0x4ade80, false);
             audio.playCrateOpen();
@@ -3100,11 +3109,11 @@ export class Game3D {
         this.pickups.splice(i, 1);
         if (pk.kind === 'coin') {
           const cVal = Math.max(1, Math.round(pk.value * (this.loadout?.cardBuffs?.coinsMult || 1)));
-          this.roadCoins += cVal;
+          this._addRoadCoins(cVal);
           audio.playCoin(); haptics.light();
           this._addFloat3D(this.px, 1.8, this.pz, `+${cVal}`, '#facc15', true);
         } else if (pk.kind === 'crate') {
-          this.roadCoins += pk.value;
+          this._addRoadCoins(pk.value);
           this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
           audio.playCrateOpen(); haptics.medium();
           this._addFloat3D(this.px, 2.0, this.pz, t('floatCrate'), '#facc15', false);
@@ -3227,7 +3236,7 @@ export class Game3D {
             const rawDmg = p.damage * bossArmorMult * (p.armorBreak || 1.0) * critMult;
             if ((b.hitFlashCd || 0) <= 0) {
               b.hitFlashTimer = 0.045;
-              b.hitFlashCd = 0.13;
+              b.hitFlashCd = 0.24;
               b.rig.setHitFlash?.(true);
             }
             if (hitPart === 'leftTurret' || hitPart === 'rightTurret') {

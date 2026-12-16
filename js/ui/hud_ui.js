@@ -243,7 +243,7 @@ export class HudUI {
     if (this.elStageProg) this.elStageProg.style.width = `${(snap.progress * 100).toFixed(1)}%`;
     if (this.elStageText) this.elStageText.textContent = snap.isPrologue ? 'OMEGA 3D' : (snap.runMode === 'endless' ? `∞ ${fmtNum(snap.meters || 0)}m` : (snap.runMode === 'raid' ? '👹 RAID' : `${t('stageLabel')} ${snap.stage}`));
     this.elStageSkull?.classList.toggle('hidden', !snap.hasBoss);
-    if (this.elCoinsText) this.elCoinsText.textContent = fmtNum(snap.roadCoins);
+    if (this.elCoinsText) { const atCap = snap.roadCoinsCap && snap.roadCoins >= snap.roadCoinsCap; this.elCoinsText.innerHTML = atCap ? (fmtNum(snap.roadCoins) + '<span class="hud-coins-max">MAX</span>') : fmtNum(snap.roadCoins); }
 
     if (this.elComboBox) {
       const showCombo = snap.combo >= 2;
@@ -520,10 +520,7 @@ export class HudUI {
     }
     if (homeBtn) {
       homeBtn.textContent = t('backHome');
-      homeBtn.onclick = () => {
-        this.hide();
-        this.handlers.onExitToHome?.();
-      };
+      homeBtn.onclick = () => { audio.stopVoice(); this.hide(); this.handlers.onExitToHome?.(); };
     }
     this.elResultModal.classList.remove('hidden');
   }

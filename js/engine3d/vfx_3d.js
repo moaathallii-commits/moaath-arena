@@ -104,6 +104,14 @@ const FAMILY_TO_OVERCHARGE = Object.freeze({
 });
 
 const _spriteTexLoader = new THREE.TextureLoader();
+const WEAPON_CORE_SPRITE_PATHS = Object.freeze((() => {
+  const out = {};
+  for (let i = 1; i <= 15; i++) { const n = String(i).padStart(2, '0'); out['wpn_pri_std_' + n] = 'assets/sprites/weapon_cores/wpn_pri_std_' + n + '.webp'; }
+  for (let i = 1; i <= 10; i++) { const n = String(i).padStart(2, '0'); out['wpn_pri_vip_' + n] = 'assets/sprites/weapon_cores/wpn_pri_vip_' + n + '.webp'; }
+  for (let i = 1; i <= 6; i++)  { const n = String(i).padStart(2, '0'); out['wpn_pri_leg_' + n] = 'assets/sprites/weapon_cores/wpn_pri_leg_' + n + '.webp'; }
+  return out;
+})());
+const _weaponCoreMatCache = new Map();
 const _aaaMatCache = new Map();
 const _enemySpriteMatCache = new Map();
 const _overchargeMatCache = new Map();
@@ -213,6 +221,14 @@ function getFlamePuffTexture() {
   return _flamePuffTex;
 }
 
+function getWeaponCoreMaterial(weaponId) {
+  if (!weaponId || !WEAPON_CORE_SPRITE_PATHS[weaponId]) return null;
+  if (_weaponCoreMatCache.has(weaponId)) return _weaponCoreMatCache.get(weaponId);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide });
+  mat.userData.ready = false; _weaponCoreMatCache.set(weaponId, mat);
+  _spriteTexLoader.load(WEAPON_CORE_SPRITE_PATHS[weaponId], (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true; mat.map = tex; mat.userData.ready = true; mat.needsUpdate = true; }, undefined, () => { mat.userData.ready = false; });
+  return mat;
+}
 function getAAAProjectileMaterial(key) {
   if (!key || !AAA_PROJ_SPRITE_PATHS[key]) return null;
   if (_aaaMatCache.has(key)) return _aaaMatCache.get(key);
@@ -464,7 +480,9 @@ export class Vfx3D {
     // 1. Pre-allocated High-Contrast NormalBlending Friendly Bolt Pool (120 slots)
     this.projectiles = [];
     this._boltsPool = [];
-    for (let i = 0; i < 120; i++) {
+    const evoRingGeo = new THREE.RingGeometry(0.42, 0.56, 14); evoRingGeo.rotateX(-Math.PI / 2);
+    const evoBladeGeo = new THREE.PlaneGeometry(0.36, 1.45); evoBladeGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 160; i++) {
       const grp = new THREE.Group();
       const spriteMesh = new THREE.Mesh(boltPlaneGeo, defaultAAAMat);
       const coreMesh = new THREE.Mesh(fallbackCoreGeo, whiteMat);
@@ -488,11 +506,15 @@ export class Vfx3D {
       cCore.position.z = 0.08;
       cryoGroup.add(cTip, cTail, cCore);
       cryoGroup.visible = false;
-      grp.add(spriteMesh, coreMesh, needleGroup, cryoGroup);
+      const evoAuraMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+      const evoAuraRing = new THREE.Mesh(evoRingGeo, evoAuraMat); evoAuraRing.position.y = -0.04; evoAuraRing.visible = false;
+      const evoBladeL = new THREE.Mesh(evoBladeGeo, evoAuraMat); evoBladeL.position.set(-0.56, 0, 0.14); evoBladeL.visible = false;
+      const evoBladeR = new THREE.Mesh(evoBladeGeo, evoAuraMat); evoBladeR.position.set(0.56, 0, 0.14); evoBladeR.visible = false;
+      grp.add(spriteMesh, coreMesh, needleGroup, cryoGroup, evoAuraRing, evoBladeL, evoBladeR);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, spriteMesh, coreMesh, needleGroup, cryoGroup, nGlowMat, nTailMat,
+        mesh: grp, spriteMesh, coreMesh, needleGroup, cryoGroup, nGlowMat, nTailMat, evoAuraRing, evoAuraMat, evoBladeL, evoBladeR, evoMajor: 0, evoSub: 0,
         friendly: true, kind: 'primary', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf59e0b, homing: false, pierce: 1, spin: 0,
@@ -569,6 +591,7 @@ export class Vfx3D {
       const haloMesh = new THREE.Mesh(enemyHaloGeo, haloMat);
       haloMesh.position.y = -0.06;
       haloMesh.visible = false;
+      haloMesh.renderOrder = 11; orbFallback.renderOrder = 12; orbFallback.traverse((c) => { if (c.isMesh) c.renderOrder = 12; }); spriteM.renderOrder = 13;
       grp.add(haloMesh, orbFallback, spriteM);
       grp.visible = false;
       this.group.add(grp);
@@ -1204,6 +1227,18 @@ export class Vfx3D {
 
     if (launchBoost) this.spawnSmoke(x, y, z + 0.35, false, 0.52);
     slot.mesh.visible = true;
+    // v254_evo25_applied
+    const arg0 = arguments[0] || {};
+    const evoMajor = Number(arg0.evoMajor || 0), evoSub = Number(arg0.evoSub || 0);
+    slot.evoMajor = evoMajor; slot.evoSub = evoSub;
+    if (arg0.weaponId && kind === 'primary') { const wc = getWeaponCoreMaterial(arg0.weaponId); if (wc && wc.userData.ready && slot.spriteMesh) { slot.spriteMesh.material = wc; slot.spriteMesh.visible = true; } }
+    if (kind === 'side') slot.mesh.scale.multiplyScalar(0.90); else if (kind === 'drone') slot.mesh.scale.multiplyScalar(0.82);
+    if (slot.evoAuraRing && slot.evoAuraMat) {
+      const showAura = kind === 'primary' && (evoSub >= 1 || evoMajor >= 4); slot.evoAuraRing.visible = showAura;
+      if (showAura) { slot.evoAuraMat.color.setHex(evoSub === 4 ? 0xfef08a : (colorHex || 0x38bdf8)); slot.evoAuraMat.opacity = (evoMajor >= 4 ? 0.42 : (0.28 + evoSub * 0.035)) * (this._clutterMult || 1.0); slot.evoAuraRing.scale.setScalar(evoMajor >= 4 ? 1.55 : (0.95 + evoSub * 0.12)); }
+      const showBlades = kind === 'primary' && evoMajor === 3;
+      if (slot.evoBladeL) slot.evoBladeL.visible = showBlades; if (slot.evoBladeR) slot.evoBladeR.visible = showBlades;
+    }
     return slot;
   }
 
@@ -1558,6 +1593,7 @@ export class Vfx3D {
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
+    let _ac = 0; for (let _i = 0; _i < this.projectiles.length; _i++) if (this.projectiles[_i].active && this.projectiles[_i].friendly) _ac++; this._clutterMult = _ac > 25 ? 0.67 : 1.0;
     // Scroll Continuous Laser Flow Texture rapidly forward (-Z)!
     if (this.laserFlowTex) {
       this.laserFlowTex.offset.y = (this.laserFlowTex.offset.y - 6.8 * dt) % 1;
@@ -1864,5 +1900,7 @@ export class Vfx3D {
         if (om.onImpact) om.onImpact(om.tx, om.tz);
       }
     }
-  }
+  
+    if (this._trailsPool) { const _tCap = 0.42 * (this._clutterMult || 1.0); for (let _ti = 0; _ti < this._trailsPool.length; _ti++) { const _tr = this._trailsPool[_ti]; if (_tr.active && _tr.mat && _tr.mat.opacity > _tCap) _tr.mat.opacity = _tCap; } }
+}
 }

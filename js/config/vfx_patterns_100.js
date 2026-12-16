@@ -7,6 +7,7 @@
  *  Lv.100+   -> Evolves every 10 levels
  */
 import { IE_REGISTRY } from './registry.js';
+import { getEvolutionTier } from './catalog.js';
 
 export const VFX_FAMILIES = [
   { id: 'ballistic',    range: [1, 10],   nameAr: 'الباليستي الفولاذي', nameEn: 'Steel Ballistic',  color: '#fde047', secondary: '#f59e0b', core: '#ffffff', shape: 'bolt' },
@@ -28,13 +29,8 @@ export const PATTERNS_100 = (() => {
     const fam = VFX_FAMILIES[famIdx];
     for (let step = 0; step < 10; step++) {
       const id = famIdx * 10 + step + 1; // 1..100
-      const projectiles = step === 0 ? 1 : step <= 2 ? 2 : step <= 5 ? 3 : step <= 8 ? 4 : 5;
-      const spreadAngles =
-        projectiles === 1 ? [0] :
-        projectiles === 2 ? [-0.042, 0.042] :
-        projectiles === 3 ? [-0.085, 0, 0.085] :
-        projectiles === 4 ? [-0.11, -0.036, 0.036, 0.11] :
-        [-0.14, -0.07, 0, 0.07, 0.14];
+      const projectiles = step <= 1 ? 1 : step <= 5 ? 2 : 3;
+      const spreadAngles = projectiles === 1 ? [0] : projectiles === 2 ? [-0.048, 0.048] : [-0.088, 0, 0.088];
 
       arr.push({
         id,
@@ -59,11 +55,7 @@ export const PATTERNS_100 = (() => {
 })();
 
 export function getEvolutionStepFromLevel(level) {
-  const lv = Math.max(1, Math.floor(Number(level) || 1));
-  if (lv <= 11) return lv - 1;                                    // 0..10 (every 1 level)
-  if (lv <= 50) return 10 + Math.floor((lv - 11) / 3);            // 10..23 (every 3 levels)
-  if (lv <= 100) return 23 + Math.floor((lv - 50) / 5);           // 23..33 (every 5 levels)
-  return 33 + Math.floor((lv - 100) / 10);                        // 33+ (every 10 levels)
+  return getEvolutionTier(level).evoRank;
 }
 
 /**
@@ -71,10 +63,11 @@ export function getEvolutionStepFromLevel(level) {
  * Respects weapon's basePatternId & climbs smoothly through the 100-pattern matrix.
  */
 export function resolveWeaponPattern(weapon, level = 1) {
+  const evo = getEvolutionTier(level);
   const baseId = Math.max(1, Math.min(100, Number(weapon?.basePatternId || 1)));
-  const evoSteps = getEvolutionStepFromLevel(level);
-  const patternId = Math.max(1, Math.min(100, baseId + evoSteps));
-  return PATTERNS_100[patternId - 1];
+  const famStart = Math.floor((baseId - 1) / 10) * 10 + 1;
+  const patternId = Math.max(1, Math.min(100, famStart + Math.min(9, evo.majorStage * 2 + (evo.subTier >= 3 ? 1 : 0))));
+  return { ...PATTERNS_100[patternId - 1], evoRank: evo.evoRank, majorStage: evo.majorStage, subTier: evo.subTier, spreadAngles: evo.primarySpreads };
 }
 
 export function registerVfxFamilies() {
