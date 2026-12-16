@@ -592,7 +592,7 @@ export class Vfx3D {
       haloMesh.position.y = -0.06;
       haloMesh.visible = false;
       haloMesh.renderOrder = 11; orbFallback.renderOrder = 12; orbFallback.traverse((c) => { if (c.isMesh) c.renderOrder = 12; }); spriteM.renderOrder = 13;
-      grp.add(haloMesh, orbFallback, spriteM);
+      spriteM.renderOrder = 13; orbFallback.renderOrder = 12; grp.add(haloMesh, orbFallback, spriteM);
       grp.visible = false;
       this.group.add(grp);
       const slot = {
@@ -1593,6 +1593,20 @@ export class Vfx3D {
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
+    // v257_anti_clutter: cap trail alpha & auto-dim by 33% when >25 friendly shots active
+    let _actFriendly = 0;
+    for (let _fi = 0; _fi < this.projectiles.length; _fi++) {
+      if (this.projectiles[_fi].active && this.projectiles[_fi].friendly) _actFriendly++;
+    }
+    const _clutterDim = _actFriendly > 25 ? 0.67 : 1.0;
+    if (this._trailsPool) {
+      for (let _ti = 0; _ti < this._trailsPool.length; _ti++) {
+        const tr = this._trailsPool[_ti];
+        if (tr.active && tr.mat && tr.mat.opacity > 0.42 * _clutterDim) {
+          tr.mat.opacity = 0.42 * _clutterDim;
+        }
+      }
+    }
     let _ac = 0; for (let _i = 0; _i < this.projectiles.length; _i++) if (this.projectiles[_i].active && this.projectiles[_i].friendly) _ac++; this._clutterMult = _ac > 25 ? 0.67 : 1.0;
     // Scroll Continuous Laser Flow Texture rapidly forward (-Z)!
     if (this.laserFlowTex) {

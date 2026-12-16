@@ -606,3 +606,77 @@ export function registerFullCatalog() {
   ];
   for (const ch of chapters) IE_REGISTRY.registerChapter(ch);
 }
+
+
+// ============================================================================
+// v2.5.7 (#242): Elemental & Tactical Equipment Synergies (Build Craft)
+// ============================================================================
+export function computeActiveSynergies(loadout = {}) {
+  const car = loadout?.car || null;
+  const pri = loadout?.primary || null;
+  const side = loadout?.side || null;
+  const arm = loadout?.armor || null;
+  const drn = loadout?.drone || null;
+  const fams = new Set();
+  const projs = [pri, side, drn].filter(Boolean);
+  for (const it of projs) {
+    const pf = getWeaponProfile(it);
+    if (pf?.fam) fams.add(pf.fam);
+    if (pf?.mode === 'laser') fams.add('laser');
+    if (pf?.burn) fams.add('incendiary');
+    if (pf?.slow > 0) fams.add('cryo');
+    if (pf?.chain > 0) fams.add('volt');
+  }
+  if (car) {
+    const oc = getCarOverchargeProfile(car);
+    if (oc?.fam) fams.add(oc.fam);
+  }
+  const active = [];
+  if (fams.has('cryo') && fams.has('volt')) {
+    active.push({
+      id: 'thermal_shock',
+      icon: '\u2744\u26a1',
+      color: '#38bdf8',
+      nameAr: '\u0627\u0644\u0635\u062f\u0645\u0629 \u0627\u0644\u062d\u0631\u0627\u0631\u064a\u0629',
+      nameEn: 'Thermal Shock',
+      descAr: '+25% \u0636\u0631\u0631 \u0635\u0627\u0639\u0642\u0629 \u0636\u062f \u0627\u0644\u0623\u0639\u062f\u0627\u0621 \u0627\u0644\u0645\u062c\u0645\u0651\u062f\u064a\u0646',
+      descEn: '+25% Volt dmg vs chilled foes',
+      voltSlowMult: 1.25
+    });
+  }
+  if (fams.has('incendiary') && fams.has('laser')) {
+    active.push({
+      id: 'meltdown_laser',
+      icon: '\ud83d\udd25\u26a1',
+      color: '#fb923c',
+      nameAr: '\u0627\u0644\u062d\u0631\u0642 \u0648\u0627\u0644\u0627\u062e\u062a\u0631\u0627\u0642',
+      nameEn: 'Meltdown Pierce',
+      descAr: '+25% \u0636\u0631\u0631 \u0644\u064a\u0632\u0631 \u0636\u062f \u0627\u0644\u0623\u0647\u062f\u0627\u0641 \u0627\u0644\u0645\u0634\u062a\u0639\u0644\u0629',
+      descEn: '+25% Laser dmg vs burning foes',
+      laserBurnMult: 1.25
+    });
+  }
+  const heavyCar = Boolean(car && ((car.stats?.baseHp || 0) >= 184 || car.tier === 'vip' || car.tier === 'leg'));
+  const heavyArm = Boolean(arm && ((arm.stats?.hazardResist || 0) >= 0.11 || arm.tier === 'vip' || arm.tier === 'leg'));
+  if (heavyCar && heavyArm) {
+    active.push({
+      id: 'juggernaut_pulse',
+      icon: '\ud83d\udee1\u26a1',
+      color: '#a855f7',
+      nameAr: '\u0627\u0644\u0645\u062f\u0631\u0651\u0639\u0629 \u0627\u0644\u0643\u0627\u0633\u062d\u0629',
+      nameEn: 'Juggernaut Pulse',
+      descAr: '\u0646\u0628\u0636\u0629 \u062f\u0641\u0627\u0639\u064a\u0629 \u062a\u0645\u062d\u0648 \u0627\u0644\u0631\u0635\u0627\u0635 \u0639\u0646\u062f \u0627\u0644\u0625\u0635\u0627\u0628\u0629',
+      descEn: 'Shockwave clears bullets on hit (6s CD)',
+      pulseRadius: 4.6,
+      pulseCdSec: 6
+    });
+  }
+  return {
+    list: active,
+    hasThermalShock: active.some((x) => x.id === 'thermal_shock'),
+    hasMeltdownLaser: active.some((x) => x.id === 'meltdown_laser'),
+    hasJuggernautPulse: active.some((x) => x.id === 'juggernaut_pulse'),
+    voltSlowMult: active.some((x) => x.id === 'thermal_shock') ? 1.25 : 1.0,
+    laserBurnMult: active.some((x) => x.id === 'meltdown_laser') ? 1.25 : 1.0
+  };
+}

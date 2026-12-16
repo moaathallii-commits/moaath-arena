@@ -300,24 +300,15 @@ export class AppUI {
             <span class="rf-ico">🎁</span>
             <span class="rf-lbl">${t('openCrates3D')}</span>
           </button>
-          <button class="rail-fab purple" id="btn-home-cosmetics">
-            <span class="rf-ico">🎨</span>
-            <span class="rf-lbl">${t('cosmeticsTitle').split(' ')[0]}</span>
-            <span class="rf-sub" dir="ltr">${String(p?.cosmetics?.plate || 'SY-001')}</span>
-          </button>
+          
         </div>
 
         <!-- End Floating Rail: LiveOps (7-Day Login / Daily Missions / Season Pass S1) -->
         <div class="lobby-side-rail rail-end">
-          <button class="rail-fab gold" id="btn-home-login">
-            <span class="rf-ico">📅</span>
-            <span class="rf-lbl">7 ${t('loDayLbl')}</span>
-            ${ls.canClaim ? '<span class="lo-badge-dot">1</span>' : ''}
-          </button>
-          <button class="rail-fab cyan" id="btn-home-missions">
-            <span class="rf-ico">🎯</span>
-            <span class="rf-lbl">${t('loTabMissions').split(' ')[0]}</span>
-            ${mReady > 0 ? `<span class="lo-badge-dot">${mReady}</span>` : ''}
+          <button class="rail-fab gold" id="btn-home-daily">
+            <span class="rf-ico">\ud83c\udfaf</span>
+            <span class="rf-lbl">${document.documentElement.lang === 'en' ? 'Daily' : '\u064a\u0648\u0645\u064a'}</span>
+            ${((ls.canClaim ? 1 : 0) + mReady) > 0 ? `<span class="lo-badge-dot">${(ls.canClaim ? 1 : 0) + mReady}</span>` : ''}
           </button>
           <button class="rail-fab purple" id="btn-home-pass">
             <span class="rf-ico">🏆</span>
@@ -401,8 +392,7 @@ export class AppUI {
     document.getElementById('btn-home-crates')?.addEventListener('click', () => d2MetaUI.openCrateSelector());
     document.getElementById('btn-home-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
     liveopsUI.setShamCashHandler((order) => this.shopUI.openShamCashModal(order));
-    document.getElementById('btn-home-login')?.addEventListener('click', () => liveopsUI.open('login'));
-    document.getElementById('btn-home-missions')?.addEventListener('click', () => liveopsUI.open('missions'));
+    document.getElementById('btn-home-daily')?.addEventListener('click', () => liveopsUI.open(ls.canClaim ? 'login' : 'missions'));
     document.getElementById('btn-home-pass')?.addEventListener('click', () => liveopsUI.open('pass'));
     document.getElementById('btn-home-cmd-jump')?.addEventListener('click', () => {
       audio.playClick();

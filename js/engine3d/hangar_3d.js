@@ -180,14 +180,17 @@ export class Hangar3D {
       disposeDisposable(ch);
       this.carHolder.remove(ch);
     }
-    const eq = { ...(playerState?.equipped || {}), ...(previewOverrides || {}) };
+    const lvOv = previewOverrides?.__levelOverrides || {};
+    const cleanOv = { ...(previewOverrides || {}) };
+    delete cleanOv.__levelOverrides;
+    const eq = { ...(playerState?.equipped || {}), ...cleanOv };
     const owned = playerState?.owned || {};
     const car = IE_REGISTRY.getItemSafe(eq.car, 'car');
     const primary = IE_REGISTRY.getItemSafe(eq.primary, 'primary');
     const side = IE_REGISTRY.getItemSafe(eq.side, 'side');
     const armor = IE_REGISTRY.getItemSafe(eq.armor, 'armor');
     const drone = eq.drone ? IE_REGISTRY.getItemSafe(eq.drone, 'drone') : null;
-    const lv = (id) => Math.max(1, Number(owned[id]?.level || 1));
+    const lv = (id) => Math.max(1, Number((id && lvOv[id]) || owned[id]?.level || 1));
 
     this.loadout = { car, carLv: lv(car?.id), primary, primaryLv: lv(primary?.id), side, sideLv: lv(side?.id), armor, drone, droneLv: drone ? lv(drone.id) : 1, cosmetics: playerState?.cosmetics || {} };
     this.rig = buildPlayerRig3D(this.loadout, true);

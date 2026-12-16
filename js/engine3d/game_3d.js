@@ -20,7 +20,7 @@ import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
 import { resolveEnemyVariant, resolveEnemyProjectileByBiome } from '../config/enemy_evolution.js';
 import { ENDLESS_CONFIG, RAID_BOSS_MAP } from '../config/endgame_e2.js';
-import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier } from '../config/catalog.js';
+import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier, computeActiveSynergies } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { getUltCooldownForCast } from '../config/commanders.js';
 import { computeBonusCardStats } from '../config/meta_d2.js';
@@ -502,6 +502,8 @@ export class Game3D {
       cosmetics: playerState?.cosmetics || {},
       cardBuffs: computeBonusCardStats(playerState?.bonusCards)
       };
+    this.activeSynergies = computeActiveSynergies(this.loadout);
+    this.juggernautPulseCd = 0;
 
     const carHp = calcScaledPower(car?.stats?.baseHp || 120, this.loadout.carLv);
     const armHp = calcScaledPower(armor?.stats?.maxHp || 80, this.loadout.armorLv);
@@ -1945,6 +1947,7 @@ export class Game3D {
     // Timers & Nitro / Regen
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.hitIframes > 0) this.hitIframes = Math.max(0, this.hitIframes - dt);
+    if (this.juggernautPulseCd > 0) this.juggernautPulseCd = Math.max(0, this.juggernautPulseCd - dt);
     if (this.shieldFlashMs > 0) this.shieldFlashMs = Math.max(0, this.shieldFlashMs - dt * 1000);
     if (this.empDomeTimer > 0) this.empDomeTimer = Math.max(0, this.empDomeTimer - dt);
     if (this.timeDilationTimer > 0) this.timeDilationTimer = Math.max(0, this.timeDilationTimer - dt);
@@ -2265,7 +2268,8 @@ export class Game3D {
       }
       if (hitEnemy) {
         const acidMult = hitEnemy.acidTimer > 0 ? 1.20 : 1.0;
-        const d = (hitEnemy.armored ? tickDmg * bossArmorMult : tickDmg) * acidMult;
+        const synBurnMult = (this.activeSynergies?.hasMeltdownLaser && hitEnemy.burnTimer > 0) ? 1.25 : 1.0;
+        const d = (hitEnemy.armored ? tickDmg * bossArmorMult : tickDmg) * acidMult * synBurnMult;
         hitEnemy.hp -= d;
         hitEnemy.hitFlashTimer = 0.05;
         hitEnemy.rig.setHitFlash?.(true);
@@ -3143,6 +3147,25 @@ export class Game3D {
   }
 
   _takePlayerDamage(raw) {
+    if (this.invulnTimer <= 0 && this.hitIframes <= 0 && this.activeSynergies?.hasJuggernautPulse && this.juggernautPulseCd <= 0 && this.hp > 0) {
+      this.juggernautPulseCd = 6;
+      const rad = 4.6;
+      for (const p of this.vfx.projectiles) {
+        if (p.active && !p.friendly && Math.hypot(p.x - this.px, p.z - this.pz) <= rad) {
+          p.active = false;
+          p.mesh.visible = false;
+        }
+      }
+      for (const e of this.enemies) {
+        if (e.active && e.typeKey === 'mine' && Math.hypot(e.x - this.px, e.z - this.pz) <= rad) {
+          e.hp = 0;
+          this._killEnemy(e, false);
+        }
+      }
+      this.vfx.spawnImpactRing(this.px, 0.8, this.pz, 0xa855f7, 3.2);
+      const isAr = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
+      this._addFloat3D(this.px, 2.35, this.pz, isAr ? '\ud83d\udee1 \u0646\u0628\u0636\u0629 \u0627\u0644\u0645\u062f\u0631\u0651\u0639\u0629!' : '\ud83d\udee1 JUGGERNAUT PULSE!', '#c084fc', false);
+    }
     if (this.invulnTimer > 0 || this.hitIframes > 0) return;
     this.hitIframes = 0.24;
     if (this.empDomeTimer > 0) raw *= 0.25;
@@ -3336,7 +3359,14 @@ export class Game3D {
                 }
               }
             }
-            if (p.chain > 0 && !p.isShard) {
+            if (this.activeSynergies?.hasThermalShock && (p.chain > 0 || p.spriteKey === 'p3d_05_volt_arc') && (e.slowTimer > 0)) {
+          const tsBonus = Math.round(dmg * (1.25 - 1));
+          if (tsBonus > 0) {
+            e.hp -= tsBonus;
+            this.vfx.spawnSparks(e.x, hitY, e.z, 0x38bdf8, 4);
+          }
+        }
+        if (p.chain > 0 && !p.isShard) {
               this._triggerChainLightning(e.x, e.z, e, dmg, p.chain, p.colorHex);
             }
             if (p.splash > 0 && !p.isShard) {

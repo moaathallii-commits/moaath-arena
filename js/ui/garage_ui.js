@@ -6,7 +6,7 @@
  */
 import { t, localizeName, localizeTier, getLang } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier } from '../config/catalog.js';
+import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier, computeActiveSynergies } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
@@ -34,6 +34,7 @@ export class GarageUI {
     this.selectedItemId = null;
     this.previewRenderer = null;
     this.shellInitialized = false;
+    this.previewNextEvo = false;
   }
 
   enter() {
@@ -78,6 +79,7 @@ export class GarageUI {
    */
   _selectItemSmooth(itemId) {
     this.selectedItemId = itemId;
+    this.previewNextEvo = false;
     document.querySelectorAll('#garage-catalog-area .gear-tile').forEach((tile) => {
       tile.classList.toggle('is-selected', tile.dataset.selectId === itemId);
     });
@@ -100,7 +102,13 @@ export class GarageUI {
     if (!this.selectedItemId) return null;
     const it = IE_REGISTRY.items.get(this.selectedItemId);
     if (!it) return null;
-    return { [it.slot]: it.id };
+    const ov = { [it.slot]: it.id };
+    if (this.previewNextEvo) {
+      const curLv = api.player?.owned?.[it.id]?.level || 1;
+      const nxtLv = getEvolutionTier(curLv).nextEvoLv;
+      ov.__levelOverrides = { [it.id]: Math.max(curLv + 1, nxtLv) };
+    }
+    return ov;
   }
 
   _ensureShell() {
@@ -134,7 +142,13 @@ export class GarageUI {
     const badgeEl = document.getElementById('garage-preview-badge');
     const patEl = document.getElementById('garage-pattern-pill');
     if (badgeEl) {
-      if (sel && !p.owned?.[sel.id]) {
+      if (this.previewNextEvo && sel) {
+        const nxtL = getEvolutionTier(p.owned?.[sel.id]?.level || 1).nextEvoLv;
+        badgeEl.textContent = isAr
+          ? ('\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 \u0627\u0644\u0637\u0648\u0631 \u0627\u0644\u0642\u0627\u062f\u0645 (Lv.' + nxtL + ')')
+          : ('\ud83d\udc41 NEXT EVO PREVIEW (Lv.' + nxtL + ')');
+        badgeEl.classList.add('locked-prev');
+      } else if (sel && !p.owned?.[sel.id]) {
         badgeEl.textContent = `${t('previewLockedTag')}: ${localizeName(sel)}`;
         badgeEl.classList.add('locked-prev');
       } else if (p.activeTestDrive?.itemId) {
@@ -249,6 +263,7 @@ export class GarageUI {
             <span>✨ ${t('evoNextLbl')}: <strong dir="ltr">${evoStepText}</strong></span>
             <span dir="ltr">${lv}/${curEvo.nextEvoLv}</span>
           </div>
+        ${curEvo.evoRank < 25 ? `<button class="btn-next-evo-prev ${this.previewNextEvo ? 'active' : ''}" id="btn-preview-next-evo" type="button">${this.previewNextEvo ? (isAr ? '\u2713 \u0639\u0648\u062f\u0629 \u0644\u0644\u0637\u0648\u0631 \u0627\u0644\u062d\u0627\u0644\u064a' : '\u2713 Back to Current') : (isAr ? '\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 \u0627\u0644\u0637\u0648\u0631 \u0627\u0644\u0642\u0627\u062f\u0645 (Lv.' + curEvo.nextEvoLv + ')' : '\ud83d\udc41 Preview Next Evo (Lv.' + curEvo.nextEvoLv + ')')}</button>` : ''}
           <div class="evo-prog-track"><div class="evo-prog-fill" style="width:${evoPct}%;background:${curEvo.auraHex}"></div></div>
         </div>
       ` : ''}
@@ -257,6 +272,18 @@ export class GarageUI {
           ✦ ${isAr ? (sel.perkAr || sel.perkEn) : (sel.perkEn || sel.perkAr)}
         </div>
       ` : ''}
+      ${(() => {
+        const synLoadout = {
+          car: IE_REGISTRY.getItemSafe(sel.slot === 'car' ? sel.id : p.equipped?.car, 'car'),
+          primary: IE_REGISTRY.getItemSafe(sel.slot === 'primary' ? sel.id : p.equipped?.primary, 'primary'),
+          side: IE_REGISTRY.getItemSafe(sel.slot === 'side' ? sel.id : p.equipped?.side, 'side'),
+          armor: IE_REGISTRY.getItemSafe(sel.slot === 'armor' ? sel.id : p.equipped?.armor, 'armor'),
+          drone: (sel.slot === 'drone' ? sel : (p.equipped?.drone ? IE_REGISTRY.getItemSafe(p.equipped.drone, 'drone') : null))
+        };
+        const syn = computeActiveSynergies(synLoadout);
+        if (!syn.list.length) return '';
+        return '<div class="syn-pills-row">' + syn.list.map((sy) => `<span class="syn-pill" style="border-color:${sy.color};color:${sy.color}" title="${isAr ? sy.descAr : sy.descEn}">${sy.icon} ${isAr ? sy.nameAr : sy.nameEn}</span>`).join('') + '</div>';
+      })()}
 
       <div class="dock-actions-row">
         ${owned ? `
@@ -292,6 +319,15 @@ export class GarageUI {
       const toast = document.getElementById('garage-toast');
       if (toast) { toast.className = `form-msg ${ok ? 'ok' : 'err'}`; toast.textContent = msg; }
     };
+
+    document.getElementById('btn-preview-next-evo')?.addEventListener('click', () => {
+      audio.playClick();
+      this.previewNextEvo = !this.previewNextEvo;
+      this.renderDock();
+      if (this.previewRenderer) {
+        this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride(), this.slot);
+      }
+    });
 
     dock.querySelectorAll('[data-dock-act]').forEach((btn) => {
       btn.addEventListener('click', async () => {

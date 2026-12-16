@@ -59,10 +59,18 @@ export function applyPbrPaintTier(targetRoot, subTier = 0, accentHex = 0x38bdf8,
   const emHex = p.tintHex || accentHex || 0x38bdf8;
   targetRoot.traverse((ch) => {
     if (!ch.isMesh || !ch.material || ch.userData?.skipEvoPbr) return;
-    const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+    const isArr = Array.isArray(ch.material);
+    const mats = isArr ? ch.material.slice() : [ch.material];
+    let replaced = false;
     for (let i = 0; i < mats.length; i++) {
-      const m = mats[i];
+      let m = mats[i];
       if (!m || !('roughness' in m) || !('metalness' in m) || m.userData?.skipEvoPbr) continue;
+      if (!m.userData.__evoCloned) {
+        m = m.clone();
+        m.userData = { ...(m.userData || {}), disposable: true, __evoCloned: true };
+        mats[i] = m;
+        replaced = true;
+      }
       if (!m.userData.__origPbr) {
         m.userData.__origPbr = {
           metalness: Number(m.metalness ?? 0.5),
@@ -70,19 +78,21 @@ export function applyPbrPaintTier(targetRoot, subTier = 0, accentHex = 0x38bdf8,
           envMapIntensity: Number(m.envMapIntensity ?? 1.0)
         };
       }
-      const blend = isGlb ? 0.65 : 1.0;
+      const blend = isGlb ? 0.72 : 1.0;
       m.metalness = Math.min(0.98, m.userData.__origPbr.metalness * (1 - blend) + p.metalness * blend);
       m.roughness = Math.max(0.06, m.userData.__origPbr.roughness * (1 - blend) + p.roughness * blend);
-      if ('envMapIntensity' in m) m.envMapIntensity = Math.min(2.0, m.userData.__origPbr.envMapIntensity * p.envMult);
+      if ('envMapIntensity' in m) m.envMapIntensity = Math.min(2.1, m.userData.__origPbr.envMapIntensity * p.envMult);
       if (m.emissive) {
         if (p.emissiveInt > 0) {
           m.emissive.setHex(emHex);
-          m.emissiveIntensity = isGlb ? p.emissiveInt * 0.72 : p.emissiveInt;
+          m.emissiveIntensity = isGlb ? p.emissiveInt * 0.85 : p.emissiveInt;
         } else {
           m.emissiveIntensity = 0;
         }
       }
+      m.needsUpdate = true;
     }
+    if (replaced) ch.material = isArr ? mats : mats[0];
   });
 }
 
@@ -93,8 +103,9 @@ export function attachCarModularEvo(parentGroup, evoInfo, accentHex = 0x38bdf8) 
   const col = evoInfo?.auraHexInt || accentHex || 0x38bdf8;
   const grp = new THREE.Group();
   grp.userData.isEvoModular = true;
+  const evoRank = Math.max(0, Number(evoInfo?.evoRank || 0));
   const anim = { stage, sub, generator: null, omegaRings: [], holoShield: null };
-  if (stage <= 0) return { group: grp, anim };
+  if (evoRank <= 0 && stage <= 0) return { group: grp, anim };
 
   const metalMat = new THREE.MeshStandardMaterial({
     color: sub >= 3 ? 0xfef08a : (sub >= 2 ? 0xe2e8f0 : 0x334155),
@@ -111,6 +122,21 @@ export function attachCarModularEvo(parentGroup, evoInfo, accentHex = 0x38bdf8) 
   glowMat.userData.disposable = true;
   glowMat.userData.skipEvoPbr = true;
 
+  if (evoRank >= 1) {
+    for (const sx of [-0.88, 0.88]) {
+      const trim = new THREE.Mesh(EVO_SHARED.neonStripGeo, glowMat);
+      trim.scale.set(1.0, 0.85, 0.58 + sub * 0.09);
+      trim.position.set(sx, 0.22, 0.12);
+      grp.add(trim);
+    }
+    if (evoRank >= 2 && stage === 0) {
+      const miniWing = new THREE.Mesh(EVO_SHARED.spoilerWingGeo, metalMat);
+      miniWing.scale.set(0.84, 0.85, 0.72);
+      miniWing.position.set(0, 0.94, 1.44);
+      miniWing.rotation.x = 0.12;
+      grp.add(miniWing);
+    }
+  }
   if (stage >= 1) {
     const bumper = new THREE.Mesh(EVO_SHARED.bumperGeo, metalMat);
     bumper.position.set(0, 0.34, -1.78);
@@ -193,8 +219,9 @@ export function attachDroneModularEvo(droneGroup, evoInfo, accentHex = 0x38bdf8)
   const sub = Math.max(0, Math.min(4, Number(evoInfo?.subTier || 0)));
   const col = evoInfo?.auraHexInt || accentHex || 0x38bdf8;
   const grp = new THREE.Group();
+  const evoRank = Math.max(0, Number(evoInfo?.evoRank || 0));
   const anim = { stage, rings: [], holo: null };
-  if (stage <= 0) return { group: grp, anim };
+  if (evoRank <= 0 && stage <= 0) return { group: grp, anim };
 
   const plateMat = new THREE.MeshStandardMaterial({
     color: sub >= 3 ? 0xfef08a : 0x475569, metalness: 0.86, roughness: 0.20,
@@ -207,6 +234,12 @@ export function attachDroneModularEvo(droneGroup, evoInfo, accentHex = 0x38bdf8)
   });
   glowMat.userData.disposable = true;
 
+  if (evoRank >= 1 && stage === 0) {
+    const rEarly = new THREE.Mesh(EVO_SHARED.droneRingGeo, glowMat);
+    rEarly.scale.setScalar(0.76 + sub * 0.05);
+    grp.add(rEarly);
+    anim.rings.push(rEarly);
+  }
   if (stage >= 1) {
     for (const s of [-1, 1]) {
       const p = new THREE.Mesh(EVO_SHARED.dronePlateGeo, plateMat);
