@@ -184,8 +184,9 @@ export class EnvArchitecture3D {
     if (!items || !items.length) return null;
     const im = new THREE.InstancedMesh(geo, mat, items.length);
     im.frustumCulled = false;
-    im.castShadow = Boolean(options.castShadow);
-    im.receiveShadow = Boolean(options.receiveShadow);
+    const allowEnvShadows = Boolean(getGfxPreset()?.shadows) && !options.noShadow && !(mat && mat.isMeshBasicMaterial);
+    im.castShadow = options.castShadow !== undefined ? Boolean(options.castShadow) : allowEnvShadows;
+    im.receiveShadow = options.receiveShadow !== undefined ? Boolean(options.receiveShadow) : allowEnvShadows;
     const d = this._dummy;
     for (let i = 0; i < items.length; i++) {
       const it = items[i];

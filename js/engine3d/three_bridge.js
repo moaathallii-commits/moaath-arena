@@ -36,7 +36,7 @@ export const QUALITY_PRESETS = Object.freeze({
   },
   ultra: {
     id: 'ultra',
-    maxDpr: 1.75,
+    maxDpr: 2.0,
     antialias: true,
     shadows: true,
     shadowMapSize: 2048,

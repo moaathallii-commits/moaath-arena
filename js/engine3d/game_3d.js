@@ -280,7 +280,7 @@ export class Game3D {
     this.scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xffffff, 1.65);
-    this.sunLight.position.set(14, 28, 12);
+    this.sunLight.position.set(21, 18.5, 11);
     this.sunLight.castShadow = this.quality.shadows;
     this.sunLight.shadow.mapSize.set(this.quality.shadowMapSize, this.quality.shadowMapSize);
     this.sunLight.shadow.camera.left = -12;
@@ -289,8 +289,9 @@ export class Game3D {
     this.sunLight.shadow.camera.bottom = -48;
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 96;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.04;
+    this.sunLight.shadow.bias = -0.00035;
+    this.sunLight.shadow.normalBias = 0.032;
+    this.sunLight.shadow.radius = 2.0;
     this.scene.add(this.sunLight);
 
     // v3.1.0 (#310): Dedicated Back Rim Light separates metallic car & boss silhouettes from road
@@ -2509,9 +2510,23 @@ export class Game3D {
       shakeY = (Math.random() - 0.5) * m * 0.65;
       shakeZ = (this.shakeDirZ || 0) * m * 0.45;
     }
+    const lookAheadX = Math.max(-0.55, Math.min(0.55, (this.pvx || 0) * 0.055));
     this.camera.position.set(this.camera.position.x + shakeX, 18.2 + shakeY, 22.8 + shakeZ);
-    this.camera.lookAt(this.camera.position.x * 0.50, 0.4, -7.5);
-    this.camera.rotation.z = this.bankAngle * 0.12;
+    this.camera.lookAt(this.camera.position.x * 0.50 + lookAheadX, 0.4, -7.5);
+    const targetRoll = (this.bankAngle || 0) * 0.22 + (this.hittingRailSide ? this.hittingRailSide * 0.038 : 0);
+    this._camRoll = (this._camRoll || 0) + (targetRoll - (this._camRoll || 0)) * Math.min(1, 9.5 * dt);
+    this.camera.rotation.z = this._camRoll;
+
+    // v3.6.0 (#360): Metallic guardrail scrape sparks when rubbing barriers
+    if (this.hittingRailSide && !inBulletTime) {
+      this._railSparkCd = (this._railSparkCd || 0) - dt;
+      if (this._railSparkCd <= 0) {
+        this._railSparkCd = 0.055;
+        const railEdgeX = this.px + this.hittingRailSide * 0.92;
+        this.vfx.spawnSparks(railEdgeX, 0.52, this.pz + 0.15, 0xfbbf24, 3);
+        this.vfx.spawnAsphaltGlow?.(railEdgeX, this.pz, 0xf97316, 0.85, 0.08, 0.34);
+      }
+    }
 
     // Update Floating Texts & Floating Damage Numbers
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {

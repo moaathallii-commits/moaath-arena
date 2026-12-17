@@ -196,6 +196,8 @@ export class Hangar3D {
     this.rig = buildPlayerRig3D(this.loadout, true);
     this.carHolder.add(this.rig.root);
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
+    applyStudioEnvMap(this.renderer, this.scene);
+    if (this.spotLight) this.spotLight.intensity = 3.0;
     if (car) preloadOverchargeSprite(getCarOverchargeProfile(car).ocKey);
   }
 
@@ -219,6 +221,7 @@ export class Hangar3D {
     this.immortalMode = 0;
     this.ocBeamTimer = 0;
     this.ocBeamCol = 0xfacc15;
+    if (!this.contextLost) this.renderer.render(this.scene, this.camera);
   }
 
   _addGarageDmg(x, y, z, amount, kind = 'normal') {

@@ -20,6 +20,7 @@
 import { THREE, loadTexture3D, getScorchTexture, getGfxPreset } from './three_bridge.js';
 import { BiomeAtmosphere3D } from './biome_shaders.js';
 import { EnvArchitecture3D } from './env_kit_loader.js';
+import { SkyDome3D } from './sky_dome.js';
 
 export const ROAD_HALF_W = 5.4;
 export const LANE_CENTERS_3D = Object.freeze([-3.85, -1.28, 1.28, 3.85]);
@@ -428,6 +429,7 @@ export class Road3D {
     this.pbrManifest = null;
     this._loadPbrManifest();
     this.atmosphere = new BiomeAtmosphere3D(this.scene);
+    this.skyDome = new SkyDome3D(this.scene);
     this.envArch = new EnvArchitecture3D(this.scene);
     this.currentChapterNum = 1;
     this.viaductPiers = [];
@@ -500,6 +502,7 @@ export class Road3D {
       const rx = side * (ROAD_HALF_W + 0.22);
       const beam = new THREE.Mesh(beamGeo, steelMat);
       beam.position.set(rx, 0.46, -68);
+      beam.castShadow = true; beam.receiveShadow = true;
       this.group.add(beam);
       const accent = new THREE.Mesh(accentGeo, this.railAccentMat);
       accent.position.set(rx - side * 0.16, 0.58, -68);
@@ -515,6 +518,7 @@ export class Road3D {
       for (const side of [-1, 1]) {
         const p = new THREE.Mesh(postGeo, postMat);
         p.position.set(side * (ROAD_HALF_W + 0.35), 0.44, 0);
+        p.castShadow = true;
         row.add(p);
         const st = new THREE.Mesh(studGeo, this.railAccentMat);
         st.position.set(side * (ROAD_HALF_W - 0.04), 0.08, 0);
@@ -542,12 +546,14 @@ export class Road3D {
         const baseX = side * (ROAD_HALF_W + 1.35);
         const pil = new THREE.Mesh(pilGeo, silverMat);
         pil.position.set(baseX, 4.1, 0); pil.rotation.z = side * 0.10;
+        pil.castShadow = true;
         g.add(pil);
         const strip = new THREE.Mesh(stripGeo, glowMat);
         strip.position.set(baseX - side * 0.28, 3.9, 0); strip.rotation.z = side * 0.10;
         g.add(strip);
         const arm = new THREE.Mesh(armGeo, darkMat);
         arm.position.set(baseX - side * 1.05, 8.1, 0); arm.rotation.z = side * -0.18;
+        arm.castShadow = true;
         g.add(arm);
         const lamp = new THREE.Mesh(lampGeo, goldMat);
         lamp.position.set(baseX - side * 1.55, 7.9, 0);
@@ -983,7 +989,8 @@ export class Road3D {
     this.scene.background = new THREE.Color(theme.skyColor);
     this.scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
 
-    if (lights?.sun) { lights.sun.color.setHex(theme.sunColor); lights.sun.intensity = theme.sunIntensity; }
+    if (lights?.sun) { lights.sun.color.setHex(theme.sunColor); lights.sun.intensity = theme.sunIntensity * 1.24; }
+    this.skyDome?.applyChapter(chapterNum, theme);
     if (lights?.rim) {
       lights.rim.color.setHex(theme.railAccent || 0x38bdf8);
       lights.rim.intensity = chapterNum >= 15 ? 1.45 : 1.15;
@@ -991,7 +998,7 @@ export class Road3D {
     if (lights?.hemi) {
       lights.hemi.color.setHex(theme.hemiSky);
       lights.hemi.groundColor.setHex(theme.hemiGround);
-      lights.hemi.intensity = theme.hemiIntensity;
+      lights.hemi.intensity = theme.hemiIntensity * 0.68;
     }
 
     const sc = theme.scenery;
@@ -1034,7 +1041,7 @@ export class Road3D {
       this.roadRoughTex  = pbr.rgh ? loadTexture3D(pbr.rgh, { repeat: true, repeatX: 1, repeatY: 12, linear: true }) : null;
       this.roadEmissiveTex = pbr.emi ? loadTexture3D(pbr.emi, { repeat: true, repeatX: 1, repeatY: 12 }) : null;
       this.roadMat.normalMap = this.roadNormalTex;
-      const nSc = pbr.wet ? 0.56 : 0.40;
+      const nSc = pbr.wet ? 0.52 : 0.36;
       this.roadMat.normalScale = new THREE.Vector2(nSc, nSc);
       this.roadMat.roughnessMap = this.roadRoughTex;
       this.roadMat.emissiveMap = this.roadEmissiveTex;
@@ -1096,6 +1103,7 @@ export class Road3D {
     if (this.roadRoughTex) this.roadRoughTex.offset.y = rOff;
     if (this.roadEmissiveTex) this.roadEmissiveTex.offset.y = rOff;
     this.atmosphere?.update(dt, worldSpeed);
+    this.skyDome?.update(dt, worldSpeed);
     this.envArch?.update(dt, worldSpeed);
     if (this.viaductGroup?.visible) {
       for (const vp of this.viaductPiers) {

@@ -932,12 +932,17 @@ export class Vfx3D {
       const rMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
       const fMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
       const fMesh = new THREE.Mesh(retFillGeo, fMat);
-      rGrp.add(new THREE.Mesh(retRingGeo, rMat), fMesh);
+      const innerRingGeo = new THREE.RingGeometry(1.38, 1.56, 24);
+      innerRingGeo.rotateX(-Math.PI / 2);
+      const innerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const innerRing = new THREE.Mesh(innerRingGeo, innerMat);
+      innerRing.position.y = 0.02;
+      rGrp.add(new THREE.Mesh(retRingGeo, rMat), fMesh, innerRing);
       rGrp.visible = false;
       this.group.add(rGrp);
 
       pool.push({
-        active: false, shell, sMat, reticle: rGrp, rMat, fMat, fMesh,
+        active: false, shell, sMat, reticle: rGrp, rMat, fMat, fMesh, innerRing, innerMat,
         sx: 0, sz: 0, tx: 0, tz: 0, age: 0, flightSec: 0.95,
         damage: 22, colorHex: 0xf97316, onImpact: null
       });
@@ -2063,8 +2068,15 @@ export class Vfx3D {
         const cz = em.sz + (em.tz - em.sz) * t;
         const cy = 1.6 + Math.sin(t * Math.PI) * 11.5;
         em.shell.position.set(cx, cy, cz);
-        em.fMesh.scale.setScalar(0.15 + t * 0.85);
-        em.rMat.opacity = 0.55 + Math.abs(Math.sin(performance.now() * 0.025)) * 0.40;
+        const fillS = 0.12 + t * 0.88;
+        em.fMesh.scale.setScalar(fillS);
+        em.fMat.opacity = 0.18 + t * 0.34;
+        if (em.innerRing && em.innerMat) {
+          em.innerRing.scale.setScalar(fillS);
+          em.innerMat.color.setHex(t > 0.76 ? 0xff1e42 : 0xfef08a);
+          em.innerMat.opacity = t > 0.76 ? (0.65 + Math.abs(Math.sin(performance.now() * 0.055)) * 0.35) : 0.88;
+        }
+        em.rMat.opacity = 0.62 + Math.abs(Math.sin(performance.now() * (t > 0.75 ? 0.05 : 0.025))) * 0.38;
         em.reticle.rotation.y += 2.6 * dt;
         if (t >= 1) {
           em.active = false;
