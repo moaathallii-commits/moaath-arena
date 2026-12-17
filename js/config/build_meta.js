@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '3.6.0',
-  versionCode: 360,
+  versionName: '3.6.1',
+  versionCode: 361,
   flavor: 'direct',
-  cacheTag: 'ie-v3.6.0-b360',
-  engine: 'three-3d-aaa-shadows-skydome-2k-v360',
-  builtAt: '2026-12-17T19:48:53.633Z'
+  cacheTag: 'ie-v3.6.1-b361',
+  engine: 'three-3d-sculpted-envkits-v361',
+  builtAt: '2026-12-17T21:25:28.951Z'
 });

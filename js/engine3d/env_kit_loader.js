@@ -13,6 +13,9 @@
  * - Plug-and-play ready for future .glb kits in assets/models/env_kits/.
  */
 import { THREE, getGfxPreset, getMaxAnisotropy } from './three_bridge.js';
+import { modelLoader } from './model_loader.js';
+
+const _glbKitPartsCache = new Map();
 
 const ROAD_HALF_W = 5.4;
 const CORRIDOR_MIN_Z = -168;
@@ -114,6 +117,7 @@ export class EnvArchitecture3D {
     this.flyers = [];        // Upper-tier passing aircraft/shuttles
     this.lowerMovers = [];   // Lower-tier traffic streaks / warships
     this.time = 0;
+    this._buildToken = 0;
 
     // Shared base geometries (disposed only on destroy)
     this.geos = {
@@ -156,6 +160,7 @@ export class EnvArchitecture3D {
   }
 
   clear() {
+    this._buildToken = (this._buildToken || 0) + 1;
     while (this.root.children.length > 0) {
       const ch = this.root.children[0];
       this.root.remove(ch);
@@ -208,6 +213,69 @@ export class EnvArchitecture3D {
     };
     this.batches.push(rec);
     return rec;
+  }
+
+    _extractNormalizedGlbParts(modelId, rawScene) {
+    if (_glbKitPartsCache.has(modelId)) return _glbKitPartsCache.get(modelId);
+    rawScene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(rawScene);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const hNorm = Math.max(size.y, 0.001);
+    const invH = 1.0 / hNorm;
+    const normMat = new THREE.Matrix4()
+      .makeScale(invH, invH, invH)
+      .multiply(new THREE.Matrix4().makeTranslation(-center.x, -box.min.y, -center.z));
+
+    const parts = [];
+    rawScene.traverse((ch) => {
+      if (!ch.isMesh || !ch.geometry) return;
+      const g = ch.geometry.clone();
+      g.applyMatrix4(ch.matrixWorld);
+      g.applyMatrix4(normMat);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const mat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+      if (mat) parts.push({ geometry: g, material: mat });
+    });
+    _glbKitPartsCache.set(modelId, parts);
+    return parts;
+  }
+
+  _scheduleGlbKit(modelId, placements, options = {}) {
+    if (!placements || !placements.length) return;
+    const tok = this._buildToken;
+    const mount = (rawScene) => {
+      if (!rawScene || tok !== this._buildToken) return;
+      const parts = this._extractNormalizedGlbParts(modelId, rawScene);
+      if (!parts || !parts.length) return;
+      for (const part of parts) {
+        this._addBatch(part.geometry, part.material, placements, {
+          speedMult: options.speedMult ?? 1.0,
+          minZ: options.minZ,
+          maxZ: options.maxZ,
+          hideNearZ: options.hideNearZ ?? null,
+          noShadow: options.noShadow
+        });
+      }
+      if (Array.isArray(options.replaceBatches)) {
+        for (const rec of options.replaceBatches) {
+          if (rec && rec.mesh) rec.mesh.visible = false;
+        }
+      }
+    };
+
+    const cachedUrl = modelLoader.getModelUrl('env_kits', modelId);
+    if (cachedUrl && modelLoader.rawCache.has(cachedUrl)) {
+      mount(modelLoader.rawCache.get(cachedUrl));
+      return;
+    }
+
+    modelLoader.loadManifest()
+      .then(() => modelLoader.preload('env_kits', modelId))
+      .then((raw) => mount(raw))
+      .catch(() => {});
   }
 
   buildBiome(sceneryType, chapterNum = 1, propDensity = 1.0) {
@@ -280,13 +348,40 @@ export class EnvArchitecture3D {
           trims.push({ x: 0, y: 13.3, z, sx: 24.8, sy: 0.24, sz: 3.0 });
         }
       }
-      this._addBatch(this.geos.box, facA, towersA);
-      this._addBatch(this.geos.box, facB, towersB);
-      this._addBatch(this.geos.box, steelDark, crowns);
-      this._addBatch(this.geos.box, trimMat, trims);
-      this._addBatch(this.geos.cyl, steelLight, spires);
-      this._addBatch(this.geos.box, beaconMat, beacons);
+      const bTowersA = this._addBatch(this.geos.box, facA, towersA);
+      const bTowersB = this._addBatch(this.geos.box, facB, towersB);
+      const bCrowns = this._addBatch(this.geos.box, steelDark, crowns);
+      const bTrims = this._addBatch(this.geos.box, trimMat, trims);
+      const bSpires = this._addBatch(this.geos.cyl, steelLight, spires);
+      const bBeacons = this._addBatch(this.geos.box, beaconMat, beacons);
       this._addBatch(this.geos.box, steelDark, skyBridges, { hideNearZ: -16 });
+
+      if (!isRuins) {
+        const glbTA = [], glbTB = [], glbBill = [], glbHeli = [];
+        let gIdx = 0;
+        for (let z = CORRIDOR_MAX_Z - 4; z >= CORRIDOR_MIN_Z; z -= step * 2) {
+          gIdx++;
+          for (const side of [-1, 1]) {
+            const hA = 26 + ((gIdx * 5 + (side > 0 ? 2 : 0)) % 4) * 5.0;
+            const bx = side * (ROAD_HALF_W + 10.5 + (gIdx % 2) * 3.0);
+            const rotY = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+            if ((gIdx + (side > 0 ? 1 : 0)) % 2 === 0) {
+              glbTA.push({ x: bx, y: -6.0, z, sx: hA, sy: hA, sz: hA, ry: rotY });
+            } else {
+              glbTB.push({ x: bx, y: -6.0, z, sx: hA, sy: hA, sz: hA, ry: rotY });
+            }
+            if (gIdx % 2 === 0) {
+              glbBill.push({ x: side * (ROAD_HALF_W + 5.8), y: -2.0, z: z - step * 0.9, sx: 14.5, sy: 14.5, sz: 14.5, ry: rotY });
+            } else {
+              glbHeli.push({ x: side * (ROAD_HALF_W + 8.6), y: -1.5, z: z - step * 0.9, sx: 9.5, sy: 9.5, sz: 9.5, ry: rotY });
+            }
+          }
+        }
+        this._scheduleGlbKit('env_neon_tower_a', glbTA, { replaceBatches: [bTowersA, bCrowns, bSpires, bBeacons] });
+        this._scheduleGlbKit('env_neon_tower_b', glbTB, { replaceBatches: [bTowersB, bTrims] });
+        this._scheduleGlbKit('env_neon_billboard', glbBill);
+        this._scheduleGlbKit('env_neon_helipad', glbHeli);
+      }
 
       // LOWER TIER (y = -11.0): Moving Neon Lower-City Traffic Light Streaks!
       if (!isMed && !isRuins) {
@@ -327,11 +422,35 @@ export class EnvArchitecture3D {
           bands.push({ x: 0, y: 13.2, z, sx: 18.0, sy: 0.22, sz: 1.6 });
         }
       }
-      this._addBatch(this.geos.box, cliffMat, mesas);
-      this._addBatch(this.geos.cyl, siloMat, silos);
-      this._addBatch(this.geos.box, goldBand, bands);
-      this._addBatch(this.geos.taperCyl, steelDark, towers);
+      const bMesas = this._addBatch(this.geos.box, cliffMat, mesas);
+      const bSilos = this._addBatch(this.geos.cyl, siloMat, silos);
+      const bBands = this._addBatch(this.geos.box, goldBand, bands);
+      const bTowers = this._addBatch(this.geos.taperCyl, steelDark, towers);
       this._addBatch(this.geos.box, steelLight, pipes, { hideNearZ: -16 });
+
+      const glbMesas = [], glbSilos = [], glbRadars = [], glbBunkers = [];
+      let dIdx = 0;
+      for (let z = CORRIDOR_MAX_Z - 4; z >= CORRIDOR_MIN_Z; z -= step * 2) {
+        dIdx++;
+        for (const side of [-1, 1]) {
+          const mod = (dIdx + (side > 0 ? 1 : 0)) % 4;
+          const rotY = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          if (mod === 0) {
+            const h = 11.5 + (dIdx % 3) * 2.2;
+            glbMesas.push({ x: side * (ROAD_HALF_W + 13.5 + (dIdx % 2) * 3.0), y: -2.2, z, sx: h, sy: h, sz: h, ry: (dIdx % 4) * 0.75 });
+          } else if (mod === 1) {
+            glbSilos.push({ x: side * (ROAD_HALF_W + 9.2), y: -1.4, z, sx: 11.8, sy: 11.8, sz: 11.8, ry: rotY });
+          } else if (mod === 2) {
+            glbRadars.push({ x: side * (ROAD_HALF_W + 8.8), y: -1.2, z, sx: 14.5, sy: 14.5, sz: 14.5, ry: rotY });
+          } else {
+            glbBunkers.push({ x: side * (ROAD_HALF_W + 9.4), y: -1.2, z, sx: 7.4, sy: 7.4, sz: 7.4, ry: rotY });
+          }
+        }
+      }
+      this._scheduleGlbKit('env_desert_mesa', glbMesas, { replaceBatches: [bMesas] });
+      this._scheduleGlbKit('env_desert_silo', glbSilos, { replaceBatches: [bSilos, bBands] });
+      this._scheduleGlbKit('env_desert_radar', glbRadars, { replaceBatches: [bTowers] });
+      this._scheduleGlbKit('env_desert_bunker', glbBunkers);
       if (!isMed) this._buildUpperFlyers(0xf59e0b);
 
     } else if (sceneryType === 'bridge' || sceneryType === 'dam' || sceneryType === 'sky_bridge') {
@@ -363,10 +482,30 @@ export class EnvArchitecture3D {
           crossBeams.push({ x: 0, y: 14.5, z, sx: (ROAD_HALF_W + 2.8) * 2, sy: 1.15, sz: 1.25 });
         }
       }
-      this._addBatch(this.geos.box, towerMat, legs);
+      const bLegs = this._addBatch(this.geos.box, towerMat, legs);
       this._addBatch(this.geos.box, steelLight, crossBeams, { hideNearZ: -16 });
       this._addBatch(this.geos.cyl, steelLight, cables);
       this._addBatch(this.geos.box, glowMat, beacons);
+
+      if (!isSky) {
+        const glbPylons = [], glbCranes = [], glbRigs = [];
+        let oIdx = 0;
+        for (let z = CORRIDOR_MAX_Z - 6; z >= CORRIDOR_MIN_Z; z -= step * 3) {
+          oIdx++;
+          for (const side of [-1, 1]) {
+            const rotY = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+            glbPylons.push({ x: side * (ROAD_HALF_W + 5.4), y: -11.5, z, sx: 28.0, sy: 28.0, sz: 28.0, ry: rotY });
+            if (oIdx % 2 === 0) {
+              glbCranes.push({ x: side * (ROAD_HALF_W + 13.5), y: -9.5, z: z - step * 1.4, sx: 20.5, sy: 20.5, sz: 20.5, ry: rotY });
+            } else {
+              glbRigs.push({ x: side * (ROAD_HALF_W + 21.0), y: -12.0, z: z - step * 1.4, sx: 22.0, sy: 22.0, sz: 22.0, ry: rotY });
+            }
+          }
+        }
+        this._scheduleGlbKit('env_ocean_pylon', glbPylons, { replaceBatches: [bLegs] });
+        this._scheduleGlbKit('env_ocean_crane', glbCranes);
+        this._scheduleGlbKit('env_ocean_rig', glbRigs, { speedMult: 0.72 });
+      }
 
       // LOWER TIER: Sailing Naval Warships on Ocean (Ch 2/9) OR High Cloud Deck (Ch 12/19/24)
       if (isSky) {
@@ -400,11 +539,36 @@ export class EnvArchitecture3D {
           rings.push({ x: 0, y: 13.1, z, sx: 18.0, sy: 0.25, sz: 2.0 });
         }
       }
-      this._addBatch(this.geos.cone6, basaltMat, crags);
-      this._addBatch(this.geos.box, magmaMat, veins);
-      this._addBatch(this.geos.taperCyl, steelDark, stacks);
-      this._addBatch(this.geos.box, magmaMat, rings);
-      this._addBatch(this.geos.box, steelDark, arches, { hideNearZ: -16 });
+      const bCrags = this._addBatch(this.geos.cone6, basaltMat, crags);
+      const bVeins = this._addBatch(this.geos.box, magmaMat, veins);
+      const bStacks = this._addBatch(this.geos.taperCyl, steelDark, stacks);
+      const bRings = this._addBatch(this.geos.box, magmaMat, rings);
+      const bArches = this._addBatch(this.geos.box, steelDark, arches, { hideNearZ: -16 });
+
+      const glbCrags = [], glbSmelters = [], glbGens = [], glbArches = [];
+      let vIdx = 0;
+      for (let z = CORRIDOR_MAX_Z - 4; z >= CORRIDOR_MIN_Z; z -= step * 2) {
+        vIdx++;
+        for (const side of [-1, 1]) {
+          const rotY = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          const mod = (vIdx + (side > 0 ? 1 : 0)) % 3;
+          if (mod === 0) {
+            const h = 13.0 + (vIdx % 3) * 2.5;
+            glbCrags.push({ x: side * (ROAD_HALF_W + 12.2), y: -3.0, z, sx: h, sy: h, sz: h, ry: vIdx * 0.9 });
+          } else if (mod === 1) {
+            glbSmelters.push({ x: side * (ROAD_HALF_W + 11.4), y: -2.0, z, sx: 13.5, sy: 13.5, sz: 13.5, ry: rotY });
+          } else {
+            glbGens.push({ x: side * (ROAD_HALF_W + 10.6), y: -1.8, z, sx: 10.2, sy: 10.2, sz: 10.2, ry: rotY });
+          }
+        }
+        if (vIdx % 3 === 0) {
+          glbArches.push({ x: 0, y: -1.5, z, sx: 16.5, sy: 16.5, sz: 16.5, ry: 0 });
+        }
+      }
+      this._scheduleGlbKit('env_volc_crag', glbCrags, { replaceBatches: [bCrags, bVeins] });
+      this._scheduleGlbKit('env_volc_smelter', glbSmelters, { replaceBatches: [bStacks, bRings] });
+      this._scheduleGlbKit('env_volc_generator', glbGens);
+      this._scheduleGlbKit('env_volc_arch', glbArches, { hideNearZ: -16, replaceBatches: [bArches] });
 
     } else if (sceneryType === 'arctic') {
       const iceMat = this._mat({ color: 0x93c5fd, emissive: 0x0369a1, emissiveIntensity: 0.20, metalness: 0.45, roughness: 0.20, flatShading: true });
@@ -565,9 +729,13 @@ export class EnvArchitecture3D {
       decks.push({ x: sx, y: -8.9, z: sz - 1.5, sx: 2.6, sy: 2.4, sz: 5.0 });
       lights.push({ x: sx, y: -7.5, z: sz - 1.5, sx: 1.2, sy: 0.25, sz: 0.6 });
     }
-    this._addBatch(this.geos.box, hullMat, hulls, { speedMult: 0.65 });
-    this._addBatch(this.geos.box, deckMat, decks, { speedMult: 0.65 });
-    this._addBatch(this.geos.box, glowMat, lights, { speedMult: 0.65 });
+    const bHulls = this._addBatch(this.geos.box, hullMat, hulls, { speedMult: 0.65 });
+    const bDecks = this._addBatch(this.geos.box, deckMat, decks, { speedMult: 0.65 });
+    const bLights = this._addBatch(this.geos.box, glowMat, lights, { speedMult: 0.65 });
+    const glbShips = hulls.map((h, idx) => ({
+      x: h.x, y: -11.4, z: h.z, sx: 9.2, sy: 9.2, sz: 9.2, ry: idx % 2 === 0 ? 0 : Math.PI
+    }));
+    this._scheduleGlbKit('env_ocean_warship', glbShips, { speedMult: 0.65, replaceBatches: [bHulls, bDecks, bLights] });
   }
 
   _buildCloudLayers(hexCol) {
