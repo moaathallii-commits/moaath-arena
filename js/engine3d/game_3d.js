@@ -262,6 +262,18 @@ export class Game3D {
     this.scene.add(this.rimLight);
 
     this.postFx = new PostFxPipeline(this.renderer, this.scene, this.camera, this.quality);
+    bus.on('gfx:quality_changed', (preset) => {
+      this.quality = preset || getGfxPreset();
+      this.renderer.shadowMap.enabled = Boolean(this.quality.shadows);
+      this.sunLight.castShadow = Boolean(this.quality.shadows);
+      if (this.sunLight.shadow) {
+        this.sunLight.shadow.mapSize.set(this.quality.shadowMapSize, this.quality.shadowMapSize);
+        this.sunLight.shadow.map?.dispose?.();
+        this.sunLight.shadow.map = null;
+      }
+      this.postFx?.setQuality(this.quality);
+      this.resize();
+    });
     this._lastRenderDt = 0.016;
 
     this.road = new Road3D(this.scene);
@@ -700,7 +712,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId)]);
+    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId)]), new Promise((r) => setTimeout(r, 1600))]);
     this._clearEntities();
     this.resize();
 
@@ -761,7 +773,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, null)]);
+    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, null)]), new Promise((r) => setTimeout(r, 1600))]);
     this._clearEntities();
     this.resize();
 
@@ -821,7 +833,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, rbCfg.id)]);
+    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, rbCfg.id)]), new Promise((r) => setTimeout(r, 1600))]);
     this._clearEntities();
     this.resize();
 

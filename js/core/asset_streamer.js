@@ -149,7 +149,14 @@ class AssetStreamer {
       for (const base of bases) {
         const remoteUrl = base + clean + (meta.hash ? `?v=${meta.hash}` : '');
         try {
-          const r = await fetch(remoteUrl, { mode: 'cors', cache: 'default' });
+          const ctrl = new AbortController();
+          const tmr = setTimeout(() => ctrl.abort(), 6500);
+          let r = null;
+          try {
+            r = await fetch(remoteUrl, { mode: 'cors', cache: 'default', signal: ctrl.signal });
+          } finally {
+            clearTimeout(tmr);
+          }
           if (r.ok) { fetchedRes = r; break; }
         } catch {}
       }

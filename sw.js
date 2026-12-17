@@ -1,5 +1,5 @@
 /* Infinite Evolution Service Worker -- Lite APK + Persistent Progressive Asset Streaming (v2.5.9 #244) */
-const CACHE_VERSION = 'ie-v3.1.0-b310';
+const CACHE_VERSION = 'ie-v3.2.0-b320';
 const REMOTE_ASSETS_CACHE = 'ie-remote-assets-v1';
 const REMOTE_CDN_BASES = [
   'https://cdn.jsdelivr.net/gh/moaathallii-commits/moaath-arena@main/',
@@ -39,6 +39,8 @@ const CORE_SHELL = [
   './js/engine/audio_synth.js',
   './js/engine3d/three_bridge.js',
   './js/engine3d/post_fx.js',
+  './js/engine3d/biome_shaders.js',
+  './assets/roads/pbr_manifest.json',
   './vendor/three/postprocessing/EffectComposer.js',
   './vendor/three/postprocessing/RenderPass.js',
   './vendor/three/postprocessing/UnrealBloomPass.js',

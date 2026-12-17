@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 310;
+const MIN_VERSION_CODE = 320;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '3.1.0';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '3.2.0';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -215,7 +215,12 @@ const CORE_GLB_KEEP = new Set([
 ]);
 const CORE_ROADS_KEEP = new Set([
   'assets/roads/road_01_desert.webp',
-  'assets/roads/road_14_orbital_highway.webp'
+  'assets/roads/road_01_desert_nrm.webp',
+  'assets/roads/road_01_desert_rgh.webp',
+  'assets/roads/road_14_orbital_highway.webp',
+  'assets/roads/road_14_orbital_highway_nrm.webp',
+  'assets/roads/road_14_orbital_highway_rgh.webp',
+  'assets/roads/road_14_orbital_highway_emi.webp'
 ]);
 const CORE_STORY_KEEP = new Set([
   'assets/story/story_act_01_portrait.webp'
@@ -328,7 +333,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-aaa-pbr-postfx-v310',`,
+  `  engine: 'three-3d-pbr-roads-weather-v320',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

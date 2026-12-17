@@ -839,7 +839,7 @@ export class AppUI {
         return;
       }
     }
-    try { const stCh = Math.ceil(stageNum / STAGES_PER_CHAPTER), stSub = ((stageNum - 1) % STAGES_PER_CHAPTER) + 1; const preBoss = stSub === STAGES_PER_CHAPTER ? IE_REGISTRY.getChapterSafe(stCh)?.bossId : null; await import('../engine3d/model_loader.js').then((m) => m.modelLoader.preloadLoadout(api.player?.equipped || {}, preBoss)); } catch {} // Preload before hiding lobby
+    try { const stCh = Math.ceil(stageNum / STAGES_PER_CHAPTER), stSub = ((stageNum - 1) % STAGES_PER_CHAPTER) + 1; const preBoss = stSub === STAGES_PER_CHAPTER ? IE_REGISTRY.getChapterSafe(stCh)?.bossId : null; await Promise.race([import('../engine3d/model_loader.js').then((m) => m.modelLoader.preloadLoadout(api.player?.equipped || {}, preBoss)), new Promise((r) => setTimeout(r, 1400))]); } catch {} // Preload before hiding lobby
     this.garageUI.leave(); this._destroyHangar();
     document.getElementById('shell-ui')?.classList.add('hidden'); document.getElementById('game-stage')?.classList.remove('hidden');
     this.game.clearFrame(); this.hud.resetForStage(stageNum); this.hud.show();

@@ -103,7 +103,7 @@ export class PostFxPipeline {
         Math.max(2, Math.round(this.height * this.dpr)),
         {
           type: THREE.HalfFloatType,
-          samples: this.quality.id === 'ultra' ? 2 : 0
+          samples: 0
         }
       );
 
@@ -119,9 +119,9 @@ export class PostFxPipeline {
       const bloomH = Math.max(64, Math.round(this.height * (isUltra ? 0.65 : 0.50)));
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(bloomW, bloomH),
-        isUltra ? 0.44 : 0.34,
-        isUltra ? 0.52 : 0.42,
-        1.06
+        isUltra ? 0.42 : 0.30,
+        isUltra ? 0.48 : 0.38,
+        0.96
       );
       this.composer.addPass(this.bloomPass);
 

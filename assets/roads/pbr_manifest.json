@@ -1,0 +1,158 @@
+{
+  "road_01_desert": {
+    "nrm": "assets/roads/road_01_desert_nrm.webp",
+    "rgh": "assets/roads/road_01_desert_rgh.webp",
+    "emi": null,
+    "wet": false
+  },
+  "road_02_sea_bridge": {
+    "nrm": "assets/roads/road_02_sea_bridge_nrm.webp",
+    "rgh": "assets/roads/road_02_sea_bridge_rgh.webp",
+    "emi": null,
+    "wet": true
+  },
+  "road_03_neon_night": {
+    "nrm": "assets/roads/road_03_neon_night_nrm.webp",
+    "rgh": "assets/roads/road_03_neon_night_rgh.webp",
+    "emi": "assets/roads/road_03_neon_night_emi.webp",
+    "wet": true
+  },
+  "road_04_volcanic_ind": {
+    "nrm": "assets/roads/road_04_volcanic_ind_nrm.webp",
+    "rgh": "assets/roads/road_04_volcanic_ind_rgh.webp",
+    "emi": "assets/roads/road_04_volcanic_ind_emi.webp",
+    "wet": false
+  },
+  "road_05_arctic_ice": {
+    "nrm": "assets/roads/road_05_arctic_ice_nrm.webp",
+    "rgh": "assets/roads/road_05_arctic_ice_rgh.webp",
+    "emi": null,
+    "wet": false
+  },
+  "road_06_mountain_tunnel": {
+    "nrm": "assets/roads/road_06_mountain_tunnel_nrm.webp",
+    "rgh": "assets/roads/road_06_mountain_tunnel_rgh.webp",
+    "emi": null,
+    "wet": false
+  },
+  "road_07_military_runway": {
+    "nrm": "assets/roads/road_07_military_runway_nrm.webp",
+    "rgh": "assets/roads/road_07_military_runway_rgh.webp",
+    "emi": null,
+    "wet": false
+  },
+  "road_08_rainy_jungle": {
+    "nrm": "assets/roads/road_08_rainy_jungle_nrm.webp",
+    "rgh": "assets/roads/road_08_rainy_jungle_rgh.webp",
+    "emi": null,
+    "wet": true
+  },
+  "road_09_mega_dam": {
+    "nrm": "assets/roads/road_09_mega_dam_nrm.webp",
+    "rgh": "assets/roads/road_09_mega_dam_rgh.webp",
+    "emi": null,
+    "wet": true
+  },
+  "road_10_ruined_city": {
+    "nrm": "assets/roads/road_10_ruined_city_nrm.webp",
+    "rgh": "assets/roads/road_10_ruined_city_rgh.webp",
+    "emi": null,
+    "wet": false
+  },
+  "road_11_reactor_road": {
+    "nrm": "assets/roads/road_11_reactor_road_nrm.webp",
+    "rgh": "assets/roads/road_11_reactor_road_rgh.webp",
+    "emi": "assets/roads/road_11_reactor_road_emi.webp",
+    "wet": false
+  },
+  "road_12_sky_bridge": {
+    "nrm": "assets/roads/road_12_sky_bridge_nrm.webp",
+    "rgh": "assets/roads/road_12_sky_bridge_rgh.webp",
+    "emi": null,
+    "wet": false
+  },
+  "road_13_lava_rift": {
+    "nrm": "assets/roads/road_13_lava_rift_nrm.webp",
+    "rgh": "assets/roads/road_13_lava_rift_rgh.webp",
+    "emi": "assets/roads/road_13_lava_rift_emi.webp",
+    "wet": false
+  },
+  "road_14_orbital_highway": {
+    "nrm": "assets/roads/road_14_orbital_highway_nrm.webp",
+    "rgh": "assets/roads/road_14_orbital_highway_rgh.webp",
+    "emi": "assets/roads/road_14_orbital_highway_emi.webp",
+    "wet": false
+  },
+  "road_15_asteroid_belt": {
+    "nrm": "assets/roads/road_15_asteroid_belt_nrm.webp",
+    "rgh": "assets/roads/road_15_asteroid_belt_rgh.webp",
+    "emi": "assets/roads/road_15_asteroid_belt_emi.webp",
+    "wet": false
+  },
+  "road_16_dark_moon": {
+    "nrm": "assets/roads/road_16_dark_moon_nrm.webp",
+    "rgh": "assets/roads/road_16_dark_moon_rgh.webp",
+    "emi": "assets/roads/road_16_dark_moon_emi.webp",
+    "wet": false
+  },
+  "road_17_plasma_nebula": {
+    "nrm": "assets/roads/road_17_plasma_nebula_nrm.webp",
+    "rgh": "assets/roads/road_17_plasma_nebula_rgh.webp",
+    "emi": "assets/roads/road_17_plasma_nebula_emi.webp",
+    "wet": false
+  },
+  "road_18_ship_graveyard": {
+    "nrm": "assets/roads/road_18_ship_graveyard_nrm.webp",
+    "rgh": "assets/roads/road_18_ship_graveyard_rgh.webp",
+    "emi": "assets/roads/road_18_ship_graveyard_emi.webp",
+    "wet": false
+  },
+  "road_19_solar_bridge": {
+    "nrm": "assets/roads/road_19_solar_bridge_nrm.webp",
+    "rgh": "assets/roads/road_19_solar_bridge_rgh.webp",
+    "emi": "assets/roads/road_19_solar_bridge_emi.webp",
+    "wet": false
+  },
+  "road_20_black_hole": {
+    "nrm": "assets/roads/road_20_black_hole_nrm.webp",
+    "rgh": "assets/roads/road_20_black_hole_rgh.webp",
+    "emi": "assets/roads/road_20_black_hole_emi.webp",
+    "wet": false
+  },
+  "road_21_quantum_crystal": {
+    "nrm": "assets/roads/road_21_quantum_crystal_nrm.webp",
+    "rgh": "assets/roads/road_21_quantum_crystal_rgh.webp",
+    "emi": "assets/roads/road_21_quantum_crystal_emi.webp",
+    "wet": true
+  },
+  "road_22_iron_cloning": {
+    "nrm": "assets/roads/road_22_iron_cloning_nrm.webp",
+    "rgh": "assets/roads/road_22_iron_cloning_rgh.webp",
+    "emi": "assets/roads/road_22_iron_cloning_emi.webp",
+    "wet": false
+  },
+  "road_23_inverted_dim": {
+    "nrm": "assets/roads/road_23_inverted_dim_nrm.webp",
+    "rgh": "assets/roads/road_23_inverted_dim_rgh.webp",
+    "emi": "assets/roads/road_23_inverted_dim_emi.webp",
+    "wet": false
+  },
+  "road_24_royal_storm": {
+    "nrm": "assets/roads/road_24_royal_storm_nrm.webp",
+    "rgh": "assets/roads/road_24_royal_storm_rgh.webp",
+    "emi": "assets/roads/road_24_royal_storm_emi.webp",
+    "wet": true
+  },
+  "road_25_rift_throne": {
+    "nrm": "assets/roads/road_25_rift_throne_nrm.webp",
+    "rgh": "assets/roads/road_25_rift_throne_rgh.webp",
+    "emi": "assets/roads/road_25_rift_throne_emi.webp",
+    "wet": false
+  },
+  "road_raid_colosseum": {
+    "nrm": "assets/roads/road_raid_colosseum_nrm.webp",
+    "rgh": "assets/roads/road_raid_colosseum_rgh.webp",
+    "emi": null,
+    "wet": false
+  }
+}

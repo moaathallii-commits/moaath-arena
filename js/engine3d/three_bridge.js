@@ -3,6 +3,7 @@
  */
 import * as THREE from '../../vendor/three/three.module.min.js';
 import { bus } from '../core/event_bus.js';
+import { assetStreamer } from '../core/asset_streamer.js';
 
 export { THREE };
 
@@ -84,10 +85,12 @@ export function setMaxAnisotropy(val) {
 
 export function loadTexture3D(url, options = {}) {
   if (!url) return null;
-  const key = `${url}|${options.repeat ? 'r' : 'c'}|${options.repeatY || 1}`;
+  const linear = Boolean(options.linear);
+  const key = `${url}|${options.repeat ? 'r' : 'c'}|${options.repeatX || 1}x${options.repeatY || 1}|${linear ? 'lin' : 'srgb'}`;
   if (texCache.has(key)) return texCache.get(key);
-  const tex = texLoader.load(url, (t) => {
-    t.colorSpace = THREE.SRGBColorSpace;
+
+  const applyProps = (t) => {
+    t.colorSpace = linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
     if (options.repeat) {
       t.wrapS = THREE.RepeatWrapping;
       t.wrapT = THREE.RepeatWrapping;
@@ -97,7 +100,28 @@ export function loadTexture3D(url, options = {}) {
     }
     t.anisotropy = _maxAnisotropy;
     t.needsUpdate = true;
-  });
+  };
+
+  const tex = texLoader.load(
+    url,
+    (t) => applyProps(t),
+    undefined,
+    () => {
+      if (assetStreamer.isRemote(url)) {
+        assetStreamer.resolveModelUrl(url).then((blobUrl) => {
+          if (!blobUrl || blobUrl === url) return;
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            tex.image = img;
+            applyProps(tex);
+          };
+          img.src = blobUrl;
+        }).catch(() => {});
+      }
+    }
+  );
+  applyProps(tex);
   texCache.set(key, tex);
   return tex;
 }

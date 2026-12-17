@@ -17,7 +17,8 @@
  * 13) orbital       (Ch 0 & Ch 14) — Cosmic energy arch rings & solar array wings
  * Zero runtime GPU allocations (pooled scorch marks & tire trails).
  */
-import { THREE, loadTexture3D, getScorchTexture } from './three_bridge.js';
+import { THREE, loadTexture3D, getScorchTexture, getGfxPreset } from './three_bridge.js';
+import { BiomeAtmosphere3D } from './biome_shaders.js';
 
 export const ROAD_HALF_W = 5.4;
 export const LANE_CENTERS_3D = Object.freeze([-3.85, -1.28, 1.28, 3.85]);
@@ -420,6 +421,12 @@ export class Road3D {
     this.scrollOffset = 0;
     this.roadTexture = null;
     this.flankTexture = null;
+    this.roadNormalTex = null;
+    this.roadRoughTex = null;
+    this.roadEmissiveTex = null;
+    this.pbrManifest = null;
+    this._loadPbrManifest();
+    this.atmosphere = new BiomeAtmosphere3D(this.scene);
     this.sceneryGroup = new THREE.Group();
     this.group.add(this.sceneryGroup);
     this.sceneryRows = [];
@@ -430,6 +437,13 @@ export class Road3D {
     this._buildGuardrails();
     this._buildGantries();
     this._initDecalPools();
+  }
+
+  _loadPbrManifest() {
+    fetch('assets/roads/pbr_manifest.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j) this.pbrManifest = j; })
+      .catch(() => {});
   }
 
   _buildCoreRoad() {
@@ -954,6 +968,9 @@ export class Road3D {
     this.flankMesh.position.y = (fk === 'ocean' || fk === 'clouds' || sc === 'orbital') ? -2.1 : -0.22;
     this.sidewalkMat.color.setHex(sc === 'desert' ? 0x78553a : (sc === 'volcanic' ? 0x451a1a : (sc === 'arctic' ? 0x64748b : 0x26334d)));
     this.groundMat.needsUpdate = true;
+    const shaderFlank = this.atmosphere?.getFlankMaterialForBiome(sc, chapterNum);
+    this.flankMesh.material = shaderFlank || this.groundMat;
+    this.atmosphere?.configureBiome(sc, chapterNum, theme.railAccent);
 
     this.railAccentMat.color.setHex(theme.railAccent);
     this.railAccentMat.emissive.setHex(theme.railAccent);
@@ -961,11 +978,36 @@ export class Road3D {
 
     this.roadTexture = loadTexture3D(theme.roadAsset, { repeat: true, repeatX: 1, repeatY: 12 });
     this.roadMat.map = this.roadTexture;
-    // Tame noisy purple/neon textures into glossy dark AAA asphalt so projectiles, explosions & coins POP!
+
+    const roadStem = (theme.roadAsset || '').split('/').pop().replace(/\.webp$/i, '');
+    const pbr = this.pbrManifest?.[roadStem] || null;
+    const isMed = getGfxPreset()?.id === 'medium';
+
+    if (pbr && !isMed) {
+      this.roadNormalTex = pbr.nrm ? loadTexture3D(pbr.nrm, { repeat: true, repeatX: 1, repeatY: 12, linear: true }) : null;
+      this.roadRoughTex  = pbr.rgh ? loadTexture3D(pbr.rgh, { repeat: true, repeatX: 1, repeatY: 12, linear: true }) : null;
+      this.roadEmissiveTex = pbr.emi ? loadTexture3D(pbr.emi, { repeat: true, repeatX: 1, repeatY: 12 }) : null;
+      this.roadMat.normalMap = this.roadNormalTex;
+      this.roadMat.normalScale = new THREE.Vector2(pbr.wet ? 0.65 : 0.95, pbr.wet ? 0.65 : 0.95);
+      this.roadMat.roughnessMap = this.roadRoughTex;
+      this.roadMat.emissiveMap = this.roadEmissiveTex;
+      this.roadMat.emissive = new THREE.Color(this.roadEmissiveTex ? 0xffffff : 0x000000);
+      this.roadMat.emissiveIntensity = this.roadEmissiveTex ? 1.28 : 0.0;
+    } else {
+      this.roadNormalTex = null;
+      this.roadRoughTex = null;
+      this.roadEmissiveTex = null;
+      this.roadMat.normalMap = null;
+      this.roadMat.roughnessMap = null;
+      this.roadMat.emissiveMap = null;
+      this.roadMat.emissive = new THREE.Color(0x000000);
+      this.roadMat.emissiveIntensity = 0.0;
+    }
+
     const noisyDark = sc === 'neon_city' || sc === 'reactor' || sc === 'orbital' || chapterNum >= 15;
-    this.roadMat.color.setHex(noisyDark ? 0x7c8ea8 : (sc === 'arctic' ? 0x9ab3c8 : 0xdbe4ef));
-    this.roadMat.roughness = noisyDark ? 0.34 : 0.54;
-    this.roadMat.metalness = noisyDark ? 0.28 : 0.16;
+    this.roadMat.color.setHex(noisyDark ? 0x6f819c : (sc === 'arctic' ? 0x8ea8bf : 0xcbd5e1));
+    this.roadMat.roughness = this.roadRoughTex ? 1.0 : (noisyDark ? 0.34 : 0.56);
+    this.roadMat.metalness = pbr?.wet ? 0.34 : (noisyDark ? 0.28 : 0.16);
     this.roadMat.needsUpdate = true;
 
     this._buildChapterScenery(sc, propDensity);
@@ -1001,7 +1043,12 @@ export class Road3D {
   update(dt, worldSpeed, nitroActive = false) {
     const dz = worldSpeed * dt;
     this.scrollOffset += dz;
-    if (this.roadTexture) this.roadTexture.offset.y = (this.scrollOffset * 0.062) % 1;
+    const rOff = (this.scrollOffset * 0.062) % 1;
+    if (this.roadTexture) this.roadTexture.offset.y = rOff;
+    if (this.roadNormalTex) this.roadNormalTex.offset.y = rOff;
+    if (this.roadRoughTex) this.roadRoughTex.offset.y = rOff;
+    if (this.roadEmissiveTex) this.roadEmissiveTex.offset.y = rOff;
+    this.atmosphere?.update(dt, worldSpeed);
     if (this.flankTexture) this.flankTexture.offset.y = (this.scrollOffset * 0.048) % 1;
     this.railAccentMat.emissiveIntensity = nitroActive ? 1.45 : 0.82;
 
