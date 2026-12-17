@@ -25,7 +25,9 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Pass',
-  'Content-Type': 'application/json; charset=utf-8'
+  'Content-Type': 'application/json; charset=utf-8',
+  'X-Content-Type-Options': 'nosniff',
+  'Cache-Control': 'no-store'
 };
 
 function jsonRes(data, status = 200, extraHeaders = {}) {
@@ -890,7 +892,7 @@ async function handleRequest(request, env) {
       const collectedCoinsRaw = Math.max(0, Math.floor(Number(body.roadCoins || 0)));
       const nearMissCoinsRaw = Math.max(0, Math.floor(Number(body.nearMissCoins || 0)));
       const usedInstantCharges = Math.max(0, Math.min(5, Math.floor(Number(body.usedInstantCharges || 0))));
-      const meters = Math.max(0, Math.floor(Number(body.meters || 0)));
+      const meters = Math.max(0, Math.min(65000, Math.floor(Number(body.meters || 0))));
 
       if (runId) {
         const activeRun = await fbGet(env, `active_runs/${uid}/${runId}`);

@@ -2155,6 +2155,15 @@ export class Game3D {
 
     this.road.update(dt, worldSpeed, this.nitroActive);
     audio.updateEngine(this.nitroActive, timeSlowFactor);
+    audio.updateCombatIntensity?.({
+      feverTier: this.grazeFeverTier || 0,
+      combo: this.combo || 0,
+      hpRatio: this.isPrologue ? 1.0 : (this.hp / Math.max(1, this.maxHp)),
+      bossActive: Boolean(this.boss?.active),
+      slowMo: timeSlowFactor < 0.8 || (this.ultSlowMoTimer || 0) > 0,
+      boostTunnel: (this.boostTunnelTimer || 0) > 0,
+      dt
+    });
 
     // 1. Roll-In Stage Intro
     if (this.introTimer <= 0 && this.evoRunFlashTimer > 0) { this.evoRunFlashTimer -= dt; if (this.evoRunFlashTimer > 0.52) { this.vfx.spawnImpactRing(this.px, 0.95, this.pz, 0xfacc15, 2.2); this.vfx.spawnSparks(this.px, 1.15, this.pz, 0x38bdf8, 10); } }

@@ -4,10 +4,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const ANDROID_DIR = path.join(ROOT, 'android');
 const APP_DIR = path.join(ANDROID_DIR, 'app');
-const MIN_VC = 245;
+const MIN_VC = 300;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = envVc >= MIN_VC ? envVc : MIN_VC;
-const VERSION_NAME = (envVc >= MIN_VC && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '2.6.0';
+const VERSION_NAME = (envVc >= MIN_VC && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '3.0.0';
 const BUILD_FLAVOR = (process.env.BUILD_FLAVOR || 'direct').toLowerCase();
 const APP_NAME = 'تطور لانهائي';
 const SAFE_ADMOB_TEST_ID = 'ca-app-pub-3940256099942544~3347511713';
@@ -25,6 +25,30 @@ if (fs.existsSync(gradlePath)) {
   let gradle = fs.readFileSync(gradlePath, 'utf8');
   gradle = gradle.replace(/versionCode\s+\d+/, `versionCode ${VERSION_CODE}`);
   gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${VERSION_NAME}"`);
+  // v3.0.0 (#300): Permanent Release Keystore auto-wiring for GitHub Actions & local Release builds
+  const ksB64 = (process.env.ANDROID_KEYSTORE_BASE64 || '').trim();
+  const ksFile = path.join(APP_DIR, 'ie-release-v3.keystore');
+  if (ksB64) {
+    fs.writeFileSync(ksFile, Buffer.from(ksB64, 'base64'));
+    console.log('[configure_android] Decoded Release Keystore -> android/app/ie-release-v3.keystore');
+  }
+  if (fs.existsSync(ksFile) && !gradle.includes('ie-release-v3.keystore')) {
+    const signingSnippet = `
+    signingConfigs {
+        release {
+            storeFile file("ie-release-v3.keystore")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: ""
+            keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "ie_release_key"
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: ""
+        }
+    }
+    buildTypes {`;
+    if (/buildTypes\s*\{/.test(gradle)) {
+      gradle = gradle.replace(/buildTypes\s*\{/, signingSnippet);
+      gradle = gradle.replace(/(release\s*\{)/, 'gradle = gradle.replace(/versionName\s+"[^"]+"/, `versionName "${VERSION_NAME}"`);\n            signingConfig signingConfigs.release');
+      console.log('[configure_android] Injected permanent signingConfigs.release into android/app/build.gradle');
+    }
+  }
   fs.writeFileSync(gradlePath, gradle, 'utf8');
   console.log(`[configure_android] Updated build.gradle -> versionCode ${VERSION_CODE}, versionName "${VERSION_NAME}"`);
 }

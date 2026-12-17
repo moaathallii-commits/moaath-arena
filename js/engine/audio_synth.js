@@ -68,6 +68,11 @@ class AudioEngine {
     this.activeMusicGain = null;
     this.desiredMusicKey = 'bgm_menu';
     this.bossMusicMode = false;
+    this.musicFilter = null;
+    this.intensityTier = 0;
+    this._lowHpPulseCd = 0;
+    this._rhythmPulseCd = 0;
+    this._rhythmStep = 0;
 
     this.engineSrc = null;
     this.engineTier = null;
@@ -169,7 +174,12 @@ class AudioEngine {
 
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = this.musicEnabled ? 0.30 : 0;
-      this.musicGain.connect(this.masterComp);
+      this.musicFilter = this.ctx.createBiquadFilter();
+      this.musicFilter.type = 'lowpass';
+      this.musicFilter.frequency.value = 18500;
+      this.musicFilter.Q.value = 0.7;
+      this.musicGain.connect(this.musicFilter);
+      this.musicFilter.connect(this.masterComp);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -521,6 +531,11 @@ class AudioEngine {
     if (!buf && lang !== 'ar') {
       buf = await this._fetchVoiceBuffer(`assets/audio/voices/ar/${relFilename}`);
     }
+    if (!buf && relFilename.startsWith('boss_') && !relFilename.startsWith('boss_default')) {
+      const phTail = relFilename.includes('enrage') ? 'enrage' : 'intro';
+      buf = await this._fetchVoiceBuffer(`assets/audio/voices/${lang}/boss_default__${phTail}.mp3`);
+      if (!buf && lang !== 'ar') buf = await this._fetchVoiceBuffer(`assets/audio/voices/ar/boss_default__${phTail}.mp3`);
+    }
     if (!buf || !this.sfxEnabled || this.appInBackground) return false;
     if (reqId !== this._voiceReqSeq) return false;
 
@@ -533,7 +548,7 @@ class AudioEngine {
         const src = ctx.createBufferSource();
         src.buffer = buf;
         // Crisp arcade radio pacing: tighten overly long 3s-6s lines cleanly without clipping!
-        const voiceRate = buf.duration > 3.2 ? 1.24 : (buf.duration > 2.2 ? 1.16 : 1.05);
+        const voiceRate = 1.0;
         src.playbackRate.value = voiceRate;
         const g = ctx.createGain();
         g.gain.value = volume;
@@ -608,7 +623,13 @@ class AudioEngine {
       'boss_08_hydro_tank', 'boss_09_scrap_rig', 'boss_10_isotope_carrier', 'boss_11_sky_mothership',
       'boss_12_molten_walker', 'boss_13_omega_dreadnought'
     ];
-    const id = known.includes(bossId) ? bossId : 'boss_default';
+    const expKnown = [
+      'boss_14_meteor_crusher', 'boss_15_gravity_weaver', 'boss_16_storm_leviathan',
+      'boss_17_void_reaper', 'boss_18_solar_colossus', 'boss_19_chrono_behemoth',
+      'boss_20_quantum_prism', 'boss_21_iron_matriarch', 'boss_22_rift_phantom',
+      'boss_23_twin_wardens', 'boss_24_rift_emperor'
+    ];
+    const id = (known.includes(bossId) || expKnown.includes(bossId)) ? bossId : 'boss_default';
     const ph = phase === 'enrage' ? 'enrage' : 'intro';
     this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 3800, volume: 1.0 });
   }
@@ -630,7 +651,7 @@ class AudioEngine {
       gain.gain.linearRampToValueAtTime(0.085, now + 0.05);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
       osc.connect(gain);
-      gain.connect(this.masterGain || ctx.destination);
+      gain.connect(this.sfxGain || this.masterComp || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.27);
     } catch {}
@@ -653,10 +674,101 @@ class AudioEngine {
       gain.gain.linearRampToValueAtTime(0.09, now + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
       osc.connect(gain);
-      gain.connect(this.masterGain || ctx.destination);
+      gain.connect(this.sfxGain || this.masterComp || ctx.destination);
       osc.start(now);
       osc.stop(now + 0.09);
     } catch {}
+  }
+
+  _playLowHpHeartbeat() {
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(118, now);
+      osc.frequency.exponentialRampToValueAtTime(54, now + 0.16);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.21);
+
+      const ping = this.ctx.createOscillator();
+      const pg = this.ctx.createGain();
+      ping.type = 'triangle';
+      ping.frequency.setValueAtTime(880, now + 0.14);
+      ping.frequency.exponentialRampToValueAtTime(620, now + 0.26);
+      pg.gain.setValueAtTime(0.001, now + 0.14);
+      pg.gain.linearRampToValueAtTime(0.055, now + 0.16);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      ping.connect(pg);
+      pg.connect(this.sfxGain);
+      ping.start(now + 0.14);
+      ping.stop(now + 0.29);
+    } catch {}
+  }
+
+  _playAdaptiveFeverPulse(tier = 2) {
+    if (!this.musicEnabled || this.appInBackground || !this.ctx || !this.musicGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      const step = (this._rhythmStep++) % 4;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = step === 0 ? 'triangle' : 'sine';
+      const notes = tier >= 3 ? [110, 146.8, 164.8, 220] : [98, 130.8, 146.8, 196];
+      const freq = notes[step];
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.85, now + 0.11);
+      const peak = tier >= 3 ? 0.12 : 0.075;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(g);
+      g.connect(this.musicGain);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    } catch {}
+  }
+
+  updateCombatIntensity({ feverTier = 0, combo = 0, hpRatio = 1, bossActive = false, slowMo = false, boostTunnel = false, dt = 0.016 } = {}) {
+    if (this.appInBackground || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const tier = Math.max(Number(feverTier || 0), combo >= 8 ? 3 : (combo >= 5 ? 2 : (combo >= 3 ? 1 : 0)));
+    this.intensityTier = tier;
+
+    if (this.musicFilter) {
+      const targetHz = slowMo ? 1150 : 18500;
+      this.musicFilter.frequency.setTargetAtTime(targetHz, now, 0.14);
+    }
+    if (this.activeMusicSrc && this.activeMusicKey && this.activeMusicKey !== 'bgm_menu') {
+      const baseRate = bossActive ? 1.05 : 1.0;
+      const feverBoost = Math.min(0.07, tier * 0.016) + (boostTunnel ? 0.04 : 0);
+      const targetRate = slowMo ? 0.84 : (baseRate + feverBoost);
+      this.activeMusicSrc.playbackRate.setTargetAtTime(targetRate, now, 0.22);
+    }
+
+    if (this.musicEnabled && !slowMo && tier >= 2) {
+      this._rhythmPulseCd -= dt;
+      if (this._rhythmPulseCd <= 0) {
+        this._rhythmPulseCd = tier >= 3 ? 0.22 : 0.28;
+        this._playAdaptiveFeverPulse(tier);
+      }
+    }
+
+    if (this.sfxEnabled && hpRatio > 0 && hpRatio <= 0.2) {
+      this._lowHpPulseCd -= dt;
+      if (this._lowHpPulseCd <= 0) {
+        this._lowHpPulseCd = 0.92;
+        this._playLowHpHeartbeat();
+      }
+    } else {
+      this._lowHpPulseCd = Math.min(this._lowHpPulseCd, 0.25);
+    }
   }
 
 }
