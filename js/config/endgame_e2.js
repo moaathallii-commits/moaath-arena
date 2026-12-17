@@ -136,7 +136,7 @@ export function calcRecommendedStageCP(stageNum = 1) {
   const st = Math.max(1, Math.floor(Number(stageNum) || 1));
   const ch = Math.ceil(st / STAGES_PER_CHAPTER);
   const sub = ((st - 1) % STAGES_PER_CHAPTER) + 1;
-  const base = 420 * Math.pow(1.29, ch - 1) * (1 + (sub - 1) * 0.06);
+  const base = 420 * Math.pow(1.29, Math.min(ch - 1, 13)) * Math.pow(1.13, Math.max(0, ch - 14)) * (1 + (sub - 1) * 0.055);
   const bossMult = sub === STAGES_PER_CHAPTER ? 1.18 : (sub === 4 ? 1.06 : 1.0);
   return Math.round((base * bossMult) / 10) * 10;
 }
@@ -192,7 +192,9 @@ export const ACHIEVEMENTS_20 = Object.freeze([
   { id: 'ach_17_evo5',     metric: 'maxItemLevel',   target: 10,   coins: 85,  xp: 90,  titleAr: 'مهندس التطور',   titleEn: 'Evo Engineer',     descAr: 'طوّر أي قطعة في الكراج للمستوى 10',        descEn: 'Upgrade any Garage item to Lv.10' },
   { id: 'ach_18_cmds',     metric: 'cmdOwnedCount',  target: 4,    coins: 100, xp: 100, titleAr: 'قائد الطليعة',   titleEn: 'Vanguard Chief',   descAr: 'افتح 4 قادة في غرفة القادة',               descEn: 'Unlock 4 Commanders' },
   { id: 'ach_19_league',   metric: 'weeklyScore',    target: 5000, coins: 130, xp: 120, titleAr: 'بطل الدوري الذهبي',titleEn: 'Gold Champion',   descAr: 'اجمع 5,000 نقطة في الدوري الأسبوعي',       descEn: 'Reach 5,000 Weekly League Points' },
-  { id: 'ach_20_clan',     metric: 'inClan',         target: 1,    coins: 55,  xp: 70,  titleAr: 'روح العشيرة',    titleEn: 'Clan Vanguard',    descAr: 'انضم إلى عشيرة أو أنشئ عشيرتك الخاصة',     descEn: 'Join or create a Clan' }
+  { id: 'ach_20_clan',     metric: 'inClan',         target: 1,    coins: 55,  xp: 70,  titleAr: 'روح العشيرة',    titleEn: 'Clan Vanguard',    descAr: 'انضم إلى عشيرة أو أنشئ عشيرتك الخاصة',     descEn: 'Join or create a Clan' },
+  { id: 'ach_21_stage140', metric: 'campaignStage', target: 141, coins: 380, xp: 260, titleAr: '\u0631\u0627\u0626\u062f \u0627\u0644\u0635\u062f\u0639 \u0627\u0644\u0639\u0645\u064a\u0642', titleEn: 'Deep Rift Pioneer', descAr: '\u0627\u062c\u062a\u0632 \u0627\u0644\u0645\u062d\u0648\u0631 \u0627\u0644\u0631\u0627\u0628\u0639 (\u0627\u0644\u0641\u0635\u0644 20 \u2014 \u0627\u0644\u0645\u0631\u062d\u0644\u0629 140)', descEn: 'Clear Arc 4 (Chapter 20 - Stage 140)' },
+  { id: 'ach_22_stage175', metric: 'campaignStage', target: 176, coins: 500, xp: 350, titleAr: '\u0642\u0627\u0647\u0631 \u0627\u0644\u0635\u062f\u0639', titleEn: 'Rift Vanquisher', descAr: '\u0623\u0643\u0645\u0644 \u0627\u0644\u0641\u0635\u0644 25 \u0648\u0627\u0647\u0632\u0645 \u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631 \u0627\u0644\u0635\u062f\u0639 (\u0627\u0644\u0645\u0631\u062d\u0644\u0629 175)', descEn: 'Clear Chapter 25 & defeat the Rift Emperor (Stage 175)' }
 ]);
 
 export const ACHIEVEMENT_MAP = new Map(ACHIEVEMENTS_20.map((a) => [a.id, a]));

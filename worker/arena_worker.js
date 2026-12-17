@@ -1463,7 +1463,9 @@ async function handleRequest(request, env) {
           ach_17_evo5: { metric: 'maxItemLevel', target: 10, coins: 85, xp: 90, titleAr: 'مهندس التطور' },
           ach_18_cmds: { metric: 'cmdOwnedCount', target: 4, coins: 100, xp: 100, titleAr: 'قائد الطليعة' },
           ach_19_league: { metric: 'weeklyScore', target: 5000, coins: 130, xp: 120, titleAr: 'بطل الدوري الذهبي' },
-          ach_20_clan: { metric: 'inClan', target: 1, coins: 55, xp: 70, titleAr: 'روح العشيرة' }
+          ach_20_clan: { metric: 'inClan', target: 1, coins: 55, xp: 70, titleAr: 'روح العشيرة' },
+        ach_21_stage140: { metric: 'campaignStage', target: 141, coins: 380, xp: 260, titleAr: '\u0631\u0627\u0626\u062f \u0627\u0644\u0635\u062f\u0639 \u0627\u0644\u0639\u0645\u064a\u0642' },
+        ach_22_stage175: { metric: 'campaignStage', target: 176, coins: 500, xp: 350, titleAr: '\u0642\u0627\u0647\u0631 \u0627\u0644\u0635\u062f\u0639' }
         };
       const def = aMap[id];
       if (!def) return jsonRes({ ok: false, error: 'ACHIEVEMENT_NOT_FOUND' }, 404);

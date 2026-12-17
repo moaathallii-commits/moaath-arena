@@ -129,6 +129,83 @@ export const CHAPTER_THEMES_3D = {
     hemiSky: 0xc084fc, hemiGround: 0x1e1b4b, hemiIntensity: 1.15,
     groundColor: 0x0b0824, railAccent: 0xfacc15,
     roadAsset: 'assets/roads/road_14_orbital_highway.webp', scenery: 'orbital'
+  },
+  15: {
+    skyColor: 0x1c0b0e, fogColor: 0x3b1219, fogNear: 48, fogFar: 162,
+    sunColor: 0xfdba74, sunIntensity: 1.62,
+    hemiSky: 0xfb923c, hemiGround: 0x290c11, hemiIntensity: 1.04,
+    groundColor: 0x1a0b0d, railAccent: 0xf97316,
+    roadAsset: 'assets/roads/road_15_asteroid_belt.webp', scenery: 'volcanic'
+  },
+  16: {
+    skyColor: 0x0b0f1e, fogColor: 0x171f38, fogNear: 50, fogFar: 166,
+    sunColor: 0xe2e8f0, sunIntensity: 1.48,
+    hemiSky: 0x94a3b8, hemiGround: 0x0f172a, hemiIntensity: 0.98,
+    groundColor: 0x141b2d, railAccent: 0xc084fc,
+    roadAsset: 'assets/roads/road_16_dark_moon.webp', scenery: 'orbital'
+  },
+  17: {
+    skyColor: 0x09132c, fogColor: 0x172554, fogNear: 48, fogFar: 164,
+    sunColor: 0x67e8f9, sunIntensity: 1.56,
+    hemiSky: 0x22d3ee, hemiGround: 0x1e1b4b, hemiIntensity: 1.08,
+    groundColor: 0x0b1533, railAccent: 0x22d3ee,
+    roadAsset: 'assets/roads/road_17_plasma_nebula.webp', scenery: 'orbital'
+  },
+  18: {
+    skyColor: 0x110e1f, fogColor: 0x221b3b, fogNear: 46, fogFar: 160,
+    sunColor: 0xd8b4fe, sunIntensity: 1.52,
+    hemiSky: 0xa855f7, hemiGround: 0x1e1b4b, hemiIntensity: 1.04,
+    groundColor: 0x161224, railAccent: 0xa855f7,
+    roadAsset: 'assets/roads/road_18_ship_graveyard.webp', scenery: 'ruins'
+  },
+  19: {
+    skyColor: 0x2b1105, fogColor: 0x5c2208, fogNear: 50, fogFar: 168,
+    sunColor: 0xfef08a, sunIntensity: 1.72,
+    hemiSky: 0xfbbf24, hemiGround: 0x451a03, hemiIntensity: 1.08,
+    groundColor: 0x301407, railAccent: 0xfacc15,
+    roadAsset: 'assets/roads/road_19_solar_bridge.webp', scenery: 'sky_bridge'
+  },
+  20: {
+    skyColor: 0x050312, fogColor: 0x13082e, fogNear: 46, fogFar: 162,
+    sunColor: 0x7dd3fc, sunIntensity: 1.54,
+    hemiSky: 0x38bdf8, hemiGround: 0x09041a, hemiIntensity: 1.06,
+    groundColor: 0x070417, railAccent: 0x38bdf8,
+    roadAsset: 'assets/roads/road_20_black_hole.webp', scenery: 'orbital'
+  },
+  21: {
+    skyColor: 0x160926, fogColor: 0x2e104f, fogNear: 48, fogFar: 164,
+    sunColor: 0xf5d0fe, sunIntensity: 1.58,
+    hemiSky: 0xe879f9, hemiGround: 0x1e1b4b, hemiIntensity: 1.08,
+    groundColor: 0x170b29, railAccent: 0xe879f9,
+    roadAsset: 'assets/roads/road_21_quantum_crystal.webp', scenery: 'neon_city'
+  },
+  22: {
+    skyColor: 0x1b0b0d, fogColor: 0x381318, fogNear: 46, fogFar: 160,
+    sunColor: 0xfca5a5, sunIntensity: 1.56,
+    hemiSky: 0xf87171, hemiGround: 0x1f0a0c, hemiIntensity: 1.04,
+    groundColor: 0x1c0c0e, railAccent: 0xef4444,
+    roadAsset: 'assets/roads/road_22_iron_cloning.webp', scenery: 'reactor'
+  },
+  23: {
+    skyColor: 0x0f0624, fogColor: 0x250d4f, fogNear: 46, fogFar: 162,
+    sunColor: 0xc4b5fd, sunIntensity: 1.54,
+    hemiSky: 0xa855f7, hemiGround: 0x0d071f, hemiIntensity: 1.08,
+    groundColor: 0x120829, railAccent: 0xc084fc,
+    roadAsset: 'assets/roads/road_23_inverted_dim.webp', scenery: 'orbital'
+  },
+  24: {
+    skyColor: 0x18130a, fogColor: 0x332712, fogNear: 50, fogFar: 168,
+    sunColor: 0xfef08a, sunIntensity: 1.66,
+    hemiSky: 0xfacc15, hemiGround: 0x1e1b4b, hemiIntensity: 1.10,
+    groundColor: 0x1a150b, railAccent: 0xfacc15,
+    roadAsset: 'assets/roads/road_24_royal_storm.webp', scenery: 'sky_bridge'
+  },
+  25: {
+    skyColor: 0x0c0618, fogColor: 0x221038, fogNear: 50, fogFar: 170,
+    sunColor: 0xfef08a, sunIntensity: 1.68,
+    hemiSky: 0xfacc15, hemiGround: 0x140826, hemiIntensity: 1.14,
+    groundColor: 0x0f071f, railAccent: 0xfacc15,
+    roadAsset: 'assets/roads/road_25_rift_throne.webp', scenery: 'orbital'
   }
 };
 
@@ -881,7 +958,7 @@ export class Road3D {
     this.roadTexture = loadTexture3D(theme.roadAsset, { repeat: true, repeatX: 1, repeatY: 12 });
     this.roadMat.map = this.roadTexture;
     // Tame noisy purple/neon textures into glossy dark AAA asphalt so projectiles, explosions & coins POP!
-    const noisyDark = sc === 'neon_city' || sc === 'reactor' || sc === 'orbital';
+    const noisyDark = sc === 'neon_city' || sc === 'reactor' || sc === 'orbital' || chapterNum >= 15;
     this.roadMat.color.setHex(noisyDark ? 0x7c8ea8 : (sc === 'arctic' ? 0x9ab3c8 : 0xdbe4ef));
     this.roadMat.roughness = noisyDark ? 0.34 : 0.54;
     this.roadMat.metalness = noisyDark ? 0.28 : 0.16;

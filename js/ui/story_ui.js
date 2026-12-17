@@ -74,7 +74,7 @@ class StoryUI {
     this.currentChapter = 25;
     this.viewMode = 'finale';
     this.onDeployCallback = null;
-    audio.playClick();
+    audio.playBossWarning?.();
     this.render();
     modal.classList.remove('hidden');
   }
@@ -244,9 +244,10 @@ class StoryUI {
           <div class="gold" style="font-weight:900;font-size:12.5px">🌌 ${isAr ? BOOK_TWO_TEASER.titleAr : BOOK_TWO_TEASER.titleEn}</div>
           <p class="climax-threat">${isAr ? BOOK_TWO_TEASER.emperorThreatAr : BOOK_TWO_TEASER.emperorThreatEn}</p>
           <p class="climax-reply">${isAr ? BOOK_TWO_TEASER.omegaReplyAr : BOOK_TWO_TEASER.omegaReplyEn}</p>
-          <div class="climax-badge">👑 ${isAr ? BOOK_TWO_TEASER.rewardTitleAr : BOOK_TWO_TEASER.rewardTitleEn}</div>
-        </div>
+          <div class="climax-badge">\ud83d\udc51 ${isAr ? BOOK_TWO_TEASER.rewardTitleAr : BOOK_TWO_TEASER.rewardTitleEn}</div>
+        ${unlockedStage > 175 ? `<button class="btn-3d btn-3d-gold" style="width:100%;margin-top:8px" id="btn-story-replay-finale">\ud83c\udfac ${isAr ? '\u0625\u0639\u0627\u062f\u0629 \u0645\u0634\u0647\u062f \u0647\u0631\u0648\u0628 \u0627\u0644\u0646\u0648\u0627\u0629 (\u0627\u0644\u0641\u0635\u0644 25)' : 'Replay Ch 25 Core Escape Finale'}</button>` : ''}
       </div>
+    </div>
     `;
 
     body.querySelectorAll('[data-st-mode]').forEach((b) => {
@@ -255,6 +256,12 @@ class StoryUI {
         this.viewMode = b.dataset.stMode;
         this.render();
       });
+    });
+
+    document.getElementById('btn-story-replay-finale')?.addEventListener('click', () => {
+      audio.playBossWarning?.();
+      this.viewMode = 'finale';
+      this.render();
     });
 
     body.querySelectorAll('[data-pick-lore]').forEach((b) => {

@@ -130,6 +130,73 @@ const BOSS_TAUNTS = {
     introEn: 'You reached the edge of the galaxy... your legend ends before Omega!',
     enrageEn: 'ABSOLUTE OMEGA PROTOCOL! Erasing you from orbit!'
   },
+  
+  boss_14_meteor_crusher: {
+    introAr: '\u062d\u0632\u0627\u0645 \u0627\u0644\u0643\u0648\u064a\u0643\u0628\u0627\u062a \u0645\u0642\u0628\u0631\u062a\u0643! \u0633\u0623\u0633\u062d\u0642\u0643 \u0628\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0646\u064a\u0627\u0632\u0643!',
+    enrageAr: '\u0642\u0635\u0641 \u0646\u064a\u0632\u0643\u064a \u0634\u0627\u0645\u0644! \u0644\u0627 \u0645\u0643\u0627\u0646 \u0644\u0644\u0647\u0631\u0628!',
+    introEn: 'This asteroid belt is your grave! My meteors will crush your hull!',
+    enrageEn: 'FULL METEOR BARRAGE! Nowhere to run!'
+  },
+  boss_15_gravity_weaver: {
+    introAr: '\u0634\u0628\u0627\u0643 \u0627\u0644\u062c\u0627\u0630\u0628\u064a\u0629 \u0623\u063a\u0644\u0642\u062a \u0627\u0644\u0642\u0645\u0631\u2014\u0644\u0646 \u062a\u0641\u0644\u062a \u0645\u0646 \u0642\u0628\u0636\u062a\u064a!',
+    enrageAr: '\u0627\u0646\u0647\u064a\u0627\u0631 \u0627\u0644\u062c\u0627\u0630\u0628\u064a\u0629 \u0627\u0644\u0623\u0642\u0635\u0649! \u062a\u062d\u0637\u0651\u0645 \u062a\u062d\u062a \u0627\u0644\u0636\u063a\u0637!',
+    introEn: 'My gravity webs lock down the dark moon - you cannot escape!',
+    enrageEn: 'MAXIMUM GRAVITY COLLAPSE! Crush under the weight!'
+  },
+  boss_16_storm_leviathan: {
+    introAr: '\u0623\u0646\u0627 \u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0633\u062f\u064a\u0645! \u0635\u0648\u0627\u0639\u0642 \u0627\u0644\u0628\u0644\u0627\u0632\u0645\u0627 \u0633\u062a\u0628\u062e\u0651\u0631 \u0645\u0631\u0643\u0628\u062a\u0643!',
+    enrageAr: '\u0634\u062d\u0646\u0629 \u0627\u0644\u0633\u062f\u064a\u0645 \u0627\u0644\u0642\u0635\u0648\u0649! \u0627\u062d\u062a\u0631\u0642 \u0641\u064a \u0627\u0644\u0639\u0627\u0635\u0641\u0629!',
+    introEn: 'I am the nebula tempest! Plasma lightning will vaporize your frame!',
+    enrageEn: 'MAXIMUM NEBULA SURGE! Burn in the storm!'
+  },
+  boss_17_void_reaper: {
+    introAr: '\u0645\u0642\u0628\u0631\u0629 \u0627\u0644\u0633\u0641\u0646 \u062a\u0646\u062a\u0638\u0631 \u062d\u0637\u0627\u0645\u0643 \u0644\u0623\u0636\u064a\u0641\u0647 \u0625\u0644\u0649 \u0627\u0644\u0641\u0631\u0627\u063a!',
+    enrageAr: '\u062d\u0635\u0627\u062f \u0627\u0644\u0641\u0631\u0627\u063a \u0627\u0644\u0634\u0627\u0645\u0644! \u0644\u0646 \u064a\u0628\u0642\u0649 \u0645\u0646\u0643 \u0623\u062b\u0631!',
+    introEn: 'The ship graveyard awaits your wreck - I will reap you into the void!',
+    enrageEn: 'TOTAL VOID HARVEST! Leave nothing behind!'
+  },
+  boss_18_solar_colossus: {
+    introAr: '\u0637\u0627\u0642\u0629 \u0627\u0644\u0634\u0645\u0633 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064a\u0629 \u062a\u062c\u0631\u064a \u0641\u064a \u0645\u062f\u0627\u0641\u0639\u064a!',
+    enrageAr: '\u0627\u0646\u0641\u062c\u0627\u0631 \u0634\u0645\u0633\u064a \u062d\u0627\u0631\u0642! \u0630\u064f\u0628 \u0641\u064a \u0627\u0644\u062a\u0648\u0647\u0651\u062c!',
+    introEn: 'Artificial starfire flows through my cannons!',
+    enrageEn: 'SOLAR FLARE OVERLOAD! Melt in the corona!'
+  },
+  boss_19_chrono_behemoth: {
+    introAr: '\u0639\u0646\u062f \u0623\u0641\u0642 \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f\u060c \u0632\u0645\u0646\u0643 \u064a\u0646\u062a\u0647\u064a \u0647\u0646\u0627!',
+    enrageAr: '\u062a\u0634\u0648\u0651\u0647 \u0632\u0645\u0646\u064a \u0643\u0627\u0645\u0644! \u0633\u0623\u0645\u062d\u0648 \u0645\u0633\u0627\u0631\u0643!',
+    introEn: 'At the black hole horizon, your timeline ends right here!',
+    enrageEn: 'CHRONO SINGULARITY! Erasing your path!'
+  },
+  boss_20_quantum_prism: {
+    introAr: '\u0643\u0644 \u0634\u0639\u0627\u0639 \u064a\u0646\u0643\u0633\u0631 \u0639\u0628\u0631\u064a \u0625\u0644\u0649 \u0639\u0634\u0631\u0627\u062a \u0627\u0644\u0623\u0646\u0635\u0627\u0644!',
+    enrageAr: '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0645\u0646\u0634\u0648\u0631 \u0627\u0644\u0643\u0645\u0651\u064a! \u062a\u0641\u0627\u062f\u064e \u0625\u0646 \u0627\u0633\u062a\u0637\u0639\u062a!',
+    introEn: 'Every beam splits through my prism into a storm of blades!',
+    enrageEn: 'QUANTUM PRISM OVERDRIVE! Dodge if you can!'
+  },
+  boss_21_iron_matriarch: {
+    introAr: '\u062c\u064a\u0648\u0634\u064a \u0644\u0627 \u062a\u0646\u062a\u0647\u064a\u2014\u0645\u0635\u0646\u0639 \u0627\u0644\u0627\u0633\u062a\u0646\u0633\u0627\u062e \u0633\u064a\u0633\u062d\u0642\u0643!',
+    enrageAr: '\u0625\u0637\u0644\u0627\u0642 \u0643\u0627\u0645\u0644 \u0627\u0644\u0623\u0633\u0631\u0627\u0628! \u062f\u0645\u0651\u0631\u0648\u0627 \u0627\u0644\u062f\u062e\u064a\u0644!',
+    introEn: 'My legions are endless - the cloning foundry will bury you!',
+    enrageEn: 'DEPLOY ALL SQUADRONS! Obliterate the intruder!'
+  },
+  boss_22_rift_phantom: {
+    introAr: '\u0641\u064a \u0627\u0644\u0628\u0639\u062f \u0627\u0644\u0645\u0642\u0644\u0648\u0628\u060c \u0644\u0627 \u064a\u0645\u0643\u0646\u0643 \u0625\u0635\u0627\u0628\u0629 \u0634\u0628\u062d \u0627\u0644\u0635\u062f\u0639!',
+    enrageAr: '\u0627\u0646\u062a\u0642\u0627\u0644 \u0637\u064a\u0641\u064a \u0623\u0642\u0635\u0649! \u0623\u0646\u0627 \u0641\u064a \u0643\u0644 \u0645\u0633\u0627\u0631!',
+    introEn: 'Inside the inverted dimension, you cannot hit a Rift Phantom!',
+    enrageEn: 'MAXIMUM PHASE SHIFT! I am in every lane!'
+  },
+  boss_23_twin_wardens: {
+    introAr: '\u0646\u062d\u0646 \u062d\u0627\u0631\u0633\u0627 \u0627\u0644\u0639\u0631\u0634 \u0627\u0644\u062a\u0648\u0623\u0645\u2014\u0644\u0646 \u062a\u0639\u0628\u0631 \u0625\u0644\u0649 \u0627\u0644\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631!',
+    enrageAr: '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u062a\u0648\u0623\u0645 \u0627\u0644\u0645\u0644\u0643\u064a\u0629! \u062a\u0631\u0627\u062c\u0639 \u0623\u0648 \u0627\u0646\u062a\u0647\u0650!',
+    introEn: 'We are the Twin Wardens - none pass to the Emperor!',
+    enrageEn: 'ROYAL TWIN TEMPEST! Fall before the gate!'
+  },
+  boss_24_rift_emperor: {
+    introAr: '\u0648\u0635\u0644\u062a\u064e \u0625\u0644\u0649 \u0639\u0631\u0634 \u0627\u0644\u0635\u062f\u0639 \u0627\u0644\u0623\u0628\u062f\u064a! \u0633\u0623\u0631\u064a\u0643 \u0642\u0648\u0629 \u0646\u0648\u0627\u0629 \u0623\u0648\u0645\u064a\u063a\u0627 \u0627\u0644\u062d\u0642\u064a\u0642\u064a\u0629!',
+    enrageAr: '\u0627\u0646\u0641\u062c\u0627\u0631 \u0627\u0644\u0646\u0648\u0627\u0629 \u0627\u0644\u0623\u0642\u0635\u0649! \u0623\u0646\u0627 \u0644\u0627 \u0623\u0641\u0646\u0649\u2014\u0623\u0646\u0627 \u0623\u062a\u0637\u0648\u0651\u0631!',
+    introEn: 'You reached the Eternal Rift Throne! Witness the true power of the Omega Core!',
+    enrageEn: 'CORE OVERDRIVE! I do not perish - I EVOLVE!'
+  },
   default: {
     introAr: 'توقف هنا! هذا الطريق سينتهي عندك!',
     enrageAr: 'وضع الغضب الأقصى! استعد للنهاية!',
@@ -1512,7 +1579,7 @@ export class Game3D {
         ? (1.08 + (this.meters / 2500) * 0.42)
         : (this.runMode === 'raid'
           ? (1.15 + Math.max(0, (RAID_BOSS_MAP.get(this.raidBossId)?.tier || 1) - 1) * 0.42)
-          : (1 + (chNum - 1) * 0.34 + (sub - 1) * 0.05)));
+          : (1 + Math.min(chNum - 1, 13) * 0.34 + Math.max(0, chNum - 14) * 0.16 + (sub - 1) * 0.05)));
     const scaledDmg = Math.round(spec.dmg * dmgScale);
 
     this.enemies.push({
@@ -3208,7 +3275,7 @@ export class Game3D {
           ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42)
           : (this.runMode === 'endless'
             ? (1.15 + this.endlessBossKills * 0.45)
-            : (1 + ((this.chapterCfg?.chapter || 1) - 1) * 0.34)));
+            : (1 + Math.min((this.chapterCfg?.chapter || 1) - 1, 13) * 0.34 + Math.max(0, (this.chapterCfg?.chapter || 1) - 14) * 0.16)));
       const dmg = Math.round((b.enraged ? 24 : 15) * bDmgScale);
       const bKey = resolveEnemyProjectileKey(b.cfg?.id, b.enraged);
       const bScale = b.enraged ? 1.28 : 1.16;
@@ -3290,7 +3357,7 @@ export class Game3D {
           b.laserDmgCd = 0.34;
           const lScale = this.runMode === 'raid'
             ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42)
-            : (1 + ((this.chapterCfg?.chapter || 1) - 1) * 0.34);
+            : (1 + Math.min((this.chapterCfg?.chapter || 1) - 1, 13) * 0.34 + Math.max(0, (this.chapterCfg?.chapter || 1) - 14) * 0.16);
           this._takePlayerDamage(Math.round((b.enraged ? 22 : 16) * lScale));
         }
 
@@ -3310,7 +3377,7 @@ export class Game3D {
           for (let mk = 0; mk < (b.enraged ? 2 : 1); mk++) {
             const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (mk === 0 ? 0 : (Math.random() < 0.5 ? -2.4 : 2.4))));
             this.vfx.spawnEnemyMortar({
-              sx: b.x, sz: b.z + 1.5, tx, tz: this.pz, damage: Math.round((b.enraged ? 26 : 19) * (this.isPrologue ? 0.5 : (this.runMode === 'raid' ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42) : (this.runMode === 'endless' ? (1.15 + this.endlessBossKills * 0.45) : (1 + ((this.chapterCfg?.chapter || 1) - 1) * 0.34))))), colorHex: colHex, flightSec: 0.95,
+              sx: b.x, sz: b.z + 1.5, tx, tz: this.pz, damage: Math.round((b.enraged ? 26 : 19) * (this.isPrologue ? 0.5 : (this.runMode === 'raid' ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42) : (this.runMode === 'endless' ? (1.15 + this.endlessBossKills * 0.45) : (1 + Math.min((this.chapterCfg?.chapter || 1) - 1, 13) * 0.34 + Math.max(0, (this.chapterCfg?.chapter || 1) - 14) * 0.16))))), colorHex: colHex, flightSec: 0.95,
               onImpact: (ix, iz, mDmg) => {
                 this.road.addScorchMark(ix, iz, 2.9);
                 audio.playExplosion(false);

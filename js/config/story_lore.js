@@ -140,79 +140,79 @@ export const CHAPTER_LORE_25 = Object.freeze([
 
   // === ARC 4 (Ch 15–20 — Expansion Ready) ===
   {
-    chapter: 15, arc: 4, active: false, speaker: 'cmd_07_omega', bossId: 'boss_14_meteor_crusher',
+    chapter: 15, arc: 4, active: true, speaker: 'cmd_07_omega', bossId: 'boss_14_meteor_crusher',
     sectorAr: 'القطاع 15 — حزام الكويكبات المشتعل', sectorEn: 'Sector 15 — Blazing Asteroid Belt',
     briefAr: 'خلف مدار الأرض، نلاحق إشارة الصدع داخل حزام الكويكبات المشتعل حيث يتربّص «ساحق النيازك».',
     briefEn: 'Beyond Earth orbit, we chase the Rift signal through a burning asteroid belt guarded by the Meteor Crusher.',
-    quoteAr: 'قريباً في توسعة الصدع العميق!', quoteEn: 'Coming soon in the Deep Rift Expansion!'
+    quoteAr: '\u062a\u062c\u0627\u0648\u0632\u0646\u0627 \u0645\u062f\u0627\u0631 \u0627\u0644\u0623\u0631\u0636! \u0627\u062e\u062a\u0631\u0642 \u062d\u0632\u0627\u0645 \u0627\u0644\u0643\u0648\u064a\u0643\u0628\u0627\u062a \u0648\u062d\u0637\u0651\u0645 \u0633\u0627\u062d\u0642 \u0627\u0644\u0646\u064a\u0627\u0632\u0643!', quoteEn: 'Beyond Earth orbit! Tear through the asteroid belt and shatter the Meteor Crusher!'
   },
   {
-    chapter: 16, arc: 4, active: false, speaker: 'cmd_06_kronos', bossId: 'boss_15_gravity_weaver',
+    chapter: 16, arc: 4, active: true, speaker: 'cmd_06_kronos', bossId: 'boss_15_gravity_weaver',
     sectorAr: 'القطاع 16 — قاعدة القمر المظلم', sectorEn: 'Sector 16 — Dark Moon Citadel',
     briefAr: 'على الجانب المظلم من القمر، تنسج آلة «عنكبوت الجاذبية» حقول تشويه تعيق الأسطول.',
     briefEn: 'On the dark side of the moon, the Gravity Weaver warps space across the lunar highway.',
-    quoteAr: 'قريباً في توسعة الصدع العميق!', quoteEn: 'Coming soon in the Deep Rift Expansion!'
+    quoteAr: '\u0627\u0644\u062c\u0627\u0630\u0628\u064a\u0629 \u0647\u0646\u0627 \u0645\u0634\u0648\u0651\u0647\u0629\u2014\u0627\u0633\u062a\u063a\u0644 \u0625\u0628\u0637\u0627\u0621 \u0627\u0644\u0632\u0645\u0646 \u0644\u0644\u0625\u0641\u0644\u0627\u062a \u0645\u0646 \u0634\u0628\u0627\u0643\u0647!', quoteEn: 'Gravity is warped here - use time dilation to slip past its snare!'
   },
   {
-    chapter: 17, arc: 4, active: false, speaker: 'cmd_02_lina', bossId: 'boss_16_storm_leviathan',
+    chapter: 17, arc: 4, active: true, speaker: 'cmd_02_lina', bossId: 'boss_16_storm_leviathan',
     sectorAr: 'القطاع 17 — ممر السديم الكهربائي', sectorEn: 'Sector 17 — Electric Nebula Corridor',
     briefAr: 'عواصف بلازما كونية تشحن «عاصفة البلازما الفائقة»؛ اختراق السديم هو الطريق الوحيد إلى المقبرة المدارية.',
     briefEn: 'Cosmic plasma storms empower the Storm Leviathan inside the electric nebula.',
-    quoteAr: 'قريباً في توسعة الصدع العميق!', quoteEn: 'Coming soon in the Deep Rift Expansion!'
+    quoteAr: '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0633\u062f\u064a\u0645 \u062a\u0634\u062d\u0646 \u0627\u0644\u0639\u062f\u0648\u2014\u0627\u0642\u0637\u0639 \u0623\u062c\u0646\u062d\u062a\u0647 \u0623\u0648\u0644\u0627\u064b \u0642\u0628\u0644 \u0627\u0644\u0627\u0646\u0641\u062c\u0627\u0631!', quoteEn: 'The nebula supercharges it - strip its wing turrets first!'
   },
   {
-    chapter: 18, arc: 4, active: false, speaker: 'cmd_03_saqr', bossId: 'boss_17_void_reaper',
+    chapter: 18, arc: 4, active: true, speaker: 'cmd_03_saqr', bossId: 'boss_17_void_reaper',
     sectorAr: 'القطاع 18 — مقبرة السفن المدارية', sectorEn: 'Sector 18 — Orbital Ship Graveyard',
     briefAr: 'بين هياكل الأساطيل القديمة، يحرس «حصّاد الحطام الكوني» إحداثيات النجم الاصطناعي.',
     briefEn: 'Amid ancient fleet wrecks, the Void Reaper guards the coordinates to the Artificial Sun.',
-    quoteAr: 'قريباً في توسعة الصدع العميق!', quoteEn: 'Coming soon in the Deep Rift Expansion!'
+    quoteAr: '\u0628\u064a\u0646 \u0647\u0630\u0627 \u0627\u0644\u062d\u0637\u0627\u0645 \u064a\u062a\u0631\u0628\u0651\u0635 \u0627\u0644\u062d\u0635\u0651\u0627\u062f\u2014\u0644\u0627 \u062a\u062a\u0648\u0642\u0641 \u0639\u0646 \u0627\u0644\u0645\u0646\u0627\u0648\u0631\u0629!', quoteEn: 'The Void Reaper hunts in this wreck field - keep moving and never stall!'
   },
   {
-    chapter: 19, arc: 4, active: false, speaker: 'cmd_04_rakan', bossId: 'boss_18_solar_colossus',
+    chapter: 19, arc: 4, active: true, speaker: 'cmd_04_rakan', bossId: 'boss_18_solar_colossus',
     sectorAr: 'القطاع 19 — جسر الشمس الاصطناعية', sectorEn: 'Sector 19 — Artificial Sun Bridge',
     briefAr: 'ممر منصهر يلتف حول نجم اصطناعي صنعه الصدع لتشغيل إمبراطوريته، ويحرسه «حارس التوهّج الشمسي».',
     briefEn: 'A blazing bridge circling an artificial star, defended by the Solar Colossus.',
-    quoteAr: 'قريباً في توسعة الصدع العميق!', quoteEn: 'Coming soon in the Deep Rift Expansion!'
+    quoteAr: '\u062d\u0631\u0627\u0631\u0629 \u0627\u0644\u0646\u062c\u0645 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064a \u0644\u0627 \u062a\u062e\u064a\u0641\u0646\u0627\u2014\u0627\u062d\u0631\u0642 \u062f\u0631\u0648\u0639\u0647 \u0648\u0627\u0639\u0628\u0631 \u0627\u0644\u062c\u0633\u0631!', quoteEn: 'Artificial star heat will not stop us - melt its plating and cross the bridge!'
   },
   {
-    chapter: 20, arc: 4, active: false, speaker: 'cmd_06_kronos', bossId: 'boss_19_chrono_behemoth',
+    chapter: 20, arc: 4, active: true, speaker: 'cmd_06_kronos', bossId: 'boss_19_chrono_behemoth',
     sectorAr: 'القطاع 20 — أفق الثقب الأسود', sectorEn: 'Sector 20 — Black Hole Horizon',
     briefAr: 'على حافة الزمن نفسه، يقف «مفترس الزمن» كآخر حاجز قبل الدخول إلى عرش الصدع الأبدي.',
     briefEn: 'At the edge of time itself, the Chrono Behemoth stands before the Eternal Rift Throne.',
-    quoteAr: 'قريباً في توسعة الصدع العميق!', quoteEn: 'Coming soon in the Deep Rift Expansion!'
+    quoteAr: '\u0623\u0646\u062a \u0639\u0644\u0649 \u062d\u0627\u0641\u0629 \u0623\u0641\u0642 \u0627\u0644\u062d\u062f\u062b! \u0623\u0633\u0642\u0637 \u0645\u0641\u062a\u0631\u0633 \u0627\u0644\u0632\u0645\u0646 \u0644\u0641\u062a\u062d \u0628\u0648\u0627\u0628\u0629 \u0627\u0644\u0639\u0631\u0634!', quoteEn: 'You stand at the event horizon! Bring down the Chrono Behemoth to reach the Throne!'
   },
 
   // === ARC 5 (Ch 21–25 — Throne of the Eternal Rift & Open-Ended Climax) ===
   {
-    chapter: 21, arc: 5, active: false, speaker: 'cmd_05_valkyrie', bossId: 'boss_20_quantum_prism',
+    chapter: 21, arc: 5, active: true, speaker: 'cmd_05_valkyrie', bossId: 'boss_20_quantum_prism',
     sectorAr: 'القطاع 21 — بوابة الكريستال الكمّي', sectorEn: 'Sector 21 — Quantum Crystal Gate',
     briefAr: 'أول خطوط دفاع العرش الأبدي؛ «منشور الإبادة» يعكس الليزر إلى عاصفة من الأشعة المنكسرة.',
     briefEn: 'First defense line of the Eternal Throne: the Quantum Prism refracts fire across every lane.',
-    quoteAr: 'قريباً في محور عرش الصدع!', quoteEn: 'Coming soon in the Eternal Rift Arc!'
+    quoteAr: '\u0627\u0646\u062a\u0628\u0647 \u0644\u0627\u0646\u0643\u0633\u0627\u0631 \u0627\u0644\u0623\u0634\u0639\u0629\u2014\u0631\u0627\u0642\u0628 \u062e\u0637\u0648\u0637 \u0627\u0644\u0625\u0646\u0630\u0627\u0631 \u0648\u062d\u0637\u0651\u0645 \u0627\u0644\u0645\u0646\u0634\u0648\u0631!', quoteEn: 'Watch for refracted beams - read the warning lines and shatter the Prism!'
   },
   {
-    chapter: 22, arc: 5, active: false, speaker: 'cmd_01_tariq', bossId: 'boss_21_iron_matriarch',
+    chapter: 22, arc: 5, active: true, speaker: 'cmd_01_tariq', bossId: 'boss_21_iron_matriarch',
     sectorAr: 'القطاع 22 — مصنع الاستنساخ الحديدي', sectorEn: 'Sector 22 — Iron Cloning Foundry',
     briefAr: 'هنا تُستنسخ جيوش الصدع بلا توقف؛ تدمير «الأم الحديدية» يوقف مدد الإمبراطور.',
     briefEn: 'Rift legions are endlessly cloned here—destroy the Iron Matriarch to sever reinforcements.',
-    quoteAr: 'قريباً في محور عرش الصدع!', quoteEn: 'Coming soon in the Eternal Rift Arc!'
+    quoteAr: '\u0623\u0648\u0642\u0641 \u062e\u0637\u0648\u0637 \u0627\u0644\u0627\u0633\u062a\u0646\u0633\u0627\u062e \u0644\u0644\u0623\u0628\u062f! \u0633\u0642\u0648\u0637 \u0627\u0644\u0623\u0645 \u0627\u0644\u062d\u062f\u064a\u062f\u064a\u0629 \u064a\u0642\u0637\u0639 \u0645\u062f\u062f \u0627\u0644\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631!', quoteEn: 'Shut down the cloning foundry for good! Falling the Iron Matriarch cuts their supply!'
   },
   {
-    chapter: 23, arc: 5, active: false, speaker: 'cmd_02_lina', bossId: 'boss_22_rift_phantom',
+    chapter: 23, arc: 5, active: true, speaker: 'cmd_02_lina', bossId: 'boss_22_rift_phantom',
     sectorAr: 'القطاع 23 — ممر البعد المقلوب', sectorEn: 'Sector 23 — Inverted Dimension Road',
     briefAr: 'طريق تتلاشى فيه القوانين الفيزيائية، يطاردك فيه «شبح الصدع» عبر انتقالات لحظية.',
     briefEn: 'Physics bends inside the Inverted Corridor as the Rift Phantom phases between lanes.',
-    quoteAr: 'قريباً في محور عرش الصدع!', quoteEn: 'Coming soon in the Eternal Rift Arc!'
+    quoteAr: '\u0634\u0628\u062d \u0627\u0644\u0635\u062f\u0639 \u064a\u0642\u0641\u0632 \u0628\u064a\u0646 \u0627\u0644\u0645\u0633\u0627\u0631\u0627\u062a\u2014\u0627\u0644\u0623\u0633\u0644\u062d\u0629 \u0627\u0644\u0645\u0648\u062c\u0651\u0647\u0629 \u0648\u0627\u0644\u0634\u062d\u0646 \u0627\u0644\u062e\u0627\u0631\u0642 \u0633\u0644\u0627\u062d\u0643 \u0627\u0644\u0623\u0645\u062b\u0644!', quoteEn: 'The Rift Phantom blinks across lanes - homing fire and Overcharge will pin it down!'
   },
   {
-    chapter: 24, arc: 5, active: false, speaker: 'cmd_03_saqr', bossId: 'boss_23_twin_wardens',
+    chapter: 24, arc: 5, active: true, speaker: 'cmd_03_saqr', bossId: 'boss_23_twin_wardens',
     sectorAr: 'القطاع 24 — الجسر الملكي للعاصفة', sectorEn: 'Sector 24 — Royal Storm Bridge',
     briefAr: '«حارسا العرش التوأم» يغلقان البوابة الأخيرة نحو إمبراطور الصدع في معركة ثنائية ساحقة.',
     briefEn: 'The Twin Wardens lock the final gate before the Rift Emperor in a dual-boss showdown.',
-    quoteAr: 'قريباً في محور عرش الصدع!', quoteEn: 'Coming soon in the Eternal Rift Arc!'
+    quoteAr: '\u0627\u0644\u0628\u0648\u0627\u0628\u0629 \u0627\u0644\u0623\u062e\u064a\u0631\u0629 \u0642\u0628\u0644 \u0627\u0644\u0639\u0631\u0634! \u0623\u0633\u0642\u0637 \u0627\u0644\u062d\u0627\u0631\u0633\u064a\u0646 \u0627\u0644\u062a\u0648\u0623\u0645 \u0648\u0627\u0641\u062a\u062d \u0627\u0644\u0637\u0631\u064a\u0642 \u0646\u062d\u0648 \u0627\u0644\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631!', quoteEn: 'The last gate before the Throne! Break the Twin Wardens and march on the Emperor!'
   },
   {
-    chapter: 25, arc: 5, active: false, speaker: 'cmd_07_omega', bossId: 'boss_24_rift_emperor',
+    chapter: 25, arc: 5, active: true, speaker: 'cmd_07_omega', bossId: 'boss_24_rift_emperor',
     sectorAr: 'القطاع 25 — عرش الصدع الأبدي (الذروة الكبرى)', sectorEn: 'Sector 25 — Throne of the Eternal Rift (Finale)',
     briefAr: 'المواجهة الحاسمة للكتاب الأول أمام «إمبراطور الصدع — نواة أوميغا العليا» في المرحلة 175! وعند سقوط هيكله العملاق، تنفصل النواة الحيّة وتفتح بوابة نحو القطاع 26 متوعدة بالعودة!',
     briefEn: 'Book I Grand Finale at Stage 175 against the Rift Emperor! Upon shattering its colossal hull, its living Core escapes through a rift to Sector 26, vowing to return!',

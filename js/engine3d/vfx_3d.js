@@ -378,6 +378,12 @@ export function resolveEnemyProjectileKey(sourceId, enraged = false) {
   if (sourceId === 'raid_boss_06_singularity' || sourceId === 'raid_boss_09_chrono' || sourceId === 'raid_boss_10_omega') {
     return 'eproj_10_rift_bolt';
   }
+  if (sourceId === 'boss_14_meteor_crusher' || sourceId === 'boss_18_solar_colossus') return 'eproj_09_magma_orb';
+  if (sourceId === 'boss_16_storm_leviathan' || sourceId === 'boss_21_iron_matriarch') return 'eproj_07_mlrs_salvo';
+  if (sourceId === 'boss_15_gravity_weaver' || sourceId === 'boss_20_quantum_prism') return 'eproj_05_laser_needle';
+  if (sourceId === 'boss_17_void_reaper' || sourceId === 'boss_19_chrono_behemoth' || sourceId === 'boss_22_rift_phantom' || sourceId === 'boss_23_twin_wardens' || sourceId === 'boss_24_rift_emperor') {
+    return 'eproj_10_rift_bolt';
+  }
   return 'eproj_04_plasma_orb';
 }
 
