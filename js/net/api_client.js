@@ -234,7 +234,8 @@ class ApiClient {
         bus.emit('shop:coins_granted', {
           txId: String(grant.txId),
           coins: Math.floor(Number(grant.coins)),
-          newBalance: nextCoins
+          newBalance: nextCoins,
+          source: 'admin_grant'
         });
         return;
       }
@@ -244,7 +245,8 @@ class ApiClient {
           bus.emit('shop:coins_granted', {
             txId: 'sync_' + nextCoins,
             coins: delta,
-            newBalance: nextCoins
+            newBalance: nextCoins,
+            source: 'sync'
           });
         }
       }

@@ -4008,7 +4008,7 @@ export class Game3D {
           this._projVec.set(d.x, d.y, d.z).project(this.camera);
           if (this._projVec.z > 1) continue;
           const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
-          const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
+          const sy = Math.max(96, (-this._projVec.y * 0.5 + 0.5) * this.height);
           const lifeRatio = Math.max(0, d.life / d.maxLife);
           const popScale = lifeRatio > 0.78 ? (1 + (lifeRatio - 0.78) * 1.4) : 1.0;
           ctx.save();
@@ -4032,8 +4032,8 @@ export class Game3D {
         ctx.textAlign = 'center';
         for (const ft of this.floatingTexts) {
           this._projVec.set(ft.x, ft.y, ft.z).project(this.camera);
-          const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
-          const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
+          const sx = Math.max(58, Math.min(this.width - 58, (this._projVec.x * 0.5 + 0.5) * this.width));
+        const sy = Math.max(134, Math.min(this.height - 120, (-this._projVec.y * 0.5 + 0.5) * this.height));
           ctx.save();
           ctx.direction = ft.forceLtr ? 'ltr' : document.documentElement.dir || 'rtl';
           ctx.globalAlpha = Math.min(1, ft.life * 2.2);

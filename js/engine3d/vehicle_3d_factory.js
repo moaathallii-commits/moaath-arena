@@ -1485,7 +1485,7 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
   }
 
   // Automatic Plug & Play .glb Enemy Swap (exact variantId first -> prefix fallback)!
-  const enemyGlbId = modelLoader.getEnemyModelId(typeKey, variantCfg?.modelId || null);
+  const enemyGlbId = typeKey === 'mine' ? null : modelLoader.getEnemyModelId(typeKey, variantCfg?.modelId || null);
   if (enemyGlbId) {
     const isBigVeh = typeKey === 'truck' || typeKey === 'loot_truck' || typeKey === 'mlrs_truck' || typeKey === 'mortar_truck' || typeKey === 'fuel_truck' || typeKey === 'shield_carrier';
     const enemyTargetSize = isBigVeh ? 4.4 : (typeKey === 'heli' ? 3.5 : (typeKey === 'bike' || typeKey === 'suicide_drone' ? 2.2 : (typeKey === 'mine' ? 1.55 : 3.25)));

@@ -942,9 +942,14 @@ export class AppUI {
 
   _showCoinGrantBanner(payload) {
     if (!payload || !payload.coins) return;
-    document.getElementById('modal-sham-cash')?.classList.add('hidden');
-    audio.playReferralCelebration?.();
-    haptics.success?.();
+    const isSyncOnly = payload.source === 'sync';
+    if (!isSyncOnly) {
+      document.getElementById('modal-sham-cash')?.classList.add('hidden');
+      audio.playReferralCelebration?.();
+      haptics.success?.();
+    } else {
+      audio.playCoin?.();
+    }
     let el = document.getElementById('ie-coin-grant-toast');
     if (!el) {
       el = document.createElement('div');
@@ -952,16 +957,23 @@ export class AppUI {
       el.className = 'coin-grant-toast';
       document.body.appendChild(el);
     }
+    el.classList.toggle('sync-mode', isSyncOnly);
     const isAr = document.documentElement.lang !== 'en';
     const amt = Number(payload.coins || 0).toLocaleString('en-US');
     const bal = Number(payload.newBalance || api.player?.coins || 0).toLocaleString('en-US');
-    el.innerHTML = isAr
-      ? ('\ud83c\udf89 \u062a\u0645 \u0634\u062d\u0646 \u0631\u0635\u064a\u062f\u0643! <strong dir="ltr">+' + amt + '</strong> \u0639\u0645\u0644\u0629 \u2022 \u0627\u0644\u0631\u0635\u064a\u062f: <span dir="ltr">' + bal + '</span>')
-      : ('\ud83c\udf89 Balance Topped Up! <strong dir="ltr">+' + amt + '</strong> Coins \u2022 Balance: <span dir="ltr">' + bal + '</span>');
+    if (isSyncOnly) {
+      el.innerHTML = isAr
+        ? ('\ud83d\udd04 \u062a\u0645\u062a \u0645\u0632\u0627\u0645\u0646\u0629 \u0631\u0635\u064a\u062f\u0643! <strong dir="ltr">+' + amt + '</strong> \u0639\u0645\u0644\u0629 \u2022 \u0627\u0644\u0631\u0635\u064a\u062f: <span dir="ltr">' + bal + '</span>')
+        : ('\ud83d\udd04 Balance Synced! <strong dir="ltr">+' + amt + '</strong> Coins \u2022 Balance: <span dir="ltr">' + bal + '</span>');
+    } else {
+      el.innerHTML = isAr
+        ? ('\ud83c\udf89 \u062a\u0645 \u0634\u062d\u0646 \u0631\u0635\u064a\u062f\u0643! <strong dir="ltr">+' + amt + '</strong> \u0639\u0645\u0644\u0629 \u2022 \u0627\u0644\u0631\u0635\u064a\u062f: <span dir="ltr">' + bal + '</span>')
+        : ('\ud83c\udf89 Balance Topped Up! <strong dir="ltr">+' + amt + '</strong> Coins \u2022 Balance: <span dir="ltr">' + bal + '</span>');
+    }
     el.style.zIndex = '99999';
     requestAnimationFrame(() => el.classList.add('show'));
     if (this._grantToastTmr) clearTimeout(this._grantToastTmr);
-    this._grantToastTmr = setTimeout(() => el?.classList.remove('show'), 4800);
+    this._grantToastTmr = setTimeout(() => el?.classList.remove('show'), isSyncOnly ? 3200 : 4800);
   }
 
   _updateAssetSyncPill(st) {

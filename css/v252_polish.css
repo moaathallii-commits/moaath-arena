@@ -263,3 +263,35 @@
 .coin-grant-toast.show {
   transform: translate(-50%, 0);
 }
+
+
+/* v3.5.1 Graze Pill & Sync Toast Polish */
+#hud-graze-pill {
+  position: absolute !important;
+  top: 64px;
+  inset-inline-end: 12px;
+  z-index: 24;
+  margin-top: 0 !important;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(8, 20, 44, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.88);
+  color: #7dd3fc;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+  pointer-events: none;
+  white-space: nowrap;
+}
+#hud-graze-pill.tier-3,
+#hud-graze-pill.tier-4 {
+  background: rgba(45, 22, 6, 0.94);
+  border-color: rgba(250, 204, 21, 0.95);
+  color: #fef08a;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.58);
+}
+.coin-grant-toast.sync-mode {
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.96), rgba(30, 64, 175, 0.96));
+  border-color: #7dd3fc;
+  color: #f8fafc;
+}

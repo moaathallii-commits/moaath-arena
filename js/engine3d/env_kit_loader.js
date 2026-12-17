@@ -295,7 +295,7 @@ export class EnvArchitecture3D {
 
     } else if (sceneryType === 'desert') {
       const cliffMat = this._mat({ map: getHdCliffTex(), roughness: 0.88, metalness: 0.08, flatShading: true });
-      const siloMat  = this._mat({ color: 0xcbd5e1, metalness: 0.62, roughness: 0.34 });
+      const siloMat  = this._mat({ color: 0x9e8c76, metalness: 0.42, roughness: 0.62 });
       const goldBand = this._basicMat({ color: 0xf59e0b });
       const mesas = [], silos = [], bands = [], towers = [], pipes = [];
       let idx = 0;

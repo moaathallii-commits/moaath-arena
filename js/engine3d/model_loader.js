@@ -265,16 +265,24 @@ class ModelLoader3D {
     box.getSize(size);
     box.getCenter(center);
 
-    // v2.5.9 (#244): Auto-orient vertical or sideways weapon .glb exports horizontally along Z
+    // v3.5.1 (#351): Guard against broken flat-card weapon slabs (e.g. wpn_pri_std_08) & tighter horizontal auto-orient
     if (category === 'weapons') {
-      if (size.y > Math.max(size.x, size.z) * 1.15) {
+      const sortedDims = [size.x, size.y, size.z].sort((a, b) => a - b);
+      const isFlatSquareCard = sortedDims[2] > 0.001
+        && (sortedDims[1] / sortedDims[2]) > 0.76
+        && (sortedDims[0] / sortedDims[2]) < 0.24;
+      if (specs.modelId === 'wpn_pri_std_08' || isFlatSquareCard) {
+        if (fallbackGroup) fallbackGroup.visible = true;
+        return;
+      }
+      if (size.y > Math.max(size.x, size.z) * 0.92) {
         clone.rotation.x = -Math.PI / 2;
         orientGroup.updateMatrixWorld(true);
         box = new THREE.Box3().setFromObject(orientGroup);
         box.getSize(size);
         box.getCenter(center);
       }
-      if (size.x > size.z * 1.25) {
+      if (size.x > size.z * 1.12) {
         clone.rotation.y += Math.PI / 2;
         orientGroup.updateMatrixWorld(true);
         box = new THREE.Box3().setFromObject(orientGroup);
@@ -286,7 +294,10 @@ class ModelLoader3D {
     const maxDim = Math.max(size.x, size.y, size.z, 0.001);
     const desiredSize = specs.targetSize || 3.65;
     const scale = desiredSize / maxDim;
-    const scaleY = (category === 'weapons' && size.y < maxDim * 0.16) ? (scale * 1.45) : scale;
+    let scaleY = (category === 'weapons' && size.y < maxDim * 0.16) ? (scale * 1.45) : scale;
+    if (category === 'weapons' && size.y * scaleY > desiredSize * 0.52) {
+      scaleY = (desiredSize * 0.52) / Math.max(size.y, 0.001);
+    }
 
     const wrapper = new THREE.Group();
     orientGroup.position.set(-center.x * scale, -box.min.y * scaleY, -center.z * scale);
@@ -375,13 +386,13 @@ class ModelLoader3D {
     targetParent.userData._glbToken = token;
 
     if (this.rawCache.has(url)) {
-      this._mountClone(this.rawCache.get(url), category, targetParent, fallbackGroup, specs);
+      this._mountClone(this.rawCache.get(url), category, targetParent, fallbackGroup, { ...specs, modelId: id });
       return true;
     }
 
     this._loadRaw(url).then((rawScene) => {
       if (!rawScene || !targetParent.parent || targetParent.userData._glbToken !== token) return;
-      this._mountClone(rawScene, category, targetParent, fallbackGroup, specs);
+      this._mountClone(rawScene, category, targetParent, fallbackGroup, { ...specs, modelId: id });
     }).catch(() => {});
 
     return true;

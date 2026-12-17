@@ -131,6 +131,7 @@ export class HudUI {
     if (this.elNitroLbl) this.elNitroLbl.textContent = t('hudTurbo');
     this.elLowHp?.classList.add('hidden');
     this.elComboBox?.classList.add('hidden');
+    document.getElementById('hud-graze-pill')?.classList.add('hidden');
     this.elBossBanner?.classList.add('hidden');
     this.elBossWrap?.classList.add('hidden');
     this.elBossDialogue?.classList.add('hidden');
@@ -172,6 +173,7 @@ export class HudUI {
   hide() {
     this._clearTimers();
     this.elHud?.classList.add('hidden');
+    document.getElementById('hud-graze-pill')?.classList.add('hidden');
     this.elPrologueBar?.classList.add('hidden');
     this.elLowHp?.classList.add('hidden');
     this.elBossBanner?.classList.add('hidden');
