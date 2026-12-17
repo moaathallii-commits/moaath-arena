@@ -812,6 +812,7 @@ export class AppUI {
 
   async launchStage(stageNum) {
     if (this._launching) return;
+    setTimeout(() => { if (this._launching) this._launching = false; }, 4500);
     const eState = api.getEnergyState();
     if (eState.energy < 1) {
       audio.playClick();

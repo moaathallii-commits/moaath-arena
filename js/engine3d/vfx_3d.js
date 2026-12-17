@@ -874,6 +874,8 @@ export class Vfx3D {
     this.orbitalMissiles = this._buildOrbitalMissilePool();
     this._enemyMortars = this._buildEnemyMortarPool();
     this._telegraphPool = this._buildTelegraphPool();
+    this._debrisPool = this._buildDebrisPool();
+    this._flashLight = this._initFlashLight();
     }
 
   _buildOrbitalMissilePool() {
@@ -975,6 +977,85 @@ export class Vfx3D {
     this.spawnSparks(px + sideSign * 0.85, 0.95, pz, colorHex, 5);
     this.spawnImpactRing(px + sideSign * 0.75, 0.85, pz, colorHex, 0.95);
   }
+
+  _buildDebrisPool() {
+    const pool = [];
+    const geo = new THREE.BoxGeometry(0.28, 0.08, 0.42);
+    for (let i = 0; i < 22; i++) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        emissive: 0xf97316,
+        emissiveIntensity: 0.45,
+        metalness: 0.78,
+        roughness: 0.28
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      this.group.add(mesh);
+      pool.push({
+        mesh, mat, active: false,
+        x: 0, y: 0, z: 0,
+        vx: 0, vy: 0, vz: 0,
+        rx: 0, ry: 0, rz: 0,
+        vrx: 0, vry: 0, vrz: 0,
+        life: 0, maxLife: 0.9, bounced: false
+      });
+    }
+    return pool;
+  }
+
+  _initFlashLight() {
+    if (this.quality?.pointLights === false) return null;
+    try {
+      const fl = new THREE.PointLight(0xfb923c, 0, 16, 1.6);
+      fl.position.set(0, 2.2, 0);
+      fl.visible = false;
+      this.group.add(fl);
+      return fl;
+    } catch {
+      return null;
+    }
+  }
+
+  triggerExplosionFlash(x, y, z, colorHex = 0xfb923c, intensity = 5.5) {
+    if (!this._flashLight) return;
+    this._flashLight.position.set(x, Math.max(1.2, y + 0.8), z);
+    this._flashLight.color.setHex(colorHex);
+    this._flashLight.intensity = Math.max(this._flashLight.intensity, intensity);
+    this._flashLight.visible = true;
+  }
+
+  spawnDebrisBurst(x, y, z, colorHex = 0xf97316, count = 5) {
+    if (!this._debrisPool) this._debrisPool = this._buildDebrisPool();
+    const qScale = this.quality?.particleScale ?? 1.0;
+    const n = Math.max(2, Math.min(8, Math.round(count * qScale)));
+    for (let i = 0; i < n; i++) {
+      const slot = this._debrisPool.find((d) => !d.active);
+      if (!slot) break;
+      slot.active = true;
+      slot.bounced = false;
+      slot.life = 0.72 + Math.random() * 0.35;
+      slot.maxLife = slot.life;
+      slot.x = x + (Math.random() - 0.5) * 0.6;
+      slot.y = Math.max(0.25, y + Math.random() * 0.5);
+      slot.z = z + (Math.random() - 0.5) * 0.6;
+      const spreadX = (Math.random() - 0.5) * 9.5;
+      slot.vx = spreadX;
+      slot.vy = 4.2 + Math.random() * 4.5;
+      slot.vz = (Math.random() - 0.5) * 5.0;
+      slot.vrx = (Math.random() - 0.5) * 14;
+      slot.vry = (Math.random() - 0.5) * 12;
+      slot.vrz = (Math.random() - 0.5) * 14;
+      slot.mat.color.setHex(0x475569);
+      slot.mat.emissive.setHex(colorHex);
+      slot.mat.emissiveIntensity = 0.85;
+      const sc = 0.75 + Math.random() * 0.75;
+      slot.mesh.scale.setScalar(sc);
+      slot.mesh.position.set(slot.x, slot.y, slot.z);
+      slot.mesh.visible = true;
+    }
+  }
+
 
   spawnEnemyMortar({ sx, sz, tx, tz, damage = 22, colorHex = 0xf97316, flightSec = 0.95, onImpact = null }) {
     if (!this._enemyMortars) return null;
@@ -1080,6 +1161,8 @@ export class Vfx3D {
   }
 
   reset() {
+    if (this._debrisPool) for (const db of this._debrisPool) { db.active = false; db.mesh.visible = false; }
+    if (this._flashLight) { this._flashLight.intensity = 0; this._flashLight.visible = false; }
     if (this._telegraphPool) for (const tl of this._telegraphPool) { tl.active = false; tl.mesh.visible = false; }
     for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
@@ -1573,6 +1656,8 @@ export class Vfx3D {
   }
 
   spawnExplosion(x, y, z, colorHex = 0xf97316, large = false) {
+    this.triggerExplosionFlash?.(x, y, z, colorHex, large ? 7.5 : 4.2);
+    this.spawnDebrisBurst?.(x, y, z, colorHex, large ? 7 : 4);
     const slot = this.explosions.find((e) => !e.active) || this.explosions[0];
     slot.active = true;
     slot.maxScale = large ? 3.45 : 2.25;
@@ -1647,6 +1732,44 @@ export class Vfx3D {
         if (tl.life <= 0) { tl.active = false; tl.mesh.visible = false; continue; }
         const prog = 1 - (tl.life / tl.maxLife);
         tl.mat.opacity = (0.28 + Math.abs(Math.sin(prog * Math.PI * 6)) * 0.55) * Math.min(1, tl.life * 5);
+      }
+    }
+
+    if (this._flashLight && this._flashLight.visible) {
+      this._flashLight.intensity = Math.max(0, this._flashLight.intensity - dt * 36);
+      if (this._flashLight.intensity <= 0.05) {
+        this._flashLight.intensity = 0;
+        this._flashLight.visible = false;
+      }
+    }
+    if (this._debrisPool) {
+      const g = 26.5;
+      for (const db of this._debrisPool) {
+        if (!db.active) continue;
+        db.life -= dt;
+        if (db.life <= 0) { db.active = false; db.mesh.visible = false; continue; }
+        db.vy -= g * dt;
+        db.x += db.vx * dt;
+        db.y += db.vy * dt;
+        db.z += db.vz * dt;
+        db.rx += db.vrx * dt;
+        db.ry += db.vry * dt;
+        db.rz += db.vrz * dt;
+        if (db.y <= 0.08) {
+          db.y = 0.08;
+          if (!db.bounced && Math.abs(db.vy) > 1.5) {
+            db.vy = Math.abs(db.vy) * 0.42;
+            db.vx *= 0.72;
+            db.bounced = true;
+            this.spawnSparks?.(db.x, 0.12, db.z, 0xfbbf24, 2);
+          } else {
+            db.vy = 0;
+            db.vx *= 0.85;
+          }
+        }
+        db.mesh.position.set(db.x, db.y, db.z);
+        db.mesh.rotation.set(db.rx, db.ry, db.rz);
+        db.mesh.scale.setScalar(Math.max(0.15, (db.life / db.maxLife) * 1.15));
       }
     }
     // v257_anti_clutter: cap trail alpha & auto-dim by 33% when >25 friendly shots active
