@@ -219,7 +219,7 @@ function ensureSharedGeos() {
   SHARED.shadowPlane.rotateX(-Math.PI / 2);
   SHARED.beamPlane = new THREE.PlaneGeometry(1.45, 5.4);
   SHARED.beamPlane.rotateX(-Math.PI / 2);
-  SHARED.makeBeamMesh = (mat) => { const m = SHARED.makeBeamMesh( mat); m.name = 'ie_headlight_beam'; return m; };
+  SHARED.makeBeamMesh = (mat) => { const m = new THREE.Mesh(SHARED.beamPlane, mat); m.name = 'ie_headlight_beam'; return m; };
   SHARED.shieldSphere = new THREE.SphereGeometry(2.05, 20, 14);
   SHARED.shieldRing = new THREE.RingGeometry(1.75, 2.08, 28);
   SHARED.shieldRing.rotateX(-Math.PI / 2);
