@@ -75,7 +75,11 @@ export class AppUI {
     const triggerResumeSync = (force = false) => {
       if (document.hidden) return;
       const inStage = !document.getElementById('game-stage')?.classList.contains('hidden');
-      if (!inStage) api.syncPlayerState?.(force).catch(() => {});
+      if (!inStage) {
+        api.syncPlayerState?.(force).then((res) => {
+          if (!res) setTimeout(() => api.syncPlayerState?.(true).catch(() => {}), 2200);
+        }).catch(() => {});
+      }
     };
     window.addEventListener('focus', () => triggerResumeSync(false));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) triggerResumeSync(true); });
@@ -545,7 +549,7 @@ export class AppUI {
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');
     this.game.clearFrame();
-    this.hud.resetForStage(1);
+    this.hud.resetForStage(1, false, 'endless');
     this.hud.show();
     this.hud.handlers.onReplayMode = () => this.launchEndless();
     this.game.onHudTick = (snap) => this.hud.update(snap);
@@ -585,7 +589,7 @@ export class AppUI {
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');
     this.game.clearFrame();
-    this.hud.resetForStage(1);
+    this.hud.resetForStage(1, false, 'endless');
     this.hud.show();
     this.hud.handlers.onReplayMode = () => this.launchSkillLeague();
     this.game.onHudTick = (snap) => this.hud.update(snap);
@@ -633,7 +637,7 @@ export class AppUI {
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');
     this.game.clearFrame();
-    this.hud.resetForStage(rbCfg.tier);
+    this.hud.resetForStage(rbCfg.tier, false, 'raid');
     this.hud.show();
     this.hud.handlers.onReplayMode = () => this.launchRaidBoss(raidBossId);
     this.game.onHudTick = (snap) => this.hud.update(snap);
@@ -934,6 +938,30 @@ export class AppUI {
       stEl.textContent = api.online ? t('onlineBadge') : t('offlineBadge');
       stEl.className = api.online ? 'green' : 'gold';
     }
+  }
+
+  _showCoinGrantBanner(payload) {
+    if (!payload || !payload.coins) return;
+    document.getElementById('modal-sham-cash')?.classList.add('hidden');
+    audio.playReferralCelebration?.();
+    haptics.success?.();
+    let el = document.getElementById('ie-coin-grant-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ie-coin-grant-toast';
+      el.className = 'coin-grant-toast';
+      document.body.appendChild(el);
+    }
+    const isAr = document.documentElement.lang !== 'en';
+    const amt = Number(payload.coins || 0).toLocaleString('en-US');
+    const bal = Number(payload.newBalance || api.player?.coins || 0).toLocaleString('en-US');
+    el.innerHTML = isAr
+      ? ('\ud83c\udf89 \u062a\u0645 \u0634\u062d\u0646 \u0631\u0635\u064a\u062f\u0643! <strong dir="ltr">+' + amt + '</strong> \u0639\u0645\u0644\u0629 \u2022 \u0627\u0644\u0631\u0635\u064a\u062f: <span dir="ltr">' + bal + '</span>')
+      : ('\ud83c\udf89 Balance Topped Up! <strong dir="ltr">+' + amt + '</strong> Coins \u2022 Balance: <span dir="ltr">' + bal + '</span>');
+    el.style.zIndex = '99999';
+    requestAnimationFrame(() => el.classList.add('show'));
+    if (this._grantToastTmr) clearTimeout(this._grantToastTmr);
+    this._grantToastTmr = setTimeout(() => el?.classList.remove('show'), 4800);
   }
 
   _updateAssetSyncPill(st) {

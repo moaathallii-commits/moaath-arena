@@ -230,6 +230,7 @@ class ModelLoader3D {
       });
     })();
     this.cache.set(url, p);
+    p.then((res) => { if (!res && this.cache.get(url) === p) this.cache.delete(url); }).catch(() => { if (this.cache.get(url) === p) this.cache.delete(url); });
     return p;
   }
 

@@ -202,7 +202,8 @@ export class EnvArchitecture3D {
       items,
       speedMult: options.speedMult ?? 1.0,
       minZ: options.minZ ?? CORRIDOR_MIN_Z,
-      maxZ: options.maxZ ?? CORRIDOR_MAX_Z
+      maxZ: options.maxZ ?? CORRIDOR_MAX_Z,
+      hideNearZ: options.hideNearZ ?? null
     };
     this.batches.push(rec);
     return rec;
@@ -274,8 +275,8 @@ export class EnvArchitecture3D {
         }
         // UPPER TIER (y = +10.5): Elevated Overhead Skybridge connecting both city sides!
         if (!isRuins && idx % 5 === 0) {
-          skyBridges.push({ x: 0, y: 10.8, z, sx: 24.5, sy: 1.4, sz: 2.8 });
-          trims.push({ x: 0, y: 10.1, z, sx: 24.8, sy: 0.24, sz: 3.0 });
+          skyBridges.push({ x: 0, y: 14.0, z, sx: 24.5, sy: 1.4, sz: 2.8 });
+          trims.push({ x: 0, y: 13.3, z, sx: 24.8, sy: 0.24, sz: 3.0 });
         }
       }
       this._addBatch(this.geos.box, facA, towersA);
@@ -284,7 +285,7 @@ export class EnvArchitecture3D {
       this._addBatch(this.geos.box, trimMat, trims);
       this._addBatch(this.geos.cyl, steelLight, spires);
       this._addBatch(this.geos.box, beaconMat, beacons);
-      this._addBatch(this.geos.box, steelDark, skyBridges);
+      this._addBatch(this.geos.box, steelDark, skyBridges, { hideNearZ: -16 });
 
       // LOWER TIER (y = -11.0): Moving Neon Lower-City Traffic Light Streaks!
       if (!isMed && !isRuins) {
@@ -321,15 +322,15 @@ export class EnvArchitecture3D {
         }
         // UPPER TIER: Overhead Desert Oil/Fuel Pipeline Bridge every 6 rows
         if (idx % 6 === 0) {
-          pipes.push({ x: 0, y: 10.4, z, sx: 22.0, sy: 1.1, sz: 1.4 });
-          bands.push({ x: 0, y: 9.8, z, sx: 18.0, sy: 0.22, sz: 1.6 });
+          pipes.push({ x: 0, y: 13.8, z, sx: 22.0, sy: 1.1, sz: 1.4 });
+          bands.push({ x: 0, y: 13.2, z, sx: 18.0, sy: 0.22, sz: 1.6 });
         }
       }
       this._addBatch(this.geos.box, cliffMat, mesas);
       this._addBatch(this.geos.cyl, siloMat, silos);
       this._addBatch(this.geos.box, goldBand, bands);
       this._addBatch(this.geos.taperCyl, steelDark, towers);
-      this._addBatch(this.geos.box, steelLight, pipes);
+      this._addBatch(this.geos.box, steelLight, pipes, { hideNearZ: -16 });
       if (!isMed) this._buildUpperFlyers(0xf59e0b);
 
     } else if (sceneryType === 'bridge' || sceneryType === 'dam' || sceneryType === 'sky_bridge') {
@@ -362,7 +363,7 @@ export class EnvArchitecture3D {
         }
       }
       this._addBatch(this.geos.box, towerMat, legs);
-      this._addBatch(this.geos.box, steelLight, crossBeams);
+      this._addBatch(this.geos.box, steelLight, crossBeams, { hideNearZ: -16 });
       this._addBatch(this.geos.cyl, steelLight, cables);
       this._addBatch(this.geos.box, glowMat, beacons);
 
@@ -394,15 +395,15 @@ export class EnvArchitecture3D {
           }
         }
         if (idx % 5 === 0) {
-          arches.push({ x: 0, y: 10.2, z, sx: 21.0, sy: 1.2, sz: 1.8 });
-          rings.push({ x: 0, y: 9.5, z, sx: 18.0, sy: 0.25, sz: 2.0 });
+          arches.push({ x: 0, y: 13.8, z, sx: 21.0, sy: 1.2, sz: 1.8 });
+          rings.push({ x: 0, y: 13.1, z, sx: 18.0, sy: 0.25, sz: 2.0 });
         }
       }
       this._addBatch(this.geos.cone6, basaltMat, crags);
       this._addBatch(this.geos.box, magmaMat, veins);
       this._addBatch(this.geos.taperCyl, steelDark, stacks);
       this._addBatch(this.geos.box, magmaMat, rings);
-      this._addBatch(this.geos.box, steelDark, arches);
+      this._addBatch(this.geos.box, steelDark, arches, { hideNearZ: -16 });
 
     } else if (sceneryType === 'arctic') {
       const iceMat = this._mat({ color: 0x93c5fd, emissive: 0x0369a1, emissiveIntensity: 0.20, metalness: 0.45, roughness: 0.20, flatShading: true });
@@ -442,7 +443,7 @@ export class EnvArchitecture3D {
         }
       }
       this._addBatch(this.geos.box, concMat, walls);
-      this._addBatch(this.geos.tunnelArch, concMat, arches);
+      this._addBatch(this.geos.tunnelArch, concMat, arches, { hideNearZ: -8 });
       this._addBatch(this.geos.box, amberMat, lamps);
 
     } else if (sceneryType === 'jungle') {
@@ -494,13 +495,13 @@ export class EnvArchitecture3D {
           }
         }
         if (isReactor && idx % 5 === 0) {
-          pipes.push({ x: 0, y: 10.6, z, sx: 22.0, sy: 1.2, sz: 1.6 });
-          trims.push({ x: 0, y: 9.9, z, sx: 19.0, sy: 0.26, sz: 1.8 });
+          pipes.push({ x: 0, y: 13.8, z, sx: 22.0, sy: 1.2, sz: 1.6 });
+          trims.push({ x: 0, y: 13.1, z, sx: 19.0, sy: 0.26, sz: 1.8 });
         }
       }
       this._addBatch(isReactor ? this.geos.coolingTower : this.geos.box, steelDark, towers);
       this._addBatch(this.geos.box, glowMat, trims);
-      this._addBatch(this.geos.box, steelLight, pipes);
+      this._addBatch(this.geos.box, steelLight, pipes, { hideNearZ: -16 });
       this._addBatch(this.geos.box, glowMat, lamps);
       if (!isMed) this._buildUpperFlyers(accentCol);
 
@@ -530,8 +531,8 @@ export class EnvArchitecture3D {
       this._addBatch(this.geos.box, orbMat, pylons);
       this._addBatch(this.geos.box, solarMat, wings);
       this._addBatch(this.geos.box, glowA, strips);
-      this._addBatch(this.geos.arch, glowA, archesA);
-      this._addBatch(this.geos.arch, glowB, archesB);
+      this._addBatch(this.geos.arch, glowA, archesA, { hideNearZ: -12 });
+      this._addBatch(this.geos.arch, glowB, archesB, { hideNearZ: -12 });
       if (!isMed) this._buildUpperFlyers(accentHex);
     }
   }
@@ -618,7 +619,13 @@ export class EnvArchitecture3D {
         if (it.z > rec.maxZ) it.z -= span;
         d.position.set(it.x, it.y, it.z);
         d.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
-        d.scale.set(it.sx ?? 1, it.sy ?? 1, it.sz ?? 1);
+        const isOverheadSpan = (rec.hideNearZ !== null) || (Math.abs(it.x) < 1.0 && it.y >= 8.5 && (it.sx ?? 1) >= 10);
+        const cutoffZ = rec.hideNearZ !== null ? rec.hideNearZ : -16;
+        if (isOverheadSpan && it.z > cutoffZ) {
+          d.scale.set(0.0001, 0.0001, 0.0001);
+        } else {
+          d.scale.set(it.sx ?? 1, it.sy ?? 1, it.sz ?? 1);
+        }
         d.updateMatrix();
         rec.mesh.setMatrixAt(i, d.matrix);
       }

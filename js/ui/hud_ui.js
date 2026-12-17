@@ -114,12 +114,19 @@ export class HudUI {
     this.readyTimers = [];
   }
 
-  resetForStage(stageNum, isPrologue = false) {
+  resetForStage(stageNum, isPrologue = false, runMode = 'campaign') {
     this._clearTimers();
     if (this.elHpFill) { this.elHpFill.style.width = '100%'; this.elHpFill.classList.remove('danger'); }
     if (this.elHpText) this.elHpText.textContent = '...';
     if (this.elStageProg) this.elStageProg.style.width = '0%';
-    if (this.elStageText) this.elStageText.textContent = `${t('stageLabel')} ${stageNum}`;
+    if (this.elStageText) {
+      this.elStageText.textContent = isPrologue
+        ? 'OMEGA 3D'
+        : (runMode === 'raid' ? '\ud83d\udc79 RAID' : (runMode === 'endless' ? '\u221e 0m' : `${t('stageLabel')} ${stageNum}`));
+    }
+    if (this.elUltPct) this.elUltPct.textContent = '0%';
+    this.elUltBtn?.classList.remove('ready', 'urgent');
+    if (this.elOcBadge) { this.elOcBadge.textContent = '\u26a1 1/1'; this.elOcBadge.classList.remove('empty'); }
     if (this.elCoinsText) this.elCoinsText.textContent = '0';
     if (this.elNitroLbl) this.elNitroLbl.textContent = t('hudTurbo');
     this.elLowHp?.classList.add('hidden');
@@ -195,6 +202,8 @@ export class HudUI {
 
   showBossBanner(boss) {
     if (!this.elBossBanner) return;
+    /* hide comms during boss banner */
+    this.elCommsBar?.classList.add('hidden');
     if (this.bossBannerTimer) clearTimeout(this.bossBannerTimer);
     document.getElementById('boss-banner-title').textContent = t('bossIncomingTitle');
     document.getElementById('boss-banner-sub').textContent = boss ? localizeName(boss) : t('bossIncomingSub');

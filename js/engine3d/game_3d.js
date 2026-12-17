@@ -198,6 +198,43 @@ const BOSS_TAUNTS = {
     introEn: 'You reached the Eternal Rift Throne! Witness the true power of the Omega Core!',
     enrageEn: 'CORE OVERDRIVE! I do not perish - I EVOLVE!'
   },
+  
+  raid_boss_02_zero: {
+    introAr: '\u0627\u0644\u0635\u0641\u0631 \u0627\u0644\u0645\u0637\u0644\u0642 \u064a\u0628\u062a\u0644\u0639 \u0627\u0644\u0637\u0631\u064a\u0642! \u0633\u0623\u062c\u0645\u0651\u062f \u0645\u062d\u0631\u0643\u0643 \u0641\u064a \u062b\u0648\u0627\u0646\u064d!',
+    enrageAr: '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u062c\u0644\u064a\u062f \u0627\u0644\u0642\u0635\u0648\u0649! \u062a\u062c\u0645\u0651\u062f \u0625\u0644\u0649 \u0627\u0644\u0623\u0628\u062f!',
+    introEn: 'Absolute zero claims this highway! Your engine freezes now!',
+    enrageEn: 'MAXIMUM CRYOSTORM! Freeze in your tracks!'
+  },
+  raid_boss_03_zeus: {
+    introAr: '\u0635\u0648\u0627\u0639\u0642 \u0627\u0644\u0639\u0627\u0635\u0641\u0629 \u0633\u062a\u062d\u0631\u0642 \u0623\u0646\u0638\u0645\u062a\u0643 \u0628\u0636\u0631\u0628\u0629 \u0648\u0627\u062d\u062f\u0629!',
+    enrageAr: '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0631\u0639\u062f \u0627\u0644\u0634\u0627\u0645\u0644\u0629! \u0644\u0627 \u0645\u0641\u0631\u0651 \u0645\u0646 \u0627\u0644\u0628\u0631\u0642!',
+    introEn: 'Storm lightning will fry your chassis in a single strike!',
+    enrageEn: 'FULL THUNDER OVERLOAD! Nowhere to hide!'
+  },
+  raid_boss_04_venom: {
+    introAr: '\u0633\u0645\u0648\u0645 \u0627\u0644\u0647\u064a\u062f\u0631\u0627 \u0633\u062a\u0630\u064a\u0628 \u062f\u0631\u0648\u0639\u0643 \u0642\u0637\u0639\u0629 \u0642\u0637\u0639\u0629!',
+    enrageAr: '\u0637\u0648\u0641\u0627\u0646 \u0627\u0644\u062d\u0645\u0636 \u0627\u0644\u0623\u0642\u0635\u0649! \u062a\u0622\u0643\u0644 \u0648\u0627\u0646\u062a\u0647\u0650!',
+    introEn: 'Acid hydra venom will dissolve your armor plate by plate!',
+    enrageEn: 'MAXIMUM ACID FLOOD! Dissolve before me!'
+  },
+  raid_boss_05_sonic: {
+    introAr: '\u0645\u0648\u062c\u0627\u062a \u0627\u0644\u0635\u062f\u0649 \u0633\u062a\u062d\u0637\u0651\u0645 \u0647\u064a\u0643\u0644\u0643 \u0642\u0628\u0644 \u0623\u0646 \u062a\u0642\u062a\u0631\u0628!',
+    enrageAr: '\u0632\u0644\u0632\u0627\u0644 \u0635\u0648\u062a\u064a \u0645\u062f\u0645\u0651\u0631! \u062a\u0641\u062a\u0651\u062a \u062a\u062d\u062a \u0627\u0644\u0636\u063a\u0637!',
+    introEn: 'Shockwaves will shatter your frame before you get close!',
+    enrageEn: 'SEISMIC SONIC OVERDRIVE! Shatter into pieces!'
+  },
+  raid_boss_06_singularity: {
+    introAr: '\u0622\u0643\u0644 \u0627\u0644\u0646\u062c\u0648\u0645 \u064a\u0628\u062a\u0644\u0639 \u0643\u0644 \u0636\u0648\u0621 \u0639\u0644\u0649 \u0647\u0630\u0627 \u0627\u0644\u0637\u0631\u064a\u0642!',
+    enrageAr: '\u0627\u0646\u0647\u064a\u0627\u0631 \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f! \u0644\u0627 \u0646\u062c\u0627\u0629 \u0645\u0646 \u0627\u0644\u062c\u0627\u0630\u0628\u064a\u0629!',
+    introEn: 'The Star Eater devours every light on this highway!',
+    enrageEn: 'SINGULARITY COLLAPSE! Escape is impossible!'
+  },
+  raid_boss_10_omega: {
+    introAr: '\u0623\u0646\u0627 \u0633\u064a\u0651\u062f \u0627\u0644\u063a\u0627\u0631\u0627\u062a \u0623\u0648\u0645\u064a\u063a\u0627! \u0623\u062b\u0628\u062a \u0623\u0646\u0643 \u062a\u0633\u062a\u062d\u0642 \u0645\u0648\u0627\u062c\u0647\u062a\u064a!',
+    enrageAr: '\u0627\u0644\u0637\u0627\u0642\u0629 \u0627\u0644\u0642\u0635\u0648\u0649 \u0644\u0633\u064a\u0651\u062f \u0627\u0644\u063a\u0627\u0631\u0627\u062a! \u0627\u0635\u0645\u062f \u0625\u0646 \u0627\u0633\u062a\u0637\u0639\u062a!',
+    introEn: 'I am Supreme Omega, Raid Sovereign! Prove your worth!',
+    enrageEn: 'SOVEREIGN OVERDRIVE! Survive if you can!'
+  },
   default: {
     introAr: 'توقف هنا! هذا الطريق سينتهي عندك!',
     enrageAr: 'وضع الغضب الأقصى! استعد للنهاية!',

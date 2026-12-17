@@ -461,6 +461,9 @@ export class Vfx3D {
     const cryoEdgeMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff });
     const enemyHaloGeo = new THREE.PlaneGeometry(1.28, 1.28);
     enemyHaloGeo.rotateX(-Math.PI / 2);
+    const enemyDarkRimGeo = new THREE.RingGeometry(0.46, 0.72, 16);
+    enemyDarkRimGeo.rotateX(-Math.PI / 2);
+    const enemyDarkRimMat = new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.74, side: THREE.DoubleSide, depthWrite: false });
     // AAA 3D Side Rocket Geometries (Replaces flat orange circle droplets on side launchers!)
     const sideBodyGeo = new THREE.CylinderGeometry(0.11, 0.12, 1.05, 8);
     sideBodyGeo.rotateX(Math.PI / 2);
@@ -598,7 +601,10 @@ export class Vfx3D {
       haloMesh.position.y = -0.06;
       haloMesh.visible = false;
       haloMesh.renderOrder = 11; orbFallback.renderOrder = 12; orbFallback.traverse((c) => { if (c.isMesh) c.renderOrder = 12; }); spriteM.renderOrder = 13;
-      spriteM.renderOrder = 13; orbFallback.renderOrder = 12; grp.add(haloMesh, orbFallback, spriteM);
+      spriteM.renderOrder = 13; orbFallback.renderOrder = 12; const darkRimMesh = new THREE.Mesh(enemyDarkRimGeo, enemyDarkRimMat);
+      darkRimMesh.position.y = -0.09;
+      darkRimMesh.renderOrder = 10;
+      grp.add(darkRimMesh, haloMesh, orbFallback, spriteM);
       grp.visible = false;
       this.group.add(grp);
       const slot = {

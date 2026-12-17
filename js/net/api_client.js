@@ -211,6 +211,18 @@ class ApiClient {
   }
 
   
+  
+  _enqueueMutation(fn) {
+    this._pendingMutations = (this._pendingMutations || 0) + 1;
+    const prev = this._mutChain || Promise.resolve();
+    const next = prev.catch(() => {}).then(async () => {
+      try { return await fn(); }
+      finally { this._pendingMutations = Math.max(0, (this._pendingMutations || 1) - 1); }
+    });
+    this._mutChain = next;
+    return next;
+  }
+
   _checkCoinGrant(nextPlayer, prevCoins = 0, isColdBoot = false) {
     if (!nextPlayer) return;
     const grant = nextPlayer?.extensions?.lastCoinGrant;
@@ -241,13 +253,14 @@ class ApiClient {
 
   async syncPlayerState(force = false) {
     if (!this.token) return null;
+    if ((this._pendingMutations || 0) > 0) return this.player;
     const now = Date.now();
     if (!force && now - (this._lastSyncAt || 0) < 3500) return this.player;
     this._lastSyncAt = now;
     try {
       const prevCoins = Math.floor(Number(this.player?.coins || 0));
       const st = await this._req('/api/player/state', { timeoutMs: 4500 });
-      if (st?.player) {
+      if (st?.player && (this._pendingMutations || 0) === 0) {
         this._savePlayer(st.player);
         this._checkCoinGrant(st.player, prevCoins, false);
         if (st.player.pendingReferralPopup) {
@@ -333,6 +346,7 @@ class ApiClient {
   }
 
   async upgradeItem(itemId) {
+    return this._enqueueMutation(async () => {
     try {
       const res = await this._req('/api/garage/upgrade', { method: 'POST', body: { itemId } });
       if (res.player) this._savePlayer(res.player);
@@ -354,6 +368,7 @@ class ApiClient {
       this._savePlayer(p);
       return { ok: true, offline: true, newLevel: owned.level, cost, player: p };
     }
+    });
   }
 
   async salvageItem(itemId, mode = 'free') {
@@ -615,12 +630,14 @@ class ApiClient {
         if (err.data?.player) this._savePlayer(err.data.player);
         throw err;
       }
-      const p = structuredClone(this.player);
-      const now = this.getTrustedNowMs();
-      const wasFull = est.energy >= est.maxFree;
-      p.energy = Math.max(0, est.energy - 1);
-      if (wasFull) p.energyUpdatedAt = now;
-      this._savePlayer(p);
+      if (mode !== 'raid' && mode !== 'skill_league') {
+        const p = structuredClone(this.player);
+        const now = this.getTrustedNowMs();
+        const wasFull = est.energy >= est.maxFree;
+        p.energy = Math.max(0, est.energy - 1);
+        if (wasFull) p.energyUpdatedAt = now;
+        this._savePlayer(p);
+      }
       return `local_run_${Date.now().toString(36)}`;
     }
   }
