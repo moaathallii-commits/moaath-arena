@@ -304,11 +304,7 @@ export class GarageUI {
             <span>${t('buy')}</span>
             <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(sel.coinPrice)}</span>
           </button>
-          ${allowDirectFlavor && sel.allowDirect && sel.directPriceSyp > 0 ? `
-            <button class="btn-3d btn-3d-green" data-dock-act="direct" data-id="${sel.id}">
-              <span><span dir="ltr">${fmtNum(sel.directPriceSyp)}</span> ${t('sypUnit')}</span>
-            </button>
-          ` : ''}
+          <!-- v3.1.0: All Garage gear is purchased exclusively with Game Coins -->
           ${(sel.tier === 'vip' || sel.tier === 'leg') ? `
             <button class="btn-3d btn-3d-purple" data-dock-act="test-drive" data-id="${sel.id}" ${(!tdReady && !isTestDriving) ? 'disabled' : ''}>
               ${isTestDriving ? '✓ ' + t('testDriveBtn') : (tdReady ? '⚡ ' + t('testDriveBtn') : formatHoursMin(tdRemain))}

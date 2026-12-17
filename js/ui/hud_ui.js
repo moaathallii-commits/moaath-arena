@@ -70,6 +70,7 @@ export class HudUI {
     bus.on('boss:warning', ({ boss }) => this.showBossBanner(boss));
     bus.on('boss:dialogue', (payload) => this.showBossDialogue(payload));
     bus.on('boss:defeated', () => { this.elBossDialogue?.classList.add('hidden'); this.elBossBanner?.classList.add('hidden'); });
+    bus.on('boss:spawned', () => { this.elBossBanner?.classList.add('hidden'); });
     bus.on('comms:show', (payload) => this.showComms(payload));
   }
 
@@ -236,8 +237,11 @@ export class HudUI {
       this.elHpFill.classList.toggle('danger', Boolean(snap.lowHp));
     }
     if (this.elHpText) {
-      const shTxt = snap.openingShield > 0 ? ` (+${Math.ceil(snap.openingShield)})` : '';
-      this.elHpText.textContent = `${Math.ceil(snap.hp)}/${snap.maxHp}${shTxt}`;
+      const clampedHp = Math.min(snap.maxHp, Math.max(0, Math.ceil(snap.hp)));
+      const shVal = Math.ceil(Number(snap.openingShield || 0));
+      this.elHpText.innerHTML = shVal > 0
+        ? (`${clampedHp}/${snap.maxHp} <span class="hud-shield-chip" dir="ltr">\ud83d\udee1 +${shVal}</span>`)
+        : `${clampedHp}/${snap.maxHp}`;
     }
     this.elLowHp?.classList.toggle('hidden', !snap.lowHp);
 
@@ -335,7 +339,11 @@ export class HudUI {
     audio.stopVoice();
     if (this.reviveTimerId) clearInterval(this.reviveTimerId);
     document.getElementById('revive-title').textContent = t('reviveTitle');
-    document.getElementById('revive-desc').textContent = t('reviveDesc');
+    const isArR = getLang() !== 'en';
+    const isEndlessR = this.game?.runMode === 'endless' || this.game?.runMode === 'skill_league';
+    document.getElementById('revive-desc').textContent = isEndlessR
+      ? (isArR ? '\u0627\u0631\u062c\u0639 \u0644\u0644\u0633\u0628\u0627\u0642 \u0627\u0644\u0644\u0627\u0646\u0647\u0627\u0626\u064a \u0628\u062f\u0631\u0639 \u206650%\u2069 \u0648\u062d\u0645\u0627\u064a\u0629 \u0641\u0648\u0631\u064a\u0629 \u0644\u0645\u0648\u0627\u0635\u0644\u0629 \u062a\u062d\u0637\u064a\u0645 \u0631\u0642\u0645\u0643 \u0627\u0644\u0642\u064a\u0627\u0633\u064a!' : 'Return to your Endless run with 50% Shield & invulnerability to push your record!')
+      : t('reviveDesc');
     const btnAd = document.getElementById('btn-revive-ad');
     const btnCoins = document.getElementById('btn-revive-coins');
     const btnSkip = document.getElementById('btn-revive-skip');
@@ -343,7 +351,9 @@ export class HudUI {
 
     btnAd.textContent = t('reviveAdBtn');
     btnCoins.textContent = t('reviveCoinsBtn');
-    btnSkip.textContent = t('reviveSkipBtn');
+    btnSkip.textContent = isEndlessR
+      ? (isArR ? '\u0625\u0646\u0647\u0627\u0621 \u0627\u0644\u0633\u0628\u0627\u0642 \u0648\u062d\u0641\u0638 \u0627\u0644\u0645\u0633\u0627\u0641\u0629' : 'End Run & Save Record')
+      : t('reviveSkipBtn');
     btnCoins.disabled = (api.player?.coins || 0) < 30;
 
     let remain = 5;

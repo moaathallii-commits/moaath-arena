@@ -286,11 +286,7 @@ class LiveOpsUI {
               <span>👑 ${t('loUnlockVipPass')}</span>
               <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(SEASON_PASS_CONFIG.vipPriceCoins)}</span>
             </button>
-            ${isDirect ? `
-              <button class="btn-3d btn-3d-green btn-3d-compact" id="btn-lo-buy-vip-sham">
-                <span dir="ltr">${fmtNum(SEASON_PASS_CONFIG.vipPriceSyp)}</span> ${t('sypUnit')}
-              </button>
-            ` : ''}
+            <!-- v3.1.0: Season Pass VIP is unlocked with Game Coins -->
           </div>
         ` : `<div class="cyan" style="font-size:11.5px;font-weight:800">✓ ${t('loVipActiveNote')}</div>`}
       </div>

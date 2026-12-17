@@ -529,6 +529,126 @@ async function handleRequest(request, env) {
       return jsonRes({ ok: true, player, serverTimeMs: Date.now() });
     }
 
+      // --- v3.1.0 (#310): ADMIN SHAM CASH APPROVAL & MANUAL COIN GRANT ---
+      if (path === '/api/admin/sham-receipts' && method === 'GET') {
+        const pass = request.headers.get('X-Admin-Pass') || '';
+        const validPass = env.ADMIN_PASS || env.ADMIN_API_SECRET;
+        if (!validPass || pass !== validPass) return jsonRes({ ok: false, error: 'UNAUTHORIZED_ADMIN' }, 403);
+        const statusFilter = (url.searchParams.get('status') || '').toLowerCase();
+        const all = (await fbGet(env, 'sham_receipts')) || {};
+        let list = Object.values(all).filter(Boolean);
+        if (statusFilter && statusFilter !== 'all') {
+          list = list.filter((r) => String(r.status || 'pending').toLowerCase() === statusFilter);
+        }
+        list.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        return jsonRes({ ok: true, count: list.length, receipts: list.slice(0, 100) });
+      }
+
+      if (path === '/api/admin/sham-receipt/approve' && method === 'POST') {
+        const pass = request.headers.get('X-Admin-Pass') || '';
+        const validPass = env.ADMIN_PASS || env.ADMIN_API_SECRET;
+        if (!validPass || pass !== validPass) return jsonRes({ ok: false, error: 'UNAUTHORIZED_ADMIN' }, 403);
+        const body = await request.json().catch(() => ({}));
+        const txId = String(body.txId || '').trim();
+        if (!txId) return jsonRes({ ok: false, error: 'MISSING_TX_ID' }, 400);
+        const receipt = await fbGet(env, `sham_receipts/${txId}`);
+        if (!receipt) return jsonRes({ ok: false, error: 'RECEIPT_NOT_FOUND' }, 404);
+        if (receipt.status === 'approved') return jsonRes({ ok: false, error: 'ALREADY_APPROVED', receipt }, 409);
+
+        const targetPlayer = await getPlayer(env, receipt.uid);
+        if (!targetPlayer) return jsonRes({ ok: false, error: 'PLAYER_NOT_FOUND' }, 404);
+
+        const liveCfgAdm = await getLiveConfig(env);
+        const catAdm = resolveCatalog(liveCfgAdm);
+        const pk = (catAdm.coinPacks || []).find((x) => x.id === receipt.targetId);
+        const coinsToAdd = Math.max(
+          1,
+          Math.floor(Number(body.customCoins || receipt.expectedCoins || pk?.coins || receipt.amountSyp || 0))
+        );
+
+        const nextCoins = Math.floor(Number(targetPlayer.coins || 0)) + coinsToAdd;
+        const exts = { ...(targetPlayer.extensions || {}), lastCoinGrant: { txId, coins: coinsToAdd, at: Date.now() } };
+        await fbPatch(env, `players/${receipt.uid}`, { coins: nextCoins, extensions: exts });
+        await fbPatch(env, `sham_receipts/${txId}`, {
+          status: 'approved',
+          coinsGranted: coinsToAdd,
+          approvedAt: Date.now()
+        });
+        return jsonRes({
+          ok: true,
+          txId,
+          uid: receipt.uid,
+          playerName: targetPlayer.displayName,
+          coinsGranted: coinsToAdd,
+          newBalance: nextCoins
+        });
+      }
+
+      if (path === '/api/admin/sham-receipt/reject' && method === 'POST') {
+        const pass = request.headers.get('X-Admin-Pass') || '';
+        const validPass = env.ADMIN_PASS || env.ADMIN_API_SECRET;
+        if (!validPass || pass !== validPass) return jsonRes({ ok: false, error: 'UNAUTHORIZED_ADMIN' }, 403);
+        const body = await request.json().catch(() => ({}));
+        const txId = String(body.txId || '').trim();
+        if (!txId) return jsonRes({ ok: false, error: 'MISSING_TX_ID' }, 400);
+        const receipt = await fbGet(env, `sham_receipts/${txId}`);
+        if (!receipt) return jsonRes({ ok: false, error: 'RECEIPT_NOT_FOUND' }, 404);
+        await fbPatch(env, `sham_receipts/${txId}`, {
+          status: 'rejected',
+          rejectReason: String(body.reason || '').slice(0, 120),
+          rejectedAt: Date.now()
+        });
+        return jsonRes({ ok: true, txId, status: 'rejected' });
+      }
+
+      if (path === '/api/admin/grant-coins' && method === 'POST') {
+        const pass = request.headers.get('X-Admin-Pass') || '';
+        const validPass = env.ADMIN_PASS || env.ADMIN_API_SECRET;
+        if (!validPass || pass !== validPass) return jsonRes({ ok: false, error: 'UNAUTHORIZED_ADMIN' }, 403);
+        const body = await request.json().catch(() => ({}));
+        const rawId = String(body.identifier || body.uid || '').trim();
+        const coinsToAdd = Math.floor(Number(body.coins || 0));
+        if (!rawId || coinsToAdd <= 0 || coinsToAdd > 500000) {
+          return jsonRes({ ok: false, error: 'INVALID_GRANT_PARAMS' }, 400);
+        }
+        let targetUid = rawId;
+        if (/^IE-[A-Z0-9]{4,8}$/i.test(rawId)) {
+          const mapped = await fbGet(env, `referral_codes/${rawId.toUpperCase()}`);
+          if (mapped) targetUid = String(mapped);
+        } else if (!rawId.startsWith('p_') && !rawId.startsWith('loc_')) {
+          const authRow = await fbGet(env, `auth_users/${rawId.toLowerCase()}`);
+          if (authRow?.uid) targetUid = String(authRow.uid);
+        }
+        const targetPlayer = await getPlayer(env, targetUid);
+        if (!targetPlayer) return jsonRes({ ok: false, error: 'PLAYER_NOT_FOUND', triedUid: targetUid }, 404);
+        const nextCoins = Math.floor(Number(targetPlayer.coins || 0)) + coinsToAdd;
+        const txId = generateUid('adm');
+        await fbPatch(env, `players/${targetUid}`, { coins: nextCoins });
+        await fbPut(env, `sham_receipts/${txId}`, {
+          txId,
+          uid: targetUid,
+          playerName: targetPlayer.displayName,
+          kind: 'coins',
+          targetId: 'manual_grant',
+          expectedCoins: coinsToAdd,
+          coinsGranted: coinsToAdd,
+          amountSyp: coinsToAdd,
+          senderRef: String(body.note || 'Manual Admin Grant').slice(0, 80),
+          status: 'approved',
+          createdAt: Date.now(),
+          approvedAt: Date.now()
+        });
+        return jsonRes({
+          ok: true,
+          txId,
+          uid: targetUid,
+          playerName: targetPlayer.displayName,
+          coinsGranted: coinsToAdd,
+          newBalance: nextCoins
+        });
+      }
+
+
     // --- GARAGE: BUY ---
     if (path === '/api/garage/buy' && method === 'POST') {
       const { itemId } = await request.json().catch(() => ({}));
@@ -763,7 +883,7 @@ async function handleRequest(request, env) {
       const body = await request.json().catch(() => ({}));
       const qty = Math.max(1, Math.min(10, Math.floor(Number(body.qty || 1))));
       const unitPrice = Number(liveCfg.instant_charge_price_coins ?? 60);
-      const totalCost = qty * unitPrice;
+      const totalCost = qty === 10 ? 500 : (qty * unitPrice);
       if (player.coins < totalCost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: totalCost }, 400);
 
       const nextCoins = player.coins - totalCost;
@@ -777,14 +897,21 @@ async function handleRequest(request, env) {
     if (path === '/api/shop/sham-receipt' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const txId = generateUid('tx');
+      const catNow = resolveCatalog(liveCfg);
+      const targetId = String(body.targetId || '').slice(0, 48);
+      const matchedPack = (catNow.coinPacks || []).find((pk) => pk.id === targetId);
+      const expectedCoins = matchedPack ? Number(matchedPack.coins || 0) : Math.max(0, Math.floor(Number(body.amountSyp || 0)));
       const receipt = {
         txId,
         uid,
-        playerName: player.displayName,
-        kind: String(body.kind || 'coins').slice(0, 24),
-        targetId: String(body.targetId || '').slice(0, 48),
-        amountSyp: Math.max(0, Math.floor(Number(body.amountSyp || 0))),
-        amountUsd: Number(body.amountUsd || 0),
+        playerName: player.displayName || 'Player',
+        username: player.username || '',
+        referralCode: player.referralCode || '',
+        kind: 'coins',
+        targetId: matchedPack ? matchedPack.id : targetId,
+        expectedCoins,
+        amountSyp: matchedPack ? Number(matchedPack.syp || 0) : Math.max(0, Math.floor(Number(body.amountSyp || 0))),
+        amountUsd: matchedPack ? Number(matchedPack.usd || 0) : Number(body.amountUsd || 0),
         senderRef: String(body.senderRef || '').trim().slice(0, 64),
         status: 'pending',
         createdAt: Date.now()
@@ -1426,7 +1553,7 @@ async function handleRequest(request, env) {
           title: row?.achievements?.activeTitle || '',
           isMe: pid === uid
         }))
-        .sort((a, b) => b.weeklyScore - a.weeklyScore)
+        .filter((r) => r.weeklyScore > 0 || r.isMe).sort((a, b) => b.weeklyScore - a.weeklyScore)
         .slice(0, 25);
       const skillList = Object.entries(allP)
         .map(([pid, row]) => ({

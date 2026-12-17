@@ -930,6 +930,10 @@ export class Road3D {
     this.scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
 
     if (lights?.sun) { lights.sun.color.setHex(theme.sunColor); lights.sun.intensity = theme.sunIntensity; }
+    if (lights?.rim) {
+      lights.rim.color.setHex(theme.railAccent || 0x38bdf8);
+      lights.rim.intensity = chapterNum >= 15 ? 1.45 : 1.15;
+    }
     if (lights?.hemi) {
       lights.hemi.color.setHex(theme.hemiSky);
       lights.hemi.groundColor.setHex(theme.hemiGround);

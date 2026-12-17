@@ -100,7 +100,7 @@ export class ShopUI {
         </div>
         <div class="dock-actions-row" style="margin-top:10px">
           <button class="btn-3d btn-3d-cyan" id="btn-buy-ic-1">${t('buy1Charge')}</button>
-          ${isDirect ? `<button class="btn-3d btn-3d-gold" id="btn-buy-ic-10">${t('buy10Charge')}</button>` : ''}
+          <button class="btn-3d btn-3d-gold" id="btn-buy-ic-10">${document.documentElement.lang === 'en' ? '10 Charges - 500 Coins' : '10 \u0623\u062f\u0648\u0627\u062a \u2022 500 \u0639\u0645\u0644\u0629'}</button>
         </div>
       </div>
 
@@ -138,8 +138,15 @@ export class ShopUI {
       }
     });
 
-    document.getElementById('btn-buy-ic-10')?.addEventListener('click', () => {
-      this.openShamCashModal({ kind: 'instant_charge_10', targetId: 'ic_pack_10', label: t('buy10Charge'), usd: 1.5, syp: 225 });
+    document.getElementById('btn-buy-ic-10')?.addEventListener('click', async () => {
+      try {
+        await api.buyInstantCharge(10);
+        audio.playUpgrade();
+        showToast('\u2713 +10', true);
+        this.render();
+      } catch (err) {
+        showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message);
+      }
     });
 
     this.root.querySelectorAll('[data-pack]').forEach((btn) => {
@@ -193,7 +200,7 @@ export class ShopUI {
       document.getElementById('sham-msg').textContent = t('shamSentOk');
       audio.playUpgrade();
 
-      const waMsg = `طلب شراء مباشر — تطور لانهائي\nاللاعب: ${api.player?.displayName} (${api.player?.uid})\nالعنصر: ${order.label}\nالمبلغ المطلوب: ${Number(order.syp).toLocaleString('en-US')} ل.س\nرقم الإيصال/شام كاش: ${refVal || res.txId}`;
+      const waMsg = `\u0637\u0644\u0628 \u0634\u062d\u0646 \u0639\u0645\u0644\u0627\u062a \u2014 \u062a\u0637\u0648\u0631 \u0644\u0627\u0646\u0647\u0627\u0626\u064a\n\u0627\u0644\u0644\u0627\u0639\u0628: ${api.player?.displayName || ''}\n\u0627\u0644\u0645\u0639\u0631\u0651\u0641: ${api.player?.uid || ''}\n\u0643\u0648\u062f \u0627\u0644\u0644\u0627\u0639\u0628: ${api.player?.referralCode || '-'}\n\u0627\u0644\u0628\u0627\u0642\u0629: ${order.label}\n\u0627\u0644\u0645\u0628\u0644\u063a \u0627\u0644\u0645\u0633\u062f\u0651\u062f: ${Number(order.syp).toLocaleString('en-US')} \u0644.\u0633\n\u0631\u0642\u0645 \u0627\u0644\u0637\u0644\u0628 (txId): ${res.txId || '-'}\n\u0631\u0642\u0645 \u0627\u0644\u062d\u0648\u0627\u0644\u0629 \u0641\u064a \u0634\u0627\u0645 \u0643\u0627\u0634: ${refVal || '-'}`;
       window.open(`https://wa.me/${wallet.whatsapp || '963965461504'}?text=${encodeURIComponent(waMsg)}`, '_blank', 'noopener');
     };
 

@@ -13,28 +13,37 @@ export const QUALITY_PRESETS = Object.freeze({
     antialias: false,
     shadows: false,
     shadowMapSize: 512,
+    contactShadows: true,
+    bloom: false,
+    clearcoat: false,
     particleScale: 0.65,
     propDensity: 0.65,
     pointLights: false
   },
   high: {
     id: 'high',
-    maxDpr: 1.25,
+    maxDpr: 1.35,
     antialias: true,
     shadows: true,
     shadowMapSize: 1024,
+    contactShadows: true,
+    bloom: true,
+    clearcoat: true,
     particleScale: 1.0,
     propDensity: 1.0,
     pointLights: true
   },
   ultra: {
     id: 'ultra',
-    maxDpr: 1.5,
+    maxDpr: 1.75,
     antialias: true,
     shadows: true,
-    shadowMapSize: 1024,
-    particleScale: 1.3,
-    propDensity: 1.2,
+    shadowMapSize: 2048,
+    contactShadows: true,
+    bloom: true,
+    clearcoat: true,
+    particleScale: 1.35,
+    propDensity: 1.25,
     pointLights: true
   }
 });
@@ -61,6 +70,17 @@ export function cycleGfxQuality() {
 
 const texLoader = new THREE.TextureLoader();
 const texCache = new Map();
+let _maxAnisotropy = 8;
+
+export function getMaxAnisotropy() { return _maxAnisotropy; }
+export function setMaxAnisotropy(val) {
+  const n = Math.max(4, Math.min(16, Math.floor(Number(val) || 8)));
+  if (n === _maxAnisotropy) return;
+  _maxAnisotropy = n;
+  for (const tex of texCache.values()) {
+    if (tex) { tex.anisotropy = _maxAnisotropy; tex.needsUpdate = true; }
+  }
+}
 
 export function loadTexture3D(url, options = {}) {
   if (!url) return null;
@@ -75,7 +95,7 @@ export function loadTexture3D(url, options = {}) {
         t.repeat.set(options.repeatX || 1, options.repeatY || 1);
       }
     }
-    t.anisotropy = 4;
+    t.anisotropy = _maxAnisotropy;
     t.needsUpdate = true;
   });
   texCache.set(key, tex);
@@ -181,6 +201,107 @@ export function getPanelBumpTexture() {
  * Generates a high-contrast Studio PMREM Reflection Map (cached per WebGLRenderer).
  * Gives metallic cars, chrome exhausts, glass cockpits & drones real reflections like Fastlane/Asphalt!
  */
+
+let _contactShadowTex = null;
+export function getContactShadowTexture() {
+  if (_contactShadowTex) return _contactShadowTex;
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+  g.addColorStop(0.00, 'rgba(2, 4, 10, 0.86)');
+  g.addColorStop(0.50, 'rgba(2, 5, 14, 0.56)');
+  g.addColorStop(0.82, 'rgba(2, 5, 14, 0.16)');
+  g.addColorStop(1.00, 'rgba(0, 0, 0, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  _contactShadowTex = new THREE.CanvasTexture(c);
+  return _contactShadowTex;
+}
+
+const BIOME_PMREM_STOPS = {
+  desert:   ['#29160a', '#f59e0b', '#fffbeb', '#fde68a', '#7c4a26', '#221208'],
+  ocean:    ['#082440', '#38bdf8', '#f0f9ff', '#7dd3fc', '#0e4d6c', '#041424'],
+  neon:     ['#090a22', '#22d3ee', '#fdf4ff', '#e879f9', '#1e1b4b', '#050714'],
+  volcanic: ['#1a0605', '#f97316', '#fff7ed', '#ef4444', '#450a0a', '#120404'],
+  arctic:   ['#102a45', '#7dd3fc', '#ffffff', '#bae6fd', '#335c81', '#0d1d2e'],
+  jungle:   ['#061f16', '#34d399', '#ecfdf5', '#6ee7b7', '#144230', '#04120c'],
+  reactor:  ['#05191d', '#4ade80', '#f0fdf4', '#22d3ee', '#0e363d', '#041013'],
+  space:    ['#050312', '#c084fc', '#fefce8', '#facc15', '#1e1b4b', '#04020d']
+};
+
+export function resolveBiomeEnvKey(chapterOrKey = 1) {
+  if (typeof chapterOrKey === 'string' && BIOME_PMREM_STOPS[chapterOrKey]) return chapterOrKey;
+  const ch = Math.max(0, Math.floor(Number(chapterOrKey) || 1));
+  if (ch === 0 || ch === 14 || ch === 16 || ch === 17 || ch === 18 || ch === 20 || ch === 23 || ch === 24 || ch === 25) return 'space';
+  if (ch === 1) return 'desert';
+  if (ch === 2 || ch === 9 || ch === 12) return 'ocean';
+  if (ch === 3 || ch === 21) return 'neon';
+  if (ch === 4 || ch === 13 || ch === 15 || ch === 19) return 'volcanic';
+  if (ch === 5) return 'arctic';
+  if (ch === 8) return 'jungle';
+  if (ch === 11 || ch === 22) return 'reactor';
+  return 'desert';
+}
+
+const biomeEnvCache = new WeakMap();
+export function applyBiomeEnvMap(renderer, scene, chapterOrKey = 'ocean') {
+  if (!renderer || !scene) return null;
+  const key = resolveBiomeEnvKey(chapterOrKey);
+  let mapByBiome = biomeEnvCache.get(renderer);
+  if (!mapByBiome) { mapByBiome = new Map(); biomeEnvCache.set(renderer, mapByBiome); }
+  if (mapByBiome.has(key)) {
+    const cached = mapByBiome.get(key);
+    scene.environment = cached;
+    return cached;
+  }
+  try {
+    const stops = BIOME_PMREM_STOPS[key] || BIOME_PMREM_STOPS.ocean;
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.00, stops[0]);
+    grad.addColorStop(0.24, stops[1]);
+    grad.addColorStop(0.44, stops[2]);
+    grad.addColorStop(0.52, stops[3]);
+    grad.addColorStop(0.62, stops[4]);
+    grad.addColorStop(1.00, stops[5]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // High-contrast overhead studio reflection strips for metallic specular sweeps
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(36, 22, 152, 24);
+    ctx.fillRect(298, 18, 166, 28);
+    ctx.fillStyle = stops[3];
+    ctx.fillRect(198, 54, 92, 16);
+    // Warm/colored bounce band near bottom for undercarriage reflections
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = stops[1];
+    ctx.fillRect(0, 178, 512, 24);
+    ctx.globalAlpha = 1.0;
+
+    const eqTex = new THREE.CanvasTexture(c);
+    eqTex.mapping = THREE.EquirectangularReflectionMapping;
+    eqTex.colorSpace = THREE.SRGBColorSpace;
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envRT = pmrem.fromEquirectangular(eqTex);
+    const envTex = envRT.texture;
+    eqTex.dispose();
+    pmrem.dispose();
+
+    mapByBiome.set(key, envTex);
+    scene.environment = envTex;
+    return envTex;
+  } catch (err) {
+    console.warn('[ThreeBridge] Biome PMREM skipped:', err.message);
+    return null;
+  }
+}
+
 const envMapCache = new WeakMap();
 export function applyStudioEnvMap(renderer, scene) {
   if (!renderer || !scene) return null;

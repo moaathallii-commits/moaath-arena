@@ -94,11 +94,7 @@ export class CommanderUI {
               <span>${t('unlockCommander')}</span>
               <span class="btn-price-chip"><img src="assets/pickups/pk_coin.webp" alt="" />${sel.coinPrice.toLocaleString('en-US')}</span>
             </button>
-            ${allowDirectFlavor && sel.directPriceSyp > 0 ? `
-              <button class="btn-3d btn-3d-green" id="btn-cmd-direct">
-                ${t('directBuy')} • ${Number(sel.directPriceSyp).toLocaleString('en-US')} ${t('sypUnit')}
-              </button>
-            ` : ''}
+            <!-- v3.1.0: All Commanders are unlocked exclusively with Game Coins -->
           `}
         </div>
       </div>

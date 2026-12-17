@@ -11,7 +11,7 @@
  *   assets/models/enemies/<id>.glb
  * ZERO code edits required when uploading new .glb batches later!
  */
-import { THREE } from './three_bridge.js';
+import { THREE, getGfxPreset, getMaxAnisotropy, getContactShadowTexture } from './three_bridge.js';
 import { assetStreamer } from '../core/asset_streamer.js';
 
 const EMPTY_MANIFEST = () => ({
@@ -152,14 +152,73 @@ class ModelLoader3D {
                 if (child.geometry && !child.geometry.attributes?.normal) {
                   child.geometry.computeVertexNormals();
                 }
-                const mats = Array.isArray(child.material) ? child.material : [child.material];
-                for (const m of mats) {
-                  if (!m) continue;
-                  if ('roughness' in m && m.roughness > 0.72) m.roughness = 0.42;
-                  if ('metalness' in m && m.metalness < 0.15) m.metalness = 0.30;
-                  if ('envMapIntensity' in m) m.envMapIntensity = 1.35;
-                  m.needsUpdate = true;
+                const isPremiumCar = url.includes('/cars/car_vip_') || url.includes('/cars/car_leg_');
+              const allowCoat = Boolean(getGfxPreset()?.clearcoat);
+              const aniso = getMaxAnisotropy();
+              const mats = Array.isArray(child.material) ? child.material : [child.material];
+              const upgraded = mats.map((m) => {
+                if (!m) return m;
+                const tag = ((child.name || '') + ' ' + (m.name || '')).toLowerCase();
+                const isRubber = /(tire|tyre|wheel|rubber|tread|track)/.test(tag);
+                const isGlass  = /(glass|windshield|cockpit|visor|canopy|window)/.test(tag);
+                const isMetal  = /(chrome|metal|steel|barrel|gun|cannon|exhaust|blade|armor|turret)/.test(tag);
+                const isGlow   = /(glow|neon|emissive|laser|plasma|core|thruster|light|lamp)/.test(tag);
+
+                for (const tk of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
+                  if (m[tk]) { m[tk].anisotropy = aniso; m[tk].needsUpdate = true; }
                 }
+
+                let targetMat = m;
+                // Upgrade main chassis of VIP/LEG vehicles to MeshPhysicalMaterial with Clearcoat 0.85
+                if (isPremiumCar && allowCoat && !isRubber && !isGlow && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial) {
+                  const phys = new THREE.MeshPhysicalMaterial({
+                    color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+                    map: m.map || null,
+                    normalMap: m.normalMap || null,
+                    roughnessMap: m.roughnessMap || null,
+                    metalnessMap: m.metalnessMap || null,
+                    emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+                    emissiveMap: m.emissiveMap || null,
+                    emissiveIntensity: m.emissiveIntensity ?? 1.0,
+                    roughness: isGlass ? 0.09 : Math.min(0.46, Math.max(0.22, m.roughness ?? 0.34)),
+                    metalness: isGlass ? 0.16 : Math.max(0.42, m.metalness ?? 0.52),
+                    clearcoat: isGlass ? 1.0 : 0.85,
+                    clearcoatRoughness: isGlass ? 0.05 : 0.14,
+                    envMapIntensity: isGlass ? 1.95 : 1.55,
+                    transparent: Boolean(m.transparent),
+                    opacity: m.opacity ?? 1.0,
+                    side: m.side
+                  });
+                  phys.name = m.name || '';
+                  targetMat = phys;
+                } else {
+                  if (isRubber) {
+                    if ('roughness' in targetMat) targetMat.roughness = 0.88;
+                    if ('metalness' in targetMat) targetMat.metalness = 0.05;
+                    if ('envMapIntensity' in targetMat) targetMat.envMapIntensity = 0.45;
+                  } else if (isGlass) {
+                    if ('roughness' in targetMat) targetMat.roughness = 0.10;
+                    if ('metalness' in targetMat) targetMat.metalness = 0.18;
+                    if ('envMapIntensity' in targetMat) targetMat.envMapIntensity = 1.95;
+                  } else if (isMetal) {
+                    if ('roughness' in targetMat) targetMat.roughness = Math.min(0.32, targetMat.roughness ?? 0.28);
+                    if ('metalness' in targetMat) targetMat.metalness = Math.max(0.72, targetMat.metalness ?? 0.78);
+                    if ('envMapIntensity' in targetMat) targetMat.envMapIntensity = 1.60;
+                  } else if (!targetMat.roughnessMap) {
+                    if ('roughness' in targetMat) targetMat.roughness = Math.min(0.62, Math.max(0.28, targetMat.roughness ?? 0.46));
+                    if ('metalness' in targetMat) targetMat.metalness = Math.max(0.22, targetMat.metalness ?? 0.28);
+                    if ('envMapIntensity' in targetMat) targetMat.envMapIntensity = 1.38;
+                  } else if ('envMapIntensity' in targetMat) {
+                    targetMat.envMapIntensity = 1.42;
+                  }
+                  if (isGlow && 'emissiveIntensity' in targetMat) {
+                    targetMat.emissiveIntensity = Math.max(1.45, targetMat.emissiveIntensity || 1.45);
+                  }
+                }
+                targetMat.needsUpdate = true;
+                return targetMat;
+              });
+              child.material = Array.isArray(child.material) ? upgraded : upgraded[0];
               });
               this.rawCache.set(url, root);
             }
@@ -253,6 +312,30 @@ class ModelLoader3D {
     const fittedWidth = size.x * scale;
     const fittedHeight = size.y * scaleY;
     const fittedDepth = size.z * scale;
+
+    // v3.1.0 (#310): Grounded Contact AO Shadow eliminates floating look even when real-time shadows are off
+    const wantsContact = (category === 'cars' || category === 'enemies' || category === 'bosses' || category === 'raid_bosses')
+      && !specs.airborne
+      && (specs.baseY || 0) <= 0.35;
+    if (wantsContact && getGfxPreset()?.contactShadows !== false) {
+      if (!this._contactShadowMat) {
+        this._contactShadowMat = new THREE.MeshBasicMaterial({
+          map: getContactShadowTexture(),
+          transparent: true,
+          opacity: 0.74,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2
+        });
+        this._contactShadowGeo = new THREE.PlaneGeometry(1, 1);
+        this._contactShadowGeo.rotateX(-Math.PI / 2);
+      }
+      const aoPlane = new THREE.Mesh(this._contactShadowGeo, this._contactShadowMat);
+      aoPlane.scale.set(Math.max(1.4, fittedWidth * 1.32), 1, Math.max(1.8, fittedDepth * 1.28));
+      aoPlane.position.set(0, 0.032, 0);
+      aoPlane.renderOrder = 1;
+      wrapper.add(aoPlane);
+    }
 
     // Auto-seat the mounted roof turret snugly on top of the GLB car roof!
     if (specs.turretGroup) {

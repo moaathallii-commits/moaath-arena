@@ -8,7 +8,8 @@
  *  - 25-Second AAA Prologue Showcase driving Legendary Omega Car + Black Hole Ultimate
  *  - Capacitor Haptics Integration + Crisp Projected 2D Floating Text Overlay
  */
-import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
+import { THREE, getGfxPreset, applyStudioEnvMap, applyBiomeEnvMap, resolveBiomeEnvKey, setMaxAnisotropy, attachContextGuard, disposeDisposable } from './three_bridge.js';
+import { PostFxPipeline } from './post_fx.js';
 import { modelLoader } from './model_loader.js';
 import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.js';
 import { animateModularEvo3D } from './evo_25_modular.js';
@@ -223,6 +224,7 @@ export class Game3D {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
+    setMaxAnisotropy(this.renderer.capabilities?.getMaxAnisotropy?.() || 8);
 
     this.scene = new THREE.Scene();
     applyStudioEnvMap(this.renderer, this.scene);
@@ -244,13 +246,23 @@ export class Game3D {
     this.sunLight.position.set(14, 28, 12);
     this.sunLight.castShadow = this.quality.shadows;
     this.sunLight.shadow.mapSize.set(this.quality.shadowMapSize, this.quality.shadowMapSize);
-    this.sunLight.shadow.camera.left = -14;
-    this.sunLight.shadow.camera.right = 14;
-    this.sunLight.shadow.camera.top = 24;
-    this.sunLight.shadow.camera.bottom = -28;
+    this.sunLight.shadow.camera.left = -12;
+    this.sunLight.shadow.camera.right = 12;
+    this.sunLight.shadow.camera.top = 14;
+    this.sunLight.shadow.camera.bottom = -48;
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 90;
+    this.sunLight.shadow.camera.far = 96;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.04;
     this.scene.add(this.sunLight);
+
+    // v3.1.0 (#310): Dedicated Back Rim Light separates metallic car & boss silhouettes from road
+    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 1.18);
+    this.rimLight.position.set(0, 14, -28);
+    this.scene.add(this.rimLight);
+
+    this.postFx = new PostFxPipeline(this.renderer, this.scene, this.camera, this.quality);
+    this._lastRenderDt = 0.016;
 
     this.road = new Road3D(this.scene);
     this.vfx = new Vfx3D(this.scene, this.quality);
@@ -413,6 +425,7 @@ export class Game3D {
       if (s && s.isActive === false) autoPause();
     });
     bus.on('gfx:quality_changed', (preset) => {
+      this.postFx?.setQuality(preset);
       this.quality = preset;
       this.vfx.quality = preset;
       this.renderer.shadowMap.enabled = preset.shadows;
@@ -492,6 +505,7 @@ export class Game3D {
     this.renderer.setSize(this.width, this.height, false);
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
+    this.postFx?.setSize(this.width, this.height, dpr);
 
     if (this.overlayCanvas) {
       this.overlayCanvas.width = Math.round(this.width * dpr);
@@ -642,7 +656,9 @@ export class Game3D {
       commanders: { cmd_07_omega: { strikeLevel: 20, tree: { offense: 2, duration_range: 2, tactics: 0 } } }
     };
 
-    this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+    this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    applyBiomeEnvMap(this.renderer, this.scene, 0);
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(0));
     this._setupPlayerFromState(demoState);
 
     this.meters = 0; this.targetMeters = 1250;
@@ -688,7 +704,9 @@ export class Game3D {
     this._clearEntities();
     this.resize();
 
-    this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+    this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    applyBiomeEnvMap(this.renderer, this.scene, chapterNum);
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum));
     this._setupPlayerFromState(playerState);
 
     this.meters = 0;
@@ -747,7 +765,9 @@ export class Game3D {
     this._clearEntities();
     this.resize();
 
-    this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+    this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    applyBiomeEnvMap(this.renderer, this.scene, 1);
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(1));
     this._setupPlayerFromState(playerState);
 
     this.meters = 0;
@@ -805,7 +825,9 @@ export class Game3D {
     this._clearEntities();
     this.resize();
 
-    this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+    this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    applyBiomeEnvMap(this.renderer, this.scene, arenaCh);
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(arenaCh));
     this._setupPlayerFromState(playerState);
 
     this.meters = 0;
@@ -1805,6 +1827,7 @@ export class Game3D {
     this.vfx.spawnExplosion(e.x, e.airborne ? 3.2 : 0.85, e.z, e.lootCarrier ? 0xfacc15 : 0xf97316, isBig);
     if (!e.airborne) this.road.addScorchMark(e.x, e.z, isBig ? 3.2 : 2.1);
     audio.playExplosion(isBig);
+    if (isBig) this.postFx?.triggerChromaticFlash(110, 0.0065);
     if (isBig) { this._triggerSoftHitStop(42); this._triggerDirectionalShake(210, (e.x - this.px) * 0.25, 0.8, 1.35); }
     else { this.shakeMs = Math.max(this.shakeMs, 95); haptics.light(); }
 
@@ -1959,6 +1982,7 @@ export class Game3D {
     if (!this.boss || !this.boss.active) return;
     audio.stopVoice();
     bus.emit('boss:defeated');
+    this.postFx?.triggerChromaticFlash(160, 0.011);
     if (this.vfx._enemyMortars) {
       for (const em of this.vfx._enemyMortars) { em.active = false; em.shell.visible = false; em.reticle.visible = false; }
     }
@@ -2045,7 +2069,7 @@ export class Game3D {
   _emitHud() {
     if (!this.onHudTick) return;
     this.onHudTick({
-      hp: this.hp, maxHp: this.maxHp, openingShield: this.openingShield,
+      hp: Math.min(this.maxHp, this.hp), maxHp: this.maxHp, openingShield: this.openingShield,
       lowHp: !this.isPrologue && this.hp > 0 && (this.hp / Math.max(1, this.maxHp)) < 0.28,
       nitro: this.nitro, maxNitro: this.maxNitro, nitroActive: this.nitroActive,
       ultProgress: this.ultRequiredSec > 0 ? Math.min(1, this.ultChargeSec / this.ultRequiredSec) : 0,
@@ -2083,6 +2107,7 @@ export class Game3D {
     if (!this.running) return;
     this.rafId = requestAnimationFrame((t) => this._tick(t));
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
+    this._lastRenderDt = rawDt;
     this.lastTs = ts;
 
     if (!this.paused) {
@@ -2310,7 +2335,9 @@ export class Game3D {
           this.endlessBiomeIdx = (this.endlessBiomeIdx % 25) + 1;
           const nextScale = 1.25 + (this.meters / 2500) * (this.runMode === 'skill_league' ? 0.58 : 0.75);
           this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx), chapter: this.endlessBiomeIdx, hpScale: nextScale };
-          this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight }, this.quality.propDensity);
+          this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    applyBiomeEnvMap(this.renderer, this.scene, this.endlessBiomeIdx);
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(this.endlessBiomeIdx));
           this.boostTunnelTimer = 2.2;
           this.invulnTimer = Math.max(this.invulnTimer, 2.45);
           this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.1));
@@ -3769,7 +3796,8 @@ export class Game3D {
 
   _render() {
     if (this.contextLost) return;
-    this.renderer.render(this.scene, this.camera);
+    if (this.postFx?.isActive()) this.postFx.render(this._lastRenderDt || 0.016);
+    else this.renderer.render(this.scene, this.camera);
 
     // Draw crisp 2D Screen-Projected Combat Overlays (Boss Part Bars + Bullet-Time Gauge + Float Texts)
     if (this.overlayCtx) {
@@ -3851,7 +3879,7 @@ export class Game3D {
         }
         const cp = b.rig.coreMesh.position;
         const coreCol = b.core.shieldActive ? '#38bdf8' : (b.enraged ? '#ef4444' : '#f43f5e');
-        const coreTag = b.core.shieldActive ? '🛡' : (b.enraged ? '🔥' : 'CORE');
+        const coreTag = b.core.shieldActive ? '🛡' : (b.enraged ? '🔥' : (document.documentElement.lang === 'en' ? 'CORE' : '\u0627\u0644\u0646\u0648\u0627\u0629'));
         drawPartBar(b.x + cp.x, cp.y + 1.45, b.z + cp.z, b.core.hp / b.core.maxHp, coreCol, 56, coreTag);
       }
 

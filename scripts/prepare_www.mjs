@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 300;
+const MIN_VERSION_CODE = 310;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '3.0.0';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '3.1.0';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -106,6 +106,33 @@ if (fs.existsSync(threeSrcDir)) {
       fs.writeFileSync(path.join(threeDestDir, 'BufferGeometryUtils.js'), bguCode, 'utf8');
     }
     console.log('[prepare_www] Bundled Three.js + GLTFLoader offline -> www/vendor/three/');
+
+  // v3.1.0 (#310): Bundle Three.js Post-Processing (Selective Bloom + OutputPass) 100% offline!
+  const jsmRoot = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm');
+  const ppFiles = [
+    'postprocessing/Pass.js',
+    'postprocessing/MaskPass.js',
+    'postprocessing/EffectComposer.js',
+    'postprocessing/RenderPass.js',
+    'postprocessing/ShaderPass.js',
+    'postprocessing/UnrealBloomPass.js',
+    'postprocessing/OutputPass.js',
+    'shaders/CopyShader.js',
+    'shaders/LuminosityHighPassShader.js',
+    'shaders/OutputShader.js'
+  ];
+  let ppCopied = 0;
+  for (const relPp of ppFiles) {
+    const srcPp = path.join(jsmRoot, relPp);
+    if (!fs.existsSync(srcPp)) continue;
+    let code = fs.readFileSync(srcPp, 'utf8');
+    code = code.replace(/from\s+['"]three['"]/g, "from '../three.module.min.js'");
+    const dstPp = path.join(threeDestDir, relPp);
+    fs.mkdirSync(path.dirname(dstPp), { recursive: true });
+    fs.writeFileSync(dstPp, code, 'utf8');
+    ppCopied++;
+  }
+  if (ppCopied > 0) console.log(`[prepare_www] Bundled ${ppCopied} Three.js postprocessing/shader module(s) offline -> www/vendor/three/`);
   } else {
     console.log('[prepare_www] Bundled Three.js offline -> www/vendor/three/');
   }
@@ -301,7 +328,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-launch-v300-audio-signed',`,
+  `  engine: 'three-3d-aaa-pbr-postfx-v310',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''
