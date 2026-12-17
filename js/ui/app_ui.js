@@ -58,6 +58,7 @@ export class AppUI {
     bus.on('net:status', () => this._updateSettingsStatus());
     bus.on('run:autopaused', () => this.hud.showPause(true));
     bus.on('assets:progress', (st) => this._updateAssetSyncPill(st));
+    bus.on('shop:coins_granted', (payload) => this._showCoinGrantBanner(payload));
   }
 
   _bindGlobalControls() {
@@ -70,6 +71,18 @@ export class AppUI {
     };
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
     window.addEventListener('touchstart', unlockOnce, { passive: true });
+    // v3.3.0 (#330): Auto-sync player balance when returning from WhatsApp / Sham Cash!
+    const triggerResumeSync = (force = false) => {
+      if (document.hidden) return;
+      const inStage = !document.getElementById('game-stage')?.classList.contains('hidden');
+      if (!inStage) api.syncPlayerState?.(force).catch(() => {});
+    };
+    window.addEventListener('focus', () => triggerResumeSync(false));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) triggerResumeSync(true); });
+    const capApp = window.Capacitor?.Plugins?.App;
+    if (capApp?.addListener) {
+      capApp.addListener('appStateChange', (st) => { if (st?.isActive) triggerResumeSync(true); });
+    }
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         audio.unlock();
@@ -181,6 +194,7 @@ export class AppUI {
       b.classList.toggle('active', b.dataset.tab === tab);
     });
 
+    if (tab === 'shop' || tab === 'garage' || tab === 'home') api.syncPlayerState?.(false).catch(() => {});
     if (tab === 'home') this.renderHome();
     else if (tab === 'garage') this.garageUI.enter();
     else if (tab === 'commander') this.commanderUI.render();

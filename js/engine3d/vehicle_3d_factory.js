@@ -219,6 +219,7 @@ function ensureSharedGeos() {
   SHARED.shadowPlane.rotateX(-Math.PI / 2);
   SHARED.beamPlane = new THREE.PlaneGeometry(1.45, 5.4);
   SHARED.beamPlane.rotateX(-Math.PI / 2);
+  SHARED.makeBeamMesh = (mat) => { const m = SHARED.makeBeamMesh( mat); m.name = 'ie_headlight_beam'; return m; };
   SHARED.shieldSphere = new THREE.SphereGeometry(2.05, 20, 14);
   SHARED.shieldRing = new THREE.RingGeometry(1.75, 2.08, 28);
   SHARED.shieldRing.rotateX(-Math.PI / 2);
@@ -676,7 +677,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   root.add(underglowMesh);
 
   for (const s of [-1, 1]) {
-    const bm = new THREE.Mesh(SHARED.beamPlane, SHARED.beamMat);
+    const bm = SHARED.makeBeamMesh( SHARED.beamMat);
     bm.scale.set(1.22, 1, 1.32);
     bm.position.set(s * 0.62, 0.06, -4.6);
     root.add(bm);

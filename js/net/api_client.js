@@ -210,6 +210,55 @@ class ApiClient {
     }
   }
 
+  
+  _checkCoinGrant(nextPlayer, prevCoins = 0, isColdBoot = false) {
+    if (!nextPlayer) return;
+    const grant = nextPlayer?.extensions?.lastCoinGrant;
+    const nextCoins = Math.floor(Number(nextPlayer.coins || 0));
+    try {
+      const seenTx = localStorage.getItem('ie_last_seen_grant_tx') || '';
+      if (grant && grant.txId && Number(grant.coins || 0) > 0 && String(grant.txId) !== seenTx) {
+        localStorage.setItem('ie_last_seen_grant_tx', String(grant.txId));
+        bus.emit('shop:coins_granted', {
+          txId: String(grant.txId),
+          coins: Math.floor(Number(grant.coins)),
+          newBalance: nextCoins
+        });
+        return;
+      }
+      if (!isColdBoot && prevCoins >= 0 && nextCoins > prevCoins) {
+        const delta = nextCoins - prevCoins;
+        if (delta >= 20) {
+          bus.emit('shop:coins_granted', {
+            txId: 'sync_' + nextCoins,
+            coins: delta,
+            newBalance: nextCoins
+          });
+        }
+      }
+    } catch {}
+  }
+
+  async syncPlayerState(force = false) {
+    if (!this.token) return null;
+    const now = Date.now();
+    if (!force && now - (this._lastSyncAt || 0) < 3500) return this.player;
+    this._lastSyncAt = now;
+    try {
+      const prevCoins = Math.floor(Number(this.player?.coins || 0));
+      const st = await this._req('/api/player/state', { timeoutMs: 4500 });
+      if (st?.player) {
+        this._savePlayer(st.player);
+        this._checkCoinGrant(st.player, prevCoins, false);
+        if (st.player.pendingReferralPopup) {
+          bus.emit('referral:payout_ready', st.player.pendingReferralPopup);
+        }
+        return st.player;
+      }
+    } catch { /* stay quiet offline */ }
+    return null;
+  }
+
   async bootstrap() {
     try {
       const live = await this._req('/api/config/live');
@@ -219,7 +268,11 @@ class ApiClient {
     try {
       if (this.token) {
         const st = await this._req('/api/player/state');
-        if (st.player) this._savePlayer(st.player);
+        if (st.player) {
+          const prevBootCoins = Math.floor(Number(this.player?.coins || 0));
+          this._savePlayer(st.player);
+          this._checkCoinGrant(st.player, prevBootCoins, true);
+        }
       } else {
         const gst = await this._req('/api/auth/guest', { method: 'POST', body: { lang: localStorage.getItem('ie_lang') || 'ar' } });
         if (gst.token) this._setToken(gst.token);

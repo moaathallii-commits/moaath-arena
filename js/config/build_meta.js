@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '3.2.0',
-  versionCode: 320,
+  versionName: '3.3.0',
+  versionCode: 330,
   flavor: 'direct',
-  cacheTag: 'ie-v3.2.0-b320',
-  engine: 'three-3d-pbr-roads-weather-v320',
-  builtAt: '2026-12-17T07:52:38.383Z'
+  cacheTag: 'ie-v3.3.0-b330',
+  engine: 'three-3d-instanced-parallax-v330',
+  builtAt: '2026-12-17T08:41:54.116Z'
 });

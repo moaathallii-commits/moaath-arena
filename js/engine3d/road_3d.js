@@ -19,6 +19,7 @@
  */
 import { THREE, loadTexture3D, getScorchTexture, getGfxPreset } from './three_bridge.js';
 import { BiomeAtmosphere3D } from './biome_shaders.js';
+import { EnvArchitecture3D } from './env_kit_loader.js';
 
 export const ROAD_HALF_W = 5.4;
 export const LANE_CENTERS_3D = Object.freeze([-3.85, -1.28, 1.28, 3.85]);
@@ -427,6 +428,9 @@ export class Road3D {
     this.pbrManifest = null;
     this._loadPbrManifest();
     this.atmosphere = new BiomeAtmosphere3D(this.scene);
+    this.envArch = new EnvArchitecture3D(this.scene);
+    this.currentChapterNum = 1;
+    this.viaductPiers = [];
     this.sceneryGroup = new THREE.Group();
     this.group.add(this.sceneryGroup);
     this.sceneryRows = [];
@@ -436,6 +440,7 @@ export class Road3D {
     this._buildCoreRoad();
     this._buildGuardrails();
     this._buildGantries();
+    this._buildViaductStructure();
     this._initDecalPools();
   }
 
@@ -554,6 +559,35 @@ export class Road3D {
     }
   }
 
+  _buildViaductStructure() {
+    this.viaductGroup = new THREE.Group();
+    const girderMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.42 });
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.25, roughness: 0.78 });
+
+    // Under-deck steel box beam so elevated highway looks solid over oceans, canyons & cities
+    const deckUnder = new THREE.Mesh(new THREE.BoxGeometry((ROAD_HALF_W + 2.4) * 2, 1.35, this.roadLen), girderMat);
+    deckUnder.position.set(0, -0.78, -68);
+    this.viaductGroup.add(deckUnder);
+
+    const pierGeo = new THREE.BoxGeometry(1.45, 18.0, 1.85);
+    const crossGeo = new THREE.BoxGeometry((ROAD_HALF_W + 1.8) * 2, 1.0, 1.4);
+    for (let z = 18; z >= -158; z -= 22) {
+      const pRow = new THREE.Group();
+      pRow.position.z = z;
+      for (const side of [-1, 1]) {
+        const pier = new THREE.Mesh(pierGeo, concreteMat);
+        pier.position.set(side * (ROAD_HALF_W + 0.6), -10.0, 0);
+        pRow.add(pier);
+      }
+      const cross = new THREE.Mesh(crossGeo, girderMat);
+      cross.position.set(0, -2.0, 0);
+      pRow.add(cross);
+      this.viaductGroup.add(pRow);
+      this.viaductPiers.push(pRow);
+    }
+    this.group.add(this.viaductGroup);
+  }
+
   _initDecalPools() {
     const scGeo = new THREE.PlaneGeometry(1, 1);
     scGeo.rotateX(-Math.PI / 2);
@@ -588,6 +622,11 @@ export class Road3D {
   }
 
   _buildChapterScenery(type, propDensity = 1.0) {
+    this._clearScenery();
+    if (this.envArch) {
+      this.envArch.buildBiome(type, this.currentChapterNum || 1, propDensity);
+      return;
+    }
     this._clearScenery();
     const step = propDensity < 0.8 ? 17 : 13;
 
@@ -939,6 +978,7 @@ export class Road3D {
   }
 
   applyChapterTheme(chapterNum, lights, propDensity = 1.0) {
+    this.currentChapterNum = chapterNum;
     const theme = CHAPTER_THEMES_3D[chapterNum] || CHAPTER_THEMES_3D[1];
     this.scene.background = new THREE.Color(theme.skyColor);
     this.scene.fog = new THREE.Fog(theme.fogColor, theme.fogNear, theme.fogFar);
@@ -965,7 +1005,13 @@ export class Road3D {
     this.groundMat.color.setHex(sc === 'orbital' ? 0x312e81 : (sc === 'tunnel' ? 0x1e293b : 0xffffff));
     this.groundMat.metalness = (fk === 'ocean' || sc === 'orbital') ? 0.62 : (sc === 'arctic' ? 0.35 : 0.16);
     this.groundMat.roughness = (fk === 'ocean' || sc === 'arctic') ? 0.24 : 0.72;
-    this.flankMesh.position.y = (fk === 'ocean' || fk === 'clouds' || sc === 'orbital') ? -2.1 : -0.22;
+    const deepY = (sc === 'orbital' || sc === 'sky_bridge')
+      ? -15.5
+      : ((fk === 'ocean' || sc === 'volcanic' || sc === 'neon_city' || sc === 'reactor')
+        ? -11.2
+        : ((sc === 'tunnel' || sc === 'runway') ? -0.32 : -6.2));
+    this.flankMesh.position.y = deepY;
+    if (this.viaductGroup) this.viaductGroup.visible = deepY <= -4.0;
     this.sidewalkMat.color.setHex(sc === 'desert' ? 0x78553a : (sc === 'volcanic' ? 0x451a1a : (sc === 'arctic' ? 0x64748b : 0x26334d)));
     this.groundMat.needsUpdate = true;
     const shaderFlank = this.atmosphere?.getFlankMaterialForBiome(sc, chapterNum);
@@ -988,7 +1034,8 @@ export class Road3D {
       this.roadRoughTex  = pbr.rgh ? loadTexture3D(pbr.rgh, { repeat: true, repeatX: 1, repeatY: 12, linear: true }) : null;
       this.roadEmissiveTex = pbr.emi ? loadTexture3D(pbr.emi, { repeat: true, repeatX: 1, repeatY: 12 }) : null;
       this.roadMat.normalMap = this.roadNormalTex;
-      this.roadMat.normalScale = new THREE.Vector2(pbr.wet ? 0.65 : 0.95, pbr.wet ? 0.65 : 0.95);
+      const nSc = pbr.wet ? 0.56 : 0.40;
+      this.roadMat.normalScale = new THREE.Vector2(nSc, nSc);
       this.roadMat.roughnessMap = this.roadRoughTex;
       this.roadMat.emissiveMap = this.roadEmissiveTex;
       this.roadMat.emissive = new THREE.Color(this.roadEmissiveTex ? 0xffffff : 0x000000);
@@ -1049,6 +1096,13 @@ export class Road3D {
     if (this.roadRoughTex) this.roadRoughTex.offset.y = rOff;
     if (this.roadEmissiveTex) this.roadEmissiveTex.offset.y = rOff;
     this.atmosphere?.update(dt, worldSpeed);
+    this.envArch?.update(dt, worldSpeed);
+    if (this.viaductGroup?.visible) {
+      for (const vp of this.viaductPiers) {
+        vp.position.z += dz;
+        if (vp.position.z > 24) vp.position.z -= 198;
+      }
+    }
     if (this.flankTexture) this.flankTexture.offset.y = (this.scrollOffset * 0.048) % 1;
     this.railAccentMat.emissiveIntensity = nitroActive ? 1.45 : 0.82;
 

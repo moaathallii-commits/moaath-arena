@@ -238,3 +238,28 @@
 #hud-comms-bar.below-boss {
   top: 152px !important;
 }
+
+
+/* v3.3.0 Coin Top-Up Toast */
+.coin-grant-toast {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translate(-50%, -140%);
+  z-index: 9999;
+  max-width: 92vw;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.96), rgba(245, 158, 11, 0.96));
+  border: 2px solid #fef08a;
+  color: #020617;
+  font-size: 13px;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.coin-grant-toast.show {
+  transform: translate(-50%, 0);
+}

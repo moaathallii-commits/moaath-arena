@@ -671,7 +671,9 @@ export class Game3D {
     this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, 0);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(0));
+    this._syncHeadlightBeamsForChapter(0);
     this._setupPlayerFromState(demoState);
+    this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
 
     this.meters = 0; this.targetMeters = 1250;
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
@@ -719,7 +721,9 @@ export class Game3D {
     this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, chapterNum);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum));
+    this._syncHeadlightBeamsForChapter(chapterNum);
     this._setupPlayerFromState(playerState);
+    this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
 
     this.meters = 0;
     const isBossStage = subStage === STAGES_PER_CHAPTER;
@@ -780,7 +784,9 @@ export class Game3D {
     this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, 1);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(1));
+    this._syncHeadlightBeamsForChapter(1);
     this._setupPlayerFromState(playerState);
+    this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
 
     this.meters = 0;
     this.targetMeters = 9999999;
@@ -840,7 +846,9 @@ export class Game3D {
     this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, arenaCh);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(arenaCh));
+    this._syncHeadlightBeamsForChapter(arenaCh);
     this._setupPlayerFromState(playerState);
+    this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
 
     this.meters = 0;
     this.targetMeters = 620; // Brief 4.5s dramatic approach before Raid Boss enters!
@@ -934,6 +942,21 @@ export class Game3D {
     this.grazeFeverTier = Math.max(0, this.grazeFeverTier - 2);
     this.grazeFeverMult = tiers[this.grazeFeverTier] || 1.0;
     this.grazeCount = thres[this.grazeFeverTier] || 0;
+  }
+
+  
+  _syncHeadlightBeamsForChapter(chNum = 1) {
+    if (!this.playerRig?.root) return;
+    const ch = Math.max(0, Math.floor(Number(chNum) || 1));
+    const isDaylight = ch === 1 || ch === 2 || ch === 5 || ch === 7 || ch === 9 || ch === 12 || ch === 19 || ch === 24;
+    this.playerRig.root.traverse((obj) => {
+      if (obj.name === 'ie_headlight_beam') {
+        obj.visible = !isDaylight;
+        if (obj.material && 'opacity' in obj.material) {
+          obj.material.opacity = isDaylight ? 0.0 : 0.16;
+        }
+      }
+    });
   }
 
   triggerNitro() {
@@ -2350,6 +2373,7 @@ export class Game3D {
           this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, this.endlessBiomeIdx);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(this.endlessBiomeIdx));
+    this._syncHeadlightBeamsForChapter(this.endlessBiomeIdx);
           this.boostTunnelTimer = 2.2;
           this.invulnTimer = Math.max(this.invulnTimer, 2.45);
           this.hp = Math.min(this.maxHp, this.hp + Math.round(this.maxHp * 0.1));
