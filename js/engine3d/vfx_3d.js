@@ -259,33 +259,49 @@ function getAAAProjectileMaterial(key) {
   return mat;
 }
 
-function getEnemyProjectileMaterial(key) {
+function getEnemyProjectileMaterial(key, tintHex = null) {
   if (!key || !ENEMY_PROJ_SPRITE_PATHS[key]) return null;
-  if (_enemySpriteMatCache.has(key)) return _enemySpriteMatCache.get(key);
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 1.0,
-    alphaTest: 0.02,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  });
-  mat.userData.ready = false;
-  _enemySpriteMatCache.set(key, mat);
-  _spriteTexLoader.load(
-    ENEMY_PROJ_SPRITE_PATHS[key],
-    (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-      mat.map = tex;
-      mat.userData.ready = true;
-      mat.needsUpdate = true;
-    },
-    undefined,
-    () => { mat.userData.ready = false; }
-  );
-  return mat;
+  let baseMat = _enemySpriteMatCache.get(key);
+  if (!baseMat) {
+    baseMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1.0,
+      alphaTest: 0.02,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    baseMat.userData.ready = false;
+    baseMat.userData.clones = [];
+    _enemySpriteMatCache.set(key, baseMat);
+    _spriteTexLoader.load(
+      ENEMY_PROJ_SPRITE_PATHS[key],
+      (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        tex.needsUpdate = true;
+        baseMat.map = tex;
+        baseMat.userData.ready = true;
+        baseMat.needsUpdate = true;
+        for (const cl of baseMat.userData.clones) {
+          cl.map = tex;
+          cl.userData.ready = true;
+          cl.needsUpdate = true;
+        }
+      },
+      undefined,
+      () => { baseMat.userData.ready = false; }
+    );
+  }
+  if (!tintHex || tintHex === 0xffffff) return baseMat;
+  const cacheKey = `${key}:${tintHex}`;
+  if (_enemySpriteMatCache.has(cacheKey)) return _enemySpriteMatCache.get(cacheKey);
+  const tinted = baseMat.clone();
+  tinted.color.setHex(tintHex);
+  tinted.userData.ready = baseMat.userData.ready;
+  baseMat.userData.clones.push(tinted);
+  _enemySpriteMatCache.set(cacheKey, tinted);
+  return tinted;
 }
 
 function getOverchargeSpriteMaterial(key) {
@@ -1568,7 +1584,7 @@ export class Vfx3D {
     }
   }
 
-  spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e, spriteKey = 'eproj_01_crimson_bolt', scale = 1.0 }) {
+  spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e, spriteKey = 'eproj_01_crimson_bolt', scale = 1.0, tintHex = null }) {
     const slot = this._enemyPool.find((p) => !p.active);
     if (!slot) return null;
     slot.active = true;
@@ -1578,49 +1594,53 @@ export class Vfx3D {
     slot.damage = damage; slot.colorHex = colorHex;
     slot.spriteKey = spriteKey;
 
-    const mat = getEnemyProjectileMaterial(spriteKey);
-    const useSprite = Boolean(mat && mat.userData.ready);
     const isOrb = spriteKey === 'eproj_04_plasma_orb' || spriteKey === 'eproj_09_magma_orb';
     const isLaser = spriteKey === 'eproj_05_laser_needle';
     const isMlrs = spriteKey === 'eproj_07_mlrs_salvo';
     const isAcid = spriteKey === 'eproj_08_acid_glob';
     const isMagma = spriteKey === 'eproj_09_magma_orb';
     const isRift = spriteKey === 'eproj_10_rift_bolt';
+    const isCryo = spriteKey === 'eproj_06_cryo_spike';
+
+    const effectiveTint = tintHex || ((isOrb || isLaser || isRift) && colorHex ? colorHex : null);
+    const mat = getEnemyProjectileMaterial(spriteKey, effectiveTint);
+    const useSprite = Boolean(mat && mat.userData.ready);
 
     slot.spin = isOrb ? 6.5 : 0;
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
     slot.spriteMesh.rotation.set(0, 0, 0);
 
-    const isCryo = spriteKey === 'eproj_06_cryo_spike';
-    const haloCol = isCryo ? 0x7df9ff
+    const haloCol = effectiveTint || (isCryo ? 0x7df9ff
       : (isAcid ? 0x4ade80
       : (isMagma ? 0xf97316
       : (isMlrs ? 0xfb923c
       : (isRift ? 0xfacc15
-      : (isLaser ? 0xe879f9 : (colorHex || 0xff2a55))))));
+      : (isLaser ? 0xe879f9 : (colorHex || 0xff2a55)))))));
     if (slot.haloMesh && slot.haloMat) {
       slot.haloMat.color.setHex(haloCol);
-      slot.haloMat.opacity = isCryo ? 0.42 : 0.34;
+      slot.haloMat.opacity = isOrb ? 0.44 : (isCryo ? 0.38 : 0.30);
+      slot.haloMesh.scale.setScalar(isOrb ? 0.72 : 0.90);
       slot.haloMesh.visible = true;
     }
     if (slot.darkRimMesh) {
-      slot.darkRimMesh.visible = (!useSprite || isOrb);
+      slot.darkRimMesh.visible = !useSprite;
     }
     if (useSprite) {
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
       slot.orbFallback.visible = false;
-      const sx = scale * (isOrb ? 0.88 : (isCryo || isMlrs ? 1.08 : 1.0));
-      const sz = scale * (isLaser || isRift ? 1.58 : (isMlrs ? 1.48 : (isCryo ? 1.32 : (isOrb ? 0.88 : 1.15))));
-      slot.mesh.scale.set(sx, scale, sz);
+      // v3.9.0: Sleeker, refined plasma orbs & crisp laser needles (no giant bloated circles!)
+      const sx = scale * (isOrb ? 0.62 : (isLaser ? 0.76 : (isCryo || isMlrs ? 0.98 : 0.94)));
+      const sz = scale * (isLaser ? 1.32 : (isRift ? 1.36 : (isMlrs ? 1.38 : (isCryo ? 1.24 : (isOrb ? 0.62 : 1.08)))));
+      slot.mesh.scale.set(sx, scale * (isOrb ? 0.62 : 0.94), sz);
     } else {
       slot.spriteMesh.visible = false;
       slot.orbFallback.visible = true;
       if (slot.midMat) slot.midMat.color.setHex(haloCol); else slot.midMesh.material = this._getBasicMat(haloCol);
-      const fz = (isLaser || isRift || isMlrs) ? scale * 2.15 : scale;
-      const fx = (isLaser || isRift || isMlrs) ? scale * 0.72 : scale;
-      slot.mesh.scale.set(fx, scale, fz);
+      const fz = (isLaser || isRift || isMlrs) ? scale * 1.85 : scale * 0.78;
+      const fx = (isLaser || isRift || isMlrs) ? scale * 0.62 : scale * 0.78;
+      slot.mesh.scale.set(fx, scale * 0.78, fz);
     }
     slot.mesh.visible = true;
     return slot;

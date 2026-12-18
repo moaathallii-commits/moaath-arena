@@ -1708,14 +1708,14 @@ export function buildBossRig3D(bossCfg) {
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
   });
   beamOuterMat.userData.disposable = true;
-  const beamCoreGeo = new THREE.PlaneGeometry(1.15, 38);
+  const beamCoreGeo = new THREE.PlaneGeometry(0.76, 40);
   beamCoreGeo.rotateX(-Math.PI / 2);
   const beamCoreMesh = new THREE.Mesh(beamCoreGeo, sweepBeamMat);
   beamCoreMesh.geometry.userData.disposable = true;
   beamCoreMesh.position.set(0, 0.25, 19);
   sweepLaserGroup.add(beamCoreMesh);
 
-  const beamOuterGeo = new THREE.PlaneGeometry(2.35, 38);
+  const beamOuterGeo = new THREE.PlaneGeometry(1.56, 40);
   beamOuterGeo.rotateX(-Math.PI / 2);
   const beamOuterMesh = new THREE.Mesh(beamOuterGeo, beamOuterMat);
   beamOuterMesh.geometry.userData.disposable = true;

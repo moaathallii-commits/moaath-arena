@@ -400,3 +400,10 @@
   pointer-events: none !important;
   transition: opacity 220ms ease !important;
 }
+
+
+/* v3.9.0 Zero Boss-Dialogue / Combo Overlap */
+#hud-boss-dialogue {
+  top: 122px !important;
+  max-width: 78vw !important;
+}
