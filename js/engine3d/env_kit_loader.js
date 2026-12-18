@@ -19,7 +19,11 @@ const _glbKitPartsCache = new Map();
 
 const HORIZONTAL_ENV_KITS = new Set([
   'env_ocean_warship', 'env_desert_mesa', 'env_desert_bunker',
-  'env_volc_crag', 'env_volc_generator', 'env_neon_helipad'
+  'env_volc_crag', 'env_volc_generator', 'env_neon_helipad',
+  'env_arctic_glacier', 'env_arctic_outpost', 'env_arctic_cryo',
+  'env_jungle_tree', 'env_jungle_temple', 'env_jungle_hydro',
+  'env_reactor_dome', 'env_reactor_substation', 'env_reactor_depot',
+  'env_orbital_station', 'env_orbital_telescope', 'env_orbital_relay', 'env_orbital_dock'
 ]);
 
 export function getBiomeEnvKitIds(sceneryType) {
@@ -600,9 +604,33 @@ export class EnvArchitecture3D {
           }
         }
       }
-      this._addBatch(this.geos.cone5, iceMat, bergs);
+      const bBergs = this._addBatch(this.geos.cone5, iceMat, bergs);
       this._addBatch(this.geos.cyl, steelLight, poles);
       this._addBatch(this.geos.box, cyanGlow, lamps);
+
+      const glbGlaciers = [], glbOutposts = [], glbArcRadars = [], glbCryos = [];
+      let aIdx = 0;
+      for (let z = CORRIDOR_MAX_Z - 4; z >= CORRIDOR_MIN_Z; z -= step * 2) {
+        aIdx++;
+        for (const side of [-1, 1]) {
+          const mod = (aIdx + (side > 0 ? 1 : 0)) % 4;
+          const rotY = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          if (mod === 0) {
+            const h = 18.0 + (aIdx % 3) * 3.0;
+            glbGlaciers.push({ x: side * (ROAD_HALF_W + 13.5 + (aIdx % 2) * 2.8), y: -2.4, z, sx: h, sy: h, sz: h, ry: (aIdx % 4) * 0.75 });
+          } else if (mod === 1) {
+            glbOutposts.push({ x: side * (ROAD_HALF_W + 11.2), y: -1.4, z, sx: 13.5, sy: 13.5, sz: 13.5, ry: rotY });
+          } else if (mod === 2) {
+            glbArcRadars.push({ x: side * (ROAD_HALF_W + 9.2), y: -1.2, z, sx: 16.5, sy: 16.5, sz: 16.5, ry: rotY });
+          } else {
+            glbCryos.push({ x: side * (ROAD_HALF_W + 10.6), y: -1.4, z, sx: 13.2, sy: 13.2, sz: 13.2, ry: rotY });
+          }
+        }
+      }
+      this._scheduleGlbKit('env_arctic_glacier', glbGlaciers, { replaceBatches: [bBergs] });
+      this._scheduleGlbKit('env_arctic_outpost', glbOutposts);
+      this._scheduleGlbKit('env_arctic_radar', glbArcRadars);
+      this._scheduleGlbKit('env_arctic_cryo', glbCryos);
       if (!isMed) this._buildCloudLayers(0xbae6fd);
 
     } else if (sceneryType === 'tunnel') {
@@ -646,10 +674,34 @@ export class EnvArchitecture3D {
           }
         }
       }
-      this._addBatch(this.geos.taperCyl, trunkMat, trunks);
-      this._addBatch(this.geos.cone6, leafDark, crownsA);
-      this._addBatch(this.geos.cone6, leafMid, crownsB);
+      const bTrunks = this._addBatch(this.geos.taperCyl, trunkMat, trunks);
+      const bCrownsA = this._addBatch(this.geos.cone6, leafDark, crownsA);
+      const bCrownsB = this._addBatch(this.geos.cone6, leafMid, crownsB);
       this._addBatch(this.geos.box, greenGlow, lamps);
+
+      const glbTrees = [], glbTemples = [], glbJTowers = [], glbHydros = [];
+      let jIdx = 0;
+      for (let z = CORRIDOR_MAX_Z - 4; z >= CORRIDOR_MIN_Z; z -= step * 2) {
+        jIdx++;
+        for (const side of [-1, 1]) {
+          const mod = (jIdx + (side > 0 ? 1 : 0)) % 4;
+          const rotY = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          if (mod === 0) {
+            const h = 18.5 + (jIdx % 3) * 2.8;
+            glbTrees.push({ x: side * (ROAD_HALF_W + 10.5 + (jIdx % 2) * 3.2), y: -1.8, z, sx: h, sy: h, sz: h, ry: (jIdx % 4) * 0.9 });
+          } else if (mod === 1) {
+            glbTemples.push({ x: side * (ROAD_HALF_W + 13.2), y: -1.8, z, sx: 16.5, sy: 16.5, sz: 16.5, ry: rotY });
+          } else if (mod === 2) {
+            glbJTowers.push({ x: side * (ROAD_HALF_W + 8.6), y: -1.2, z, sx: 14.5, sy: 14.5, sz: 14.5, ry: rotY });
+          } else {
+            glbHydros.push({ x: side * (ROAD_HALF_W + 11.4), y: -1.6, z, sx: 14.2, sy: 14.2, sz: 14.2, ry: rotY });
+          }
+        }
+      }
+      this._scheduleGlbKit('env_jungle_tree', glbTrees, { replaceBatches: [bTrunks, bCrownsA, bCrownsB] });
+      this._scheduleGlbKit('env_jungle_temple', glbTemples);
+      this._scheduleGlbKit('env_jungle_tower', glbJTowers);
+      this._scheduleGlbKit('env_jungle_hydro', glbHydros);
 
     } else if (sceneryType === 'runway' || sceneryType === 'reactor') {
       const isReactor = sceneryType === 'reactor';
@@ -677,10 +729,35 @@ export class EnvArchitecture3D {
           trims.push({ x: 0, y: 13.1, z, sx: 19.0, sy: 0.26, sz: 1.8 });
         }
       }
-      this._addBatch(isReactor ? this.geos.coolingTower : this.geos.box, steelDark, towers);
-      this._addBatch(this.geos.box, glowMat, trims);
+      const bReactTowers = this._addBatch(isReactor ? this.geos.coolingTower : this.geos.box, steelDark, towers);
+      const bReactTrims = this._addBatch(this.geos.box, glowMat, trims);
       this._addBatch(this.geos.box, steelLight, pipes, { hideNearZ: -16 });
       this._addBatch(this.geos.box, glowMat, lamps);
+
+      if (isReactor) {
+        const glbCool = [], glbDomes = [], glbSubs = [], glbDepots = [];
+        let rIdx = 0;
+        for (let z = CORRIDOR_MAX_Z - 4; z >= CORRIDOR_MIN_Z; z -= step * 2) {
+          rIdx++;
+          for (const side of [-1, 1]) {
+            const mod = (rIdx + (side > 0 ? 1 : 0)) % 4;
+            const rotY = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+            if (mod === 0) {
+              glbCool.push({ x: side * (ROAD_HALF_W + 12.6), y: -2.4, z, sx: 18.5, sy: 18.5, sz: 18.5, ry: rotY });
+            } else if (mod === 1) {
+              glbDomes.push({ x: side * (ROAD_HALF_W + 13.4), y: -2.0, z, sx: 17.5, sy: 17.5, sz: 17.5, ry: rotY });
+            } else if (mod === 2) {
+              glbSubs.push({ x: side * (ROAD_HALF_W + 11.2), y: -1.4, z, sx: 14.5, sy: 14.5, sz: 14.5, ry: rotY });
+            } else {
+              glbDepots.push({ x: side * (ROAD_HALF_W + 10.8), y: -1.4, z, sx: 14.0, sy: 14.0, sz: 14.0, ry: rotY });
+            }
+          }
+        }
+        this._scheduleGlbKit('env_reactor_cooling', glbCool, { replaceBatches: [bReactTowers, bReactTrims] });
+        this._scheduleGlbKit('env_reactor_dome', glbDomes);
+        this._scheduleGlbKit('env_reactor_substation', glbSubs);
+        this._scheduleGlbKit('env_reactor_depot', glbDepots);
+      }
       if (!isMed) this._buildUpperFlyers(accentCol);
 
     } else {
@@ -706,11 +783,34 @@ export class EnvArchitecture3D {
           (idx % 6 === 0 ? archesA : archesB).push({ x: 0, y: 2.8, z, sx: 1, sy: 1, sz: 1 });
         }
       }
-      this._addBatch(this.geos.box, orbMat, pylons);
-      this._addBatch(this.geos.box, solarMat, wings);
-      this._addBatch(this.geos.box, glowA, strips);
+      const bOrbPylons = this._addBatch(this.geos.box, orbMat, pylons);
+      const bOrbWings = this._addBatch(this.geos.box, solarMat, wings);
+      const bOrbStrips = this._addBatch(this.geos.box, glowA, strips);
       this._addBatch(this.geos.arch, glowA, archesA, { hideNearZ: -12 });
       this._addBatch(this.geos.arch, glowB, archesB, { hideNearZ: -12 });
+
+      const glbStations = [], glbScopes = [], glbRelays = [], glbDocks = [];
+      let sIdx = 0;
+      for (let z = CORRIDOR_MAX_Z - 6; z >= CORRIDOR_MIN_Z; z -= step * 2) {
+        sIdx++;
+        for (const side of [-1, 1]) {
+          const mod = (sIdx + (side > 0 ? 1 : 0)) % 4;
+          const rotY = side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          if (mod === 0) {
+            glbStations.push({ x: side * (ROAD_HALF_W + 13.5), y: 1.5, z, sx: 18.5, sy: 18.5, sz: 18.5, ry: rotY, rz: side * 0.14 });
+          } else if (mod === 1) {
+            glbScopes.push({ x: side * (ROAD_HALF_W + 11.8), y: 2.2, z, sx: 15.5, sy: 15.5, sz: 15.5, ry: rotY, rz: side * -0.12 });
+          } else if (mod === 2) {
+            glbRelays.push({ x: side * (ROAD_HALF_W + 12.8), y: 2.8, z, sx: 16.5, sy: 16.5, sz: 16.5, ry: rotY, rz: side * 0.16 });
+          } else {
+            glbDocks.push({ x: side * (ROAD_HALF_W + 14.8), y: -2.5, z, sx: 19.5, sy: 19.5, sz: 19.5, ry: rotY });
+          }
+        }
+      }
+      this._scheduleGlbKit('env_orbital_station', glbStations, { speedMult: 0.85, replaceBatches: [bOrbWings] });
+      this._scheduleGlbKit('env_orbital_telescope', glbScopes, { speedMult: 0.85 });
+      this._scheduleGlbKit('env_orbital_relay', glbRelays, { speedMult: 0.85 });
+      this._scheduleGlbKit('env_orbital_dock', glbDocks, { speedMult: 0.85, replaceBatches: [bOrbPylons, bOrbStrips] });
       if (!isMed) this._buildUpperFlyers(accentHex);
     }
   }

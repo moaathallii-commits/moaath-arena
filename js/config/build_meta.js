@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '3.6.3',
-  versionCode: 363,
+  versionName: '3.6.4',
+  versionCode: 364,
   flavor: 'direct',
-  cacheTag: 'ie-v3.6.3-b363',
-  engine: 'three-3d-polish-curtain-gantry-weapon-v363',
-  builtAt: '2026-12-18T05:59:11.400Z'
+  cacheTag: 'ie-v3.6.4-b364',
+  engine: 'three-3d-all-8-biomes-32-envkits-v364',
+  builtAt: '2026-12-18T06:38:01.897Z'
 });
