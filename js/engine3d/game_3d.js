@@ -21,7 +21,7 @@ import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
 import { resolveEnemyVariant, resolveEnemyProjectileByBiome } from '../config/enemy_evolution.js';
 import { ENDLESS_CONFIG, RAID_BOSS_MAP } from '../config/endgame_e2.js';
-import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier, computeActiveSynergies } from '../config/catalog.js';
+import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier, computeActiveSynergies, getArmorProfile, resolveDroneRole } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { getUltCooldownForCast } from '../config/commanders.js';
 import { computeBonusCardStats } from '../config/meta_d2.js';
@@ -376,6 +376,8 @@ export class Game3D {
     this.novaCounter = 0;
     this.droneInterceptCd = 0;
     this.droneHealTimer = 0;
+    this.dronePulseCd = 3.2; this.droneTargetRef = null; this.droneRepairBeamTimer = 0;
+    this.shieldSkillCd = 0; this.thermalAuraCd = 0; this.immortalAegisUsed = false; this._comboMaxAnnounced = 0;
     this.ocBeam = null;
     this._projVec = new THREE.Vector3();
 
@@ -610,6 +612,13 @@ export class Game3D {
     this.victoryCelebTimer = 0;
     this.victoryCelebFxCd = 0;
     this._victoryAnnounced = false;
+    this.dronePulseCd = 3.2;
+    this.droneTargetRef = null;
+    this.droneRepairBeamTimer = 0;
+    this.shieldSkillCd = 0;
+    this.thermalAuraCd = 0;
+    this.immortalAegisUsed = false;
+    this._comboMaxAnnounced = 0;
     if (this.overlayCtx) this.overlayCtx.clearRect(0, 0, this.width, this.height);
   }
 
@@ -651,6 +660,8 @@ export class Game3D {
       };
     this.activeSynergies = computeActiveSynergies(this.loadout);
     this.juggernautPulseCd = 0;
+    this.armorProfile = getArmorProfile(this.loadout?.armor);
+    this.droneRole = resolveDroneRole(this.loadout?.drone);
 
     const carHp = calcScaledPower(car?.stats?.baseHp || 120, this.loadout.carLv);
     const armHp = calcScaledPower(armor?.stats?.maxHp || 80, this.loadout.armorLv);
@@ -1259,10 +1270,19 @@ export class Game3D {
     const subSpr = ocProf.subSpr;
 
     // Execute the selected car's exact signature Overcharge Strike (31 unique car behaviors!)
+    const priProfOc = getWeaponProfile(pri);
+    const inheritedOc = {};
+    if (priProfOc.burn) inheritedOc.burn = true;
+    if (priProfOc.acid) inheritedOc.acid = true;
+    if (priProfOc.slow > 0) inheritedOc.slow = Math.max(0.32, priProfOc.slow);
+    if (priProfOc.chain > 0) inheritedOc.chain = Math.max(2, priProfOc.chain);
+    if (priProfOc.knockback) inheritedOc.knockback = true;
+    if (priProfOc.pull) inheritedOc.pull = true;
     const spawnMain = (opts = {}) => this.vfx.spawnOverchargeBlast({
       x: this.px, y: turretY, z: wz, vz: -36,
       damage: blastDmg, colorHex: colHex, chargeRatio: ratio,
       overchargeKey: ocKey, subSpriteKey: subSpr, critical: isCritical,
+      ...inheritedOc,
       ...opts
     });
 
@@ -1617,7 +1637,7 @@ export class Game3D {
     for (let i = 0; i < this.floatingTexts.length; i++) {
       const f = this.floatingTexts[i];
       if (f.text === text && f.life > 0.60) return;
-      if (Math.abs(f.x - x) < 3.2 && Math.abs(f.z - z) < 4.5 && Math.abs(f.y - yOff) < 0.72) yOff += 0.68;
+      if (Math.abs(f.x - x) < 4.0 && Math.abs(f.z - z) < 5.2 && Math.abs(f.y - yOff) < 0.95) yOff += 0.98;
     }
     this.floatingTexts.push({ x, y: yOff, z, text, color, forceLtr, life: 0.85 });
   }
@@ -1911,12 +1931,7 @@ export class Game3D {
     audio.setBossMusic(true);
     haptics.heavy();
     bus.emit('boss:spawned', { boss: cfg });
-    audio.speakBoss(cfg.id, 'intro');
-    bus.emit('boss:dialogue', {
-      boss: cfg,
-      phase: 'intro',
-      text: this._getBossTaunt(cfg.id, 'intro')
-    });
+    this.boss.pendingIntroTaunt = true;
   }
 
   _spawnCoinFountain3D(x, z, totalValue = 2) {
@@ -2084,7 +2099,22 @@ export class Game3D {
       }
     }
 
-    // Combo bump
+    // Incendiary Fire-Spread Explosion when a burning enemy dies (v3.8.0)
+    if (e.burnTimer > 0) {
+      this.vfx.spawnImpactRing(e.x, 1.0, e.z, 0xf97316, 2.3);
+      for (const other of this.enemies) {
+        if (!other.active || other.civilian || other.rescue || other === e) continue;
+        if (Math.hypot(other.x - e.x, other.z - e.z) < 4.6) {
+          other.burnTimer = Math.max(other.burnTimer || 0, 2.8);
+          other.burnDps = Math.max(other.burnDps || 0, Math.max(12, e.burnDps || 14));
+          other.hp -= Math.round(Math.max(12, (e.burnDps || 14) * 0.75));
+          if (other.hp <= 0) this._killEnemy(other, false);
+        }
+      }
+    }
+
+    // Combo bump (Milestone-only floating text -- stops repeated Combo x10! spam!)
+    const prevCombo = this.combo;
     this.combo = Math.min(10, this.combo + 1);
     this.comboTimer = 3.8;
     if (this.combo === 2) audio.playAnnouncer('double');
@@ -2096,9 +2126,10 @@ export class Game3D {
         this.comboCommsFired = true;
         bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsComboHot') });
       }
-      if (this.combo % 5 === 0) {
-        this._addBonusCoinsCapped(1);
-        this._addFloat3D(e.x, 1.8, e.z, `${t('comboLabel')} x${this.combo}!`, '#facc15', false);
+      if (this.combo % 5 === 0) this._addBonusCoinsCapped(1);
+      if (this.combo > (this._comboMaxAnnounced || 0) && (this.combo === 5 || this.combo === 10)) {
+        this._comboMaxAnnounced = this.combo;
+        this._addFloat3D(e.x, 1.85, e.z, `${t('comboLabel')} x${this.combo}!`, '#facc15', false);
       }
     }
 
@@ -2346,7 +2377,8 @@ export class Game3D {
       cmdTransformActive: Boolean(this.cmdTransform?.active),
       cmdTransformName: this.cmdTransform?.cmd ? localizeName(this.cmdTransform.cmd).split('-')[0].trim() : '',
       cmdTransformSec: this.cmdTransform?.active ? Number(Math.max(0, this.cmdTransform.timer).toFixed(1)) : 0,
-      cmdTransformRatio: this.cmdTransform?.active ? Math.max(0, this.cmdTransform.timer / Math.max(0.1, this.cmdTransform.maxTimer)) : 0
+      cmdTransformRatio: this.cmdTransform?.active ? Math.max(0, this.cmdTransform.timer / Math.max(0.1, this.cmdTransform.maxTimer)) : 0,
+      victoryCelebActive: this.victoryCelebTimer > 0
     });
   }
 
@@ -2529,12 +2561,39 @@ export class Game3D {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.hitIframes > 0) this.hitIframes = Math.max(0, this.hitIframes - dt);
     if (this.juggernautPulseCd > 0) this.juggernautPulseCd = Math.max(0, this.juggernautPulseCd - dt);
+    if (this.shieldSkillCd > 0) this.shieldSkillCd = Math.max(0, this.shieldSkillCd - dt);
+    if (this.droneRepairBeamTimer > 0) this.droneRepairBeamTimer = Math.max(0, this.droneRepairBeamTimer - dt);
+    if (this.armorProfile?.kind === 'thermal_aura' && !inBulletTime && this.hp > 0) {
+      this.thermalAuraCd -= dt;
+      if (this.thermalAuraCd <= 0) {
+        this.thermalAuraCd = 0.45;
+        const tRad = this.armorProfile.rad || 3.6;
+        const tDmg = Math.round((this.armorProfile.dps || 20) * (1 + (this.loadout?.armorLv || 1) * 0.08) * 0.45);
+        for (const e of this.enemies) {
+          if (!e.active || e.civilian || e.rescue) continue;
+          if (Math.hypot(e.x - this.px, e.z - this.pz) <= tRad + e.rx) {
+            e.hp -= tDmg;
+            e.burnTimer = Math.max(e.burnTimer || 0, 2.2);
+            e.burnDps = Math.max(e.burnDps || 0, tDmg * 1.4);
+            this._addDamageNumber(e.x, 1.2, e.z, tDmg, 'burn');
+            this.vfx.spawnSparks(e.x, 1.0, e.z, 0xf97316, 2);
+            if (e.hp <= 0) this._killEnemy(e);
+          }
+        }
+        for (const ep of this.vfx.projectiles) {
+          if (ep.active && !ep.friendly && Math.hypot(ep.x - this.px, ep.z - this.pz) <= tRad * 0.72) {
+            ep.active = false; ep.mesh.visible = false;
+            this.vfx.spawnSparks(ep.x, 0.9, ep.z, 0xf97316, 2);
+          }
+        }
+      }
+    }
     if (this.shieldFlashMs > 0) this.shieldFlashMs = Math.max(0, this.shieldFlashMs - dt * 1000);
     if (this.empDomeTimer > 0) this.empDomeTimer = Math.max(0, this.empDomeTimer - dt);
     if (this.timeDilationTimer > 0) this.timeDilationTimer = Math.max(0, this.timeDilationTimer - dt);
     if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
     if (this.shakeMs > 0) this.shakeMs = Math.max(0, this.shakeMs - dt * 1000);
-    if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) this.combo = 0; }
+    if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) { this.combo = 0; this._comboMaxAnnounced = 0; } }
 
     const armorRegen = (this.loadout?.armor?.stats?.regenPerSec || 0) + (this.loadout?.commander?.passive?.selfRepairPerSec || 0);
     if (this.hp > 0 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + armorRegen * dt);
@@ -2737,7 +2796,30 @@ export class Game3D {
     // Orbit & Animate 4 Distinct 3D Drone Classes (Quadcopter Rotors / Jet / VIP Gyro / Leg Reactor!)
     if (this.playerRig.droneGroup) {
       const tNow = performance.now() * 0.0025;
-      this.playerRig.droneGroup.position.set(Math.cos(tNow) * 1.95, 2.25 + Math.sin(tNow * 2) * 0.22, -0.2);
+      const role = this.droneRole || 'orbiter';
+      let dx = Math.cos(tNow) * 1.95, dy = 2.25 + Math.sin(tNow * 2) * 0.22, dz = -0.2;
+      if (role === 'sniper') {
+        dx = Math.sin(tNow * 0.85) * 1.15;
+        dy = 2.48 + Math.sin(tNow * 2.2) * 0.14;
+        dz = -2.45;
+      } else if (role === 'interceptor') {
+        dx = Math.sin(tNow * 1.9) * 1.55;
+        dy = 2.15 + Math.cos(tNow * 3.1) * 0.12;
+        dz = -1.55;
+      } else if (role === 'support') {
+        dx = -1.55 + Math.sin(tNow * 1.2) * 0.28;
+        dy = 2.20 + Math.sin(tNow * 2.6) * 0.16;
+        dz = -0.35;
+      } else if (role === 'controller') {
+        dx = Math.sin(tNow * 1.1) * 2.05;
+        dy = 2.32 + Math.cos(tNow * 2.0) * 0.18;
+        dz = -1.85;
+      } else {
+        dx = Math.cos(tNow * 1.25) * 2.18;
+        dy = 2.22 + Math.sin(tNow * 2.5) * 0.24;
+        dz = Math.sin(tNow * 1.25) * 0.72 - 0.35;
+      }
+      this.playerRig.droneGroup.position.set(dx, dy, dz);
       if (this.playerRig.droneRig) animateDrone3D(this.playerRig.droneRig, dt, tNow);
     }
     // Legendary .webp Cyber Wings & Rotating Cosmic Ground Halo
@@ -2886,7 +2968,7 @@ export class Game3D {
         this.hp = Math.min(this.maxHp, this.hp + prof.lifesteal);
       }
       if (hitEnemy) {
-        const acidMult = hitEnemy.acidTimer > 0 ? 1.20 : 1.0;
+        const acidMult = hitEnemy.acidTimer > 0 ? (1 + Math.min(5, hitEnemy.acidStacks || 2) * 0.08) : 1.0;
         const synBurnMult = (this.activeSynergies?.hasMeltdownLaser && hitEnemy.burnTimer > 0) ? 1.25 : 1.0;
         const d = (hitEnemy.armored ? tickDmg * bossArmorMult : tickDmg) * acidMult * synBurnMult;
         hitEnemy.hp -= d;
@@ -3140,14 +3222,18 @@ export class Game3D {
       const dp = this.playerRig.droneGroup.position;
       const wx = this.px + dp.x, wy = dp.y, wz = this.pz + dp.z - 0.5;
 
-      // REAL Enemy Bullet/Rocket Interception (Uses drone.stats.interceptChance!)
+      // REAL Enemy Bullet/Rocket Interception (Interceptor role fires 45% faster with wider guard radius!)
+      const dRole = dProf.droneRole || this.droneRole || 'orbiter';
       this.droneInterceptCd = Math.max(0, this.droneInterceptCd - dt);
       if (this.droneInterceptCd <= 0 && !this.isPrologue) {
-        const ic = Number(drone.stats?.interceptChance || 0.25);
+        const ic = Math.min(0.98, Number(drone.stats?.interceptChance || 0.25) + (dRole === 'interceptor' ? 0.15 : 0));
+        const guardZ = dRole === 'interceptor' ? 15.5 : 11.5;
+        const guardX = dRole === 'interceptor' ? 5.2 : 4.2;
         for (const ep of this.vfx.projectiles) {
           if (!ep.active || ep.friendly) continue;
-          if (ep.z > this.pz - 11.5 && ep.z < this.pz + 0.5 && Math.abs(ep.x - this.px) < 4.2) {
-            this.droneInterceptCd = drone.tier === 'leg' ? 0.85 : (drone.tier === 'vip' ? 1.35 : 2.2);
+          if (ep.z > this.pz - guardZ && ep.z < this.pz + 0.5 && Math.abs(ep.x - this.px) < guardX) {
+            const baseCd = drone.tier === 'leg' ? 0.85 : (drone.tier === 'vip' ? 1.35 : 2.2);
+            this.droneInterceptCd = dRole === 'interceptor' ? baseCd * 0.55 : baseCd;
             if (Math.random() <= ic) {
               ep.active = false; ep.mesh.visible = false;
               this.vfx.spawnInterceptZap(wx, wz, ep.x, ep.z, colHex);
@@ -3160,13 +3246,51 @@ export class Game3D {
       }
 
       // Legendary Drone Passive Periodic Shield Repair (+2.5% HP every 6s!)
-      if (dProf.droneHeal && this.hp > 0 && this.hp < this.maxHp) {
+      // Support Drone Role: visible repair tether beam when HP < 65% + periodic shield mend
+      if ((dProf.droneHeal || dRole === 'support') && this.hp > 0 && this.hp < this.maxHp) {
         this.droneHealTimer += dt;
-        if (this.droneHealTimer >= 6.0) {
+        const healPeriod = dRole === 'support' ? 4.5 : 6.0;
+        if (this.hp / Math.max(1, this.maxHp) < 0.65) this.droneRepairBeamTimer = 0.25;
+        if (this.droneHealTimer >= healPeriod) {
           this.droneHealTimer = 0;
-          const heal = Math.round(this.maxHp * 0.025);
+          const healPct = dRole === 'support' ? 0.04 : 0.025;
+          const heal = Math.max(4, Math.round(this.maxHp * healPct));
           this.hp = Math.min(this.maxHp, this.hp + heal);
+          this.droneRepairBeamTimer = 0.85;
           this._addFloat3D(this.px, 2.0, this.pz, `+${heal} HP`, '#4ade80', true);
+        }
+      }
+
+      // Controller Drone Role: Unleashes a Tactical CC Pulse every 5.0s!
+      if (dRole === 'controller' && !this.isPrologue) {
+        this.dronePulseCd = (this.dronePulseCd || 3.5) - dt;
+        if (this.dronePulseCd <= 0) {
+          this.dronePulseCd = 5.0;
+          let hitPulse = false;
+          for (const e of this.enemies) {
+            if (!e.active || e.civilian || e.rescue || e.z < -58 || e.z > this.pz) continue;
+            if (Math.hypot(e.x - wx, e.z - (wz - 14)) < 9.5) {
+              hitPulse = true;
+              if (dProf.pull) e.x += (wx - e.x) * 0.45;
+              else if (dProf.slow > 0) { e.slowTimer = Math.max(e.slowTimer || 0, 2.8); e.slowFactor = Math.min(e.slowFactor || 1, 0.50); }
+              else if (dProf.acid) { e.acidTimer = 3.5; e.acidStacks = Math.min(5, (e.acidStacks || 0) + 2); e.acidDps = Math.max(e.acidDps || 0, dStats.perShotDmg * 0.5); }
+              else { e.z -= 1.8; e.slowTimer = Math.max(e.slowTimer || 0, 1.8); e.slowFactor = Math.min(e.slowFactor || 1, 0.68); }
+            }
+          }
+          if (hitPulse) {
+            this.vfx.spawnImpactRing(wx, 1.3, wz - 12, colHex, 2.8);
+          }
+        }
+      }
+
+      // Sniper Drone Role: Locks onto highest-HP visible armored enemy!
+      this.droneTargetRef = null;
+      if (dRole === 'sniper') {
+        let bestScore = -1;
+        for (const e of this.enemies) {
+          if (!e.active || e.civilian || e.rescue || e.z < -68 || e.z > this.pz - 2) continue;
+          const sc = (e.armored || e.airborne ? 2.2 : 1.0) * e.hp;
+          if (sc > bestScore) { bestScore = sc; this.droneTargetRef = e; }
         }
       }
 
@@ -3180,9 +3304,15 @@ export class Game3D {
           const dEvo = dStats.evo || getEvolutionTier(this.loadout.droneLv);
           const dSpreads = dEvo.droneSpreads;
           const dPerDmg = dStats.perShotDmg / Math.pow(dSpreads.length, 0.78);
+          const lockTgt = this.droneTargetRef;
+          let baseAimVx = 0;
+          if (lockTgt && lockTgt.active) {
+            const dzT = Math.max(4, wz - lockTgt.z);
+            baseAimVx = Math.max(-22, Math.min(22, ((lockTgt.x - wx) / dzT) * 44));
+          }
           for (const dAng of dSpreads) {
             this.vfx.spawnFriendlyBolt({
-              x: wx, y: wy, z: wz, vx: Math.sin(dAng) * 18, vz: -Math.cos(dAng) * 40,
+              x: wx, y: wy, z: wz, vx: baseAimVx + Math.sin(dAng) * 18, vz: -Math.cos(dAng) * (dRole === 'sniper' ? 50 : 40),
               damage: dPerDmg, colorHex: dEvo.isPrestige ? dEvo.auraHexInt : colHex, kind: 'drone', homing: true,
               pierce: dProf.pierce + dEvo.pierceBonus, scale: 0.94 * Math.min(1.25, dEvo.scaleMult), spriteKey: dProf.spr,
               expandRate: dProf.expand ? 1.5 : 0,
@@ -3606,6 +3736,11 @@ export class Game3D {
         this.vfx.spawnImpactRing(0, 1.2, b.targetZ, colHex, 3.4);
         this._triggerDirectionalShake(220, 0, 0.9, 1.25);
         haptics.heavy();
+        if (b.pendingIntroTaunt) {
+          b.pendingIntroTaunt = false;
+          audio.speakBoss(b.cfg.id, 'intro');
+          bus.emit('boss:dialogue', { boss: b.cfg, phase: 'intro', text: this._getBossTaunt(b.cfg.id, 'intro') });
+        }
       }
       return;
     }
@@ -3799,7 +3934,8 @@ export class Game3D {
   }
 
   _updatePickups(dt) {
-    const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0);
+    const armMagMult = this.armorProfile?.magBonus || 1.0;
+    const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0) * armMagMult;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pk = this.pickups[i];
       if (!pk.active) { if (pk.poolSlot) { pk.poolSlot.inUse = false; pk.poolSlot.mesh.visible = false; } else this.pickupGroup.remove(pk.mesh); this.pickups.splice(i, 1); continue; }
@@ -3837,12 +3973,19 @@ export class Game3D {
           audio.playCoin(); haptics.light();
           this._addFloat3D(this.px, 1.8, this.pz, `+${cVal}`, '#facc15', true);
         } else if (pk.kind === 'crate') {
-          this._addRoadCoins(pk.value);
-          this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
-          audio.playCrateOpen(); haptics.medium();
+          const remC = this._getRemainingCoinBudget(false);
           const isArCr = document.documentElement.lang !== 'en';
-        this._addFloat3D(this.px, 2.0, this.pz, isArCr ? `\u0635\u0646\u062f\u0648\u0642 \u063a\u0646\u0627\u0626\u0645 +${pk.value}` : `Loot Crate +${pk.value}`, '#facc15', false);
-        } else if (pk.kind === 'repair') {
+          audio.playCrateOpen(); haptics.medium();
+          if (remC > 0) {
+            const gain = Math.min(remC, pk.value || 4);
+            this._addRoadCoins(gain);
+            this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
+            this._addFloat3D(this.px, 2.0, this.pz, isArCr ? `\u0635\u0646\u062f\u0648\u0642 \u063a\u0646\u0627\u0626\u0645 +${gain}` : `Loot Crate +${gain}`, '#facc15', false);
+          } else {
+            this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.26);
+            this.nitro = Math.min(this.maxNitro, this.nitro + 35);
+            this._addFloat3D(this.px, 2.0, this.pz, isArCr ? '\ud83d\udee1 \u0635\u0646\u062f\u0648\u0642 \u0625\u0645\u062f\u0627\u062f: +\u062f\u0631\u0639 \u0648\u062a\u0648\u0631\u0628\u0648!' : '\ud83d\udee1 Supply Crate: +Shield & Turbo!', '#4ade80', false);
+          }} else if (pk.kind === 'repair') {
           this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.14);
           audio.playUpgrade(); haptics.medium();
           this._addFloat3D(this.px, 2.0, this.pz, t('floatRepair'), '#4ade80', false);
@@ -3898,6 +4041,57 @@ export class Game3D {
       dmg -= abs;
     }
     if (dmg > 0) { this.hp = Math.max(0, this.hp - dmg); this.damageTaken += dmg; }
+    // v3.8.0: 6 Active Reactive Shield Systems!
+    const ap = this.armorProfile;
+    const isArSh = document.documentElement.lang !== 'en';
+    if (ap && this.hp > 0) {
+      if (ap.kind === 'reactive_pulse' && this.shieldSkillCd <= 0) {
+        this.shieldSkillCd = ap.cd || 6.0;
+        const rad = ap.rad || 4.0;
+        for (const ep of this.vfx.projectiles) {
+          if (ep.active && !ep.friendly && Math.hypot(ep.x - this.px, ep.z - this.pz) <= rad) {
+            ep.active = false; ep.mesh.visible = false;
+          }
+        }
+        for (const en of this.enemies) {
+          if (en.active && !en.civilian && !en.rescue && Math.hypot(en.x - this.px, en.z - this.pz) <= rad) {
+            if (en.typeKey === 'mine') { en.hp = 0; this._killEnemy(en, false); }
+            else if (!en.armored) en.z -= 2.4;
+          }
+        }
+        this.vfx.spawnImpactRing(this.px, 0.9, this.pz, parseInt((ap.col || '#38bdf8').replace('#', ''), 16), rad * 0.72);
+        this._addFloat3D(this.px, 2.35, this.pz, isArSh ? '\ud83d\udee1 \u0645\u0648\u062c\u0629 \u0635\u062f\u0651!' : '\ud83d\udee1 REACTIVE PULSE!', ap.col || '#38bdf8', false);
+      } else if (ap.kind === 'cryo_counter' && this.shieldSkillCd <= 0) {
+        this.shieldSkillCd = ap.cd || 4.5;
+        const rad = ap.rad || 5.8;
+        this.vfx.spawnImpactRing(this.px, 0.9, this.pz, 0x67e8f9, 3.0);
+        this.vfx.spawnSplitShards(this.px, 1.1, this.pz - 0.6, 3, Math.max(25, this.maxHp * 0.14), 0x38bdf8, 'p3d_04_cryo_crystal', 0.50, false);
+        for (const en of this.enemies) {
+          if (en.active && !en.civilian && !en.rescue && Math.hypot(en.x - this.px, en.z - this.pz) <= rad) {
+            en.slowTimer = Math.max(en.slowTimer || 0, 3.0);
+            en.slowFactor = 0.45;
+          }
+        }
+        this._addFloat3D(this.px, 2.35, this.pz, isArSh ? '\u2744 \u062a\u062c\u0645\u064a\u062f \u0645\u0636\u0627\u062f!' : '\u2744 CRYO COUNTER!', '#67e8f9', false);
+      } else if (ap.kind === 'void_absorb') {
+        if (!this.ultReady) this.ultChargeSec = Math.min(this.ultRequiredSec, this.ultChargeSec + (ap.ultGain || 1.8));
+        this.nitro = Math.min(this.maxNitro, this.nitro + (ap.nitroGain || 14));
+        this.vfx.spawnImpactRing(this.px, 1.0, this.pz, 0xc084fc, 1.6);
+        this._addFloat3D(this.px, 2.25, this.pz, isArSh ? '\ud83c\udf00 \u0627\u0645\u062a\u0635\u0627\u0635 \u0637\u0627\u0642\u0629!' : '\ud83c\udf00 VOID ABSORB!', '#c084fc', false);
+      }
+    }
+    if (this.hp <= 0 && ap?.kind === 'immortal_aegis' && !this.immortalAegisUsed) {
+      this.immortalAegisUsed = true;
+      this.hp = Math.max(30, Math.round(this.maxHp * (ap.revivePct || 0.30)));
+      this.invulnTimer = 2.2;
+      for (const ep of this.vfx.projectiles) if (ep.active && !ep.friendly) { ep.active = false; ep.mesh.visible = false; }
+      this.vfx.spawnExplosion(this.px, 1.2, this.pz, 0xfacc15, true);
+      this.vfx.spawnImpactRing(this.px, 1.0, this.pz, 0xfef08a, 4.2);
+      audio.playUpgrade();
+      haptics.success();
+      this._addFloat3D(this.px, 2.55, this.pz, isArSh ? '\u2728 \u0646\u062c\u0627\u0629 \u0627\u0644\u062f\u0631\u0639 \u0627\u0644\u062e\u0627\u0644\u062f!' : '\u2728 IMMORTAL AEGIS SAVE!', '#fef08a', false);
+      return;
+    }
     this.shieldFlashMs = 220;
     audio.playShieldImpact();
     haptics.medium();
@@ -4065,7 +4259,7 @@ export class Game3D {
                 }
               }
             }
-            const acidMult = e.acidTimer > 0 ? 1.20 : 1.0;
+            const acidMult = e.acidTimer > 0 ? (1 + Math.min(5, e.acidStacks || 2) * 0.08) : 1.0;
             const dmg = (e.armored ? p.damage * bossArmorMult * (p.armorBreak || 1.0) : p.damage) * critMult * acidMult * carrierShieldMult;
             e.hp -= dmg;
             e.hitFlashTimer = 0.05;
@@ -4079,8 +4273,27 @@ export class Game3D {
 
             // Apply Unique Weapon Perks!
             if (p.burn) { e.burnTimer = 2.8; e.burnDps = Math.max(e.burnDps || 0, p.damage * 0.85); }
-            if (p.acid) { e.acidTimer = 3.5; e.acidDps = Math.max(e.acidDps || 0, p.damage * 0.55); }
-            if (p.slow > 0) { e.slowTimer = 2.6; e.slowFactor = Math.min(e.slowFactor || 1.0, 1 - p.slow); }
+            if (p.acid) {
+            e.acidTimer = 4.0;
+            e.acidStacks = Math.min(5, (e.acidStacks || 0) + 1);
+            e.acidDps = Math.max(e.acidDps || 0, p.damage * 0.55);
+            this.vfx.spawnAsphaltGlow(e.x, e.z, 0x4ade80, 1.65, 0.75, 0.36);
+          }
+          if (p.slow > 0) {
+            e.slowTimer = 2.8;
+            e.slowFactor = Math.min(e.slowFactor || 1.0, 1 - p.slow);
+            e.cryoHits = (e.cryoHits || 0) + 1;
+            if (e.cryoHits >= 4 && !p.isShard) {
+              e.cryoHits = 0;
+              const shDmg = Math.round(dmg * 0.65);
+              e.hp -= shDmg;
+              this._addDamageNumber(e.x, hitY + 0.55, e.z, shDmg, 'cryo');
+              this.vfx.spawnImpactRing(e.x, hitY, e.z, 0x67e8f9, 2.2);
+              this.vfx.spawnSplitShards(e.x, hitY, e.z, 4, Math.max(10, p.damage * 0.42), 0x38bdf8, 'p3d_04_cryo_crystal', 0.35, false);
+              const isArCr = document.documentElement.lang !== 'en';
+              this._addFloat3D(e.x, 2.05, e.z, isArCr ? '\u2744 \u062a\u062d\u0637\u064a\u0645 \u0628\u0644\u0648\u0631\u064a!' : '\u2744 SHATTER!', '#67e8f9', false);
+            }
+          }
             if (p.knockback && !e.armored) { e.z -= 1.45; }
             if (p.pull) {
               for (const other of this.enemies) {
@@ -4133,6 +4346,18 @@ export class Game3D {
         // Fair Hitbox (-19% tighter player hurtbox for AAA Sky Force near-miss feel)
         if (Math.abs(p.x - this.px) < 0.84 && Math.abs(p.z - this.pz) < 1.24) {
           p.active = false; p.mesh.visible = false;
+          if (this.armorProfile?.kind === 'magnetic_reflect' && Math.random() < (this.armorProfile.refChance || 0.25)) {
+            this.vfx.spawnFriendlyBolt({
+              x: p.x, y: 1.0, z: p.z - 0.6, vx: -p.vx * 0.6, vz: -58,
+              damage: Math.max(45, p.damage * 2.4), colorHex: 0x38bdf8, kind: 'drone',
+              spriteKey: 'p3d_05_volt_arc', scale: 1.05, homing: true
+            });
+            this.vfx.spawnImpactRing(p.x, 1.0, p.z, 0x38bdf8, 1.45);
+            audio.playRicochet();
+            const isArRf = document.documentElement.lang !== 'en';
+            this._addFloat3D(this.px, 2.2, this.pz, isArRf ? '\ud83e\uddf2 \u0639\u0643\u0633 \u0637\u0627\u0642\u0629!' : '\ud83e\uddf2 REFLECTED!', '#38bdf8', false);
+            continue;
+          }
           this.vfx.spawnSparks(p.x, 0.9, p.z, 0x38bdf8, 5);
           this._takePlayerDamage(p.damage);
           if (!this.running || this.paused) return;
@@ -4302,6 +4527,49 @@ export class Game3D {
         const rLbl = rPct > 0.05 ? `${Math.round(rPct * 100)}%` : t('allyRescueLbl');
         ctx.strokeText(rLbl, sx, sy - 27);
         ctx.fillText(rLbl, sx, sy - 27);
+        ctx.restore();
+      }
+
+      // C2. Sniper Drone Lock Reticle & Support Drone Repair Tether Beam (v3.8.0)
+      if (this.droneTargetRef?.active && this.droneRole === 'sniper') {
+        const lt = this.droneTargetRef;
+        this._projVec.set(lt.x, lt.airborne ? 3.0 : 1.2, lt.z).project(this.camera);
+        if (this._projVec.z <= 1) {
+          const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
+          const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
+          const r = 17 + Math.sin(performance.now() * 0.015) * 2.5;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.88)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(sx - r - 5, sy); ctx.lineTo(sx - r + 4, sy);
+          ctx.moveTo(sx + r - 4, sy); ctx.lineTo(sx + r + 5, sy);
+          ctx.moveTo(sx, sy - r - 5); ctx.lineTo(sx, sy - r + 4);
+          ctx.moveTo(sx, sy + r - 4); ctx.lineTo(sx, sy + r + 5);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      if (this.droneRepairBeamTimer > 0 && this.playerRig?.droneGroup) {
+        const dp = this.playerRig.droneGroup.position;
+        this._projVec.set(this.px + dp.x, dp.y, this.pz + dp.z).project(this.camera);
+        const dx2 = (this._projVec.x * 0.5 + 0.5) * this.width;
+        const dy2 = (-this._projVec.y * 0.5 + 0.5) * this.height;
+        this._projVec.set(this.px, 1.0, this.pz).project(this.camera);
+        const px2 = (this._projVec.x * 0.5 + 0.5) * this.width;
+        const py2 = (-this._projVec.y * 0.5 + 0.5) * this.height;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.88)';
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(dx2, dy2);
+        ctx.lineTo(px2, py2);
+        ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
       }
 

@@ -173,6 +173,7 @@ export class HudUI {
   hide() {
     this._clearTimers();
     this.elHud?.classList.add('hidden');
+    this.elHud?.classList.remove('victory-celeb-mode');
     document.getElementById('hud-graze-pill')?.classList.add('hidden');
     this.elPrologueBar?.classList.add('hidden');
     this.elLowHp?.classList.add('hidden');
@@ -255,6 +256,7 @@ export class HudUI {
         : `${clampedHp}/${snap.maxHp}`;
     }
     this.elLowHp?.classList.toggle('hidden', !snap.lowHp);
+    this.elHud?.classList.toggle('victory-celeb-mode', Boolean(snap.victoryCelebActive));
 
     if (this.elStageProg) this.elStageProg.style.width = `${(snap.progress * 100).toFixed(1)}%`;
     if (this.elStageText) this.elStageText.textContent = snap.isPrologue ? 'OMEGA 3D' : (snap.runMode === 'endless' ? `∞ ${fmtNum(snap.meters || 0)}m` : (snap.runMode === 'raid' ? '👹 RAID' : `${t('stageLabel')} ${snap.stage}`));

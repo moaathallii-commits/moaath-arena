@@ -361,3 +361,42 @@
   gap: 5px;
   font-size: 11.5px;
 }
+
+
+/* v3.8.0 Slim Boss Dialogue & Victory Celebration HUD */
+#hud-boss-dialogue {
+  top: 108px !important;
+  bottom: auto !important;
+  padding: 5px 10px !important;
+  min-height: 40px !important;
+  max-width: 88vw !important;
+  border-radius: 12px !important;
+  background: rgba(18, 6, 14, 0.86) !important;
+  border: 1.5px solid rgba(244, 63, 94, 0.78) !important;
+  pointer-events: none !important;
+}
+#hud-boss-dialogue #boss-dlg-img {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 8px !important;
+}
+#hud-boss-dialogue #boss-dlg-name {
+  font-size: 11px !important;
+  line-height: 1.15 !important;
+}
+#hud-boss-dialogue #boss-dlg-text {
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+}
+
+/* Hide combat action buttons cleanly during 3-second Victory Celebration */
+#hud-layer.victory-celeb-mode #btn-hud-nitro,
+#hud-layer.victory-celeb-mode #btn-hud-ult,
+#hud-layer.victory-celeb-mode #btn-hud-instant,
+#hud-layer.victory-celeb-mode #hud-oc-badge,
+#hud-layer.victory-celeb-mode #hud-combo-box,
+#hud-layer.victory-celeb-mode #hud-graze-pill {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 220ms ease !important;
+}

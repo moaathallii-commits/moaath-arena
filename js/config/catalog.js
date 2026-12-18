@@ -279,6 +279,69 @@ const DRONE_IDENTITY = {
   drn_leg_06: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', perkAr: 'أسطوري: الدرون الخالد 96% صدّ وإصلاح', perkEn: 'LEGEND: Immortal 96% Def + Heal', critChance: 0.45, split: 2, chain: 2, droneHeal: true }
 };
 
+
+// ============================================================================
+// v3.8.0 (#380): 6 Active Shield Archetypes (All 31 Shields) & 5 Drone Roles
+// ============================================================================
+const ARMOR_IDENTITY = Object.freeze({
+  // 15 Standard Shields
+  arm_std_01: { kind: 'reactive_pulse', col: '#94a3b8', cd: 7.0, rad: 3.4, perkAr: '\ud83d\udee1 \u0645\u0648\u062c\u0629 \u0635\u062f\u0651 \u062a\u0641\u0627\u0639\u0644\u064a\u0629 \u062a\u0645\u062d\u0648 \u0627\u0644\u0631\u0635\u0627\u0635 \u0639\u0646\u062f \u0627\u0644\u0625\u0635\u0627\u0628\u0629 (7\u062b)', perkEn: 'Reactive Pulse: clears nearby bullets on hit (7s CD)' },
+  arm_std_02: { kind: 'reactive_pulse', col: '#cbd5e1', cd: 6.5, rad: 3.6, perkAr: '\ud83d\udee1 \u062f\u0631\u0639 \u062a\u064a\u062a\u0627\u0646\u064a\u0648\u0645: \u0645\u0648\u062c\u0629 \u062f\u0641\u0639 \u0648\u0645\u062d\u0648 \u0631\u0635\u0627\u0635 (6.5\u062b)', perkEn: 'Titanium Pulse: clears close bullets on hit (6.5s CD)' },
+  arm_std_03: { kind: 'reactive_pulse', col: '#38bdf8', cd: 5.8, rad: 4.1, perkAr: '\ud83d\udee1 \u062f\u0631\u0639 \u062a\u0641\u0627\u0639\u0644\u064a: \u0645\u0648\u062c\u0629 \u0635\u062f\u0645\u0629 \u0648\u0627\u0633\u0639\u0629 \u062a\u062f\u0641\u0639 \u0627\u0644\u0637\u0644\u0642\u0627\u062a (5.8\u062b)', perkEn: 'Reactive Shockwave: wide bullet clear on hit (5.8s CD)' },
+  arm_std_04: { kind: 'thermal_aura',   col: '#f59e0b', rad: 3.3, dps: 16,  perkAr: '\ud83d\udd25 \u0647\u0627\u0644\u0629 \u062d\u0631\u0627\u0631\u064a\u0629 \u062a\u062d\u0631\u0642 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 \u0627\u0644\u0642\u0631\u064a\u0628\u064a\u0646 \u0645\u0646 \u0645\u0631\u0643\u0628\u062a\u0643', perkEn: 'Desert Heat Aura: burns nearby enemies continuously' },
+  arm_std_05: { kind: 'thermal_aura',   col: '#f97316', rad: 3.6, dps: 22,  perkAr: '\ud83d\udd25 \u0647\u0627\u0644\u0629 \u0644\u0647\u0628 \u062a\u062d\u0631\u0642 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 \u0648\u062a\u0630\u064a\u0628 \u0627\u0644\u0645\u0642\u0630\u0648\u0641\u0627\u062a \u0627\u0644\u0642\u0631\u064a\u0628\u0629', perkEn: 'Thermal Aura: scorches close foes & melts shots' },
+  arm_std_06: { kind: 'cryo_counter',   col: '#67e8f9', cd: 4.5, rad: 5.5, perkAr: '\u2744 \u062a\u062c\u0645\u064a\u062f \u0645\u0636\u0627\u062f: \u064a\u062c\u0645\u0651\u062f \u0627\u0644\u0645\u0647\u0627\u062c\u0645\u064a\u0646 55% \u0648\u064a\u0646\u062b\u0631 3 \u0634\u0638\u0627\u064a\u0627 (4.5\u062b)', perkEn: 'Cryo Counter: freezes nearby foes 55% + 3 shards on hit' },
+  arm_std_07: { kind: 'magnetic_reflect', col: '#64748b', magBonus: 1.25, refChance: 0.22, perkAr: '\ud83e\uddf2 \u0645\u063a\u0646\u0627\u0637\u064a\u0633 +25% \u0648\u0641\u0631\u0635\u0629 22% \u0644\u0639\u0643\u0633 \u0627\u0644\u0637\u0644\u0642\u0627\u062a', perkEn: 'Carbon Deflect: +25% magnet & 22% bullet reflect' },
+  arm_std_08: { kind: 'magnetic_reflect', col: '#38bdf8', magBonus: 1.38, refChance: 0.28, perkAr: '\ud83e\uddf2 \u0645\u063a\u0646\u0627\u0637\u064a\u0633 +38% \u0648\u0641\u0631\u0635\u0629 28% \u0644\u0639\u0643\u0633 \u0637\u0644\u0642\u0627\u062a \u0627\u0644\u0639\u062f\u0648', perkEn: 'Magnetic Shield: +38% magnet & 28% bullet reflect' },
+  arm_std_09: { kind: 'reactive_pulse', col: '#94a3b8', cd: 5.5, rad: 4.2, perkAr: '\ud83d\udee1 \u062f\u0631\u0639 \u0645\u0631\u0643\u0651\u0628: \u0645\u0648\u062c\u0629 \u0635\u062f\u0651 \u0633\u0631\u064a\u0639\u0629 \u062a\u0645\u062d\u0648 \u0627\u0644\u0631\u0635\u0627\u0635 (5.5\u062b)', perkEn: 'Composite Pulse: fast 4.2m bullet-clearing blast' },
+  arm_std_10: { kind: 'void_absorb',    col: '#4ade80', ultGain: 1.5, nitroGain: 12, perkAr: '\ud83c\udf00 \u0627\u0645\u062a\u0635\u0627\u0635 \u0643\u064a\u0645\u064a\u0627\u0626\u064a: \u064a\u062d\u0648\u0651\u0644 \u0627\u0644\u0636\u0631\u0631 \u0644\u0634\u062d\u0646 \u062e\u0627\u0635 +12 \u062a\u0648\u0631\u0628\u0648', perkEn: 'Bio-Absorb: converts hits into Ult charge & +12 Nitro' },
+  arm_std_11: { kind: 'reactive_pulse', col: '#22d3ee', cd: 5.2, rad: 4.5, perkAr: '\ud83d\udee1 \u062f\u0631\u0639 \u0645\u0648\u062c\u0627\u062a: \u0646\u0628\u0636\u0629 \u0635\u0648\u062a\u064a\u0629 \u062a\u062f\u0641\u0639 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 \u0648\u0627\u0644\u0631\u0635\u0627\u0635', perkEn: 'Wave Shield: sonic counter-pulse pushes foes & shots' },
+  arm_std_12: { kind: 'void_absorb',    col: '#e879f9', ultGain: 1.8, nitroGain: 14, perkAr: '\ud83c\udf00 \u062f\u0631\u0639 \u0646\u064a\u0648\u0646: \u064a\u0634\u062d\u0646 \u0627\u0644\u0636\u0631\u0628\u0629 \u0627\u0644\u062e\u0627\u0635\u0629 +14 \u062a\u0648\u0631\u0628\u0648 \u0639\u0646\u062f \u0627\u0644\u0625\u0635\u0627\u0628\u0629', perkEn: 'Neon Siphon: hits grant +1.8s Ult charge & +14 Nitro' },
+  arm_std_13: { kind: 'void_absorb',    col: '#38bdf8', ultGain: 2.0, nitroGain: 15, perkAr: '\ud83c\udf00 \u062f\u0631\u0639 \u0646\u0627\u0646\u0648: \u062a\u062d\u0648\u064a\u0644 \u0637\u0627\u0642\u0629 \u0627\u0644\u0636\u0631\u0631 \u0644\u0634\u062d\u0646 \u062e\u0627\u0635 +15 \u062a\u0648\u0631\u0628\u0648', perkEn: 'Nano Siphon: converts impact energy to Ult & Nitro' },
+  arm_std_14: { kind: 'cryo_counter',   col: '#38bdf8', cd: 4.0, rad: 6.0, perkAr: '\u2744 \u062f\u0631\u0639 \u0628\u0644\u0648\u0631\u064a: \u0627\u0646\u0641\u062c\u0627\u0631 \u062c\u0644\u064a\u062f\u064a \u0645\u0636\u0627\u062f + 3 \u0634\u0638\u0627\u064a\u0627 (4\u062b)', perkEn: 'Crystal Counter: 6m frost burst + 3 shards (4s CD)' },
+  arm_std_15: { kind: 'reactive_pulse', col: '#facc15', cd: 4.8, rad: 4.9, perkAr: '\ud83d\udee1 \u062f\u0631\u0639 \u0627\u0644\u0642\u0644\u0639\u0629: \u0645\u0648\u062c\u0629 \u0635\u062f\u0651 \u062b\u0642\u064a\u0644\u0629 \u062a\u0645\u062d\u0648 \u0627\u0644\u0631\u0635\u0627\u0635 \u0648\u0627\u0644\u0623\u0644\u063a\u0627\u0645', perkEn: 'Fortress Blast: heavy 4.9m bullet & mine clear (4.8s CD)' },
+  // 10 VIP Shields
+  arm_vip_01: { kind: 'reactive_pulse', col: '#facc15', cd: 4.4, rad: 5.2, perkAr: 'VIP \ud83d\udee1 \u062d\u0635\u0646 \u0627\u0644\u0646\u062e\u0628\u0629: \u0645\u0648\u062c\u0629 \u0635\u062f\u0651 \u0643\u0627\u0633\u062d\u0629 \u0643\u0644 4.4\u062b', perkEn: 'VIP Fortress Pulse: 5.2m clearing wave (4.4s CD)' },
+  arm_vip_02: { kind: 'void_absorb',    col: '#c084fc', ultGain: 2.2, nitroGain: 18, perkAr: 'VIP \ud83c\udf00 \u062f\u0631\u0639 \u0627\u0644\u0628\u0644\u0627\u0632\u0645\u0627: \u064a\u062d\u0648\u0651\u0644 \u0627\u0644\u0636\u0631\u0631 \u0644\u0634\u062d\u0646 \u062e\u0627\u0635 +18 \u062a\u0648\u0631\u0628\u0648', perkEn: 'VIP Plasma Absorb: +2.2s Ult charge & +18 Nitro on hit' },
+  arm_vip_03: { kind: 'reactive_pulse', col: '#38bdf8', cd: 4.2, rad: 5.4, perkAr: 'VIP \ud83d\udee1 \u0642\u0628\u0629 \u0627\u0644\u062a\u064a\u062a\u0627\u0646\u064a\u0648\u0645: \u0645\u062d\u0648 \u0631\u0635\u0627\u0635 \u0648\u062f\u0641\u0639 \u0623\u0639\u062f\u0627\u0621 (4.2\u062b)', perkEn: 'VIP Titanium Dome: 5.4m shockwave clear (4.2s CD)' },
+  arm_vip_04: { kind: 'magnetic_reflect', col: '#22d3ee', magBonus: 1.40, refChance: 0.34, perkAr: 'VIP \ud83e\uddf2 \u062f\u0631\u0639 \u0627\u0644\u0641\u0648\u0644\u062a: \u0645\u063a\u0646\u0627\u0637\u064a\u0633 +40% \u0648\u0639\u0643\u0633 34% \u0645\u0646 \u0627\u0644\u0637\u0644\u0642\u0627\u062a', perkEn: 'VIP Volt Reflect: +40% magnet & 34% bullet reflect' },
+  arm_vip_05: { kind: 'magnetic_reflect', col: '#f43f5e', magBonus: 1.38, refChance: 0.36, perkAr: 'VIP \ud83e\uddf2 \u062d\u0627\u062c\u0632 \u0627\u0644\u0644\u064a\u0632\u0631: \u064a\u0639\u0643\u0633 36% \u0645\u0646 \u0645\u0642\u0630\u0648\u0641\u0627\u062a \u0627\u0644\u0623\u0639\u062f\u0627\u0621', perkEn: 'VIP Laser Mirror: reflects 36% of enemy shots northward' },
+  arm_vip_06: { kind: 'thermal_aura',   col: '#f97316', rad: 4.1, dps: 36,  perkAr: 'VIP \ud83d\udd25 \u062f\u0631\u0639 \u0627\u0644\u0635\u0647\u0627\u0631\u0629: \u0647\u0627\u0644\u0629 \u062d\u0645\u0645 \u062a\u062d\u0631\u0642 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 \u0648\u062a\u0630\u064a\u0628 \u0627\u0644\u0635\u0648\u0627\u0631\u064a\u062e', perkEn: 'VIP Magma Aura: 4.1m inferno burns foes & melts bolts' },
+  arm_vip_07: { kind: 'void_absorb',    col: '#a855f7', ultGain: 2.6, nitroGain: 20, perkAr: 'VIP \ud83c\udf00 \u062f\u0631\u0639 \u0627\u0644\u0641\u0631\u0627\u063a: \u064a\u062d\u0648\u0651\u0644 \u0627\u0644\u0636\u0631\u0631 \u0625\u0644\u0649 \u0634\u062d\u0646 \u062e\u0627\u0635 +2.6\u062b \u0648\u062a\u0648\u0631\u0628\u0648', perkEn: 'VIP Void Siphon: +2.6s Ult charge & +20 Nitro on hit' },
+  arm_vip_08: { kind: 'reactive_pulse', col: '#facc15', cd: 3.8, rad: 5.6, perkAr: 'VIP \ud83d\udee1 \u062f\u0631\u0639 \u0627\u0644\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631: \u0645\u0648\u062c\u0629 \u062a\u0637\u0647\u064a\u0631 \u0645\u0644\u0643\u064a\u0629 \u0643\u0644 3.8\u062b', perkEn: 'VIP Emperor Blast: 5.6m royal bullet wipe (3.8s CD)' },
+  arm_vip_09: { kind: 'cryo_counter',   col: '#38bdf8', cd: 3.6, rad: 6.4, perkAr: 'VIP \u2744 \u062f\u0631\u0639 \u0627\u0644\u0633\u062f\u064a\u0645: \u0639\u0627\u0635\u0641\u0629 \u062a\u062c\u0645\u064a\u062f \u0645\u0636\u0627\u062f\u0629 + 4 \u0634\u0638\u0627\u064a\u0627', perkEn: 'VIP Nebula Cryo: 6.4m freeze counter + 4 shards' },
+  arm_vip_10: { kind: 'immortal_aegis', col: '#fde047', revivePct: 0.25, perkAr: 'VIP \u2728 \u0646\u062c\u0627\u0629 \u0627\u0644\u0623\u0628\u062f\u064a\u0629: \u064a\u0646\u0642\u0630\u0643 \u0645\u0631\u0629 \u0628\u0643\u0644 \u0645\u0631\u062d\u0644\u0629 \u0628\u0640 25% \u062f\u0631\u0639 \u0648\u0645\u062d\u0648 \u0627\u0644\u0634\u0627\u0634\u0629', perkEn: 'VIP Eternity Save: 1x per run prevents death (+25% HP)' },
+  // 6 Legendary Shields
+  arm_leg_01: { kind: 'thermal_aura',   col: '#fb923c', rad: 4.8, dps: 56,  perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \ud83d\udd25 \u0647\u0627\u0644\u0629 \u0627\u0644\u0641\u064a\u0646\u064a\u0642: \u062a\u062d\u0631\u0642 \u0643\u0644 \u0645\u0646 \u064a\u0642\u062a\u0631\u0628 \u0648\u062a\u0630\u064a\u0628 \u0627\u0644\u0631\u0635\u0627\u0635', perkEn: 'LEGEND Phoenix Aura: 4.8m inferno melts foes & bullets' },
+  arm_leg_02: { kind: 'reactive_pulse', col: '#facc15', cd: 3.4, rad: 6.4, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \ud83d\udee1 \u062d\u0627\u062c\u0632 \u0627\u0644\u0633\u0648\u0628\u0631\u0646\u0648\u0641\u0627: \u0627\u0646\u0641\u062c\u0627\u0631 \u062a\u0637\u0647\u064a\u0631 \u0648\u0627\u0633\u0639 \u0643\u0644 3.4\u062b', perkEn: 'LEGEND Supernova Pulse: 6.4m blast clears all shots' },
+  arm_leg_03: { kind: 'magnetic_reflect', col: '#facc15', magBonus: 1.50, refChance: 0.42, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \ud83e\uddf2 \u062f\u0631\u0639 \u0627\u0644\u0623\u0648\u0645\u064a\u063a\u0627: \u0645\u063a\u0646\u0627\u0637\u064a\u0633 +50% \u0648\u0639\u0643\u0633 42% \u0645\u0646 \u0627\u0644\u0637\u0644\u0642\u0627\u062a', perkEn: 'LEGEND Omega Mirror: +50% magnet & 42% shot reflection' },
+  arm_leg_04: { kind: 'void_absorb',    col: '#a855f7', ultGain: 3.2, nitroGain: 24, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \ud83c\udf00 \u0642\u0628\u0629 \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f: \u062a\u062d\u0648\u0651\u0644 \u0627\u0644\u0636\u0631\u0631 \u0644\u0634\u062d\u0646 \u062e\u0627\u0635 +3.2\u062b', perkEn: 'LEGEND Singularity Siphon: +3.2s Ult & +24 Nitro on hit' },
+  arm_leg_05: { kind: 'cryo_counter',   col: '#67e8f9', cd: 3.2, rad: 7.2, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \u2744 \u062f\u0631\u0639 \u0627\u0644\u0645\u062c\u0631\u0629: \u0645\u0648\u062c\u0629 \u062a\u062c\u0645\u064a\u062f \u0643\u0648\u0646\u064a\u0629 + 4 \u0634\u0638\u0627\u064a\u0627 (3.2\u062b)', perkEn: 'LEGEND Galaxy Freeze: 7.2m cosmic cryo counter + 4 shards' },
+  arm_leg_06: { kind: 'immortal_aegis', col: '#fef08a', revivePct: 0.35, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \u2728 \u0627\u0644\u062f\u0631\u0639 \u0627\u0644\u062e\u0627\u0644\u062f: \u0646\u062c\u0627\u0629 \u062e\u0627\u0644\u062f\u0629 (35% \u062f\u0631\u0639 + \u0645\u0648\u062c\u0629 \u062a\u0637\u0647\u064a\u0631 + 2.2\u062b \u0645\u0646\u0627\u0639\u0629)', perkEn: 'LEGEND Immortal Aegis: 1x per run full wipe + 35% HP + 2.2s invuln' }
+});
+
+export function getArmorProfile(item) {
+  const id = typeof item === 'string' ? item : item?.id;
+  return ARMOR_IDENTITY[id] || ARMOR_IDENTITY.arm_std_01;
+}
+
+const DRONE_ROLE_MAP = Object.freeze({
+  drn_std_01: 'orbiter', drn_std_02: 'sniper', drn_std_03: 'controller', drn_std_04: 'controller',
+  drn_std_05: 'orbiter', drn_std_06: 'interceptor', drn_std_07: 'orbiter', drn_std_08: 'controller',
+  drn_std_09: 'controller', drn_std_10: 'sniper', drn_std_11: 'sniper', drn_std_12: 'controller',
+  drn_std_13: 'interceptor', drn_std_14: 'orbiter', drn_std_15: 'orbiter',
+  drn_vip_01: 'interceptor', drn_vip_02: 'interceptor', drn_vip_03: 'orbiter', drn_vip_04: 'sniper',
+  drn_vip_05: 'sniper', drn_vip_06: 'controller', drn_vip_07: 'orbiter', drn_vip_08: 'controller',
+  drn_vip_09: 'sniper', drn_vip_10: 'interceptor',
+  drn_leg_01: 'support', drn_leg_02: 'orbiter', drn_leg_03: 'interceptor', drn_leg_04: 'orbiter',
+  drn_leg_05: 'controller', drn_leg_06: 'support'
+});
+
+export function resolveDroneRole(item) {
+  const id = typeof item === 'string' ? item : item?.id;
+  return DRONE_ROLE_MAP[id] || 'orbiter';
+}
+
 export function getWeaponProfile(item) {
   if (!item) return { fam: 'ballistic', spr: 'p3d_01_ballistic_gold', cad: 'balanced', col: '#f59e0b', perkAr: '', perkEn: '' };
   const raw = PRIMARY_IDENTITY[item.id] || SIDE_IDENTITY[item.id] || DRONE_IDENTITY[item.id];
@@ -313,7 +376,8 @@ export function getWeaponProfile(item) {
     novaPulse: Boolean(raw?.novaPulse),
     immortalCycle: Boolean(raw?.immortalCycle),
     salvo4: Boolean(raw?.salvo4),
-    droneHeal: Boolean(raw?.droneHeal)
+    droneHeal: Boolean(raw?.droneHeal),
+    droneRole: resolveDroneRole(item)
   };
 }
 
@@ -492,7 +556,7 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_std_${num}`;
       const coinPrice = spec.stdPrices[i];
       const directUsd = coinPrice === 0 ? 0 : Math.min(3.0, Math.max(1, Math.round((coinPrice / 700) * 2) / 2));
-      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id] || ARMOR_IDENTITY[id];
       const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : Math.min(9, Math.floor(i / 2));
       list.push({
         id, slot, tier: 'std', index: i + 1,
@@ -513,7 +577,7 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_vip_${num}`;
       const coinPrice = lerpInt(spec.vipCoinMin, spec.vipCoinMax, i, 10, 50);
       const directUsd = lerpUsd(spec.vipUsdMin, spec.vipUsdMax, i, 10);
-      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id] || ARMOR_IDENTITY[id];
       const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : (i % 10);
       list.push({
         id, slot, tier: 'vip', index: i + 1,
@@ -535,7 +599,7 @@ export function registerFullCatalog() {
       const id = `${spec.prefix}_leg_${num}`;
       const coinPrice = lerpInt(spec.legCoinMin, spec.legCoinMax, i, 6, 100);
       const directUsd = lerpUsd(spec.legUsdMin, spec.legUsdMax, i, 6);
-      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id];
+      const mapped = CAR_OVERCHARGE_PROFILES[id] || PRIMARY_IDENTITY[id] || SIDE_IDENTITY[id] || DRONE_IDENTITY[id] || ARMOR_IDENTITY[id];
       const famIdx = mapped ? Math.max(0, VFX_FAMILY_ORDER.indexOf(mapped.fam)) : (4 + i);
       list.push({
         id, slot, tier: 'leg', index: i + 1,

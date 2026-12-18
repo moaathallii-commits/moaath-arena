@@ -1891,11 +1891,20 @@ export class Vfx3D {
         }
       }
 
-      // Expanding Sonic / Void Crescent Width
+      // Expanding Sonic / Void Crescent Width + Sonic Bullet-Repel & Visual Rings (v3.8.0)
       if (p.friendly && p.expandRate > 0) {
-        const wGrow = Math.min(2.15, 0.90 + p.age * p.expandRate);
+        const wGrow = Math.min(2.45, 0.92 + p.age * p.expandRate);
         p.mesh.scale.x = p.baseScale * wGrow;
-        p.extraRx = 0.52 * wGrow;
+        p.extraRx = 0.58 * wGrow;
+        if (p.spriteKey === 'p3d_08_sonic_wave') {
+          for (const ep of this._enemyPool) {
+            if (!ep.active) continue;
+            if (Math.abs(ep.x - p.x) < 1.35 * wGrow && Math.abs(ep.z - p.z) < 1.45) {
+              ep.vz = Math.max(8, ep.vz * 0.88);
+              ep.z -= 2.4 * stepDt;
+            }
+          }
+        }
       }
 
       // Subtle Fading Ribbon Trails (NormalBlending so they never wash to white!)
@@ -1917,7 +1926,21 @@ export class Vfx3D {
           } else if (!p.isShard && (p.waveAmp > 0 || p.homing || p.ricochet)) {
             p.trailCd = 0.045;
               this.spawnTrailRibbon(p.x, p.y, p.z + 0.55, p.mesh.rotation.y, p.colorHex, 0.55, 1.05, 0.12);
-            }
+            } else if (!p.isShard && p.spriteKey === 'p3d_02_sniper_rail') {
+            p.trailCd = 0.048;
+            this.spawnImpactRing(p.x, p.y, p.z + 0.45, p.colorHex, 0.62);
+            this.spawnTrailRibbon(p.x, p.y, p.z + 0.75, p.mesh.rotation.y, p.colorHex, 0.48, 1.85, 0.14);
+          } else if (!p.isShard && p.spriteKey === 'p3d_05_volt_arc') {
+            p.trailCd = 0.055;
+            this.spawnSparks(p.x, p.y, p.z + 0.35, 0x22d3ee, 1);
+            this.spawnTrailRibbon(p.x, p.y, p.z + 0.5, p.mesh.rotation.y, 0x22d3ee, 0.52, 1.15, 0.10);
+          } else if (!p.isShard && p.spriteKey === 'p3d_08_sonic_wave') {
+            p.trailCd = 0.065;
+            this.spawnImpactRing(p.x, p.y, p.z, 0x38bdf8, 0.92);
+          } else if (!p.isShard && p.spriteKey === 'p3d_09_void_crescent') {
+            p.trailCd = 0.068;
+            this.spawnImpactRing(p.x, p.y, p.z, 0xa855f7, 0.84);
+          }
             if (p.kind === 'overcharge') {
               this.spawnAsphaltGlow(p.x, p.z, p.colorHex, 1.55, 0.09, 0.32);
             } else if (!p.isShard && (p.kind === 'primary' || p.kind === 'side' || p.kind === 'drone')) {
