@@ -99,11 +99,13 @@ export class CommanderUI {
         </div>
       </div>
 
-      ${ownedSel ? `
-        <div class="skill-tree-card">
+      <div class="skill-tree-card ${ownedSel ? '' : 'locked-preview'}">
           <div class="tree-head">
             <h3>${t('skillTreeTitle')}</h3>
-            <span class="pts-pill">${t('skillPointsAvail')}: <strong>${availPts}</strong></span>
+            ${ownedSel
+              ? `<span class="pts-pill">${t('skillPointsAvail')}: <strong>${availPts}</strong></span>`
+              : `<span class="pts-pill preview-tag">${lang === 'en' ? '\ud83d\udd12 Preview (Unlock to Upgrade)' : '\ud83d\udd12 \u0645\u0639\u0627\u064a\u0646\u0629 (\u062a\u064f\u0641\u062a\u062d \u0628\u0639\u062f \u0627\u0644\u062a\u062c\u0646\u064a\u062f)'}</span>`
+            }
           </div>
           <p class="panel-sub">${t('skillUnlockHint')}</p>
           <div class="tree-branches">
@@ -121,12 +123,11 @@ export class CommanderUI {
                   <strong>${br.name}</strong>
                   <small>${br.desc}</small>
                 </div>
-                <button class="btn-3d btn-3d-gold btn-3d-compact" dir="ltr" data-branch="${br.key}" ${availPts <= 0 ? 'disabled' : ''}>+1</button>
+                <button class="btn-3d btn-3d-gold btn-3d-compact" dir="ltr" data-branch="${br.key}" ${(!ownedSel || availPts <= 0) ? 'disabled' : ''}>+1</button>
               </div>
             `).join('')}
           </div>
         </div>
-      ` : ''}
     `;
 
     this._bindEvents(sel, strikeLv);

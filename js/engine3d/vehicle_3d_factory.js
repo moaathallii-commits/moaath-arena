@@ -700,7 +700,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   // Primary 3D Weapon Turret
   const turretGroup = new THREE.Group();
   const tmY = style === 'buggy' ? 1.24 : 1.12;
-  const tmZ = (carAnchor.turretMount?.y || -0.04) * 2.4;
+  const tmZ = 0.14; // v3.9.2: Centered squarely on car roof/back
   turretGroup.position.set(0, tmY, tmZ);
   chassis.add(turretGroup);
 

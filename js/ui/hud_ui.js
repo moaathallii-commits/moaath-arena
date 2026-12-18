@@ -499,6 +499,33 @@ export class HudUI {
           <strong class="gold"><span id="res-total-rollup" dir="ltr">+0</span> ${t('coinUnit')}</strong>
         </div>
         ${(() => {
+          const db = runRes.dmgBreakdown || {};
+          const pD = Math.round(db.primary || 0), sD = Math.round(db.side || 0), dD = Math.round(db.drone || 0), spD = Math.round(db.special || 0);
+          const totD = pD + sD + dD + spD;
+          if (totD <= 0) return '';
+          const pP = Math.round((pD / totD) * 100);
+          const sP = Math.round((sD / totD) * 100);
+          const dP = Math.round((dD / totD) * 100);
+          const spP = Math.max(0, 100 - pP - sP - dP);
+          return `
+            <div class="res-dmg-card">
+              <div class="rdc-head"><span>\u2694 ${isAr ? '\u062a\u0641\u0635\u064a\u0644 \u0627\u0644\u0636\u0631\u0631' : 'Damage Breakdown'}</span><strong dir="ltr">${fmtNum(totD)}</strong></div>
+              <div class="rdc-bar" dir="ltr">
+                <span style="width:${pP}%;background:#38bdf8"></span>
+                <span style="width:${sP}%;background:#f59e0b"></span>
+                <span style="width:${dP}%;background:#4ade80"></span>
+                <span style="width:${spP}%;background:#c084fc"></span>
+              </div>
+              <div class="rdc-legend">
+                <span><i style="background:#38bdf8"></i>${isAr ? '\u0623\u0633\u0627\u0633\u064a' : 'Pri'} ${pP}%</span>
+                <span><i style="background:#f59e0b"></i>${isAr ? '\u062c\u0627\u0646\u0628\u064a' : 'Side'} ${sP}%</span>
+                <span><i style="background:#4ade80"></i>${isAr ? '\u062f\u0631\u0648\u0646' : 'Drone'} ${dP}%</span>
+                <span><i style="background:#c084fc"></i>${isAr ? '\u062e\u0627\u0635' : 'Spec'} ${spP}%</span>
+              </div>
+            </div>
+          `;
+        })()}
+        ${(() => {
           const isAr = getLang() !== 'en';
           const xpGain = Number(serverRes?.xpEarned ?? ((victory ? 25 : 10) + (runRes.bossDefeated ? 15 : 0)));
           const sp = getSeasonProgress(api.player);
@@ -518,7 +545,7 @@ export class HudUI {
               <div class="rlc-bar-track"><div class="rlc-bar-fill" style="width:${barPct}%"></div></div>
               <div class="rlc-foot">
                 <span>🎯 ${isAr ? 'المهام اليومية' : 'Daily Missions'}: <strong dir="ltr">${doneMissions}/${DAILY_MISSIONS.length}</strong></span>
-                ${readyToClaim > 0 ? `<span class="rlc-ready-pill">${isAr ? `${readyToClaim} جاهزة للاستلام!` : `${readyToClaim} Ready!`}</span>` : `<span dir="ltr">${nextTierXp}/${sp.xpPerTier} XP</span>`}
+                ${readyToClaim > 0 ? `<button type="button" id="btn-res-claim-missions" class="rlc-ready-pill clickable">${isAr ? `\u2728 \u0627\u0633\u062a\u0644\u0627\u0645 (${readyToClaim})` : `\u2728 Claim (${readyToClaim})`}</button>` : `<span dir="ltr">${nextTierXp}/${sp.xpPerTier} XP</span>`}
               </div>
             </div>
           `;
@@ -532,7 +559,23 @@ export class HudUI {
         const val = Math.round((1 - Math.pow(1 - p, 3)) * total);
         const el = document.getElementById('res-total-rollup');
         if (el) el.textContent = `+${fmtNum(val)}`;
-        if (p < 1) requestAnimationFrame(rollStep);
+        if (p < 1) document.getElementById('btn-res-claim-missions')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        btn.disabled = true;
+        const dmNow = getDailyMissionState(api.player, getSyriaDayKey(api.getTrustedNowMs()));
+        const readyList = DAILY_MISSIONS.filter((mi) => !dmNow.claimed[mi.id] && Number(dmNow.progress[mi.id] || 0) >= mi.target);
+        let claimedCnt = 0;
+        for (const mi of readyList) {
+          try { await api.claimDailyMission?.(mi.id); claimedCnt++; } catch {}
+        }
+        if (claimedCnt > 0) {
+          audio.playUpgrade();
+          haptics.success();
+          btn.textContent = isAr ? '\u2713 \u062a\u0645 \u0627\u0644\u0627\u0633\u062a\u0644\u0627\u0645!' : '\u2713 Claimed!';
+          btn.classList.add('claimed');
+        }
+      });
+      requestAnimationFrame(rollStep);
       };
       requestAnimationFrame(rollStep);
     }

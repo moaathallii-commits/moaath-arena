@@ -11,9 +11,9 @@ import { scoreItemPower } from './catalog.js';
 import { computeBonusCardStats } from './meta_d2.js';
 
 export const ENDLESS_CONFIG = Object.freeze({
-  biomeStepMeters: 2500,
+  biomeStepMeters: 5000,
   bossStepMeters: 5000,
-  bossKillHealPct: 0.16,
+  bossKillHealPct: 0,
   bossKillBonusCoins: 18,
   coinsPerKm: 6,
   leagueScorePer100m: 10,

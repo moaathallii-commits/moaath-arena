@@ -7,7 +7,7 @@
 import { t, getLang } from '../config/i18n.js';
 import {
   ENDLESS_CONFIG, RAID_BOSSES_10, ACHIEVEMENTS_20,
-  CLAN_CREATE_COST, CLAN_WEEKLY_TARGET_DMG, CLAN_EMBLEMS,
+  CLAN_CREATE_COST, CLAN_WEEKLY_TARGET_DMG, CLAN_EMBLEMS, LEAGUE_TIERS,
   resolveLeagueTier, getAchievementMetricValue, getRaidDailyState,
   isRaidBossUnlocked, calcPlayerCombatPower, getCpReadiness, SKILL_LEAGUE_CONFIG, getSkillLeagueDailyState
 } from '../config/endgame_e2.js';
@@ -16,6 +16,20 @@ import { audio } from '../engine/audio_synth.js';
 import { haptics } from '../core/haptics.js';
 
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
+
+const RAID_INTEL_10 = Object.freeze({
+  raid_boss_01_ignis:       { weakAr: '\u2744 \u0635\u0642\u064a\u0639', weakEn: 'Cryo',    specAr: '\ud83c\udf0b \u0637\u0648\u0641\u0627\u0646 \u0627\u0644\u0635\u0647\u0627\u0631\u0629', specEn: 'Magma Inferno' },
+  raid_boss_02_zero:        { weakAr: '\ud83d\udd25 \u0644\u0647\u0628',   weakEn: 'Fire',    specAr: '\u2744 \u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0635\u0641\u0631', specEn: 'Zero Blizzard' },
+  raid_boss_03_zeus:        { weakAr: '\u2622 \u062d\u0645\u0636',        weakEn: 'Acid',    specAr: '\u26a1 \u0642\u0641\u0635 \u0627\u0644\u0635\u0648\u0627\u0639\u0642', specEn: 'Thunder Cage' },
+  raid_boss_04_venom:       { weakAr: '\ud83d\udd25 \u0644\u0647\u0628',   weakEn: 'Fire',    specAr: '\u2622 \u0637\u0648\u0641\u0627\u0646 \u0627\u0644\u062d\u0645\u0636', specEn: 'Acid Deluge' },
+  raid_boss_05_sonic:       { weakAr: '\ud83c\udf00 \u0641\u0631\u0627\u063a', weakEn: 'Void', specAr: '\ud83d\udca5 \u0632\u0644\u0632\u0627\u0644 \u0635\u0648\u062a\u064a', specEn: 'Sonic Quake' },
+  raid_boss_06_singularity: { weakAr: '\u26a1 \u0628\u0631\u0642/\u0644\u064a\u0632\u0631', weakEn: 'Volt/Laser', specAr: '\ud83c\udf00 \u062f\u0648\u0627\u0645\u0629 \u0627\u0644\u0641\u0631\u0627\u063a', specEn: 'Void Storm' },
+  raid_boss_07_swarm:       { weakAr: '\ud83d\udd25 \u0645\u0633\u0627\u062d\u064a', weakEn: 'Fire/AoE', specAr: '\ud83d\udd25 \u062c\u062f\u0627\u0631 \u0627\u0644\u0631\u0634\u0627\u0634', specEn: 'Gatling Wall' },
+  raid_boss_08_prism:       { weakAr: '\ud83d\udca5 \u0628\u0627\u0644\u064a\u0633\u062a\u064a', weakEn: 'Ballistic', specAr: '\u26a1 \u0645\u0642\u0635 \u0627\u0644\u0644\u064a\u0632\u0631', specEn: 'Laser Scissors' },
+  raid_boss_09_chrono:      { weakAr: '\u26a1 \u0631\u0627\u064a\u0644\u063a\u0646', weakEn: 'Railgun', specAr: '\ud83c\udf00 \u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0632\u0645\u0646', specEn: 'Chrono Storm' },
+  raid_boss_10_omega:       { weakAr: '\u2728 \u062a\u0622\u0632\u0631 \u0645\u0632\u062f\u0648\u062c', weakEn: 'Synergy', specAr: '\u2604 \u0628\u0631\u0648\u062a\u0648\u0643\u0648\u0644 \u0623\u0648\u0645\u064a\u063a\u0627', specEn: 'Omega Protocol' }
+});
+
 
 class EndgameE2UI {
   constructor() {
@@ -133,14 +147,17 @@ class EndgameE2UI {
       </div>
 
       <div class="e2-rules-card">
-        <div>🌍 ${isAr ? `تتبدّل البيئة والطريق تلقائياً كل <strong>${fmtNum(ENDLESS_CONFIG.biomeStepMeters)} متر</strong>` : `Biome & highway swap automatically every <strong>${fmtNum(ENDLESS_CONFIG.biomeStepMeters)}m</strong>`}</div>
-        <div>☠ ${isAr ? `يدخل زعيم تحدٍّ كل <strong>${fmtNum(ENDLESS_CONFIG.bossStepMeters)} متر</strong> (مكافأة +${ENDLESS_CONFIG.bossKillBonusCoins} عملة وإصلاح +${Math.round(ENDLESS_CONFIG.bossKillHealPct * 100)}% درع)` : `Challenge Boss every <strong>${fmtNum(ENDLESS_CONFIG.bossStepMeters)}m</strong> (+${ENDLESS_CONFIG.bossKillBonusCoins} coins & +${Math.round(ENDLESS_CONFIG.bossKillHealPct * 100)}% heal)`}</div>
-        <div>🪙 ${isAr ? `مكافآت مسافة متوازنة (${ENDLESS_CONFIG.coinsPerKm} عملة/كم) + عمولة الإحالة 2% + نقاط دوري أسبوعي` : `Balanced distance rewards (${ENDLESS_CONFIG.coinsPerKm} coins/km) + 2% referral + League pts`}</div>
+        <div>\ud83c\udf0d ${isAr ? '\u062a\u062a\u0628\u062f\u0651\u0644 \u0627\u0644\u0628\u064a\u0626\u0629 \u0641\u0642\u0637 \u0628\u0639\u062f \u0642\u0637\u0639 <strong>5,000 \u0645\u062a\u0631</strong> \u0648\u0647\u0632\u064a\u0645\u0629 \u0632\u0639\u064a\u0645\u0647\u0627!' : 'Biome advances ONLY after reaching <strong>5,000m</strong> & defeating its Boss!'}</div>
+        <div>\u2620 ${isAr ? `\u0645\u0643\u0627\u0641\u0623\u0629 \u0647\u0632\u064a\u0645\u0629 \u0627\u0644\u0632\u0639\u064a\u0645: <strong>+${ENDLESS_CONFIG.bossKillBonusCoins} \u0639\u0645\u0644\u0629</strong> + \u0641\u062a\u062d \u0646\u0641\u0642 \u0627\u0644\u062a\u0633\u0627\u0631\u0639 \u0644\u0644\u0628\u064a\u0626\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629` : `Boss Kill Reward: <strong>+${ENDLESS_CONFIG.bossKillBonusCoins} Coins</strong> + Warp to next biome`}</div>
+        <div>\ud83d\udee1 ${isAr ? '\u0648\u0636\u0639 \u0627\u0644\u0628\u0642\u0627\u0621 \u0627\u0644\u0635\u0627\u0631\u0645: <strong>\u0644\u0627 \u064a\u0648\u062c\u062f \u062a\u062c\u062f\u062f \u062f\u0631\u0639</strong> \u0623\u062b\u0646\u0627\u0621 \u0627\u0644\u062c\u0648\u0644\u0629 \u2014 \u0627\u0644\u0645\u0647\u0627\u0631\u0629 \u0648\u0627\u0644\u062a\u0641\u0627\u062f\u064a \u0647\u0645\u0627 \u0627\u0644\u0641\u064a\u0635\u0644!' : 'Hardcore Survival: <strong>Zero shield regen</strong> during runs -- pure dodging skill!'}</div>
+        <div class="e2-mile-strip" dir="ltr">
+          ${[5000, 10000, 15000, 25000].map((ms) => `<span class="e2-mile-chip ${bestM >= ms ? 'hit' : ''}">${bestM >= ms ? '\u2713 ' : ''}${ms / 1000}km</span>`).join('')}
+        </div>
       </div>
 
       <button class="btn-3d btn-3d-launch" style="width:100%" id="btn-e2-launch-endless">
         <span class="btn-sweep"></span>
-        <span>∞ ${isAr ? 'انطلق في الطور اللانهائي' : 'LAUNCH ENDLESS RUN'}</span>
+        <span>\u221e ${isAr ? '\u0627\u0646\u0637\u0644\u0642 \u0641\u064a \u0627\u0644\u0637\u0648\u0631 \u0627\u0644\u0644\u0627\u0646\u0647\u0627\u0626\u064a' : 'LAUNCH ENDLESS RUN'} <small class="e2-cost-tag" dir="ltr">\u26a1 -1</small></span>
       </button>
     `;
   }
@@ -175,6 +192,11 @@ class EndgameE2UI {
               <span class="gold">🪙 +${rb.rewardCoins}</span>
               <span class="cyan">🎁 ${crateLabel(rb.rewardCrate)}</span>
             </div>
+            ${(() => {
+              const intel = RAID_INTEL_10[rb.id];
+              if (!intel) return '';
+              return `<div class="e2-raid-intel"><span>${isAr ? '\u0627\u0644\u0636\u0639\u0641:' : 'Weak:'} <strong>${isAr ? intel.weakAr : intel.weakEn}</strong></span><span>\u26a0 50%: <strong>${isAr ? intel.specAr : intel.specEn}</strong></span></div>`;
+            })()}
           </div>
           ${unlocked
             ? `<button class="btn-3d btn-3d-compact ${st.left > 0 ? 'btn-3d-gold' : 'btn-3d-dark'}" data-launch-raid="${rb.id}" ${st.left <= 0 ? 'disabled' : ''}>
@@ -211,7 +233,7 @@ class EndgameE2UI {
       <div class="e2-lb-row ${row.isMe ? 'me' : ''}">
         <span class="e2-lb-rank" dir="ltr">#${idx + 1}</span>
         <div class="e2-lb-name">
-          <strong>${row.displayName || '\u0628\u0637\u0644'}</strong>
+          <strong>${(() => { const nm = row.displayName || '\u0628\u0637\u0644'; return (nm === '\u0628\u0637\u0644 \u0627\u0644\u0637\u0631\u064a\u0642' && !row.isMe) ? `${nm} #${idx + 1}` : nm; })()}</strong>
           ${row.title ? `<small class="gold">\u00ab${row.title}\u00bb</small>` : ''}
         </div>
         <span class="e2-lb-score gold" dir="ltr">${fmtNum(row.weeklyScore)} pt</span>
@@ -266,6 +288,9 @@ class EndgameE2UI {
           ${activeTitle ? `<span class="e2-title-chip">👑 ${activeTitle}</span>` : ''}
         </div>
         <div class="res-xp-track"><div class="res-xp-fill" style="width:${lg.pct}%;background:${lg.current.color}"></div></div>
+        <div class="e2-lg-rewards-strip" dir="ltr">
+          ${LEAGUE_TIERS.map((lt) => `<span class="e2-lgr-chip ${lt.id === lg.current.id ? 'cur' : ''}" style="border-color:${lt.color}55">${lt.icon} +${lt.weeklyBonus}</span>`).join('')}
+        </div>
       </div>
 
       <div class="e2-skill-league-card">
@@ -358,6 +383,10 @@ class EndgameE2UI {
     return `
       <div class="e2-clan-create-card">
         <div class="e2-sec-lbl" style="margin-top:0">🛡️ ${isAr ? `إنشاء عشيرة جديدة (${CLAN_CREATE_COST} عملة)` : `Create New Clan (${CLAN_CREATE_COST} Coins)`}</div>
+        <div class="e2-clan-perks-strip">
+          <span>\ud83c\udf81 ${isAr ? '\u0635\u0646\u062f\u0648\u0642 \u0623\u0633\u0628\u0648\u0639\u064a (+120 \u0639\u0645\u0644\u0629 + \u0635\u0646\u062f\u0648\u0642 \u0641\u0636\u064a)' : 'Weekly Chest (+120 Coins + Silver Crate)'}</span>
+          <span>\ud83d\udd25 ${isAr ? '\u062a\u062d\u062f\u064a \u0636\u0631\u0631 \u062c\u0645\u0627\u0639\u064a \u0648\u0634\u0627\u0631\u0629 \u0628\u062c\u0627\u0646\u0628 \u0627\u0633\u0645\u0643' : 'Shared Raid Damage & Custom Clan Tag'}</span>
+        </div>
         <div class="e2-emblem-row">${emblemsHtml}</div>
         <div class="e2-clan-inputs">
           <input id="input-clan-name" type="text" maxlength="20" placeholder="${isAr ? 'اسم العشيرة (مثال: صقور الشام)' : 'Clan Name'}" />
