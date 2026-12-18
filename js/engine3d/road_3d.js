@@ -19,7 +19,9 @@
  */
 import { THREE, loadTexture3D, getScorchTexture, getGfxPreset } from './three_bridge.js';
 import { BiomeAtmosphere3D } from './biome_shaders.js';
-import { EnvArchitecture3D } from './env_kit_loader.js';
+import { EnvArchitecture3D, getBiomeEnvKitIds } from './env_kit_loader.js';
+import { assetStreamer } from '../core/asset_streamer.js';
+import { modelLoader } from './model_loader.js';
 import { SkyDome3D } from './sky_dome.js';
 
 export const ROAD_HALF_W = 5.4;
@@ -981,6 +983,23 @@ export class Road3D {
         this.sceneryGroup.add(row); this.sceneryRows.push(row);
       }
     }
+  }
+
+  async preloadChapterAssets(chapterNum = 1) {
+    const theme = CHAPTER_THEMES_3D[chapterNum] || CHAPTER_THEMES_3D[1];
+    const tasks = [];
+    if (theme.roadAsset) {
+      tasks.push(assetStreamer.resolveModelUrl(theme.roadAsset).catch(() => null));
+    }
+    const kitIds = getBiomeEnvKitIds(theme.scenery);
+    if (kitIds.length) {
+      tasks.push(
+        modelLoader.loadManifest()
+          .then(() => Promise.all(kitIds.map((id) => modelLoader.preload('env_kits', id).catch(() => null))))
+          .catch(() => null)
+      );
+    }
+    await Promise.all(tasks);
   }
 
   applyChapterTheme(chapterNum, lights, propDensity = 1.0) {

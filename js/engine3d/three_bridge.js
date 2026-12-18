@@ -102,8 +102,10 @@ export function loadTexture3D(url, options = {}) {
     t.needsUpdate = true;
   };
 
+  const cleanTexUrl = String(url).replace(/^\.\//, '');
+  const initialTexUrl = assetStreamer.blobUrls?.get(cleanTexUrl) || url;
   const tex = texLoader.load(
-    url,
+    initialTexUrl,
     (t) => applyProps(t),
     undefined,
     () => {

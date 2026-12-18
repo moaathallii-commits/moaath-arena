@@ -146,19 +146,21 @@ class AssetStreamer {
         ? this.cdnBases
         : ['https://cdn.jsdelivr.net/gh/moaathallii-commits/moaath-arena@main/'];
       let fetchedRes = null;
-      for (const base of bases) {
-        const remoteUrl = base + clean + (meta.hash ? `?v=${meta.hash}` : '');
-        try {
-          const ctrl = new AbortController();
-          const tmr = setTimeout(() => ctrl.abort(), 18000);
-          let r = null;
+      for (let attempt = 0; attempt < 2 && !fetchedRes; attempt++) {
+        for (const base of bases) {
+          const remoteUrl = base + clean + (meta.hash ? `?v=${meta.hash}` : '');
           try {
-            r = await fetch(remoteUrl, { mode: 'cors', cache: 'default', signal: ctrl.signal });
-          } finally {
-            clearTimeout(tmr);
-          }
-          if (r.ok) { fetchedRes = r; break; }
-        } catch {}
+            const ctrl = new AbortController();
+            const tmr = setTimeout(() => ctrl.abort(), 55000);
+            let r = null;
+            try {
+              r = await fetch(remoteUrl, { mode: 'cors', cache: 'default', signal: ctrl.signal });
+            } finally {
+              clearTimeout(tmr);
+            }
+            if (r && r.ok) { fetchedRes = r; break; }
+          } catch {}
+        }
       }
       if (!fetchedRes) return null;
 

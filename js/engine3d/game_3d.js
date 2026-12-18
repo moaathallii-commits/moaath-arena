@@ -404,6 +404,7 @@ export class Game3D {
     this.rescueSpawnTimer = 22;
     this.damageTaken = 0;
     this.chainKills = 0;
+    this._camBaseX = 0;
     this.hitStopMs = 0; this.hitStopCooldownMs = 0;
     this.shakeDirX = 0; this.shakeDirZ = 0; this.shakeStrength = 1.0;
     this.yawAngle = 0; this.driftSparkCd = 0;
@@ -752,7 +753,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId)]), new Promise((r) => setTimeout(r, 1600))]);
+    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 2800))]);
     this._clearEntities();
     this.resize();
 
@@ -877,7 +878,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, rbCfg.id)]), new Promise((r) => setTimeout(r, 1600))]);
+    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, rbCfg.id), this.road.preloadChapterAssets(arenaCh)]), new Promise((r) => setTimeout(r, 2800))]);
     this._clearEntities();
     this.resize();
 
@@ -1586,6 +1587,7 @@ export class Game3D {
     let yOff = y;
     for (let i = 0; i < this.floatingTexts.length; i++) {
       const f = this.floatingTexts[i];
+      if (f.text === text && f.life > 0.60) return;
       if (Math.abs(f.x - x) < 3.2 && Math.abs(f.z - z) < 4.5 && Math.abs(f.y - yOff) < 0.72) yOff += 0.68;
     }
     this.floatingTexts.push({ x, y: yOff, z, text, color, forceLtr, life: 0.85 });
@@ -2496,8 +2498,9 @@ export class Game3D {
     if (!inBulletTime) this._handleCollisions();
 
     // 7. Dynamic 3D Camera Pan, Nitro FOV, Pro Bank Roll & Shake!
-    const targetCamX = this.px * 0.36;
-    this.camera.position.x += (targetCamX - this.camera.position.x) * Math.min(1, 6.5 * dt);
+    // v3.6.2 (#362): Rock-solid Sky Force camera -- zero horizon roll/sway, smooth separated lateral pan
+    const targetCamX = this.px * 0.22;
+    this._camBaseX = (this._camBaseX || 0) + (targetCamX - (this._camBaseX || 0)) * Math.min(1, 5.5 * dt);
     const targetFov = inBulletTime ? 41 : (this.liftChargeActive ? 43.5 : (this.nitroActive ? 53 : 47));
     if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 5.5 * dt);
@@ -2505,17 +2508,14 @@ export class Game3D {
     }
     let shakeX = 0, shakeY = 0, shakeZ = 0;
     if (this.shakeMs > 0) {
-      const m = (this.shakeMs / 320) * 0.48 * (this.shakeStrength || 1.0);
-      shakeX = (this.shakeDirX || 0) * m * 0.55 + (Math.random() - 0.5) * m * 0.75;
-      shakeY = (Math.random() - 0.5) * m * 0.65;
-      shakeZ = (this.shakeDirZ || 0) * m * 0.45;
+      const m = (this.shakeMs / 320) * 0.42 * (this.shakeStrength || 1.0);
+      shakeX = (this.shakeDirX || 0) * m * 0.45 + (Math.random() - 0.5) * m * 0.65;
+      shakeY = (Math.random() - 0.5) * m * 0.55;
+      shakeZ = (this.shakeDirZ || 0) * m * 0.40;
     }
-    const lookAheadX = Math.max(-0.55, Math.min(0.55, (this.pvx || 0) * 0.055));
-    this.camera.position.set(this.camera.position.x + shakeX, 18.2 + shakeY, 22.8 + shakeZ);
-    this.camera.lookAt(this.camera.position.x * 0.50 + lookAheadX, 0.4, -7.5);
-    const targetRoll = (this.bankAngle || 0) * 0.22 + (this.hittingRailSide ? this.hittingRailSide * 0.038 : 0);
-    this._camRoll = (this._camRoll || 0) + (targetRoll - (this._camRoll || 0)) * Math.min(1, 9.5 * dt);
-    this.camera.rotation.z = this._camRoll;
+    this.camera.position.set(this._camBaseX + shakeX, 18.2 + shakeY, 22.8 + shakeZ);
+    this.camera.lookAt(this._camBaseX * 0.72, 0.4, -7.5);
+    this.camera.rotation.z = 0;
 
     // v3.6.0 (#360): Metallic guardrail scrape sparks when rubbing barriers
     if (this.hittingRailSide && !inBulletTime) {
