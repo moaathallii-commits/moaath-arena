@@ -993,7 +993,26 @@ export class Road3D {
     const theme = CHAPTER_THEMES_3D[chapterNum] || CHAPTER_THEMES_3D[1];
     const tasks = [];
     if (theme.roadAsset) {
-      tasks.push(assetStreamer.resolveModelUrl(theme.roadAsset).catch(() => null));
+      tasks.push(
+        assetStreamer.resolveModelUrl(theme.roadAsset)
+          .catch(() => null)
+          .then(() => {
+            const tex = loadTexture3D(theme.roadAsset, { repeat: true, repeatX: 1, repeatY: 12 });
+            if (!tex || tex.image?.complete) return null;
+            return new Promise((resolve) => {
+              const tmr = setTimeout(resolve, 750);
+              const poll = () => {
+                if (tex.image && (tex.image.complete || tex.image.width > 0)) {
+                  clearTimeout(tmr);
+                  resolve();
+                } else {
+                  setTimeout(poll, 35);
+                }
+              };
+              poll();
+            });
+          })
+      );
     }
     const kitIds = getBiomeEnvKitIds(theme.scenery);
     if (kitIds.length) {

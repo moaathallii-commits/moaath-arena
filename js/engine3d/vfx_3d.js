@@ -608,7 +608,7 @@ export class Vfx3D {
       grp.visible = false;
       this.group.add(grp);
       const slot = {
-        mesh: grp, orbFallback, midMesh: mid, midMat, spriteMesh: spriteM, haloMesh, haloMat,
+        mesh: grp, orbFallback, midMesh: mid, midMat, spriteMesh: spriteM, haloMesh, haloMat, darkRimMesh,
         friendly: false, kind: 'enemy', active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
         damage: 0, colorHex: 0xf43f5e, homing: false, pierce: 1, spin: 0,
@@ -1603,6 +1603,9 @@ export class Vfx3D {
       slot.haloMat.color.setHex(haloCol);
       slot.haloMat.opacity = isCryo ? 0.42 : 0.34;
       slot.haloMesh.visible = true;
+    }
+    if (slot.darkRimMesh) {
+      slot.darkRimMesh.visible = (!useSprite || isOrb);
     }
     if (useSprite) {
       slot.spriteMesh.material = mat;
