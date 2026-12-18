@@ -259,6 +259,52 @@ function getAAAProjectileMaterial(key) {
   return mat;
 }
 
+function buildLuminanceRecoloredTexture(img, tintHex) {
+  const w = Math.min(256, img.naturalWidth || img.width || 128);
+  const h = Math.min(256, img.naturalHeight || img.height || 128);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  try {
+    const idata = ctx.getImageData(0, 0, w, h);
+    const d = idata.data;
+    const tr = (tintHex >> 16) & 255;
+    const tg = (tintHex >> 8) & 255;
+    const tb = tintHex & 255;
+    for (let i = 0; i < d.length; i += 4) {
+      const a = d[i + 3];
+      if (a < 8) continue;
+      // Use max-channel + perceptual luminance so pure red/blue sprites stay blazing bright!
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const lum = Math.min(1, (Math.max(r, g, b) * 0.62 + (0.30 * r + 0.59 * g + 0.11 * b) * 0.38) / 255);
+      if (lum < 0.22) {
+        const k = lum / 0.22;
+        d[i] = Math.round(tr * 0.28 * k);
+        d[i + 1] = Math.round(tg * 0.28 * k);
+        d[i + 2] = Math.round(tb * 0.28 * k);
+      } else if (lum < 0.72) {
+        const k = (lum - 0.22) / 0.50;
+        const boost = 0.45 + 0.55 * k;
+        d[i] = Math.min(255, Math.round(tr * boost));
+        d[i + 1] = Math.min(255, Math.round(tg * boost));
+        d[i + 2] = Math.min(255, Math.round(tb * boost));
+      } else {
+        const k = (lum - 0.72) / 0.28;
+        d[i] = Math.min(255, Math.round(tr + (255 - tr) * k));
+        d[i + 1] = Math.min(255, Math.round(tg + (255 - tg) * k));
+        d[i + 2] = Math.min(255, Math.round(tb + (255 - tb) * k));
+      }
+    }
+    ctx.putImageData(idata, 0, 0);
+  } catch {}
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function getEnemyProjectileMaterial(key, tintHex = null) {
   if (!key || !ENEMY_PROJ_SPRITE_PATHS[key]) return null;
   let baseMat = _enemySpriteMatCache.get(key);
@@ -282,9 +328,13 @@ function getEnemyProjectileMaterial(key, tintHex = null) {
         tex.needsUpdate = true;
         baseMat.map = tex;
         baseMat.userData.ready = true;
+        baseMat.userData.sourceImg = tex.image;
         baseMat.needsUpdate = true;
         for (const cl of baseMat.userData.clones) {
-          cl.map = tex;
+          cl.map = cl.userData.tintHex && tex.image
+            ? buildLuminanceRecoloredTexture(tex.image, cl.userData.tintHex)
+            : tex;
+          cl.color.setHex(0xffffff);
           cl.userData.ready = true;
           cl.needsUpdate = true;
         }
@@ -297,8 +347,15 @@ function getEnemyProjectileMaterial(key, tintHex = null) {
   const cacheKey = `${key}:${tintHex}`;
   if (_enemySpriteMatCache.has(cacheKey)) return _enemySpriteMatCache.get(cacheKey);
   const tinted = baseMat.clone();
-  tinted.color.setHex(tintHex);
-  tinted.userData.ready = baseMat.userData.ready;
+  tinted.color.setHex(0xffffff);
+  tinted.userData.tintHex = tintHex;
+  if (baseMat.userData.ready && baseMat.userData.sourceImg) {
+    tinted.map = buildLuminanceRecoloredTexture(baseMat.userData.sourceImg, tintHex);
+    tinted.userData.ready = true;
+    tinted.needsUpdate = true;
+  } else {
+    tinted.userData.ready = false;
+  }
   baseMat.userData.clones.push(tinted);
   _enemySpriteMatCache.set(cacheKey, tinted);
   return tinted;
@@ -1539,13 +1596,13 @@ export class Vfx3D {
     slot.reticle.visible = true;
   }
 
-  spawnLightningArc(x1, z1, x2, z2, colorHex = 0x22d3ee, width = 1.0) {
+  spawnLightningArc(x1, z1, x2, z2, colorHex = 0x22d3ee, width = 1.0, duration = 0.16) {
     const slot = this.lightningArcs.find((a) => !a.active) || this.lightningArcs[0];
     const dx = x2 - x1, dz = z2 - z1;
     const dist = Math.max(0.5, Math.hypot(dx, dz));
     slot.active = true;
-    slot.life = 0.16;
-    slot.maxLife = 0.16;
+    slot.life = duration;
+    slot.maxLife = duration;
     slot.mat.color.setHex(colorHex);
     slot.mat.opacity = 0.95;
     slot.mesh.position.set((x1 + x2) * 0.5, 1.35, (z1 + z2) * 0.5);
@@ -1602,7 +1659,7 @@ export class Vfx3D {
     const isRift = spriteKey === 'eproj_10_rift_bolt';
     const isCryo = spriteKey === 'eproj_06_cryo_spike';
 
-    const effectiveTint = tintHex || ((isOrb || isLaser || isRift) && colorHex ? colorHex : null);
+    const effectiveTint = (isMagma || isAcid || isCryo || isMlrs) ? null : (tintHex || ((isOrb || isLaser || isRift) && colorHex ? colorHex : null));
     const mat = getEnemyProjectileMaterial(spriteKey, effectiveTint);
     const useSprite = Boolean(mat && mat.userData.ready);
 
@@ -1631,9 +1688,9 @@ export class Vfx3D {
       slot.spriteMesh.visible = true;
       slot.orbFallback.visible = false;
       // v3.9.0: Sleeker, refined plasma orbs & crisp laser needles (no giant bloated circles!)
-      const sx = scale * (isOrb ? 0.62 : (isLaser ? 0.76 : (isCryo || isMlrs ? 0.98 : 0.94)));
-      const sz = scale * (isLaser ? 1.32 : (isRift ? 1.36 : (isMlrs ? 1.38 : (isCryo ? 1.24 : (isOrb ? 0.62 : 1.08)))));
-      slot.mesh.scale.set(sx, scale * (isOrb ? 0.62 : 0.94), sz);
+      const sx = scale * (isOrb ? 0.72 : (isLaser ? 0.88 : (isCryo || isMlrs ? 0.98 : 0.94)));
+      const sz = scale * (isLaser ? 1.44 : (isRift ? 1.38 : (isMlrs ? 1.38 : (isCryo ? 1.24 : (isOrb ? 0.72 : 1.08)))));
+      slot.mesh.scale.set(sx, scale * (isOrb ? 0.72 : 0.94), sz);
     } else {
       slot.spriteMesh.visible = false;
       slot.orbFallback.visible = true;

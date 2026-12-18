@@ -407,3 +407,10 @@
   top: 122px !important;
   max-width: 78vw !important;
 }
+
+
+/* v3.9.1 Boss Dialogue Cleanly Below Boss HP Bar */
+#hud-boss-dialogue {
+  top: 154px !important;
+  max-width: 86vw !important;
+}

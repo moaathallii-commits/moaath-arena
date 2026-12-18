@@ -1470,6 +1470,9 @@ export class Game3D {
 
   _syncBossTotalHp(b) {
     if (!b) return;
+    if (b.core.shieldActive && (b.leftTurret.alive || b.rightTurret.alive) && !this.isPrologue) {
+      b.core.hp = Math.max(Math.round(b.core.maxHp * 0.55), b.core.hp);
+    }
     b.hp = Math.max(0, Math.round(b.leftTurret.hp) + Math.round(b.rightTurret.hp) + Math.round(b.core.hp));
   }
 
@@ -1525,6 +1528,7 @@ export class Game3D {
       this.vfx.spawnImpactRing(b.x, 2.2, b.z, 0x38bdf8, 1.9);
       this.vfx.spawnExplosion(b.x, 2.6, b.z + 0.6, 0x38bdf8, true);
       audio.playBossWarning();
+      this.floatingTexts = this.floatingTexts.filter((ft) => ft.text !== t('floatBreakTurrets'));
       this._addFloat3D(b.x, 3.95, b.z, t('floatCoreExposed'), '#38bdf8', false);
       b.laserState = 'idle';
       b.laserTimer = 1.6;
@@ -3054,9 +3058,9 @@ export class Game3D {
       const rtX = b.x + (b.rig.rightTurret ? b.rig.rightTurret.position.x : b.rightTurret.xOff);
       const rtZ = b.z + (b.rig.rightTurret ? b.rig.rightTurret.position.z : b.rightTurret.zOff);
 
-      if (b.leftTurret.alive && Math.abs(wx - ltX) < 1.38 + beamHalfW * 0.5 && ltZ > hitZ) {
+      if (b.leftTurret.alive && Math.abs(wx - ltX) < 1.68 + beamHalfW * 0.5 && ltZ > hitZ) {
         hitZ = ltZ + 0.9; hitBossPart = 'leftTurret'; hitEnemy = null;
-      } else if (b.rightTurret.alive && Math.abs(wx - rtX) < 1.38 + beamHalfW * 0.5 && rtZ > hitZ) {
+      } else if (b.rightTurret.alive && Math.abs(wx - rtX) < 1.68 + beamHalfW * 0.5 && rtZ > hitZ) {
         hitZ = rtZ + 0.9; hitBossPart = 'rightTurret'; hitEnemy = null;
       } else if (Math.abs(wx - b.x) < 2.65 + beamHalfW * 0.4 && b.z + 1.5 > hitZ) {
         hitZ = b.z + 1.5; hitBossPart = 'core'; hitEnemy = null;
@@ -4035,10 +4039,12 @@ export class Game3D {
             for (let ln = 0; ln < 4; ln++) {
               if (ln === nextSafe) continue;
               const lx = LANE_CENTERS_3D[ln];
-              this.vfx.spawnLightningArc(lx, b.z + 1.5, lx, this.pz + 4, 0x22d3ee, 1.55);
+              this.vfx.spawnLightningArc(lx, b.z + 1.5, lx, this.pz + 4, 0x22d3ee, 2.35, 0.42);
+              this.vfx.spawnImpactRing(lx, 0.65, this.pz - 4, 0x22d3ee, 2.2);
+              this.vfx.spawnSparks(lx, 1.4, b.z + 2.4, 0x67e8f9, 5);
               this.vfx.spawnEnemyOrb({
-                x: lx, y: 1.4, z: b.z + 2.4, vx: 0, vz: 26.5,
-                damage: spDmg, colorHex: 0x22d3ee, tintHex: 0x22d3ee, spriteKey: 'eproj_05_laser_needle', scale: 1.08
+                x: lx, y: 1.4, z: b.z + 2.4, vx: 0, vz: 25.0,
+                damage: spDmg, colorHex: 0x22d3ee, tintHex: 0x22d3ee, spriteKey: 'eproj_05_laser_needle', scale: 1.16
               });
             }
             audio.playExplosion(false);
@@ -4586,8 +4592,8 @@ export class Game3D {
           const rtZ = b.z + (b.rig.rightTurret ? b.rig.rightTurret.position.z : b.rightTurret.zOff);
 
           let hitPart = null;
-          if (b.leftTurret.alive && Math.abs(p.x - ltX) < 1.38 + padX && Math.abs(p.z - ltZ) < 1.65) hitPart = 'leftTurret';
-          else if (b.rightTurret.alive && Math.abs(p.x - rtX) < 1.38 + padX && Math.abs(p.z - rtZ) < 1.65) hitPart = 'rightTurret';
+          if (b.leftTurret.alive && Math.abs(p.x - ltX) < 1.68 + padX && Math.abs(p.z - ltZ) < 1.95) hitPart = 'leftTurret';
+        else if (b.rightTurret.alive && Math.abs(p.x - rtX) < 1.68 + padX && Math.abs(p.z - rtZ) < 1.95) hitPart = 'rightTurret';
           else if (Math.abs(p.x - b.x) < 2.65 + padX && Math.abs(p.z - b.z) < 2.35) hitPart = 'core';
 
           if (hitPart) {
@@ -4620,10 +4626,10 @@ export class Game3D {
                 this._addDamageNumber(p.x, 2.3, p.z, dealt, 'shield');
                 this.vfx.spawnSparks(p.x, 2.2, p.z, 0x38bdf8, 4);
                 audio.playRicochet();
-                if (b.shieldHintCd <= 0) {
-                  b.shieldHintCd = 2.6;
-                  this._addFloat3D(b.x, 3.2, b.z, t('floatBreakTurrets'), '#38bdf8', false);
-                }
+                if (b.shieldHintCd <= 0 && !(b.introTimer > 0) && !(b.specialBannerTimer > 0)) {
+                b.shieldHintCd = 5.0;
+                this._addFloat3D(b.x, 3.2, b.z, t('floatBreakTurrets'), '#38bdf8', false);
+              }
               } else {
                 this._addDamageNumber(p.x, 2.3, p.z, dealt, isOvercharge ? 'mega' : (isCrit ? 'crit' : 'normal'));
                 this.vfx.spawnSparks(p.x, 2.1, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 8 : 4);
@@ -5025,18 +5031,37 @@ export class Game3D {
         }
       }
 
-      // E. Unique Boss Entrance Cinematic Banner
+      if (this.floatingTexts.length > 0) {
+        ctx.font = '900 16px Cairo, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        for (const ft of this.floatingTexts) {
+          this._projVec.set(ft.x, ft.y, ft.z).project(this.camera);
+          const sx = Math.max(58, Math.min(this.width - 58, (this._projVec.x * 0.5 + 0.5) * this.width));
+          const sy = Math.max(134, Math.min(this.height - 120, (-this._projVec.y * 0.5 + 0.5) * this.height));
+          ctx.save();
+          ctx.direction = ft.forceLtr ? 'ltr' : document.documentElement.dir || 'rtl';
+          ctx.globalAlpha = Math.min(1, ft.life * 2.2);
+          ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+          ctx.lineWidth = 3.5;
+          ctx.strokeText(ft.text, sx, sy);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, sx, sy);
+          ctx.restore();
+        }
+      }
+
+      // E. Unique Boss Entrance Cinematic Banner (Clear mid-road zone, ABOVE floating texts!)
       if (this.boss?.active && this.boss.introTimer > 0) {
         const b = this.boss;
         const isAr = document.documentElement.lang !== 'en';
         const fade = Math.min(1, b.introTimer * 2.6, ((b.introDur || 2.35) - b.introTimer) * 4.5 + 0.15);
         const cx = this.width * 0.5;
-        const cy = this.height * 0.27;
+        const cy = this.height * 0.43;
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, fade));
         const bw = Math.min(this.width - 28, 320);
         const bh = 64;
-        ctx.fillStyle = 'rgba(6, 11, 24, 0.84)';
+        ctx.fillStyle = 'rgba(6, 11, 24, 0.90)';
         ctx.strokeStyle = b.introCol || '#facc15';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
@@ -5054,20 +5079,20 @@ export class Game3D {
         ctx.restore();
       }
 
-      // E2. Boss 50% HP Signature Special Attack Banner (v3.9.0)
+      // E2. Boss 50% HP Signature Special Attack Banner (Clear mid-road zone, zero overlap!)
       if (this.boss?.active && this.boss.specialBannerTimer > 0) {
         const b = this.boss;
         const cpB = b.combatProf || {};
         const isAr = document.documentElement.lang !== 'en';
         const fade = Math.min(1, b.specialBannerTimer * 2.2);
         const cx = this.width * 0.5;
-        const cy = this.height * 0.28;
+        const cy = this.height * 0.44;
         const colCss = '#' + (cpB.projCol || 0xfacc15).toString(16).padStart(6, '0');
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, fade));
         const bw = Math.min(this.width - 24, 326);
         const bh = 62;
-        ctx.fillStyle = 'rgba(12, 6, 20, 0.88)';
+        ctx.fillStyle = 'rgba(12, 6, 20, 0.92)';
         ctx.strokeStyle = colCss;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
@@ -5116,25 +5141,6 @@ export class Game3D {
         ctx.fillStyle = '#facc15';
         ctx.fillRect(-barW * 0.5, 38, barW * Math.max(0, Math.min(1, prog)), 6);
         ctx.restore();
-      }
-
-      if (this.floatingTexts.length > 0) {
-        ctx.font = '900 16px Cairo, system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        for (const ft of this.floatingTexts) {
-          this._projVec.set(ft.x, ft.y, ft.z).project(this.camera);
-          const sx = Math.max(58, Math.min(this.width - 58, (this._projVec.x * 0.5 + 0.5) * this.width));
-        const sy = Math.max(134, Math.min(this.height - 120, (-this._projVec.y * 0.5 + 0.5) * this.height));
-          ctx.save();
-          ctx.direction = ft.forceLtr ? 'ltr' : document.documentElement.dir || 'rtl';
-          ctx.globalAlpha = Math.min(1, ft.life * 2.2);
-          ctx.strokeStyle = 'rgba(0,0,0,0.88)';
-          ctx.lineWidth = 3.5;
-          ctx.strokeText(ft.text, sx, sy);
-          ctx.fillStyle = ft.color;
-          ctx.fillText(ft.text, sx, sy);
-          ctx.restore();
-        }
       }
     }
   }

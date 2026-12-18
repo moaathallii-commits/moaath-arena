@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '3.9.0',
-  versionCode: 390,
+  versionName: '3.9.1',
+  versionCode: 391,
   flavor: 'direct',
-  cacheTag: 'ie-v3.9.0-b390',
-  engine: 'three-3d-boss-patterns-50hp-ultimates-v390',
-  builtAt: '2026-12-18T15:24:35.087Z'
+  cacheTag: 'ie-v3.9.1-b391',
+  engine: 'three-3d-luminance-boss-vfx-clean-hud-v391',
+  builtAt: '2026-12-18T16:00:25.765Z'
 });
