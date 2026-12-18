@@ -4,5 +4,5 @@ export const BUILD_META = Object.freeze({
   flavor: 'direct',
   cacheTag: 'ie-v3.6.3-b363',
   engine: 'three-3d-polish-curtain-gantry-weapon-v363',
-  builtAt: '2026-12-18T05:43:17.010Z'
+  builtAt: '2026-12-18T05:59:11.400Z'
 });
