@@ -2654,13 +2654,13 @@ export class Game3D {
   }
 
   _castContinuousLaser(slotIdx, wx, wy, wz, colorHex, width, dps, dt, dealTick, prof = {}) {
-    let hitZ = -46;
+    let hitZ = -74;
     let hitEnemy = null;
     let hitBossPart = null;
     const beamHalfW = Math.max(0.75, width * 1.15);
 
     for (const e of this.enemies) {
-      if (!e.active || e.civilian || e.rescue || e.z > wz) continue; if (e.z < -46) continue;
+      if (!e.active || e.civilian || e.rescue || e.z > wz) continue; if (e.z < -74) continue;
       if (Math.abs(e.x - wx) < e.rx + beamHalfW && e.z > hitZ) {
         hitZ = e.z + e.rz * 0.6;
         hitEnemy = e;
@@ -3744,10 +3744,18 @@ export class Game3D {
 
         // Enemies Hit (with Full Elemental Perks, Splash, Split, Chain Lightning, Pull & Knockback!)
         for (const e of this.enemies) {
-          if (!e.active) continue; if (e.z < -46) continue;
+          if (!e.active) continue; if (e.z < -74) continue;
           const hitRx = e.rx + (isOvercharge ? 1.15 : 0.35 + (p.extraRx || 0));
           const hitRz = e.rz + (isOvercharge ? 1.25 : 0.55);
-          if (Math.abs(p.x - e.x) < hitRx && Math.abs(p.z - e.z) < hitRz) {
+          const prevZ = p.prevZ ?? p.z;
+          const prevX = p.prevX ?? p.x;
+          const zMin = Math.min(p.z, prevZ) - hitRz;
+          const zMax = Math.max(p.z, prevZ) + hitRz;
+          if (e.z < zMin || e.z > zMax) continue;
+          const dzStep = p.z - prevZ;
+          const segT = Math.abs(dzStep) > 0.001 ? Math.max(0, Math.min(1, (e.z - prevZ) / dzStep)) : 1;
+          const xAtE = prevX + (p.x - prevX) * segT;
+          if (Math.abs(xAtE - e.x) < hitRx) {
             if (e.rescue) continue;
             if (e.civilian) {
               if (!isOvercharge) {

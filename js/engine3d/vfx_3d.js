@@ -1285,6 +1285,7 @@ export class Vfx3D {
     slot.kind = kind;
     slot.x = x; slot.y = y; slot.z = z;
     slot.baseX = x;
+    slot.prevX = x; slot.prevZ = z;
     slot.vx = vx; slot.vz = vz;
     slot.damage = damage; slot.colorHex = colorHex;
     slot.homing = homing; slot.pierce = pierce;
@@ -1460,6 +1461,7 @@ export class Vfx3D {
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
     slot.baseX = x;
+    slot.prevX = x; slot.prevZ = z;
     slot.vx = vx; slot.vz = vz;
     slot.damage = damage;
     slot.colorHex = colorHex;
@@ -1572,6 +1574,7 @@ export class Vfx3D {
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
     slot.vx = vx; slot.vz = vz;
+    slot.prevX = x; slot.prevZ = z;
     slot.damage = damage; slot.colorHex = colorHex;
     slot.spriteKey = spriteKey;
 
@@ -1811,9 +1814,9 @@ export class Vfx3D {
       if (p.friendly && p.homing) {
         let tgt = (boss && boss.active) ? { x: boss.x, z: boss.z } : null;
         if (!tgt) {
-          let bestD = 34;
+          let bestD = 66;
           for (const e of enemies) {
-            if (!e.active || e.civilian || e.rescue || e.z > p.z) continue;
+            if (!e.active || e.civilian || e.rescue || e.z > p.z || e.z < -74) continue;
             const d = Math.hypot(e.x - p.x, e.z - p.z);
             if (d < bestD) { bestD = d; tgt = e; }
           }
@@ -1837,6 +1840,8 @@ export class Vfx3D {
         p.vz += (p.targetVz - p.vz) * Math.min(1, 8.5 * stepDt);
       }
 
+      p.prevX = p.x;
+      p.prevZ = p.z;
       // Advance position (with optional DNA-Braid Sine Wave)
       if (p.friendly && p.waveAmp > 0) {
         p.baseX += p.vx * stepDt;
@@ -1916,8 +1921,9 @@ export class Vfx3D {
               this.spawnAsphaltGlow(p.x, p.z, p.kind === 'drone' ? 0x00f0ff : p.colorHex, 0.78, 0.065, 0.18);
             }
             }
-            } else if (p.spriteKey === 'eproj_02_heli_rocket' && Math.random() < 0.22) {
-        this.spawnSmoke(p.x, p.y, p.z - 0.55, false, 0.44);
+            } else if ((p.spriteKey === 'eproj_02_heli_rocket' || p.spriteKey === 'eproj_07_mlrs_salvo') && Math.random() < 0.25) {
+        const spd = Math.max(1, Math.hypot(p.vx, p.vz));
+        this.spawnSmoke(p.x - (p.vx / spd) * 0.65, p.y, p.z - (p.vz / spd) * 0.65, false, 0.44);
       }
 
       if (p.z < -88 || p.z > 22 || Math.abs(p.x) > 12) {
