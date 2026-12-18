@@ -224,7 +224,7 @@ function getFlamePuffTexture() {
 function getWeaponCoreMaterial(weaponId) {
   if (!weaponId || !WEAPON_CORE_SPRITE_PATHS[weaponId]) return null;
   if (_weaponCoreMatCache.has(weaponId)) return _weaponCoreMatCache.get(weaponId);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, alphaTest: 0.02, depthWrite: false, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, alphaTest: 0.05, depthWrite: false, side: THREE.DoubleSide });
   mat.userData.ready = false; _weaponCoreMatCache.set(weaponId, mat);
   _spriteTexLoader.load(WEAPON_CORE_SPRITE_PATHS[weaponId], (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true; mat.map = tex; mat.userData.ready = true; mat.needsUpdate = true; }, undefined, () => { mat.userData.ready = false; });
   return mat;
@@ -237,7 +237,7 @@ function getAAAProjectileMaterial(key) {
     color: 0xffffff,
     transparent: true,
     opacity: 1.0,
-    alphaTest: 0.02,
+    alphaTest: 0.05,
     depthWrite: false,
     side: THREE.DoubleSide
   });
@@ -313,7 +313,7 @@ function getEnemyProjectileMaterial(key, tintHex = null) {
       color: 0xffffff,
       transparent: true,
       opacity: 1.0,
-      alphaTest: 0.02,
+      alphaTest: 0.05,
       depthWrite: false,
       side: THREE.DoubleSide
     });

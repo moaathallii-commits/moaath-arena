@@ -559,7 +559,9 @@ export class HudUI {
         const val = Math.round((1 - Math.pow(1 - p, 3)) * total);
         const el = document.getElementById('res-total-rollup');
         if (el) el.textContent = `+${fmtNum(val)}`;
-        if (p < 1) document.getElementById('btn-res-claim-missions')?.addEventListener('click', async (ev) => {
+        if (p < 1) requestAnimationFrame(rollStep);
+      }
+      document.getElementById('btn-res-claim-missions')?.addEventListener('click', async (ev) => {
         const btn = ev.currentTarget;
         btn.disabled = true;
         const dmNow = getDailyMissionState(api.player, getSyriaDayKey(api.getTrustedNowMs()));
@@ -574,9 +576,7 @@ export class HudUI {
           btn.textContent = isAr ? '\u2713 \u062a\u0645 \u0627\u0644\u0627\u0633\u062a\u0644\u0627\u0645!' : '\u2713 Claimed!';
           btn.classList.add('claimed');
         }
-      });
-      requestAnimationFrame(rollStep);
-      };
+      });;
       requestAnimationFrame(rollStep);
     }
 

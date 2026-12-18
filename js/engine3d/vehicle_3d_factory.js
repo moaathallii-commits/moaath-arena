@@ -1830,3 +1830,80 @@ export function buildBossRig3D(bossCfg) {
     armorMat, plateMat, setHitFlash
   };
 }
+
+
+// v3.9.5: Bold Visual Evolution Tiers every 5 levels (Lv 5/10/15/20/25+) directly on top of .GLB
+export function applyVisualEvoTier5(targetGroup, level = 1, accentHex = 0x38bdf8) {
+  if (!targetGroup) return 0;
+  const tier = Math.min(5, Math.floor(Math.max(1, Number(level || 1)) / 5));
+  const old = targetGroup.getObjectByName('ie_evo5_overlay');
+  if (old) {
+    old.parent?.remove(old);
+  }
+  const scaleBonus = 1 + tier * 0.06;
+  targetGroup.scale.setScalar(scaleBonus);
+  if (tier <= 0) return 0;
+
+  const ov = new THREE.Group();
+  ov.name = 'ie_evo5_overlay';
+  const matGlow = new THREE.MeshBasicMaterial({
+    color: tier >= 5 ? 0xfacc15 : accentHex,
+    transparent: true,
+    opacity: 0.78,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+
+  // Tier 1 (Lv 5+): Glowing Barrel Cooling Collar
+  if (tier >= 1) {
+    const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.038, 8, 24), matGlow);
+    ring1.rotation.x = Math.PI * 0.5;
+    ring1.position.y = 0.12;
+    ov.add(ring1);
+  }
+  // Tier 2 (Lv 10+): Swept Energy Side Fins
+  if (tier >= 2) {
+    const finGeo = new THREE.BoxGeometry(0.10, 0.34, 0.52);
+    const fL = new THREE.Mesh(finGeo, matGlow);
+    fL.position.set(-0.52, 0.18, 0.05);
+    fL.rotation.z = 0.32;
+    const fR = fL.clone();
+    fR.position.x = 0.52;
+    fR.rotation.z = -0.32;
+    ov.add(fL, fR);
+  }
+  // Tier 3 (Lv 15+): Elevated Halo Ring
+  if (tier >= 3) {
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 8, 32), matGlow);
+    halo.rotation.x = Math.PI * 0.5;
+    halo.position.y = 0.42;
+    ov.add(halo);
+  }
+  // Tier 4 (Lv 20+): Dual Floating Power Cores
+  if (tier >= 4) {
+    const orbGeo = new THREE.OctahedronGeometry(0.16, 0);
+    const oL = new THREE.Mesh(orbGeo, matGlow);
+    oL.position.set(-0.76, 0.52, 0);
+    const oR = oL.clone();
+    oR.position.x = 0.76;
+    ov.add(oL, oR);
+  }
+  // Tier 5 (Lv 25+): Radiant Golden Omega Crown
+  if (tier >= 5) {
+    const crown = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.058, 10, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.90,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    crown.rotation.x = Math.PI * 0.5;
+    crown.position.y = 0.64;
+    ov.add(crown);
+  }
+  targetGroup.add(ov);
+  return tier;
+}

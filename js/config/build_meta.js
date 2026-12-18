@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '3.9.2',
-  versionCode: 392,
+  versionName: '3.9.5',
+  versionCode: 395,
   flavor: 'direct',
-  cacheTag: 'ie-v3.9.2-b392',
-  engine: 'three-3d-skill-hardcore-noheal-intel-v392',
-  builtAt: '2026-12-18T17:26:19.619Z'
+  cacheTag: 'ie-v3.9.5-b395',
+  engine: 'three-3d-hd-projectiles-evo5-v395',
+  builtAt: '2026-12-18T18:08:32.337Z'
 });
