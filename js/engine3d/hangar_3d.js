@@ -315,7 +315,9 @@ export class Hangar3D {
         this.vfx.spawnSparks(side, 3.6, -5.8, 0xfde047, 5);
       }
     } else if (this.rig) {
-      const swayX = Math.sin(this.phase * 1.45) * 1.85;
+      const focusNow = this.focusSlot || 'primary';
+      const swayAmp = (focusNow === 'drone' || focusNow === 'armor') ? 0.65 : (focusNow === 'side' ? 1.25 : 1.75);
+      const swayX = Math.sin(this.phase * 1.35) * swayAmp;
       const prevX = this.carHolder.position.x;
       this.carHolder.position.x = swayX;
       this.rig.chassis.rotation.z = -(swayX - prevX) * 2.2;
@@ -399,13 +401,13 @@ export class Hangar3D {
       if (this.rig.shieldDome && this.rig.shieldRing) {
         if (focus === 'armor') {
           const armTier = this.loadout?.armor?.tier || 'std';
-          const baseOp = armTier === 'leg' ? 0.34 : (armTier === 'vip' ? 0.28 : 0.22);
-          const sp = baseOp + Math.sin(this.phase * 4.8) * 0.09;
+          const baseOp = armTier === 'leg' ? 0.14 : (armTier === 'vip' ? 0.12 : 0.10);
+          const sp = baseOp + Math.sin(this.phase * 4.8) * 0.04;
           this.rig.shieldDome.material.opacity = sp;
-          this.rig.shieldRing.material.opacity = 0.82;
+          this.rig.shieldRing.material.opacity = 0.88;
           this.rig.shieldRing.rotation.y += 2.6 * dt;
           if (this.rig.shieldCage) {
-            this.rig.shieldCage.material.opacity = armTier === 'leg' ? 0.56 : (armTier === 'vip' ? 0.44 : 0.32);
+            this.rig.shieldCage.material.opacity = armTier === 'leg' ? 0.30 : (armTier === 'vip' ? 0.24 : 0.20);
             this.rig.shieldCage.rotation.y -= 1.4 * dt;
           }
         } else {
@@ -692,8 +694,11 @@ export class Hangar3D {
 
     if (this.rig) {
       if (this.rig.droneGroup) {
-        const dRad = this.fireEnabled ? 1.35 : 1.72;
-        this.rig.droneGroup.position.set(Math.cos(this.phase * 2.1) * dRad, 1.98 + Math.sin(this.phase * 4.2) * 0.14, this.fireEnabled ? -0.55 : -0.1);
+        const isDroneTab = this.fireEnabled && (this.focusSlot === 'drone');
+        const dRad = isDroneTab ? 1.15 : (this.fireEnabled ? 1.45 : 1.72);
+        const dBaseY = isDroneTab ? 2.38 : 2.18;
+        const dX = isDroneTab ? Math.sin(this.phase * 1.6) * dRad : Math.cos(this.phase * 2.1) * dRad;
+        this.rig.droneGroup.position.set(dX, dBaseY + Math.sin(this.phase * 3.8) * 0.12, this.fireEnabled ? -0.45 : -0.1);
         if (this.rig.droneRig) animateDrone3D(this.rig.droneRig, dt, this.phase);
       }
       for (const w of this.rig.wheels) w.rotation.x -= (this.fireEnabled ? 9 : 1.8) * dt;
@@ -724,11 +729,11 @@ export class Hangar3D {
     }
     if (this._demoVolleyLeft > 0) { this._demoVolleyCd -= dt; if (this._demoVolleyCd <= 0) { this._demoVolleyLeft -= 1; this._demoVolleyCd = 0.22; this.priCd = 0; } }
     if (this.fireEnabled && !this.evoCelebrate) {
-      const isPriFocus = (this.focusSlot || 'primary') === 'primary';
-      const tgtY = isPriFocus ? 5.2 : 6.2;
-      const tgtZ = isPriFocus ? 8.6 : 9.8;
-      const lookY = isPriFocus ? 0.78 : 0.5;
-      const lookZ = isPriFocus ? -1.8 : -2.5;
+      const fSlot = this.focusSlot || 'primary';
+      const tgtY = fSlot === 'primary' ? 5.2 : (fSlot === 'drone' ? 5.6 : (fSlot === 'side' ? 5.5 : 6.2));
+      const tgtZ = fSlot === 'primary' ? 8.6 : (fSlot === 'drone' ? 8.9 : (fSlot === 'side' ? 8.8 : 9.8));
+      const lookY = fSlot === 'primary' ? 0.78 : (fSlot === 'drone' ? 1.25 : 0.62);
+      const lookZ = fSlot === 'primary' ? -1.8 : (fSlot === 'drone' ? -1.4 : -2.2);
       const k = Math.min(1, 6.5 * dt);
       this.camera.position.y += (tgtY - this.camera.position.y) * k;
       this.camera.position.z += (tgtZ - this.camera.position.z) * k;

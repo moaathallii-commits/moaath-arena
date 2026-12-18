@@ -35,6 +35,7 @@ export class GarageUI {
     this.previewRenderer = null;
     this.shellInitialized = false;
     this.previewNextEvo = false;
+    this.compareEqualLv = true;
   }
 
   enter() {
@@ -217,7 +218,9 @@ export class GarageUI {
     const eqItem = eqId ? IE_REGISTRY.items.get(eqId) : null;
     const eqLv = eqId ? (p.owned?.[eqId]?.level || 1) : 1;
     const eqPower = eqItem ? scoreItemPower(eqItem, eqLv) : 0;
-    const selPower = scoreItemPower(sel, lv);
+    const canFairCmp = Boolean(!owned && eqItem && eqLv > 1);
+    const cmpLv = (canFairCmp && this.compareEqualLv) ? eqLv : lv;
+    const selPower = scoreItemPower(sel, cmpLv);
     const deltaPct = eqPower > 0 ? Math.round(((selPower - eqPower) / eqPower) * 100) : 0;
 
     const statInfo = getPrimaryDisplayStat(sel, lv);
@@ -232,10 +235,9 @@ export class GarageUI {
       ? `${t(statInfo.key)}: <strong dir="ltr">${statInfo.value}</strong> <span class="up-next">${arrowChar} <span dir="ltr">${nextStatInfo.value}</span></span>`
       : `${t(statInfo.key)}: <strong dir="ltr">${statInfo.value}</strong>`;
 
+    const cmpLvTag = canFairCmp ? ` <small>@Lv.${cmpLv}</small>` : '';
     const cmpHtml = (!isEquipped && eqItem)
-      ? (deltaPct >= 0
-        ? `<span class="cmp-pill up" dir="ltr">▲ +${deltaPct}%</span>`
-        : `<span class="cmp-pill down" dir="ltr">▼ ${deltaPct}%</span>`)
+      ? `<button type="button" id="btn-toggle-fair-cmp" class="cmp-pill ${deltaPct >= 0 ? 'up' : 'down'} ${canFairCmp ? 'clickable' : ''}" dir="ltr">${deltaPct >= 0 ? '\u25b2 +' : '\u25bc '}${deltaPct}%${cmpLvTag}</button>`
       : '';
 
     const curEvo = getEvolutionTier(lv);
@@ -319,6 +321,13 @@ export class GarageUI {
       const toast = document.getElementById('garage-toast');
       if (toast) { toast.className = `form-msg ${ok ? 'ok' : 'err'}`; toast.textContent = msg; }
     };
+
+    document.getElementById('btn-toggle-fair-cmp')?.addEventListener('click', () => {
+      if (!canFairCmp) return;
+      audio.playClick();
+      this.compareEqualLv = !this.compareEqualLv;
+      this.renderDock();
+    });
 
     document.getElementById('btn-preview-next-evo')?.addEventListener('click', () => {
       audio.playClick();

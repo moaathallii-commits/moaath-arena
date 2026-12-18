@@ -5,7 +5,7 @@
  */
 
 export const SCHEMA_VERSION = 3;
-export const CATALOG_VERSION = '3.6.6-b366';
+export const CATALOG_VERSION = '3.7.0-b370';
 
 export const DEFAULT_LIVE_CONFIG = Object.freeze({
   schemaVersion: SCHEMA_VERSION,

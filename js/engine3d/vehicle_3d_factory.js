@@ -815,6 +815,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       const podMount = new THREE.Group();
       podMount.position.set(s * sPodX, 0.54, -0.08);
       const podFallback = new THREE.Group();
+      podFallback.scale.setScalar(1.38);
       const pod = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.88), sideMat);
       pod.geometry.userData.disposable = true;
       podFallback.add(pod);
@@ -848,8 +849,8 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       podMount.add(podFallback);
       sideGroup.add(podMount);
       modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
-        targetSize: 0.88,
-        baseY: -0.12,
+        targetSize: 1.42,
+        baseY: -0.06,
         rotY: Math.PI
       });
       const localPt = new THREE.Vector3(s * sPodX, 0.54, -0.68);

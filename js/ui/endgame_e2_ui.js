@@ -219,7 +219,18 @@ class EndgameE2UI {
     `).join('');
     /* v2.5.8 unified dual boardRows above */
 
-    const achRows = ACHIEVEMENTS_20.map((a) => {
+    const readyAchIds = ACHIEVEMENTS_20
+      .filter((a) => !claimed[a.id] && getAchievementMetricValue(p, a.metric) >= a.target)
+      .map((a) => a.id);
+    const sortedAchs = [...ACHIEVEMENTS_20].sort((a, b) => {
+      const aC = Boolean(claimed[a.id]);
+      const bC = Boolean(claimed[b.id]);
+      const aD = !aC && getAchievementMetricValue(p, a.metric) >= a.target;
+      const bD = !bC && getAchievementMetricValue(p, b.metric) >= b.target;
+      const score = (done, clm) => (done ? 0 : (!clm ? 1 : 2));
+      return score(aD, aC) - score(bD, bC);
+    });
+    const achRows = sortedAchs.map((a) => {
       const curVal = getAchievementMetricValue(p, a.metric);
       const isDone = curVal >= a.target;
       const isClaimed = Boolean(claimed[a.id]);
@@ -278,7 +289,10 @@ class EndgameE2UI {
       <div class="e2-sec-lbl">🏆 ${isAr ? 'لوحة صدارة الدوري الأسبوعي' : 'Weekly League Leaderboard'}</div>
       <div class="e2-lb-list">${boardRows}</div>
 
-      <div class="e2-sec-lbl">🎖️ ${isAr ? 'الإنجازات والألقاب (20 إنجازاً)' : '20 Achievements & Titles'}</div>
+      <div class="e2-sec-lbl" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span>\ud83c\udf96\ufe0f ${isAr ? '\u0627\u0644\u0625\u0646\u062c\u0627\u0632\u0627\u062a \u0648\u0627\u0644\u0623\u0644\u0642\u0627\u0628 (20)' : '20 Achievements & Titles'}</span>
+        ${readyAchIds.length > 0 ? `<button type="button" class="btn-3d btn-3d-gold btn-3d-compact" id="btn-e2-claim-all-ach">${isAr ? ('\u2728 \u0627\u0633\u062a\u0644\u0627\u0645 \u0627\u0644\u0643\u0644 (' + readyAchIds.length + ')') : ('\u2728 Claim All (' + readyAchIds.length + ')')}</button>` : ''}
+      </div>
       <div class="e2-ach-list">${achRows}</div>
     `;
   }
@@ -388,6 +402,16 @@ class EndgameE2UI {
         this.close();
         this.handlers.onLaunchRaid?.(rbId);
       });
+    });
+
+    body.querySelector('#btn-e2-claim-all-ach')?.addEventListener('click', async () => {
+      const pNow = api.player || {};
+      const clNow = pNow.achievements?.claimed || {};
+      const list = ACHIEVEMENTS_20.filter((a) => !clNow[a.id] && getAchievementMetricValue(pNow, a.metric) >= a.target);
+      for (const a of list) {
+        try { await api.claimAchievement(a.id); } catch {}
+      }
+      if (list.length) { audio.playUpgrade(); haptics.success(); this.render(); }
     });
 
     body.querySelectorAll('[data-claim-ach]').forEach((btn) => {

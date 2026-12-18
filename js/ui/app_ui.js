@@ -841,6 +841,15 @@ export class AppUI {
     };
     audio.unlock();
 
+    const _imCh = Math.ceil(stageNum / STAGES_PER_CHAPTER);
+    const _imChCfg = IE_REGISTRY.getChapterSafe(_imCh);
+    const _isArIm = document.documentElement.lang !== 'en';
+    this._showArenaCurtain(
+      `${t('stageLabel')} ${stageNum} \u2014 ${localizeName(_imChCfg)}`,
+      _isArIm ? '\u062c\u0627\u0631\u064a \u062a\u062c\u0647\u064a\u0632 \u0627\u0644\u0633\u0627\u062d\u0629 \u0648\u0627\u0644\u0645\u062c\u0633\u0645\u0627\u062a 3D...' : 'Preparing 3D Arena & Models...'
+    );
+    const _cBar = document.getElementById('ie-curtain-bar');
+    if (_cBar) { _cBar.style.width = '24%'; setTimeout(() => { if (_cBar) _cBar.style.width = '68%'; }, 220); }
     // Parallel fast-launch: cap network wait at 1.4s so arena opens in <1s even on slow mobile links!
     const runPromise = api.startRun(stageNum, 'campaign');
     let runId = '';
@@ -856,6 +865,7 @@ export class AppUI {
     } catch (err) {
       if (err?.message === 'NO_ENERGY') {
         resetLaunchBtn();
+        this._hideArenaCurtain(true);
         this.openEnergyModal(t('energyEmptyMsg'));
         return;
       }
@@ -920,6 +930,7 @@ export class AppUI {
         setTimeout(() => storyUI.openFinaleCoreEscape(), 1400);
       }
     };
+    const _cBarDone = document.getElementById('ie-curtain-bar'); if (_cBarDone) _cBarDone.style.width = '100%';
     try {
       await this.game.startStage(stageNum, api.player, runId);
       this.hud.show();
@@ -935,9 +946,10 @@ export class AppUI {
       el = document.createElement('div');
       el.id = 'ie-arena-curtain';
       el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 35%, #132344 0%, #070d1c 78%);color:#f8fafc;transition:opacity 180ms ease;pointer-events:auto;font-family:Cairo,system-ui,sans-serif;';
-      el.innerHTML = '<div id="ie-curtain-ring" style="width:48px;height:48px;border-radius:50%;border:3px solid rgba(56,189,248,0.22);border-top-color:#38bdf8;animation:spin 0.75s linear infinite;"></div>'
+      el.innerHTML = '<div id="ie-curtain-ring" style="width:46px;height:46px;border-radius:50%;border:3px solid rgba(56,189,248,0.22);border-top-color:#38bdf8;animation:spin 0.72s linear infinite;"></div>'
         + '<div id="ie-curtain-title" style="font-size:20px;font-weight:900;letter-spacing:0.4px;color:#fef08a;text-shadow:0 2px 12px rgba(250,204,21,0.35);"></div>'
-        + '<div id="ie-curtain-sub" style="font-size:13px;font-weight:700;color:#93c5fd;"></div>';
+        + '<div id="ie-curtain-sub" style="font-size:13px;font-weight:700;color:#93c5fd;"></div>'
+        + '<div style="width:210px;height:6px;border-radius:999px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.35);overflow:hidden;margin-top:4px;"><div id="ie-curtain-bar" style="width:18%;height:100%;background:linear-gradient(90deg,#38bdf8,#facc15);transition:width 260ms ease;"></div></div>';
       document.body.appendChild(el);
     }
     const isAr = document.documentElement.lang !== 'en';
@@ -1122,7 +1134,7 @@ export class AppUI {
     const btnPro = document.getElementById('btn-set-prologue');
     if (btnPro) btnPro.textContent = `🎬 ${t('replayPrologue')}`;
 
-    document.getElementById('btn-set-lang').textContent = t('langSwitch');
+    document.getElementById('btn-set-lang').textContent = document.documentElement.lang === 'en' ? 'English \u21c4 \u0627\u0644\u0639\u0631\u0628\u064a\u0629' : '\u0627\u0644\u0639\u0631\u0628\u064a\u0629 \u21c4 English';
     document.getElementById('btn-set-account').textContent = t('settingAccount');
     document.getElementById('btn-settings-close').textContent = t('close');
     this._updateSettingsStatus();

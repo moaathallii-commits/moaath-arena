@@ -302,7 +302,8 @@ class ModelLoader3D {
     }
 
     const wrapper = new THREE.Group();
-    orientGroup.position.set(-center.x * scale, -box.min.y * scaleY, -center.z * scale);
+    const yAlignOffset = category === 'drones' ? (-center.y * scaleY) : (-box.min.y * scaleY);
+    orientGroup.position.set(-center.x * scale, yAlignOffset, -center.z * scale);
     orientGroup.scale.set(scale, scaleY, scale);
 
     // TRELLIS & Hunyuan3D export front nose/barrels toward +Z; player road goes toward -Z!
@@ -358,7 +359,7 @@ class ModelLoader3D {
 
     // Auto-hug symmetrical Side Weapon Pods flush against real GLB car doors (no floating gap!)
     if (Array.isArray(specs.sideMounts) && specs.sideMounts.length) {
-      const flushX = Math.max(0.68, fittedWidth * 0.5 + 0.06);
+      const flushX = Math.max(0.84, fittedWidth * 0.5 + 0.16);
       const flushY = Math.max(0.46, Math.min(0.68, fittedHeight * 0.44));
       for (const sm of specs.sideMounts) {
         if (sm.mount) {

@@ -347,7 +347,8 @@ export class Game3D {
     this.meters = 0; this.targetMeters = 3750;
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
     this.combo = 0; this.comboTimer = 0; this.comboCommsFired = false; this.ultCommsFired = false;
-    this.introTimer = 0; this.finisherTimer = 0; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
+    this.introTimer = 0; this.finisherTimer = 0;
+    this.victoryCelebTimer = 0; this.victoryCelebFxCd = 0; this._victoryAnnounced = false; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
     this.shakeMs = 0; this.shakeDirX = 0; this.shakeDirZ = 0; this.shakeStrength = 1.0;
     this.yawAngle = 0; this.driftSparkCd = 0;
     this.grazeCount = 0; this.grazeFeverTier = 0; this.grazeFeverMult = 1.0; this.grazeTimer = 0;
@@ -605,6 +606,10 @@ export class Game3D {
     this.rescueSpawnTimer = 22;
     this.damageTaken = 0;
     this.chainKills = 0;
+    this._camBaseX = 0;
+    this.victoryCelebTimer = 0;
+    this.victoryCelebFxCd = 0;
+    this._victoryAnnounced = false;
     if (this.overlayCtx) this.overlayCtx.clearRect(0, 0, this.width, this.height);
   }
 
@@ -960,7 +965,7 @@ export class Game3D {
     const leveledUp = nextTier > this.grazeFeverTier;
     this.grazeFeverTier = nextTier;
     this.grazeFeverMult = tiers[nextTier] || 1.0;
-    if (coinReward > 0) this.nearMissCoins += coinReward;
+    if (coinReward > 0 && Math.random() < 0.35) this._addBonusCoinsCapped(1);
     const sideSign = gx >= this.px ? 1 : -1;
     this.vfx.spawnGrazeFlash?.(this.px, this.pz, sideSign, nextTier >= 3 ? 0xfacc15 : 0x38bdf8);
     audio.playGrazeTick?.(nextTier);
@@ -1463,7 +1468,7 @@ export class Game3D {
     const wz = b.z + (rigPart ? rigPart.position.z : part.zOff);
     this.vfx.spawnExplosion(wx, 1.9, wz, 0xf97316, true);
     this.vfx.spawnSparks(wx, 2.0, wz, 0xfde047, 8);
-    this._addRoadCoins(8);
+    this._addRoadCoins(4);
     audio.playExplosion(true);
     haptics.heavy();
     this.hitStopMs = 55;
@@ -1580,7 +1585,31 @@ export class Game3D {
 
   declineRevive() { this._finishRun(false); }
   _getRoadCoinsCap() { if (this.runMode === 'endless') return ENDLESS_CONFIG.maxRoadCoinsCap || 120; if (this.runMode === 'raid') return 45; const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage) / STAGES_PER_CHAPTER); return Math.round(22 + ch * 14); }
-  _addRoadCoins(amount) { this.roadCoins = Math.min(this._getRoadCoinsCap(), this.roadCoins + Math.max(0, Math.round(amount || 0))); }
+  _getInFlightCoinValue() {
+    let sum = 0;
+    for (let i = 0; i < this.pickups.length; i++) {
+      const pk = this.pickups[i];
+      if (pk.active && (pk.kind === 'coin' || pk.kind === 'crate')) sum += (pk.value || 1);
+    }
+    return sum;
+  }
+  _getRemainingCoinBudget(includeInFlight = true) {
+    const cap = this._getRoadCoinsCap();
+    const cur = Math.round((this.roadCoins || 0) + (this.nearMissCoins || 0)) + (includeInFlight ? this._getInFlightCoinValue() : 0);
+    return Math.max(0, cap - cur);
+  }
+  _addRoadCoins(amount) {
+    const rem = this._getRemainingCoinBudget(false);
+    if (rem <= 0) return;
+    this.roadCoins += Math.min(rem, Math.max(0, Math.round(amount || 0)));
+  }
+  _addBonusCoinsCapped(amount) {
+    const rem = this._getRemainingCoinBudget(false);
+    if (rem <= 0) return 0;
+    const add = Math.min(rem, Math.max(0, Math.round(amount || 0)));
+    this.nearMissCoins += add;
+    return add;
+  }
 
   _addFloat3D(x, y, z, text, color = '#facc15', forceLtr = false) {
     if (this.floatingTexts.length > 14) this.floatingTexts.shift();
@@ -1821,11 +1850,40 @@ export class Game3D {
     }
   }
 
+  _resolveBossEntranceStyle(bCfg) {
+    const id = String(bCfg?.id || '');
+    const arch = String(bCfg?.archetype || '');
+    if (arch === 'aerial' || /heli|gunship|mothership|leviathan|swarm/.test(id)) {
+      return { style: 'aerial_dive', ar: '\u2708 \u0647\u0628\u0648\u0637 \u062c\u0648\u064a \u0643\u0627\u0633\u062d!', en: 'AERIAL DIVE ASSAULT!', col: '#38bdf8' };
+    }
+    if (arch === 'molten' || /ignis|molten|solar/.test(id)) {
+      return { style: 'magma_eruption', ar: '\ud83c\udf0b \u062b\u0648\u0631\u0627\u0646 \u0627\u0644\u0635\u0647\u0627\u0631\u0629!', en: 'MAGMA ERUPTION!', col: '#f97316' };
+    }
+    if (/cryo|zero/.test(id)) {
+      return { style: 'cryo_blizzard', ar: '\u2744 \u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0635\u0641\u0631 \u0627\u0644\u0645\u0637\u0644\u0642!', en: 'ABSOLUTE ZERO DRIFT!', col: '#67e8f9' };
+    }
+    if (/isotope|prism|zeus/.test(id)) {
+      return { style: 'lightning_blink', ar: '\u26a1 \u0648\u0645\u064a\u0636 \u0627\u0644\u0635\u0648\u0627\u0639\u0642!', en: 'THUNDER BLINK STRIKE!', col: '#22d3ee' };
+    }
+    if (/gravity|void|chrono|phantom|singularity/.test(id)) {
+      return { style: 'void_portal', ar: '\ud83c\udf00 \u0627\u0646\u0628\u062b\u0627\u0642 \u0645\u0646 \u0627\u0644\u0635\u062f\u0639!', en: 'RIFT PORTAL EMERGENCE!', col: '#c084fc' };
+    }
+    if (arch === 'omega' || /omega|meteor|warden|emperor/.test(id)) {
+      return { style: 'orbital_drop', ar: '\u2604 \u0633\u0642\u0648\u0637 \u0645\u062f\u0627\u0631\u064a \u062e\u0627\u0631\u0642!', en: 'ORBITAL METEOR DROP!', col: '#facc15' };
+    }
+    return { style: 'heavy_juggernaut', ar: '\ud83d\udee1 \u0632\u062d\u0641 \u0627\u0644\u0639\u0645\u0644\u0627\u0642 \u0627\u0644\u0645\u062f\u0631\u0651\u0639!', en: 'ARMORED JUGGERNAUT CHARGE!', col: '#f59e0b' };
+  }
+
   _spawnBoss3D() {
     const cfg = IE_REGISTRY.getBossSafe(this.bossId);
+    const ent = this._resolveBossEntranceStyle(cfg);
     const rig = buildBossRig3D(cfg);
-    rig.root.position.set(0, 0, -76);
+    const startY = ent.style === 'aerial_dive' ? 22 : (ent.style === 'orbital_drop' ? 32 : (ent.style === 'magma_eruption' ? -10 : 0));
+    const startZ = (ent.style === 'magma_eruption' || ent.style === 'void_portal' || ent.style === 'orbital_drop') ? -18.5 : -76;
+    rig.root.position.set(0, startY, startZ);
+    if (ent.style === 'void_portal') rig.root.scale.setScalar(0.06);
     this.entityGroup.add(rig.root);
+    for (const p of this.vfx.projectiles) if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
 
     const isRaidMode = this.runMode === 'raid';
     const isEndlessMode = this.runMode === 'endless';
@@ -1836,7 +1894,9 @@ export class Game3D {
 
     this.boss = {
       active: true, cfg, rig,
-      x: 0, z: -76, targetZ: -18.5,
+      x: 0, z: startZ, targetZ: -18.5,
+      introStyle: ent.style, introTagAr: ent.ar, introTagEn: ent.en, introCol: ent.col,
+      introTimer: 2.35, introDur: 2.35, introStep: 0, introFxCd: 0.08,
       hp: maxHp, maxHp,
       phaseNum: 1,
       leftTurret: { hp: tHp, maxHp: tHp, alive: true, xOff: -2.25, zOff: 1.25, smokeCd: 0 },
@@ -1859,8 +1919,11 @@ export class Game3D {
     });
   }
 
-  _spawnCoinFountain3D(x, z, totalValue = 3) {
-    const pieces = totalValue >= 6 ? 4 : (totalValue >= 3 ? 3 : 2);
+  _spawnCoinFountain3D(x, z, totalValue = 2) {
+    const remBudget = this._getRemainingCoinBudget(true);
+    if (remBudget <= 0) return;
+    totalValue = Math.min(remBudget, Math.max(1, Math.round(totalValue || 1)));
+    const pieces = totalValue >= 4 ? 3 : (totalValue >= 2 ? 2 : 1);
     const per = Math.max(1, Math.floor(totalValue / pieces));
     const rem = Math.max(0, totalValue - per * pieces);
     for (let i = 0; i < pieces; i++) {
@@ -1888,7 +1951,7 @@ export class Game3D {
     mesh.material = this.powerupMats[kind] || this.powerupMats.nitro;
     mesh.position.set(x, 0.75, z);
     mesh.visible = true;
-    this.pickups.push({ active: true, kind, mesh, poolSlot: slot, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 12 : 0 });
+    this.pickups.push({ active: true, kind, mesh, poolSlot: slot, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 5 : 0 });
   }
 
   _killEnemy(e, launchWreck = false) {
@@ -1991,7 +2054,7 @@ export class Game3D {
           this.vfx.spawnSparks(other.x, 1.0, other.z, 0xf97316, 6);
           if (other.hp <= 0) {
             this.chainKills += 1;
-            this.nearMissCoins += 4;
+            this._addBonusCoinsCapped(1);
             this._addFloat3D(other.x, 2.0, other.z, t('floatChainKill'), '#fb923c', false);
             this._killEnemy(other, false);
           }
@@ -2033,8 +2096,8 @@ export class Game3D {
         this.comboCommsFired = true;
         bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsComboHot') });
       }
-      if (this.combo % 3 === 0) {
-        this.nearMissCoins += 2;
+      if (this.combo % 5 === 0) {
+        this._addBonusCoinsCapped(1);
         this._addFloat3D(e.x, 1.8, e.z, `${t('comboLabel')} x${this.combo}!`, '#facc15', false);
       }
     }
@@ -2045,7 +2108,22 @@ export class Game3D {
     if (e.lootCarrier) {
       this._spawnPowerup3D(e.x, e.z, 'crate');
     } else if (e.coins > 0) {
-      this._spawnCoinFountain3D(e.x, e.z, e.coins);
+      const remCap = this._getRemainingCoinBudget(true);
+      if (remCap > 0) {
+        const cap = Math.max(1, this._getRoadCoinsCap());
+        const prog = (this.runMode === 'endless' || this.runMode === 'skill_league')
+          ? 0.5
+          : Math.min(1, this.meters / Math.max(1, this.targetMeters));
+        const earnedNow = cap - remCap;
+        const expectedByNow = cap * (prog * 0.90 + 0.06);
+        let dropChance = (e.armored || e.airborne) ? 0.42 : 0.20;
+        if (earnedNow > expectedByNow + 3) dropChance = 0.06;
+        else if (prog > 0.74 && earnedNow < cap * 0.72) dropChance = 0.56;
+        if (Math.random() < dropChance) {
+          const dropVal = Math.min(remCap, (e.armored || e.airborne) ? 2 : 1);
+          this._spawnCoinFountain3D(e.x, e.z, dropVal);
+        }
+      }
       const r = Math.random();
       if (r < 0.07) this._spawnPowerup3D(e.x + 0.5, e.z, 'repair');
       else if (r < 0.13) this._spawnPowerup3D(e.x + 0.5, e.z, 'nitro');
@@ -2066,12 +2144,12 @@ export class Game3D {
     disposeDisposable(this.boss.rig.root);
     this.entityGroup.remove(this.boss.rig.root);
     this.bossDefeated = true;
-    this._addRoadCoins(18);
+    this._addRoadCoins(6);
     this.vfx.spawnExplosion(bx, 1.6, bz, 0xf59e0b, true);
     this.vfx.spawnExplosion(bx - 2.0, 1.4, bz + 0.8, 0xfacc15, true);
     this.vfx.spawnExplosion(bx + 2.0, 1.4, bz + 0.8, 0xf97316, true);
     this.road.addScorchMark(bx, bz, 6.2);
-    if (!this.isPrologue) this._spawnCoinFountain3D(bx, bz, 12);
+    if (!this.isPrologue) this._spawnCoinFountain3D(bx, bz, 6);
     audio.playExplosion(true);
     haptics.heavy();
     if (this.runMode === 'endless') {
@@ -2106,6 +2184,90 @@ export class Game3D {
     }
   }
 
+  _startVictoryCelebration() {
+    if (this.victoryCelebTimer > 0 || this.isPrologue) return;
+    this.victoryCelebTimer = 3;
+    this.victoryCelebFxCd = 0.06;
+    this._victoryAnnounced = true;
+    this.invulnTimer = 3 + 0.8;
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+    this.steerPointerId = null;
+    this.pointerActive = false;
+    this.nitroActive = true;
+    for (const p of this.vfx.projectiles) {
+      if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
+    }
+    for (const e of this.enemies) {
+      if (!e.active || e.civilian || e.rescue) continue;
+      this.vfx.spawnSparks(e.x, 1.2, e.z, 0xfacc15, 5);
+      e.active = false;
+      disposeDisposable(e.rig.root);
+      this.entityGroup.remove(e.rig.root);
+    }
+    this.enemies = this.enemies.filter((e) => e.active);
+    this.vfx.spawnImpactRing(this.px, 1.0, this.pz, 0xfacc15, 3.8);
+    this.vfx.spawnSparks(this.px, 1.4, this.pz, 0x38bdf8, 14);
+    audio.playAnnouncer('victory');
+    audio.playNitro();
+    haptics.success();
+    if (this.loadout?.commander) setTimeout(() => audio.speakCommander(this.loadout.commander, 'win'), 650);
+  }
+
+  _updateVictoryCelebration(dt) {
+    this.victoryCelebTimer = Math.max(0, this.victoryCelebTimer - dt);
+    const elapsed = (3) - this.victoryCelebTimer;
+    const roadSpd = 46;
+    this.road.update(dt, roadSpd, true);
+    audio.updateEngine(true, 1.0);
+    const targetX = Math.sin(elapsed * 2.8) * 1.15 * Math.max(0, 1 - elapsed / 2.6);
+    const prevX = this.px;
+    this.px += (targetX - this.px) * Math.min(1, 5.5 * dt);
+    this.pvx = dt > 0 ? (this.px - prevX) / dt : 0;
+    this.bankAngle += (Math.max(-0.22, Math.min(0.22, -this.pvx * 0.02)) - this.bankAngle) * Math.min(1, 10 * dt);
+    const targetZ = this.basePz - 1.9 - Math.min(2.2, elapsed * 0.65);
+    this.pz += (targetZ - this.pz) * Math.min(1, 4.5 * dt);
+    if (this.playerRig) {
+      this.playerRig.root.position.set(this.px, 0, this.pz);
+      this.playerRig.root.rotation.y = -this.pvx * 0.012;
+      this.playerRig.chassis.rotation.z = this.bankAngle;
+      this.playerRig.root.visible = true;
+      this._animatePlayerRig(dt, roadSpd);
+    }
+    const celebFov = 54;
+    if (Math.abs(this.camera.fov - celebFov) > 0.08) {
+      this.camera.fov += (celebFov - this.camera.fov) * Math.min(1, 3.8 * dt);
+      this.camera.updateProjectionMatrix();
+    }
+    const camOrbitX = Math.sin(elapsed * 1.65) * 1.6;
+    this.camera.position.set(camOrbitX, 16.4, 21.2);
+    this.camera.lookAt(this.px * 0.4, 0.8, -8.5);
+    this.camera.rotation.z = 0;
+
+    this.victoryCelebFxCd -= dt;
+    if (this.victoryCelebFxCd <= 0) {
+      this.victoryCelebFxCd = 0.34;
+      const palette = [0xfacc15, 0x38bdf8, 0x4ade80, 0xe879f9, 0xf97316];
+      const c1 = palette[Math.floor(Math.random() * palette.length)];
+      const c2 = palette[Math.floor(Math.random() * palette.length)];
+      const z1 = this.pz - 8 - Math.random() * 14;
+      const z2 = this.pz - 10 - Math.random() * 14;
+      this.vfx.spawnExplosion(-4.6 - Math.random() * 2.2, 2.8 + Math.random() * 2.4, z1, c1, false);
+      this.vfx.spawnExplosion(4.6 + Math.random() * 2.2, 2.8 + Math.random() * 2.4, z2, c2, false);
+      this.vfx.spawnImpactRing(this.px, 0.9, this.pz, c1, 2.5);
+      audio.playCoin();
+    }
+    this.vfx.beginLaserFrame();
+    this.vfx.endLaserFrame();
+    this.vfx.update(dt, [], null, 1.0, roadSpd);
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      this.floatingTexts[i].y += 2.2 * dt;
+      this.floatingTexts[i].life -= dt;
+      if (this.floatingTexts[i].life <= 0) this.floatingTexts.splice(i, 1);
+    }
+    this._emitHud();
+  }
+
   _finishRun(victory) {
     this.stop();
     if (this.isPrologue) {
@@ -2133,7 +2295,7 @@ export class Game3D {
       rescuesCompleted: this.rescuesCompleted, rescuesSpawned: this.rescuesSpawned,
       chainKills: this.chainKills, medals
     };
-    if (victory) {
+    if (victory && !this._victoryAnnounced) {
       audio.playAnnouncer('victory');
       if (this.loadout?.commander) setTimeout(() => audio.speakCommander(this.loadout.commander, 'win'), 2200);
     }
@@ -2225,7 +2387,13 @@ export class Game3D {
           }
         }
         this._update(rawDt * 0.24, true);
-        if (this.finisherTimer <= 0) { this._finishRun(true); return; }
+        if (this.finisherTimer <= 0) {
+          if (this.isPrologue) { this._finishRun(true); return; }
+          this._startVictoryCelebration();
+        }
+      } else if (this.victoryCelebTimer > 0) {
+        this._updateVictoryCelebration(rawDt);
+        if (this.victoryCelebTimer <= 0) { this._finishRun(true); return; }
       } else {
         this._update(stepDt, false);
       }
@@ -2452,7 +2620,7 @@ export class Game3D {
             this.bossSpawned = true;
             this._spawnBoss3D();
           } else if (!this.bossId) {
-            this._finishRun(true);
+            this._startVictoryCelebration();
             return;
           }
         }
@@ -2667,7 +2835,7 @@ export class Game3D {
       }
     }
 
-    if (this.boss?.active && this.boss.z < wz) {
+    if (this.boss?.active && !(this.boss.introTimer > 0) && this.boss.z < wz) {
       const b = this.boss;
       const ltX = b.x + (b.rig.leftTurret ? b.rig.leftTurret.position.x : b.leftTurret.xOff);
       const ltZ = b.z + (b.rig.leftTurret ? b.rig.leftTurret.position.z : b.leftTurret.zOff);
@@ -3258,11 +3426,11 @@ export class Game3D {
           e.z = Math.min(e.z, this.pz + 0.8); // Keep pace briefly while player rescues!
           e.rig.root.position.z = e.z;
           e.rescueProgress += dt;
-          if (e.rescueProgress >= 2.0) {
-            e.rescued = true;
-            e.active = false;
-            this.rescuesCompleted += 1;
-            this._addRoadCoins(15);
+          if (e.rescueProgress >= 1.5) {
+          e.rescued = true;
+          e.active = false;
+          this.rescuesCompleted += 1;
+          this._addRoadCoins(8);
             this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
             this.vfx.spawnExplosion(e.x, 1.1, e.z, 0x4ade80, false);
             audio.playCrateOpen();
@@ -3302,7 +3470,7 @@ export class Game3D {
           this.vfx.spawnExplosion(e.x, 1.0, e.z, 0xf97316, false);
           if (e.hp <= 0) {
             this.chainKills += 1;
-            this.nearMissCoins += 4;
+            this._addBonusCoinsCapped(1);
             this._addFloat3D(e.x, 2.1, e.z, t('floatChainKill'), '#fb923c', false);
             this._killEnemy(e, false);
           }
@@ -3324,9 +3492,111 @@ export class Game3D {
     const b = this.boss;
     if (!b || !b.active) return;
 
-    if (b.z < b.targetZ) {
-      b.z += 22 * dt;
-      b.rig.root.position.set(b.x, 0, b.z);
+    if (b.introTimer > 0) {
+      b.introTimer = Math.max(0, b.introTimer - dt);
+      const p = 1 - (b.introTimer / Math.max(0.1, b.introDur || 2.35));
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      const easeInOut = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      const colHex = parseInt(String(b.introCol || '#f59e0b').replace('#', ''), 16);
+      b.introFxCd = (b.introFxCd || 0) - dt;
+
+      if (b.introStyle === 'aerial_dive') {
+        b.z = -80 + (b.targetZ + 80) * easeOut;
+        const yPos = 22 * Math.pow(1 - p, 2.2);
+        b.x = Math.sin(p * Math.PI * 1.5) * 4.2 * (1 - p);
+        b.rig.root.position.set(b.x, yPos, b.z);
+        b.rig.root.rotation.set(0.28 * (1 - p), 0, -Math.cos(p * Math.PI * 1.5) * 0.35 * (1 - p));
+        if (b.introFxCd <= 0) {
+          b.introFxCd = 0.22;
+          this.vfx.spawnImpactRing(b.x, 0.25, b.z, colHex, 2.4);
+          this.vfx.spawnSmoke(b.x, Math.max(0.4, yPos), b.z, false, 1.3);
+        }
+      } else if (b.introStyle === 'magma_eruption') {
+        b.z = b.targetZ;
+        b.x = (Math.random() - 0.5) * 0.45 * (1 - p);
+        const yPos = -10 * Math.pow(1 - easeOut, 1.6);
+        b.rig.root.position.set(b.x, yPos, b.z);
+        if (b.introFxCd <= 0) {
+          b.introFxCd = 0.18;
+          this.vfx.spawnExplosion(b.x + (Math.random() - 0.5) * 4.4, 0.8 + p * 2.0, b.z + (Math.random() - 0.5) * 2.0, 0xf97316, true);
+          this.road.addScorchMark(b.x, b.z, 4.8);
+          this._triggerDirectionalShake(130, 0, 0.7, 0.9);
+        }
+      } else if (b.introStyle === 'cryo_blizzard') {
+        b.z = -74 + (b.targetZ + 74) * easeOut;
+        b.x = Math.sin(p * Math.PI) * 2.8 * (1 - p);
+        b.rig.root.position.set(b.x, 0, b.z);
+        b.rig.root.rotation.set(0, Math.sin(p * Math.PI) * 0.52 * (1 - p), 0);
+        if (b.introFxCd <= 0) {
+          b.introFxCd = 0.20;
+          this.vfx.spawnImpactRing(b.x, 0.5, b.z + 2.2, 0x67e8f9, 2.8);
+          this.vfx.spawnSparks(b.x, 1.4, b.z + 1.8, 0x38bdf8, 6);
+        }
+      } else if (b.introStyle === 'lightning_blink') {
+        const stops = [-58, -36, b.targetZ];
+        const stageIdx = p < 0.34 ? 0 : (p < 0.68 ? 1 : 2);
+        b.z = stops[stageIdx];
+        b.x = stageIdx === 0 ? -2.4 : (stageIdx === 1 ? 2.4 : 0);
+        b.rig.root.position.set(b.x, 0, b.z);
+        if (b.introStep <= stageIdx) {
+          b.introStep = stageIdx + 1;
+          this.vfx.spawnLightningArc(b.x, b.z - 14, b.x, b.z + 2, 0x22d3ee, 1.8);
+          this.vfx.spawnImpactRing(b.x, 1.0, b.z, 0x22d3ee, 3.2);
+          this.vfx.spawnSparks(b.x, 2.0, b.z, 0x38bdf8, 12);
+          this._triggerDirectionalShake(160, stageIdx === 0 ? -0.6 : 0.6, 0.8, 1.15);
+          audio.playExplosion(false);
+        }
+      } else if (b.introStyle === 'void_portal') {
+        b.z = b.targetZ; b.x = 0;
+        const sc = 0.06 + 0.94 * easeInOut;
+        b.rig.root.scale.setScalar(sc);
+        b.rig.root.position.set(0, (1 - easeOut) * 3.5, b.z);
+        b.rig.root.rotation.set(0, (1 - easeOut) * Math.PI * 2.0, 0);
+        if (b.introFxCd <= 0) {
+          b.introFxCd = 0.22;
+          this.vfx.spawnImpactRing(0, 1.6, b.z, 0xc084fc, 1.2 + p * 3.2);
+          this.vfx.spawnSparks((Math.random() - 0.5) * 4.5, 1.8, b.z, 0xe879f9, 6);
+        }
+      } else if (b.introStyle === 'orbital_drop') {
+        b.z = b.targetZ; b.x = 0;
+        const dropP = Math.min(1, p / 0.72);
+        const yPos = 32 * (1 - dropP * dropP);
+        b.rig.root.position.set(0, yPos, b.z);
+        if (dropP >= 1 && b.introStep === 0) {
+          b.introStep = 1;
+          this.vfx.spawnExplosion(0, 1.4, b.z, 0xfacc15, true);
+          this.vfx.spawnImpactRing(0, 0.6, b.z, 0xfacc15, 4.8);
+          this.vfx.spawnImpactRing(0, 0.9, b.z, 0x38bdf8, 3.8);
+          this.road.addScorchMark(0, b.z, 6.2);
+          this._triggerDirectionalShake(360, 0, 1.0, 1.85);
+          audio.playExplosion(true);
+          haptics.heavy();
+        } else if (dropP < 1 && b.introFxCd <= 0) {
+          b.introFxCd = 0.14;
+          this.vfx.spawnImpactRing(0, 0.35, b.z, 0xfacc15, 3.5 * (1 - dropP) + 0.8);
+        }
+      } else {
+        b.z = -72 + (b.targetZ + 72) * easeOut;
+        b.x = 0;
+        const thudY = Math.abs(Math.sin(p * Math.PI * 6)) * 0.28 * (1 - p);
+        b.rig.root.position.set(0, thudY, b.z);
+        if (b.introFxCd <= 0) {
+          b.introFxCd = 0.28;
+          this.vfx.spawnSmoke(-2.6, 1.2, b.z, true, 1.05);
+          this.vfx.spawnSmoke(2.6, 1.2, b.z, true, 1.05);
+          this._triggerDirectionalShake(110, 0, 0.6, 0.75);
+        }
+      }
+
+      if (b.introTimer <= 0) {
+        b.x = 0; b.z = b.targetZ;
+        b.rig.root.position.set(0, 0, b.targetZ);
+        b.rig.root.rotation.set(0, 0, 0);
+        b.rig.root.scale.setScalar(1);
+        this.vfx.spawnImpactRing(0, 1.2, b.targetZ, colHex, 3.4);
+        this._triggerDirectionalShake(220, 0, 0.9, 1.25);
+        haptics.heavy();
+      }
       return;
     }
 
@@ -3676,7 +3946,7 @@ export class Game3D {
         const critMult = isCrit ? 1.75 : 1.0;
 
         // Multi-Part Boss Hit
-        if (this.boss?.active) {
+        if (this.boss?.active && !(this.boss.introTimer > 0)) {
           const b = this.boss;
           const padX = isOvercharge ? 1.15 : (p.extraRx || 0);
           const ltX = b.x + (b.rig.leftTurret ? b.rig.leftTurret.position.x : b.leftTurret.xOff);
@@ -3986,7 +4256,7 @@ export class Game3D {
         if (this._projVec.z > 1) continue;
         const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
         const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
-        const rPct = Math.max(0, Math.min(1, e.rescueProgress / 2.0));
+        const rPct = Math.max(0, Math.min(1, e.rescueProgress / 1.5));
         ctx.save();
         // Draw Emerald Rescue Tether Beam between player car and ally!
         if (rPct > 0.02) {
@@ -4048,6 +4318,68 @@ export class Game3D {
           ctx.fillText(txt, 0, 0);
           ctx.restore();
         }
+      }
+
+      // E. Unique Boss Entrance Cinematic Banner
+      if (this.boss?.active && this.boss.introTimer > 0) {
+        const b = this.boss;
+        const isAr = document.documentElement.lang !== 'en';
+        const fade = Math.min(1, b.introTimer * 2.6, ((b.introDur || 2.35) - b.introTimer) * 4.5 + 0.15);
+        const cx = this.width * 0.5;
+        const cy = this.height * 0.27;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+        const bw = Math.min(this.width - 28, 320);
+        const bh = 64;
+        ctx.fillStyle = 'rgba(6, 11, 24, 0.84)';
+        ctx.strokeStyle = b.introCol || '#facc15';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(cx - bw * 0.5, cy - bh * 0.5, bw, bh, 14) : ctx.rect(cx - bw * 0.5, cy - bh * 0.5, bw, bh);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.direction = isAr ? 'rtl' : 'ltr';
+        ctx.font = '900 13px Cairo, system-ui, sans-serif';
+        ctx.fillStyle = b.introCol || '#facc15';
+        ctx.fillText(isAr ? (b.introTagAr || '') : (b.introTagEn || ''), cx, cy - 8);
+        ctx.font = '900 18px Cairo, system-ui, sans-serif';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(localizeName(b.cfg), cx, cy + 17);
+        ctx.restore();
+      }
+
+      // F. 3-Second Victory Celebration Banner
+      if (this.victoryCelebTimer > 0) {
+        const isAr = document.documentElement.lang !== 'en';
+        const prog = 1 - (this.victoryCelebTimer / 3);
+        const pop = prog < 0.16 ? (0.75 + (prog / 0.16) * 0.30) : 1.0;
+        const cx = this.width * 0.5;
+        const cy = this.height * 0.30;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(pop, pop);
+        ctx.textAlign = 'center';
+        ctx.direction = isAr ? 'rtl' : 'ltr';
+        ctx.font = '900 32px Cairo, system-ui, sans-serif';
+        ctx.strokeStyle = 'rgba(6, 10, 20, 0.92)';
+        ctx.lineWidth = 6;
+        const vTitle = isAr ? '\ud83c\udfc6 \u0627\u0646\u062a\u0635\u0627\u0631 \u0633\u0627\u062d\u0642!' : '\ud83c\udfc6 STAGE CLEAR!';
+        ctx.strokeText(vTitle, 0, 0);
+        ctx.fillStyle = '#facc15';
+        ctx.fillText(vTitle, 0, 0);
+        ctx.font = '800 14px Cairo, system-ui, sans-serif';
+        const vSub = isAr ? '\u062c\u0627\u0631\u064a \u0627\u062d\u062a\u0633\u0627\u0628 \u0627\u0644\u0646\u062c\u0648\u0645 \u0648\u0627\u0644\u063a\u0646\u0627\u0626\u0645...' : 'Calculating Stars & Rewards...';
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(vSub, 0, 26);
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillText(vSub, 0, 26);
+        const barW = 160;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+        ctx.fillRect(-barW * 0.5, 38, barW, 6);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-barW * 0.5, 38, barW * Math.max(0, Math.min(1, prog)), 6);
+        ctx.restore();
       }
 
       if (this.floatingTexts.length > 0) {
