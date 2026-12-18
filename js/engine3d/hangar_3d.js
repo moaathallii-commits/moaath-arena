@@ -723,6 +723,19 @@ export class Hangar3D {
       if (p >= 1) { if (this.scanRing) this.scanRing.mesh.visible = false; if (this.fireEnabled) { this.camera.position.set(0, 6.2, 9.8); this.camera.lookAt(0, 0.5, -2.5); } this.evoCelebrate = null; }
     }
     if (this._demoVolleyLeft > 0) { this._demoVolleyCd -= dt; if (this._demoVolleyCd <= 0) { this._demoVolleyLeft -= 1; this._demoVolleyCd = 0.22; this.priCd = 0; } }
+    if (this.fireEnabled && !this.evoCelebrate) {
+      const isPriFocus = (this.focusSlot || 'primary') === 'primary';
+      const tgtY = isPriFocus ? 5.2 : 6.2;
+      const tgtZ = isPriFocus ? 8.6 : 9.8;
+      const lookY = isPriFocus ? 0.78 : 0.5;
+      const lookZ = isPriFocus ? -1.8 : -2.5;
+      const k = Math.min(1, 6.5 * dt);
+      this.camera.position.y += (tgtY - this.camera.position.y) * k;
+      this.camera.position.z += (tgtZ - this.camera.position.z) * k;
+      this._camLookY = (this._camLookY ?? lookY) + (lookY - (this._camLookY ?? lookY)) * k;
+      this._camLookZ = (this._camLookZ ?? lookZ) + (lookZ - (this._camLookZ ?? lookZ)) * k;
+      this.camera.lookAt(0, this._camLookY, this._camLookZ);
+    }
     this.vfx.update(dt, [], null, 1.0, 0);
     this.renderer.render(this.scene, this.camera);
 

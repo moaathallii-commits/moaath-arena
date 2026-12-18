@@ -549,8 +549,9 @@ export class AppUI {
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');
     this.game.clearFrame();
+    this._showArenaCurtain(document.documentElement.lang === 'en' ? 'Endless Mode' : '\u0627\u0644\u0637\u0648\u0631 \u0627\u0644\u0644\u0627\u0646\u0647\u0627\u0626\u064a');
     this.hud.resetForStage(1, false, 'endless');
-    this.hud.show();
+    
     this.hud.handlers.onReplayMode = () => this.launchEndless();
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
@@ -567,8 +568,8 @@ export class AppUI {
       this.hud.showResult(runRes, optimistic);
       api.submitRun(runRes).catch(() => {});
     };
-    try { await this.game.startEndless(api.player, runId); }
-    finally { this._launching = false; }
+    try { await this.game.startEndless(api.player, runId); this.hud.show(); }
+    finally { this._hideArenaCurtain(); this._launching = false; }
   }
 
   async launchSkillLeague() {
@@ -637,8 +638,9 @@ export class AppUI {
     document.getElementById('shell-ui')?.classList.add('hidden');
     document.getElementById('game-stage')?.classList.remove('hidden');
     this.game.clearFrame();
+    this._showArenaCurtain(localizeName(rbCfg));
     this.hud.resetForStage(rbCfg.tier, false, 'raid');
-    this.hud.show();
+    
     this.hud.handlers.onReplayMode = () => this.launchRaidBoss(raidBossId);
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
@@ -655,8 +657,8 @@ export class AppUI {
       this.hud.showResult(runRes, optimistic);
       api.submitRun(runRes).catch(() => {});
     };
-    try { await this.game.startRaidBoss(raidBossId, api.player, runId); }
-    finally { this._launching = false; }
+    try { await this.game.startRaidBoss(raidBossId, api.player, runId); this.hud.show(); }
+    finally { this._hideArenaCurtain(); this._launching = false; }
   }
 
   async launchPrologue() {
@@ -858,10 +860,29 @@ export class AppUI {
         return;
       }
     }
-    try { const stCh = Math.ceil(stageNum / STAGES_PER_CHAPTER), stSub = ((stageNum - 1) % STAGES_PER_CHAPTER) + 1; const preBoss = stSub === STAGES_PER_CHAPTER ? IE_REGISTRY.getChapterSafe(stCh)?.bossId : null; await Promise.race([import('../engine3d/model_loader.js').then((m) => m.modelLoader.preloadLoadout(api.player?.equipped || {}, preBoss)), new Promise((r) => setTimeout(r, 1400))]); } catch {} // Preload before hiding lobby
+    const stCh = Math.ceil(stageNum / STAGES_PER_CHAPTER);
+    const stSub = ((stageNum - 1) % STAGES_PER_CHAPTER) + 1;
+    const stChCfg = IE_REGISTRY.getChapterSafe(stCh);
+    const preBoss = stSub === STAGES_PER_CHAPTER ? stChCfg?.bossId : null;
+    try {
+      await Promise.race([
+        Promise.all([
+          import('../engine3d/model_loader.js').then((m) => m.modelLoader.preloadLoadout(api.player?.equipped || {}, preBoss)),
+          this.game.road?.preloadChapterAssets?.(stCh)
+        ]),
+        new Promise((r) => setTimeout(r, 2200))
+      ]);
+    } catch {}
+    const isArC = document.documentElement.lang !== 'en';
+    this._showArenaCurtain(
+      `${t('stageLabel')} ${stageNum} \u2014 ${localizeName(stChCfg)}`,
+      isArC ? '\u062c\u0627\u0631\u064a \u062a\u062c\u0647\u064a\u0632 \u0627\u0644\u0633\u0627\u062d\u0629 \u0648\u0627\u0644\u0625\u0636\u0627\u0621\u0629 3D...' : 'Preparing 3D Arena & Lighting...'
+    );
     this.garageUI.leave(); this._destroyHangar();
-    document.getElementById('shell-ui')?.classList.add('hidden'); document.getElementById('game-stage')?.classList.remove('hidden');
-    this.game.clearFrame(); this.hud.resetForStage(stageNum); this.hud.show();
+    document.getElementById('shell-ui')?.classList.add('hidden');
+    document.getElementById('game-stage')?.classList.remove('hidden');
+    this.game.clearFrame();
+    this.hud.resetForStage(stageNum);
 
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
@@ -901,13 +922,50 @@ export class AppUI {
     };
     try {
       await this.game.startStage(stageNum, api.player, runId);
+      this.hud.show();
     } finally {
+      this._hideArenaCurtain();
       resetLaunchBtn();
     }
   }
 
+  _showArenaCurtain(titleText = '', subText = '') {
+    let el = document.getElementById('ie-arena-curtain');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ie-arena-curtain';
+      el.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 35%, #132344 0%, #070d1c 78%);color:#f8fafc;transition:opacity 180ms ease;pointer-events:auto;font-family:Cairo,system-ui,sans-serif;';
+      el.innerHTML = '<div id="ie-curtain-ring" style="width:48px;height:48px;border-radius:50%;border:3px solid rgba(56,189,248,0.22);border-top-color:#38bdf8;animation:spin 0.75s linear infinite;"></div>'
+        + '<div id="ie-curtain-title" style="font-size:20px;font-weight:900;letter-spacing:0.4px;color:#fef08a;text-shadow:0 2px 12px rgba(250,204,21,0.35);"></div>'
+        + '<div id="ie-curtain-sub" style="font-size:13px;font-weight:700;color:#93c5fd;"></div>';
+      document.body.appendChild(el);
+    }
+    const isAr = document.documentElement.lang !== 'en';
+    const tEl = el.querySelector('#ie-curtain-title');
+    const sEl = el.querySelector('#ie-curtain-sub');
+    if (tEl) tEl.textContent = titleText || (isAr ? '\u062a\u062c\u0647\u064a\u0632 \u0627\u0644\u0633\u0627\u062d\u0629...' : 'Preparing Arena...');
+    if (sEl) sEl.textContent = subText || (isAr ? '\u062c\u0627\u0631\u064a \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0637\u0631\u064a\u0642 \u0648\u0627\u0644\u0645\u062c\u0633\u0645\u0627\u062a 3D...' : 'Loading 3D Road & Models...');
+    el.style.opacity = '1';
+    el.style.display = 'flex';
+  }
+
+  _hideArenaCurtain(immediate = false) {
+    const el = document.getElementById('ie-arena-curtain');
+    if (!el) return;
+    if (immediate) {
+      el.style.opacity = '0';
+      el.style.display = 'none';
+      return;
+    }
+    requestAnimationFrame(() => {
+      el.style.opacity = '0';
+      setTimeout(() => { if (el.style.opacity === '0') el.style.display = 'none'; }, 200);
+    });
+  }
+
   exitToHome() {
     this._launching = false;
+    this._hideArenaCurtain(true);
     // Switch DOM visibility FIRST so player NEVER gets stuck on frozen stage frame!
     try { this.hud.hide(); } catch { /* ignore */ }
     document.getElementById('modal-result')?.classList.add('hidden');

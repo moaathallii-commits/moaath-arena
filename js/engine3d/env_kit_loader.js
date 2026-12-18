@@ -775,16 +775,16 @@ export class EnvArchitecture3D {
     for (let i = 0; i < 4; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       jets.push({
-        x: side * (4.0 + (i % 2) * 7.5),
-        y: 13.5 + (i % 3) * 2.2,
-        z: -25 - i * 44,
-        sx: 1.25,
-        sy: 1.25,
-        sz: 1.25,
-        rz: side * -0.18
+        x: side * (7.2 + (i % 2) * 7.5),
+        y: 11.2 + (i % 3) * 1.6,
+        z: -28 - i * 44,
+        sx: 1.15,
+        sy: 1.15,
+        sz: 1.15,
+        rz: side * -0.16
       });
     }
-    this._addBatch(this.geos.flyerJet, jetMat, jets, { speedMult: 2.15 });
+    this._addBatch(this.geos.flyerJet, jetMat, jets, { speedMult: 2.15, hideNearZ: -22, noShadow: true });
   }
 
   update(dt, worldSpeed) {

@@ -753,7 +753,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 2800))]);
+    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 900))]);
     this._clearEntities();
     this.resize();
 

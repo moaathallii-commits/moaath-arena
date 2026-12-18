@@ -715,6 +715,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   const turretFallback = new THREE.Group();
   turretGroup.add(turretFallback);
+  turretFallback.scale.setScalar(1.32);
 
   const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.72), priMat);
   tBase.geometry.userData.disposable = true;
@@ -909,12 +910,12 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
-    targetSize: 0.87,
-    baseY: -0.05,
+    targetSize: 1.52,
+    baseY: 0.02,
     rotY: Math.PI,
     onAttached: ({ size, scale }) => {
-      const yBarrel = Math.max(0.22, size.y * scale * 0.62);
-      const zTip = Math.min(-0.68, -(size.z * scale * 0.56));
+      const yBarrel = Math.max(0.28, size.y * scale * 0.56);
+      const zTip = Math.min(-0.88, -(size.z * scale * 0.52));
       for (const pt of muzzleLocalPts) {
         pt.y = yBarrel;
         pt.z = zTip;

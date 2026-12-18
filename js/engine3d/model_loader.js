@@ -297,8 +297,8 @@ class ModelLoader3D {
     const desiredSize = specs.targetSize || 3.65;
     const scale = desiredSize / maxDim;
     let scaleY = (category === 'weapons' && size.y < maxDim * 0.16) ? (scale * 1.45) : scale;
-    if (category === 'weapons' && size.y * scaleY > desiredSize * 0.52) {
-      scaleY = (desiredSize * 0.52) / Math.max(size.y, 0.001);
+    if (category === 'weapons' && size.y * scaleY > desiredSize * 0.62) {
+      scaleY = (desiredSize * 0.62) / Math.max(size.y, 0.001);
     }
 
     const wrapper = new THREE.Group();
@@ -353,7 +353,7 @@ class ModelLoader3D {
 
     // Auto-seat the mounted roof turret snugly on top of the GLB car roof!
     if (specs.turretGroup) {
-      specs.turretGroup.position.y = Math.max(0.86, fittedHeight - 0.11);
+      specs.turretGroup.position.y = Math.max(0.92, fittedHeight - 0.04);
     }
 
     // Auto-hug symmetrical Side Weapon Pods flush against real GLB car doors (no floating gap!)

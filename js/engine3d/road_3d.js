@@ -533,9 +533,13 @@ export class Road3D {
 
   _buildGantries() {
     const silverMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.84, roughness: 0.24 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.36 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const darkMat   = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.36 });
+    const glowMat   = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const goldMat   = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    this.gantryPillarMat = silverMat;
+    this.gantryArmMat    = darkMat;
+    this.gantryGlowMat   = glowMat;
+    this.gantryLampMat   = goldMat;
 
     const pilGeo = new THREE.BoxGeometry(0.62, 8.2, 0.62);
     const armGeo = new THREE.BoxGeometry(2.1, 0.26, 0.34);
@@ -1047,6 +1051,39 @@ export class Road3D {
     this.railAccentMat.color.setHex(theme.railAccent);
     this.railAccentMat.emissive.setHex(theme.railAccent);
     this.shoulderMat.color.setHex(theme.railAccent);
+    if (this.gantryPillarMat && this.gantryArmMat && this.gantryGlowMat && this.gantryLampMat) {
+      if (sc === 'desert') {
+        this.gantryPillarMat.color.setHex(0x8d775c);
+        this.gantryPillarMat.roughness = 0.56;
+        this.gantryArmMat.color.setHex(0x4c3b28);
+        this.gantryGlowMat.color.setHex(0xf59e0b);
+        this.gantryLampMat.color.setHex(0xfde68a);
+      } else if (sc === 'volcanic') {
+        this.gantryPillarMat.color.setHex(0x3f2d2b);
+        this.gantryPillarMat.roughness = 0.52;
+        this.gantryArmMat.color.setHex(0x211514);
+        this.gantryGlowMat.color.setHex(0xf97316);
+        this.gantryLampMat.color.setHex(0xfdba74);
+      } else if (sc === 'jungle') {
+        this.gantryPillarMat.color.setHex(0x435446);
+        this.gantryPillarMat.roughness = 0.48;
+        this.gantryArmMat.color.setHex(0x223026);
+        this.gantryGlowMat.color.setHex(0x10b981);
+        this.gantryLampMat.color.setHex(0xd1fae5);
+      } else if (sc === 'ruins') {
+        this.gantryPillarMat.color.setHex(0x57534e);
+        this.gantryPillarMat.roughness = 0.62;
+        this.gantryArmMat.color.setHex(0x292524);
+        this.gantryGlowMat.color.setHex(theme.railAccent || 0xef4444);
+        this.gantryLampMat.color.setHex(0xfde68a);
+      } else {
+        this.gantryPillarMat.color.setHex(sc === 'arctic' ? 0x94a3b8 : 0x64748b);
+        this.gantryPillarMat.roughness = 0.28;
+        this.gantryArmMat.color.setHex(0x1e293b);
+        this.gantryGlowMat.color.setHex(theme.railAccent || 0x38bdf8);
+        this.gantryLampMat.color.setHex(0xfacc15);
+      }
+    }
 
     this.roadTexture = loadTexture3D(theme.roadAsset, { repeat: true, repeatX: 1, repeatY: 12 });
     this.roadMat.map = this.roadTexture;
