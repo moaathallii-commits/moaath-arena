@@ -1951,7 +1951,7 @@ export class Game3D {
     mesh.material = this.powerupMats[kind] || this.powerupMats.nitro;
     mesh.position.set(x, 0.75, z);
     mesh.visible = true;
-    this.pickups.push({ active: true, kind, mesh, poolSlot: slot, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 5 : 0 });
+    this.pickups.push({ active: true, kind, mesh, poolSlot: slot, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 4 : 0 });
   }
 
   _killEnemy(e, launchWreck = false) {
@@ -2115,10 +2115,10 @@ export class Game3D {
           ? 0.5
           : Math.min(1, this.meters / Math.max(1, this.targetMeters));
         const earnedNow = cap - remCap;
-        const expectedByNow = cap * (prog * 0.90 + 0.06);
-        let dropChance = (e.armored || e.airborne) ? 0.42 : 0.20;
-        if (earnedNow > expectedByNow + 3) dropChance = 0.06;
-        else if (prog > 0.74 && earnedNow < cap * 0.72) dropChance = 0.56;
+        const expectedByNow = cap * (prog * 0.84 + 0.04);
+        let dropChance = (e.armored || e.airborne) ? 0.28 : 0.14;
+        if (earnedNow > expectedByNow + 2) dropChance = 0.04;
+        else if (prog > 0.78 && earnedNow < cap * 0.70) dropChance = 0.48;
         if (Math.random() < dropChance) {
           const dropVal = Math.min(remCap, (e.armored || e.airborne) ? 2 : 1);
           this._spawnCoinFountain3D(e.x, e.z, dropVal);
@@ -2186,10 +2186,13 @@ export class Game3D {
 
   _startVictoryCelebration() {
     if (this.victoryCelebTimer > 0 || this.isPrologue) return;
-    this.victoryCelebTimer = 3;
+    this.victoryCelebTimer = 3.0;
     this.victoryCelebFxCd = 0.06;
     this._victoryAnnounced = true;
-    this.invulnTimer = 3 + 0.8;
+    this.invulnTimer = 0;
+    this.damageNums = [];
+    this.floatingTexts = [];
+    this.magnetTimer = 3.2;
     this.liftChargeActive = false;
     this.liftChargeTime = 0;
     this.steerPointerId = null;
@@ -2225,15 +2228,17 @@ export class Game3D {
     this.px += (targetX - this.px) * Math.min(1, 5.5 * dt);
     this.pvx = dt > 0 ? (this.px - prevX) / dt : 0;
     this.bankAngle += (Math.max(-0.22, Math.min(0.22, -this.pvx * 0.02)) - this.bankAngle) * Math.min(1, 10 * dt);
-    const targetZ = this.basePz - 1.9 - Math.min(2.2, elapsed * 0.65);
-    this.pz += (targetZ - this.pz) * Math.min(1, 4.5 * dt);
+    const targetZ = Math.max(0.4, (this.basePz || 3.8) - 1.35 - Math.min(1.5, elapsed * 0.50));
+    this.pz += (targetZ - this.pz) * Math.min(1, 4.2 * dt);
+    this.invulnTimer = 0;
     if (this.playerRig) {
       this.playerRig.root.position.set(this.px, 0, this.pz);
       this.playerRig.root.rotation.y = -this.pvx * 0.012;
       this.playerRig.chassis.rotation.z = this.bankAngle;
-      this.playerRig.root.visible = true;
       this._animatePlayerRig(dt, roadSpd);
+      this.playerRig.root.visible = true;
     }
+    this._updatePickups(dt);
     const celebFov = 54;
     if (Math.abs(this.camera.fov - celebFov) > 0.08) {
       this.camera.fov += (celebFov - this.camera.fov) * Math.min(1, 3.8 * dt);
@@ -2264,6 +2269,11 @@ export class Game3D {
       this.floatingTexts[i].y += 2.2 * dt;
       this.floatingTexts[i].life -= dt;
       if (this.floatingTexts[i].life <= 0) this.floatingTexts.splice(i, 1);
+    }
+    for (let i = this.damageNums.length - 1; i >= 0; i--) {
+      this.damageNums[i].y += 2.4 * dt;
+      this.damageNums[i].life -= dt;
+      if (this.damageNums[i].life <= 0) this.damageNums.splice(i, 1);
     }
     this._emitHud();
   }
@@ -3430,7 +3440,7 @@ export class Game3D {
           e.rescued = true;
           e.active = false;
           this.rescuesCompleted += 1;
-          this._addRoadCoins(8);
+          this._addRoadCoins(6);
             this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
             this.vfx.spawnExplosion(e.x, 1.1, e.z, 0x4ade80, false);
             audio.playCrateOpen();
@@ -3830,7 +3840,8 @@ export class Game3D {
           this._addRoadCoins(pk.value);
           this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.12);
           audio.playCrateOpen(); haptics.medium();
-          this._addFloat3D(this.px, 2.0, this.pz, t('floatCrate'), '#facc15', false);
+          const isArCr = document.documentElement.lang !== 'en';
+        this._addFloat3D(this.px, 2.0, this.pz, isArCr ? `\u0635\u0646\u062f\u0648\u0642 \u063a\u0646\u0627\u0626\u0645 +${pk.value}` : `Loot Crate +${pk.value}`, '#facc15', false);
         } else if (pk.kind === 'repair') {
           this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.14);
           audio.playUpgrade(); haptics.medium();

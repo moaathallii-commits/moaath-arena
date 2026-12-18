@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '3.7.0',
-  versionCode: 370,
+  versionName: '3.7.1',
+  versionCode: 371,
   flavor: 'direct',
-  cacheTag: 'ie-v3.7.0-b370',
-  engine: 'three-3d-boss-entrances-victory3s-ux-v370',
-  builtAt: '2026-12-18T12:10:44.637Z'
+  cacheTag: 'ie-v3.7.1-b371',
+  engine: 'three-3d-victory-car-visible-heli-fix-v371',
+  builtAt: '2026-12-18T12:46:30.630Z'
 });
