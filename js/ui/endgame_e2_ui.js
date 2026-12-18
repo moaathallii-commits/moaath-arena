@@ -5,6 +5,7 @@
  * - Updated Endless rewards summary (6 coins/km, +18 coins & +16% HP per boss)
  */
 import { t, getLang } from '../config/i18n.js';
+import { CODEX_UNITS, CODEX_PROJECTILES } from '../config/codex_data.js';
 import {
   ENDLESS_CONFIG, RAID_BOSSES_10, ACHIEVEMENTS_20,
   CLAN_CREATE_COST, CLAN_WEEKLY_TARGET_DMG, CLAN_EMBLEMS, LEAGUE_TIERS,
@@ -35,6 +36,7 @@ class EndgameE2UI {
   constructor() {
     this.activeTab = 'endless';
     this.leagueBoardMode = 'general';
+    this.codexFilter = 'all';
     this.selectedEmblem = '🛡️';
     this.handlers = {};
     this.leaderboardCache = null;
@@ -101,6 +103,7 @@ class EndgameE2UI {
         <button class="e2-tab-btn ${this.activeTab === 'raids' ? 'active' : ''}" data-e2-tab="raids">👹 ${isAr ? 'الغارات' : 'Raids'}</button>
         <button class="e2-tab-btn ${this.activeTab === 'league' ? 'active' : ''}" data-e2-tab="league">🏅 ${isAr ? 'الدوري' : 'League'}</button>
         <button class="e2-tab-btn ${this.activeTab === 'clans' ? 'active' : ''}" data-e2-tab="clans">🛡️ ${isAr ? 'العشائر' : 'Clans'}</button>
+        <button class="e2-tab-btn ${this.activeTab === 'codex' ? 'active' : ''}" data-e2-tab="codex">\ud83d\udcd6 ${isAr ? '\u0627\u0644\u0645\u0648\u0633\u0648\u0639\u0629' : 'Codex'}</button>
       </div>
     `;
 
@@ -108,6 +111,7 @@ class EndgameE2UI {
     if (this.activeTab === 'endless') content = this._renderEndless(isAr);
     else if (this.activeTab === 'raids') content = this._renderRaids(isAr);
     else if (this.activeTab === 'league') content = this._renderLeagueAndAchievements(isAr);
+    else if (this.activeTab === 'codex') content = this._renderCodex(isAr);
     else content = this._renderClans(isAr);
 
     body.innerHTML = tabsHtml + `<div class="e2-pane-scroll">${content}</div>`;
@@ -414,6 +418,14 @@ class EndgameE2UI {
       audio.playClick();
       this.close();
       this.handlers.onLaunchSkillLeague?.();
+    });
+
+    body.querySelectorAll('[data-cx-filter]').forEach((b) => {
+      b.addEventListener('click', () => {
+        audio.playClick();
+        this.codexFilter = b.dataset.cxFilter;
+        this.render();
+      });
     });
 
     body.querySelectorAll('[data-lb-mode]').forEach((b) => {

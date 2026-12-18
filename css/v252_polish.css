@@ -555,3 +555,126 @@
   border-color: rgba(74, 222, 128, 0.78);
   color: #86efac;
 }
+
+
+/* v3.9.6 Enemies & Civilians Codex */
+.e2-codex-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.e2-cx-btn {
+  flex: 1 1 auto;
+  padding: 5px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(10, 18, 36, 0.85);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.e2-cx-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.85);
+  color: #e0f2fe;
+}
+.e2-codex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.e2-codex-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: rgba(8, 15, 32, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+}
+.e2-cx-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.e2-cx-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.e2-cx-fallback {
+  font-size: 22px;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+.e2-cx-body {
+  flex: 1;
+  min-width: 0;
+}
+.e2-cx-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #f8fafc;
+}
+.e2-cx-tag {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid;
+  white-space: nowrap;
+}
+.e2-cx-body small {
+  display: block;
+  font-size: 10px;
+  color: #cbd5e1;
+  margin-top: 1px;
+}
+.e2-cx-tip {
+  font-size: 9.5px;
+  color: #93c5fd;
+  margin-top: 2px;
+}
+.e2-cx-proj-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.e2-cx-proj {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(8, 15, 32, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.e2-cx-pico {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.e2-cx-proj strong {
+  display: block;
+  font-size: 10px;
+  color: #f1f5f9;
+  line-height: 1.2;
+}
+.e2-cx-proj small {
+  display: block;
+  font-size: 9px;
+  font-weight: 700;
+}
