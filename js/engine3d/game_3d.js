@@ -17,6 +17,7 @@ import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, buildWreckMesh3D, an
 import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyProjectileKey, isContinuousLaserWeapon, preloadOverchargeSprite } from './vfx_3d.js';
 import { Weather3D } from './weather_3d.js';
 import { getDifficultyConfig, pickChoreographedWave } from '../config/waves_choreographed.js';
+import { computeActiveChipBuffs, computeElementalSetBonuses } from '../config/tactical_chips_sets.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
@@ -666,6 +667,9 @@ export class Game3D {
       cardBuffs: computeBonusCardStats(playerState?.bonusCards)
       };
     this.activeSynergies = computeActiveSynergies(this.loadout);
+    this.chipBuffs = this.skillNormalized ? { ricochet: false, extraPierce: 0, bossArmorBonus: 0, critChanceBonus: 0, critMultBonus: 0, ocChargeMult: 1, ocCdMult: 1, chainBlastRadius: 0, chainBlastDmgRatio: 0, ultChargeRateMult: 1, ultDurMult: 1, magnetMult: 1, grazeTurboBonus: 0, droneRateMult: 1, droneInterceptMult: 1, maxHpMult: 1, shieldCdMult: 1 } : computeActiveChipBuffs();
+    this.elementalSets = this.skillNormalized ? { active: [], stats: { dmgMult: 1, fireRateMult: 1, critBonus: 0, extraChain: 0, procSet: null } } : computeElementalSetBonuses(this.loadout);
+    this._setHitCounter = 0;
     this.juggernautPulseCd = 0;
     this.armorProfile = getArmorProfile(this.loadout?.armor);
     this.droneRole = resolveDroneRole(this.loadout?.drone);
@@ -674,7 +678,7 @@ export class Game3D {
     const armHp = calcScaledPower(armor?.stats?.maxHp || 80, this.loadout.armorLv);
     const tacticsMult = 1 + (this.loadout.cmdTree.tactics || 0) * 0.08;
     const cb = this.loadout.cardBuffs || { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 };
-    this.maxHp = Math.round((carHp + armHp) * tacticsMult * cb.hpMult);
+    this.maxHp = Math.round((carHp + armHp) * tacticsMult * cb.hpMult * (this.chipBuffs?.maxHpMult || 1.0));
     if (this.skillNormalized) { this.maxHp = 1250; this.loadout.cardBuffs = { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 }; }
     this.hp = this.maxHp;
     this.openingShield = Math.round(this.maxHp * (commander?.passive?.openingShieldPct || 0));
@@ -682,7 +686,15 @@ export class Game3D {
     this.nitro = Math.round(this.maxNitro * 0.5);
 
     const capLv = this.isPrologue ? 10 : (this.skillNormalized ? 5 : Number(playerState?.overchargeCapacitorLevel || 1));
-    this.overchargeSpecs = getOverchargeSpecs(capLv);
+    const rawOcSp = getOverchargeSpecs(capLv);
+    const ocChM = this.chipBuffs?.ocChargeMult || 1.0;
+    const ocCdM = this.chipBuffs?.ocCdMult || 1.0;
+    this.overchargeSpecs = {
+      ...rawOcSp,
+      chargeSec: Number((rawOcSp.chargeSec * ocChM).toFixed(2)),
+      autoFireSec: Number(((rawOcSp.chargeSec * ocChM) + 0.45).toFixed(2)),
+      cooldownSec: Number((rawOcSp.cooldownSec * ocCdM).toFixed(2))
+    };
     this.overchargeMaxUses = this.overchargeSpecs.maxUses;
     this.overchargeUsesLeft = this.overchargeMaxUses;
     // Lazy-preload ONLY the equipped car's unique 512x512 Overcharge texture before stage begins!
@@ -987,6 +999,7 @@ export class Game3D {
     this.grazeFeverTier = nextTier;
     this.grazeFeverMult = tiers[nextTier] || 1.0;
     if (coinReward > 0 && Math.random() < 0.35) this._addBonusCoinsCapped(1);
+    if (this.chipBuffs?.grazeTurboBonus > 0) this.nitro = Math.min(this.maxNitro, this.nitro + this.chipBuffs.grazeTurboBonus);
     const sideSign = gx >= this.px ? 1 : -1;
     this.vfx.spawnGrazeFlash?.(this.px, this.pz, sideSign, nextTier >= 3 ? 0xfacc15 : 0x38bdf8);
     audio.playGrazeTick?.(nextTier);
@@ -1060,7 +1073,7 @@ export class Game3D {
     const totalDmg = Math.round((cmd.ultimateBaseDamage || 240) * dmgScale * offenseMult * (cmd.passive?.ultDmgMult || 1) * (this.loadout?.cardBuffs?.ultMult || 1));
 
     // Decisions 13 & 14: 4-Second Extended Cinematic Transformation Mode (Kronos passive extends +20%!)
-    const durMult = (cmd.passive?.ultDurationMult || 1.0) * (1 + (this.loadout.cmdTree.duration_range || 0) * 0.08);
+    const durMult = (cmd.passive?.ultDurationMult || 1.0) * (1 + (this.loadout.cmdTree.duration_range || 0) * 0.08) * (this.chipBuffs?.ultDurMult || 1.0);
     const transformDur = Number((4.0 * durMult).toFixed(2));
 
     this.cmdTransform = {
@@ -2078,6 +2091,20 @@ export class Game3D {
     disposeDisposable(e.rig.root);
     this.entityGroup.remove(e.rig.root);
     this.kills += 1;
+    if (this.chipBuffs?.chainBlastRadius > 0 && !e._fromChainChip && !e.civilian && !e.rescue) {
+      const cRad = this.chipBuffs.chainBlastRadius;
+      const cDmg = Math.max(20, Math.round((e.maxHp || 60) * (this.chipBuffs.chainBlastDmgRatio || 0.35)));
+      this.vfx.spawnImpactRing(e.x, 0.9, e.z, 0xf97316, 2.2);
+      for (const oe of this.enemies) {
+        if (!oe.active || oe === e || oe.civilian || oe.rescue) continue;
+        if (Math.hypot(oe.x - e.x, oe.z - e.z) <= cRad) {
+          oe._fromChainChip = true;
+          oe.hp -= cDmg;
+          this._addDamageNumber(oe.x, 1.2, oe.z, cDmg, 'burn');
+          if (oe.hp <= 0) this._killEnemy(oe, false);
+        }
+      }
+    }
 
     const isBig = e.armored || e.airborne || e.explosive;
     this.vfx.spawnExplosion(e.x, e.airborne ? 3.2 : 0.85, e.z, e.lootCarrier ? 0xfacc15 : 0xf97316, isBig);
@@ -2742,7 +2769,7 @@ export class Game3D {
 
     // Ultimate Charge
     if (!this.ultReady) {
-      this.ultChargeSec += dt;
+      this.ultChargeSec += dt * (this.chipBuffs?.ultChargeRateMult || 1.0);
       if (this.ultChargeSec >= this.ultRequiredSec) {
         this.ultChargeSec = this.ultRequiredSec;
         this.ultReady = true;
@@ -3117,7 +3144,8 @@ export class Game3D {
           this.vfx.spawnSparks(wx, 2.1, hitZ, b.core.shieldActive ? 0x38bdf8 : colorHex, 2);
           this.vfx.spawnImpactRing(wx, 2.1, hitZ, b.core.shieldActive ? 0x38bdf8 : colorHex, 0.75);
         }
-        if (this.isPrologue && !this.ultReady) b.core.hp = Math.max(b.core.maxHp * 0.35, b.core.hp);
+        if (!p.isShard && !isOvercharge) this._triggerElementalSet4Proc(p.x, 2.1, p.z, rawDmg);
+          if (this.isPrologue && !this.ultReady) b.core.hp = Math.max(b.core.maxHp * 0.35, b.core.hp);
         this._syncBossTotalHp(b);
         if (!b.enraged && b.core.hp <= b.core.maxHp * 0.30) this._triggerBossEnrage(b);
         if (b.core.hp <= 0) this._killBoss();
@@ -3138,7 +3166,7 @@ export class Game3D {
 
     const cmd = this.loadout?.commander;
     const isKronosBoost = this.cmdTransform?.active && this.cmdTransform.type === 'time_dilation';
-    const rateMult = (cmd?.passive?.fireRateMult || 1.0) * (isKronosBoost ? 2.0 : (this.timeDilationTimer > 0 ? 1.8 : 1.0)) * (this.nitroActive ? 1.25 : 1.0);
+    const rateMult = (cmd?.passive?.fireRateMult || 1.0) * (isKronosBoost ? 2.0 : (this.timeDilationTimer > 0 ? 1.8 : 1.0)) * (this.nitroActive ? 1.25 : 1.0) * (this.elementalSets?.stats?.fireRateMult || 1.0);
 
     // 1. Primary Weapon (Full 1-to-1 Unique Identity, Cadence & Perks!)
     const pri = this.loadout?.primary;
@@ -3146,7 +3174,7 @@ export class Game3D {
       const cStats = getWeaponCombatStats(pri, this.loadout.primaryLv);
       const prof = cStats.profile;
       const pat = resolveWeaponPattern(pri, this.loadout.primaryLv);
-      const cmdDmgMult = (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0) * (this.loadout?.cardBuffs?.dmgMult || 1.0) * (this.grazeFeverMult || 1.0);
+      const cmdDmgMult = (cmd?.passive?.primaryDmgMult || 1.0) * (isKronosBoost ? 1.15 : 1.0) * (this.loadout?.cardBuffs?.dmgMult || 1.0) * (this.grazeFeverMult || 1.0) * (this.elementalSets?.stats?.dmgMult || 1.0);
       const perShotDmg = cStats.perShotDmg * cmdDmgMult;
       const colHex = parseInt((prof.col || pat.color).replace('#', ''), 16);
       const turretY = this.playerRig.turretGroup ? this.playerRig.turretGroup.position.y : 1.20;
@@ -3255,7 +3283,7 @@ export class Game3D {
                 vx: Math.sin(ang) * (cStats.projSpeed * 0.48),
                 vz: -Math.cos(ang) * cStats.projSpeed,
                 damage: perDmg, colorHex: evoColHex, kind: 'primary',
-                pierce: Math.max(pat.pierce || 1, prof.pierce || 1) + pEvo.pierceBonus,
+                pierce: Math.max(pat.pierce || 1, prof.pierce || 1) + pEvo.pierceBonus + (this.chipBuffs?.extraPierce || 0),
                 scale: cStats.projScale,
                 spriteKey: shotSpr,
               evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
@@ -3263,10 +3291,10 @@ export class Game3D {
                 waveAmp: prof.helix ? 0.38 : 0,
                 waveFreq: 13, waveSign: sIdx % 2 === 0 ? 1 : -1,
                 expandRate: shotExpand,
-                ricochet: prof.ricochet,
-                critChance: Math.min(0.85, prof.critChance + pEvo.critBonus),
-                burn: prof.burn, acid: prof.acid, slow: prof.slow,
-                chain: prof.chain, splash: prof.splash, split: activeSplit,
+                ricochet: Boolean(prof.ricochet || this.chipBuffs?.ricochet),
+              critChance: Math.min(0.92, prof.critChance + pEvo.critBonus + (this.chipBuffs?.critChanceBonus || 0) + (this.elementalSets?.stats?.critBonus || 0)),
+              burn: prof.burn, acid: prof.acid, slow: prof.slow,
+              chain: (prof.chain || 0) + (this.elementalSets?.stats?.extraChain || 0), splash: prof.splash, split: activeSplit,
                 pull: prof.pull, knockback: prof.knockback, armorBreak: prof.armorBreak
               });
             });
@@ -3355,7 +3383,7 @@ export class Game3D {
           if (!ep.active || ep.friendly) continue;
           if (ep.z > this.pz - guardZ && ep.z < this.pz + 0.5 && Math.abs(ep.x - this.px) < guardX) {
             const baseCd = drone.tier === 'leg' ? 0.85 : (drone.tier === 'vip' ? 1.35 : 2.2);
-            this.droneInterceptCd = dRole === 'interceptor' ? baseCd * 0.55 : baseCd;
+            this.droneInterceptCd = (dRole === 'interceptor' ? baseCd * 0.55 : baseCd) * (this.chipBuffs?.droneInterceptMult || 1.0);
             if (Math.random() <= ic) {
               ep.active = false; ep.mesh.visible = false;
               this.vfx.spawnInterceptZap(wx, wz, ep.x, ep.z, colHex);
@@ -3426,7 +3454,7 @@ export class Game3D {
       } else {
         this.droneCd -= dt;
         if (this.droneCd <= 0) {
-          this.droneCd = 1 / Math.max(0.8, dStats.fireRate);
+          this.droneCd = 1 / Math.max(0.8, dStats.fireRate * (this.chipBuffs?.droneRateMult || 1.0));
           this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.78);
           const dEvo = dStats.evo || getEvolutionTier(this.loadout.droneLv);
           const dSpreads = dEvo.droneSpreads;
@@ -4373,7 +4401,7 @@ export class Game3D {
 
   _updatePickups(dt) {
     const armMagMult = this.armorProfile?.magBonus || 1.0;
-    const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0) * armMagMult;
+    const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0) * armMagMult * (this.chipBuffs?.magnetMult || 1.0);
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pk = this.pickups[i];
       if (!pk.active) { if (pk.poolSlot) { pk.poolSlot.inUse = false; pk.poolSlot.mesh.visible = false; } else this.pickupGroup.remove(pk.mesh); this.pickups.splice(i, 1); continue; }
@@ -4486,7 +4514,7 @@ export class Game3D {
     const isArSh = document.documentElement.lang !== 'en';
     if (ap && this.hp > 0) {
       if (ap.kind === 'reactive_pulse' && this.shieldSkillCd <= 0) {
-        this.shieldSkillCd = ap.cd || 6.0;
+        this.shieldSkillCd = (ap.cd || 6.0) * (this.chipBuffs?.shieldCdMult || 1.0);
         const rad = ap.rad || 4.0;
         for (const ep of this.vfx.projectiles) {
           if (ep.active && !ep.friendly && Math.hypot(ep.x - this.px, ep.z - this.pz) <= rad) {
@@ -4541,8 +4569,82 @@ export class Game3D {
     if (this.hp <= 0) this._handlePlayerDeath();
   }
 
+  _triggerElementalSet4Proc(hx, hy, hz, baseDmg = 60) {
+    const pSet = this.elementalSets?.stats?.procSet;
+    if (!pSet || this.introTimer > 0) return;
+    this._setHitCounter = (this._setHitCounter || 0) + 1;
+    if (this._setHitCounter < (pSet.procHits || 8)) return;
+    this._setHitCounter = 0;
+
+    const isAr = document.documentElement.lang !== 'en';
+    const procDmg = Math.max(45, Math.round(baseDmg * 1.85));
+    const colHex = parseInt(String(pSet.color || '#facc15').replace('#', ''), 16);
+
+    if (pSet.id === 'volt') {
+      this.vfx.spawnLightningArc(hx, hz - 18, hx, hz + 2, 0x22d3ee, 2.6, 0.36);
+      this.vfx.spawnLightningArc(hx, hz - 18, hx, hz + 2, 0xffffff, 1.1, 0.30);
+      this.vfx.spawnImpactRing(hx, hy, hz, 0x22d3ee, 2.8);
+      this._triggerChainLightning(hx, hz, null, procDmg, 3, 0x22d3ee);
+      if (this.boss?.active) this._damageBossSplash(procDmg * 0.75, 0x22d3ee);
+      this._addFloat3D(hx, 2.5, hz, isAr ? '\u26a1 \u0635\u0627\u0639\u0642\u0629 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\u26a1 VOLT 4/4 THUNDER!', '#22d3ee', false);
+    } else if (pSet.id === 'fire') {
+      this.vfx.spawnExplosion(hx, hy, hz, 0xf97316, true);
+      this.vfx.spawnImpactRing(hx, hy, hz, 0xf97316, 3.4);
+      for (const oe of this.enemies) {
+        if (!oe.active || oe.civilian || oe.rescue) continue;
+        if (Math.hypot(oe.x - hx, oe.z - hz) <= 5.5) {
+          oe.hp -= procDmg;
+          oe.burnTimer = 3.2; oe.burnDps = Math.max(oe.burnDps || 0, procDmg * 0.45);
+          if (oe.hp <= 0) this._killEnemy(oe, false);
+        }
+      }
+      if (this.boss?.active) this._damageBossSplash(procDmg * 0.72, 0xf97316);
+      this._addFloat3D(hx, 2.5, hz, isAr ? '\ud83d\udd25 \u062c\u062d\u064a\u0645 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\ud83d\udd25 FIRE 4/4 NOVA!', '#f97316', false);
+    } else if (pSet.id === 'cryo') {
+      this.vfx.spawnImpactRing(hx, hy, hz, 0x38bdf8, 3.4);
+      this.vfx.spawnSplitShards(hx, hy, hz, 4, Math.round(procDmg * 0.45), 0x38bdf8, 'proj_02_cryo_comet', 0.45, false);
+      for (const oe of this.enemies) {
+        if (!oe.active || oe.civilian || oe.rescue) continue;
+        if (Math.hypot(oe.x - hx, oe.z - hz) <= 6.0) {
+          oe.slowTimer = 3.2; oe.slowFactor = 0.45; oe.hp -= Math.round(procDmg * 0.65);
+          if (oe.hp <= 0) this._killEnemy(oe, false);
+        }
+      }
+      this._addFloat3D(hx, 2.5, hz, isAr ? '\u2744 \u0635\u0642\u064a\u0639 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\u2744 CRYO 4/4 NOVA!', '#38bdf8', false);
+    } else if (pSet.id === 'void') {
+      this.vfx.spawnImpactRing(hx, hy, hz, 0xc084fc, 3.6);
+      for (const ep of this.vfx.projectiles) {
+        if (ep.active && !ep.friendly && Math.hypot(ep.x - hx, ep.z - hz) <= 6.2) { ep.active = false; ep.mesh.visible = false; }
+      }
+      for (const oe of this.enemies) {
+        if (!oe.active || oe.civilian || oe.rescue) continue;
+        if (Math.hypot(oe.x - hx, oe.z - hz) <= 6.2) {
+          oe.x += (hx - oe.x) * 0.55; oe.hp -= procDmg;
+          if (oe.hp <= 0) this._killEnemy(oe, false);
+        }
+      }
+      this._addFloat3D(hx, 2.5, hz, isAr ? '\ud83c\udf00 \u062c\u0627\u0630\u0628\u064a\u0629 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\ud83c\udf00 VOID 4/4 CRUSH!', '#c084fc', false);
+    } else {
+      // Omega 4/4 Surge
+      this.nitro = Math.min(this.maxNitro, this.nitro + 8);
+      this.vfx.spawnImpactRing(this.px, 1.0, this.pz, colHex, 3.2);
+      if (this.boss?.active) this._damageBossSplash(procDmg * 0.72, colHex);
+      else {
+        for (const oe of this.enemies) {
+          if (!oe.active || oe.civilian || oe.rescue) continue;
+          if (Math.hypot(oe.x - hx, oe.z - hz) <= 5.5) {
+            oe.hp -= procDmg;
+            if (oe.hp <= 0) this._killEnemy(oe, false);
+          }
+        }
+      }
+      this._addFloat3D(this.px, 2.45, this.pz, isAr ? '\ud83d\udc51 \u0637\u0642\u0645 \u0623\u0648\u0645\u064a\u063a\u0627 4/4 (+8 \u062a\u0648\u0631\u0628\u0648)' : '\ud83d\udc51 OMEGA 4/4 (+8 TURBO)', '#facc15', false);
+    }
+    audio.playCombo(7);
+  }
+
   _handleCollisions() {
-    const bossArmorMult = this.loadout?.commander?.passive?.bossArmorDmgMult || 1.0;
+    const bossArmorMult = (this.loadout?.commander?.passive?.bossArmorDmgMult || 1.0) + (this.chipBuffs?.bossArmorBonus || 0);
 
     // A. Live Volumetric Flamethrower Puff Collisions!
     for (const fl of this.vfx._flamesPool) {
@@ -4588,7 +4690,7 @@ export class Game3D {
       if (p.friendly) {
         const isOvercharge = p.kind === 'overcharge';
         const isCrit = !isOvercharge && Math.random() < (p.critChance || 0.08);
-        const critMult = isCrit ? 1.75 : 1.0;
+        const critMult = isCrit ? (1.75 + (this.chipBuffs?.critMultBonus || 0)) : 1.0;
 
         // Multi-Part Boss Hit
         if (this.boss?.active && !(this.boss.introTimer > 0)) {
@@ -4714,6 +4816,7 @@ export class Game3D {
             const hitY = e.airborne ? 3.1 : 0.95;
             const numKind = carrierShieldMult < 1 ? 'shield' : (isOvercharge ? 'mega' : (isCrit ? 'crit' : (p.slow > 0 ? 'cryo' : (p.acid ? 'acid' : 'normal'))));
             this._addDamageNumber(e.x, hitY + 0.3, e.z, dmg, numKind);
+          if (!p.isShard && !isOvercharge) this._triggerElementalSet4Proc(e.x, hitY, e.z, dmg);
             this.vfx.spawnSparks(p.x, hitY, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 6 : 3);
             this.vfx.spawnImpactRing(p.x, hitY, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 1.75 : 0.88);
 

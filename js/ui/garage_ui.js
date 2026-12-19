@@ -15,6 +15,7 @@ import { haptics } from '../core/haptics.js';
 import { Hangar3D } from '../engine3d/hangar_3d.js';
 import { GaragePreviewRenderer } from '../engine/game_loop.js';
 import { d2MetaUI } from './d2_meta_ui.js';
+import { computeElementalSetBonuses, loadChipsState } from '../config/tactical_chips_sets.js';
 
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
 
@@ -313,8 +314,15 @@ export class GarageUI {
           drone: (sel.slot === 'drone' ? sel : (p.equipped?.drone ? IE_REGISTRY.getItemSafe(p.equipped.drone, 'drone') : null))
         };
         const syn = computeActiveSynergies(synLoadout);
-        if (!syn.list.length) return '';
-        return '<div class="syn-pills-row">' + syn.list.map((sy) => `<span class="syn-pill" style="border-color:${sy.color};color:${sy.color}" title="${isAr ? sy.descAr : sy.descEn}">${sy.icon} ${isAr ? sy.nameAr : sy.nameEn}</span>`).join('') + '</div>';
+        const setRes = computeElementalSetBonuses(synLoadout);
+        const setPills = setRes.active.map((es) => {
+          const tip = es.tier >= 4 ? (isAr ? es.b4Ar : es.b4En) : (isAr ? es.b2Ar : es.b2En);
+          return `<span class="syn-pill set-bonus-pill ${es.tier >= 4 ? 'set-4' : ''}" style="border-color:${es.color};color:${es.color}" title="${tip}">${es.icon} ${isAr ? es.nameAr : es.nameEn} (${es.count}/4)</span>`;
+        });
+        const synPills = syn.list.map((sy) => `<span class="syn-pill" style="border-color:${sy.color};color:${sy.color}" title="${isAr ? sy.descAr : sy.descEn}">${sy.icon} ${isAr ? sy.nameAr : sy.nameEn}</span>`);
+        const allPills = [...setPills, ...synPills];
+        if (!allPills.length) return '';
+        return '<div class="syn-pills-row">' + allPills.join('') + '</div>';
       })()}
 
       <div class="dock-actions-row">
@@ -508,6 +516,7 @@ export class GarageUI {
         <div style="display:flex;gap:6px">
           <button class="btn-3d btn-3d-cyan btn-3d-compact" id="btn-auto-equip">⚡ ${t('autoEquipBest')}</button>
           <button class="btn-3d btn-3d-purple btn-3d-compact" id="btn-garage-cosmetics">🎨 ${t('cosmeticsTitle')}</button>
+          <button class="btn-3d btn-3d-gold btn-3d-compact" id="btn-garage-chips">\ud83e\udde9 ${getLang() !== 'en' ? '\u0627\u0644\u0634\u0631\u0627\u0626\u062d' : 'Chips'} (${Object.values(loadChipsState().equipped || {}).filter(Boolean).length}/3)</button>
         </div>
         <div class="tier-pills">
           ${tiers.map((tr) => `<button class="tier-pill ${this.tierFilter === tr.id ? 'active' : ''}" data-tier="${tr.id}">${tr.label}</button>`).join('')}
@@ -533,6 +542,7 @@ export class GarageUI {
     });
 
     document.getElementById('btn-garage-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
+    document.getElementById('btn-garage-chips')?.addEventListener('click', () => d2MetaUI.openChipsModal(() => this.refresh()));
     document.getElementById('btn-auto-equip')?.addEventListener('click', async () => {
       await api.autoEquipBest();
       this.selectedItemId = api.player?.equipped?.[this.slot] || this.selectedItemId;

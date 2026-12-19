@@ -15,6 +15,12 @@ import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 import { haptics } from '../core/haptics.js';
 import { Crate3DRitual } from '../engine3d/crate_3d.js';
+import {
+  CHIP_SLOTS, TACTICAL_CHIPS_9, TACTICAL_CHIP_MAP,
+  loadChipsState, equipTacticalChip, unlockTacticalChip,
+  loadPityState, addCardShards, applyCratePityAndShards,
+  loadWeeklyMarketState, markWeeklyMarketBought, getWeeklyMarketOffers
+} from '../config/tactical_chips_sets.js';
 
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
 
@@ -114,6 +120,10 @@ class D2MetaUI {
         <div class="ab-chip"><span>⚡ ${isAr ? 'توربو' : 'NITRO'}</span><strong dir="ltr">+${stats.nitroPct}%</strong></div>
         <div class="ab-chip"><span>🎯 ${isAr ? 'ضربة' : 'ULT'}</span><strong dir="ltr">+${stats.ultPct}%</strong></div>
       </div>
+      ${(() => {
+      const pSt = loadPityState();
+      return `<div class="v430-quick-bar"><span>\ud83d\udc8e ${isAr ? '\u0634\u0638\u0627\u064a\u0627 \u0627\u0644\u0645\u0642\u0627\u064a\u0636\u0629' : 'Exchange Shards'}: <strong class="cyan" dir="ltr">${fmtNum(pSt.shards)}</strong></span><button type="button" class="btn-3d btn-3d-gold btn-3d-compact" id="btn-album-open-market">\ud83d\udd04 ${isAr ? '\u0633\u0648\u0642 \u0627\u0644\u0645\u0642\u0627\u064a\u0636\u0629' : 'Weekly Market'}</button></div>`;
+    })()}
       <div class="d2-pills-row">${setTabsHtml}</div>
       <div class="album-sets-list">${setsHtml}</div>
     `;
@@ -134,6 +144,10 @@ class D2MetaUI {
         this.openCrateSelector();
       };
     }
+    document.getElementById('btn-album-open-market')?.addEventListener('click', () => {
+      this.closeAlbumModal();
+      this.openWeeklyMarketModal();
+    });
     const btnClose = document.getElementById('btn-album-close');
     if (btnClose) {
       btnClose.textContent = t('close');
@@ -191,12 +205,35 @@ class D2MetaUI {
 
     wrap.innerHTML = `
       <div class="crate-bal-strip">${t('yourCoinsLbl')}: <strong class="gold" dir="ltr">${fmtNum(coins)}</strong> ${t('coinUnit')}</div>
+      ${(() => {
+        const pst = loadPityState();
+        const rPct = Math.min(100, Math.round((pst.sinceRare / 10) * 100));
+        const lPct = Math.min(100, Math.round((pst.sinceLeg / 30) * 100));
+        return `<div class="pity-strip-box">
+          <div class="pity-row">
+            <span>\ud83c\udfaf ${isAr ? '\u0636\u0645\u0627\u0646 \u0646\u0627\u062f\u0631' : 'Rare Pity'} <strong class="cyan" dir="ltr">${pst.sinceRare}/10</strong></span>
+            <span>\ud83d\udc51 ${isAr ? '\u0636\u0645\u0627\u0646 \u0623\u0633\u0637\u0648\u0631\u064a' : 'Legend Pity'} <strong class="gold" dir="ltr">${pst.sinceLeg}/30</strong></span>
+          </div>
+          <div class="pity-bars">
+            <div class="pity-track"><div class="pity-fill cyan" style="width:${rPct}%"></div></div>
+            <div class="pity-track"><div class="pity-fill gold" style="width:${lPct}%"></div></div>
+          </div>
+          <div class="pity-foot">
+            <span>\ud83d\udc8e ${isAr ? '\u0634\u0638\u0627\u064a\u0627' : 'Shards'}: <strong class="cyan" dir="ltr">${fmtNum(pst.shards)}</strong></span>
+            <button type="button" class="btn-3d btn-3d-purple btn-3d-compact" id="btn-crate-open-market">\ud83d\udd04 ${isAr ? '\u0633\u0648\u0642 \u0627\u0644\u0645\u0642\u0627\u064a\u0636\u0629' : 'Weekly Market'}</button>
+          </div>
+        </div>`;
+      })()}
       <div id="crate-toast" class="form-msg"></div>
       <div class="crate-pick-grid">${cardsHtml}</div>
     `;
 
     wrap.querySelectorAll('[data-open-crate]').forEach((btn) => {
       btn.addEventListener('click', () => this.launchCrateRitual(btn.dataset.openCrate));
+    });
+    document.getElementById('btn-crate-open-market')?.addEventListener('click', () => {
+      this.closeCrateModal();
+      this.openWeeklyMarketModal();
     });
 
     const btnClose = document.getElementById('btn-crate-close');
@@ -226,6 +263,18 @@ class D2MetaUI {
     let rollResult = null;
     try {
       rollResult = await api.openCrate(crateId);
+      if (rollResult) {
+        const pityRes = applyCratePityAndShards(rollResult, api.player?.bonusCards || {});
+        rollResult.cards = pityRes.cards;
+        rollResult.pityTriggered = pityRes.pityTriggered;
+        rollResult.shardsGained = pityRes.shardsGained;
+        if (pityRes.pityTriggered && pityRes.cards?.[0] && api.player) {
+          const pc = pityRes.cards[0];
+          const pClone = structuredClone(api.player);
+          pClone.bonusCards = { ...(pClone.bonusCards || {}), [pc.id]: { level: pc.newLevel, unlockedAt: Date.now() } };
+          api._savePlayer?.(pClone);
+        }
+      }
     } catch (err) {
       this.crateBusy = false;
       const msg = document.getElementById('crate-toast');
@@ -299,6 +348,8 @@ class D2MetaUI {
           <div class="reveal-summary-row">
             <span class="gold" dir="ltr">🪙 +${fmtNum(rollResult.totalCoinsBack || rollResult.bonusCoins || 0)} ${t('coinUnit')}</span>
             ${rollResult.bonusInstant > 0 ? `<span class="cyan">⚡ +${rollResult.bonusInstant} ${t('shopInstantTitle')}</span>` : ''}
+          ${rollResult.shardsGained > 0 ? `<span class="cyan" dir="ltr">\ud83d\udc8e +${rollResult.shardsGained} ${isAr ? '\u0634\u0638\u0627\u064a\u0627' : 'Shards'}</span>` : ''}
+          ${rollResult.pityTriggered ? `<span class="gold">\u2728 ${isAr ? '\u0636\u0645\u0627\u0646 \u0627\u0644\u062d\u0638!' : 'PITY GUARANTEED!'}</span>` : ''}
           </div>
         `;
 
@@ -352,6 +403,230 @@ class D2MetaUI {
 
   closeCosmeticsModal() {
     document.getElementById('modal-cosmetics')?.classList.add('hidden');
+  }
+
+  // ==========================================================================
+  // 4. v4.3.0 DYNAMIC OVERLAY HUB (3-SLOT TACTICAL CHIPS + WEEKLY MARKET)
+  // ==========================================================================
+  _ensureV430Modal() {
+    let modal = document.getElementById('modal-v430-hub');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modal-v430-hub';
+      modal.className = 'modal-backdrop hidden';
+      modal.innerHTML = `
+        <div class="modal-card modal-card-wide">
+          <div class="modal-head">
+            <h3 id="v430-hub-title"></h3>
+            <button type="button" class="btn-3d btn-3d-dark btn-3d-compact" id="btn-v430-hub-close">\u2715</button>
+          </div>
+          <div id="v430-hub-body" class="v430-hub-body"></div>
+        </div>`;
+      document.body.appendChild(modal);
+      document.getElementById('btn-v430-hub-close')?.addEventListener('click', () => modal.classList.add('hidden'));
+    }
+    return modal;
+  }
+
+  openChipsModal(onChanged = null) {
+    const modal = this._ensureV430Modal();
+    audio.playClick();
+    this._renderChipsModal(onChanged);
+    modal.classList.remove('hidden');
+  }
+
+  _renderChipsModal(onChanged = null) {
+    const isAr = getLang() !== 'en';
+    const titleEl = document.getElementById('v430-hub-title');
+    const body = document.getElementById('v430-hub-body');
+    if (!body) return;
+    if (titleEl) titleEl.textContent = isAr ? '\ud83e\udde9 \u0627\u0644\u0634\u0631\u0627\u0626\u062d \u0627\u0644\u062a\u0643\u062a\u064a\u0643\u064a\u0629 (3 \u062e\u0627\u0646\u0627\u062a)' : '\ud83e\udde9 Tactical Chips (3 Slots)';
+
+    const st = loadChipsState();
+    const pitySt = loadPityState();
+    const coins = Number(api.player?.coins || 0);
+
+    const slotsHtml = CHIP_SLOTS.map((sl) => {
+      const eqId = st.equipped?.[sl.id];
+      const eqChip = eqId ? TACTICAL_CHIP_MAP.get(eqId) : null;
+      const list = TACTICAL_CHIPS_9.filter((c) => c.slot === sl.id);
+      const cards = list.map((ch) => {
+        const owned = st.owned.includes(ch.id);
+        const eq = eqId === ch.id;
+        return `
+          <div class="chip-card ${eq ? 'equipped' : ''} ${owned ? 'owned' : 'locked'}" style="--chcol:${ch.color}">
+            <div class="cc-head">
+              <span class="cc-ico">${ch.icon}</span>
+              <strong>${isAr ? ch.nameAr : ch.nameEn}</strong>
+            </div>
+            <div class="cc-desc">${isAr ? ch.descAr : ch.descEn}</div>
+            <div class="cc-actions">
+              ${owned
+                ? `<button type="button" class="btn-3d btn-3d-compact ${eq ? 'btn-3d-green' : 'btn-3d-cyan'}" data-chip-equip="${ch.id}" ${eq ? 'disabled' : ''}>${eq ? '\u2713 ' + t('equipped') : t('equip')}</button>`
+                : `<button type="button" class="btn-3d btn-3d-compact btn-3d-gold" data-chip-buy-coin="${ch.id}">\ud83e\ude99 ${fmtNum(ch.coinPrice)}</button>
+                   <button type="button" class="btn-3d btn-3d-compact btn-3d-purple" data-chip-buy-shard="${ch.id}">\ud83d\udc8e ${ch.shardPrice}</button>`
+              }
+            </div>
+          </div>`;
+      }).join('');
+      return `
+        <div class="chip-slot-sec">
+          <div class="chip-slot-head" style="border-color:${sl.color}">
+            <span>${sl.icon} <strong>${isAr ? sl.nameAr : sl.nameEn}</strong></span>
+            <span class="cyan">${eqChip ? (isAr ? eqChip.nameAr : eqChip.nameEn) : '---'}</span>
+          </div>
+          <div class="chip-grid">${cards}</div>
+        </div>`;
+    }).join('');
+
+    body.innerHTML = `
+      <div class="v430-bal-row">
+        <span>\ud83e\ude99 <strong class="gold" dir="ltr">${fmtNum(coins)}</strong></span>
+        <span>\ud83d\udc8e <strong class="cyan" dir="ltr">${fmtNum(pitySt.shards)}</strong></span>
+        <button type="button" class="btn-3d btn-3d-purple btn-3d-compact" id="btn-chips-go-market">\ud83d\udd04 ${isAr ? '\u0633\u0648\u0642 \u0627\u0644\u0645\u0642\u0627\u064a\u0636\u0629' : 'Market'}</button>
+      </div>
+      <div id="v430-hub-toast" class="form-msg"></div>
+      ${slotsHtml}`;
+
+    const toast = (msg, ok = false) => {
+      const el = document.getElementById('v430-hub-toast');
+      if (el) { el.className = 'form-msg ' + (ok ? 'ok' : 'err'); el.textContent = msg; }
+    };
+
+    document.getElementById('btn-chips-go-market')?.addEventListener('click', () => this.openWeeklyMarketModal());
+
+    body.querySelectorAll('[data-chip-equip]').forEach((b) => {
+      b.addEventListener('click', () => {
+        equipTacticalChip(b.dataset.chipEquip);
+        audio.playCoin();
+        haptics.light();
+        this._renderChipsModal(onChanged);
+        onChanged?.();
+      });
+    });
+
+    body.querySelectorAll('[data-chip-buy-coin]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const ch = TACTICAL_CHIP_MAP.get(b.dataset.chipBuyCoin);
+        if (!ch) return;
+        if ((api.player?.coins || 0) < ch.coinPrice) { toast(t('notEnoughCoins'), false); return; }
+        const pClone = structuredClone(api.player);
+        pClone.coins = Math.max(0, Number(pClone.coins || 0) - ch.coinPrice);
+        api._savePlayer?.(pClone);
+        unlockTacticalChip(ch.id);
+        audio.playUpgrade();
+        haptics.success();
+        this._renderChipsModal(onChanged);
+        toast(isAr ? '\u2713 \u062a\u0645 \u0641\u062a\u062d \u0648\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0634\u0631\u064a\u062d\u0629!' : '\u2713 Chip Unlocked & Equipped!', true);
+        onChanged?.();
+      });
+    });
+
+    body.querySelectorAll('[data-chip-buy-shard]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const ch = TACTICAL_CHIP_MAP.get(b.dataset.chipBuyShard);
+        if (!ch) return;
+        if (loadPityState().shards < ch.shardPrice) {
+          toast(isAr ? '\u0634\u0638\u0627\u064a\u0627 \u063a\u064a\u0631 \u0643\u0627\u0641\u064a\u0629 \u2014 \u0627\u0641\u062a\u062d \u0627\u0644\u0635\u0646\u0627\u062f\u064a\u0642 \u0644\u062c\u0645\u0639 \u0627\u0644\u0634\u0638\u0627\u064a\u0627!' : 'Not enough Shards -- open crates to earn Shards!', false);
+          return;
+        }
+        addCardShards(-ch.shardPrice);
+        unlockTacticalChip(ch.id);
+        audio.playUpgrade();
+        haptics.success();
+        this._renderChipsModal(onChanged);
+        toast(isAr ? '\u2713 \u062a\u0645 \u0627\u0633\u062a\u0628\u062f\u0627\u0644 \u0627\u0644\u0634\u0631\u064a\u062d\u0629 \u0648\u062a\u0631\u0643\u064a\u0628\u0647\u0627!' : '\u2713 Chip Exchanged & Equipped!', true);
+        onChanged?.();
+      });
+    });
+  }
+
+  openWeeklyMarketModal() {
+    const modal = this._ensureV430Modal();
+    audio.playClick();
+    this._renderWeeklyMarket();
+    modal.classList.remove('hidden');
+  }
+
+  _renderWeeklyMarket() {
+    const isAr = getLang() !== 'en';
+    const titleEl = document.getElementById('v430-hub-title');
+    const body = document.getElementById('v430-hub-body');
+    if (!body) return;
+    if (titleEl) titleEl.textContent = isAr ? '\ud83d\udd04 \u0633\u0648\u0642 \u0627\u0644\u0645\u0642\u0627\u064a\u0636\u0629 \u0627\u0644\u0623\u0633\u0628\u0648\u0639\u064a' : '\ud83d\udd04 Weekly Exchange Market';
+
+    const nowMs = api.getTrustedNowMs ? api.getTrustedNowMs() : Date.now();
+    const { weekKey, offers } = getWeeklyMarketOffers(nowMs);
+    const mSt = loadWeeklyMarketState(nowMs);
+    const pitySt = loadPityState();
+    const chipSt = loadChipsState();
+
+    const cardsHtml = offers.map((of) => {
+      const done = Boolean(mSt.bought[of.id]) || (of.kind === 'chip' && chipSt.owned.includes(of.targetId));
+      const canBuy = !done && pitySt.shards >= of.shardCost;
+      const badge = of.kind === 'card'
+        ? (isAr ? (CARD_RARITY_META[of.card.rarity]?.labelAr || '') : (CARD_RARITY_META[of.card.rarity]?.labelEn || ''))
+        : (of.kind === 'chip' ? (isAr ? '\u0634\u0631\u064a\u062d\u0629 \u062a\u0643\u062a\u064a\u0643\u064a\u0629' : 'Tactical Chip') : (isAr ? '\u0625\u0645\u062f\u0627\u062f' : 'Supply'));
+      const sub = of.kind === 'card'
+        ? (isAr ? ('\u0628\u0637\u0627\u0642\u0629 \u0623\u0644\u0628\u0648\u0645 +' + Math.round(of.card.val * 100) + '%') : ('Album Card +' + Math.round(of.card.val * 100) + '%'))
+        : (of.kind === 'chip' ? (isAr ? of.chip.descAr : of.chip.descEn) : (isAr ? '\u0634\u062d\u0646 \u0641\u0648\u0631\u064a \u0644\u0644\u0636\u0631\u0628\u0629 \u0627\u0644\u062e\u0627\u0635\u0629' : 'Instant Ult Charges'));
+      const ico = of.kind === 'card' ? of.card.icon : (of.kind === 'chip' ? of.chip.icon : '\u26a1');
+      const col = of.kind === 'card' ? (CARD_RARITY_META[of.card.rarity]?.color || '#38bdf8') : (of.kind === 'chip' ? of.chip.color : '#facc15');
+      return `
+        <div class="mkt-card ${done ? 'bought' : ''}" style="--mcol:${col}">
+          <div class="mc-top"><span class="mc-badge">${badge}</span><span class="mc-ico">${ico}</span></div>
+          <div class="mc-name">${isAr ? of.labelAr : of.labelEn}</div>
+          <div class="mc-sub">${sub}</div>
+          <button type="button" class="btn-3d btn-3d-compact ${done ? 'btn-3d-dark' : (canBuy ? 'btn-3d-gold' : 'btn-3d-purple')}" data-mkt-buy="${of.id}" ${done ? 'disabled' : ''}>
+            ${done ? ('\u2713 ' + (isAr ? '\u062a\u0645 \u0627\u0644\u0627\u0633\u062a\u0628\u062f\u0627\u0644' : 'Claimed')) : ('\ud83d\udc8e ' + of.shardCost)}
+          </button>
+        </div>`;
+    }).join('');
+
+    body.innerHTML = `
+      <div class="v430-bal-row">
+        <span>\ud83d\udc8e ${isAr ? '\u0631\u0635\u064a\u062f \u0627\u0644\u0634\u0638\u0627\u064a\u0627' : 'Your Shards'}: <strong class="cyan" dir="ltr">${fmtNum(pitySt.shards)}</strong></span>
+        <span class="muted" dir="ltr">${weekKey}</span>
+      </div>
+      <div class="mkt-hint">${isAr ? '\u0627\u0633\u062a\u0628\u062f\u0644 \u0634\u0638\u0627\u064a\u0627 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062a \u0627\u0644\u0645\u0643\u0631\u0631\u0629 \u0628\u0628\u0637\u0627\u0642\u0627\u062a \u0645\u062d\u062f\u062f\u0629 \u0623\u0648 \u0634\u0631\u0627\u0626\u062d \u062a\u0643\u062a\u064a\u0643\u064a\u0629 \u0643\u0644 \u0623\u0633\u0628\u0648\u0639!' : 'Trade duplicate card shards for guaranteed target cards or Tactical Chips every week!'}</div>
+      <div id="v430-hub-toast" class="form-msg"></div>
+      <div class="mkt-grid">${cardsHtml}</div>`;
+
+    const toast = (msg, ok = false) => {
+      const el = document.getElementById('v430-hub-toast');
+      if (el) { el.className = 'form-msg ' + (ok ? 'ok' : 'err'); el.textContent = msg; }
+    };
+
+    body.querySelectorAll('[data-mkt-buy]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const of = offers.find((x) => x.id === b.dataset.mktBuy);
+        if (!of) return;
+        if (loadPityState().shards < of.shardCost) {
+          toast(isAr ? '\u0634\u0638\u0627\u064a\u0627 \u063a\u064a\u0631 \u0643\u0627\u0641\u064a\u0629!' : 'Not enough Shards!', false);
+          return;
+        }
+        addCardShards(-of.shardCost);
+        markWeeklyMarketBought(of.id, nowMs);
+        if (of.kind === 'card' && api.player) {
+          const pClone = structuredClone(api.player);
+          pClone.bonusCards = pClone.bonusCards || {};
+          const prevRaw = pClone.bonusCards[of.targetId];
+          const prevLv = typeof prevRaw === 'number' ? prevRaw : Number(prevRaw?.level || 0);
+          pClone.bonusCards[of.targetId] = { level: Math.min(5, prevLv + 1), unlockedAt: prevRaw?.unlockedAt || Date.now() };
+          api._savePlayer?.(pClone);
+        } else if (of.kind === 'chip') {
+          unlockTacticalChip(of.targetId);
+        } else if (of.kind === 'instant' && api.player) {
+          const pClone = structuredClone(api.player);
+          pClone.instantCharges = Math.max(0, Number(pClone.instantCharges || 0)) + (of.qty || 2);
+          api._savePlayer?.(pClone);
+        }
+        audio.playUpgrade();
+        haptics.success();
+        this._renderWeeklyMarket();
+        toast(isAr ? '\u2713 \u062a\u0645\u062a \u0627\u0644\u0645\u0642\u0627\u064a\u0636\u0629 \u0628\u0646\u062c\u0627\u062d!' : '\u2713 Exchange Complete!', true);
+      });
+    });
   }
 
   renderCosmetics() {
