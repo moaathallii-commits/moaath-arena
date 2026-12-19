@@ -18,6 +18,7 @@ import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyPr
 import { Weather3D } from './weather_3d.js';
 import { getDifficultyConfig, pickChoreographedWave } from '../config/waves_choreographed.js';
 import { computeActiveChipBuffs, computeElementalSetBonuses } from '../config/tactical_chips_sets.js';
+import { getCommanderReplyToBoss } from '../config/story_cinematics.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
@@ -1590,6 +1591,17 @@ export class Game3D {
       phase: 'enrage',
       text: this._getBossTaunt(b.cfg.id, 'enrage')
     });
+    if (this.loadout?.commander && !this.isPrologue) {
+      const replyCmd = this.loadout.commander;
+      const replyBossId = b.cfg?.id || '';
+      setTimeout(() => {
+        if (!this.running || this.paused || !this.boss?.active) return;
+        const isArR = document.documentElement.lang !== 'en';
+        const replyTxt = getCommanderReplyToBoss(replyCmd.id, replyBossId, 'enrage', isArR);
+        audio.speakCommander?.(replyCmd, 'ready');
+        bus.emit('comms:show', { commander: replyCmd, text: replyTxt });
+      }, 2900);
+    }
   }
 
   _damageBossSplash(totalDmg, colorHex = 0xfacc15) {
@@ -3894,6 +3906,17 @@ export class Game3D {
           b.pendingIntroTaunt = false;
           audio.speakBoss(b.cfg.id, 'intro');
           bus.emit('boss:dialogue', { boss: b.cfg, phase: 'intro', text: this._getBossTaunt(b.cfg.id, 'intro') });
+        if (this.loadout?.commander && !this.isPrologue) {
+          const replyCmd = this.loadout.commander;
+          const replyBossId = b.cfg?.id || '';
+          setTimeout(() => {
+            if (!this.running || this.paused || !this.boss?.active) return;
+            const isArR = document.documentElement.lang !== 'en';
+            const replyTxt = getCommanderReplyToBoss(replyCmd.id, replyBossId, 'intro', isArR);
+            audio.speakCommander?.(replyCmd, 'ready');
+            bus.emit('comms:show', { commander: replyCmd, text: replyTxt });
+          }, 3400);
+        }
         }
       }
       return;

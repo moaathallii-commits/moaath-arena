@@ -1002,3 +1002,100 @@
   margin-bottom: 8px;
   text-align: center;
 }
+
+
+/* v4.4.0 Story Cinematics & Weekly Clan Wars */
+@keyframes ieKenBurns {
+  0%   { transform: scale(1.00) translateY(0px); }
+  100% { transform: scale(1.10) translateY(-8px); }
+}
+.cin-art-zoom {
+  animation: ieKenBurns 3.4s ease-out forwards;
+}
+.cin-progress-bars {
+  position: absolute;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.cin-seg {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+  overflow: hidden;
+}
+.cin-seg.done span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #facc15;
+}
+@keyframes ieCinFill {
+  0%   { width: 0%; }
+  100% { width: 100%; }
+}
+.cin-seg.active span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #facc15);
+  animation: ieCinFill 2.9s linear forwards;
+}
+.btn-arc-cin-play {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.16);
+  color: #fef08a;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.cw-war-box {
+  background: rgba(10, 18, 38, 0.90);
+  border: 1px solid rgba(250, 204, 21, 0.40);
+  border-radius: 12px;
+  padding: 9px 10px;
+  margin: 10px 0;
+}
+.cw-war-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.cw-podium-note {
+  font-size: 9.5px;
+  color: #fde68a;
+  margin-bottom: 7px;
+  text-align: center;
+}
+.cw-ms-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cw-ms-chip {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  border-radius: 9px;
+  padding: 6px 8px;
+}
+.cw-ms-chip.ready {
+  border-color: #facc15;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.25);
+}
+.cw-ms-chip.done { opacity: 0.6; }
+.cw-ms-top, .cw-ms-bot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+}
+.cw-ms-bot { margin-top: 4px; }

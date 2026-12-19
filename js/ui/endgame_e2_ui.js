@@ -15,6 +15,8 @@ import {
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 import { haptics } from '../core/haptics.js';
+import { CLAN_WAR_MILESTONES, buildClanWarBoard, claimClanWarMilestone } from '../config/clan_wars_v440.js';
+import { addCardShards } from '../config/tactical_chips_sets.js';
 
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
 
@@ -363,7 +365,38 @@ class EndgameE2UI {
           </button>
         </div>
 
-        <div class="e2-sec-lbl">👥 ${isAr ? 'أبطال العشيرة' : 'Clan Roster'}</div>
+        ${(() => {
+        const war = buildClanWarBoard(myClan, api.getTrustedNowMs ? api.getTrustedNowMs() : Date.now());
+        const warRows = war.list.map((c, idx) => `
+          <div class="e2-lb-row ${c.isMe ? 'me' : ''}">
+            <span class="e2-lb-rank" dir="ltr">#${idx + 1}</span>
+            <div class="e2-lb-name"><strong>${c.emblem} [${c.tag}] ${c.name}</strong></div>
+            <span class="e2-lb-score ${c.isMe ? 'gold' : 'cyan'}" dir="ltr">${fmtNum(c.warPts)} pt</span>
+          </div>`).join('');
+        const msRows = CLAN_WAR_MILESTONES.map((ms) => {
+          const done = Boolean(war.warState.claimedMilestones[ms.id]);
+          const ready = !done && war.warState.personalPts >= ms.target;
+          return `
+            <div class="cw-ms-chip ${done ? 'done' : (ready ? 'ready' : '')}">
+              <div class="cw-ms-top"><strong>${isAr ? ms.labelAr : ms.labelEn}</strong><span dir="ltr">${fmtNum(Math.min(war.warState.personalPts, ms.target))}/${fmtNum(ms.target)}</span></div>
+              <div class="cw-ms-bot">
+                <span class="gold" dir="ltr">\ud83e\ude99 +${ms.coins} \u2022 \ud83d\udc8e +${ms.shards}</span>
+                <button type="button" class="btn-3d btn-3d-compact ${done ? 'btn-3d-dark' : (ready ? 'btn-3d-gold' : 'btn-3d-dark')}" data-cw-claim="${ms.id}" ${ready ? '' : 'disabled'}>${done ? '\u2713' : (ready ? (isAr ? '\u0627\u0633\u062a\u0644\u0627\u0645' : 'Claim') : '\ud83d\udd12')}</button>
+              </div>
+            </div>`;
+        }).join('');
+        return `
+          <div class="cw-war-box">
+            <div class="cw-war-head">
+              <strong class="gold">\u2694\ufe0f ${isAr ? '\u062d\u0631\u0628 \u0627\u0644\u0639\u0634\u0627\u0626\u0631 \u0627\u0644\u0623\u0633\u0628\u0648\u0639\u064a\u0629' : 'Weekly Clan War'}</strong>
+              <span class="cyan" dir="ltr">\u23f3 ${war.countdown.days}d ${war.countdown.hours}h \u2022 #${war.myRank}</span>
+            </div>
+            <div class="cw-podium-note">${isAr ? '#1: +250 \u0639\u0645\u0644\u0629 +35 \ud83d\udc8e \u2022 #2: +150 +20 \ud83d\udc8e \u2022 #3: +80 +10 \ud83d\udc8e' : '#1: +250 +35\ud83d\udc8e \u2022 #2: +150 +20\ud83d\udc8e \u2022 #3: +80 +10\ud83d\udc8e'}</div>
+            <div class="e2-lb-list" style="margin-bottom:8px">${warRows}</div>
+            <div class="cw-ms-grid">${msRows}</div>
+          </div>`;
+      })()}
+      <div class="e2-sec-lbl">👥 ${isAr ? 'أبطال العشيرة' : 'Clan Roster'}</div>
         <div class="e2-lb-list">${membersHtml || `<div class="panel-sub">${isAr ? 'أنت قائد العشيرة!' : 'You lead this clan!'}</div>`}</div>
       `;
     }
@@ -528,6 +561,25 @@ class EndgameE2UI {
         await this._refreshClans();
         this.render();
       } catch { /* ignore */ }
+    });
+
+    body.querySelectorAll('[data-cw-claim]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        try {
+          const res = claimClanWarMilestone(btn.dataset.cwClaim, api.getTrustedNowMs ? api.getTrustedNowMs() : Date.now());
+          if (res?.milestone) {
+            addCardShards(res.milestone.shards);
+            if (api.player) {
+              const pClone = structuredClone(api.player);
+              pClone.coins = Math.max(0, Number(pClone.coins || 0)) + res.milestone.coins;
+              api._savePlayer?.(pClone);
+            }
+            audio.playUpgrade();
+            haptics.success();
+            this.render();
+          }
+        } catch {}
+      });
     });
 
     body.querySelector('#btn-clan-claim-weekly')?.addEventListener('click', async () => {

@@ -9,6 +9,8 @@ import { DAILY_MISSIONS, getSeasonProgress, getDailyMissionState, getSyriaDayKey
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 import { haptics } from '../core/haptics.js';
+import { recordClanWarRun } from '../config/clan_wars_v440.js';
+import { openVictoryShareModal } from './victory_share_card.js';
 
 const RING_CIRCUMFERENCE = 2 * Math.PI * 30;
 const fmtNum = (n) => Number(n || 0).toLocaleString('en-US');
@@ -412,6 +414,7 @@ export class HudUI {
     const isRaid = runRes.mode === 'raid';
     const isAr = getLang() !== 'en';
     const victory = !isEndless && Boolean(runRes.victory);
+    if (!isRefresh && runRes && !runRes._cwRecorded) { runRes._cwRecorded = true; recordClanWarRun(runRes, api.getTrustedNowMs ? api.getTrustedNowMs() : Date.now()); }
     const stars = victory ? Math.max(1, Math.min(3, Number(runRes.stars || 2))) : 0;
 
     const titleEl = document.getElementById('result-title');
@@ -545,7 +548,8 @@ export class HudUI {
           const doneMissions = DAILY_MISSIONS.filter((mi) => Boolean(dm.claimed[mi.id]) || Number(dm.progress[mi.id] || 0) >= mi.target).length;
           const readyToClaim = DAILY_MISSIONS.filter((mi) => !dm.claimed[mi.id] && Number(dm.progress[mi.id] || 0) >= mi.target).length;
           return `
-            <div class="res-liveops-card">
+            ${(victory || isEndless) ? `<button type="button" class="btn-3d btn-3d-purple" id="btn-res-share-card" style="width:100%;margin:6px 0">\ud83d\udce4 ${isAr ? '\u0645\u0634\u0627\u0631\u0643\u0629 \u0628\u0637\u0627\u0642\u0629 \u0627\u0644\u0627\u0646\u062a\u0635\u0627\u0631 (HD)' : 'Share Victory Card (HD)'}</button>` : ''}
+      <div class="res-liveops-card">
               <div class="rlc-head">
                 <span class="gold">🏆 ${t('loTabPass')} • ${t('levelShort')} <span dir="ltr">${nextTier}/${sp.maxTier}</span></span>
                 <span class="cyan" dir="ltr">+${xpGain} XP</span>
@@ -569,6 +573,9 @@ export class HudUI {
         if (el) el.textContent = `+${fmtNum(val)}`;
         if (p < 1) requestAnimationFrame(rollStep);
       }
+      document.getElementById('btn-res-share-card')?.addEventListener('click', () => {
+        openVictoryShareModal(runRes, total);
+      });
       document.getElementById('btn-res-claim-missions')?.addEventListener('click', async (ev) => {
         const btn = ev.currentTarget;
         btn.disabled = true;
