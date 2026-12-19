@@ -13,8 +13,16 @@
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
-  p3d_01_ballistic_gold:  'assets/sprites/projectiles_aaa/p3d_01_ballistic_gold.webp',
-  p3d_02_sniper_rail:     'assets/sprites/projectiles_aaa/p3d_02_sniper_rail.webp',
+  p3d_01_ballistic_gold: 'assets/sprites/projectiles/proj_01_chrono_lance.webp',
+  p3d_02_sniper_rail: 'assets/sprites/projectiles/proj_10_railgun_slug.webp',
+  p3d_03_fire_phoenix: 'assets/sprites/projectiles/proj_04_phoenix_lance.webp',
+  p3d_04_cryo_crystal: 'assets/sprites/projectiles/proj_02_cryo_comet.webp',
+  p3d_05_volt_arc: 'assets/sprites/projectiles/proj_06_chain_lightning.webp',
+  p3d_06_acid_venom: 'assets/sprites/projectiles/proj_08_bio_acid.webp',
+  p3d_07_plasma_star: 'assets/sprites/projectiles/proj_03_plasma_saw.webp',
+  p3d_08_sonic_wave: 'assets/sprites/projectiles/proj_07_sonic_wave.webp',
+  p3d_09_void_crescent: 'assets/sprites/projectiles/proj_11_dark_crescent.webp',
+  p3d_10_omega_celestial: 'assets/sprites/projectiles/proj_12_immortal_blade.webp',
   proj_01_chrono_lance: 'assets/sprites/projectiles/proj_01_chrono_lance.webp',
   proj_02_cryo_comet: 'assets/sprites/projectiles/proj_02_cryo_comet.webp',
   proj_03_plasma_saw: 'assets/sprites/projectiles/proj_03_plasma_saw.webp',
@@ -29,15 +37,7 @@ const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   proj_12_immortal_blade: 'assets/sprites/projectiles/proj_12_immortal_blade.webp',
   proj_13_cryo_storm: 'assets/sprites/projectiles/proj_13_cryo_storm.webp',
   proj_14_cluster_fire: 'assets/sprites/projectiles/proj_14_cluster_fire.webp',
-  proj_15_quantum_pulse: 'assets/sprites/projectiles/proj_15_quantum_pulse.webp',
-  p3d_03_fire_phoenix:    'assets/sprites/projectiles_aaa/p3d_03_fire_phoenix.webp',
-  p3d_04_cryo_crystal:    'assets/sprites/projectiles_aaa/p3d_04_cryo_crystal.webp',
-  p3d_05_volt_arc:        'assets/sprites/projectiles_aaa/p3d_05_volt_arc.webp',
-  p3d_06_acid_venom:      'assets/sprites/projectiles_aaa/p3d_06_acid_venom.webp',
-  p3d_07_plasma_star:     'assets/sprites/projectiles_aaa/p3d_07_plasma_star.webp',
-  p3d_08_sonic_wave:      'assets/sprites/projectiles_aaa/p3d_08_sonic_wave.webp',
-  p3d_09_void_crescent:   'assets/sprites/projectiles_aaa/p3d_09_void_crescent.webp',
-  p3d_10_omega_celestial: 'assets/sprites/projectiles_aaa/p3d_10_omega_celestial.webp'
+  proj_15_quantum_pulse: 'assets/sprites/projectiles/proj_15_quantum_pulse.webp'
 });
 
 const ENEMY_PROJ_SPRITE_PATHS = Object.freeze({
@@ -1400,55 +1400,30 @@ export class Vfx3D {
 
     const mat = getAAAProjectileMaterial(spriteKey);
     const ready = Boolean(mat && mat.userData.ready);
-    slot.spin = 0;
+    const isSpinningAAA = spriteKey === 'proj_03_plasma_saw' || spriteKey === 'proj_05_void_vortex' || spriteKey === 'p3d_07_plasma_star';
+    slot.spin = isSpinningAAA ? 11.5 : 0;
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
-    slot.spriteMesh.rotation.set(0, 0, 0);
+    // All 15 new AAA proj_*.webp sprites are drawn pointing straight UP;
+    // rotateY(-PI/2) cancels boltPlaneGeo.rotateY(+PI/2) so nose points straight FORWARD (-Z)!
+    slot.spriteMesh.rotation.set(0, -Math.PI / 2, 0);
 
-    const useSideRocket3D = Boolean(slot.missile3DGroup && kind === 'side' && (spriteKey === 'p3d_01_ballistic_gold' || spriteKey === 'p3d_03_fire_phoenix'));
-    const useNeedle3D = Boolean(slot.needleGroup && spriteKey === 'p3d_01_ballistic_gold' && (kind === 'primary' || kind === 'drone'));
-    const useCryo3D = Boolean(slot.cryoGroup && spriteKey === 'p3d_04_cryo_crystal' && (kind === 'primary' || kind === 'drone'));
     if (slot.cryoGroup) slot.cryoGroup.visible = false;
-    if (useCryo3D) {
-      slot.spriteMesh.visible = false;
-      slot.coreMesh.visible = false;
-      if (slot.needleGroup) slot.needleGroup.visible = false;
-      slot.cryoGroup.visible = true;
-      const cs = (kind === 'drone' ? scale * 0.85 : scale * 1.12);
-      slot.baseScale = cs;
-      slot.mesh.scale.set(cs, cs, cs * stretchZ);
-    } else if (useSideRocket3D) {
-      slot.spriteMesh.visible = false;
-      slot.coreMesh.visible = false;
-      slot.missile3DGroup.visible = true;
-      slot.mNoseMat.color.setHex(colorHex || 0xf43f5e);
-      slot.mFlameMat.color.setHex(spriteKey === 'p3d_03_fire_phoenix' ? 0xff5500 : 0xffb703);
-      const ms = scale * 0.96;
-      slot.baseScale = ms;
-      slot.mesh.scale.set(ms, ms, ms);
-    } else if (useNeedle3D) {
-      slot.spriteMesh.visible = false;
-      slot.coreMesh.visible = false;
-      slot.needleGroup.visible = true;
-      const gCol = kind === 'drone' ? 0x00f0ff : (colorHex || 0xff9d00);
-      const tCol = kind === 'drone' ? 0x0284c7 : 0xff4d00;
-      slot.nGlowMat.color.setHex(gCol);
-      slot.nTailMat.color.setHex(tCol);
-      const ns = kind === 'drone' ? scale * 0.85 : scale * 1.05;
-      slot.baseScale = ns;
-      slot.mesh.scale.set(ns, ns, ns * stretchZ);
-    } else if (ready) {
-      if (slot.needleGroup) slot.needleGroup.visible = false;
-      if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
+    if (slot.needleGroup) slot.needleGroup.visible = false;
+    if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
+
+    if (ready) {
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
       slot.coreMesh.visible = false;
-      const s = kind === 'drone' ? scale * 0.80 : scale;
+      const s = kind === 'drone' ? scale * 0.86 : (kind === 'side' ? scale * 0.94 : scale);
       slot.baseScale = s;
-      const isRail = spriteKey === 'p3d_02_sniper_rail';
-      slot.mesh.scale.set(isRail ? s * 0.72 : s, s, isRail ? s * stretchZ * 1.40 : s * stretchZ);
+      const isRail = spriteKey === 'proj_10_railgun_slug' || spriteKey === 'p3d_02_sniper_rail';
+      const isWide = spriteKey === 'proj_07_sonic_wave' || spriteKey === 'proj_11_dark_crescent' || spriteKey === 'p3d_08_sonic_wave' || spriteKey === 'p3d_09_void_crescent';
+      const sx = isRail ? s * 0.86 : (isWide ? s * 1.16 : s);
+      const sz = isRail ? s * stretchZ * 1.32 : (isSpinningAAA ? s * 0.96 : s * stretchZ * 1.12);
+      slot.mesh.scale.set(sx, s, sz);
     } else {
-      if (slot.needleGroup) slot.needleGroup.visible = false;
       slot.spriteMesh.visible = false;
       slot.coreMesh.visible = true;
       slot.coreMesh.material = this._getBasicMat(colorHex);
@@ -1457,11 +1432,10 @@ export class Vfx3D {
 
     if (launchBoost) this.spawnSmoke(x, y, z + 0.35, false, 0.52);
     slot.mesh.visible = true;
-    // v254_evo25_applied
+    // v3.9.7: Preserve new 15 AAA sprites cleanly without legacy weaponCore override!
     const arg0 = arguments[0] || {};
     const evoMajor = Number(arg0.evoMajor || 0), evoSub = Number(arg0.evoSub || 0);
     slot.evoMajor = evoMajor; slot.evoSub = evoSub;
-    if (arg0.weaponId && kind === 'primary') { const wc = getWeaponCoreMaterial(arg0.weaponId); if (wc && wc.userData.ready && slot.spriteMesh) { slot.spriteMesh.material = wc; slot.spriteMesh.visible = true; } }
     if (kind === 'side') slot.mesh.scale.multiplyScalar(0.90); else if (kind === 'drone') slot.mesh.scale.multiplyScalar(0.82);
     if (slot.evoAuraRing && slot.evoAuraMat) {
       const showAura = kind === 'primary' && (evoSub >= 1 || evoMajor >= 4); slot.evoAuraRing.visible = showAura;
@@ -1961,7 +1935,6 @@ export class Vfx3D {
       }
 
       p.mesh.position.set(p.x, p.y, p.z);
-      if (p.friendly && (p.spriteKey === 'proj_03_plasma_saw' || p.spriteKey === 'proj_05_void_vortex') && p.spriteMesh) { p.spriteMesh.rotation.z += 11.5 * stepDt; }
 
       if (p.friendly && p.kind === 'overcharge') {
         if (p.eatBullets) {
@@ -1989,7 +1962,7 @@ export class Vfx3D {
         const wGrow = Math.min(2.45, 0.92 + p.age * p.expandRate);
         p.mesh.scale.x = p.baseScale * wGrow;
         p.extraRx = 0.58 * wGrow;
-        if (p.spriteKey === 'p3d_08_sonic_wave') {
+        if (p.spriteKey === 'proj_07_sonic_wave' || p.spriteKey === 'p3d_08_sonic_wave') {
           for (const ep of this._enemyPool) {
             if (!ep.active) continue;
             if (Math.abs(ep.x - p.x) < 1.35 * wGrow && Math.abs(ep.z - p.z) < 1.45) {
@@ -2019,18 +1992,18 @@ export class Vfx3D {
           } else if (!p.isShard && (p.waveAmp > 0 || p.homing || p.ricochet)) {
             p.trailCd = 0.045;
               this.spawnTrailRibbon(p.x, p.y, p.z + 0.55, p.mesh.rotation.y, p.colorHex, 0.55, 1.05, 0.12);
-            } else if (!p.isShard && p.spriteKey === 'p3d_02_sniper_rail') {
+            } else if (!p.isShard && (p.spriteKey === 'proj_10_railgun_slug' || p.spriteKey === 'p3d_02_sniper_rail')) {
             p.trailCd = 0.048;
             this.spawnImpactRing(p.x, p.y, p.z + 0.45, p.colorHex, 0.62);
             this.spawnTrailRibbon(p.x, p.y, p.z + 0.75, p.mesh.rotation.y, p.colorHex, 0.48, 1.85, 0.14);
-          } else if (!p.isShard && p.spriteKey === 'p3d_05_volt_arc') {
+          } else if (!p.isShard && (p.spriteKey === 'proj_06_chain_lightning' || p.spriteKey === 'p3d_05_volt_arc')) {
             p.trailCd = 0.055;
             this.spawnSparks(p.x, p.y, p.z + 0.35, 0x22d3ee, 1);
             this.spawnTrailRibbon(p.x, p.y, p.z + 0.5, p.mesh.rotation.y, 0x22d3ee, 0.52, 1.15, 0.10);
-          } else if (!p.isShard && p.spriteKey === 'p3d_08_sonic_wave') {
+          } else if (!p.isShard && (p.spriteKey === 'proj_07_sonic_wave' || p.spriteKey === 'p3d_08_sonic_wave')) {
             p.trailCd = 0.065;
             this.spawnImpactRing(p.x, p.y, p.z, 0x38bdf8, 0.92);
-          } else if (!p.isShard && p.spriteKey === 'p3d_09_void_crescent') {
+          } else if (!p.isShard && (p.spriteKey === 'proj_11_dark_crescent' || p.spriteKey === 'proj_05_void_vortex' || p.spriteKey === 'p3d_09_void_crescent')) {
             p.trailCd = 0.068;
             this.spawnImpactRing(p.x, p.y, p.z, 0xa855f7, 0.84);
           }

@@ -2102,6 +2102,8 @@ export class Game3D {
   }
 
   _spawnPowerup3D(x, z, kind) {
+    // v3.9.7: Hard-ban all 'repair' / health drops across every mode!
+    if (kind === 'repair') kind = Math.random() < 0.55 ? 'nitro' : 'magnet';
     const slot = this._powerupPool.find((p) => !p.inUse);
     if (!slot) return;
     slot.inUse = true;
@@ -4766,7 +4768,7 @@ export class Game3D {
                 }
               }
             }
-            if (this.activeSynergies?.hasThermalShock && (p.chain > 0 || p.spriteKey === 'p3d_05_volt_arc') && (e.slowTimer > 0)) {
+            if (this.activeSynergies?.hasThermalShock && (p.chain > 0 || (p.spriteKey === 'proj_06_chain_lightning' || p.spriteKey === 'p3d_05_volt_arc')) && (e.slowTimer > 0)) {
           const tsBonus = Math.round(dmg * (1.25 - 1));
           if (tsBonus > 0) {
             e.hp -= tsBonus;

@@ -105,14 +105,27 @@ export function openCodexModal(initialTab = 'all') {
   renderModalBody();
 }
 
-export function notifyCodexEncounter(typeKey) {
-  if (!typeKey) return;
-  const unit = CODEX_UNITS.find((u) => u.typeKey === typeKey);
+const _toastQueue = [];
+let _toastBusy = false;
+
+function _isHudBannerBlocking() {
+  for (const id of ['hud-comms-bar', 'hud-boss-dialogue', 'hud-boss-banner']) {
+    const el = document.getElementById(id);
+    if (el && !el.classList.contains('hidden')) return true;
+  }
+  return false;
+}
+
+function _pumpCodexToast() {
+  if (_toastBusy || !_toastQueue.length) return;
+  if (_isHudBannerBlocking()) {
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(_pumpCodexToast, 450);
+    return;
+  }
+  const unit = _toastQueue.shift();
   if (!unit) return;
-  const seen = loadSeen();
-  if (seen.has(unit.id)) return;
-  seen.add(unit.id);
-  saveSeen(seen);
+  _toastBusy = true;
   let toast = document.getElementById('ie-codex-toast');
   if (!toast) {
     toast = document.createElement('div');
@@ -124,13 +137,29 @@ export function notifyCodexEncounter(typeKey) {
   toast.innerHTML = `
     <img src="${unit.img}" alt="" />
     <div>
-      <small>${isAr ? '\ud83d\udcd6 \u0648\u062d\u062f\u0629 \u062c\u062f\u064a\u062f\u0629 \u0641\u064a \u0627\u0644\u0645\u0648\u0633\u0648\u0639\u0629!' : '\ud83d\udcd6 New Codex Entry!'}</small>
+      <small>${isAr ? '\ud83d\udcd6 \u0645\u0648\u0633\u0648\u0639\u0629 \u062c\u062f\u064a\u062f\u0629' : '\ud83d\udcd6 Codex Unlocked'}</small>
       <strong>${isAr ? unit.nameAr : unit.nameEn}</strong>
     </div>
   `;
   toast.classList.remove('hidden');
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+  _toastTimer = setTimeout(() => {
+    toast.classList.add('hidden');
+    _toastBusy = false;
+    if (_toastQueue.length) setTimeout(_pumpCodexToast, 320);
+  }, 2400);
+}
+
+export function notifyCodexEncounter(typeKey) {
+  if (!typeKey) return;
+  const unit = CODEX_UNITS.find((u) => u.typeKey === typeKey);
+  if (!unit) return;
+  const seen = loadSeen();
+  if (seen.has(unit.id)) return;
+  seen.add(unit.id);
+  saveSeen(seen);
+  _toastQueue.push(unit);
+  _pumpCodexToast();
 }
 
 function mountCodexButton() {

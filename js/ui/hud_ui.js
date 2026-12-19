@@ -441,11 +441,15 @@ export class HudUI {
       }
     }
 
-    const clearBonus = serverRes?.stageClearBonus ?? 0;
-    const roadAwarded = serverRes?.roadAwarded ?? runRes.roadCoins;
-    const bossBonus = serverRes?.firstBossBonus ?? 0;
-    const medalBonus = serverRes?.medalBonus ?? 0;
-    const total = serverRes?.totalEarned ?? (clearBonus + roadAwarded + bossBonus + medalBonus);
+    const clearBonus = Math.floor(Number(serverRes?.stageClearBonus ?? 0));
+    const bossBonus = Math.floor(Number(serverRes?.firstBossBonus ?? 0));
+    const medalBonus = Math.floor(Number(serverRes?.medalBonus ?? 0));
+    const rawRoad = Math.floor(Number(serverRes?.roadAwarded ?? runRes.roadCoins ?? 0));
+    const total = serverRes?.totalEarned != null
+      ? Math.floor(Number(serverRes.totalEarned))
+      : (clearBonus + rawRoad + bossBonus + medalBonus);
+    // v3.9.7: Keep road/consolation row strictly consistent with credited totalEarned (zero +9 vs +8!)
+    const roadAwarded = Math.max(0, total - clearBonus - bossBonus - medalBonus);
     const m = runRes.medals || {};
     let medalsHtml = '';
     if (isEndless) {

@@ -131,16 +131,20 @@ export function loadTexture3D(url, options = {}) {
 let _softGlowTex = null;
 export function getSoftGlowTexture() {
   if (_softGlowTex) return _softGlowTex;
+  // v3.9.7: 128x128 smooth radial falloff hitting 0 alpha at r=48 (16px pure transparent margin)
+  // Eliminates any visible glowing square quad borders on road flashes & pickups!
   const c = document.createElement('canvas');
-  c.width = 64; c.height = 64;
+  c.width = 128; c.height = 128;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.35, 'rgba(255,255,255,0.75)');
-  g.addColorStop(0.7, 'rgba(255,255,255,0.18)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.clearRect(0, 0, 128, 128);
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 48);
+  g.addColorStop(0.00, 'rgba(255,255,255,1)');
+  g.addColorStop(0.26, 'rgba(255,255,255,0.68)');
+  g.addColorStop(0.58, 'rgba(255,255,255,0.14)');
+  g.addColorStop(0.84, 'rgba(255,255,255,0.01)');
+  g.addColorStop(1.00, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
+  ctx.fillRect(0, 0, 128, 128);
   _softGlowTex = new THREE.CanvasTexture(c);
   _softGlowTex.colorSpace = THREE.SRGBColorSpace;
   return _softGlowTex;

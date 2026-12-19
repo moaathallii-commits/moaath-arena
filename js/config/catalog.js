@@ -342,13 +342,120 @@ export function resolveDroneRole(item) {
   return DRONE_ROLE_MAP[id] || 'orbiter';
 }
 
+
+// v3.9.7 (#397): Full 15-Projectile AAA Mapping Across All 93 Weapons
+const WEAPON_AAA_SPRITE_V397 = Object.freeze({
+  // 15 Standard Primary
+  wpn_pri_std_01: 'proj_01_chrono_lance',
+  wpn_pri_std_02: 'proj_01_chrono_lance',
+  wpn_pri_std_03: 'proj_04_phoenix_lance',
+  wpn_pri_std_04: 'proj_15_quantum_pulse',
+  wpn_pri_std_05: 'proj_02_cryo_comet',
+  wpn_pri_std_06: 'proj_06_chain_lightning',
+  wpn_pri_std_07: 'proj_10_railgun_slug',
+  wpn_pri_std_08: 'proj_03_plasma_saw',
+  wpn_pri_std_09: 'proj_08_bio_acid',
+  wpn_pri_std_10: 'proj_07_sonic_wave',
+  wpn_pri_std_11: 'proj_10_railgun_slug',
+  wpn_pri_std_12: 'proj_14_cluster_fire',
+  wpn_pri_std_13: 'proj_13_cryo_storm',
+  wpn_pri_std_14: 'proj_06_chain_lightning',
+  wpn_pri_std_15: 'proj_01_chrono_lance',
+  // 10 VIP Primary
+  wpn_pri_vip_01: 'proj_10_railgun_slug',
+  wpn_pri_vip_02: 'proj_06_chain_lightning',
+  wpn_pri_vip_03: 'proj_15_quantum_pulse',
+  wpn_pri_vip_04: 'proj_03_plasma_saw',
+  wpn_pri_vip_05: 'proj_14_cluster_fire',
+  wpn_pri_vip_06: 'proj_13_cryo_storm',
+  wpn_pri_vip_07: 'proj_05_void_vortex',
+  wpn_pri_vip_08: 'proj_10_railgun_slug',
+  wpn_pri_vip_09: 'proj_07_sonic_wave',
+  wpn_pri_vip_10: 'proj_12_immortal_blade',
+  // 6 Legendary Primary
+  wpn_pri_leg_01: 'proj_04_phoenix_lance',
+  wpn_pri_leg_02: 'proj_10_railgun_slug',
+  wpn_pri_leg_03: 'proj_15_quantum_pulse',
+  wpn_pri_leg_04: 'proj_05_void_vortex',
+  wpn_pri_leg_05: 'proj_06_chain_lightning',
+  wpn_pri_leg_06: 'proj_12_immortal_blade',
+  // 15 Standard Side
+  wpn_side_std_01: 'proj_09_cruise_missile',
+  wpn_side_std_02: 'proj_09_cruise_missile',
+  wpn_side_std_03: 'proj_02_cryo_comet',
+  wpn_side_std_04: 'proj_01_chrono_lance',
+  wpn_side_std_05: 'proj_14_cluster_fire',
+  wpn_side_std_06: 'proj_06_chain_lightning',
+  wpn_side_std_07: 'proj_10_railgun_slug',
+  wpn_side_std_08: 'proj_03_plasma_saw',
+  wpn_side_std_09: 'proj_08_bio_acid',
+  wpn_side_std_10: 'proj_07_sonic_wave',
+  wpn_side_std_11: 'proj_10_railgun_slug',
+  wpn_side_std_12: 'proj_13_cryo_storm',
+  wpn_side_std_13: 'proj_09_cruise_missile',
+  wpn_side_std_14: 'proj_06_chain_lightning',
+  wpn_side_std_15: 'proj_04_phoenix_lance',
+  // 10 VIP Side
+  wpn_side_vip_01: 'proj_09_cruise_missile',
+  wpn_side_vip_02: 'proj_06_chain_lightning',
+  wpn_side_vip_03: 'proj_14_cluster_fire',
+  wpn_side_vip_04: 'proj_13_cryo_storm',
+  wpn_side_vip_05: 'proj_15_quantum_pulse',
+  wpn_side_vip_06: 'proj_03_plasma_saw',
+  wpn_side_vip_07: 'proj_07_sonic_wave',
+  wpn_side_vip_08: 'proj_11_dark_crescent',
+  wpn_side_vip_09: 'proj_08_bio_acid',
+  wpn_side_vip_10: 'proj_12_immortal_blade',
+  // 6 Legendary Side
+  wpn_side_leg_01: 'proj_09_cruise_missile',
+  wpn_side_leg_02: 'proj_05_void_vortex',
+  wpn_side_leg_03: 'proj_12_immortal_blade',
+  wpn_side_leg_04: 'proj_04_phoenix_lance',
+  wpn_side_leg_05: 'proj_06_chain_lightning',
+  wpn_side_leg_06: 'proj_12_immortal_blade',
+  // 15 Standard Drones
+  drn_std_01: 'proj_01_chrono_lance',
+  drn_std_02: 'proj_10_railgun_slug',
+  drn_std_03: 'proj_02_cryo_comet',
+  drn_std_04: 'proj_06_chain_lightning',
+  drn_std_05: 'proj_04_phoenix_lance',
+  drn_std_06: 'proj_07_sonic_wave',
+  drn_std_07: 'proj_03_plasma_saw',
+  drn_std_08: 'proj_08_bio_acid',
+  drn_std_09: 'proj_07_sonic_wave',
+  drn_std_10: 'proj_10_railgun_slug',
+  drn_std_11: 'proj_10_railgun_slug',
+  drn_std_12: 'proj_06_chain_lightning',
+  drn_std_13: 'proj_01_chrono_lance',
+  drn_std_14: 'proj_06_chain_lightning',
+  drn_std_15: 'proj_14_cluster_fire',
+  // 10 VIP Drones
+  drn_vip_01: 'proj_12_immortal_blade',
+  drn_vip_02: 'proj_09_cruise_missile',
+  drn_vip_03: 'proj_15_quantum_pulse',
+  drn_vip_04: 'proj_08_bio_acid',
+  drn_vip_05: 'proj_10_railgun_slug',
+  drn_vip_06: 'proj_05_void_vortex',
+  drn_vip_07: 'proj_03_plasma_saw',
+  drn_vip_08: 'proj_13_cryo_storm',
+  drn_vip_09: 'proj_15_quantum_pulse',
+  drn_vip_10: 'proj_12_immortal_blade',
+  // 6 Legendary Drones
+  drn_leg_01: 'proj_04_phoenix_lance',
+  drn_leg_02: 'proj_15_quantum_pulse',
+  drn_leg_03: 'proj_12_immortal_blade',
+  drn_leg_04: 'proj_06_chain_lightning',
+  drn_leg_05: 'proj_05_void_vortex',
+  drn_leg_06: 'proj_12_immortal_blade'
+});
+
 export function getWeaponProfile(item) {
   if (!item) return { fam: 'ballistic', spr: 'p3d_01_ballistic_gold', cad: 'balanced', col: '#f59e0b', perkAr: '', perkEn: '' };
   const raw = PRIMARY_IDENTITY[item.id] || SIDE_IDENTITY[item.id] || DRONE_IDENTITY[item.id];
   const fam = raw?.fam || item.vfxFamily || 'ballistic';
   return {
     fam,
-    spr: raw?.spr || FAMILY_DEFAULT_SPRITE[fam] || 'p3d_01_ballistic_gold',
+    spr: WEAPON_AAA_SPRITE_V397[item.id] || raw?.spr || FAMILY_DEFAULT_SPRITE[fam] || 'proj_01_chrono_lance',
     cad: raw?.cad || (item.slot === 'side' ? 'heavy' : 'balanced'),
     col: raw?.col || FAMILY_COLORS[fam] || '#f59e0b',
     mode: raw?.mode || 'projectile',
