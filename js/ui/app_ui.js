@@ -9,6 +9,7 @@ import { assetStreamer } from '../core/asset_streamer.js';
 import { t, toggleLang, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
 import { calcUpgradeCost } from '../config/catalog.js';
+import { DIFFICULTY_TIERS, getDifficultyConfig, getStageDifficultyUnlock, recordDifficultyClear } from '../config/waves_choreographed.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
@@ -45,6 +46,7 @@ export class AppUI {
     this.activeTab = 'home';
     this.selectedStage = 1;
     this.highestUnlockedSeen = 1;
+    this.selectedDifficulty = 'normal';
     this.viewChapter = 1;
     this.authMode = 'register';
     this.hangarRenderer = null;
@@ -383,10 +385,12 @@ export class AppUI {
 
         ${(() => {
           const myCp = calcPlayerCombatPower(p);
-          const recCp = calcRecommendedStageCP(this.selectedStage);
-          const rd = getCpReadiness(myCp, recCp);
-          const isAr = document.documentElement.lang !== 'en';
-          return `<div id="home-cp-bar-main" class="cp-compare-bar ${rd.status}">
+          this._syncDifficultyForStage(p);
+        const diffCfg = getDifficultyConfig(this.selectedDifficulty);
+        const recCp = Math.round(calcRecommendedStageCP(this.selectedStage) * (diffCfg.cpMult || 1));
+        const rd = getCpReadiness(myCp, recCp);
+        const isAr = document.documentElement.lang !== 'en';
+        return this._renderDifficultyStrip(p) + `<div id="home-cp-bar-main" class="cp-compare-bar ${rd.status}">
             <span class="cp-nums">⚡ ${isAr ? 'قوتك' : 'CP'} <strong class="cyan" dir="ltr">${myCp.toLocaleString('en-US')}</strong> / <span dir="ltr">${recCp.toLocaleString('en-US')}</span></span>
             <span class="cp-status-tag" style="color:${rd.color}">${isAr ? rd.labelAr : rd.labelEn}</span>
           </div>`;
@@ -440,6 +444,32 @@ export class AppUI {
     });
   }
 
+  _syncDifficultyForStage(p, stageOverride = null) {
+    const stg = stageOverride != null ? stageOverride : this.selectedStage;
+    const unl = getStageDifficultyUnlock(stg, p || api.player);
+    if (this.selectedDifficulty === 'nightmare' && !unl.nightmare) {
+      this.selectedDifficulty = unl.heroic ? 'heroic' : 'normal';
+    } else if (this.selectedDifficulty === 'heroic' && !unl.heroic) {
+      this.selectedDifficulty = 'normal';
+    }
+    return unl;
+  }
+
+  _renderDifficultyStrip(p) {
+    const unl = this._syncDifficultyForStage(p);
+    const isAr = document.documentElement.lang !== 'en';
+    const order = ['normal', 'heroic', 'nightmare'];
+    return '<div class="diff-selector-row">' + order.map((id) => {
+      const df = DIFFICULTY_TIERS[id];
+      const ok = Boolean(unl[id]);
+      const active = this.selectedDifficulty === id;
+      const done = Boolean(unl.cleared[id]);
+      const bonusTxt = df.coinMult > 1 ? (' +' + Math.round((df.coinMult - 1) * 100) + '%') : '';
+      const lbl = (isAr ? df.nameAr : df.nameEn) + bonusTxt;
+      return `<button type="button" class="diff-pill ${id} ${active ? 'active' : ''} ${ok ? '' : 'locked'}" data-diff="${id}" ${ok ? '' : 'disabled'}><span>${ok ? df.starsTag : '\ud83d\udd12'} ${lbl}${done ? ' \u2713' : ''}</span></button>`;
+    }).join('') + '</div>';
+  }
+
   _bindChapterCardEvents() {
     const chapters = IE_REGISTRY.getAllChapters();
     const syncStageForViewChapter = () => { const uMax = Math.min(IE_REGISTRY.getMaxCampaignStage(), Math.max(1, api.player?.campaignStage || 1)); const cStart = (this.viewChapter - 1) * STAGES_PER_CHAPTER + 1; if (cStart <= uMax) this.selectedStage = Math.min(this.viewChapter * STAGES_PER_CHAPTER, uMax); };
@@ -454,6 +484,14 @@ export class AppUI {
     });
     document.getElementById('btn-home-story')?.addEventListener('click', () => {
       storyUI.openChapterBriefing(this.viewChapter, null);
+    });
+    document.querySelectorAll('#home-chapter-card [data-diff]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        this.selectedDifficulty = btn.dataset.diff || 'normal';
+        audio.playClick();
+        this._updateChapterCardOnly();
+      });
     });
   }
 
@@ -506,10 +544,12 @@ export class AppUI {
         </div>
         ${(() => {
           const myCp = calcPlayerCombatPower(p);
-          const recCp = calcRecommendedStageCP(this.selectedStage);
-          const rd = getCpReadiness(myCp, recCp);
-          const isAr = document.documentElement.lang !== 'en';
-          return `<div id="home-cp-bar-dyn" class="cp-compare-bar ${rd.status}">
+          this._syncDifficultyForStage(p);
+        const diffCfg = getDifficultyConfig(this.selectedDifficulty);
+        const recCp = Math.round(calcRecommendedStageCP(this.selectedStage) * (diffCfg.cpMult || 1));
+        const rd = getCpReadiness(myCp, recCp);
+        const isAr = document.documentElement.lang !== 'en';
+        return this._renderDifficultyStrip(p) + `<div id="home-cp-bar-dyn" class="cp-compare-bar ${rd.status}">
             <span class="cp-nums">⚡ ${isAr ? 'قوتك' : 'CP'} <strong class="cyan" dir="ltr">${myCp.toLocaleString('en-US')}</strong> / <span dir="ltr">${recCp.toLocaleString('en-US')}</span></span>
             <span class="cp-status-tag" style="color:${rd.color}">${isAr ? rd.labelAr : rd.labelEn}</span>
           </div>`;
@@ -518,7 +558,9 @@ export class AppUI {
     `;
     const lBtn = document.getElementById('btn-launch-stage');
     if (lBtn) {
-      lBtn.innerHTML = `<span class="btn-sweep"></span><span class="launch-play-tri">▶</span><span>${t('playNow')} — ${t('stageLabel')} ${this.selectedStage}</span>`;
+      const dCfgBtn = getDifficultyConfig(this.selectedDifficulty);
+      const dSuffix = this.selectedDifficulty !== 'normal' ? (' \u2022 ' + dCfgBtn.starsTag + ' ' + (document.documentElement.lang !== 'en' ? dCfgBtn.nameAr : dCfgBtn.nameEn)) : '';
+      lBtn.innerHTML = `<span class="btn-sweep"></span><span class="launch-play-tri">\u25b6</span><span>${t('playNow')} \u2014 ${t('stageLabel')} ${this.selectedStage}${dSuffix}</span>`;
     }
     this._bindChapterCardEvents();
   }
@@ -818,6 +860,8 @@ export class AppUI {
 
   async launchStage(stageNum) {
     if (this._launching) return;
+    this.selectedStage = stageNum;
+    this._syncDifficultyForStage(api.player, stageNum);
     setTimeout(() => { if (this._launching) this._launching = false; }, 4500);
     const eState = api.getEnergyState();
     if (eState.energy < 1) {
@@ -899,8 +943,11 @@ export class AppUI {
     this.game.onRunEnd = (runRes) => {
       const ch = Math.ceil((runRes.stage || 1) / STAGES_PER_CHAPTER);
       const sub = (((runRes.stage || 1) - 1) % STAGES_PER_CHAPTER) + 1;
-      const stageClearBonus = runRes.victory ? Math.round(12 + (ch - 1) * 6 + (sub - 1) * 1.5) : 0;
-      const maxRoadCap = Math.round(22 + ch * 14);
+      const dCfgEnd = getDifficultyConfig(runRes.difficulty || this.selectedDifficulty);
+      if (runRes.victory) recordDifficultyClear(runRes.stage || stageNum, dCfgEnd.id);
+      const baseClear = runRes.victory ? Math.round(12 + (ch - 1) * 6 + (sub - 1) * 1.5) : 0;
+      const stageClearBonus = Math.round(baseClear * (dCfgEnd.coinMult || 1));
+      const maxRoadCap = Math.round((22 + ch * 14) * (dCfgEnd.coinMult || 1));
       const collected = Math.min(maxRoadCap, (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0));
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
       const roadAwarded = runRes.victory ? collected : Math.floor(collected * keepRatio);
@@ -932,7 +979,7 @@ export class AppUI {
     };
     const _cBarDone = document.getElementById('ie-curtain-bar'); if (_cBarDone) _cBarDone.style.width = '100%';
     try {
-      await this.game.startStage(stageNum, api.player, runId);
+      await this.game.startStage(stageNum, api.player, runId, this.selectedDifficulty || 'normal');
       this.hud.show();
     } finally {
       this._hideArenaCurtain();

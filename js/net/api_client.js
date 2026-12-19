@@ -703,10 +703,11 @@ class ApiClient {
       const ch = Math.ceil((payload.stage || 1) / 7);
       const sub = (((payload.stage || 1) - 1) % 7) + 1;
       const collectedRaw = Math.max(0, Math.floor(Number(payload.roadCoins || 0))) + Math.min(20, Math.max(0, Math.floor(Number(payload.nearMissCoins || 0))));
-      const campaignRoadCap = Math.round(22 + ch * 14);
+      const diffMult = payload.difficulty === 'nightmare' ? 2.10 : (payload.difficulty === 'heroic' ? 1.50 : 1.0);
+      const campaignRoadCap = Math.round((22 + ch * 14) * diffMult);
       const collected = Math.min(collectedRaw, campaignRoadCap);
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
-      let stageClearBonus = payload.victory ? Math.round(12 + (ch - 1) * 6 + (sub - 1) * 1.5) : 0;
+      let stageClearBonus = payload.victory ? Math.round((12 + (ch - 1) * 6 + (sub - 1) * 1.5) * diffMult) : 0;
       let roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
       let leagueGain = payload.victory ? (90 + ch * 18) : 20;
       let clanDmgAdd = payload.victory ? 450 : 120;

@@ -259,7 +259,10 @@ export class HudUI {
     this.elHud?.classList.toggle('victory-celeb-mode', Boolean(snap.victoryCelebActive));
 
     if (this.elStageProg) this.elStageProg.style.width = `${(snap.progress * 100).toFixed(1)}%`;
-    if (this.elStageText) this.elStageText.textContent = snap.isPrologue ? 'OMEGA 3D' : (snap.runMode === 'endless' ? `∞ ${fmtNum(snap.meters || 0)}m` : (snap.runMode === 'raid' ? '👹 RAID' : `${t('stageLabel')} ${snap.stage}`));
+    if (this.elStageText) {
+      const dTag = snap.difficulty === 'nightmare' ? ' \u2605\u2605\u2605' : (snap.difficulty === 'heroic' ? ' \u2605\u2605' : '');
+      this.elStageText.textContent = snap.isPrologue ? 'OMEGA 3D' : (snap.runMode === 'endless' ? `\u221e ${fmtNum(snap.meters || 0)}m` : (snap.runMode === 'raid' ? '\ud83d\udc79 RAID' : `${t('stageLabel')} ${snap.stage}${dTag}`));
+    }
     this.elStageSkull?.classList.toggle('hidden', !snap.hasBoss);
     if (this.elCoinsText) { const atCap = snap.roadCoinsCap && snap.roadCoins >= snap.roadCoinsCap; this.elCoinsText.innerHTML = atCap ? (fmtNum(snap.roadCoins) + '<span class="hud-coins-max">MAX</span>') : fmtNum(snap.roadCoins); }
 
@@ -479,6 +482,7 @@ export class HudUI {
     if (detailsEl) {
       detailsEl.innerHTML = `
         ${medalsHtml}
+      ${(runRes.difficulty === 'heroic' || runRes.difficulty === 'nightmare') ? `<div class="res-diff-banner ${runRes.difficulty}">${runRes.difficulty === 'nightmare' ? '\u2605\u2605\u2605 ' + (isAr ? '\u0643\u0627\u0628\u0648\u0633 (+110% \u0645\u0643\u0627\u0641\u0623\u0629)' : 'NIGHTMARE (+110% REWARD)') : '\u2605\u2605 ' + (isAr ? '\u0628\u0637\u0648\u0644\u064a (+50% \u0645\u0643\u0627\u0641\u0623\u0629)' : 'HEROIC (+50% REWARD)')}</div>` : ''}
         ${medalBonus > 0 ? `
         <div class="res-row bonus">
           <span>${t('medalBonusLbl')}</span>

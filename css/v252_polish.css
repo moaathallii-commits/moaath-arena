@@ -821,3 +821,64 @@
   filter: saturate(0.75);
   pointer-events: none !important;
 }
+
+
+/* v4.2.0 3-Tier Difficulty Selector */
+.diff-selector-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 5px;
+}
+.diff-pill {
+  padding: 4px 3px;
+  min-height: 26px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(8, 15, 32, 0.86);
+  color: #cbd5e1;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.diff-pill.normal.active {
+  background: rgba(14, 165, 233, 0.24);
+  border-color: #38bdf8;
+  color: #e0f2fe;
+}
+.diff-pill.heroic.active {
+  background: rgba(245, 158, 11, 0.24);
+  border-color: #f59e0b;
+  color: #fef08a;
+}
+.diff-pill.nightmare.active {
+  background: rgba(244, 63, 94, 0.26);
+  border-color: #f43f5e;
+  color: #fecdd3;
+}
+.diff-pill.locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.res-diff-banner {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 4px 8px;
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.res-diff-banner.heroic {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fef08a;
+}
+.res-diff-banner.nightmare {
+  background: rgba(244, 63, 94, 0.20);
+  border: 1px solid rgba(244, 63, 94, 0.60);
+  color: #fecdd3;
+}

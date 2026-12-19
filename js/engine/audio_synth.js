@@ -257,13 +257,23 @@ class AudioEngine {
   }
 
   _duckMusic(durationSec = 2.0) {
-    if (!this.musicEnabled || !this.musicGain || !this.ctx) return;
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.musicGain.gain.setTargetAtTime(0.13, now, 0.05);
+    if (this.musicEnabled && this.musicGain) {
+      this.musicGain.gain.setTargetAtTime(0.11, now, 0.05);
+    }
+    if (this.sfxEnabled && this.sfxGain) {
+      this.sfxGain.gain.setTargetAtTime(0.56, now, 0.05);
+    }
     if (this.voiceDuckTimer) clearTimeout(this.voiceDuckTimer);
     this.voiceDuckTimer = setTimeout(() => {
-      if (this.musicEnabled && this.musicGain && this.ctx) {
-        this.musicGain.gain.setTargetAtTime(0.30, this.ctx.currentTime, 0.25);
+      if (!this.ctx) return;
+      const tEnd = this.ctx.currentTime;
+      if (this.musicEnabled && this.musicGain) {
+        this.musicGain.gain.setTargetAtTime(0.30, tEnd, 0.25);
+      }
+      if (this.sfxEnabled && this.sfxGain) {
+        this.sfxGain.gain.setTargetAtTime(0.84, tEnd, 0.22);
       }
     }, Math.max(450, Math.round(durationSec * 1000)));
   }
@@ -341,6 +351,43 @@ class AudioEngine {
     }
   }
 
+  setBossPhase(phaseNum = 1) {
+    this.bossPhaseAudio = Math.max(1, Math.min(3, Math.floor(Number(phaseNum) || 1)));
+    if (this.activeMusicSrc && this.ctx && this.activeMusicKey && this.activeMusicKey !== 'bgm_menu') {
+      const rate = this.bossPhaseAudio >= 3 ? 1.14 : (this.bossPhaseAudio === 2 ? 1.09 : 1.04);
+      this.activeMusicSrc.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.25);
+    }
+  }
+
+  playTurretBreak() {
+    this.playExplosion(true);
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      const sub = this.ctx.createOscillator();
+      const sg = this.ctx.createGain();
+      sub.type = 'sawtooth';
+      sub.frequency.setValueAtTime(165, now);
+      sub.frequency.exponentialRampToValueAtTime(38, now + 0.34);
+      sg.gain.setValueAtTime(0.001, now);
+      sg.gain.linearRampToValueAtTime(0.24, now + 0.015);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      sub.connect(sg); sg.connect(this.sfxGain);
+      sub.start(now); sub.stop(now + 0.38);
+
+      const clank = this.ctx.createOscillator();
+      const cg = this.ctx.createGain();
+      clank.type = 'triangle';
+      clank.frequency.setValueAtTime(1420, now + 0.02);
+      clank.frequency.exponentialRampToValueAtTime(320, now + 0.19);
+      cg.gain.setValueAtTime(0.001, now + 0.02);
+      cg.gain.linearRampToValueAtTime(0.14, now + 0.03);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+      clank.connect(cg); cg.connect(this.sfxGain);
+      clank.start(now + 0.02); clank.stop(now + 0.22);
+    } catch {}
+  }
+
   stopCombatMusic() {
     this._stopMusicNode();
     this.stopEngine();
@@ -410,20 +457,93 @@ class AudioEngine {
 
   playClick() { this._playSfx('click', 0.45, 1.0, 0.04); }
 
-  playShot(patternId = 1, familyId = '') {
+  _playWeaponSignatureLayer(fam = 'ballistic', cadence = 'balanced', evoRank = 0) {
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      const evoPitch = 1 + Math.min(5, Math.max(0, Number(evoRank) || 0)) * 0.025;
+      const heavyBoost = (cadence === 'heavy' || cadence === 'sniper') ? 1.25 : 1.0;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      let dur = 0.058;
+      let peak = 0.062 * heavyBoost;
+      if (fam === 'ballistic') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(195 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(58, now + 0.048);
+        dur = 0.052; peak = 0.072 * heavyBoost;
+      } else if (fam === 'incendiary') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(92, now + 0.075);
+        dur = 0.078; peak = 0.055 * heavyBoost;
+      } else if (fam === 'cryo') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1520 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(2180 * evoPitch, now + 0.065);
+        dur = 0.068; peak = 0.048 * heavyBoost;
+      } else if (fam === 'volt') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(940 * evoPitch, now);
+        osc.frequency.setValueAtTime(1680 * evoPitch, now + 0.018);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.062);
+        dur = 0.066; peak = 0.056 * heavyBoost;
+      } else if (fam === 'laser') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(760 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(540 * evoPitch, now + 0.075);
+        dur = 0.080; peak = 0.045;
+      } else if (fam === 'plasma') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(480 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(210 * evoPitch, now + 0.072);
+        dur = 0.076; peak = 0.062 * heavyBoost;
+      } else if (fam === 'bio_acid') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(540 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(185, now + 0.072);
+        dur = 0.076; peak = 0.058 * heavyBoost;
+      } else if (fam === 'sonic') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(165 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(44, now + 0.088);
+        dur = 0.092; peak = 0.095 * heavyBoost;
+      } else if (fam === 'void') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(86, now + 0.085);
+        dur = 0.090; peak = 0.080 * heavyBoost;
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(660 * evoPitch, now);
+        osc.frequency.exponentialRampToValueAtTime(990 * evoPitch, now + 0.078);
+        dur = 0.082; peak = 0.062 * heavyBoost;
+      }
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(Math.min(0.12, peak), now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    } catch {}
+  }
+
+  playShot(patternId = 1, familyId = '', cadence = 'balanced', evoRank = 0) {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastShotAt < 110) return;
+    if (now - this.lastShotAt < 105) return;
     this.lastShotAt = now;
 
     const famIdx = Math.max(0, Math.min(9, Math.floor((Math.max(1, patternId) - 1) / 10)));
     const fam = familyId || FAMILY_BY_INDEX[famIdx] || 'ballistic';
     const key = `wpn_${fam}`;
-    // Fatigue-free rapid shooter mixing: sits crisp & punchy underneath voices & explosions!
-    const vol = fam === 'ballistic' ? 0.24 : ((fam === 'laser' || fam === 'incendiary') ? 0.26 : 0.30);
-    if (!this._playSfx(key, vol, 1.0, 0.07)) {
-      this._playSfx('wpn_ballistic', 0.24, 1.0, 0.07);
+    const vol = fam === 'ballistic' ? 0.22 : ((fam === 'laser' || fam === 'incendiary') ? 0.24 : 0.27);
+    const rateShift = 1.0 + Math.min(5, Math.max(0, Number(evoRank) || 0)) * 0.018;
+    if (!this._playSfx(key, vol, rateShift, 0.06)) {
+      this._playSfx('wpn_ballistic', 0.22, rateShift, 0.06);
     }
+    this._playWeaponSignatureLayer(fam, cadence, evoRank);
   }
 
   playSideShot() { this._playSfx('missile', 0.28, 1.04, 0.07); }
@@ -746,7 +866,7 @@ class AudioEngine {
       this.musicFilter.frequency.setTargetAtTime(targetHz, now, 0.14);
     }
     if (this.activeMusicSrc && this.activeMusicKey && this.activeMusicKey !== 'bgm_menu') {
-      const baseRate = bossActive ? 1.05 : 1.0;
+      const baseRate = bossActive ? (this.bossPhaseAudio >= 3 ? 1.13 : (this.bossPhaseAudio === 2 ? 1.08 : 1.04)) : 1.0;
       const feverBoost = Math.min(0.07, tier * 0.016) + (boostTunnel ? 0.04 : 0);
       const targetRate = slowMo ? 0.84 : (baseRate + feverBoost);
       this.activeMusicSrc.playbackRate.setTargetAtTime(targetRate, now, 0.22);

@@ -16,6 +16,7 @@ import { animateModularEvo3D } from './evo_25_modular.js';
 import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, buildWreckMesh3D, animateDrone3D } from './vehicle_3d_factory.js';
 import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyProjectileKey, isContinuousLaserWeapon, preloadOverchargeSprite } from './vfx_3d.js';
 import { Weather3D } from './weather_3d.js';
+import { getDifficultyConfig, pickChoreographedWave } from '../config/waves_choreographed.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
@@ -345,7 +346,7 @@ export class Game3D {
     // Run state
     this.running = false; this.paused = false; this.rafId = 0; this.lastTs = 0;
     this.isPrologue = false; this.prologueTimer = 0; this.prologueUltPrompted = false; this.prologueBossElapsed = 0;
-      this.runMode = 'campaign'; this.raidBossId = null; this.endlessBiomeIdx = 1; this.nextEndlessBiomeAt = 2500; this.nextEndlessBossAt = 5000; this.endlessBossKills = 0; this.boostTunnelTimer = 0; this.skillNormalized = false;
+      this.runMode = 'campaign'; this.difficulty = 'normal'; this.diffCfg = getDifficultyConfig('normal'); this._lastWaveId = ''; this.raidBossId = null; this.endlessBiomeIdx = 1; this.nextEndlessBiomeAt = 2500; this.nextEndlessBossAt = 5000; this.endlessBossKills = 0; this.boostTunnelTimer = 0; this.skillNormalized = false;
     this.stage = 1; this.chapterCfg = null;
     this.meters = 0; this.targetMeters = 3750;
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
@@ -759,10 +760,13 @@ export class Game3D {
     this.onPrologueEnd?.({ skipped: true });
   }
 
-  async startStage(stageNum, playerState, runId = '') {
+  async startStage(stageNum, playerState, runId = '', difficulty = 'normal') {
     this.isPrologue = false;
     this.skillNormalized = false;
     this.runMode = 'campaign';
+    this.difficulty = (difficulty === 'heroic' || difficulty === 'nightmare') ? difficulty : 'normal';
+    this.diffCfg = getDifficultyConfig(this.difficulty);
+    this._lastWaveId = '';
     this.raidBossId = null;
     this.stage = Math.max(1, Math.min(IE_REGISTRY.getMaxCampaignStage(), Number(stageNum) || 1));
     const chapterNum = Math.ceil(this.stage / STAGES_PER_CHAPTER);
@@ -824,7 +828,7 @@ export class Game3D {
   async startEndless(playerState, runId = '', skillMode = false) {
     this.isPrologue = false;
     this.skillNormalized = Boolean(skillMode);
-    this.runMode = 'endless';
+    this.runMode = 'endless'; this.difficulty = 'normal'; this.diffCfg = getDifficultyConfig('normal'); this._lastWaveId = '';
     this.raidBossId = null;
     this.stage = 1;
     this.endlessBiomeIdx = 1;
@@ -889,7 +893,7 @@ export class Game3D {
     const rbCfg = RAID_BOSS_MAP.get(raidBossId) || RAID_BOSS_MAP.get('raid_boss_01_ignis');
     this.isPrologue = false;
     this.skillNormalized = false;
-    this.runMode = 'raid';
+    this.runMode = 'raid'; this.difficulty = 'normal'; this.diffCfg = getDifficultyConfig('normal'); this._lastWaveId = '';
     this.raidBossId = rbCfg.id;
     this.stage = Math.max(1, rbCfg.tier * 7);
     const arenaCh = rbCfg.arenaChapter || 14;
@@ -1508,9 +1512,11 @@ export class Game3D {
     const wx = b.x + (rigPart ? rigPart.position.x : part.xOff);
     const wz = b.z + (rigPart ? rigPart.position.z : part.zOff);
     this.vfx.spawnExplosion(wx, 1.9, wz, 0xf97316, true);
-    this.vfx.spawnSparks(wx, 2.0, wz, 0xfde047, 8);
+    this.vfx.spawnDebrisBurst?.(wx, 2.0, wz, 0xf97316, 8);
+    this.vfx.spawnImpactRing(wx, 2.0, wz, 0xfacc15, 2.4);
+    this.vfx.spawnSparks(wx, 2.0, wz, 0x38bdf8, 10);
     this._addRoadCoins(4);
-    audio.playExplosion(true);
+    audio.playTurretBreak?.();
     haptics.heavy();
     this.hitStopMs = 55;
     this.shakeMs = Math.max(this.shakeMs, 280);
@@ -1533,7 +1539,7 @@ export class Game3D {
     // Check transition to Phase 2 (Core Exposed + Sweeping Laser + Protective Bullet-Clear Shockwave!)
     if (!b.leftTurret.alive && !b.rightTurret.alive && b.phaseNum < 2) {
       b.phaseNum = 2;
-      b.core.shieldActive = false;
+      b.core.shieldActive = false; audio.setBossPhase?.(2);
       if (b.rig.coreShieldMesh) b.rig.coreShieldMesh.visible = false;
       if (b.rig.coreReticle?.userData?.mat) {
         b.rig.coreReticle.userData.mat.color.setHex(0xf43f5e);
@@ -1558,7 +1564,7 @@ export class Game3D {
   _triggerBossEnrage(b) {
     if (!b || b.enraged) return;
     b.enraged = true;
-    b.phaseNum = 3;
+    b.phaseNum = 3; audio.setBossPhase?.(3);
     b.rig.glowMat.color.setHex(0xef4444);
     if (b.rig.beamOuterMat) b.rig.beamOuterMat.color.setHex(b.combatProf?.laserOuter || 0xef4444);
     audio.playBossWarning();
@@ -1632,7 +1638,13 @@ export class Game3D {
   }
 
   declineRevive() { this._finishRun(false); }
-  _getRoadCoinsCap() { if (this.runMode === 'endless') return ENDLESS_CONFIG.maxRoadCoinsCap || 120; if (this.runMode === 'raid') return 45; const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage) / STAGES_PER_CHAPTER); return Math.round(22 + ch * 14); }
+  _getRoadCoinsCap() {
+    if (this.runMode === 'endless') return ENDLESS_CONFIG.maxRoadCoinsCap || 120;
+    if (this.runMode === 'raid') return 45;
+    const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage) / STAGES_PER_CHAPTER);
+    const dMult = this.diffCfg?.coinMult || 1.0;
+    return Math.round((22 + ch * 14) * dMult);
+  }
   _getInFlightCoinValue() {
     let sum = 0;
     for (let i = 0; i < this.pickups.length; i++) {
@@ -1739,7 +1751,8 @@ export class Game3D {
 
     const sub = ((Math.max(1, this.stage) - 1) % STAGES_PER_CHAPTER) + 1;
     const hpScale = this.isPrologue ? 2.8 : (this.chapterCfg?.hpScale || 1.0) * (1 + (sub - 1) * 0.09);
-    const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale);
+    const diffHpM = this.runMode === 'campaign' ? (this.diffCfg?.hpMult || 1.0) : 1.0;
+    const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale * diffHpM);
 
     const isRescue = Boolean(spec.rescue);
     const isHostile = !spec.civilian && !isRescue && !spec.destructible && !spec.explosive;
@@ -1755,7 +1768,8 @@ export class Game3D {
         : (this.runMode === 'raid'
           ? (1.15 + Math.max(0, (RAID_BOSS_MAP.get(this.raidBossId)?.tier || 1) - 1) * 0.42)
           : (1 + Math.min(chNum - 1, 13) * 0.34 + Math.max(0, chNum - 14) * 0.16 + (sub - 1) * 0.05)));
-    const scaledDmg = Math.round(spec.dmg * dmgScale);
+    const diffDmgM = this.runMode === 'campaign' ? (this.diffCfg?.dmgMult || 1.0) : 1.0;
+    const scaledDmg = Math.round(spec.dmg * dmgScale * diffDmgM);
 
     if (typeof window !== 'undefined' && !this.isPrologue) window.dispatchEvent(new CustomEvent('ie:codex-seen', { detail: { typeKey } }));
     this.enemies.push({
@@ -1802,103 +1816,30 @@ export class Game3D {
       this._spawnEnemy('bike', 0, -84);
       return;
     }
-    if (this.waveCount % 5 === 0) {
-      const cLane = 1 + (this.waveCount % 2);
-      this._spawnEnemy('loot_truck', cLane, -74);
-      this._spawnEnemy('bike', 0, -84);
-      this._spawnEnemy('bike', 3, -84);
-      return;
-    }
-    // Tactical MLRS Rocket Truck Ambush (Chapter 2+ or Wave 2+!)
-    if (this.waveCount % 4 === 0 && ((this.chapterCfg?.chapter || 1) >= 2 || this.wavePhase >= 2)) {
-      const rLane = 1 + (this.waveCount % 2);
-      this._spawnEnemy('mlrs_truck', rLane, -72);
-      this._spawnEnemy('mine', rLane === 1 ? 3 : 0, -76);
-      this._spawnEnemy('bike', rLane === 1 ? 0 : 3, -82);
-      return;
-    }
 
-    // v2.5.8 (#243): Tactical Coordinated Enemy Formations (Shield Vanguard, Fuel Pincer, Aerial Crossfire, Drone Wedge)
+    // v4.2.0 (#420): 12 Choreographed Tactical Waves with guaranteed fair dodge corridors!
     const chNow = this.chapterCfg?.chapter || 1;
-    const fRoll = Math.random();
-    if (this.waveCount >= 2 && fRoll < 0.14 && chNow >= 2) {
-      const vLane = 1 + (this.waveCount % 2);
-      this._spawnEnemy('shield_carrier', vLane, -66);
-      this._spawnEnemy('car', vLane === 1 ? 0 : 3, -75);
-      this._spawnEnemy('car', vLane === 1 ? 2 : 1, -76);
-      this._spawnEnemy('mine', vLane === 1 ? 3 : 0, -70);
-      return;
+    const allowRescue = this.runMode === 'campaign' && this.rescuesSpawned < 2 && this.waveCount >= 3;
+    const waveDef = pickChoreographedWave({
+      chapter: chNow,
+      wavePhase: this.wavePhase || 1,
+      runMode: this.runMode,
+      difficulty: this.difficulty || 'normal',
+      lastId: this._lastWaveId || '',
+      allowRescue
+    });
+    this._lastWaveId = waveDef.id;
+    const flip = (this.waveCount % 2) === 0;
+    const spawns = waveDef.build(flip);
+    for (const sp of spawns) {
+      this._spawnEnemy(sp.type, sp.lane, sp.z);
     }
-    if (this.waveCount >= 3 && fRoll >= 0.14 && fRoll < 0.27) {
-      const fLane = 1 + (this.waveCount % 2);
-      this._spawnEnemy('fuel_truck', fLane, -68);
-      this._spawnEnemy('bike', fLane === 1 ? 0 : 3, -73);
-      this._spawnEnemy('bike', fLane === 1 ? 2 : 1, -74);
-      if (chNow >= 3) this._spawnEnemy('mortar_truck', fLane === 1 ? 3 : 0, -82);
-      return;
-    }
-    if (this.waveCount >= 3 && fRoll >= 0.27 && fRoll < 0.37 && chNow >= 2) {
-      this._spawnEnemy('heli', 0, -68);
-      this._spawnEnemy('heli', 3, -72);
-      this._spawnEnemy('mine', 1, -74);
-      this._spawnEnemy('mine', 2, -78);
-      return;
-    }
-    if (this.waveCount >= 4 && fRoll >= 0.37 && fRoll < 0.45 && chNow >= 3) {
-      const safeLane = this.waveCount % 4;
-      for (let ln = 0; ln < 4; ln++) {
-        if (ln !== safeLane) this._spawnEnemy('suicide_drone', ln, -66 - Math.abs(ln - 1.5) * 4);
-      }
-      return;
-    }
-
-    const r = Math.random();
-    if (r < 0.24) {
-      // V-Formation Bikes + Explosive Fuel Barrel!
-      this._spawnEnemy('bike', 1, -68);
-      this._spawnEnemy('bike', 2, -68);
-      this._spawnEnemy('barrel', 0, -76);
-    } else if (r < 0.48) {
-      const c1 = Math.floor(Math.random() * 2);
-      this._spawnEnemy('car', c1, -68);
-      this._spawnEnemy('car', c1 + 2, -74);
-      if (this.runMode !== 'raid' && Math.random() < 0.55) this._spawnEnemy('civilian', (c1 + 1) % 4, -84);
-    } else if (r < 0.70) {
-      const gap = Math.floor(Math.random() * 4);
-      const isFuel = this.wavePhase >= 2 || Math.random() < 0.45;
-      this._spawnEnemy(isFuel ? 'fuel_truck' : 'truck', (gap + 2) % 4, -72);
-      this._spawnEnemy(isFuel ? 'car' : 'barrel', (gap + 1) % 4, -74);
-    } else if (r < 0.78 && (this.chapterCfg?.chapter || 1) >= 2) {
-      const chNum = this.chapterCfg?.chapter || 1;
-      const pick = Math.random();
-      if (chNum >= 4 && pick < 0.36) {
-        // Mortar Truck + Escort Shield Carrier (or Car)
-        const ml = 1 + Math.floor(Math.random() * 2);
-        this._spawnEnemy('mortar_truck', ml, -72);
-        this._spawnEnemy(chNum >= 3 ? 'shield_carrier' : 'car', ml === 1 ? 2 : 1, -78);
-      } else if (chNum >= 3 && pick < 0.68) {
-        // Shield Carrier protecting 2 front cars!
-        const sl = 1 + Math.floor(Math.random() * 2);
-        this._spawnEnemy('shield_carrier', sl, -74);
-        this._spawnEnemy('car', sl === 1 ? 0 : 3, -68);
-        this._spawnEnemy('bike', sl === 1 ? 2 : 1, -70);
-      } else {
-        // Suicide Drone Squad + Heli!
-        const dl = Math.floor(Math.random() * 4);
-        this._spawnEnemy('suicide_drone', dl, -68);
-        this._spawnEnemy('suicide_drone', (dl + 2) % 4, -76);
-      }
-    } else if (r < 0.88 && (this.chapterCfg?.chapter || 1) >= 2) {
-      const hl = 1 + Math.floor(Math.random() * 2);
-      this._spawnEnemy('heli', hl, -70);
-      this._spawnEnemy('barrier', hl === 1 ? 3 : 0, -74);
-    } else {
-      const m1 = Math.floor(Math.random() * 4);
-      this._spawnEnemy('mine', m1, -68);
-      this._spawnEnemy('barrier', (m1 + 1) % 4, -74);
-      if (this.runMode !== 'raid') this._spawnEnemy('civilian', (m1 + 2) % 4, -80);
+    if (this.difficulty === 'nightmare' && this.runMode === 'campaign' && (this.waveCount % 2 === 1)) {
+      const flankLane = flip ? 0 : 3;
+      this._spawnEnemy(chNow >= 2 ? 'suicide_drone' : 'bike', flankLane, -90);
     }
   }
+
 
     _resolveBossCombatProfile(bCfg) {
     const id = String(bCfg?.id || '');
@@ -2061,7 +2002,8 @@ export class Game3D {
         : (isEndlessMode
           ? (2.2 + this.endlessBossKills * 1.55)
           : Math.max(2.0, (this.chapterCfg?.hpScale || 1) * 1.98)));
-    const maxHp = this.isPrologue ? 8500 : Math.round((cfg.baseHp || 1350) * scale);
+    const diffBossHp = this.runMode === 'campaign' ? (this.diffCfg?.hpMult || 1.0) : 1.0;
+    const maxHp = this.isPrologue ? 8500 : Math.round((cfg.baseHp || 1350) * scale * diffBossHp);
     const tHp = Math.round(maxHp * 0.28);
     const cHp = Math.max(200, maxHp - tHp * 2);
 
@@ -2084,7 +2026,7 @@ export class Game3D {
       escortTimer: 7.5, shieldHintCd: 0, hitFlashTimer: 0, hitFlashCd: 0, telegraphFired: false
     };
     audio.playBossWarning();
-    audio.setBossMusic(true);
+    audio.setBossMusic(true); audio.setBossPhase?.(1);
     haptics.heavy();
     bus.emit('boss:spawned', { boss: cfg });
     this.boss.pendingIntroTaunt = true;
@@ -2509,7 +2451,7 @@ export class Game3D {
       noDmg: Boolean(victory && this.damageTaken === 0)
     };
     const result = {
-      runId: this.runId, mode: this.runMode, raidBossId: this.raidBossId,
+      runId: this.runId, mode: this.runMode, raidBossId: this.raidBossId, difficulty: this.difficulty || 'normal',
       endlessBossKills: this.endlessBossKills, grazeCount: this.grazeCount || 0, chainKills: this.chainKills || 0, stage: this.stage,
       victory: this.runMode === 'endless' ? false : victory, stars,
       bossDefeated: this.bossDefeated, bossId: this.bossId,
@@ -2893,7 +2835,8 @@ export class Game3D {
       if (this.spawnTimer <= 0) {
         this._queueWave();
         const waveTempo = this.wavePhase === 3 ? 0.82 : (this.wavePhase === 2 ? 0.91 : 1.0);
-        this.spawnTimer = this.isPrologue ? 1.05 : Math.max(0.95, (1.82 - this.stage * 0.032) * waveTempo) + Math.random() * 0.38;
+        const diffTempo = this.runMode === 'campaign' ? (this.diffCfg?.waveTempoMult || 1.0) : 1.0;
+        this.spawnTimer = this.isPrologue ? 1.05 : Math.max(0.76, (1.82 - this.stage * 0.032) * waveTempo * diffTempo) + Math.random() * 0.34;
       }
     }
     this._updateCmdTransform(dt);
@@ -3274,7 +3217,7 @@ export class Game3D {
             this.playerRig.muzzleLight.color.setHex(colHex);
             this.playerRig.muzzleLight.intensity = 3.0;
           }
-          audio.playShot(pat.id);
+          audio.playShot(pat.id, prof.fam, prof.cad, pEvo.evoRank);
 
           // Cosmic Storm #5 fires a bonus giant Sonic Nova Wave every 5th shot!
           let shotSpr = activeSpr;
@@ -3965,8 +3908,9 @@ export class Game3D {
           part.smokeCd = 0.16;
           const wx = b.x + (rigT ? rigT.position.x : part.xOff);
           const wz = b.z + (rigT ? rigT.position.z : part.zOff);
-          this.vfx.spawnSmoke(wx, 2.0, wz, true, 1.05);
-          if (Math.random() < 0.35) this.vfx.spawnSparks(wx, 1.9, wz, 0xf97316, 1);
+          this.vfx.spawnSmoke(wx, 2.0, wz, true, 1.15);
+          if (Math.random() < 0.65) this.vfx.spawnSparks(wx, 1.95, wz, Math.random() < 0.45 ? 0x38bdf8 : 0xf97316, 3);
+          if (Math.random() < 0.35) this.vfx.spawnFlamePuff({ x: wx, y: 1.9, z: wz, vx: (Math.random() - 0.5) * 1.4, vz: 2.5, damage: 0, maxLife: 0.32, endScale: 1.45 });
         }
       }
     }
@@ -3980,12 +3924,13 @@ export class Game3D {
     // v3.9.0 (#390): 50% HP SIGNATURE BOSS SPECIAL ATTACK (ALL 34 BOSSES!)
     // ========================================================================
     const cp = b.combatProf || this._resolveBossCombatProfile(b.cfg);
-    const bDmgScale = this.isPrologue ? 0.5
+    const diffBossDmg = this.runMode === 'campaign' ? (this.diffCfg?.dmgMult || 1.0) : 1.0;
+    const bDmgScale = diffBossDmg * (this.isPrologue ? 0.5
       : (this.runMode === 'raid'
         ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42)
         : (this.runMode === 'endless'
           ? (1.15 + this.endlessBossKills * 0.45)
-          : (1 + Math.min((this.chapterCfg?.chapter || 1) - 1, 13) * 0.34 + Math.max(0, (this.chapterCfg?.chapter || 1) - 14) * 0.16)));
+          : (1 + Math.min((this.chapterCfg?.chapter || 1) - 1, 13) * 0.34 + Math.max(0, (this.chapterCfg?.chapter || 1) - 14) * 0.16))));
 
     if (b.specialBannerTimer > 0) b.specialBannerTimer = Math.max(0, b.specialBannerTimer - dt);
 
@@ -4279,7 +4224,7 @@ export class Game3D {
         }
       } else {
         // Phase 2 & 3: Distinct Signature Pattern per Boss (NOT generic red circles!)
-        b.fireTimer = (b.enraged ? 0.82 : 1.18) * (b.leftDisabled ? 1.24 : 1.0);
+        b.fireTimer = (b.enraged ? 0.82 : 1.18) * (b.leftDisabled ? 1.24 : 1.0) * (this.diffCfg?.bossExtraVolley ? 0.80 : 1.0);
         const patNow = cp.pattern === 'omega_omni'
           ? (['gatling_stream', 'dense_fan', 'long_track_laser'][b.patternCycle % 3])
           : cp.pattern;
