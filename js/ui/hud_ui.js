@@ -73,6 +73,7 @@ export class HudUI {
     bus.on('boss:dialogue', (payload) => this.showBossDialogue(payload));
     bus.on('boss:defeated', () => { this.elBossDialogue?.classList.add('hidden'); this.elBossBanner?.classList.add('hidden'); });
     bus.on('boss:spawned', () => { this.elBossBanner?.classList.add('hidden'); });
+    bus.on('boss:special_banner', () => { this.elBossDialogue?.classList.add('hidden'); this.elCommsBar?.classList.add('hidden'); });
     bus.on('comms:show', (payload) => this.showComms(payload));
   }
 
@@ -213,7 +214,7 @@ export class HudUI {
     document.getElementById('boss-banner-title').textContent = t('bossIncomingTitle');
     document.getElementById('boss-banner-sub').textContent = boss ? localizeName(boss) : t('bossIncomingSub');
     this.elBossBanner.classList.remove('hidden');
-    this.bossBannerTimer = setTimeout(() => this.elBossBanner?.classList.add('hidden'), 2400);
+    this.bossBannerTimer = setTimeout(() => this.elBossBanner?.classList.add('hidden'), 1650);
   }
 
   showBossDialogue({ boss, text }) {
@@ -228,7 +229,7 @@ export class HudUI {
     const txtEl = document.getElementById('boss-dlg-text');
     if (txtEl) txtEl.textContent = text || '';
     this.elBossDialogue.classList.remove('hidden');
-    this.bossDlgTimer = setTimeout(() => this.elBossDialogue?.classList.add('hidden'), 3200);
+    this.bossDlgTimer = setTimeout(() => this.elBossDialogue?.classList.add('hidden'), 2350);
   }
 
   showPause(flag) {

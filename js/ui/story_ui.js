@@ -194,6 +194,7 @@ class StoryUI {
     if (this.viewMode === 'briefing') {
       modal.classList.add('story-fs-mode');
       const cmd = IE_REGISTRY.getCommanderSafe(lore.speaker);
+      if (cmd) audio.speakCommander?.(cmd, 'start');
       const chCfg = this.currentChapter <= playableCount ? IE_REGISTRY.getChapterSafe(this.currentChapter) : null;
       const bossCfg = chCfg ? IE_REGISTRY.getBossSafe(chCfg.bossId) : null;
       const artSrc = ACT_PORTRAIT_ASSETS[arc.num] || ACT_PORTRAIT_ASSETS[1];

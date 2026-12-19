@@ -614,8 +614,8 @@ export class Vfx3D {
     // 1. Pre-allocated High-Contrast NormalBlending Friendly Bolt Pool (120 slots)
     this.projectiles = [];
     this._boltsPool = [];
-    const evoRingGeo = new THREE.RingGeometry(0.42, 0.56, 14); evoRingGeo.rotateX(-Math.PI / 2);
-    const evoBladeGeo = new THREE.PlaneGeometry(0.36, 1.45); evoBladeGeo.rotateX(-Math.PI / 2);
+    const evoRingGeo = new THREE.PlaneGeometry(1.18, 1.18); evoRingGeo.rotateX(-Math.PI / 2);
+    const evoBladeGeo = new THREE.PlaneGeometry(0.01, 0.01); evoBladeGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 160; i++) {
       const grp = new THREE.Group();
       const spriteMesh = new THREE.Mesh(boltPlaneGeo, defaultAAAMat);
@@ -640,7 +640,7 @@ export class Vfx3D {
       cCore.position.z = 0.08;
       cryoGroup.add(cTip, cTail, cCore);
       cryoGroup.visible = false;
-      const evoAuraMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+      const evoAuraMat = new THREE.MeshBasicMaterial({ map: this.glowTex, color: 0x38bdf8, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
       const evoAuraRing = new THREE.Mesh(evoRingGeo, evoAuraMat); evoAuraRing.position.y = -0.04; evoAuraRing.visible = false;
       const evoBladeL = new THREE.Mesh(evoBladeGeo, evoAuraMat); evoBladeL.position.set(-0.56, 0, 0.14); evoBladeL.visible = false;
       const evoBladeR = new THREE.Mesh(evoBladeGeo, evoAuraMat); evoBladeR.position.set(0.56, 0, 0.14); evoBladeR.visible = false;
@@ -1506,11 +1506,11 @@ export class Vfx3D {
       slot.evoAuraRing.visible = showAura;
       if (showAura) {
         slot.evoAuraMat.color.setHex(evoTintHex || colorHex || 0x38bdf8);
-        slot.evoAuraMat.opacity = Math.min(0.62, 0.34 + Math.min(5, evoRankNow) * 0.055) * (this._clutterMult || 1.0);
-        slot.evoAuraRing.scale.setScalar(1.05 + Math.min(5, evoRankNow) * 0.14);
+        slot.evoAuraMat.opacity = Math.min(0.32, 0.16 + Math.min(5, evoRankNow) * 0.03) * (this._clutterMult || 1.0);
+        slot.evoAuraRing.scale.setScalar(0.95 + Math.min(5, evoRankNow) * 0.08);
       }
-      const showBlades = kind === 'primary' && evoRankNow >= 3;
-      if (slot.evoBladeL) slot.evoBladeL.visible = showBlades; if (slot.evoBladeR) slot.evoBladeR.visible = showBlades;
+      if (slot.evoBladeL) slot.evoBladeL.visible = false;
+      if (slot.evoBladeR) slot.evoBladeR.visible = false;
     }
     return slot;
   }

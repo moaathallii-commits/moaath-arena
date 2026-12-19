@@ -323,6 +323,14 @@ export function buildDroneRig3D(drone, droneLv = 1) {
     fallback.add(ring);
     anim.rings.push(ring);
 
+    const legHull = new THREE.Mesh(SHARED.deltaJetGeo, bodyMat);
+    legHull.scale.set(1.12, 1.45, 1.18);
+    legHull.position.set(0, 0.02, 0.05);
+    fallback.add(legHull);
+    const r2 = new THREE.Mesh(SHARED.droneGyro2Geo, accentMat);
+    r2.rotation.x = Math.PI / 2; r2.rotation.y = 0.52;
+    fallback.add(r2);
+    anim.rings.push(r2);
     const bladeHub = new THREE.Group();
     for (let i = 0; i < 3; i++) {
       const ang = (i / 3) * Math.PI * 2;
@@ -721,6 +729,32 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.72), priMat);
   tBase.geometry.userData.disposable = true;
   turretFallback.add(tBase);
+  if (primary?.id === 'wpn_pri_std_08') {
+    // v4.4.1: Custom Sculpted 3D Plasma Pulser 08 (replaces plain cube fallback!)
+    const pBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.88, roughness: 0.20, envMapIntensity: 1.45 });
+    const pGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const pCoreMat = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+    pBodyMat.userData.disposable = true; pGlowMat.userData.disposable = true; pCoreMat.userData.disposable = true;
+    tBase.material = pBodyMat;
+    tBase.scale.set(1.22, 1.35, 1.28);
+    tBase.position.y = 0.14;
+    const pCoreGeo = new THREE.SphereGeometry(0.22, 12, 10); pCoreGeo.userData.disposable = true;
+    const pCore = new THREE.Mesh(pCoreGeo, pCoreMat);
+    pCore.position.set(0, 0.24, -0.05);
+    turretFallback.add(pCore);
+    const pCoilGeo = new THREE.TorusGeometry(0.24, 0.036, 8, 18); pCoilGeo.userData.disposable = true;
+    for (const cz of [-0.42, -0.78, -1.06]) {
+      const coil = new THREE.Mesh(pCoilGeo, pGlowMat);
+      coil.position.set(0, 0.18, cz);
+      turretFallback.add(coil);
+    }
+    const railGeo = new THREE.BoxGeometry(0.11, 0.16, 1.32); railGeo.userData.disposable = true;
+    for (const rx of [-0.26, 0.26]) {
+      const rail = new THREE.Mesh(railGeo, pBodyMat);
+      rail.position.set(rx, 0.18, -0.58);
+      turretFallback.add(rail);
+    }
+  }
 
   const barrelCount = priTier === 'leg' ? 2 : (priTier === 'vip' ? 2 : ((primary?.index || 1) >= 2 ? 2 : 1));
   const barrelOffsets = barrelCount === 1 ? [0] : [-0.15, 0.15];

@@ -280,9 +280,11 @@ class ModelLoader3D {
     // v3.5.1 (#351): Guard against broken flat-card weapon slabs (e.g. wpn_pri_std_08) & tighter horizontal auto-orient
     if (category === 'weapons') {
       const sortedDims = [size.x, size.y, size.z].sort((a, b) => a - b);
-      const isFlatSquareCard = sortedDims[2] > 0.001
-        && (sortedDims[1] / sortedDims[2]) > 0.84
-        && (sortedDims[0] / sortedDims[2]) < 0.08;
+      const isSideWpn = String(specs.modelId || '').startsWith('wpn_side_');
+      const isFlatSquareCard = !isSideWpn
+        && sortedDims[2] > 0.001
+        && (sortedDims[1] / sortedDims[2]) > 0.88
+        && (sortedDims[0] / sortedDims[2]) < 0.035;
       if (specs.modelId === 'wpn_pri_std_08' || isFlatSquareCard) {
         if (fallbackGroup) fallbackGroup.visible = true;
         return;
@@ -365,7 +367,7 @@ class ModelLoader3D {
 
     // Auto-seat the mounted roof turret snugly on top of the GLB car roof!
     if (specs.turretGroup) {
-      specs.turretGroup.position.y = Math.max(0.76, fittedHeight - 0.16);
+      specs.turretGroup.position.y = Math.max(0.92, fittedHeight - 0.05);
       specs.turretGroup.position.z = Math.max(0.10, fittedDepth * 0.04);
     }
 

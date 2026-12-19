@@ -77,9 +77,12 @@ export async function renderVictoryShareDataUrl(runRes, totalCoins = 0) {
     : (runRes?.difficulty === 'heroic'
       ? (isAr ? '\u2605\u2605 \u0628\u0637\u0648\u0644\u064a' : '\u2605\u2605 HEROIC')
       : (isAr ? '\u2605 \u0639\u0627\u062f\u064a' : '\u2605 NORMAL'));
+  const raidTierNum = Math.max(1, Math.min(10, Math.round((Number(runRes?.stage || 7)) / 7)));
   const subTitle = isEndless
     ? (fmtNum(runRes?.meters || 0) + ' m')
-    : (isRaid ? ('RAID TIER ' + (runRes?.stage || 1)) : ((isAr ? '\u0627\u0644\u0645\u0631\u062d\u0644\u0629 ' : 'STAGE ') + (runRes?.stage || 1) + '  \u2022  ' + diffTag));
+    : (isRaid
+      ? (isAr ? ('\u063a\u0627\u0631\u0629 \u0627\u0644\u0639\u0645\u0644\u0627\u0642 \u2022 T' + raidTierNum) : ('RAID TIER ' + raidTierNum))
+      : ((isAr ? '\u0627\u0644\u0645\u0631\u062d\u0644\u0629 ' : 'STAGE ') + (runRes?.stage || 1) + '  \u2022  ' + diffTag));
 
   ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
   drawRoundRect(ctx, W / 2 - 270, 248, 540, 64, 32);
@@ -112,7 +115,7 @@ export async function renderVictoryShareDataUrl(runRes, totalCoins = 0) {
   const pTitle = p.achievements?.activeTitle || '';
   ctx.fillStyle = '#f8fafc';
   ctx.font = '900 46px Cairo, system-ui, sans-serif';
-  ctx.fillText(pName, W / 2, 525);
+  ctx.fillText(pName, W / 2, pTitle ? 520 : 548);
   if (pTitle) {
     ctx.fillStyle = '#facc15';
     ctx.font = '800 30px Cairo, system-ui, sans-serif';

@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 440;
+const MIN_VERSION_CODE = 441;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.4.0';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.4.1';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -263,9 +263,13 @@ function walkAssetsForLite(dir, baseDir) {
     } else if (relPosix.startsWith('assets/story/') && relPosix.endsWith('.webp')) {
       if (!CORE_STORY_KEEP.has(relPosix)) { externalize = true; priority = 2; }
     } else if (relPosix.startsWith('assets/audio/voices/') && relPosix.endsWith('.mp3')) {
-      if (!relPosix.includes('cmd_01_tariq') && !relPosix.includes('cmd_07_omega') && !relPosix.includes('boss_01_juggernaut')) {
+      const keepInApk = relPosix.startsWith('assets/audio/voices/ar/cmd_')
+        || relPosix.startsWith('assets/audio/voices/ar/ann_')
+        || relPosix.includes('boss_default__')
+        || relPosix.includes('boss_01_juggernaut');
+      if (!keepInApk) {
         externalize = true;
-        priority = 3;
+        priority = 2;
       }
     }
     if (externalize) {
@@ -340,7 +344,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-story-banter-clanwar-share-v440',`,
+  `  engine: 'three-3d-hotfix-polish-v441',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

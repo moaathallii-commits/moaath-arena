@@ -1099,3 +1099,94 @@
   font-size: 10.5px;
 }
 .cw-ms-bot { margin-top: 4px; }
+
+
+/* v4.4.1 Video QA Polish: Slim Boss UI, Codex Scroll & Modal Head */
+#hud-boss-banner {
+  top: 102px !important;
+  bottom: auto !important;
+  transform: translateX(-50%) !important;
+  padding: 6px 14px !important;
+  max-width: 82vw !important;
+  background: rgba(35, 8, 16, 0.84) !important;
+}
+#hud-boss-dialogue {
+  top: 98px !important;
+  bottom: auto !important;
+  padding: 4px 8px !important;
+  min-height: 32px !important;
+  max-width: 78vw !important;
+  border-radius: 10px !important;
+  background: rgba(16, 6, 14, 0.78) !important;
+  border: 1px solid rgba(244, 63, 94, 0.72) !important;
+}
+#hud-boss-dialogue #boss-dlg-img {
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 6px !important;
+}
+#hud-boss-dialogue #boss-dlg-name {
+  font-size: 9.5px !important;
+  line-height: 1.1 !important;
+}
+#hud-boss-dialogue #boss-dlg-text {
+  font-size: 10px !important;
+  line-height: 1.18 !important;
+}
+#hud-comms-bar {
+  top: 58px !important;
+  padding: 3px 8px !important;
+  min-height: 30px !important;
+  max-width: 78vw !important;
+  background: rgba(7, 14, 30, 0.78) !important;
+}
+#hud-comms-bar.below-boss {
+  top: 98px !important;
+}
+#hud-comms-bar img {
+  width: 24px !important;
+  height: 24px !important;
+}
+#hud-comms-bar #comms-text {
+  font-size: 10px !important;
+  line-height: 1.18 !important;
+}
+
+/* Fix Codex Top Clipping */
+.cdx-top, .cdx-tabs {
+  flex-shrink: 0 !important;
+}
+.cdx-tabs {
+  min-height: 44px !important;
+  align-items: center !important;
+}
+.cdx-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding: 10px 10px 14px !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Fix Modal Head Flex Alignment (Tactical Chips, Weekly Market & Share Card) */
+#modal-v430-hub .modal-head,
+#modal-victory-share .modal-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  margin-bottom: 8px !important;
+}
+#modal-v430-hub .modal-head h3,
+#modal-victory-share .modal-head h3 {
+  margin: 0 !important;
+  font-size: 13.5px !important;
+  text-align: start !important;
+  flex: 1 1 auto !important;
+}
+#modal-v430-hub .modal-head button,
+#modal-victory-share .modal-head button {
+  flex-shrink: 0 !important;
+  min-width: 32px !important;
+  padding: 4px 8px !important;
+}

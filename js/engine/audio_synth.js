@@ -7,6 +7,7 @@
  * - Master DynamicsCompressorNode Limiter + Voice Priority Lock + Native Screen-Lock Auto-Suspend.
  */
 import { getLang } from '../config/i18n.js';
+import { assetStreamer } from '../core/asset_streamer.js';
 
 const AUDIO_BASE_FILES = {
   bgm_menu:         ['assets/audio/bgm_menu.mp3',     'assets/audio/bgm_menu.wav'],
@@ -616,17 +617,30 @@ class AudioEngine {
     if (this.voiceMissing.has(url)) return null;
     const ctx = this._ensureCtx();
     if (!ctx) return null;
-    try {
-      const res = await fetch(url);
-      if (!res.ok) { this.voiceMissing.add(url); return null; }
-      const ab = await res.arrayBuffer();
-      const decoded = await ctx.decodeAudioData(ab);
-      this.voiceCache.set(url, decoded);
-      return decoded;
-    } catch {
-      this.voiceMissing.add(url);
-      return null;
+    const cleanRel = String(url || '').replace(/^\.?\//, '');
+    const resolved = await assetStreamer.resolveModelUrl(cleanRel).catch(() => url);
+    const candidates = [
+      resolved,
+      url,
+      `https://cdn.jsdelivr.net/gh/moaathallii-commits/moaath-arena@main/${cleanRel}`,
+      `https://raw.githubusercontent.com/moaathallii-commits/moaath-arena/main/${cleanRel}`
+    ].filter((u, idx, arr) => Boolean(u) && arr.indexOf(u) === idx);
+    for (const u of candidates) {
+      try {
+        const res = await fetch(u);
+        if (!res.ok) continue;
+        const ab = await res.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(ab);
+        this.voiceCache.set(url, decoded);
+        return decoded;
+      } catch {
+        // try next fallback URL
+      }
     }
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      this.voiceMissing.add(url);
+    }
+    return null;
   }
 
   async _playVoiceFile(relFilename, { priority = false, lockMs = 0, delayMs = 0, volume = 1.0, queueable = true } = {}) {
@@ -709,7 +723,7 @@ class AudioEngine {
   speakCommander(commander, cue = 'ult') {
     if (!commander?.id) return;
     const safeCue = ['select', 'start', 'ready', 'ult', 'win'].includes(cue) ? cue : 'ult';
-    const priority = safeCue === 'ult' || safeCue === 'select' || safeCue === 'win' || safeCue === 'start';
+    const priority = safeCue === 'ult' || safeCue === 'select' || safeCue === 'win' || safeCue === 'start' || safeCue === 'ready';
     // Delay 'ult' voice by 170ms so the ultimate blast hits first and speech cuts through clearly!
     const delayMs = safeCue === 'ult' ? 170 : 0;
     this._playVoiceFile(`${commander.id}__${safeCue}.mp3`, {
@@ -749,9 +763,13 @@ class AudioEngine {
       'boss_20_quantum_prism', 'boss_21_iron_matriarch', 'boss_22_rift_phantom',
       'boss_23_twin_wardens', 'boss_24_rift_emperor'
     ];
-    const id = (known.includes(bossId) || expKnown.includes(bossId)) ? bossId : 'boss_default';
+    const raidKnown = [
+      'raid_boss_02_zero', 'raid_boss_03_zeus', 'raid_boss_04_venom', 'raid_boss_05_sonic',
+      'raid_boss_06_singularity', 'raid_boss_07_swarm', 'raid_boss_08_prism', 'raid_boss_09_chrono', 'raid_boss_10_omega'
+    ];
+    const id = (known.includes(bossId) || expKnown.includes(bossId) || raidKnown.includes(bossId)) ? bossId : 'boss_default';
     const ph = phase === 'enrage' ? 'enrage' : 'intro';
-    this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 3800, volume: 1.0 });
+    this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 2200, volume: 1.0 });
   }
   playTelegraphCharge(kind = 'laser') {
     if (!this.sfxEnabled) return;

@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '4.4.0',
-  versionCode: 440,
+  versionName: '4.4.1',
+  versionCode: 441,
   flavor: 'direct',
-  cacheTag: 'ie-v4.4.0-b440',
-  engine: 'three-3d-story-banter-clanwar-share-v440',
-  builtAt: '2026-12-19T12:37:19.215Z'
+  cacheTag: 'ie-v4.4.1-b441',
+  engine: 'three-3d-hotfix-polish-v441',
+  builtAt: '2026-12-19T13:36:34.800Z'
 });

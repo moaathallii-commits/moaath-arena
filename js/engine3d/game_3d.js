@@ -3991,7 +3991,7 @@ export class Game3D {
       b.specialPhase = 'charge';
       b.specialTimer = 0.95;
       b.specialTickCd = 0.10;
-      b.specialBannerTimer = 2.6;
+      b.specialBannerTimer = 1.55; bus.emit('boss:special_banner');
       b.specialSafeLane = Math.floor(Math.random() * 4);
       // Clear stray bullets briefly so player can read the dramatic 50% HP Special!
       for (const p of this.vfx.projectiles) if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
@@ -4764,7 +4764,7 @@ export class Game3D {
                 this.vfx.spawnSparks(p.x, 2.2, p.z, 0x38bdf8, 4);
                 audio.playRicochet();
                 if (b.shieldHintCd <= 0 && !(b.introTimer > 0) && !(b.specialBannerTimer > 0)) {
-                b.shieldHintCd = 5.0;
+                b.shieldHintCd = 9.0;
                 this._addFloat3D(b.x, 3.2, b.z, t('floatBreakTurrets'), '#38bdf8', false);
               }
               } else {
@@ -5217,26 +5217,26 @@ export class Game3D {
         const isAr = document.documentElement.lang !== 'en';
         const fade = Math.min(1, b.introTimer * 2.6, ((b.introDur || 2.35) - b.introTimer) * 4.5 + 0.15);
         const cx = this.width * 0.5;
-        const cy = this.height * 0.43;
+        const cy = 124;
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, fade));
-        const bw = Math.min(this.width - 28, 320);
-        const bh = 64;
-        ctx.fillStyle = 'rgba(6, 11, 24, 0.90)';
+        ctx.globalAlpha = Math.max(0, Math.min(0.92, fade));
+        const bw = Math.min(this.width - 40, 278);
+        const bh = 42;
+        ctx.fillStyle = 'rgba(6, 11, 24, 0.78)';
         ctx.strokeStyle = b.introCol || '#facc15';
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.roundRect ? ctx.roundRect(cx - bw * 0.5, cy - bh * 0.5, bw, bh, 14) : ctx.rect(cx - bw * 0.5, cy - bh * 0.5, bw, bh);
+        ctx.roundRect ? ctx.roundRect(cx - bw * 0.5, cy - bh * 0.5, bw, bh, 11) : ctx.rect(cx - bw * 0.5, cy - bh * 0.5, bw, bh);
         ctx.fill();
         ctx.stroke();
         ctx.textAlign = 'center';
         ctx.direction = isAr ? 'rtl' : 'ltr';
-        ctx.font = '900 13px Cairo, system-ui, sans-serif';
+        ctx.font = '900 10.5px Cairo, system-ui, sans-serif';
         ctx.fillStyle = b.introCol || '#facc15';
-        ctx.fillText(isAr ? (b.introTagAr || '') : (b.introTagEn || ''), cx, cy - 8);
-        ctx.font = '900 18px Cairo, system-ui, sans-serif';
+        ctx.fillText(isAr ? (b.introTagAr || '') : (b.introTagEn || ''), cx, cy - 4);
+        ctx.font = '900 13.5px Cairo, system-ui, sans-serif';
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(localizeName(b.cfg), cx, cy + 17);
+        ctx.fillText(localizeName(b.cfg), cx, cy + 13);
         ctx.restore();
       }
 
@@ -5247,27 +5247,27 @@ export class Game3D {
         const isAr = document.documentElement.lang !== 'en';
         const fade = Math.min(1, b.specialBannerTimer * 2.2);
         const cx = this.width * 0.5;
-        const cy = this.height * 0.44;
+        const cy = 124;
         const colCss = '#' + (cpB.projCol || 0xfacc15).toString(16).padStart(6, '0');
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, fade));
-        const bw = Math.min(this.width - 24, 326);
-        const bh = 62;
-        ctx.fillStyle = 'rgba(12, 6, 20, 0.92)';
+        ctx.globalAlpha = Math.max(0, Math.min(0.92, fade));
+        const bw = Math.min(this.width - 40, 282);
+        const bh = 42;
+        ctx.fillStyle = 'rgba(12, 6, 20, 0.80)';
         ctx.strokeStyle = colCss;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.roundRect ? ctx.roundRect(cx - bw * 0.5, cy - bh * 0.5, bw, bh, 14) : ctx.rect(cx - bw * 0.5, cy - bh * 0.5, bw, bh);
+        ctx.roundRect ? ctx.roundRect(cx - bw * 0.5, cy - bh * 0.5, bw, bh, 11) : ctx.rect(cx - bw * 0.5, cy - bh * 0.5, bw, bh);
         ctx.fill();
         ctx.stroke();
         ctx.textAlign = 'center';
         ctx.direction = isAr ? 'rtl' : 'ltr';
-        ctx.font = '900 12px Cairo, system-ui, sans-serif';
+        ctx.font = '900 10px Cairo, system-ui, sans-serif';
         ctx.fillStyle = '#fef08a';
-        ctx.fillText(isAr ? '\u26a0 \u0636\u0631\u0628\u0629 \u0627\u0644\u0632\u0639\u064a\u0645 \u0627\u0644\u062e\u0627\u0635\u0629 (50% HP)!' : '\u26a0 BOSS SPECIAL ATTACK (50% HP)!', cx, cy - 8);
-        ctx.font = '900 17px Cairo, system-ui, sans-serif';
+        ctx.fillText(isAr ? '\u26a0 \u0636\u0631\u0628\u0629 \u0627\u0644\u0632\u0639\u064a\u0645 \u0627\u0644\u062e\u0627\u0635\u0629 (50%)' : '\u26a0 BOSS SPECIAL (50% HP)', cx, cy - 4);
+        ctx.font = '900 13px Cairo, system-ui, sans-serif';
         ctx.fillStyle = colCss;
-        ctx.fillText(isAr ? (cpB.specAr || '') : (cpB.specEn || ''), cx, cy + 16);
+        ctx.fillText(isAr ? (cpB.specAr || '') : (cpB.specEn || ''), cx, cy + 13);
         ctx.restore();
       }
 
