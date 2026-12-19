@@ -285,7 +285,7 @@ class ModelLoader3D {
         && sortedDims[2] > 0.001
         && (sortedDims[1] / sortedDims[2]) > 0.88
         && (sortedDims[0] / sortedDims[2]) < 0.035;
-      if (specs.modelId === 'wpn_pri_std_08' || isFlatSquareCard) {
+      if (isFlatSquareCard) {
         if (fallbackGroup) fallbackGroup.visible = true;
         return;
       }
@@ -330,6 +330,22 @@ class ModelLoader3D {
         child.receiveShadow = true;
       }
     });
+    if (specs.modelId === 'wpn_pri_std_08') {
+      clone.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        const tinted = mats.map((m) => {
+          const cm = m.clone();
+          cm.userData.disposable = true;
+          if ('emissive' in cm && cm.emissive) {
+            cm.emissive.setHex(0x6d28d9);
+            cm.emissiveIntensity = Math.max(0.24, cm.emissiveIntensity || 0.24);
+          }
+          return cm;
+        });
+        child.material = Array.isArray(child.material) ? tinted : tinted[0];
+      });
+    }
 
     wrapper.position.y = specs.baseY || 0;
     wrapper.add(orientGroup);

@@ -1,4 +1,5 @@
 import { CODEX_UNITS, CODEX_PROJECTILES } from '../config/codex_data.js';
+import { getAllBiomeElitesList } from '../config/biome_elites_v442.js';
 
 const SEEN_KEY = 'ie_codex_seen_v1';
 let _inited = false;
@@ -30,10 +31,13 @@ function renderModalBody() {
     ? '\ud83d\udcd6 \u0645\u0648\u0633\u0648\u0639\u0629 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 \u0648\u0627\u0644\u0645\u062f\u0646\u064a\u064a\u0646 \u0648\u0627\u0644\u0645\u0642\u0630\u0648\u0641\u0627\u062a'
     : '\ud83d\udcd6 Enemies, Civilians & Projectiles Codex';
 
+  const eliteList = getAllBiomeElitesList();
+  const totalAll = CODEX_UNITS.length + CODEX_PROJECTILES.length + eliteList.length;
   const tabs = [
-    { id: 'all', ar: '\u0627\u0644\u0643\u0644 (30)', en: 'All (30)' },
+    { id: 'all', ar: '\u0627\u0644\u0643\u0644 (' + totalAll + ')', en: 'All (' + totalAll + ')' },
+    { id: 'elites', ar: '\u2605 \u0646\u062e\u0628\u0629 4-5\u2605 (' + eliteList.length + ')', en: '\u2605 Elites 4-5\u2605 (' + eliteList.length + ')' },
     { id: 'enemies', ar: '\u0627\u0644\u0623\u0639\u062f\u0627\u0621 (10)', en: 'Enemies (10)' },
-    { id: 'civilians', ar: '\u0627\u0644\u0645\u062f\u0646\u064a\u0648\u0646 \u0648\u0627\u0644\u0625\u0646\u0642\u0627\u0630 (5)', en: 'Civilians & Rescue (5)' },
+    { id: 'civilians', ar: '\u0627\u0644\u0645\u062f\u0646\u064a\u0648\u0646 (5)', en: 'Civilians (5)' },
     { id: 'projectiles', ar: '\u0627\u0644\u0645\u0642\u0630\u0648\u0641\u0627\u062a (15)', en: 'Projectiles (15)' }
   ];
 
@@ -48,7 +52,22 @@ function renderModalBody() {
     });
   });
 
-  const unitsHtml = (_curTab === 'projectiles') ? '' : CODEX_UNITS
+  const elitesHtml = (_curTab === 'all' || _curTab === 'elites') ? eliteList.map((el) => `
+    <div class="cdx-card enemy" style="border-color:${el.stars >= 5 ? 'rgba(250,204,21,0.65)' : 'rgba(56,189,248,0.52)'}">
+      <div class="cdx-img-wrap"><img src="${el.img}" alt="" loading="lazy" /></div>
+      <div class="cdx-info">
+        <div class="cdx-head">
+          <strong>${isAr ? el.nameAr : el.nameEn}</strong>
+          ${renderDangerStars(el.stars)}
+        </div>
+        <div style="font-size:9.5px;color:#7dd3fc;font-weight:800;margin-bottom:2px">\ud83c\udf0d ${isAr ? el.biomeAr : el.biomeEn}</div>
+        <p class="cdx-desc">${isAr ? el.descAr : el.descEn}</p>
+        <div class="cdx-tip">${isAr ? el.tipAr : el.tipEn}</div>
+      </div>
+    </div>
+  `).join('') : '';
+
+  const unitsHtml = (_curTab === 'projectiles' || _curTab === 'elites') ? '' : CODEX_UNITS
     .filter((u) => _curTab === 'all' || u.cat === _curTab)
     .map((u) => `
       <div class="cdx-card ${u.cat === 'civilians' ? 'civ' : 'enemy'}">
@@ -77,7 +96,7 @@ function renderModalBody() {
       </div>
     `).join('') : '';
 
-  modal.querySelector('#cdx-grid').innerHTML = unitsHtml + projsHtml;
+  modal.querySelector('#cdx-grid').innerHTML = elitesHtml + unitsHtml + projsHtml;
 }
 
 export function openCodexModal(initialTab = 'all') {

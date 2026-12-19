@@ -1190,3 +1190,19 @@
   min-width: 32px !important;
   padding: 4px 8px !important;
 }
+
+
+/* v4.4.2 Boss Banner Centering & Codex Tab Polish */
+#hud-boss-banner {
+  left: 50% !important;
+  right: auto !important;
+  top: 100px !important;
+  transform: translateX(-50%) !important;
+  width: min(86vw, 310px) !important;
+  text-align: center !important;
+}
+.cdx-top, .cdx-tabs {
+  background: #0b1328 !important;
+  position: relative !important;
+  z-index: 3 !important;
+}

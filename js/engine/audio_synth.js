@@ -720,18 +720,9 @@ class AudioEngine {
     return true;
   }
 
-  speakCommander(commander, cue = 'ult') {
-    if (!commander?.id) return;
-    const safeCue = ['select', 'start', 'ready', 'ult', 'win'].includes(cue) ? cue : 'ult';
-    const priority = safeCue === 'ult' || safeCue === 'select' || safeCue === 'win' || safeCue === 'start' || safeCue === 'ready';
-    // Delay 'ult' voice by 170ms so the ultimate blast hits first and speech cuts through clearly!
-    const delayMs = safeCue === 'ult' ? 170 : 0;
-    this._playVoiceFile(`${commander.id}__${safeCue}.mp3`, {
-      priority,
-      lockMs: priority ? 2600 : 0,
-      delayMs,
-      volume: 1.0
-    });
+  speakCommander() {
+    // v4.4.2: Commander voiceovers disabled per design (General Announcer kept active!)
+    return;
   }
 
   playAnnouncer(cue = 'streak') {
@@ -750,26 +741,30 @@ class AudioEngine {
     });
   }
 
-  speakBoss(bossId, phase = 'intro') {
-    const known = [
-      'boss_01_juggernaut', 'boss_02_twin_heli', 'boss_03_laser_crawler', 'boss_04_cryo_plow',
-      'raid_boss_01_ignis', 'boss_05_drill_rig', 'boss_06_heavy_gunship', 'boss_07_swamp_mech',
-      'boss_08_hydro_tank', 'boss_09_scrap_rig', 'boss_10_isotope_carrier', 'boss_11_sky_mothership',
-      'boss_12_molten_walker', 'boss_13_omega_dreadnought'
-    ];
-    const expKnown = [
-      'boss_14_meteor_crusher', 'boss_15_gravity_weaver', 'boss_16_storm_leviathan',
-      'boss_17_void_reaper', 'boss_18_solar_colossus', 'boss_19_chrono_behemoth',
-      'boss_20_quantum_prism', 'boss_21_iron_matriarch', 'boss_22_rift_phantom',
-      'boss_23_twin_wardens', 'boss_24_rift_emperor'
-    ];
-    const raidKnown = [
-      'raid_boss_02_zero', 'raid_boss_03_zeus', 'raid_boss_04_venom', 'raid_boss_05_sonic',
-      'raid_boss_06_singularity', 'raid_boss_07_swarm', 'raid_boss_08_prism', 'raid_boss_09_chrono', 'raid_boss_10_omega'
-    ];
-    const id = (known.includes(bossId) || expKnown.includes(bossId) || raidKnown.includes(bossId)) ? bossId : 'boss_default';
-    const ph = phase === 'enrage' ? 'enrage' : 'intro';
-    this._playVoiceFile(`${id}__${ph}.mp3`, { priority: true, lockMs: 2200, volume: 1.0 });
+  speakBoss() {
+    // v4.4.2: Boss voiceovers disabled per design (General Announcer kept active!)
+    return;
+  }
+
+  playChargePulse(ratio = 0.5) {
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    try {
+      const now = this.ctx.currentTime;
+      const r = Math.max(0, Math.min(1, Number(ratio) || 0));
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = r >= 0.92 ? 'triangle' : 'sine';
+      const f0 = 260 + r * 620;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 1.24, now + 0.14);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.045 + r * 0.055, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    } catch {}
   }
   playTelegraphCharge(kind = 'laser') {
     if (!this.sfxEnabled) return;

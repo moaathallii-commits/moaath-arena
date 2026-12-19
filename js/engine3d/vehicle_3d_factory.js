@@ -729,32 +729,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.72), priMat);
   tBase.geometry.userData.disposable = true;
   turretFallback.add(tBase);
-  if (primary?.id === 'wpn_pri_std_08') {
-    // v4.4.1: Custom Sculpted 3D Plasma Pulser 08 (replaces plain cube fallback!)
-    const pBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.88, roughness: 0.20, envMapIntensity: 1.45 });
-    const pGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-    const pCoreMat = new THREE.MeshBasicMaterial({ color: 0xc084fc });
-    pBodyMat.userData.disposable = true; pGlowMat.userData.disposable = true; pCoreMat.userData.disposable = true;
-    tBase.material = pBodyMat;
-    tBase.scale.set(1.22, 1.35, 1.28);
-    tBase.position.y = 0.14;
-    const pCoreGeo = new THREE.SphereGeometry(0.22, 12, 10); pCoreGeo.userData.disposable = true;
-    const pCore = new THREE.Mesh(pCoreGeo, pCoreMat);
-    pCore.position.set(0, 0.24, -0.05);
-    turretFallback.add(pCore);
-    const pCoilGeo = new THREE.TorusGeometry(0.24, 0.036, 8, 18); pCoilGeo.userData.disposable = true;
-    for (const cz of [-0.42, -0.78, -1.06]) {
-      const coil = new THREE.Mesh(pCoilGeo, pGlowMat);
-      coil.position.set(0, 0.18, cz);
-      turretFallback.add(coil);
-    }
-    const railGeo = new THREE.BoxGeometry(0.11, 0.16, 1.32); railGeo.userData.disposable = true;
-    for (const rx of [-0.26, 0.26]) {
-      const rail = new THREE.Mesh(railGeo, pBodyMat);
-      rail.position.set(rx, 0.18, -0.58);
-      turretFallback.add(rail);
-    }
-  }
+  /* wpn_pri_std_08_clean_glb */
 
   const barrelCount = priTier === 'leg' ? 2 : (priTier === 'vip' ? 2 : ((primary?.index || 1) >= 2 ? 2 : 1));
   const barrelOffsets = barrelCount === 1 ? [0] : [-0.15, 0.15];
@@ -1596,6 +1571,37 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
       t.mesh.material = want ? SHARED.silhouetteFlashMat : t.origMat;
     }
   };
+
+  if (variantCfg?.eliteStars >= 4) {
+    const isApex5 = variantCfg.eliteStars >= 5;
+    const eScale = variantCfg.scale || (isApex5 ? 1.40 : 1.22);
+    bodyGroup.scale.setScalar(eScale);
+    const hCol = variantCfg.haloHex || (isApex5 ? 0xfacc15 : 0x38bdf8);
+    const eRingMat = new THREE.MeshBasicMaterial({
+      color: hCol, transparent: true, opacity: isApex5 ? 0.85 : 0.65,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    eRingMat.userData.disposable = true;
+    const eRing = new THREE.Mesh(SHARED.shieldRing, eRingMat);
+    eRing.scale.setScalar(isApex5 ? 1.42 : 1.15);
+    eRing.position.set(0, 0.14, 0);
+    root.add(eRing);
+    root.userData.eliteRing1 = eRing;
+    if (isApex5) {
+      const cGeo = new THREE.TorusGeometry(1.55, 0.08, 8, 28);
+      cGeo.rotateX(Math.PI / 2);
+      cGeo.userData.disposable = true;
+      const cMat = new THREE.MeshBasicMaterial({
+        color: 0xfacc15, transparent: true, opacity: 0.88,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      cMat.userData.disposable = true;
+      const crown = new THREE.Mesh(cGeo, cMat);
+      crown.position.set(0, 2.35, 0);
+      root.add(crown);
+      root.userData.eliteCrown = crown;
+    }
+  }
 
   return { root, bodyGroup, rotor, leftBlink, rightBlink, laserBeam, setHitFlash, _collectFlashMeshes: collectFlashMeshes };
 }

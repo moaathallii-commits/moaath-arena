@@ -19,6 +19,8 @@ import { Weather3D } from './weather_3d.js';
 import { getDifficultyConfig, pickChoreographedWave } from '../config/waves_choreographed.js';
 import { computeActiveChipBuffs, computeElementalSetBonuses } from '../config/tactical_chips_sets.js';
 import { getCommanderReplyToBoss } from '../config/story_cinematics.js';
+import { getBiomeEliteSpec } from '../config/biome_elites_v442.js';
+import { addCardShards } from '../config/tactical_chips_sets.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
@@ -511,7 +513,7 @@ export class Game3D {
 
       // Re-touching while Bullet-Time Charging unleashes Overcharge Blast!
       if (this.liftChargeActive) {
-        if (this.liftChargeTime >= 0.32) {
+        if (this.liftChargeTime >= 0.18) {
           this._fireOverchargeBlast();
         } else {
           this.liftChargeActive = false;
@@ -1275,17 +1277,19 @@ export class Game3D {
       return;
     }
     const specs = this.overchargeSpecs || getOverchargeSpecs(1);
-    const ratio = Math.max(0.25, Math.min(1.0, this.liftChargeTime / Math.max(0.5, specs.chargeSec)));
+    const ratio = Math.max(0.15, Math.min(1.0, this.liftChargeTime / Math.max(0.5, specs.chargeSec)));
     const isCritical = ratio >= 0.95;
 
     this.overchargeUsesLeft = Math.max(0, this.overchargeUsesLeft - 1);
     this.liftChargeActive = false;
     this.liftChargeTime = 0;
     this.liftChargeCooldown = specs.cooldownSec;
+    this.vfx.updateChargeGathering?.(false, 0, 0, 0, 0, 0x38bdf8, 0);
 
     const pri = this.loadout?.primary;
     const baseDmg = calcScaledPower(pri?.stats?.damage || 18, this.loadout?.primaryLv || 1);
-    const blastDmg = Math.round(baseDmg * (6.8 + 9.2 * ratio) * (isCritical ? specs.critMult : 1.0));
+    const chargePowerMult = 2.0 + 14.5 * Math.pow(ratio, 1.35);
+    const blastDmg = Math.round(baseDmg * chargePowerMult * (isCritical ? specs.critMult : 1.0));
     const turretY = this.playerRig?.turretGroup ? this.playerRig.turretGroup.position.y + 0.25 : 1.35;
     const wz = this.pz + (this.playerRig?.turretBaseZ || 0) - 1.5;
 
@@ -1463,24 +1467,26 @@ export class Game3D {
       spawnMain({ splash: 4.0 });
     }
 
-    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, colHex, isCritical ? 3.2 : 2.5);
-    this.vfx.spawnImpactRing(this.px, turretY, wz, colHex, 2.2);
-    this.vfx.spawnAsphaltGlow(this.px, wz - 1.5, colHex, 3.4, 0.28, 0.62);
-    this.vfx.spawnSparks(this.px, turretY, wz, 0xfef08a, 10);
-    this.recoilZ = 0.54;
-    this.hitStopMs = Math.max(this.hitStopMs, 28);
-    this.shakeMs = Math.max(this.shakeMs, isCritical ? 340 : 250);
+    const sizeK = 0.55 + ratio * 0.85;
+    this.vfx.spawnMuzzleFlash(this.px, turretY, wz, colHex, (isCritical ? 3.4 : 2.3) * sizeK);
+    this.vfx.spawnImpactRing(this.px, turretY, wz, colHex, 2.4 * sizeK);
+    this.vfx.spawnAsphaltGlow(this.px, wz - 1.5, colHex, 3.4 * sizeK, 0.28, 0.35 + ratio * 0.32);
+    this.vfx.spawnSparks(this.px, turretY, wz, 0xfef08a, Math.round(4 + ratio * 10));
+    this.recoilZ = 0.22 + ratio * 0.38;
+    this.hitStopMs = Math.max(this.hitStopMs, Math.round(10 + ratio * 24));
+    this.shakeMs = Math.max(this.shakeMs, Math.round((isCritical ? 350 : 120) + ratio * 160));
     if (this.playerRig?.muzzleLight) {
       this.playerRig.muzzleLight.color.setHex(colHex);
-      this.playerRig.muzzleLight.intensity = isCritical ? 6.5 : 4.8;
+      this.playerRig.muzzleLight.intensity = 2.4 + ratio * (isCritical ? 4.6 : 2.8);
     }
     audio.playOvercharge();
-    audio.playAnnouncer('overcharge');
+    if (ratio >= 0.65) audio.playAnnouncer('overcharge');
     haptics.heavy();
     const ocLabel = document.documentElement.lang === 'en' ? ocProf.nameEn : ocProf.nameAr;
+    const pctTxt = Math.round(ratio * 100) + '%';
     this._addFloat3D(
       this.px, 2.3, this.pz - 1.2,
-      isCritical ? `⚡ ${ocLabel} x1.6!` : `⚡ ${ocLabel}`,
+      isCritical ? `\u26a1 ${ocLabel} 100% MAX!` : `\u26a1 ${ocLabel} (${pctTxt})`,
       isCritical ? '#facc15' : ocProf.col,
       false
     );
@@ -1767,17 +1773,41 @@ export class Game3D {
   _spawnEnemy(typeKey, laneIdx, zOffset = -72) {
     const x = LANE_CENTERS_3D[Math.max(0, Math.min(3, laneIdx))];
     if (!this._isLaneClear(x, zOffset, 8.8)) return;
-    const spec = ENEMY_SPECS[typeKey];
     const chNum = this.chapterCfg?.chapter || 1;
-    const variantCfg = resolveEnemyVariant(typeKey, chNum);
-    const rig = buildEnemyRig3D(typeKey, variantCfg);
+    let eliteDef = null;
+    let actualType = typeKey;
+    if (typeKey === 'biome_elite_4' || typeKey === 'biome_elite_5') {
+      eliteDef = getBiomeEliteSpec(chNum, typeKey === 'biome_elite_5' ? 5 : 4);
+      actualType = eliteDef.baseType || 'truck';
+    }
+    const spec = ENEMY_SPECS[actualType] || ENEMY_SPECS.truck;
+    const baseVar = resolveEnemyVariant(actualType, chNum);
+    const variantCfg = eliteDef
+      ? {
+          ...baseVar,
+          tier: eliteDef.stars,
+          eliteStars: eliteDef.stars,
+          eliteSpec: eliteDef,
+          modelId: eliteDef.modelId || baseVar?.modelId,
+          bodyHex: eliteDef.bodyHex,
+          accentHex: eliteDef.accentHex,
+          haloHex: eliteDef.haloHex,
+          scale: eliteDef.scale,
+          projKey: eliteDef.projKey,
+          fires: true,
+          fireRate: eliteDef.fireRate,
+          speedMult: eliteDef.speedMult
+        }
+      : baseVar;
+    const rig = buildEnemyRig3D(actualType, variantCfg);
     rig.root.position.set(x, 0, zOffset);
     this.entityGroup.add(rig.root);
 
     const sub = ((Math.max(1, this.stage) - 1) % STAGES_PER_CHAPTER) + 1;
     const hpScale = this.isPrologue ? 2.8 : (this.chapterCfg?.hpScale || 1.0) * (1 + (sub - 1) * 0.09);
     const diffHpM = this.runMode === 'campaign' ? (this.diffCfg?.hpMult || 1.0) : 1.0;
-    const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale * diffHpM);
+    const eliteHpM = eliteDef ? (eliteDef.hpMult || 2.4) : 1.0;
+    const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale * diffHpM * eliteHpM);
 
     const isRescue = Boolean(spec.rescue);
     const isHostile = !spec.civilian && !isRescue && !spec.destructible && !spec.explosive;
@@ -1794,13 +1824,15 @@ export class Game3D {
           ? (1.15 + Math.max(0, (RAID_BOSS_MAP.get(this.raidBossId)?.tier || 1) - 1) * 0.42)
           : (1 + Math.min(chNum - 1, 13) * 0.34 + Math.max(0, chNum - 14) * 0.16 + (sub - 1) * 0.05)));
     const diffDmgM = this.runMode === 'campaign' ? (this.diffCfg?.dmgMult || 1.0) : 1.0;
-    const scaledDmg = Math.round(spec.dmg * dmgScale * diffDmgM);
+    const scaledDmg = Math.round(spec.dmg * dmgScale * diffDmgM * (eliteDef ? (eliteDef.dmgMult || 1.35) : 1.0));
 
     if (typeof window !== 'undefined' && !this.isPrologue) window.dispatchEvent(new CustomEvent('ie:codex-seen', { detail: { typeKey } }));
     this.enemies.push({
-      active: true, typeKey, variantCfg, rig, x, z: zOffset, laneIdx,
-      hp: maxHp, maxHp, speed: effSpeed, dmg: scaledDmg, coins: spec.coins,
-      rx: spec.rx, rz: spec.rz,
+      active: true, typeKey: actualType, eliteStars: eliteDef?.stars || 0, eliteSpec: eliteDef || null, variantCfg, rig, x, z: zOffset, laneIdx,
+      hp: maxHp, maxHp, speed: effSpeed, dmg: scaledDmg,
+      coins: eliteDef ? eliteDef.coins : spec.coins,
+      rx: spec.rx * (eliteDef ? (eliteDef.scale || 1.2) : 1.0),
+      rz: spec.rz * (eliteDef ? (eliteDef.scale || 1.2) : 1.0),
       fires: effFires, fireTimer: 0.85 + Math.random() * 1.05, fireRate: effFireRate,
       civilian: Boolean(spec.civilian), armored: Boolean(spec.armored),
       lootCarrier: Boolean(spec.lootCarrier), airborne: Boolean(spec.airborne),
@@ -1819,6 +1851,10 @@ export class Game3D {
       acidTimer: 0, acidDps: 0, acidTickCd: 0,
       slowTimer: 0, slowFactor: 1.0, hitFlashTimer: 0
     });
+    if (eliteDef && eliteDef.stars >= 5) {
+      const isArE = document.documentElement.lang !== 'en';
+      this._addFloat3D(x, 3.0, Math.max(-28, zOffset + 35), '\u2605\u2605\u2605\u2605\u2605 ' + (isArE ? eliteDef.nameAr : eliteDef.nameEn), '#facc15', false);
+    }
   }
 
   _queueWave() {
@@ -2282,7 +2318,17 @@ export class Game3D {
     if (e.shieldAura) {
       this._addFloat3D(e.x, 2.2, e.z, t('floatShieldBroken'), '#38bdf8', false);
     }
-    if (e.lootCarrier) {
+    if (e.eliteStars >= 5) {
+      const shGain = e.eliteSpec?.shards || 2;
+      addCardShards(shGain);
+      this._spawnPowerup3D(e.x, e.z, 'crate');
+      this._spawnCoinFountain3D(e.x, e.z, 6);
+      const isArSh = document.documentElement.lang !== 'en';
+      this._addFloat3D(e.x, 2.5, e.z, isArSh ? ('\ud83d\udc8e +' + shGain + ' \u0634\u0638\u0627\u064a\u0627 \u0646\u062e\u0628\u0629 5\u2605!') : ('\ud83d\udc8e +' + shGain + ' APEX SHARDS!'), '#facc15', false);
+    } else if (e.eliteStars === 4) {
+      this._spawnCoinFountain3D(e.x, e.z, 4);
+      this._spawnPowerup3D(e.x + 0.5, e.z, Math.random() < 0.5 ? 'nitro' : 'magnet');
+    } else if (e.lootCarrier) {
       this._spawnPowerup3D(e.x, e.z, 'crate');
     } else if (e.coins > 0) {
       const remCap = this._getRemainingCoinBudget(true);
@@ -3012,10 +3058,20 @@ export class Game3D {
         this.playerRig.overchargeRing.scale.setScalar(0.55 + cr * 0.72);
         this.playerRig.overchargeRing.rotation.y += 4.5 * dt;
         this.playerRig.overchargeRing.material.opacity = 0.35 + cr * 0.55;
-        this.playerRig.overchargeRing.material.color.setHex(cr >= 0.85 ? 0xfacc15 : 0x38bdf8);
+        this.playerRig.overchargeRing.material.color.setHex(cr >= 0.92 ? 0xfef08a : (cr >= 0.55 ? 0xfacc15 : 0x38bdf8));
+        const ocProfCol = parseInt((getCarOverchargeProfile(this.loadout?.car)?.col || '#38bdf8').replace('#', ''), 16);
+        const mY = (this.playerRig.turretGroup?.position?.y || 1.15) + 0.32;
+        const mZ = this.pz + (this.playerRig.turretBaseZ || 0) - 1.12;
+        this.vfx.updateChargeGathering?.(true, this.px, mY, mZ, cr, ocProfCol, dt);
+        this._chargeHumCd = (this._chargeHumCd || 0) - dt;
+        if (this._chargeHumCd <= 0) {
+          this._chargeHumCd = Math.max(0.14, 0.28 - cr * 0.12);
+          audio.playChargePulse?.(cr);
+        }
       } else {
         this.playerRig.overchargeOrb.visible = false;
         this.playerRig.overchargeRing.visible = false;
+        this.vfx.updateChargeGathering?.(false, 0, 0, 0, 0, 0x38bdf8, dt);
       }
     }
     // Muzzle light decay
@@ -3512,6 +3568,8 @@ export class Game3D {
       if (e.shieldAura && e.rig.root.userData.shieldAuraRing) {
         e.rig.root.userData.shieldAuraRing.rotation.z += 1.8 * dt;
       }
+      if (e.rig.root.userData.eliteRing1) e.rig.root.userData.eliteRing1.rotation.z += 2.2 * dt;
+      if (e.rig.root.userData.eliteCrown) e.rig.root.userData.eliteCrown.rotation.y -= 3.2 * dt;
 
       if (e.suicide) {
         if (e.suicideState === 'approach') {
@@ -3638,7 +3696,33 @@ export class Game3D {
           const len = Math.hypot(dx, dz);
           const chNum = this.chapterCfg?.chapter || 1;
           const eKey = resolveEnemyProjectileByBiome(e.typeKey, chNum, e.variantCfg) || resolveEnemyProjectileKey(e.typeKey);
-          if (e.mortar) {
+          if (e.eliteStars >= 4 && e.eliteSpec) {
+            const eStyle = e.eliteSpec.attackStyle || 'fan3';
+            const eCol = e.eliteSpec.accentHex || 0xfacc15;
+            const angles = (eStyle === 'apex_fan5' || eStyle === 'apex_mortar_fan')
+              ? [-0.36, -0.18, 0, 0.18, 0.36]
+              : [-0.20, 0, 0.20];
+            for (const ang of angles) {
+              this.vfx.spawnEnemyOrb({
+                x: e.x, y: e.airborne ? 2.2 : 1.35, z: e.z + 1.4,
+                vx: Math.sin(ang) * 19.5, vz: Math.cos(ang) * 21.5,
+                damage: e.dmg * 0.84, colorHex: eCol, tintHex: eCol,
+                spriteKey: e.eliteSpec.projKey || eKey,
+                scale: e.eliteStars >= 5 ? 1.12 : 1.04
+              });
+            }
+            if (eStyle === 'apex_mortar_fan') {
+              const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px));
+              this.vfx.spawnEnemyMortar({
+                sx: e.x, sz: e.z, tx, tz: this.pz, damage: e.dmg * 1.18, colorHex: eCol, flightSec: 0.95,
+                onImpact: (ix, iz, mDmg) => {
+                  this.road.addScorchMark(ix, iz, 2.7);
+                  audio.playExplosion(false);
+                  if (Math.hypot(this.px - ix, this.pz - iz) < 2.05) this._takePlayerDamage(mDmg);
+                }
+              });
+            }
+          } else if (e.mortar) {
             // Arcing Heavy Mortar Shell with 0.95s Pulsing Crimson Warning Reticle!
             const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (Math.random() - 0.5) * 1.4));
             const tz = this.pz;
@@ -4718,7 +4802,7 @@ export class Game3D {
         // Multi-Part Boss Hit
         if (this.boss?.active && !(this.boss.introTimer > 0)) {
           const b = this.boss;
-          const padX = isOvercharge ? 1.15 : (p.extraRx || 0);
+          const padX = isOvercharge ? (0.48 + (p.chargeRatio || 0.5) * 1.15) : (p.extraRx || 0);
           const ltX = b.x + (b.rig.leftTurret ? b.rig.leftTurret.position.x : b.leftTurret.xOff);
           const ltZ = b.z + (b.rig.leftTurret ? b.rig.leftTurret.position.z : b.leftTurret.zOff);
           const rtX = b.x + (b.rig.rightTurret ? b.rig.rightTurret.position.x : b.rightTurret.xOff);
@@ -4789,8 +4873,9 @@ export class Game3D {
         // Enemies Hit (with Full Elemental Perks, Splash, Split, Chain Lightning, Pull & Knockback!)
         for (const e of this.enemies) {
           if (!e.active) continue; if (e.z < -74) continue;
-          const hitRx = e.rx + (isOvercharge ? 1.15 : 0.35 + (p.extraRx || 0));
-          const hitRz = e.rz + (isOvercharge ? 1.25 : 0.55);
+          const ocCr = p.chargeRatio || 0.5;
+        const hitRx = e.rx + (isOvercharge ? (0.48 + ocCr * 1.15) : 0.35 + (p.extraRx || 0));
+        const hitRz = e.rz + (isOvercharge ? (0.55 + ocCr * 1.10) : 0.55);
           const prevZ = p.prevZ ?? p.z;
           const prevX = p.prevX ?? p.x;
           const zMin = Math.min(p.z, prevZ) - hitRz;
@@ -4889,7 +4974,8 @@ export class Game3D {
               this.vfx.spawnExplosion(e.x, hitY, e.z, p.colorHex, false);
               for (const other of this.enemies) {
                 if (!other.active || other.civilian || other.rescue || other === e) continue;
-                if (Math.hypot(other.x - e.x, other.z - e.z) < p.splash) {
+                const effSplash = isOvercharge ? (p.splash * (0.50 + (p.chargeRatio || 0.5) * 0.75)) : p.splash;
+            if (Math.hypot(other.x - e.x, other.z - e.z) < effSplash) {
                   const sDmg = dmg * 0.52;
                   other.hp -= sDmg;
                   this._addDamageNumber(other.x, 1.2, other.z, sDmg, p.burn ? 'burn' : 'normal');
@@ -5011,6 +5097,25 @@ export class Game3D {
         ctx.lineWidth = 6;
         ctx.stroke();
 
+        // Converging 2D energy intake rays pulling into the charge ring!
+        const tNowC = performance.now() * 0.004;
+        const rayCol = cr >= 0.92 ? '#fef08a' : (cr >= 0.55 ? '#facc15' : '#38bdf8');
+        ctx.strokeStyle = rayCol;
+        ctx.lineWidth = 2.0;
+        const rayCnt = 6 + Math.round(cr * 6);
+        for (let ri = 0; ri < rayCnt; ri++) {
+          const ang = (ri / rayCnt) * Math.PI * 2 + tNowC * (0.8 + cr);
+          const ph = (tNowC * (0.9 + cr * 0.8) + ri * 0.17) % 1;
+          const rOuter = r + 14 + (1 - ph) * (34 + cr * 26);
+          const rInner = Math.max(r + 2, rOuter - (12 + cr * 12));
+          ctx.globalAlpha = Math.sin(ph * Math.PI) * (0.45 + cr * 0.45);
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
+          ctx.lineTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1.0;
+
         ctx.beginPath();
         ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cr);
         ctx.strokeStyle = cr >= 0.85 ? '#facc15' : '#38bdf8';
@@ -5066,6 +5171,32 @@ export class Game3D {
         const coreCol = b.core.shieldActive ? '#38bdf8' : (b.enraged ? '#ef4444' : '#f43f5e');
         const coreTag = b.core.shieldActive ? '🛡' : (b.enraged ? '🔥' : (document.documentElement.lang === 'en' ? 'CORE' : '\u0627\u0644\u0646\u0648\u0627\u0629'));
         drawPartBar(b.x + cp.x, cp.y + 1.45, b.z + cp.z, b.core.hp / b.core.maxHp, coreCol, 56, coreTag);
+      }
+
+      // B2. 4-Star & 5-Star Biome Elite Floating Star Badges & HP Bars
+      for (const e of this.enemies) {
+        if (!e.active || !(e.eliteStars >= 4) || e.z < -56 || e.z > this.pz + 4) continue;
+        this._projVec.set(e.x, e.airborne ? 4.4 : 2.9, e.z).project(this.camera);
+        if (this._projVec.z > 1) continue;
+        const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
+        const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
+        const is5 = e.eliteStars >= 5;
+        const bw = is5 ? 64 : 48;
+        const pct = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+        ctx.save();
+        ctx.fillStyle = 'rgba(6, 10, 20, 0.84)';
+        ctx.fillRect(sx - bw * 0.5 - 1, sy - 4, bw + 2, 7);
+        ctx.fillStyle = is5 ? '#facc15' : '#38bdf8';
+        ctx.fillRect(sx - bw * 0.5, sy - 3, bw * pct, 5);
+        ctx.font = is5 ? '900 10.5px Cairo, system-ui, sans-serif' : '900 9.5px Cairo, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        ctx.lineWidth = 2.5;
+        const starsStr = is5 ? '\u2605\u2605\u2605\u2605\u2605' : '\u2605\u2605\u2605\u2605';
+        ctx.fillStyle = is5 ? '#facc15' : '#7dd3fc';
+        ctx.strokeText(starsStr, sx, sy - 7);
+        ctx.fillText(starsStr, sx, sy - 7);
+        ctx.restore();
       }
 
       // C. Ally Rescue 2-Second Circular Progress Ring on Overlay Canvas (Decision 16)

@@ -1007,6 +1007,7 @@ export class Vfx3D {
     this._telegraphPool = this._buildTelegraphPool();
     this._debrisPool = this._buildDebrisPool();
     this._flashLight = this._initFlashLight();
+    this._chargeOrbsPool = this._buildChargeGatherPool();
     }
 
   _buildOrbitalMissilePool() {
@@ -1076,6 +1077,81 @@ export class Vfx3D {
   }
 
   
+  _buildChargeGatherPool() {
+    const pool = [];
+    const orbGeo = new THREE.SphereGeometry(0.14, 6, 6);
+    const ringGeo = new THREE.RingGeometry(0.95, 1.18, 28);
+    ringGeo.rotateX(-Math.PI / 2);
+    const vortexMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+    });
+    const vortexRing = new THREE.Mesh(ringGeo, vortexMat);
+    vortexRing.visible = false;
+    this.group.add(vortexRing);
+    for (let i = 0; i < 24; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const m = new THREE.Mesh(orbGeo, mat);
+      m.visible = false;
+      this.group.add(m);
+      pool.push({
+        mesh: m, mat,
+        angle: (i / 24) * Math.PI * 2,
+        phase: (i / 24),
+        yOff: ((i % 5) - 2) * 0.34,
+        speed: 1.55 + (i % 4) * 0.32
+      });
+    }
+    this._chargeVortexRing = vortexRing;
+    this._chargeVortexMat = vortexMat;
+    return pool;
+  }
+
+  updateChargeGathering(active, wx, wy, wz, chargeRatio = 0, colorHex = 0x38bdf8, dt = 0.016) {
+    if (!this._chargeOrbsPool) return;
+    if (!active) {
+      if (this._chargeVortexRing) this._chargeVortexRing.visible = false;
+      for (const p of this._chargeOrbsPool) {
+        if (p.mesh.visible) p.mesh.visible = false;
+      }
+      return;
+    }
+    const cr = Math.max(0.05, Math.min(1.0, chargeRatio));
+    const col = cr >= 0.94 ? 0xfef08a : (cr >= 0.55 ? 0xfacc15 : colorHex);
+    const activeCount = Math.min(this._chargeOrbsPool.length, 8 + Math.round(cr * 16));
+
+    if (this._chargeVortexRing && this._chargeVortexMat) {
+      const shrink = 1.95 - ((performance.now() * 0.0024 * (1 + cr)) % 1.55);
+      this._chargeVortexRing.visible = true;
+      this._chargeVortexRing.position.set(wx, wy, wz);
+      this._chargeVortexRing.scale.setScalar(Math.max(0.28, shrink * (0.85 + cr * 0.45)));
+      this._chargeVortexRing.rotation.y += (5.5 + cr * 9.0) * dt;
+      this._chargeVortexMat.color.setHex(col);
+      this._chargeVortexMat.opacity = Math.min(0.85, (0.28 + cr * 0.52) * Math.min(1, shrink));
+    }
+
+    for (let i = 0; i < this._chargeOrbsPool.length; i++) {
+      const p = this._chargeOrbsPool[i];
+      if (i >= activeCount) { p.mesh.visible = false; continue; }
+      p.phase = (p.phase + dt * p.speed * (0.85 + cr * 1.45)) % 1.0;
+      const dist = (1.0 - p.phase) * (2.6 + cr * 2.1);
+      const swirlAng = p.angle + p.phase * (3.2 + cr * 3.8);
+      const px = wx + Math.cos(swirlAng) * dist;
+      const py = wy + p.yOff * (1.0 - p.phase) + Math.sin(swirlAng * 1.5) * 0.22 * (1.0 - p.phase);
+      const pz = wz + Math.sin(swirlAng) * dist;
+      p.mesh.position.set(px, Math.max(0.2, py), pz);
+      const sc = (0.45 + cr * 0.95) * (0.45 + Math.sin(p.phase * Math.PI) * 0.85);
+      p.mesh.scale.set(sc, sc, sc * (1.4 + cr * 1.2));
+      p.mesh.rotation.y = Math.atan2(wx - px, wz - pz);
+      p.mat.color.setHex(i % 4 === 0 ? 0xffffff : col);
+      p.mat.opacity = Math.min(0.95, Math.sin(p.phase * Math.PI) * (0.55 + cr * 0.45));
+      p.mesh.visible = true;
+    }
+  }
+
   _buildTelegraphPool() {
     const pool = [];
     const lineGeo = new THREE.PlaneGeometry(0.46, 44);
@@ -1300,6 +1376,7 @@ export class Vfx3D {
     if (this._debrisPool) for (const db of this._debrisPool) { db.active = false; db.mesh.visible = false; }
     if (this._flashLight) { this._flashLight.intensity = 0; this._flashLight.visible = false; }
     if (this._telegraphPool) for (const tl of this._telegraphPool) { tl.active = false; tl.mesh.visible = false; }
+    this.updateChargeGathering(false, 0, 0, 0, 0, 0x38bdf8, 0);
     for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
     if (this._groundGlowPool) for (const g of this._groundGlowPool) { g.active = false; g.mesh.visible = false; }
@@ -1628,7 +1705,9 @@ export class Vfx3D {
     slot.glowMat.color.setHex(critical ? 0xfacc15 : colorHex);
     slot.glowMat.opacity = critical ? 0.56 : 0.36;
 
-    const sc = (1.04 + chargeRatio * 0.52) * (critical ? 1.18 : 1.0) * scaleMult;
+    const crClamped = Math.max(0.15, Math.min(1.0, Number(chargeRatio || 0.5)));
+    slot.chargeRatio = crClamped;
+    const sc = (0.46 + Math.pow(crClamped, 1.15) * 1.18) * (critical ? 1.18 : 1.0) * scaleMult;
     slot.baseScale = sc;
     slot.mesh.scale.set(sc, sc, sc);
     slot.mesh.position.set(x, y + 0.15, z);

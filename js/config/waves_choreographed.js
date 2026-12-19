@@ -239,6 +239,30 @@ export const CHOREOGRAPHED_WAVES_12 = Object.freeze([
       { type: 'suicide_drone', lane: flip ? 0 : 3, z: -70 },
       { type: 'mortar_truck', lane: flip ? 2 : 1, z: -84 }
     ]
+  },
+  {
+    id: 'biome_elite_4_squad',
+    minCh: 1, minPhase: 2, allowRaid: true,
+    build: (flip) => {
+      const mid = flip ? 2 : 1;
+      return [
+        { type: 'biome_elite_4', lane: mid, z: -70 },
+        { type: 'bike', lane: mid === 1 ? 0 : 3, z: -66 },
+        { type: 'barrel', lane: mid === 1 ? 3 : 0, z: -76 }
+      ];
+    }
+  },
+  {
+    id: 'biome_apex_5_assault',
+    minCh: 1, minPhase: 3, allowRaid: true,
+    build: (flip) => {
+      const mid = flip ? 1 : 2;
+      return [
+        { type: 'biome_elite_5', lane: mid, z: -72 },
+        { type: 'car', lane: mid === 1 ? 3 : 0, z: -68 },
+        { type: 'mine', lane: mid === 1 ? 2 : 1, z: -82 }
+      ];
+    }
   }
 ]);
 

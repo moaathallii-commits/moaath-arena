@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 441;
+const MIN_VERSION_CODE = 442;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.4.1';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.4.2';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -201,6 +201,7 @@ const CORE_GLB_KEEP = new Set([
   'assets/models/cars/car_std_01.glb',
   'assets/models/cars/car_leg_06.glb',
   'assets/models/weapons/wpn_pri_std_01.glb',
+  'assets/models/weapons/wpn_pri_std_08.glb',
   'assets/models/weapons/wpn_pri_leg_06.glb',
   'assets/models/weapons/wpn_side_std_01.glb',
   'assets/models/weapons/wpn_side_leg_06.glb',
@@ -263,13 +264,14 @@ function walkAssetsForLite(dir, baseDir) {
     } else if (relPosix.startsWith('assets/story/') && relPosix.endsWith('.webp')) {
       if (!CORE_STORY_KEEP.has(relPosix)) { externalize = true; priority = 2; }
     } else if (relPosix.startsWith('assets/audio/voices/') && relPosix.endsWith('.mp3')) {
-      const keepInApk = relPosix.startsWith('assets/audio/voices/ar/cmd_')
-        || relPosix.startsWith('assets/audio/voices/ar/ann_')
-        || relPosix.includes('boss_default__')
-        || relPosix.includes('boss_01_juggernaut');
-      if (!keepInApk) {
-        externalize = true;
-        priority = 2;
+      const isAnnouncer = relPosix.includes('/ann_');
+      if (!isAnnouncer) {
+        // v4.4.2: Strip disabled Commander & Boss voiceovers cleanly from Lite APK & remote queue
+        if (LITE_APK) {
+          fs.rmSync(full, { force: true });
+          savedBytes += fs.existsSync(full) ? 0 : 0;
+        }
+        continue;
       }
     }
     if (externalize) {
@@ -344,7 +346,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-hotfix-polish-v441',`,
+  `  engine: 'three-3d-plasma-charge-elites-v442',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''
