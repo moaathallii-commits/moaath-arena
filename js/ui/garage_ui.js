@@ -173,8 +173,7 @@ export class GarageUI {
         patEl.classList.remove('hidden');
       } else if (sel && sel.slot === 'armor') {
         const resPct = Math.round((sel.stats?.hazardResist || 0.05) * 100);
-        const reg = Number(sel.stats?.regenPerSec || 0).toFixed(1);
-        patEl.innerHTML = `🛡 ${isAr ? 'مقاومة' : 'Resist'} <span dir="ltr">${resPct}% • +${reg}/s</span>`;
+        patEl.innerHTML = `\ud83d\udee1 ${isAr ? '\u0645\u0642\u0627\u0648\u0645\u0629 \u0627\u0644\u0636\u0631\u0631' : 'Damage Resist'} <span dir="ltr">${resPct}%</span>`;
         patEl.classList.remove('hidden');
       } else {
         const activeWpn = (sel && (sel.slot === 'primary' || sel.slot === 'side'))
@@ -193,11 +192,14 @@ export class GarageUI {
     if (dpsEl && sel) {
       if (sel.slot === 'primary' || sel.slot === 'side' || sel.slot === 'drone') {
         const curLv = p.owned?.[sel.id]?.level || 1;
-        const cs = getWeaponCombatStats(sel, curLv);
-        const nxt = p.owned?.[sel.id] ? getWeaponCombatStats(sel, curLv + 1) : null;
-        dpsEl.innerHTML = nxt
-          ? `DPS: <strong>${fmtNum(cs.dps)}</strong> <span class="up-next">→ ${fmtNum(nxt.dps)}</span>`
-          : `DPS: <strong>${fmtNum(cs.dps)}</strong>`;
+      const showLv = this.previewNextEvo ? Math.max(curLv + 1, getEvolutionTier(curLv).nextEvoLv) : curLv;
+      const cs = getWeaponCombatStats(sel, showLv);
+      const nxt = (!this.previewNextEvo && p.owned?.[sel.id]) ? getWeaponCombatStats(sel, curLv + 1) : null;
+      dpsEl.innerHTML = this.previewNextEvo
+        ? `Lv.${showLv} DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${cs.fireRate}/s`
+        : (nxt
+          ? `DPS: <strong>${fmtNum(cs.dps)}</strong> <span class="up-next">\u2192 ${fmtNum(nxt.dps)}</span> \u2022 ${cs.fireRate}/s`
+          : `DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${cs.fireRate}/s`);
         dpsEl.classList.remove('hidden');
       } else {
         dpsEl.classList.add('hidden');
@@ -250,6 +252,14 @@ export class GarageUI {
       : (isAr
         ? ('\u26a1 \u0627\u0644\u062a\u0637\u0648\u0631 \u0627\u0644\u0642\u0627\u062f\u0645 \u0639\u0646\u062f <span dir="ltr">Lv.' + curEvo.nextEvoLv + '</span> (' + remAr + ')')
         : ('\u26a1 Next Visual Evo at <span dir="ltr">Lv.' + curEvo.nextEvoLv + '</span> (' + curEvo.levelsLeft + ' left)'));
+    const evoNextPerksHtml = (owned && curEvo.evoRank < 25) ? (() => {
+      const nxtEvo = getEvolutionTier(curEvo.nextEvoLv);
+      const ratePct = Math.round(((nxtEvo.rateBonus / Math.max(0.1, curEvo.rateBonus)) - 1) * 100);
+      const txt = isAr
+        ? ('\u0639\u0646\u062f Lv.' + curEvo.nextEvoLv + ': \ud83c\udfa8 \u0644\u0648\u0646 \u0645\u0642\u0630\u0648\u0641 \u062c\u062f\u064a\u062f \u2022 \u26a1 +' + ratePct + '% \u062a\u0631\u062f\u062f \u2022 \u2728 \u062a\u0637\u0648\u064a\u0631 3D')
+        : ('At Lv.' + curEvo.nextEvoLv + ': New Shot Color \u2022 +' + ratePct + '% Rate \u2022 3D Upgrade');
+      return '<div class="evo-next-perks" style="border-color:' + nxtEvo.auraHex + '66"><span class="enp-dot" style="background:' + nxtEvo.auraHex + '"></span><span>' + txt + '</span></div>';
+    })() : '';
 
     dock.innerHTML = `
       <div class="dock-meta-row">
@@ -270,6 +280,7 @@ export class GarageUI {
             <span dir="ltr">${lv}/${curEvo.nextEvoLv}</span>
           </div>
         ${curEvo.evoRank < 25 ? `<button class="btn-next-evo-prev ${this.previewNextEvo ? 'active' : ''}" id="btn-preview-next-evo" type="button">${this.previewNextEvo ? (isAr ? '\u2713 \u0639\u0648\u062f\u0629 \u0644\u0644\u0637\u0648\u0631 \u0627\u0644\u062d\u0627\u0644\u064a' : '\u2713 Back to Current') : (isAr ? '\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 \u0627\u0644\u0637\u0648\u0631 \u0627\u0644\u0642\u0627\u062f\u0645 (Lv.' + curEvo.nextEvoLv + ')' : '\ud83d\udc41 Preview Next Evo (Lv.' + curEvo.nextEvoLv + ')')}</button>` : ''}
+          ${evoNextPerksHtml}
           <div class="evo-prog-track"><div class="evo-prog-fill" style="width:${evoPct}%;background:${curEvo.auraHex}"></div></div>
         </div>
       ` : ''}
@@ -367,7 +378,12 @@ export class GarageUI {
             if (it) this.handlers.onOpenShamCash?.({ kind: 'item', targetId: it.id, label: localizeName(it), usd: it.directPriceUsd, syp: it.directPriceSyp });
           }
         } catch (err) {
-          showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message, false);
+          const errMap = {
+            INSUFFICIENT_COINS: t('notEnoughCoins'),
+            ITEM_NOT_OWNED: isAr ? '\u062c\u0627\u0631\u064a \u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0643\u0631\u0627\u062c \u2014 \u0623\u0639\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629 \u0628\u0639\u062f \u062b\u0627\u0646\u064a\u0629!' : 'Syncing garage -- please retry in a second!',
+            MAX_LEVEL: isAr ? '\u0648\u0635\u0644\u062a \u0644\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649!' : 'Already at max level!'
+          };
+          showToast(errMap[err.message] || err.message, false);
         }
       });
     });

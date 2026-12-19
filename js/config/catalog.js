@@ -136,10 +136,10 @@ export function getCarOverchargeProfile(car) {
 }
 
 const CADENCE_TUNING = Object.freeze({
-  rapid:    { rateMult: 0.92, dmgMult: 1.09, speed: 44, scale: 0.96 }, // Crisp rapid autocannon
-  balanced: { rateMult: 0.68, dmgMult: 1.47, speed: 39, scale: 1.12 }, // Rhythmic punchy energy
-  heavy:    { rateMult: 0.48, dmgMult: 2.08, speed: 35, scale: 1.28 }, // Chunky heavy warhead / wave
-  sniper:   { rateMult: 0.38, dmgMult: 2.63, speed: 52, scale: 1.24 }  // High-impact piercing rail
+  rapid:    { rateMult: 0.44, dmgMult: 2.27, speed: 44, scale: 1.00 }, // Low crisp Lv.1 cadence -> ramps every 5 levels!
+  balanced: { rateMult: 0.34, dmgMult: 2.94, speed: 39, scale: 1.14 }, // Deliberate rhythmic energy shots
+  heavy:    { rateMult: 0.26, dmgMult: 3.85, speed: 35, scale: 1.28 }, // Punchy heavy warheads
+  sniper:   { rateMult: 0.22, dmgMult: 4.55, speed: 52, scale: 1.24 }  // High-impact piercing rail
 });
 
 const FAMILY_COLORS = Object.freeze({
@@ -509,34 +509,56 @@ const PRESTIGE_AURA_COLORS = Object.freeze([
 export function getEvolutionTier(level = 1) {
   const lv = Math.max(1, Math.floor(Number(level) || 1));
   const evoRank = Math.min(25, Math.floor(lv / 5));
-  const majorStage = evoRank === 0 ? 0 : Math.min(4, Math.floor((evoRank - 1) / 5));
-  const subTier = evoRank === 0 ? 0 : ((evoRank - 1) % 5);
+  // v3.9.8: Unlock 3D physical stages IMMEDIATELY every 5 levels (Lv.5=S1, Lv.10=S2, Lv.15=S3, Lv.20+=S4!)
+  const majorStage = Math.min(4, evoRank);
+  const subTier = evoRank === 0 ? 0 : Math.min(4, (evoRank - 1) % 5);
   const prevEvoLv = evoRank === 0 ? 1 : evoRank * 5;
   const nextEvoLv = evoRank >= 25 ? 125 : (evoRank + 1) * 5;
   const levelsLeft = Math.max(0, nextEvoLv - lv);
   const progressRatio = evoRank >= 25 ? 1 : Math.max(0, Math.min(1, (lv - prevEvoLv) / Math.max(1, nextEvoLv - prevEvoLv)));
   const isPreBreakthrough = lv < 125 && (lv % 5 === 4);
-  const stageAuras = ['#94a3b8', '#38bdf8', '#c084fc', '#facc15', '#f43f5e'];
-  const subAuras = ['#cbd5e1', '#38bdf8', '#a855f7', '#facc15', '#fef08a'];
-  const auraHex = evoRank === 0 ? '#94a3b8' : (subTier === 4 ? '#fef08a' : (majorStage >= 3 ? stageAuras[majorStage] : subAuras[subTier]));
+
+  // Distinct high-contrast color cycle every 5 levels (Lv.5 Cyan -> Lv.10 Emerald -> Lv.15 Violet -> Lv.20 Gold -> Lv.25 Crimson -> Cosmic Cycle!)
+  const evoPalette = [
+    '#94a3b8', // EVO 0 (Lv.1-4: Native sprite color)
+    '#38bdf8', // EVO 1 (Lv.5-9: Electric Cyan)
+    '#10b981', // EVO 2 (Lv.10-14: Emerald Plasma)
+    '#c084fc', // EVO 3 (Lv.15-19: Hyper Violet)
+    '#facc15', // EVO 4 (Lv.20-24: Solar Gold)
+    '#f43f5e', // EVO 5 (Lv.25-29: Omega Crimson)
+    '#2dd4bf', // EVO 6 (Lv.30-34: Astral Teal)
+    '#fb923c', // EVO 7 (Lv.35-39: Nova Amber)
+    '#e879f9', // EVO 8 (Lv.40-44: Prism Magenta)
+    '#fef08a'  // EVO 9 (Lv.45-49: Celestial White-Gold)
+  ];
+  const auraHex = evoRank === 0 ? evoPalette[0] : evoPalette[1 + ((evoRank - 1) % (evoPalette.length - 1))];
   const auraHexInt = parseInt(auraHex.replace('#', ''), 16);
-  const spreadsByStage = [[0], [-0.048, 0.048], [-0.088, 0, 0.088], [-0.068, 0, 0.068], [0]];
-  const compModes = ['core', 'dual', 'triple_v', 'wide_core_blades', 'sovereign_core'];
+
+  // Noticeable Fire-Rate Acceleration every 5 levels (from low Lv.1 baseline!)
+  const rateTable = [1.00, 1.20, 1.42, 1.66, 1.92, 2.15];
+  const rateBonus = evoRank < rateTable.length
+    ? rateTable[evoRank]
+    : Number(Math.min(2.65, 2.15 + (evoRank - 5) * 0.025).toFixed(3));
+
+  const compModes = ['core', 'core_evo1', 'core_evo2', 'core_evo3', 'sovereign_core'];
   const label = evoRank === 0 ? 'EVO 0' : ('EVO ' + evoRank + '/25');
   const shortLabel = evoRank === 0 ? 'E0' : ('E' + evoRank);
   const nextLabel = evoRank >= 25 ? 'MAX 25/25' : ('EVO ' + (evoRank + 1) + '/25');
   return {
     evoRank, majorStage, subTier, compressionMode: compModes[majorStage], stage: evoRank + 1,
-    prestigeRank: majorStage >= 4 ? (subTier + 1) : 0,
+    prestigeRank: evoRank >= 5 ? (evoRank - 4) : 0,
     label, shortLabel, nextLabel, prevEvoLv, nextEvoLv, levelsLeft, isPreBreakthrough, progressRatio,
-    primarySpreads: spreadsByStage[majorStage], sniperParallel: majorStage >= 2 ? 2 : 1,
-    sidePerWing: majorStage >= 2 ? 2 : 1, droneSpreads: majorStage >= 2 ? [-0.09, 0.09] : [0],
-    laserStreams: majorStage >= 3 ? 2 : 1, flameJets: majorStage >= 2 ? 2 : 1,
-    scaleMult: Number((1.0 + majorStage * 0.065 + subTier * 0.014 + (majorStage === 4 ? 0.14 : 0)).toFixed(3)),
-    critBonus: Number(Math.min(0.35, evoRank * 0.012).toFixed(3)),
-    pierceBonus: majorStage >= 4 ? 2 : (majorStage >= 3 ? 1 : 0),
-    dmgBonus: Number((1.0 + evoRank * 0.025 + (majorStage === 4 ? 0.45 : 0)).toFixed(3)),
-    auraHex, auraHexInt, flameHexInt: auraHexInt, isPrestige: evoRank >= 21
+    // Strictly ZERO multi-lane bullet spam (clean single evolving super-stream!)
+    primarySpreads: [0], sniperParallel: 1,
+    sidePerWing: 1, droneSpreads: [0],
+    laserStreams: 1, flameJets: 1,
+    rateBonus,
+    projTintHex: evoRank >= 1 ? auraHexInt : null,
+    scaleMult: Number(Math.min(1.42, 1.0 + Math.min(5, evoRank) * 0.068 + Math.max(0, evoRank - 5) * 0.004).toFixed(3)),
+    critBonus: Number(Math.min(0.35, evoRank * 0.014).toFixed(3)),
+    pierceBonus: evoRank >= 4 ? 2 : (evoRank >= 2 ? 1 : 0),
+    dmgBonus: Number((1.0 + evoRank * 0.035 + (evoRank >= 4 ? 0.15 : 0)).toFixed(3)),
+    auraHex, auraHexInt, flameHexInt: auraHexInt, isPrestige: evoRank >= 5
   };
 }
 
@@ -546,10 +568,10 @@ export function getWeaponCombatStats(item, level = 1) {
   const tune = CADENCE_TUNING[prof.cad] || CADENCE_TUNING.balanced;
   const rawDmg = calcScaledPower(item?.stats?.damage || 16, level);
   const rawRate = Number(item?.stats?.fireRate || 4.5);
-  const lvRateScale = item?.slot === 'primary' ? (1 + Math.min(Math.max(1, level) - 1, 25) * 0.014) : 1.0;
-
-  const fireRate = Number((rawRate * lvRateScale * tune.rateMult).toFixed(2));
-  const perShotDmg = Number((rawDmg * tune.dmgMult * evo.dmgBonus).toFixed(1));
+  const rateBoost = evo.rateBonus || 1.0;
+  const fireRate = Number((rawRate * tune.rateMult * rateBoost).toFixed(2));
+  // Balance per-shot damage gently against rateBoost so every 5-level milestone grants a clean +18%..+25% DPS jump!
+  const perShotDmg = Number((rawDmg * tune.dmgMult * evo.dmgBonus / Math.pow(rateBoost, 0.58)).toFixed(1));
   const dps = Math.round(perShotDmg * fireRate);
   return {
     profile: prof,

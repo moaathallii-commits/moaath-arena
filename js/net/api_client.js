@@ -328,34 +328,52 @@ class ApiClient {
 
   // --- GARAGE ACTIONS ---
   async buyItem(itemId) {
-    try {
-      const res = await this._req('/api/garage/buy', { method: 'POST', body: { itemId } });
-      if (res.player) this._savePlayer(res.player);
-      return res;
-    } catch (err) {
-      if (err.status) throw err;
-      const item = IE_REGISTRY.items.get(itemId);
-      if (!item || this.player.coins < item.coinPrice) throw new Error('INSUFFICIENT_COINS');
-      const p = structuredClone(this.player);
-      p.coins -= item.coinPrice;
-      p.owned[itemId] = { level: 1, spentCoins: 0 };
-      if (item.slot === 'drone' && !p.equipped?.drone) {
-        p.equipped = { ...(p.equipped || {}), drone: itemId };
+    return this._enqueueMutation(async () => {
+      try {
+        const res = await this._req('/api/garage/buy', { method: 'POST', body: { itemId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status) throw err;
+        const item = IE_REGISTRY.items.get(itemId);
+        if (!item || this.player.coins < item.coinPrice) throw new Error('INSUFFICIENT_COINS');
+        const p = structuredClone(this.player);
+        p.coins -= item.coinPrice;
+        p.owned[itemId] = { level: 1, spentCoins: 0, pendingBuySync: true };
+        if (item.slot === 'drone' && !p.equipped?.drone) {
+          p.equipped = { ...(p.equipped || {}), drone: itemId };
+        }
+        this._savePlayer(p);
+        return { ok: true, offline: true, player: p };
       }
-      this._savePlayer(p);
-      return { ok: true, offline: true, player: p };
-    }
+    });
   }
 
   async upgradeItem(itemId) {
     return this._enqueueMutation(async () => {
-    try {
-      const res = await this._req('/api/garage/upgrade', { method: 'POST', body: { itemId } });
-      if (res.player) this._savePlayer(res.player);
-      if (!res?.liveopsTracked) this._bumpLocalMission('m_upgrade_1', 1);
-      return res;
-    } catch (err) {
-      if (err.status) throw err;
+      try {
+        const res = await this._req('/api/garage/upgrade', { method: 'POST', body: { itemId } });
+        if (res.player) this._savePlayer(res.player);
+        if (!res?.liveopsTracked) this._bumpLocalMission('m_upgrade_1', 1);
+        return res;
+      } catch (err) {
+        // v3.9.8: Auto-recover if an offline/lagged buy was not synced to server yet!
+        if (err.status === 400 && err.message === 'ITEM_NOT_OWNED' && this.player?.owned?.[itemId]) {
+          try {
+            const buySync = await this._req('/api/garage/buy', { method: 'POST', body: { itemId } });
+            if (buySync?.player) this._savePlayer(buySync.player);
+            const retryRes = await this._req('/api/garage/upgrade', { method: 'POST', body: { itemId } });
+            if (retryRes?.player) this._savePlayer(retryRes.player);
+            if (!retryRes?.liveopsTracked) this._bumpLocalMission('m_upgrade_1', 1);
+            return retryRes;
+          } catch (retryErr) {
+            if (retryErr.status) {
+              try { const st = await this._req('/api/player/state', { timeoutMs: 4000 }); if (st?.player) this._savePlayer(st.player); } catch {}
+              throw retryErr;
+            }
+          }
+        }
+        if (err.status) throw err;
       const p = structuredClone(this.player);
       const owned = p.owned[itemId];
       const item = IE_REGISTRY.items.get(itemId);
@@ -393,19 +411,30 @@ class ApiClient {
   }
 
   async equipItem(itemId) {
-    try {
-      const res = await this._req('/api/garage/equip', { method: 'POST', body: { itemId } });
-      if (res.player) this._savePlayer(res.player);
-      return res;
-    } catch (err) {
-      if (err.status) throw err;
-      const item = IE_REGISTRY.items.get(itemId);
-      if (!item) throw new Error('ITEM_NOT_FOUND');
-      const p = structuredClone(this.player);
-      p.equipped[item.slot] = itemId;
-      this._savePlayer(p);
-      return { ok: true, offline: true, player: p };
-    }
+    return this._enqueueMutation(async () => {
+      try {
+        const res = await this._req('/api/garage/equip', { method: 'POST', body: { itemId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status === 400 && err.message === 'ITEM_NOT_OWNED' && this.player?.owned?.[itemId]) {
+          try {
+            const b = await this._req('/api/garage/buy', { method: 'POST', body: { itemId } });
+            if (b?.player) this._savePlayer(b.player);
+            const r = await this._req('/api/garage/equip', { method: 'POST', body: { itemId } });
+            if (r?.player) this._savePlayer(r.player);
+            return r;
+          } catch (re) { if (re.status) throw re; }
+        }
+        if (err.status) throw err;
+        const item = IE_REGISTRY.items.get(itemId);
+        if (!item) throw new Error('ITEM_NOT_FOUND');
+        const p = structuredClone(this.player);
+        p.equipped[item.slot] = itemId;
+        this._savePlayer(p);
+        return { ok: true, offline: true, player: p };
+      }
+    });
   }
 
   async autoEquipBest() {

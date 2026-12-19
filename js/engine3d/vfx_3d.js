@@ -244,34 +244,61 @@ function getWeaponCoreMaterial(weaponId) {
   _spriteTexLoader.load(WEAPON_CORE_SPRITE_PATHS[weaponId], (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true; mat.map = tex; mat.userData.ready = true; mat.needsUpdate = true; }, undefined, () => { mat.userData.ready = false; });
   return mat;
 }
-function getAAAProjectileMaterial(key) {
+function getAAAProjectileMaterial(key, tintHex = null) {
   if (!key || !AAA_PROJ_SPRITE_PATHS[key]) return null;
-  if (_aaaMatCache.has(key)) return _aaaMatCache.get(key);
-  // CRITICAL: NormalBlending preserves dark obsidian/bronze contrast rims on bright Desert & Sea roads!
-  const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 1.0,
-    alphaTest: 0.05,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  });
-  mat.userData.ready = false;
-  _aaaMatCache.set(key, mat);
-  _spriteTexLoader.load(
-    AAA_PROJ_SPRITE_PATHS[key],
-    (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
-      mat.map = tex;
-      mat.userData.ready = true;
-      mat.needsUpdate = true;
-    },
-    undefined,
-    () => { mat.userData.ready = false; }
-  );
-  return mat;
+  let baseMat = _aaaMatCache.get(key);
+  if (!baseMat) {
+    // NormalBlending preserves crisp dark contrast rims & glowing white cores on bright roads!
+    baseMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1.0,
+      alphaTest: 0.05,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    baseMat.userData.ready = false;
+    baseMat.userData.clones = [];
+    _aaaMatCache.set(key, baseMat);
+    _spriteTexLoader.load(
+      AAA_PROJ_SPRITE_PATHS[key],
+      (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        tex.needsUpdate = true;
+        baseMat.map = tex;
+        baseMat.userData.ready = true;
+        baseMat.userData.sourceImg = tex.image;
+        baseMat.needsUpdate = true;
+        for (const cl of baseMat.userData.clones) {
+          cl.map = cl.userData.tintHex && tex.image
+            ? buildLuminanceRecoloredTexture(tex.image, cl.userData.tintHex)
+            : tex;
+          cl.color.setHex(0xffffff);
+          cl.userData.ready = true;
+          cl.needsUpdate = true;
+        }
+      },
+      undefined,
+      () => { baseMat.userData.ready = false; }
+    );
+  }
+  if (!tintHex || tintHex === 0xffffff) return baseMat;
+  const cacheKey = `${key}:${tintHex}`;
+  if (_aaaMatCache.has(cacheKey)) return _aaaMatCache.get(cacheKey);
+  const tinted = baseMat.clone();
+  tinted.color.setHex(0xffffff);
+  tinted.userData.tintHex = tintHex;
+  if (baseMat.userData.ready && baseMat.userData.sourceImg) {
+    tinted.map = buildLuminanceRecoloredTexture(baseMat.userData.sourceImg, tintHex);
+    tinted.userData.ready = true;
+    tinted.needsUpdate = true;
+  } else {
+    tinted.userData.ready = false;
+  }
+  baseMat.userData.clones.push(tinted);
+  _aaaMatCache.set(cacheKey, tinted);
+  return tinted;
 }
 
 function buildLuminanceRecoloredTexture(img, tintHex) {
@@ -1398,7 +1425,9 @@ export class Vfx3D {
     slot.spriteKey = spriteKey;
     slot.hitIds.clear();
 
-    const mat = getAAAProjectileMaterial(spriteKey);
+    const argEvo = arguments[0] || {};
+    const evoTintHex = argEvo.evoTintHex || null;
+    const mat = getAAAProjectileMaterial(spriteKey, evoTintHex);
     const ready = Boolean(mat && mat.userData.ready);
     const isSpinningAAA = spriteKey === 'proj_03_plasma_saw' || spriteKey === 'proj_05_void_vortex' || spriteKey === 'p3d_07_plasma_star';
     slot.spin = isSpinningAAA ? 11.5 : 0;
@@ -1438,9 +1467,15 @@ export class Vfx3D {
     slot.evoMajor = evoMajor; slot.evoSub = evoSub;
     if (kind === 'side') slot.mesh.scale.multiplyScalar(0.90); else if (kind === 'drone') slot.mesh.scale.multiplyScalar(0.82);
     if (slot.evoAuraRing && slot.evoAuraMat) {
-      const showAura = kind === 'primary' && (evoSub >= 1 || evoMajor >= 4); slot.evoAuraRing.visible = showAura;
-      if (showAura) { slot.evoAuraMat.color.setHex(evoSub === 4 ? 0xfef08a : (colorHex || 0x38bdf8)); slot.evoAuraMat.opacity = (evoMajor >= 4 ? 0.42 : (0.28 + evoSub * 0.035)) * (this._clutterMult || 1.0); slot.evoAuraRing.scale.setScalar(evoMajor >= 4 ? 1.55 : (0.95 + evoSub * 0.12)); }
-      const showBlades = kind === 'primary' && evoMajor === 3;
+      const evoRankNow = Number(arg0.evoRank || evoMajor || 0);
+      const showAura = kind === 'primary' && evoRankNow >= 1;
+      slot.evoAuraRing.visible = showAura;
+      if (showAura) {
+        slot.evoAuraMat.color.setHex(evoTintHex || colorHex || 0x38bdf8);
+        slot.evoAuraMat.opacity = Math.min(0.62, 0.34 + Math.min(5, evoRankNow) * 0.055) * (this._clutterMult || 1.0);
+        slot.evoAuraRing.scale.setScalar(1.05 + Math.min(5, evoRankNow) * 0.14);
+      }
+      const showBlades = kind === 'primary' && evoRankNow >= 3;
       if (slot.evoBladeL) slot.evoBladeL.visible = showBlades; if (slot.evoBladeR) slot.evoBladeR.visible = showBlades;
     }
     return slot;
@@ -1900,6 +1935,7 @@ export class Vfx3D {
       if (p.spin && p.spriteMesh) {
         p.spriteMesh.rotation.y += p.spin * dt;
       }
+      if (p.friendly && p.evoAuraRing?.visible) { p.evoAuraRing.rotation.z += 5.2 * dt; }
 
       // Side Missile Launch Boost Acceleration
       if (p.friendly && p.launchTimer > 0) {

@@ -1654,6 +1654,7 @@ export class Game3D {
   }
 
   _addFloat3D(x, y, z, text, color = '#facc15', forceLtr = false) {
+    if (this.victoryCelebTimer > 0) return;
     if (this.floatingTexts.length > 14) this.floatingTexts.shift();
     let yOff = y;
     for (let i = 0; i < this.floatingTexts.length; i++) {
@@ -3201,7 +3202,7 @@ export class Game3D {
         const baseW = pri.tier === 'leg' ? 0.78 : (pri.tier === 'vip' ? 0.64 : 0.52);
         const beamW = baseW * (1 + Math.min(4, pEvo.stage - 1) * 0.09);
         for (const ox of beamOffsets) {
-          this._castContinuousLaser(nextLaserSlot++, this.px + ox, turretY + 0.04, this.pz + this.playerRig.turretBaseZ - 1.25, colHex, beamW, perDps, dt, dealLaserTick, prof);
+          this._castContinuousLaser(nextLaserSlot++, this.px + ox, turretY + 0.04, this.pz + this.playerRig.turretBaseZ - 1.25, (pEvo.projTintHex || colHex), beamW, perDps, dt, dealLaserTick, prof);
         }
         if (this.playerRig.muzzleLight) {
           this.playerRig.muzzleLight.color.setHex(colHex);
@@ -3263,7 +3264,7 @@ export class Game3D {
             : (spreads.length >= 3 ? [{ x: 0, y: 0.04, z: -1.32 }] : this.playerRig.muzzleLocalPts);
           const totalBullets = spreads.length * activePts.length;
           const perDmg = perShotDmg / Math.pow(Math.max(1, totalBullets), 0.78);
-          const evoColHex = pEvo.isPrestige ? pEvo.auraHexInt : colHex;
+          const evoColHex = pEvo.projTintHex || colHex;
 
           for (const pt of activePts) {
             const wx = this.px + pt.x;
@@ -3284,6 +3285,7 @@ export class Game3D {
                 pierce: Math.max(pat.pierce || 1, prof.pierce || 1) + pEvo.pierceBonus,
                 scale: cStats.projScale,
                 spriteKey: shotSpr,
+              evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
                 homing: prof.homing,
                 waveAmp: prof.helix ? 0.38 : 0,
                 waveFreq: 13, waveSign: sIdx % 2 === 0 ? 1 : -1,
@@ -3342,10 +3344,7 @@ export class Game3D {
                 targetVz: sProf.cad === 'rapid' ? -42 : -36,
                 launchBoost: sProf.cad !== 'rapid',
                 damage: sStats.perShotDmg / countPerWing,
-                colorHex: colHex, kind: 'side', homing: sProf.homing,
-                pierce: sProf.pierce,
-                scale: sStats.projScale * (sProf.salvo4 ? 0.92 : 1.0),
-                spriteKey: sProf.spr,
+                colorHex: sEvo.projTintHex || colHex, kind: 'side', homing: sProf.homing, pierce: sProf.pierce + sEvo.pierceBonus, scale: sStats.projScale * (sProf.salvo4 ? 0.92 : 1.0), spriteKey: sProf.spr, evoTintHex: sEvo.projTintHex, evoRank: sEvo.evoRank,
                 waveAmp: sProf.helix ? 0.34 : 0,
                 expandRate: sProf.expand ? 1.8 : 0,
                 ricochet: sProf.ricochet,
@@ -3462,8 +3461,7 @@ export class Game3D {
           for (const dAng of dSpreads) {
             this.vfx.spawnFriendlyBolt({
               x: wx, y: wy, z: wz, vx: baseAimVx + Math.sin(dAng) * 18, vz: -Math.cos(dAng) * (dRole === 'sniper' ? 50 : 40),
-              damage: dPerDmg, colorHex: dEvo.isPrestige ? dEvo.auraHexInt : colHex, kind: 'drone', homing: true,
-              pierce: dProf.pierce + dEvo.pierceBonus, scale: 0.94 * Math.min(1.25, dEvo.scaleMult), spriteKey: dProf.spr,
+              damage: dPerDmg, colorHex: dEvo.projTintHex || colHex, kind: 'drone', homing: true, pierce: dProf.pierce + dEvo.pierceBonus, scale: 0.94 * Math.min(1.28, dEvo.scaleMult), spriteKey: dProf.spr, evoTintHex: dEvo.projTintHex, evoRank: dEvo.evoRank,
               expandRate: dProf.expand ? 1.5 : 0,
               critChance: Math.min(0.85, dProf.critChance + dEvo.critBonus),
               burn: dProf.burn, acid: dProf.acid, slow: dProf.slow,
@@ -5076,12 +5074,19 @@ export class Game3D {
       }
 
       if (this.floatingTexts.length > 0) {
-        ctx.font = '900 16px Cairo, system-ui, sans-serif';
+        ctx.font = '900 15.5px Cairo, system-ui, sans-serif';
         ctx.textAlign = 'center';
+        const usedScreenPts = [];
         for (const ft of this.floatingTexts) {
           this._projVec.set(ft.x, ft.y, ft.z).project(this.camera);
-          const sx = Math.max(58, Math.min(this.width - 58, (this._projVec.x * 0.5 + 0.5) * this.width));
-          const sy = Math.max(134, Math.min(this.height - 120, (-this._projVec.y * 0.5 + 0.5) * this.height));
+          const sx = Math.max(66, Math.min(this.width - 66, (this._projVec.x * 0.5 + 0.5) * this.width));
+          let sy = Math.max(138, Math.min(this.height - 125, (-this._projVec.y * 0.5 + 0.5) * this.height));
+          for (let tries = 0; tries < 5; tries++) {
+            const clash = usedScreenPts.some((pt) => Math.abs(pt.x - sx) < 135 && Math.abs(pt.y - sy) < 24);
+            if (!clash) break;
+            sy = Math.max(138, sy - 25);
+          }
+          usedScreenPts.push({ x: sx, y: sy });
           ctx.save();
           ctx.direction = ft.forceLtr ? 'ltr' : document.documentElement.dir || 'rtl';
           ctx.globalAlpha = Math.min(1, ft.life * 2.2);

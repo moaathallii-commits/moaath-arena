@@ -790,3 +790,26 @@
 }
 .cdx-toast small { font-size: 8.5px !important; }
 .cdx-toast strong { font-size: 10.5px !important; }
+
+
+/* v3.9.8 5-Level Evolution Perks Chip */
+.evo-next-perks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(8, 15, 32, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+.enp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 8px currentColor;
+}
