@@ -4,5 +4,5 @@ export const BUILD_META = Object.freeze({
   flavor: 'direct',
   cacheTag: 'ie-v3.9.8-b398',
   engine: 'three-3d-clean-evo5-lowrate-v398',
-  builtAt: '2026-12-19T06:13:52.903Z'
+  builtAt: '2026-12-19T06:55:56.569Z'
 });
