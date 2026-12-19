@@ -506,19 +506,22 @@ class D2MetaUI {
     });
 
     body.querySelectorAll('[data-chip-buy-coin]').forEach((b) => {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         const ch = TACTICAL_CHIP_MAP.get(b.dataset.chipBuyCoin);
         if (!ch) return;
-        if ((api.player?.coins || 0) < ch.coinPrice) { toast(t('notEnoughCoins'), false); return; }
-        const pClone = structuredClone(api.player);
-        pClone.coins = Math.max(0, Number(pClone.coins || 0) - ch.coinPrice);
-        api._savePlayer?.(pClone);
-        unlockTacticalChip(ch.id);
-        audio.playUpgrade();
-        haptics.success();
-        this._renderChipsModal(onChanged);
-        toast(isAr ? '\u2713 \u062a\u0645 \u0641\u062a\u062d \u0648\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0634\u0631\u064a\u062d\u0629!' : '\u2713 Chip Unlocked & Equipped!', true);
-        onChanged?.();
+        b.disabled = true;
+        try {
+          await api.buyTacticalChip(ch.id, ch.coinPrice);
+          unlockTacticalChip(ch.id);
+          audio.playUpgrade();
+          haptics.success();
+          this._renderChipsModal(onChanged);
+          toast(isAr ? '\u2713 \u062a\u0645 \u0641\u062a\u062d \u0648\u062a\u0631\u0643\u064a\u0628 \u0627\u0644\u0634\u0631\u064a\u062d\u0629!' : '\u2713 Chip Unlocked & Equipped!', true);
+          onChanged?.();
+        } catch (err) {
+          b.disabled = false;
+          toast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message, false);
+        }
       });
     });
 
@@ -601,8 +604,12 @@ class D2MetaUI {
       b.addEventListener('click', () => {
         const of = offers.find((x) => x.id === b.dataset.mktBuy);
         if (!of) return;
-        if (loadPityState().shards < of.shardCost) {
-          toast(isAr ? '\u0634\u0638\u0627\u064a\u0627 \u063a\u064a\u0631 \u0643\u0627\u0641\u064a\u0629!' : 'Not enough Shards!', false);
+        const haveSh = loadPityState().shards;
+        if (haveSh < of.shardCost) {
+          audio.playClick();
+          haptics.light();
+          toast(isAr ? ('\u0634\u0638\u0627\u064a\u0627 \u063a\u064a\u0631 \u0643\u0627\u0641\u064a\u0629 (\u0644\u062f\u064a\u0643 ' + haveSh + ' \u0648\u062a\u062d\u062a\u0627\u062c ' + of.shardCost + ' \ud83d\udc8e)') : ('Need ' + of.shardCost + ' Shards (you have ' + haveSh + ')'), false);
+          document.getElementById('v430-hub-toast')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           return;
         }
         addCardShards(-of.shardCost);

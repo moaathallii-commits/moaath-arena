@@ -387,6 +387,12 @@ export class Game3D {
     this.dronePulseCd = 3.2; this.droneTargetRef = null; this.droneRepairBeamTimer = 0;
     this.shieldSkillCd = 0; this.thermalAuraCd = 0; this.immortalAegisUsed = false; this._comboMaxAnnounced = 0;
     this.dmgBreakdown = { primary: 0, side: 0, drone: 0, special: 0 };
+    this.endlessBossBonusCoins = 0;
+    this.endlessTransitionRemain = 0;
+    this.endlessPendingBiomeIdx = 1;
+    this._elite4SpawnedThisPhase = false;
+    this._elite5SpawnedThisPhase = false;
+    this._lastRescueAt = 0;
     this.ocBeam = null;
     this._projVec = new THREE.Vector3();
 
@@ -1813,6 +1819,7 @@ export class Game3D {
     const isHostile = !spec.civilian && !isRescue && !spec.destructible && !spec.explosive;
     if (isHostile) this.enemiesSpawned += 1;
     if (isRescue) this.rescuesSpawned += 1;
+    if (isRescue) this._lastRescueAt = performance.now();
 
     const effFires = Boolean(spec.fires || variantCfg?.fires);
     const effFireRate = variantCfg?.fireRate || spec.fireRate || 2.2;
@@ -1879,8 +1886,27 @@ export class Game3D {
     }
 
     // v4.2.0 (#420): 12 Choreographed Tactical Waves with guaranteed fair dodge corridors!
+    if (this.endlessTransitionRemain > 0) return;
     const chNow = this.chapterCfg?.chapter || 1;
-    const allowRescue = this.runMode === 'campaign' && this.rescuesSpawned < 2 && this.waveCount >= 3;
+    const hasActiveRescue = this.enemies.some((en) => en.active && en.rescue);
+    const rescueGapOk = (performance.now() - (this._lastRescueAt || 0)) > 18000;
+    const allowRescue = this.runMode === 'campaign' && !hasActiveRescue && rescueGapOk && this.rescuesSpawned < 2 && this.waveCount >= 3;
+    const isEndl = this.runMode === 'endless' || this.runMode === 'skill_league';
+    const cycleM = isEndl ? (this.meters % (ENDLESS_CONFIG.bossStepMeters + (ENDLESS_CONFIG.transitionMeters || 500))) : 0;
+    if (!this._elite4SpawnedThisPhase && ((this.runMode === 'campaign' && this.wavePhase >= 2) || (isEndl && cycleM >= 1500))) {
+      this._elite4SpawnedThisPhase = true;
+      this._spawnEnemy('biome_elite_4', (this.waveCount % 2) === 0 ? 1 : 2, -70);
+      this._spawnEnemy('bike', 0, -66);
+      this._spawnEnemy('barrel', 3, -76);
+      return;
+    }
+    if (!this._elite5SpawnedThisPhase && ((this.runMode === 'campaign' && this.wavePhase >= 3) || (isEndl && cycleM >= 3300))) {
+      this._elite5SpawnedThisPhase = true;
+      this._spawnEnemy('biome_elite_5', (this.waveCount % 2) === 0 ? 2 : 1, -72);
+      this._spawnEnemy('car', 3, -68);
+      this._spawnEnemy('mine', 0, -82);
+      return;
+    }
     const waveDef = pickChoreographedWave({
       chapter: chNow,
       wavePhase: this.wavePhase || 1,
@@ -2376,32 +2402,32 @@ export class Game3D {
     haptics.heavy();
     if (this.runMode === 'endless' || this.runMode === 'skill_league') {
       this.endlessBossKills += 1;
-      this._addRoadCoins(ENDLESS_CONFIG.bossKillBonusCoins);
+      const stepReward = this.endlessBossKills * (ENDLESS_CONFIG.bossRewardStepCoins || 50);
+      this.endlessBossBonusCoins = (this.endlessBossBonusCoins || 0) + stepReward;
       this.bossSpawned = false;
       this.bossWarningFired = false;
       this.bossId = null;
-      this.nextEndlessBossAt = this.meters + ENDLESS_CONFIG.bossStepMeters;
+      const transDist = ENDLESS_CONFIG.transitionMeters || 500;
+      this.endlessTransitionRemain = transDist;
+      this.endlessPendingBiomeIdx = (this.endlessBiomeIdx % 25) + 1;
+      this.nextEndlessBossAt = this.meters + transDist + ENDLESS_CONFIG.bossStepMeters;
       this.nextEndlessBiomeAt = this.nextEndlessBossAt;
-      // v3.9.2: Biome swaps ONLY after defeating the 5,000m Boss (Warp Tunnel, zero HP heal!)
-      this.endlessBiomeIdx = (this.endlessBiomeIdx % 25) + 1;
-      const nextScale = 1.35 + this.endlessBossKills * (this.runMode === 'skill_league' ? 0.65 : 0.85);
-      this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx), chapter: this.endlessBiomeIdx, hpScale: nextScale };
-      this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
-      applyBiomeEnvMap(this.renderer, this.scene, this.endlessBiomeIdx);
-      this.postFx?.setBiomeTint(resolveBiomeEnvKey(this.endlessBiomeIdx)); this.weather?.setBiome(resolveBiomeEnvKey(this.endlessBiomeIdx));
-      this._syncHeadlightBeamsForChapter(this.endlessBiomeIdx);
-      this.boostTunnelTimer = 2.2;
-      this.invulnTimer = Math.max(this.invulnTimer, 2.4);
+      // Clear remaining enemies so the 500m warp corridor is crisp & unobstructed!
+      for (const en of this.enemies) {
+        if (!en.active) continue;
+        en.active = false;
+        disposeDisposable(en.rig.root);
+        this.entityGroup.remove(en.rig.root);
+      }
+      this.enemies = [];
       for (const p of this.vfx.projectiles) if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
+      this.boostTunnelTimer = 3.8;
+      this.invulnTimer = Math.max(this.invulnTimer, 3.0);
       this.vfx.spawnImpactRing(this.px, 1.0, this.pz, 0x38bdf8, 3.8);
       audio.setBossMusic(false);
       audio.playNitro();
       const isArT = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
-      const warpLbl = isArT
-        ? ('\u26a1 \u0627\u0644\u0628\u064a\u0626\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629: ' + localizeName(this.chapterCfg))
-        : ('\u26a1 NEXT BIOME: ' + localizeName(this.chapterCfg));
-      this._addFloat3D(0, 3.2, -10, warpLbl, '#38bdf8', false);
-      this._addFloat3D(bx, 2.4, bz, `\u2620 +${ENDLESS_CONFIG.bossKillBonusCoins}`, '#facc15', true);
+      this._addFloat3D(bx, 2.6, bz, isArT ? ('\u2620 \u0632\u0639\u064a\u0645 #' + this.endlessBossKills + ': +' + stepReward + ' \u0639\u0645\u0644\u0629!') : ('\u2620 BOSS #' + this.endlessBossKills + ': +' + stepReward + ' COINS!'), '#facc15', false);
       this.shakeMs = 360;
       return;
     }
@@ -2537,7 +2563,7 @@ export class Game3D {
     };
     const result = {
       runId: this.runId, mode: this.runMode, raidBossId: this.raidBossId, difficulty: this.difficulty || 'normal',
-      endlessBossKills: this.endlessBossKills, grazeCount: this.grazeCount || 0, chainKills: this.chainKills || 0, stage: this.stage,
+      endlessBossKills: this.endlessBossKills, endlessBossBonusCoins: Math.round(this.endlessBossBonusCoins || 0), grazeCount: this.grazeCount || 0, chainKills: this.chainKills || 0, stage: this.stage,
       victory: this.runMode === 'endless' ? false : victory, stars,
       bossDefeated: this.bossDefeated, bossId: this.bossId,
       roadCoins: Math.round(this.roadCoins), nearMissCoins: Math.round(this.nearMissCoins),
@@ -2563,7 +2589,7 @@ export class Game3D {
       ultProgress: this.ultRequiredSec > 0 ? Math.min(1, this.ultChargeSec / this.ultRequiredSec) : 0,
       ultReady: this.ultReady,
       instantCharges: this.isPrologue ? 0 : this.availableInstantCharges,
-      roadCoins: Math.min(this._getRoadCoinsCap(), Math.round(this.roadCoins + this.nearMissCoins)),
+      roadCoins: Math.min(this._getRoadCoinsCap(), Math.round(this.roadCoins + this.nearMissCoins)) + Math.round(this.endlessBossBonusCoins || 0),
       roadCoinsCap: this._getRoadCoinsCap(),
       grazeCount: this.grazeCount || 0,
       grazeFeverTier: this.grazeFeverTier || 0,
@@ -2850,6 +2876,24 @@ export class Game3D {
       this.meters += 112 * speedMult * dt;
       if (this.runMode === 'endless' || this.runMode === 'skill_league') {
         if (this.boostTunnelTimer > 0) {
+        if (this.endlessTransitionRemain > 0) {
+          this.endlessTransitionRemain = Math.max(0, this.endlessTransitionRemain - (112 * speedMult + 145) * dt);
+          if (this.endlessTransitionRemain <= 0) {
+            this.endlessBiomeIdx = this.endlessPendingBiomeIdx || ((this.endlessBiomeIdx % 25) + 1);
+            this._elite4SpawnedThisPhase = false;
+            this._elite5SpawnedThisPhase = false;
+            const nextScale = 1.35 + this.endlessBossKills * (this.runMode === 'skill_league' ? 0.65 : 0.85);
+            this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx), chapter: this.endlessBiomeIdx, hpScale: nextScale };
+            this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+            applyBiomeEnvMap(this.renderer, this.scene, this.endlessBiomeIdx);
+            this.postFx?.setBiomeTint(resolveBiomeEnvKey(this.endlessBiomeIdx));
+            this.weather?.setBiome(resolveBiomeEnvKey(this.endlessBiomeIdx));
+            this._syncHeadlightBeamsForChapter(this.endlessBiomeIdx);
+            audio.playUpgrade();
+            const isArT = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
+            this._addFloat3D(0, 3.2, -10, (isArT ? '\ud83c\udf0d \u0627\u0644\u0628\u064a\u0626\u0629 \u0627\u0644\u062c\u062f\u064a\u062f\u0629: ' : '\ud83c\udf0d NEW BIOME: ') + localizeName(this.chapterCfg), '#38bdf8', false);
+          }
+        }
           this.boostTunnelTimer = Math.max(0, this.boostTunnelTimer - dt);
           this.meters += 145 * dt;
           if (Math.random() < 0.65) {
@@ -2907,7 +2951,7 @@ export class Game3D {
           audio.playUpgrade();
         }
         // Spawn 2 Ally Rescue Missions cleanly spaced across regular campaign stages!
-        if (this.rescuesSpawned < 2 && prog > 0.16 && prog < 0.80) {
+        if (this.rescuesSpawned < 2 && prog > 0.16 && prog < 0.80 && !this.enemies.some((en) => en.active && en.rescue) && (performance.now() - (this._lastRescueAt || 0)) > 18000) {
           this.rescueSpawnTimer -= eDt;
           if (this.rescueSpawnTimer <= 0) {
             this.rescueSpawnTimer = 26;
@@ -3371,7 +3415,7 @@ export class Game3D {
               critChance: Math.min(0.92, prof.critChance + pEvo.critBonus + (this.chipBuffs?.critChanceBonus || 0) + (this.elementalSets?.stats?.critBonus || 0)),
               burn: prof.burn, acid: prof.acid, slow: prof.slow,
               chain: (prof.chain || 0) + (this.elementalSets?.stats?.extraChain || 0), splash: prof.splash, split: activeSplit,
-                pull: prof.pull, knockback: prof.knockback, armorBreak: prof.armorBreak
+                pull: prof.pull, knockback: prof.knockback, armorBreak: prof.armorBreak, isSiege: Boolean(pri.isSiege), siegeMultiHit: pri.siegeMultiHit || 1, clearBullets: Boolean(pri.siegeClearBullets)
               });
             });
           }
@@ -3406,7 +3450,7 @@ export class Game3D {
       } else {
         this.sideCd -= dt;
         if (this.sideCd <= 0) {
-          this.sideCd = 1 / Math.max(0.7, sStats.fireRate * rateMult);
+          this.sideCd = side?.isSiege ? (sStats.siegeCooldown || side.siegeCooldown || 4.8) : (1 / Math.max(0.7, sStats.fireRate * rateMult));
           audio.playSideShot();
           this.playerRig.sideLocalPts.forEach((pt, idx) => {
             const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
@@ -3431,7 +3475,7 @@ export class Game3D {
                 critChance: sProf.critChance,
                 burn: sProf.burn, acid: sProf.acid, slow: sProf.slow,
                 chain: sProf.chain, splash: sProf.splash, split: sProf.split,
-                pull: sProf.pull, knockback: sProf.knockback, armorBreak: sProf.armorBreak
+                pull: sProf.pull, knockback: sProf.knockback, armorBreak: sProf.armorBreak, isSiege: Boolean(side.isSiege), siegeMultiHit: side.siegeMultiHit || 1, clearBullets: Boolean(side.siegeClearBullets)
               });
             }
           });
@@ -3530,7 +3574,7 @@ export class Game3D {
       } else {
         this.droneCd -= dt;
         if (this.droneCd <= 0) {
-          this.droneCd = 1 / Math.max(0.8, dStats.fireRate * (this.chipBuffs?.droneRateMult || 1.0));
+          this.droneCd = drone?.isSiege ? ((dStats.siegeCooldown || drone.siegeCooldown || 5.0) / (this.chipBuffs?.droneRateMult || 1.0)) : (1 / Math.max(0.8, dStats.fireRate * (this.chipBuffs?.droneRateMult || 1.0)));
           this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.78);
           const dEvo = dStats.evo || getEvolutionTier(this.loadout.droneLv);
           const dSpreads = dEvo.droneSpreads;
@@ -3549,7 +3593,7 @@ export class Game3D {
               critChance: Math.min(0.85, dProf.critChance + dEvo.critBonus),
               burn: dProf.burn, acid: dProf.acid, slow: dProf.slow,
               chain: dProf.chain, splash: dProf.splash, split: dProf.split,
-              pull: dProf.pull, armorBreak: dProf.armorBreak
+              pull: dProf.pull, armorBreak: dProf.armorBreak, isSiege: Boolean(drone.isSiege), siegeMultiHit: drone.siegeMultiHit || 1, clearBullets: Boolean(drone.siegeClearBullets)
             });
           }
         }
@@ -4848,7 +4892,7 @@ export class Game3D {
               else audio.playHit();
             } else {
               const coreMult = b.core.shieldActive ? 0.35 : 1.0;
-              const dealt = this._capBossHit(b.core.maxHp, rawDmg * coreMult);
+              const isSiegeCore = Boolean(p.isSiege); const sCoreHits = isSiegeCore ? Math.max(2, p.siegeMultiHit || 3) : 1; const dealt = isSiegeCore ? (this._capBossHit(b.core.maxHp, (rawDmg * coreMult) / sCoreHits) * sCoreHits) : this._capBossHit(b.core.maxHp, rawDmg * coreMult);
               b.core.hp -= dealt;
               this._recordDmg(srcK, dealt);
               if (b.core.shieldActive) {
@@ -5407,6 +5451,30 @@ export class Game3D {
         ctx.font = '900 13px Cairo, system-ui, sans-serif';
         ctx.fillStyle = colCss;
         ctx.fillText(isAr ? (cpB.specAr || '') : (cpB.specEn || ''), cx, cy + 13);
+        ctx.restore();
+      }
+
+      // E3. 500m Endless Biome Transition Corridor Countdown Ribbon
+      if ((this.runMode === 'endless' || this.runMode === 'skill_league') && this.endlessTransitionRemain > 0) {
+        const isAr = document.documentElement.lang !== 'en';
+        const remM = Math.ceil(this.endlessTransitionRemain);
+        const cx = this.width * 0.5;
+        const cy = 122;
+        const bw = Math.min(this.width - 36, 286);
+        const bh = 38;
+        ctx.save();
+        ctx.fillStyle = 'rgba(6, 14, 34, 0.82)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(cx - bw * 0.5, cy - bh * 0.5, bw, bh, 11) : ctx.rect(cx - bw * 0.5, cy - bh * 0.5, bw, bh);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.direction = isAr ? 'rtl' : 'ltr';
+        ctx.font = '900 12.5px Cairo, system-ui, sans-serif';
+        ctx.fillStyle = '#7dd3fc';
+        ctx.fillText(isAr ? ('\u26a1 \u0645\u0645\u0631 \u0627\u0644\u0627\u0646\u062a\u0642\u0627\u0644 \u0644\u0644\u0628\u064a\u0626\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629: ' + remM + 'm') : ('\u26a1 BIOME WARP CORRIDOR: ' + remM + 'm'), cx, cy + 5);
         ctx.restore();
       }
 

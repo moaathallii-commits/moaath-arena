@@ -520,7 +520,7 @@ export class Hangar3D {
             const isBallistic = prof.fam === 'ballistic' && prof.cad === 'rapid';
             const dualAlt = isBallistic && this.rig.muzzleLocalPts.length === 2;
             const rateCap = focus === 'car' ? 2.4 : (prof.cad === 'sniper' ? 3.8 : (prof.cad === 'heavy' ? 5.2 : 7.5));
-            this.priCd = (1 / Math.min(rateCap, pStats.fireRate)) * (dualAlt ? 0.62 : 1.0);
+            this.priCd = pri.isSiege ? 1.55 : (1 / Math.min(rateCap, pStats.fireRate)) * (dualAlt ? 0.62 : 1.0);
             const spd = prof.cad === 'sniper' ? 18.5 : (prof.cad === 'heavy' ? 12.5 : 15.0);
             const isSnip = prof.cad === 'sniper';
             const spreads = isSnip
@@ -581,7 +581,7 @@ export class Hangar3D {
         } else {
           this.sideCd -= dt;
           if (this.sideCd <= 0) {
-            this.sideCd = 1 / Math.min(5.2, sStats.fireRate);
+            this.sideCd = side.isSiege ? 1.75 : (1 / Math.min(5.2, sStats.fireRate));
             this.rig.sideLocalPts.forEach((pt, idx) => {
               const wx = swayX + pt.x, wy = pt.y, wz = 1.4 + pt.z;
               const sideSign = idx === 0 ? -1 : 1;
@@ -621,7 +621,7 @@ export class Hangar3D {
         } else {
           this.droneCd -= dt;
           if (this.droneCd <= 0) {
-            this.droneCd = 1 / Math.min(5.6, dStats.fireRate);
+            this.droneCd = drone.isSiege ? 1.70 : (1 / Math.min(5.6, dStats.fireRate));
             this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.78);
             const dEvo = dStats.evo || getEvolutionTier(this.loadout.droneLv);
             for (const dAng of dEvo.droneSpreads) {

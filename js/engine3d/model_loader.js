@@ -289,14 +289,15 @@ class ModelLoader3D {
         if (fallbackGroup) fallbackGroup.visible = true;
         return;
       }
-      if (specs.modelId !== 'wpn_pri_leg_06' && size.y > Math.max(size.x, size.z) * 1.12) {
+      const isSiegeModel = String(specs.modelId || '').includes('_siege_');
+      if (!isSiegeModel && specs.modelId !== 'wpn_pri_leg_06' && size.y > Math.max(size.x, size.z) * 1.12) {
         clone.rotation.x = -Math.PI / 2;
         orientGroup.updateMatrixWorld(true);
         box = new THREE.Box3().setFromObject(orientGroup);
         box.getSize(size);
         box.getCenter(center);
       }
-      if (size.x > size.z * 1.12) {
+      if (!isSiegeModel && size.x > size.z * 1.12) {
         clone.rotation.y += Math.PI / 2;
         orientGroup.updateMatrixWorld(true);
         box = new THREE.Box3().setFromObject(orientGroup);
@@ -320,7 +321,11 @@ class ModelLoader3D {
 
     // TRELLIS & Hunyuan3D export front nose/barrels toward +Z; player road goes toward -Z!
     const isPlayerFacing = category === 'cars' || category === 'drones' || category === 'weapons' || category === 'supports';
-    const rotY = specs.rotY !== undefined ? specs.rotY : (isPlayerFacing ? Math.PI : 0);
+    const siegeIdNow = String(specs.modelId || '');
+    const siegeFrontLeft = siegeIdNow === 'wpn_pri_siege_01' || siegeIdNow === 'wpn_side_siege_leg_01' || siegeIdNow === 'drn_siege_leg_01';
+    const rotY = siegeIdNow.includes('_siege_')
+      ? (siegeFrontLeft ? -Math.PI * 0.75 : Math.PI * 0.75)
+      : (specs.rotY !== undefined ? specs.rotY : (isPlayerFacing ? Math.PI : 0));
     if (rotY) wrapper.rotation.y = rotY;
     if (specs.mirrorX) wrapper.scale.x = -1;
 

@@ -97,6 +97,7 @@ function renderModalBody() {
     `).join('') : '';
 
   modal.querySelector('#cdx-grid').innerHTML = elitesHtml + unitsHtml + projsHtml;
+  const _cg = modal.querySelector('#cdx-grid'); if (_cg) _cg.scrollTop = 0;
 }
 
 export function openCodexModal(initialTab = 'all') {

@@ -13,8 +13,10 @@ import { computeBonusCardStats } from './meta_d2.js';
 export const ENDLESS_CONFIG = Object.freeze({
   biomeStepMeters: 5000,
   bossStepMeters: 5000,
+  transitionMeters: 500,
   bossKillHealPct: 0,
-  bossKillBonusCoins: 18,
+  bossKillBonusCoins: 50,
+  bossRewardStepCoins: 50,
   coinsPerKm: 6,
   leagueScorePer100m: 10,
   maxRoadCoinsCap: 120

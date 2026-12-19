@@ -1511,6 +1511,9 @@ export class Vfx3D {
     slot.isShard = Boolean(isShard);
     slot.spriteKey = spriteKey;
     slot.hitIds.clear();
+    slot.isSiege = Boolean(arguments[0]?.isSiege);
+    slot.siegeMultiHit = Number(arguments[0]?.siegeMultiHit || 1);
+    slot.clearBullets = Boolean(arguments[0]?.clearBullets);
 
     const argEvo = arguments[0] || {};
     const evoTintHex = argEvo.evoTintHex || null;
@@ -2085,6 +2088,15 @@ export class Vfx3D {
 
       p.mesh.position.set(p.x, p.y, p.z);
 
+      if (p.friendly && p.clearBullets && p.kind !== 'overcharge') {
+        for (const ep of this._enemyPool) {
+          if (!ep.active) continue;
+          if (Math.hypot(ep.x - p.x, ep.z - p.z) < 3.4) {
+            ep.active = false; ep.mesh.visible = false;
+            this.spawnSparks(ep.x, ep.y, ep.z, p.colorHex, 2);
+          }
+        }
+      }
       if (p.friendly && p.kind === 'overcharge') {
         if (p.age < 0.45) {
           const growK = 0.36 + 0.64 * Math.min(1, p.age / 0.45);

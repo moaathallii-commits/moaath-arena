@@ -436,7 +436,7 @@ export class HudUI {
 
     if (starsEl) {
       starsEl.classList.toggle('hidden', !victory || isEndless || isRaid);
-      starsEl.innerHTML = [1, 2, 3].map((i) => `<span class="res-star" id="res-star-${i}">★</span>`).join('');
+      starsEl.innerHTML = [1, 2, 3].map((i) => `<span class="res-star${(isRefresh && i <= stars) ? ' lit' : ''}" id="res-star-${i}">\u2605</span>`).join('');
       if (!isRefresh && victory && !isEndless && !isRaid) {
         for (let i = 1; i <= stars; i++) {
           setTimeout(() => {
@@ -449,7 +449,7 @@ export class HudUI {
     }
 
     const clearBonus = Math.floor(Number(serverRes?.stageClearBonus ?? 0));
-    const bossBonus = Math.floor(Number(serverRes?.firstBossBonus ?? 0));
+    const bossBonus = Math.floor(Number(serverRes?.firstBossBonus ?? (isEndless ? (runRes.endlessBossBonusCoins || 0) : 0)));
     const medalBonus = Math.floor(Number(serverRes?.medalBonus ?? 0));
     const rawRoad = Math.floor(Number(serverRes?.roadAwarded ?? runRes.roadCoins ?? 0));
     const total = serverRes?.totalEarned != null
@@ -503,7 +503,7 @@ export class HudUI {
         </div>
         ${bossBonus > 0 ? `
         <div class="res-row bonus">
-          <span>${t('firstBossBonus')}</span>
+          <span>${isEndless ? (isAr ? '\u0645\u0643\u0627\u0641\u0623\u0629 \u0632\u0639\u0645\u0627\u0621 \u0627\u0644\u0644\u0627\u0646\u0647\u0627\u0626\u064a' : 'Endless Boss Rewards') : t('firstBossBonus')}</span>
           <strong class="cyan"><span dir="ltr">+${fmtNum(bossBonus)}</span> ${t('coinUnit')}</strong>
         </div>` : ''}
         <div class="res-row total">

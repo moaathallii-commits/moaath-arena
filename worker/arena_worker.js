@@ -655,7 +655,34 @@ async function handleRequest(request, env) {
       await syncPlayerEnergy(env, liveCfg, uid, player);
       return jsonRes({ ok: true, player, serverTimeMs: Date.now() });
     }
-// --- GARAGE: BUY ---
+// --- v4.5.1: SERVER-AUTHORITATIVE TACTICAL CHIP PURCHASE (NO REFUND EXPLOIT!) ---
+    if (path === '/api/chips/buy' && method === 'POST') {
+      const { chipId } = await request.json().catch(() => ({}));
+      const id = String(chipId || '');
+      const chipPrices = {
+        chip_boss_breaker: 350,
+        chip_crit_overload: 600,
+        chip_chain_blast: 420,
+        chip_ult_surge: 650,
+        chip_drone_overclock: 480,
+        chip_shield_amp: 750
+      };
+      const cost = chipPrices[id];
+      if (!cost) return jsonRes({ ok: false, error: 'CHIP_NOT_FOUND' }, 404);
+      const exts = { ...(player.extensions || {}) };
+      const ownedChips = Array.isArray(exts.ownedChips) ? [...exts.ownedChips] : [];
+      if (ownedChips.includes(id)) return jsonRes({ ok: true, chipId: id, alreadyOwned: true, player });
+      if (player.coins < cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: cost, have: player.coins }, 400);
+      const nextCoins = player.coins - cost;
+      ownedChips.push(id);
+      exts.ownedChips = ownedChips;
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins, extensions: exts });
+      player.coins = nextCoins;
+      player.extensions = exts;
+      return jsonRes({ ok: true, chipId: id, cost, player });
+    }
+
+    // --- GARAGE: BUY ---
     if (path === '/api/garage/buy' && method === 'POST') {
       const { itemId } = await request.json().catch(() => ({}));
       const { items } = resolveCatalog(liveCfg);
@@ -1083,6 +1110,10 @@ async function handleRequest(request, env) {
       if (victory && bossDefeated && bossId && !firstBossKills[bossId]) {
         firstBossBonus = 55 + (chapter - 1) * 15;
         firstBossKills[bossId] = Date.now();
+      }
+      if (runMode === 'endless' && endlessBossKills > 0) {
+        // v4.5.1: Escalating Endless Boss Rewards (+50, +100, +150... = 50 * N*(N+1)/2) outside road cap!
+        firstBossBonus += Math.round(50 * ((endlessBossKills * (endlessBossKills + 1)) / 2));
       }
 
       let medalBonus = 0;

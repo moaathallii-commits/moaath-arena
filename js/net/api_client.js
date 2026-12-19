@@ -553,6 +553,28 @@ class ApiClient {
     }
   }
 
+  // --- v4.5.1: SERVER-SYNCED TACTICAL CHIP PURCHASE ---
+  async buyTacticalChip(chipId, coinPrice = 0) {
+    return this._enqueueMutation(async () => {
+      try {
+        const res = await this._req('/api/chips/buy', { method: 'POST', body: { chipId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        if ((this.player?.coins || 0) < coinPrice) throw new Error('INSUFFICIENT_COINS');
+        const p = structuredClone(this.player);
+        p.coins = Math.max(0, Number(p.coins || 0) - coinPrice);
+        p.extensions = { ...(p.extensions || {}) };
+        const oc = Array.isArray(p.extensions.ownedChips) ? p.extensions.ownedChips : [];
+        if (!oc.includes(chipId)) oc.push(chipId);
+        p.extensions.ownedChips = oc;
+        this._savePlayer(p);
+        return { ok: true, offline: true, chipId, player: p };
+      }
+    });
+  }
+
   // --- OVERCHARGE CAPACITOR UPGRADE (Lv.1 -> Lv.10 across ALL cars!) ---
   async upgradeOverchargeCapacitor() {
     const curLv = Math.max(1, Math.min(10, Math.floor(Number(this.player?.overchargeCapacitorLevel || 1))));
@@ -740,6 +762,10 @@ class ApiClient {
       if (payload.victory && payload.bossDefeated && payload.bossId && !p.firstBossKills[payload.bossId]) {
         firstBossBonus = 55 + (ch - 1) * 15;
         p.firstBossKills[payload.bossId] = Date.now();
+      }
+      if (payload.mode === 'endless' && (payload.endlessBossKills || 0) > 0) {
+        const bk = Math.min(20, Math.floor(Number(payload.endlessBossKills || 0)));
+        firstBossBonus += Math.round(50 * ((bk * (bk + 1)) / 2));
       }
       let medalBonus = 0;
       const newMedalsEarned = [];

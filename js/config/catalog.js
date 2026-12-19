@@ -16,13 +16,13 @@ export const OVERCHARGE_CAPACITOR_COSTS = Object.freeze([150, 300, 500, 800, 120
 
 export function getOverchargeSpecs(level = 1) {
   const lv = Math.max(1, Math.min(OVERCHARGE_CAPACITOR_MAX_LV, Math.floor(Number(level) || 1)));
-  const chargeSec = Number((3.8 - (lv - 1) * 0.20).toFixed(2)); // Lv.1=3.8s -> Lv.10=2.0s
+  const chargeSec = Number((5.6 - (lv - 1) * 0.20).toFixed(2)); // Lv.1=5.6s -> Lv.10=3.8s
   return {
     level: lv,
     maxLevel: OVERCHARGE_CAPACITOR_MAX_LV,
-    maxUses: lv,                         // 1 use at Lv.1 -> 10 uses max at Lv.10
+    maxUses: lv,
     chargeSec,
-    autoFireSec: Number((chargeSec + 0.45).toFixed(2)),
+    autoFireSec: Number((chargeSec + 1.0).toFixed(2)),
     cooldownSec: 7.0,
     critMult: 1.6,
     upgradeCost: lv >= OVERCHARGE_CAPACITOR_MAX_LV ? 0 : OVERCHARGE_CAPACITOR_COSTS[lv - 1]
@@ -178,7 +178,7 @@ const PRIMARY_IDENTITY = {
   wpn_pri_std_05: { fam: 'cryo',         spr: 'p3d_04_cryo_crystal',    cad: 'heavy',    perkAr: 'شظايا جليد تبطئ الأعداء 25%',           perkEn: 'Cryo Shards Slow Enemies 25%',     slow: 0.25 },
   wpn_pri_std_06: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'صاعقة تقفز لعدو مجاور',                 perkEn: 'Chain Lightning +1 Target',        chain: 1 },
   wpn_pri_std_07: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     cad: 'balanced', perkAr: 'شعاع ليزر قرمزي متصل متدفق',            perkEn: 'Continuous Crimson Laser',         mode: 'laser', col: '#f43f5e' },
-  wpn_pri_std_08: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'كرات بلازما ثقيلة بضرر عالٍ',           perkEn: 'Heavy High-Impact Plasma',         helix: true },
+  wpn_pri_std_08: { fam: 'plasma', spr: 'proj_03_plasma_saw', cad: 'heavy', perkAr: '\u0623\u0642\u0631\u0627\u0635 \u0628\u0644\u0627\u0632\u0645\u0627 \u062b\u0642\u064a\u0644\u0629 \u0628\u0636\u0631\u0631 \u0639\u0627\u0644\u064d', perkEn: 'Heavy High-Impact Plasma Discs' },
   wpn_pri_std_09: { fam: 'bio_acid',     spr: 'p3d_06_acid_venom',      cad: 'balanced', perkAr: 'حمض يذيب الدروع +20% وسم مستمر',        perkEn: 'Acid Armor Shred +20% & DoT',      acid: true },
   wpn_pri_std_10: { fam: 'sonic',        spr: 'p3d_08_sonic_wave',      cad: 'heavy',    perkAr: 'موجة صوتية تتسع وتدفع الأعداء',         perkEn: 'Expanding Sonic Wave + Push',      expand: true, knockback: true },
   wpn_pri_std_11: { fam: 'ballistic',    spr: 'p3d_02_sniper_rail',     cad: 'sniper',   perkAr: 'طلقة قناص تخترق عدوين + حرج 35%',       perkEn: 'Sniper Pierce x2 + 35% Crit',      pierce: 2, critChance: 0.35 },
@@ -350,11 +350,11 @@ const WEAPON_AAA_SPRITE_V397 = Object.freeze({
   wpn_pri_std_01: 'ballistic_tracer_3d',
   wpn_pri_std_02: 'ballistic_tracer_3d',
   wpn_pri_std_03: 'proj_14_cluster_fire',
-  wpn_pri_std_04: 'plasma_orb_3d',
+  wpn_pri_std_04: 'proj_15_quantum_pulse',
   wpn_pri_std_05: 'proj_02_cryo_comet',
   wpn_pri_std_06: 'proj_06_chain_lightning',
   wpn_pri_std_07: 'ballistic_ap_3d',
-  wpn_pri_std_08: 'plasma_orb_3d',
+  wpn_pri_std_08: 'proj_03_plasma_saw',
   wpn_pri_std_09: 'proj_08_bio_acid',
   wpn_pri_std_10: 'proj_07_sonic_wave',
   wpn_pri_std_11: 'ballistic_ap_3d',
@@ -452,6 +452,39 @@ const WEAPON_AAA_SPRITE_V397 = Object.freeze({
 
 export function getWeaponProfile(item) {
   if (!item) return { fam: 'ballistic', spr: 'p3d_01_ballistic_gold', cad: 'balanced', col: '#f59e0b', perkAr: '', perkEn: '' };
+  if (item.isSiege) {
+    const fam = item.vfxFamily || 'sonic';
+    return {
+      fam,
+      spr: item.siegeProjKey || FAMILY_DEFAULT_SPRITE[fam] || 'proj_07_sonic_wave',
+      cad: 'heavy',
+      col: FAMILY_COLORS[fam] || '#facc15',
+      mode: 'projectile',
+      perkAr: item.perkAr || '',
+      perkEn: item.perkEn || '',
+      burn: fam === 'incendiary',
+      acid: fam === 'bio_acid',
+      slow: fam === 'cryo' ? 0.45 : 0,
+      chain: fam === 'volt' ? 3 : 0,
+      pierce: item.tier === 'leg' ? 4 : (item.tier === 'vip' ? 3 : 2),
+      critChance: item.tier === 'leg' ? 0.35 : (item.tier === 'vip' ? 0.24 : 0.15),
+      splash: Number(item.siegeAoeRadius || 5.4),
+      split: Number(item.siegeSplitShards || 0),
+      helix: false,
+      expand: fam === 'sonic' || fam === 'volt' || fam === 'cosmic_omega',
+      knockback: fam === 'sonic',
+      pull: Boolean(item.siegePull),
+      ricochet: false,
+      homing: item.slot !== 'primary' || fam === 'cosmic_omega',
+      spinUp: false, laserRamp: false, wideFlame: false,
+      armorBreak: 1.25, lifesteal: 0, novaPulse: false, immortalCycle: false, salvo4: false, droneHeal: false,
+      isSiege: true,
+      siegeCooldown: Number(item.siegeCooldown || 4.8),
+      siegeMultiHit: Number(item.siegeMultiHit || 2),
+      clearBullets: Boolean(item.siegeClearBullets),
+      droneRole: item.slot === 'drone' ? 'sniper' : resolveDroneRole(item)
+    };
+  }
   const raw = PRIMARY_IDENTITY[item.id] || SIDE_IDENTITY[item.id] || DRONE_IDENTITY[item.id];
   const fam = raw?.fam || item.vfxFamily || 'ballistic';
   return {
@@ -566,6 +599,25 @@ export function getEvolutionTier(level = 1) {
 export function getWeaponCombatStats(item, level = 1) {
   const prof = getWeaponProfile(item);
   const evo = getEvolutionTier(level);
+  if (item?.isSiege) {
+    const rawDmg = calcScaledPower(item?.stats?.damage || 1200, level);
+    const baseCd = Number(item.siegeCooldown || 4.8);
+    const cdReduct = Math.min(0.28, (evo.evoRank || 0) * 0.045);
+    const effCd = Math.max(2.6, Number((baseCd * (1 - cdReduct)).toFixed(2)));
+    const fireRate = Number((1 / effCd).toFixed(2));
+    const perShotDmg = Number((rawDmg * evo.dmgBonus).toFixed(1));
+    const dps = Math.round(perShotDmg * fireRate);
+    return {
+      profile: prof,
+      evo,
+      perShotDmg,
+      fireRate,
+      dps,
+      siegeCooldown: effCd,
+      projSpeed: item.slot === 'drone' ? 40 : 32,
+      projScale: Number((1.48 * (item.tier === 'leg' ? 1.18 : (item.tier === 'vip' ? 1.08 : 1.0)) * Math.min(1.24, evo.scaleMult)).toFixed(2))
+    };
+  }
   const tune = CADENCE_TUNING[prof.cad] || CADENCE_TUNING.balanced;
   const rawDmg = calcScaledPower(item?.stats?.damage || 16, level);
   const rawRate = Number(item?.stats?.fireRate || 4.5);

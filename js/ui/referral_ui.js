@@ -50,7 +50,8 @@ export class ReferralUI {
     this.countdownTimer = setInterval(() => {
       const el = document.getElementById('ref-countdown-clock');
       if (!el) return;
-      const remain = Math.max(0, Math.floor((this.nextPayoutAtMs - Date.now()) / 1000));
+      const nowSafe = api.getTrustedNowMs ? api.getTrustedNowMs() : Date.now();
+      const remain = Math.max(0, Math.floor((this.nextPayoutAtMs - nowSafe) / 1000));
       el.textContent = formatCountdown(remain);
       if (remain === 0) {
         clearInterval(this.countdownTimer);
