@@ -3281,7 +3281,15 @@ export class Game3D {
       } else if (activeMode === 'flame') {
         // Live Volumetric Flamethrower Stream (Standard Flame #12 & VIP Twin Dragon Flame #5!)
         this.priCd -= dt;
-        if (this.priCd <= 0) {
+      if (pri?.isSiege && this.priCd > 0 && this.priCd <= 1.25 && this.playerRig?.muzzleLight) {
+        const chR = 1 - (this.priCd / 1.25);
+        this.playerRig.muzzleLight.color.setHex(chR >= 0.8 ? 0xfacc15 : 0x38bdf8);
+        this.playerRig.muzzleLight.intensity = 1.6 + chR * 4.2;
+        if (Math.random() < chR * 0.45) {
+          this.vfx.spawnSparks(this.px, (this.playerRig.turretGroup?.position?.y || 1.2) + 0.15, this.pz - 1.2, chR >= 0.8 ? 0xfacc15 : 0x38bdf8, 1);
+        }
+      }
+      if (this.priCd <= 0) {
           this.priCd = 1 / (9.5 * rateMult);
           const puffDmg = (cStats.dps * cmdDmgMult) / 9.5;
           const jetCnt = Math.max(prof.wideFlame ? 2 : 1, pEvo.flameJets);
@@ -3307,7 +3315,7 @@ export class Game3D {
           const isBallistic = prof.fam === 'ballistic' && prof.cad === 'rapid';
           const dualAlt = isBallistic && this.playerRig.muzzleLocalPts.length === 2;
           const effRate = cStats.fireRate * rateMult * spinMult;
-          this.priCd = (1 / Math.max(0.8, effRate)) * (dualAlt ? 0.55 : 1.0);
+          this.priCd = pri?.isSiege ? Math.max(2.6, (pri.siegeCooldown || 4.5) * (1 - Math.min(0.26, ((this.loadout?.primaryLv || 1) - 1) * 0.012))) : (1 / Math.max(0.8, effRate)) * (dualAlt ? 0.55 : 1.0);
           this.recoilZ = prof.cad === 'sniper' ? 0.34 : (dualAlt ? 0.14 : 0.22);
           if (this.playerRig.muzzleLight) {
             this.playerRig.muzzleLight.color.setHex(colHex);
@@ -4830,7 +4838,7 @@ export class Game3D {
             }
             const srcK = isOvercharge ? 'special' : (p.kind === 'side' ? 'side' : (p.kind === 'drone' ? 'drone' : 'primary'));
             if (hitPart === 'leftTurret' || hitPart === 'rightTurret') {
-              const cappedT = this._capBossHit(b[hitPart].maxHp, rawDmg);
+              const isSiegeShot = Boolean(p.isSiege); const siegeHits = isSiegeShot ? Math.max(2, p.siegeMultiHit || 3) : 1; const cappedT = isSiegeShot ? (this._capBossHit(b[hitPart].maxHp, rawDmg / siegeHits) * siegeHits) : this._capBossHit(b[hitPart].maxHp, rawDmg);
               b[hitPart].hp -= cappedT;
               this._recordDmg(srcK, cappedT);
               this._addDamageNumber(p.x, 2.0, p.z, cappedT, isOvercharge ? 'mega' : (isCrit ? 'crit' : 'normal'));

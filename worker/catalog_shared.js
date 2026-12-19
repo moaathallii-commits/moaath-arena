@@ -5,7 +5,7 @@
  */
 
 export const SCHEMA_VERSION = 3;
-export const CATALOG_VERSION = '4.4.2-b442';
+export const CATALOG_VERSION = '4.5.0-b450';
 
 export const DEFAULT_LIVE_CONFIG = Object.freeze({
   schemaVersion: SCHEMA_VERSION,
@@ -470,3 +470,22 @@ export function normalizePlayerState(uid, raw = {}, generateCodeFn = null) {
     extensions: raw.extensions && typeof raw.extensions === 'object' ? raw.extensions : {}
   };
 }
+
+// v4.5.0 Heavy Siege Arsenal Server Prices
+export const SIEGE_ITEMS_SERVER_MAP = Object.freeze({
+  wpn_pri_siege_01:      { slot: 'primary', tier: 'std',   coinPrice: 120,  basePower: 245 },
+  wpn_pri_siege_02:      { slot: 'primary', tier: 'std',   coinPrice: 185,  basePower: 320 },
+  wpn_pri_siege_vip_01:  { slot: 'primary', tier: 'vip',   coinPrice: 460,  basePower: 540 },
+  wpn_pri_siege_vip_02:  { slot: 'primary', tier: 'vip',   coinPrice: 520,  basePower: 610 },
+  wpn_pri_siege_leg_01:  { slot: 'primary', tier: 'leg',   coinPrice: 1250, basePower: 1180 },
+  wpn_side_siege_01:     { slot: 'side',    tier: 'std',   coinPrice: 110,  basePower: 195 },
+  wpn_side_siege_02:     { slot: 'side',    tier: 'std',   coinPrice: 165,  basePower: 240 },
+  wpn_side_siege_vip_01: { slot: 'side',    tier: 'vip',   coinPrice: 430,  basePower: 410 },
+  wpn_side_siege_vip_02: { slot: 'side',    tier: 'vip',   coinPrice: 480,  basePower: 445 },
+  wpn_side_siege_leg_01: { slot: 'side',    tier: 'leg',   coinPrice: 1120, basePower: 890 },
+  drn_siege_01:          { slot: 'drone',   tier: 'std',   coinPrice: 130,  basePower: 210 },
+  drn_siege_02:          { slot: 'drone',   tier: 'std',   coinPrice: 175,  basePower: 265 },
+  drn_siege_vip_01:      { slot: 'drone',   tier: 'vip',   coinPrice: 440,  basePower: 430 },
+  drn_siege_vip_02:      { slot: 'drone',   tier: 'vip',   coinPrice: 495,  basePower: 465 },
+  drn_siege_leg_01:      { slot: 'drone',   tier: 'leg',   coinPrice: 1180, basePower: 960 }
+});

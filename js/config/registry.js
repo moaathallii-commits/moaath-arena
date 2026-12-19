@@ -6,6 +6,7 @@
  *   when merging Worker live catalog payloads unless explicitly overridden in prices_override.
  */
 import { bus } from '../core/event_bus.js';
+import { SIEGE_ITEMS_15 } from './siege_arsenal_v450.js';
 
 export const STAGES_PER_CHAPTER = 7;
 
@@ -125,3 +126,4 @@ class ContentRegistry {
 }
 
 export const IE_REGISTRY = new ContentRegistry();
+IE_REGISTRY.registerItems(SIEGE_ITEMS_15);
