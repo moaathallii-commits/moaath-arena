@@ -813,3 +813,11 @@
   flex-shrink: 0;
   box-shadow: 0 0 8px currentColor;
 }
+
+
+/* v3.9.9 Single-Flight Busy Button State */
+.dock-actions-row .btn-3d.is-busy {
+  opacity: 0.62 !important;
+  filter: saturate(0.75);
+  pointer-events: none !important;
+}

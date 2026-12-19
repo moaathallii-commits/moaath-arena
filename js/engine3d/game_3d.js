@@ -3310,9 +3310,12 @@ export class Game3D {
       const colHex = parseInt(sProf.col.replace('#', ''), 16);
 
       if (sProf.mode === 'laser') {
+        const sEvoL = sStats.evo || getEvolutionTier(this.loadout.sideLv);
+        const sColL = sEvoL.projTintHex || colHex;
+        const sBeamW = 0.44 * (1 + Math.min(5, sEvoL.evoRank || 0) * 0.08);
         const perDps = (sStats.dps * rateMult) / this.playerRig.sideLocalPts.length;
         for (const pt of this.playerRig.sideLocalPts) {
-          this._castContinuousLaser(nextLaserSlot++, this.px + pt.x, pt.y, this.pz + pt.z, colHex, 0.44, perDps, dt, dealLaserTick, { ...sProf, _srcKind: 'side' });
+          this._castContinuousLaser(nextLaserSlot++, this.px + pt.x, pt.y, this.pz + pt.z, sColL, sBeamW, perDps, dt, dealLaserTick, { ...sProf, _srcKind: 'side' });
         }
       } else if (sProf.mode === 'flame') {
         this.sideCd -= dt;
@@ -3443,7 +3446,10 @@ export class Game3D {
       }
 
       if (dProf.mode === 'laser') {
-        this._castContinuousLaser(nextLaserSlot++, wx, wy, wz, colHex, 0.38, dStats.dps, dt, dealLaserTick, { ...dProf, _srcKind: 'drone' });
+        const dEvoL = dStats.evo || getEvolutionTier(this.loadout.droneLv);
+        const dColL = dEvoL.projTintHex || colHex;
+        const dBeamW = 0.38 * (1 + Math.min(5, dEvoL.evoRank || 0) * 0.09);
+        this._castContinuousLaser(nextLaserSlot++, wx, wy, wz, dColL, dBeamW, dStats.dps, dt, dealLaserTick, { ...dProf, _srcKind: 'drone' });
       } else {
         this.droneCd -= dt;
         if (this.droneCd <= 0) {
@@ -5082,9 +5088,9 @@ export class Game3D {
           const sx = Math.max(66, Math.min(this.width - 66, (this._projVec.x * 0.5 + 0.5) * this.width));
           let sy = Math.max(138, Math.min(this.height - 125, (-this._projVec.y * 0.5 + 0.5) * this.height));
           for (let tries = 0; tries < 5; tries++) {
-            const clash = usedScreenPts.some((pt) => Math.abs(pt.x - sx) < 135 && Math.abs(pt.y - sy) < 24);
+            const clash = usedScreenPts.some((pt) => Math.abs(pt.x - sx) < 225 && Math.abs(pt.y - sy) < 28);
             if (!clash) break;
-            sy = Math.max(138, sy - 25);
+            sy = Math.max(136, sy - 28);
           }
           usedScreenPts.push({ x: sx, y: sy });
           ctx.save();

@@ -36,6 +36,7 @@ export class GarageUI {
     this.shellInitialized = false;
     this.previewNextEvo = false;
     this.compareEqualLv = true;
+    this._actionBusy = false;
   }
 
   enter() {
@@ -195,11 +196,13 @@ export class GarageUI {
       const showLv = this.previewNextEvo ? Math.max(curLv + 1, getEvolutionTier(curLv).nextEvoLv) : curLv;
       const cs = getWeaponCombatStats(sel, showLv);
       const nxt = (!this.previewNextEvo && p.owned?.[sel.id]) ? getWeaponCombatStats(sel, curLv + 1) : null;
+      const isBeam = cs.profile?.mode === 'laser';
+      const rateTag = isBeam ? (isAr ? '\u0634\u0639\u0627\u0639' : 'Beam') : (cs.fireRate + '/s');
       dpsEl.innerHTML = this.previewNextEvo
-        ? `Lv.${showLv} DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${cs.fireRate}/s`
+        ? `Lv.${showLv} DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${rateTag}`
         : (nxt
-          ? `DPS: <strong>${fmtNum(cs.dps)}</strong> <span class="up-next">\u2192 ${fmtNum(nxt.dps)}</span> \u2022 ${cs.fireRate}/s`
-          : `DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${cs.fireRate}/s`);
+          ? `DPS: <strong>${fmtNum(cs.dps)}</strong> <span class="up-next">\u2192 ${fmtNum(nxt.dps)}</span> \u2022 ${rateTag}`
+          : `DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${rateTag}`);
         dpsEl.classList.remove('hidden');
       } else {
         dpsEl.classList.add('hidden');
@@ -255,9 +258,21 @@ export class GarageUI {
     const evoNextPerksHtml = (owned && curEvo.evoRank < 25) ? (() => {
       const nxtEvo = getEvolutionTier(curEvo.nextEvoLv);
       const ratePct = Math.round(((nxtEvo.rateBonus / Math.max(0.1, curEvo.rateBonus)) - 1) * 100);
+      const isWpn = sel.slot === 'primary' || sel.slot === 'side' || sel.slot === 'drone';
+      const wMode = isWpn ? getWeaponCombatStats(sel, lv).profile?.mode : '';
+      const midAr = (sel.slot === 'car' || sel.slot === 'armor')
+        ? '\u26a1 \u062f\u0631\u0639 \u0648\u0647\u0627\u0644\u0629 \u0623\u0642\u0648\u0649'
+        : (wMode === 'laser'
+          ? '\u26a1 \u0633\u0645\u0627\u0643\u0629 \u0634\u0639\u0627\u0639 \u0648\u0636\u0631\u0631 \u0623\u0642\u0648\u0649'
+          : (ratePct >= 4 ? ('\u26a1 +' + ratePct + '% \u062a\u0631\u062f\u062f') : '\u26a1 \u062d\u0631\u062c \u0648\u0636\u0631\u0631 \u0623\u0642\u0648\u0649'));
+      const midEn = (sel.slot === 'car' || sel.slot === 'armor')
+        ? '+Hull & Aura'
+        : (wMode === 'laser'
+          ? '+Beam Width & Power'
+          : (ratePct >= 4 ? ('+' + ratePct + '% Rate') : '+Crit & Power'));
       const txt = isAr
-        ? ('\u0639\u0646\u062f Lv.' + curEvo.nextEvoLv + ': \ud83c\udfa8 \u0644\u0648\u0646 \u0645\u0642\u0630\u0648\u0641 \u062c\u062f\u064a\u062f \u2022 \u26a1 +' + ratePct + '% \u062a\u0631\u062f\u062f \u2022 \u2728 \u062a\u0637\u0648\u064a\u0631 3D')
-        : ('At Lv.' + curEvo.nextEvoLv + ': New Shot Color \u2022 +' + ratePct + '% Rate \u2022 3D Upgrade');
+        ? ('\u0639\u0646\u062f Lv.' + curEvo.nextEvoLv + ': \ud83c\udfa8 \u0644\u0648\u0646 \u062c\u062f\u064a\u062f \u2022 ' + midAr + ' \u2022 \u2728 \u062a\u0637\u0648\u064a\u0631 3D')
+        : ('At Lv.' + curEvo.nextEvoLv + ': New Color \u2022 ' + midEn + ' \u2022 3D Upgrade');
       return '<div class="evo-next-perks" style="border-color:' + nxtEvo.auraHex + '66"><span class="enp-dot" style="background:' + nxtEvo.auraHex + '"></span><span>' + txt + '</span></div>';
     })() : '';
 
@@ -353,29 +368,43 @@ export class GarageUI {
       btn.addEventListener('click', async () => {
         const act = btn.dataset.dockAct;
         const id = btn.dataset.id;
+        if (act === 'salvage') { this._openSalvageModal(id); return; }
+        if (act === 'direct') {
+          const it = IE_REGISTRY.items.get(id);
+          if (it) this.handlers.onOpenShamCash?.({ kind: 'item', targetId: it.id, label: localizeName(it), usd: it.directPriceUsd, syp: it.directPriceSyp });
+          return;
+        }
+        if (this._actionBusy) return;
+        this._actionBusy = true;
+        dock.querySelectorAll('[data-dock-act]').forEach((b) => { b.disabled = true; b.classList.add('is-busy'); });
         try {
-          if (act === 'equip') { await api.equipItem(id); audio.playCoin(); }
-          else if (act === 'upgrade') {
+          if (act === 'equip') {
+            await api.equipItem(id);
+            audio.playCoin();
+          } else if (act === 'upgrade') {
             const oldLv = api.player?.owned?.[id]?.level || 1;
             const oldEvo = getEvolutionTier(oldLv);
-            await api.upgradeItem(id);
-            const newLv = api.player?.owned?.[id]?.level || (oldLv + 1);
+            const upRes = await api.upgradeItem(id);
+            const newLv = Number(upRes?.newLevel || api.player?.owned?.[id]?.level || (oldLv + 1));
             const newEvo = getEvolutionTier(newLv);
             audio.playUpgrade();
             if (newEvo.evoRank > oldEvo.evoRank) {
+              this.previewNextEvo = false;
               audio.playEvoBreakthrough?.(); haptics.medium?.(); setTimeout(() => haptics.heavy?.(), 140);
               const bLabel = isAr ? ('\u26a1 \u0637\u0641\u0631\u0629 \u062a\u0637\u0648\u0631 - \u0627\u0644\u0645\u0631\u062a\u0628\u0629 ' + newEvo.evoRank) : ('\u26a1 EVOLUTION TIER ' + newEvo.evoRank);
               try { localStorage.setItem('ie_pending_evo_flash', '1'); } catch {}
-              this.previewRenderer?.triggerEvolutionBurst?.(bLabel, newEvo.auraHex, sel.slot);
-              showToast(bLabel, true);
+              if (this.selectedItemId === id) {
+                this.previewRenderer?.triggerEvolutionBurst?.(bLabel, newEvo.auraHex, sel.slot);
+                showToast(bLabel, true);
+              }
             }
-          }
-          else if (act === 'buy') { await api.buyItem(id); audio.playUpgrade(); }
-          else if (act === 'salvage') { this._openSalvageModal(id); }
-          else if (act === 'test-drive') { await api.activateTestDrive(id); audio.playUpgrade(); showToast(t('testDriveActivated'), true); }
-          else if (act === 'direct') {
-            const it = IE_REGISTRY.items.get(id);
-            if (it) this.handlers.onOpenShamCash?.({ kind: 'item', targetId: it.id, label: localizeName(it), usd: it.directPriceUsd, syp: it.directPriceSyp });
+          } else if (act === 'buy') {
+            await api.buyItem(id);
+            audio.playUpgrade();
+          } else if (act === 'test-drive') {
+            await api.activateTestDrive(id);
+            audio.playUpgrade();
+            if (this.selectedItemId === id) showToast(t('testDriveActivated'), true);
           }
         } catch (err) {
           const errMap = {
@@ -384,6 +413,9 @@ export class GarageUI {
             MAX_LEVEL: isAr ? '\u0648\u0635\u0644\u062a \u0644\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649!' : 'Already at max level!'
           };
           showToast(errMap[err.message] || err.message, false);
+        } finally {
+          this._actionBusy = false;
+          this.renderDock();
         }
       });
     });
