@@ -340,7 +340,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-codex-v396',`,
+  `  engine: 'three-3d-aaa-proj-codex-v396',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

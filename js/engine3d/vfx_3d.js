@@ -15,6 +15,21 @@ import { THREE, getSoftGlowTexture } from './three_bridge.js';
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   p3d_01_ballistic_gold:  'assets/sprites/projectiles_aaa/p3d_01_ballistic_gold.webp',
   p3d_02_sniper_rail:     'assets/sprites/projectiles_aaa/p3d_02_sniper_rail.webp',
+  proj_01_chrono_lance: 'assets/sprites/projectiles/proj_01_chrono_lance.webp',
+  proj_02_cryo_comet: 'assets/sprites/projectiles/proj_02_cryo_comet.webp',
+  proj_03_plasma_saw: 'assets/sprites/projectiles/proj_03_plasma_saw.webp',
+  proj_04_phoenix_lance: 'assets/sprites/projectiles/proj_04_phoenix_lance.webp',
+  proj_05_void_vortex: 'assets/sprites/projectiles/proj_05_void_vortex.webp',
+  proj_06_chain_lightning: 'assets/sprites/projectiles/proj_06_chain_lightning.webp',
+  proj_07_sonic_wave: 'assets/sprites/projectiles/proj_07_sonic_wave.webp',
+  proj_08_bio_acid: 'assets/sprites/projectiles/proj_08_bio_acid.webp',
+  proj_09_cruise_missile: 'assets/sprites/projectiles/proj_09_cruise_missile.webp',
+  proj_10_railgun_slug: 'assets/sprites/projectiles/proj_10_railgun_slug.webp',
+  proj_11_dark_crescent: 'assets/sprites/projectiles/proj_11_dark_crescent.webp',
+  proj_12_immortal_blade: 'assets/sprites/projectiles/proj_12_immortal_blade.webp',
+  proj_13_cryo_storm: 'assets/sprites/projectiles/proj_13_cryo_storm.webp',
+  proj_14_cluster_fire: 'assets/sprites/projectiles/proj_14_cluster_fire.webp',
+  proj_15_quantum_pulse: 'assets/sprites/projectiles/proj_15_quantum_pulse.webp',
   p3d_03_fire_phoenix:    'assets/sprites/projectiles_aaa/p3d_03_fire_phoenix.webp',
   p3d_04_cryo_crystal:    'assets/sprites/projectiles_aaa/p3d_04_cryo_crystal.webp',
   p3d_05_volt_arc:        'assets/sprites/projectiles_aaa/p3d_05_volt_arc.webp',
@@ -1946,6 +1961,7 @@ export class Vfx3D {
       }
 
       p.mesh.position.set(p.x, p.y, p.z);
+      if (p.friendly && (p.spriteKey === 'proj_03_plasma_saw' || p.spriteKey === 'proj_05_void_vortex') && p.spriteMesh) { p.spriteMesh.rotation.z += 11.5 * stepDt; }
 
       if (p.friendly && p.kind === 'overcharge') {
         if (p.eatBullets) {

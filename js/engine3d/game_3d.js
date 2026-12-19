@@ -1750,6 +1750,7 @@ export class Game3D {
           : (1 + Math.min(chNum - 1, 13) * 0.34 + Math.max(0, chNum - 14) * 0.16 + (sub - 1) * 0.05)));
     const scaledDmg = Math.round(spec.dmg * dmgScale);
 
+    if (typeof window !== 'undefined' && !this.isPrologue) window.dispatchEvent(new CustomEvent('ie:codex-seen', { detail: { typeKey } }));
     this.enemies.push({
       active: true, typeKey, variantCfg, rig, x, z: zOffset, laneIdx,
       hp: maxHp, maxHp, speed: effSpeed, dmg: scaledDmg, coins: spec.coins,

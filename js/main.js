@@ -1,3 +1,4 @@
+import { initCodexUI } from './ui/codex_ui.js';
 /**
  * Infinite Evolution — Application Entry Point (Phase A v2.0.0 #210 — Three.js 3D Master)
  */
@@ -70,3 +71,5 @@ async function boot() {
 }
 
 window.addEventListener('DOMContentLoaded', boot);
+
+if (typeof window !== 'undefined') { if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', () => initCodexUI(), { once: true }); else initCodexUI(); }
