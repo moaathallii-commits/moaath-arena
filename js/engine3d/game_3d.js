@@ -42,7 +42,7 @@ const ENEMY_SPECS = {
   suicide_drone:  { hp: 46,  speed: 14.5, dmg: 26, coins: 5, rx: 0.82, rz: 1.05, fires: false, airborne: false, suicide: true },
   mortar_truck: { hp: 185, speed: 10.0, dmg: 24, coins: 7, rx: 1.18, rz: 2.05, fires: true, fireRate: 2.85, armored: true, mortar: true },
     mlrs_truck:   { hp: 195, speed: 9.8,  dmg: 22, coins: 9, rx: 1.18, rz: 2.10, fires: true, fireRate: 2.95, armored: true, mlrs: true },
-  ally_rescue:    { hp: 9999, speed: 7.0, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
+  ally_rescue: { hp: 9999, speed: 4.6, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
 
@@ -1204,8 +1204,10 @@ export class Game3D {
         let zapped = 0;
         for (const e of this.enemies) {
           if (!e.active || e.civilian || e.rescue || zapped >= 5) continue;
-          this.vfx.spawnLightningArc(prevX, prevZ, e.x, e.z, 0x22d3ee);
-          this.vfx.spawnSparks(e.x, 1.2, e.z, 0x22d3ee, 4);
+          this.vfx.spawnLightningArc(prevX, prevZ, e.x, e.z, 0x22d3ee, 2.35, 0.30);
+            this.vfx.spawnLightningArc(prevX, prevZ, e.x, e.z, 0xffffff, 1.05, 0.24);
+            this.vfx.spawnImpactRing(e.x, 1.1, e.z, 0x67e8f9, 1.85);
+            this.vfx.spawnSparks(e.x, 1.2, e.z, 0x67e8f9, 7);
           e.hp -= tr.perTickDmg * 1.05;
           prevX = e.x; prevZ = e.z;
           zapped++;
@@ -1856,7 +1858,7 @@ export class Game3D {
       const c1 = Math.floor(Math.random() * 2);
       this._spawnEnemy('car', c1, -68);
       this._spawnEnemy('car', c1 + 2, -74);
-      if (Math.random() < 0.55) this._spawnEnemy('civilian', (c1 + 1) % 4, -84);
+      if (this.runMode !== 'raid' && Math.random() < 0.55) this._spawnEnemy('civilian', (c1 + 1) % 4, -84);
     } else if (r < 0.70) {
       const gap = Math.floor(Math.random() * 4);
       const isFuel = this.wavePhase >= 2 || Math.random() < 0.45;
@@ -1890,7 +1892,7 @@ export class Game3D {
       const m1 = Math.floor(Math.random() * 4);
       this._spawnEnemy('mine', m1, -68);
       this._spawnEnemy('barrier', (m1 + 1) % 4, -74);
-      this._spawnEnemy('civilian', (m1 + 2) % 4, -80);
+      if (this.runMode !== 'raid') this._spawnEnemy('civilian', (m1 + 2) % 4, -80);
     }
   }
 
@@ -2037,6 +2039,14 @@ export class Game3D {
     if (ent.style === 'void_portal') rig.root.scale.setScalar(0.06);
     this.entityGroup.add(rig.root);
     for (const p of this.vfx.projectiles) if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
+    // v3.9.10: Clear all stray enemies & civilians so zero cars clip into the Boss arena!
+    for (const en of this.enemies) {
+      if (!en.active) continue;
+      en.active = false;
+      disposeDisposable(en.rig.root);
+      this.entityGroup.remove(en.rig.root);
+    }
+    this.enemies = [];
 
     const isRaidMode = this.runMode === 'raid';
     const isEndlessMode = this.runMode === 'endless' || this.runMode === 'skill_league';
@@ -3714,12 +3724,12 @@ export class Game3D {
           const rp = 1.25 + Math.sin(performance.now() * 0.012) * 0.18;
           e.rig.root.userData.rescueRing.scale.setScalar(rp);
         }
-        const nearAlly = Math.abs(e.x - this.px) < 3.25 && Math.abs(e.z - this.pz) < 4.2;
+        const nearAlly = Math.abs(e.x - this.px) < 3.85 && Math.abs(e.z - this.pz) < 5.2;
         if (nearAlly) {
-          e.z = Math.min(e.z, this.pz + 0.8); // Keep pace briefly while player rescues!
+          e.z = Math.min(e.z, this.pz + 0.6); // Keep pace steadily while player rescues!
           e.rig.root.position.z = e.z;
           e.rescueProgress += dt;
-          if (e.rescueProgress >= 1.5) {
+          if (e.rescueProgress >= 1.15) {
           e.rescued = true;
           e.active = false;
           this.rescuesCompleted += 1;
@@ -3959,7 +3969,7 @@ export class Game3D {
 
     if (b.specialBannerTimer > 0) b.specialBannerTimer = Math.max(0, b.specialBannerTimer - dt);
 
-    if (!b.special50Used && !this.isPrologue && b.hp <= b.maxHp * 0.50) {
+    if (!b.special50Used && !this.isPrologue && b.phaseNum >= 2 && b.hp <= b.maxHp * 0.52) {
       b.special50Used = true;
       b.specialActive = true;
       b.specialPhase = 'charge';
@@ -4068,7 +4078,9 @@ export class Game3D {
             for (let ln = 0; ln < 4; ln++) {
               if (ln === nextSafe) continue;
               const lx = LANE_CENTERS_3D[ln];
-              this.vfx.spawnLightningArc(lx, b.z + 1.5, lx, this.pz + 4, 0x22d3ee, 2.35, 0.42);
+              this.vfx.spawnLightningArc(lx, b.z + 1.5, lx, this.pz + 5, 0x22d3ee, 3.1, 0.48);
+              this.vfx.spawnLightningArc(lx, b.z + 1.5, lx, this.pz + 5, 0xffffff, 1.35, 0.44);
+              this.vfx.spawnImpactRing(lx, 0.75, this.pz, 0x67e8f9, 2.5);
               this.vfx.spawnImpactRing(lx, 0.65, this.pz - 4, 0x22d3ee, 2.2);
               this.vfx.spawnSparks(lx, 1.4, b.z + 2.4, 0x67e8f9, 5);
               this.vfx.spawnEnemyOrb({
@@ -4972,7 +4984,7 @@ export class Game3D {
         if (this._projVec.z > 1) continue;
         const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
         const sy = (-this._projVec.y * 0.5 + 0.5) * this.height;
-        const rPct = Math.max(0, Math.min(1, e.rescueProgress / 1.5));
+        const rPct = Math.max(0, Math.min(1, e.rescueProgress / 1.15));
         ctx.save();
         // Draw Emerald Rescue Tether Beam between player car and ally!
         if (rPct > 0.02) {
@@ -5098,9 +5110,12 @@ export class Game3D {
           ctx.globalAlpha = Math.min(1, ft.life * 2.2);
           ctx.strokeStyle = 'rgba(0,0,0,0.88)';
           ctx.lineWidth = 3.5;
-          ctx.strokeText(ft.text, sx, sy);
+          const maxW = Math.max(120, this.width - 26);
+          const halfTxt = Math.min(maxW * 0.5, (ctx.measureText(ft.text).width || 80) * 0.5);
+          const safeSx = Math.max(halfTxt + 12, Math.min(this.width - halfTxt - 12, sx));
+          ctx.strokeText(ft.text, safeSx, sy, maxW);
           ctx.fillStyle = ft.color;
-          ctx.fillText(ft.text, sx, sy);
+          ctx.fillText(ft.text, safeSx, sy, maxW);
           ctx.restore();
         }
       }

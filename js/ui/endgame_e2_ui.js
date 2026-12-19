@@ -103,7 +103,6 @@ class EndgameE2UI {
         <button class="e2-tab-btn ${this.activeTab === 'raids' ? 'active' : ''}" data-e2-tab="raids">👹 ${isAr ? 'الغارات' : 'Raids'}</button>
         <button class="e2-tab-btn ${this.activeTab === 'league' ? 'active' : ''}" data-e2-tab="league">🏅 ${isAr ? 'الدوري' : 'League'}</button>
         <button class="e2-tab-btn ${this.activeTab === 'clans' ? 'active' : ''}" data-e2-tab="clans">🛡️ ${isAr ? 'العشائر' : 'Clans'}</button>
-        <button class="e2-tab-btn ${this.activeTab === 'codex' ? 'active' : ''}" data-e2-tab="codex">\ud83d\udcd6 ${isAr ? '\u0627\u0644\u0645\u0648\u0633\u0648\u0639\u0629' : 'Codex'}</button>
       </div>
     `;
 

@@ -174,7 +174,7 @@ export class Hangar3D {
 
   _rebuildCar(playerState, previewOverrides = null, focusSlot = null) {
     if (focusSlot) this.focusSlot = focusSlot;
-    this.overchargeDemoCd = 1.1;
+    this.overchargeDemoCd = 0.65;
     while (this.carHolder.children.length > 0) {
       const ch = this.carHolder.children[0];
       disposeDisposable(ch);
@@ -237,9 +237,14 @@ export class Hangar3D {
       return Boolean(u && !modelLoader.rawCache.has(u));
     });
     if (!needPreload) {
+      this._preloadingSwap = false;
       applyNow();
     } else {
-      modelLoader.preloadLoadout(eqNext).finally(() => applyNow());
+      this._preloadingSwap = true;
+      modelLoader.preloadLoadout(eqNext).finally(() => {
+        this._preloadingSwap = false;
+        applyNow();
+      });
     }
   }
 
@@ -249,7 +254,7 @@ export class Hangar3D {
     const now = performance.now();
     for (let i = this.damageNums.length - 1; i >= Math.max(0, this.damageNums.length - 5); i--) {
       const prev = this.damageNums[i];
-      if (!prev.textOverride && prev.kind === kind && (now - (prev.ts || 0)) < 115 && Math.abs(prev.x - x) < 1.1) {
+      if (!prev.textOverride && (now - (prev.ts || 0)) < 175 && Math.abs(prev.x - x) < 1.55) {
         prev.val += val;
         prev.life = Math.max(prev.life, prev.maxLife * 0.85);
         return;
@@ -342,15 +347,15 @@ export class Hangar3D {
       this.rig.chassis.rotation.z = -(swayX - prevX) * 2.2;
 
       const focus = this.focusSlot || 'primary';
-      const allowPri = focus === 'primary' || focus === 'car' || focus === 'armor';
+      const allowPri = focus === 'primary' || focus === 'armor';
       const allowSide = focus === 'side' || focus === 'armor';
-      const allowDrone = focus === 'drone' || focus === 'car';
+      const allowDrone = focus === 'drone';
 
       // Live 31-Car Unique Overcharge Signature Showcase when browsing Cars tab!
-      if (focus === 'car' && this.loadout?.car) {
+      if (focus === 'car' && this.loadout?.car && !this._preloadingSwap) {
         this.overchargeDemoCd -= dt;
         if (this.overchargeDemoCd <= 0) {
-          this.overchargeDemoCd = 3.8;
+          this.overchargeDemoCd = 2.65;
           const ocP = getCarOverchargeProfile(this.loadout.car);
           const colH = parseInt(ocP.col.replace('#', ''), 16);
           const ty = this.rig.turretGroup ? this.rig.turretGroup.position.y + 0.24 : 1.35;

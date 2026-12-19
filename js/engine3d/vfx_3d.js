@@ -221,16 +221,26 @@ function getMuzzleConeTexture() {
 let _flamePuffTex = null;
 function getFlamePuffTexture() {
   if (_flamePuffTex) return _flamePuffTex;
+  // v3.9.10: Sharp directional flame tongue (white-gold core -> fiery orange -> crimson tip)
   const c = document.createElement('canvas');
-  c.width = 64; c.height = 64;
+  c.width = 64; c.height = 128;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  g.addColorStop(0.00, 'rgba(255,255,255,1)');
-  g.addColorStop(0.38, 'rgba(255,245,210,0.92)');
-  g.addColorStop(0.72, 'rgba(210,90,20,0.58)');
-  g.addColorStop(1.00, 'rgba(30,10,5,0)');
+  ctx.clearRect(0, 0, 64, 128);
+  const g = ctx.createRadialGradient(32, 74, 4, 32, 64, 52);
+  g.addColorStop(0.00, 'rgba(255,255,245,1)');
+  g.addColorStop(0.26, 'rgba(255,235,130,0.96)');
+  g.addColorStop(0.56, 'rgba(249,115,22,0.78)');
+  g.addColorStop(0.84, 'rgba(220,38,38,0.28)');
+  g.addColorStop(1.00, 'rgba(0,0,0,0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
+  ctx.beginPath();
+  ctx.moveTo(32, 6);
+  ctx.quadraticCurveTo(56, 46, 50, 86);
+  ctx.quadraticCurveTo(44, 114, 32, 122);
+  ctx.quadraticCurveTo(20, 114, 14, 86);
+  ctx.quadraticCurveTo(8, 46, 32, 6);
+  ctx.closePath();
+  ctx.fill();
   _flamePuffTex = new THREE.CanvasTexture(c);
   _flamePuffTex.colorSpace = THREE.SRGBColorSpace;
   return _flamePuffTex;
@@ -833,7 +843,7 @@ export class Vfx3D {
 
     // 3D. Pre-allocated Live Volumetric Flamethrower Pool (60 slots — expanding yellow->orange->red->smoke!)
     this._flamesPool = [];
-    const flameGeo = new THREE.PlaneGeometry(1.1, 1.1);
+    const flameGeo = new THREE.PlaneGeometry(0.95, 1.85);
     flameGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 60; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -1372,7 +1382,7 @@ export class Vfx3D {
     slot.mat.color.setHex(0xfef08a);
     slot.mat.opacity = 0.95;
     slot.mesh.position.set(x, y, z);
-    slot.mesh.rotation.set(0, Math.random() * 6.28, 0);
+    slot.mesh.rotation.set(0, Math.atan2(-slot.vx, -slot.vz) + (Math.random() - 0.5) * 0.22, 0);
     slot.mesh.scale.setScalar(slot.startScale);
     slot.mesh.visible = true;
     return slot;
@@ -1441,7 +1451,31 @@ export class Vfx3D {
     if (slot.needleGroup) slot.needleGroup.visible = false;
     if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
 
-    if (ready) {
+    const is3DBallistic = spriteKey === 'ballistic_tracer_3d' || spriteKey === 'ballistic_ap_3d';
+    const is3DPlasmaCore = spriteKey === 'plasma_orb_3d';
+    if (is3DBallistic || is3DPlasmaCore) {
+      const baseGlow = is3DPlasmaCore ? 0xc084fc : (spriteKey === 'ballistic_ap_3d' ? 0x38bdf8 : 0xffaa00);
+      const baseTail = is3DPlasmaCore ? 0x7e22ce : (spriteKey === 'ballistic_ap_3d' ? 0x0284c7 : 0xff4500);
+      const ns = (kind === 'drone' ? scale * 0.88 : (kind === 'side' ? scale * 0.94 : scale * 1.12));
+      slot.baseScale = ns;
+      slot.spriteMesh.visible = false;
+      if (slot.needleGroup) {
+        slot.coreMesh.visible = false;
+        slot.needleGroup.visible = true;
+        slot.nGlowMat.color.setHex(evoTintHex || baseGlow);
+        slot.nTailMat.color.setHex(evoTintHex || baseTail);
+        const zStretch = spriteKey === 'ballistic_ap_3d' ? 1.55 : (is3DPlasmaCore ? 0.82 : 1.15);
+        const xStretch = is3DPlasmaCore ? 1.65 : (spriteKey === 'ballistic_ap_3d' ? 0.88 : 1.08);
+        slot.mesh.scale.set(ns * xStretch, ns * (is3DPlasmaCore ? 1.45 : 1.0), ns * stretchZ * zStretch);
+      } else {
+        // Side pool fallback (sleek colored 3D core bolt with 5-level evolution tint!)
+        slot.coreMesh.visible = true;
+        slot.coreMesh.material = this._getBasicMat(evoTintHex || baseGlow);
+        const sx = is3DPlasmaCore ? ns * 1.35 : ns * 0.78;
+        const sz = spriteKey === 'ballistic_ap_3d' ? ns * 1.45 : (is3DPlasmaCore ? ns * 0.78 : ns * 1.12);
+        slot.mesh.scale.set(sx, ns * 0.88, sz);
+      }
+    } else if (ready) {
       slot.spriteMesh.material = mat;
       slot.spriteMesh.visible = true;
       slot.coreMesh.visible = false;
@@ -1973,6 +2007,10 @@ export class Vfx3D {
       p.mesh.position.set(p.x, p.y, p.z);
 
       if (p.friendly && p.kind === 'overcharge') {
+        if (p.age < 0.45) {
+          const growK = 0.36 + 0.64 * Math.min(1, p.age / 0.45);
+          p.mesh.scale.setScalar(p.baseScale * growK);
+        }
         if (p.eatBullets) {
           for (const ep of this._enemyPool) {
             if (!ep.active) continue;
@@ -2068,7 +2106,7 @@ export class Vfx3D {
       fl.x += fl.vx * dt;
       fl.z += fl.vz * dt;
       fl.mesh.position.set(fl.x, fl.y + t * 0.25, fl.z);
-      fl.mesh.rotation.y += 4.2 * dt;
+      fl.mesh.rotation.y += Math.sin(fl.life * 22) * 0.6 * dt;
       const sc = fl.startScale + (fl.endScale - fl.startScale) * t;
       fl.mesh.scale.setScalar(sc);
       if (t < 0.28) fl.mat.color.setHex(0xfef08a);

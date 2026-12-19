@@ -99,7 +99,7 @@ export const CAR_OVERCHARGE_PROFILES = Object.freeze({
   car_std_04: { fam: 'sonic',        ocKey: 'oc_08_sonic',        subSpr: 'p3d_08_sonic_wave',      pat: 'wide_wave',      col: '#38bdf8', nameAr: 'موجة الجسر الفولاذية',     nameEn: 'Bridge Steel Shockwave',   perkAr: 'ضربة خارقة: موجة صدمة عريضة تدفع وتحطّم الصفوف',      perkEn: 'Overcharge: Giant Expanding Steel Shockwave' },
   car_std_05: { fam: 'laser',        ocKey: 'oc_05_laser',        subSpr: 'p3d_02_sniper_rail',     pat: 'double_sniper',  col: '#f43f5e', nameAr: 'طلقتا النمر القانصتان',    nameEn: 'Panther Twin Rail-Snipe',  perkAr: 'ضربة خارقة: طلقتا قنص فائقتان بحرج مضمون',            perkEn: 'Overcharge: Twin Guaranteed-Crit Rail Darts' },
   car_std_06: { fam: 'cryo',         ocKey: 'oc_03_cryo',         subSpr: 'p3d_04_cryo_crystal',    pat: 'cryo_split',     col: '#67e8f9', nameAr: 'رمح الصقيع المنشطر',       nameEn: 'Splitting Cryo Spear',     perkAr: 'ضربة خارقة: رمح جليدي يجمّد 45% وينشطر 4 شظايا',     perkEn: 'Overcharge: Cryo Spear (45% Slow + 4 Shards)' },
-  car_std_07: { fam: 'sonic',        ocKey: 'oc_std_07_emp_shield',        subSpr: 'p3d_08_sonic_wave',      pat: 'emp_clear',      col: '#22d3ee', nameAr: 'نبضة الدرع الماحية',       nameEn: 'Aegis Bullet-Clear Pulse', perkAr: 'ضربة خارقة: تمحو رصاص الأعداء القريب وتُصلح 8% درع',   perkEn: 'Overcharge: Clears Hostile Bullets + 8% Shield' },
+  car_std_07: { fam: 'sonic', ocKey: 'oc_std_07_emp_shield', subSpr: 'p3d_08_sonic_wave', pat: 'emp_clear', col: '#22d3ee', nameAr: '\u0646\u0628\u0636\u0629 \u0627\u0644\u062f\u0631\u0639 \u0627\u0644\u0645\u0627\u062d\u064a\u0629', nameEn: 'Aegis Bullet-Clear Pulse', perkAr: '\u0636\u0631\u0628\u0629 \u062e\u0627\u0631\u0642\u0629: \u062a\u0645\u062d\u0648 \u0631\u0635\u0627\u0635 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 \u0627\u0644\u0642\u0631\u064a\u0628 \u0648\u062a\u0634\u062d\u0646 +22 \u062a\u0648\u0631\u0628\u0648', perkEn: 'Overcharge: Clears Hostile Bullets +22 Turbo' },
   car_std_08: { fam: 'volt',         ocKey: 'oc_04_volt',         subSpr: 'p3d_05_volt_arc',        pat: 'volt_chain',     col: '#38bdf8', nameAr: 'طوربيد شبح تيسلا',         nameEn: 'Asphalt Tesla Torpedo',    perkAr: 'ضربة خارقة: طوربيد برق يصعق 4 أعداء متجاورين',        perkEn: 'Overcharge: Tesla Torpedo + Chain Lightning x4' },
   car_std_09: { fam: 'ballistic',    ocKey: 'oc_std_09_cluster',    subSpr: 'p3d_01_ballistic_gold',  pat: 'cluster4',       col: '#fb923c', nameAr: 'مدفعية عنقودية رباعية',    nameEn: 'Quad Cluster Artillery',   perkAr: 'ضربة خارقة: قذيفة تنفجر منتصف الطريق لـ 4 قنيبلات',   perkEn: 'Overcharge: Heavy Shell Splitting into 4 Bombs' },
   car_std_10: { fam: 'laser',        ocKey: 'oc_std_10_wolf_claws',        subSpr: 'p3d_02_sniper_rail',     pat: 'cross_claws',    col: '#f43f5e', nameAr: 'مخالب الذئب المتقاطعة',    nameEn: 'Steel Wolf Cross-Claws',   perkAr: 'ضربة خارقة: نصلان جانبيان يتقاطعان لتمزيق الوسط',     perkEn: 'Overcharge: Twin Crisscrossing Crimson Lances' },
@@ -113,7 +113,7 @@ export const CAR_OVERCHARGE_PROFILES = Object.freeze({
   car_vip_01: { fam: 'void',         ocKey: 'oc_vip_01_phantom',         subSpr: 'p3d_09_void_crescent',   pat: 'twin_ricochet',  col: '#a855f7', nameAr: 'أهلة الفانتوم المرتدّة',   nameEn: 'VIP Phantom Ricochet',     perkAr: 'VIP خارقة: هلالا فراغ يرتدّان بين الحواجز كالمنشار',  perkEn: 'VIP Overcharge: Twin Bouncing Void Crescents' },
   car_vip_02: { fam: 'plasma',       ocKey: 'oc_vip_02_supernova',       subSpr: 'p3d_07_plasma_star',     pat: 'supernova6',     col: '#e879f9', nameAr: 'انفجار السوبرنوفا السداسي',nameEn: 'VIP Supernova 6-Burst',    perkAr: 'VIP خارقة: نواة شمسية تنشطر لـ 6 شظايا بلازما',       perkEn: 'VIP Overcharge: Plasma Core Splitting into 6 Orbs' },
   car_vip_03: { fam: 'laser',        ocKey: 'oc_vip_03_neon_emperor',        subSpr: 'p3d_02_sniper_rail',     pat: 'mega_laser',     col: '#f43f5e', nameAr: 'شعاع إمبراطور النيون',     nameEn: 'VIP Neon Hyper-Beam',      perkAr: 'VIP خارقة: شعاع نيون عملاق يكتسح المسار لـ 1.2ث',     perkEn: 'VIP Overcharge: 1.2s Sweeping Neon Hyper-Laser' },
-  car_vip_04: { fam: 'cosmic_omega', ocKey: 'oc_vip_04_valkyrie', subSpr: 'p3d_10_omega_celestial', pat: 'valkyrie_aegis', col: '#facc15', nameAr: 'رمح الفالكيري الحامي',     nameEn: 'VIP Valkyrie Aegis Lance', perkAr: 'VIP خارقة: رمح مجنّح + محو الرصاص + إصلاح 12% درع',  perkEn: 'VIP Overcharge: Winged Lance + Bullet Clear + 12% HP' },
+  car_vip_04: { fam: 'cosmic_omega', ocKey: 'oc_vip_04_valkyrie', subSpr: 'p3d_10_omega_celestial', pat: 'valkyrie_aegis', col: '#facc15', nameAr: '\u0631\u0645\u062d \u0627\u0644\u0641\u0627\u0644\u0643\u064a\u0631\u064a \u0627\u0644\u062d\u0627\u0645\u064a', nameEn: 'VIP Valkyrie Aegis Lance', perkAr: 'VIP \u062e\u0627\u0631\u0642\u0629: \u0631\u0645\u062d \u0645\u062c\u0646\u0651\u062d + \u0645\u062d\u0648 \u0627\u0644\u0631\u0635\u0627\u0635 +30 \u062a\u0648\u0631\u0628\u0648 \u0641\u0648\u0631\u064a', perkEn: 'VIP Overcharge: Winged Lance + Bullet Clear +30 Turbo' },
   car_vip_05: { fam: 'incendiary',   ocKey: 'oc_vip_05_dragon',   subSpr: 'p3d_03_fire_phoenix',    pat: 'dragon_breath',  col: '#f97316', nameAr: 'نَفَس تنين الأسفلت',       nameEn: 'VIP Asphalt Dragon Breath',perkAr: 'VIP خارقة: عاصفة لهب تنين مزدوجة تحرق مسارين',        perkEn: 'VIP Overcharge: Twin-Lane Dragon Firestorm' },
   car_vip_06: { fam: 'cosmic_omega', ocKey: 'oc_vip_06_gold_claws', subSpr: 'p3d_10_omega_celestial', pat: 'homing3_crit',   col: '#fde047', nameAr: 'مخالب الذهب الموجهة',      nameEn: 'VIP Golden Homing Trio',   perkAr: 'VIP خارقة: 3 أنصال ذهبية موجهة بحرج مضاعف للزعيم',    perkEn: 'VIP Overcharge: 3 Homing Guaranteed-Crit Lances' },
   car_vip_07: { fam: 'cryo',         ocKey: 'oc_vip_07_blizzard',         subSpr: 'p3d_04_cryo_crystal',    pat: 'blizzard_freeze',col: '#38bdf8', nameAr: 'عاصفة الصفر المطلق',       nameEn: 'VIP Absolute Zero Storm',  perkAr: 'VIP خارقة: 3 رماح جليد + تجميد كل أعداء الشاشة 65%',  perkEn: 'VIP Overcharge: 3 Cryo Spears + Global 65% Freeze' },
@@ -127,7 +127,7 @@ export const CAR_OVERCHARGE_PROFILES = Object.freeze({
   car_leg_03: { fam: 'cosmic_omega', ocKey: 'oc_leg_03_omega_x', subSpr: 'p3d_10_omega_celestial', pat: 'omega_beam_lance',col:'#facc15', nameAr: 'شعاع ونصل أوميغا إكس',     nameEn: 'LEGEND Omega X Beam+Lance',perkAr: 'أسطوري: شعاع أوميغا ذهبي 1.3ث + نصل كوني خارق',       perkEn: 'LEGEND: 1.3s Golden Omega Beam + Winged Lance' },
   car_leg_04: { fam: 'volt',         ocKey: 'oc_leg_04_titan',         subSpr: 'p3d_05_volt_arc',        pat: 'titan_lightning',col: '#22d3ee', nameAr: 'عاصفة تيتان الرعدية',      nameEn: 'LEGEND Titan Sky Storm',   perkAr: 'أسطوري: عاصفة صواعق تصعق كل عدو وزعيم مرتين',         perkEn: 'LEGEND: Global Double-Strike Thunder Tempest' },
   car_leg_05: { fam: 'void',         ocKey: 'oc_leg_05_blackhole',         subSpr: 'p3d_09_void_crescent',   pat: 'moving_blackhole',col:'#a855f7', nameAr: 'الثقب الأسود المتحرك',     nameEn: 'LEGEND Moving Black Hole', perkAr: 'أسطوري: ثقب أسود يبتلع الرصاص ويجذب الأعداء وينفجر',  perkEn: 'LEGEND: Moving Singularity Eating Bullets & Foes' },
-  car_leg_06: { fam: 'cosmic_omega', ocKey: 'oc_leg_06_immortal', subSpr: 'p3d_10_omega_celestial', pat: 'immortal_apex',  col: '#fef08a', nameAr: 'الضربة الكونية المطلقة',   nameEn: 'LEGEND Immortal Apex',     perkAr: 'أسطوري: رمح أوميغا + نصلان موجهان + موجة صدمة + درع', perkEn: 'LEGEND: Winged Lance + 2 Homing + Wave + 10% Heal' }
+  car_leg_06: { fam: 'cosmic_omega', ocKey: 'oc_leg_06_immortal', subSpr: 'p3d_10_omega_celestial', pat: 'immortal_apex', col: '#fef08a', nameAr: '\u0627\u0644\u0636\u0631\u0628\u0629 \u0627\u0644\u0643\u0648\u0646\u064a\u0629 \u0627\u0644\u0645\u0637\u0644\u0642\u0629', nameEn: 'LEGEND Immortal Apex', perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a: \u0631\u0645\u062d \u0623\u0648\u0645\u064a\u063a\u0627 + \u0646\u0635\u0644\u0627\u0646 \u0645\u0648\u062c\u0647\u0627\u0646 + \u0645\u062d\u0648 \u0631\u0635\u0627\u0635 +28 \u062a\u0648\u0631\u0628\u0648', perkEn: 'LEGEND: Winged Lance + 2 Homing + Wipe +28 Turbo' }
 });
 
 export function getCarOverchargeProfile(car) {
@@ -202,7 +202,7 @@ const PRIMARY_IDENTITY = {
   wpn_pri_leg_01: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'heavy',    perkAr: 'أسطوري: طيور فينيق موجهة + انفجار حارق', perkEn: 'LEGEND: Homing Phoenix + Inferno', homing: true, splash: 3.6, burn: true, critChance: 0.30 },
   wpn_pri_leg_02: { fam: 'volt',         spr: 'p3d_02_sniper_rail',     cad: 'sniper',   perkAr: 'أسطوري: اختراق كامل + صواعق جانبية x3',  perkEn: 'LEGEND: Full Pierce + Chain x3',   pierce: 5, chain: 3, critChance: 0.50 },
   wpn_pri_leg_03: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'أسطوري: كرات سوبرنوفا تنشطر لـ 4 شظايا', perkEn: 'LEGEND: Supernova 4-Way Split',    splash: 3.8, split: 4, critChance: 0.28 },
-  wpn_pri_leg_04: { fam: 'laser',        spr: 'p3d_09_void_crescent',   cad: 'balanced', perkAr: 'أسطوري: ليزر ثقب أسود يجذب ويمتص الدرع', perkEn: 'LEGEND: Void Laser Pull & Drain',  mode: 'laser', col: '#a855f7', pull: true, lifesteal: 0.65, laserRamp: true },
+  wpn_pri_leg_04: { fam: 'laser', spr: 'proj_05_void_vortex', cad: 'balanced', perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a: \u0644\u064a\u0632\u0631 \u062b\u0642\u0628 \u0623\u0633\u0648\u062f \u064a\u062c\u0630\u0628 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 (+8% \u0636\u0631\u0631 \u0625\u0636\u0627\u0641\u064a)', perkEn: 'LEGEND: Void Laser Pull & +8% Bonus Dmg', mode: 'laser', col: '#a855f7', pull: true, lifesteal: 0.65, laserRamp: true },
   wpn_pri_leg_05: { fam: 'cosmic_omega', spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'أسطوري: برق كوني x3 + موجة صدمة كل 5',   perkEn: 'LEGEND: Cosmic Chain + Nova Wave', chain: 3, novaPulse: true, critChance: 0.32 },
   wpn_pri_leg_06: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', cad: 'balanced', perkAr: 'أسطوري: تبديل تلقائي بين 3 أنماط خالدة', perkEn: 'LEGEND: 3-Mode Immortal Cycle',    immortalCycle: true, homing: true, critChance: 0.38 }
 };
@@ -271,12 +271,12 @@ const DRONE_IDENTITY = {
   drn_vip_09: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     perkAr: 'VIP: عاصفة ليزر زمردية متصلة',     perkEn: 'VIP: Emerald Laser Drone',         mode: 'laser', col: '#10b981', laserRamp: true },
   drn_vip_10: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', perkAr: 'VIP: درون النخبة بصدّ 85% وحرج',   perkEn: 'VIP: 85% Intercept + Crit',        critChance: 0.35, chain: 2 },
 
-  drn_leg_01: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    perkAr: 'أسطوري: تنين السماء + إصلاح درع',  perkEn: 'LEGEND: Sky Dragon + Shield Repair', burn: true, splash: 3.0, droneHeal: true },
-  drn_leg_02: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     perkAr: 'أسطوري: نواة سوبرنوفا منشطرة + صدّ',perkEn: 'LEGEND: Supernova Split + Repair',  split: 3, splash: 2.8, droneHeal: true },
+  drn_leg_01: { fam: 'incendiary', spr: 'proj_04_phoenix_lance', perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a: \u062a\u0646\u064a\u0646 \u0627\u0644\u0633\u0645\u0627\u0621 + \u0646\u0628\u0636\u0629 +14 \u062a\u0648\u0631\u0628\u0648 \u0648\u0645\u062d\u0648 \u0631\u0635\u0627\u0635', perkEn: 'LEGEND: Sky Dragon +14 Turbo & Bullet Clear', burn: true, splash: 3.0, droneHeal: true },
+  drn_leg_02: { fam: 'plasma', spr: 'proj_15_quantum_pulse', perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a: \u0646\u0648\u0627\u0629 \u0633\u0648\u0628\u0631\u0646\u0648\u0641\u0627 \u0645\u0646\u0634\u0637\u0631\u0629 +14 \u062a\u0648\u0631\u0628\u0648', perkEn: 'LEGEND: Supernova Split +14 Turbo Pulse', split: 3, splash: 2.8, droneHeal: true },
   drn_leg_03: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', perkAr: 'أسطوري: حارس الأوميغا + صدّ 90%',  perkEn: 'LEGEND: Omega Guard 90% Intercept', critChance: 0.40, chain: 2, droneHeal: true },
   drn_leg_04: { fam: 'volt',         spr: 'p3d_05_volt_arc',        perkAr: 'أسطوري: ملاك الصواعق المتسلسلة x3',perkEn: 'LEGEND: Thunder Angel Chain x3',    chain: 3, droneHeal: true },
-  drn_leg_05: { fam: 'void',         spr: 'p3d_09_void_crescent',   perkAr: 'أسطوري: ثقب المجرة الجاذب + صدّ',  perkEn: 'LEGEND: Galaxy Void Pull + Heal',   pull: true, pierce: 3, droneHeal: true },
-  drn_leg_06: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', perkAr: 'أسطوري: الدرون الخالد 96% صدّ وإصلاح', perkEn: 'LEGEND: Immortal 96% Def + Heal', critChance: 0.45, split: 2, chain: 2, droneHeal: true }
+  drn_leg_05: { fam: 'void', spr: 'proj_05_void_vortex', perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a: \u062b\u0642\u0628 \u0627\u0644\u0645\u062c\u0631\u0629 \u0627\u0644\u062c\u0627\u0630\u0628 + \u0645\u062d\u0648 \u0631\u0635\u0627\u0635 \u0648\u062a\u0648\u0631\u0628\u0648', perkEn: 'LEGEND: Galaxy Void Pull +14 Turbo Clear', pull: true, pierce: 3, droneHeal: true },
+  drn_leg_06: { fam: 'cosmic_omega', spr: 'proj_12_immortal_blade', perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a: \u0627\u0644\u062f\u0631\u0648\u0646 \u0627\u0644\u062e\u0627\u0644\u062f \u0628\u0635\u062f\u0651 \u0641\u0627\u0626\u0642 +14 \u062a\u0648\u0631\u0628\u0648 \u0648\u0645\u062d\u0648 \u0631\u0635\u0627\u0635', perkEn: 'LEGEND: Immortal 89% Def +14 Turbo & Clear', critChance: 0.45, split: 2, chain: 2, droneHeal: true }
 };
 
 
@@ -310,14 +310,14 @@ const ARMOR_IDENTITY = Object.freeze({
   arm_vip_07: { kind: 'void_absorb',    col: '#a855f7', ultGain: 2.6, nitroGain: 20, perkAr: 'VIP \ud83c\udf00 \u062f\u0631\u0639 \u0627\u0644\u0641\u0631\u0627\u063a: \u064a\u062d\u0648\u0651\u0644 \u0627\u0644\u0636\u0631\u0631 \u0625\u0644\u0649 \u0634\u062d\u0646 \u062e\u0627\u0635 +2.6\u062b \u0648\u062a\u0648\u0631\u0628\u0648', perkEn: 'VIP Void Siphon: +2.6s Ult charge & +20 Nitro on hit' },
   arm_vip_08: { kind: 'reactive_pulse', col: '#facc15', cd: 3.8, rad: 5.6, perkAr: 'VIP \ud83d\udee1 \u062f\u0631\u0639 \u0627\u0644\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631: \u0645\u0648\u062c\u0629 \u062a\u0637\u0647\u064a\u0631 \u0645\u0644\u0643\u064a\u0629 \u0643\u0644 3.8\u062b', perkEn: 'VIP Emperor Blast: 5.6m royal bullet wipe (3.8s CD)' },
   arm_vip_09: { kind: 'cryo_counter',   col: '#38bdf8', cd: 3.6, rad: 6.4, perkAr: 'VIP \u2744 \u062f\u0631\u0639 \u0627\u0644\u0633\u062f\u064a\u0645: \u0639\u0627\u0635\u0641\u0629 \u062a\u062c\u0645\u064a\u062f \u0645\u0636\u0627\u062f\u0629 + 4 \u0634\u0638\u0627\u064a\u0627', perkEn: 'VIP Nebula Cryo: 6.4m freeze counter + 4 shards' },
-  arm_vip_10: { kind: 'immortal_aegis', col: '#fde047', revivePct: 0.25, perkAr: 'VIP \u2728 \u0646\u062c\u0627\u0629 \u0627\u0644\u0623\u0628\u062f\u064a\u0629: \u064a\u0646\u0642\u0630\u0643 \u0645\u0631\u0629 \u0628\u0643\u0644 \u0645\u0631\u062d\u0644\u0629 \u0628\u0640 25% \u062f\u0631\u0639 \u0648\u0645\u062d\u0648 \u0627\u0644\u0634\u0627\u0634\u0629', perkEn: 'VIP Eternity Save: 1x per run prevents death (+25% HP)' },
+  arm_vip_10: { kind: 'immortal_aegis', col: '#fde047', revivePct: 0, perkAr: 'VIP \u2728 \u0635\u0645\u0648\u062f \u0627\u0644\u0623\u0628\u062f\u064a\u0629: \u064a\u0628\u0642\u064a\u0643 \u0639\u0646\u062f 1 \u062f\u0631\u0639 + 2.8\u062b \u0645\u0646\u0627\u0639\u0629 \u0648\u0645\u062d\u0648 \u0627\u0644\u0634\u0627\u0634\u0629', perkEn: 'VIP Last Stand: 1x holds at 1 HP + 2.8s Invuln & Wipe' },
   // 6 Legendary Shields
   arm_leg_01: { kind: 'thermal_aura',   col: '#fb923c', rad: 4.8, dps: 56,  perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \ud83d\udd25 \u0647\u0627\u0644\u0629 \u0627\u0644\u0641\u064a\u0646\u064a\u0642: \u062a\u062d\u0631\u0642 \u0643\u0644 \u0645\u0646 \u064a\u0642\u062a\u0631\u0628 \u0648\u062a\u0630\u064a\u0628 \u0627\u0644\u0631\u0635\u0627\u0635', perkEn: 'LEGEND Phoenix Aura: 4.8m inferno melts foes & bullets' },
   arm_leg_02: { kind: 'reactive_pulse', col: '#facc15', cd: 3.4, rad: 6.4, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \ud83d\udee1 \u062d\u0627\u062c\u0632 \u0627\u0644\u0633\u0648\u0628\u0631\u0646\u0648\u0641\u0627: \u0627\u0646\u0641\u062c\u0627\u0631 \u062a\u0637\u0647\u064a\u0631 \u0648\u0627\u0633\u0639 \u0643\u0644 3.4\u062b', perkEn: 'LEGEND Supernova Pulse: 6.4m blast clears all shots' },
   arm_leg_03: { kind: 'magnetic_reflect', col: '#facc15', magBonus: 1.50, refChance: 0.42, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \ud83e\uddf2 \u062f\u0631\u0639 \u0627\u0644\u0623\u0648\u0645\u064a\u063a\u0627: \u0645\u063a\u0646\u0627\u0637\u064a\u0633 +50% \u0648\u0639\u0643\u0633 42% \u0645\u0646 \u0627\u0644\u0637\u0644\u0642\u0627\u062a', perkEn: 'LEGEND Omega Mirror: +50% magnet & 42% shot reflection' },
   arm_leg_04: { kind: 'void_absorb',    col: '#a855f7', ultGain: 3.2, nitroGain: 24, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \ud83c\udf00 \u0642\u0628\u0629 \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f: \u062a\u062d\u0648\u0651\u0644 \u0627\u0644\u0636\u0631\u0631 \u0644\u0634\u062d\u0646 \u062e\u0627\u0635 +3.2\u062b', perkEn: 'LEGEND Singularity Siphon: +3.2s Ult & +24 Nitro on hit' },
   arm_leg_05: { kind: 'cryo_counter',   col: '#67e8f9', cd: 3.2, rad: 7.2, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \u2744 \u062f\u0631\u0639 \u0627\u0644\u0645\u062c\u0631\u0629: \u0645\u0648\u062c\u0629 \u062a\u062c\u0645\u064a\u062f \u0643\u0648\u0646\u064a\u0629 + 4 \u0634\u0638\u0627\u064a\u0627 (3.2\u062b)', perkEn: 'LEGEND Galaxy Freeze: 7.2m cosmic cryo counter + 4 shards' },
-  arm_leg_06: { kind: 'immortal_aegis', col: '#fef08a', revivePct: 0.35, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \u2728 \u0627\u0644\u062f\u0631\u0639 \u0627\u0644\u062e\u0627\u0644\u062f: \u0646\u062c\u0627\u0629 \u062e\u0627\u0644\u062f\u0629 (35% \u062f\u0631\u0639 + \u0645\u0648\u062c\u0629 \u062a\u0637\u0647\u064a\u0631 + 2.2\u062b \u0645\u0646\u0627\u0639\u0629)', perkEn: 'LEGEND Immortal Aegis: 1x per run full wipe + 35% HP + 2.2s invuln' }
+  arm_leg_06: { kind: 'immortal_aegis', col: '#fef08a', revivePct: 0, perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a \u2728 \u0627\u0644\u062f\u0631\u0639 \u0627\u0644\u062e\u0627\u0644\u062f: \u0635\u0645\u0648\u062f \u0623\u062e\u064a\u0631 \u0639\u0646\u062f 1 \u062f\u0631\u0639 + \u0645\u062d\u0648 \u0634\u0627\u0645\u0644 + 2.8\u062b \u0645\u0646\u0627\u0639\u0629', perkEn: 'LEGEND Last Stand: 1x holds at 1 HP + Full Wipe + 2.8s Invuln' }
 });
 
 export function getArmorProfile(item) {
@@ -345,106 +345,106 @@ export function resolveDroneRole(item) {
 
 // v3.9.7 (#397): Full 15-Projectile AAA Mapping Across All 93 Weapons
 const WEAPON_AAA_SPRITE_V397 = Object.freeze({
-  // 15 Standard Primary
-  wpn_pri_std_01: 'proj_01_chrono_lance',
-  wpn_pri_std_02: 'proj_01_chrono_lance',
-  wpn_pri_std_03: 'proj_04_phoenix_lance',
-  wpn_pri_std_04: 'proj_15_quantum_pulse',
+  // === 15 STANDARD PRIMARY (Clean Tactical / Military / Elemental -- ZERO VIP/LEG mythic overlap!) ===
+  wpn_pri_std_01: 'ballistic_tracer_3d',
+  wpn_pri_std_02: 'ballistic_tracer_3d',
+  wpn_pri_std_03: 'proj_14_cluster_fire',
+  wpn_pri_std_04: 'plasma_orb_3d',
   wpn_pri_std_05: 'proj_02_cryo_comet',
   wpn_pri_std_06: 'proj_06_chain_lightning',
-  wpn_pri_std_07: 'proj_10_railgun_slug',
-  wpn_pri_std_08: 'proj_03_plasma_saw',
+  wpn_pri_std_07: 'ballistic_ap_3d',
+  wpn_pri_std_08: 'plasma_orb_3d',
   wpn_pri_std_09: 'proj_08_bio_acid',
   wpn_pri_std_10: 'proj_07_sonic_wave',
-  wpn_pri_std_11: 'proj_10_railgun_slug',
+  wpn_pri_std_11: 'ballistic_ap_3d',
   wpn_pri_std_12: 'proj_14_cluster_fire',
-  wpn_pri_std_13: 'proj_13_cryo_storm',
+  wpn_pri_std_13: 'proj_02_cryo_comet',
   wpn_pri_std_14: 'proj_06_chain_lightning',
-  wpn_pri_std_15: 'proj_01_chrono_lance',
-  // 10 VIP Primary
-  wpn_pri_vip_01: 'proj_10_railgun_slug',
+  wpn_pri_std_15: 'ballistic_tracer_3d',
+  // === 10 VIP PRIMARY (Advanced Sci-Fi: Saw Disc, Mach Railgun, Cryo Storm, Dark Crescent!) ===
+  wpn_pri_vip_01: 'ballistic_ap_3d',
   wpn_pri_vip_02: 'proj_06_chain_lightning',
-  wpn_pri_vip_03: 'proj_15_quantum_pulse',
+  wpn_pri_vip_03: 'proj_10_railgun_slug',
   wpn_pri_vip_04: 'proj_03_plasma_saw',
   wpn_pri_vip_05: 'proj_14_cluster_fire',
   wpn_pri_vip_06: 'proj_13_cryo_storm',
-  wpn_pri_vip_07: 'proj_05_void_vortex',
+  wpn_pri_vip_07: 'proj_11_dark_crescent',
   wpn_pri_vip_08: 'proj_10_railgun_slug',
   wpn_pri_vip_09: 'proj_07_sonic_wave',
-  wpn_pri_vip_10: 'proj_12_immortal_blade',
-  // 6 Legendary Primary
+  wpn_pri_vip_10: 'proj_01_chrono_lance',
+  // === 6 LEGENDARY PRIMARY (100% Exclusive Mythic Silhouettes!) ===
   wpn_pri_leg_01: 'proj_04_phoenix_lance',
   wpn_pri_leg_02: 'proj_10_railgun_slug',
   wpn_pri_leg_03: 'proj_15_quantum_pulse',
   wpn_pri_leg_04: 'proj_05_void_vortex',
-  wpn_pri_leg_05: 'proj_06_chain_lightning',
+  wpn_pri_leg_05: 'proj_01_chrono_lance',
   wpn_pri_leg_06: 'proj_12_immortal_blade',
-  // 15 Standard Side
+  // === 15 STANDARD SIDE (Tactical Rockets, Wing Tracers & Standard Elements) ===
   wpn_side_std_01: 'proj_09_cruise_missile',
   wpn_side_std_02: 'proj_09_cruise_missile',
   wpn_side_std_03: 'proj_02_cryo_comet',
-  wpn_side_std_04: 'proj_01_chrono_lance',
+  wpn_side_std_04: 'ballistic_tracer_3d',
   wpn_side_std_05: 'proj_14_cluster_fire',
   wpn_side_std_06: 'proj_06_chain_lightning',
-  wpn_side_std_07: 'proj_10_railgun_slug',
-  wpn_side_std_08: 'proj_03_plasma_saw',
+  wpn_side_std_07: 'ballistic_ap_3d',
+  wpn_side_std_08: 'plasma_orb_3d',
   wpn_side_std_09: 'proj_08_bio_acid',
   wpn_side_std_10: 'proj_07_sonic_wave',
-  wpn_side_std_11: 'proj_10_railgun_slug',
-  wpn_side_std_12: 'proj_13_cryo_storm',
+  wpn_side_std_11: 'ballistic_ap_3d',
+  wpn_side_std_12: 'proj_02_cryo_comet',
   wpn_side_std_13: 'proj_09_cruise_missile',
   wpn_side_std_14: 'proj_06_chain_lightning',
-  wpn_side_std_15: 'proj_04_phoenix_lance',
-  // 10 VIP Side
-  wpn_side_vip_01: 'proj_09_cruise_missile',
+  wpn_side_std_15: 'proj_14_cluster_fire',
+  // === 10 VIP SIDE ===
+  wpn_side_vip_01: 'proj_10_railgun_slug',
   wpn_side_vip_02: 'proj_06_chain_lightning',
   wpn_side_vip_03: 'proj_14_cluster_fire',
   wpn_side_vip_04: 'proj_13_cryo_storm',
-  wpn_side_vip_05: 'proj_15_quantum_pulse',
+  wpn_side_vip_05: 'proj_10_railgun_slug',
   wpn_side_vip_06: 'proj_03_plasma_saw',
   wpn_side_vip_07: 'proj_07_sonic_wave',
   wpn_side_vip_08: 'proj_11_dark_crescent',
   wpn_side_vip_09: 'proj_08_bio_acid',
-  wpn_side_vip_10: 'proj_12_immortal_blade',
-  // 6 Legendary Side
-  wpn_side_leg_01: 'proj_09_cruise_missile',
+  wpn_side_vip_10: 'proj_01_chrono_lance',
+  // === 6 LEGENDARY SIDE (100% Exclusive Mythic Silhouettes!) ===
+  wpn_side_leg_01: 'proj_15_quantum_pulse',
   wpn_side_leg_02: 'proj_05_void_vortex',
   wpn_side_leg_03: 'proj_12_immortal_blade',
   wpn_side_leg_04: 'proj_04_phoenix_lance',
-  wpn_side_leg_05: 'proj_06_chain_lightning',
+  wpn_side_leg_05: 'proj_11_dark_crescent',
   wpn_side_leg_06: 'proj_12_immortal_blade',
-  // 15 Standard Drones
-  drn_std_01: 'proj_01_chrono_lance',
-  drn_std_02: 'proj_10_railgun_slug',
+  // === 15 STANDARD DRONES ===
+  drn_std_01: 'ballistic_tracer_3d',
+  drn_std_02: 'ballistic_ap_3d',
   drn_std_03: 'proj_02_cryo_comet',
   drn_std_04: 'proj_06_chain_lightning',
-  drn_std_05: 'proj_04_phoenix_lance',
+  drn_std_05: 'proj_14_cluster_fire',
   drn_std_06: 'proj_07_sonic_wave',
-  drn_std_07: 'proj_03_plasma_saw',
+  drn_std_07: 'plasma_orb_3d',
   drn_std_08: 'proj_08_bio_acid',
   drn_std_09: 'proj_07_sonic_wave',
-  drn_std_10: 'proj_10_railgun_slug',
-  drn_std_11: 'proj_10_railgun_slug',
+  drn_std_10: 'ballistic_ap_3d',
+  drn_std_11: 'ballistic_ap_3d',
   drn_std_12: 'proj_06_chain_lightning',
-  drn_std_13: 'proj_01_chrono_lance',
+  drn_std_13: 'ballistic_tracer_3d',
   drn_std_14: 'proj_06_chain_lightning',
   drn_std_15: 'proj_14_cluster_fire',
-  // 10 VIP Drones
-  drn_vip_01: 'proj_12_immortal_blade',
+  // === 10 VIP DRONES ===
+  drn_vip_01: 'proj_01_chrono_lance',
   drn_vip_02: 'proj_09_cruise_missile',
-  drn_vip_03: 'proj_15_quantum_pulse',
+  drn_vip_03: 'proj_03_plasma_saw',
   drn_vip_04: 'proj_08_bio_acid',
   drn_vip_05: 'proj_10_railgun_slug',
-  drn_vip_06: 'proj_05_void_vortex',
+  drn_vip_06: 'proj_11_dark_crescent',
   drn_vip_07: 'proj_03_plasma_saw',
   drn_vip_08: 'proj_13_cryo_storm',
-  drn_vip_09: 'proj_15_quantum_pulse',
-  drn_vip_10: 'proj_12_immortal_blade',
-  // 6 Legendary Drones
+  drn_vip_09: 'proj_10_railgun_slug',
+  drn_vip_10: 'proj_01_chrono_lance',
+  // === 6 LEGENDARY DRONES (100% Exclusive Mythic Silhouettes!) ===
   drn_leg_01: 'proj_04_phoenix_lance',
   drn_leg_02: 'proj_15_quantum_pulse',
   drn_leg_03: 'proj_12_immortal_blade',
-  drn_leg_04: 'proj_06_chain_lightning',
+  drn_leg_04: 'proj_01_chrono_lance',
   drn_leg_05: 'proj_05_void_vortex',
   drn_leg_06: 'proj_12_immortal_blade'
 });
@@ -605,72 +605,72 @@ function lerpUsd(min, max, idx, count) {
 const SLOT_SPECS = {
   car: {
     prefix: 'car', dir: 'cars',
-    stdNamesAr: ['مطاردة الصحراء', 'الصقر المعدني', 'عاصفة الرمال', 'مدرعة الجسر', 'النمر السريع', 'السهم الفضي', 'الدرع الصحراوي', 'شبح الإسفلت', 'مدفعية الطريق', 'الذئب الفولاذي', 'عاصفة الجبال', 'القاطرة السريعة', 'البرق المدرع', 'النسر الحديدي', 'قاهر الكثبان'],
-    vipNamesAr: ['فانتوم VIP-1', 'سوبرنوفا VIP-2', 'إمبراطور النيون', 'فالكيري المدرعة', 'تنين الأسفلت', 'المخلب الذهبي', 'عاصفة الصقيع VIP', 'الشبح الكهرومغناطيسي', 'المفترس الملكي', 'عرش السرعة VIP'],
-    legNamesAr: ['أجنحة الفينيق', 'مُدمر المجرة', 'أوميغا إكس', 'تيتان الصواعق', 'شبح الثقب الأسود', 'سيد التطور الخالد'],
+    stdNamesAr: ['\u0645\u0637\u0627\u0631\u062f\u0629 \u0627\u0644\u0635\u062d\u0631\u0627\u0621', '\u0627\u0644\u0635\u0642\u0631 \u0627\u0644\u0645\u0639\u062f\u0646\u064a', '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0631\u0645\u0627\u0644', '\u0645\u062f\u0631\u0639\u0629 \u0627\u0644\u062c\u0633\u0631', '\u0627\u0644\u0646\u0645\u0631 \u0627\u0644\u0633\u0631\u064a\u0639', '\u0627\u0644\u0633\u0647\u0645 \u0627\u0644\u0641\u0636\u064a', '\u0627\u0644\u062f\u0631\u0639 \u0627\u0644\u0635\u062d\u0631\u0627\u0648\u064a', '\u0634\u0628\u062d \u0627\u0644\u0625\u0633\u0641\u0644\u062a', '\u0645\u062f\u0641\u0639\u064a\u0629 \u0627\u0644\u0637\u0631\u064a\u0642', '\u0627\u0644\u0630\u0626\u0628 \u0627\u0644\u0641\u0648\u0644\u0627\u0630\u064a', '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u062c\u0628\u0627\u0644', '\u0627\u0644\u0642\u0627\u0637\u0631\u0629 \u0627\u0644\u0633\u0631\u064a\u0639\u0629', '\u0627\u0644\u0628\u0631\u0642 \u0627\u0644\u0645\u062f\u0631\u0639', '\u0627\u0644\u0646\u0633\u0631 \u0627\u0644\u062d\u062f\u064a\u062f\u064a', '\u0642\u0627\u0647\u0631 \u0627\u0644\u0643\u062b\u0628\u0627\u0646'],
+    vipNamesAr: ['\u0641\u0627\u0646\u062a\u0648\u0645 VIP-1', '\u0633\u0648\u0628\u0631\u0646\u0648\u0641\u0627 VIP-2', '\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631 \u0627\u0644\u0646\u064a\u0648\u0646', '\u0641\u0627\u0644\u0643\u064a\u0631\u064a \u0627\u0644\u0645\u062f\u0631\u0639\u0629', '\u062a\u0646\u064a\u0646 \u0627\u0644\u0623\u0633\u0641\u0644\u062a', '\u0627\u0644\u0645\u062e\u0644\u0628 \u0627\u0644\u0630\u0647\u0628\u064a', '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0635\u0642\u064a\u0639 VIP', '\u0627\u0644\u0634\u0628\u062d \u0627\u0644\u0643\u0647\u0631\u0648\u0645\u063a\u0646\u0627\u0637\u064a\u0633\u064a', '\u0627\u0644\u0645\u0641\u062a\u0631\u0633 \u0627\u0644\u0645\u0644\u0643\u064a', '\u0639\u0631\u0634 \u0627\u0644\u0633\u0631\u0639\u0629 VIP'],
+    legNamesAr: ['\u0623\u062c\u0646\u062d\u0629 \u0627\u0644\u0641\u064a\u0646\u064a\u0642', '\u0645\u064f\u062f\u0645\u0631 \u0627\u0644\u0645\u062c\u0631\u0629', '\u0623\u0648\u0645\u064a\u063a\u0627 \u0625\u0643\u0633', '\u062a\u064a\u062a\u0627\u0646 \u0627\u0644\u0635\u0648\u0627\u0639\u0642', '\u0634\u0628\u062d \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f', '\u0633\u064a\u062f \u0627\u0644\u062a\u0637\u0648\u0631 \u0627\u0644\u062e\u0627\u0644\u062f'],
     stdPrices: [0, 150, 225, 320, 440, 580, 730, 890, 1060, 1240, 1430, 1620, 1810, 2000, 2200],
-    vipCoinMin: 4200, vipCoinMax: 11000, vipUsdMin: 4.5, vipUsdMax: 13.0,
-    legCoinMin: 20000, legCoinMax: 38000, legUsdMin: 22.0, legUsdMax: 45.0,
+    vipCoinMin: 3200, vipCoinMax: 7800, vipUsdMin: 4.5, vipUsdMax: 13.0,
+    legCoinMin: 14000, legCoinMax: 26000, legUsdMin: 22.0, legUsdMax: 45.0,
     buildStats: (tier, i) => {
-      if (tier === 'std') return { speed: +(1.0 + i * 0.035).toFixed(2), handling: +(1.0 + i * 0.03).toFixed(2), nitroCap: 100 + i * 8, baseHp: 120 + i * 16 };
-      if (tier === 'vip') return { speed: +(1.58 + i * 0.045).toFixed(2), handling: +(1.5 + i * 0.04).toFixed(2), nitroCap: 230 + i * 14, baseHp: 390 + i * 32 };
-      return { speed: +(2.15 + i * 0.07).toFixed(2), handling: +(2.0 + i * 0.06).toFixed(2), nitroCap: 400 + i * 25, baseHp: 780 + i * 75 };
+      if (tier === 'std') return { speed: +(1.0 + i * 0.03).toFixed(2), handling: +(1.0 + i * 0.03).toFixed(2), nitroCap: 100 + i * 7, baseHp: 120 + i * 14 };
+      if (tier === 'vip') return { speed: +(1.46 + i * 0.035).toFixed(2), handling: +(1.42 + i * 0.03).toFixed(2), nitroCap: 210 + i * 12, baseHp: 350 + i * 24 };
+      return { speed: +(1.84 + i * 0.04).toFixed(2), handling: +(1.76 + i * 0.04).toFixed(2), nitroCap: 340 + i * 18, baseHp: 620 + i * 44 };
     }
   },
   primary: {
     prefix: 'wpn_pri', dir: 'weapons_primary',
-    stdNamesAr: ['رشاش نحاسي 01', 'مدفع مزدوج 02', 'قاذف جمر 03', 'راجمة النيون 04', 'مدفع صقيع 05', 'برق تكتيكي 06', 'شعاع ليزر 07', 'نابض بلازما 08', 'رشاش حمضي 09', 'مدفع صوتي 10', 'قناص فولاذي 11', 'لهب حراري 12', 'قاذف بلورات 13', 'مدفع رعدي 14', 'فولكان الصحراء 15'],
-    vipNamesAr: ['مينيجان النخبة 1', 'صاعق الفولت 2', 'شعاع الزمرد 3', 'بلازما الملك 4', 'لهب التنين 5', 'عاصفة الجليد 6', 'مدفع الفراغ 7', 'رايلغن النخبة 8', 'نبضة الزلزال 9', 'طيف النجوم VIP'],
-    legNamesAr: ['غضب الفينيق', 'رايلغن الأوميغا', 'مدفع السوبرنوفا', 'شعاع الثقب الأسود', 'عاصفة الكون', 'السلاح الخالد 100'],
+    stdNamesAr: ['\u0631\u0634\u0627\u0634 \u0646\u062d\u0627\u0633\u064a 01', '\u0645\u062f\u0641\u0639 \u0645\u0632\u062f\u0648\u062c 02', '\u0642\u0627\u0630\u0641 \u062c\u0645\u0631 03', '\u0631\u0627\u062c\u0645\u0629 \u0627\u0644\u0646\u064a\u0648\u0646 04', '\u0645\u062f\u0641\u0639 \u0635\u0642\u064a\u0639 05', '\u0628\u0631\u0642 \u062a\u0643\u062a\u064a\u0643\u064a 06', '\u0634\u0639\u0627\u0639 \u0644\u064a\u0632\u0631 07', '\u0646\u0627\u0628\u0636 \u0628\u0644\u0627\u0632\u0645\u0627 08', '\u0631\u0634\u0627\u0634 \u062d\u0645\u0636\u064a 09', '\u0645\u062f\u0641\u0639 \u0635\u0648\u062a\u064a 10', '\u0642\u0646\u0627\u0635 \u0641\u0648\u0644\u0627\u0630\u064a 11', '\u0644\u0647\u0628 \u062d\u0631\u0627\u0631\u064a 12', '\u0642\u0627\u0630\u0641 \u0628\u0644\u0648\u0631\u0627\u062a 13', '\u0645\u062f\u0641\u0639 \u0631\u0639\u062f\u064a 14', '\u0641\u0648\u0644\u0643\u0627\u0646 \u0627\u0644\u0635\u062d\u0631\u0627\u0621 15'],
+    vipNamesAr: ['\u0645\u064a\u0646\u064a\u062c\u0627\u0646 \u0627\u0644\u0646\u062e\u0628\u0629 1', '\u0635\u0627\u0639\u0642 \u0627\u0644\u0641\u0648\u0644\u062a 2', '\u0634\u0639\u0627\u0639 \u0627\u0644\u0632\u0645\u0631\u062f 3', '\u0628\u0644\u0627\u0632\u0645\u0627 \u0627\u0644\u0645\u0644\u0643 4', '\u0644\u0647\u0628 \u0627\u0644\u062a\u0646\u064a\u0646 5', '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u062c\u0644\u064a\u062f 6', '\u0645\u062f\u0641\u0639 \u0627\u0644\u0641\u0631\u0627\u063a 7', '\u0631\u0627\u064a\u0644\u063a\u0646 \u0627\u0644\u0646\u062e\u0628\u0629 8', '\u0646\u0628\u0636\u0629 \u0627\u0644\u0632\u0644\u0632\u0627\u0644 9', '\u0637\u064a\u0641 \u0627\u0644\u0646\u062c\u0648\u0645 VIP'],
+    legNamesAr: ['\u063a\u0636\u0628 \u0627\u0644\u0641\u064a\u0646\u064a\u0642', '\u0631\u0627\u064a\u0644\u063a\u0646 \u0627\u0644\u0623\u0648\u0645\u064a\u063a\u0627', '\u0645\u062f\u0641\u0639 \u0627\u0644\u0633\u0648\u0628\u0631\u0646\u0648\u0641\u0627', '\u0634\u0639\u0627\u0639 \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f', '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0643\u0648\u0646', '\u0627\u0644\u0633\u0644\u0627\u062d \u0627\u0644\u062e\u0627\u0644\u062f 100'],
     stdPrices: [0, 120, 180, 260, 360, 480, 610, 750, 900, 1060, 1220, 1390, 1560, 1730, 1900],
-    vipCoinMin: 3600, vipCoinMax: 9500, vipUsdMin: 4.0, vipUsdMax: 11.5,
-    legCoinMin: 17000, legCoinMax: 32000, legUsdMin: 18.0, legUsdMax: 38.0,
+    vipCoinMin: 2800, vipCoinMax: 6800, vipUsdMin: 4.0, vipUsdMax: 11.5,
+    legCoinMin: 12000, legCoinMax: 22000, legUsdMin: 18.0, legUsdMax: 38.0,
     buildStats: (tier, i) => {
-      if (tier === 'std') return { damage: 16 + i * 4, fireRate: +(5.5 + i * 0.16).toFixed(2), projSpeed: 880 + i * 16 };
-      if (tier === 'vip') return { damage: 84 + i * 11, fireRate: +(7.8 + i * 0.22).toFixed(2), projSpeed: 1080 + i * 20 };
-      return { damage: 215 + i * 28, fireRate: +(10.2 + i * 0.35).toFixed(2), projSpeed: 1260 + i * 30 };
+      if (tier === 'std') return { damage: 18 + i * 3, fireRate: +(5.4 + i * 0.12).toFixed(2), projSpeed: 880 + i * 16 };
+      if (tier === 'vip') return { damage: 66 + i * 5, fireRate: +(6.8 + i * 0.14).toFixed(2), projSpeed: 1080 + i * 20 };
+      return { damage: 125 + i * 10, fireRate: +(8.2 + i * 0.18).toFixed(2), projSpeed: 1260 + i * 30 };
     }
   },
   side: {
     prefix: 'wpn_side', dir: 'weapons_side',
-    stdNamesAr: ['صواريخ جانبية 01', 'صواريخ موجهة 02', 'قذائف صقيع 03', 'رشاش جناحي 04', 'قاذف لهب جانبي 05', 'شرارات فولت 06', 'أشعة جانبية 07', 'كرات طاقة 08', 'سموم متناثرة 09', 'نبضات صوتية 10', 'قذائف خارقة 11', 'شظايا جليد 12', 'صواريخ مزدوجة 13', 'قوس برق 14', 'أجنحة النار 15'],
-    vipNamesAr: ['أجنحة الصقر VIP', 'مخالب البرق 2', 'عاصفة النابالم 3', 'صواريخ الكريو 4', 'ليزر الجناح 5', 'بلازما مزدوجة 6', 'موجات الصدمة 7', 'أهلة الظلام 8', 'قاذفات الإعصار 9', 'أجنحة الإمبراطور'],
-    legNamesAr: ['أجنحة السوبرنوفا', 'صواريخ الجاذبية', 'عاصفة الأوميغا', 'أجنحة التنين', 'حاصد المجرة', 'أجنحة الخلود'],
+    stdNamesAr: ['\u0635\u0648\u0627\u0631\u064a\u062e \u062c\u0627\u0646\u0628\u064a\u0629 01', '\u0635\u0648\u0627\u0631\u064a\u062e \u0645\u0648\u062c\u0647\u0629 02', '\u0642\u0630\u0627\u0626\u0641 \u0635\u0642\u064a\u0639 03', '\u0631\u0634\u0627\u0634 \u062c\u0646\u0627\u062d\u064a 04', '\u0642\u0627\u0630\u0641 \u0644\u0647\u0628 \u062c\u0627\u0646\u0628\u064a 05', '\u0634\u0631\u0627\u0631\u0627\u062a \u0641\u0648\u0644\u062a 06', '\u0623\u0634\u0639\u0629 \u062c\u0627\u0646\u0628\u064a\u0629 07', '\u0643\u0631\u0627\u062a \u0637\u0627\u0642\u0629 08', '\u0633\u0645\u0648\u0645 \u0645\u062a\u0646\u0627\u062b\u0631\u0629 09', '\u0646\u0628\u0636\u0627\u062a \u0635\u0648\u062a\u064a\u0629 10', '\u0642\u0630\u0627\u0626\u0641 \u062e\u0627\u0631\u0642\u0629 11', '\u0634\u0638\u0627\u064a\u0627 \u062c\u0644\u064a\u062f 12', '\u0635\u0648\u0627\u0631\u064a\u062e \u0645\u0632\u062f\u0648\u062c\u0629 13', '\u0642\u0648\u0633 \u0628\u0631\u0642 14', '\u0623\u062c\u0646\u062d\u0629 \u0627\u0644\u0646\u0627\u0631 15'],
+    vipNamesAr: ['\u0623\u062c\u0646\u062d\u0629 \u0627\u0644\u0635\u0642\u0631 VIP', '\u0645\u062e\u0627\u0644\u0628 \u0627\u0644\u0628\u0631\u0642 2', '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0646\u0627\u0628\u0627\u0644\u0645 3', '\u0635\u0648\u0627\u0631\u064a\u062e \u0627\u0644\u0643\u0631\u064a\u0648 4', '\u0644\u064a\u0632\u0631 \u0627\u0644\u062c\u0646\u0627\u062d 5', '\u0628\u0644\u0627\u0632\u0645\u0627 \u0645\u0632\u062f\u0648\u062c\u0629 6', '\u0645\u0648\u062c\u0627\u062a \u0627\u0644\u0635\u062f\u0645\u0629 7', '\u0623\u0647\u0644\u0629 \u0627\u0644\u0638\u0644\u0627\u0645 8', '\u0642\u0627\u0630\u0641\u0627\u062a \u0627\u0644\u0625\u0639\u0635\u0627\u0631 9', '\u0623\u062c\u0646\u062d\u0629 \u0627\u0644\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631'],
+    legNamesAr: ['\u0623\u062c\u0646\u062d\u0629 \u0627\u0644\u0633\u0648\u0628\u0631\u0646\u0648\u0641\u0627', '\u0635\u0648\u0627\u0631\u064a\u062e \u0627\u0644\u062c\u0627\u0630\u0628\u064a\u0629', '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0623\u0648\u0645\u064a\u063a\u0627', '\u0623\u062c\u0646\u062d\u0629 \u0627\u0644\u062a\u0646\u064a\u0646', '\u062d\u0627\u0635\u062f \u0627\u0644\u0645\u062c\u0631\u0629', '\u0623\u062c\u0646\u062d\u0629 \u0627\u0644\u062e\u0644\u0648\u062f'],
     stdPrices: [0, 100, 165, 240, 330, 440, 560, 690, 820, 960, 1100, 1250, 1400, 1550, 1700],
-    vipCoinMin: 3200, vipCoinMax: 8500, vipUsdMin: 3.5, vipUsdMax: 10.0,
-    legCoinMin: 15000, legCoinMax: 28000, legUsdMin: 16.0, legUsdMax: 32.0,
+    vipCoinMin: 2400, vipCoinMax: 6000, vipUsdMin: 3.5, vipUsdMax: 10.0,
+    legCoinMin: 10500, legCoinMax: 19000, legUsdMin: 16.0, legUsdMax: 32.0,
     buildStats: (tier, i) => {
-      if (tier === 'std') return { damage: 12 + i * 3, fireRate: +(2.2 + i * 0.1).toFixed(2), projSpeed: 760 + i * 14, homing: i >= 1 };
-      if (tier === 'vip') return { damage: 64 + i * 8, fireRate: +(3.8 + i * 0.14).toFixed(2), projSpeed: 920 + i * 18, homing: true };
-      return { damage: 165 + i * 22, fireRate: +(5.4 + i * 0.22).toFixed(2), projSpeed: 1080 + i * 25, homing: true };
+      if (tier === 'std') return { damage: +(14 + i * 2.2).toFixed(1), fireRate: +(2.2 + i * 0.08).toFixed(2), projSpeed: 760 + i * 14, homing: i >= 1 };
+      if (tier === 'vip') return { damage: 50 + i * 4, fireRate: +(3.4 + i * 0.10).toFixed(2), projSpeed: 920 + i * 18, homing: true };
+      return { damage: 96 + i * 8, fireRate: +(4.5 + i * 0.14).toFixed(2), projSpeed: 1080 + i * 25, homing: true };
     }
   },
   drone: {
     prefix: 'drn', dir: 'drones',
-    stdNamesAr: ['درون كشاف 01', 'درون ليزر 02', 'درون صقيع 03', 'درون صاعق 04', 'درون حارق 05', 'درون دفاعي 06', 'درون بلازما 07', 'درون حمضي 08', 'درون صوتي 09', 'درون رادار 10', 'درون قناص 11', 'درون عاصفة 12', 'درون مصفح 13', 'درون برق 14', 'درون الطليعة 15'],
-    vipNamesAr: ['حارس السماء VIP', 'صائد الصواريخ 2', 'درون النجم 3', 'مُدمر الدروع 4', 'عين الصقر 5', 'نبضة الفراغ 6', 'حارس البلازما 7', 'شبح الأفق 8', 'عاصفة الليزر 9', 'درون النخبة 10'],
-    legNamesAr: ['تنين السماء', 'نواة السوبرنوفا', 'حارس الأوميغا', 'ملاك الصواعق', 'ثقب المجرة', 'الدرون الخالد'],
+    stdNamesAr: ['\u062f\u0631\u0648\u0646 \u0643\u0634\u0627\u0641 01', '\u062f\u0631\u0648\u0646 \u0644\u064a\u0632\u0631 02', '\u062f\u0631\u0648\u0646 \u0635\u0642\u064a\u0639 03', '\u062f\u0631\u0648\u0646 \u0635\u0627\u0639\u0642 04', '\u062f\u0631\u0648\u0646 \u062d\u0627\u0631\u0642 05', '\u062f\u0631\u0648\u0646 \u062f\u0641\u0627\u0639\u064a 06', '\u062f\u0631\u0648\u0646 \u0628\u0644\u0627\u0632\u0645\u0627 07', '\u062f\u0631\u0648\u0646 \u062d\u0645\u0636\u064a 08', '\u062f\u0631\u0648\u0646 \u0635\u0648\u062a\u064a 09', '\u062f\u0631\u0648\u0646 \u0631\u0627\u062f\u0627\u0631 10', '\u062f\u0631\u0648\u0646 \u0642\u0646\u0627\u0635 11', '\u062f\u0631\u0648\u0646 \u0639\u0627\u0635\u0641\u0629 12', '\u062f\u0631\u0648\u0646 \u0645\u0635\u0641\u062d 13', '\u062f\u0631\u0648\u0646 \u0628\u0631\u0642 14', '\u062f\u0631\u0648\u0646 \u0627\u0644\u0637\u0644\u064a\u0639\u0629 15'],
+    vipNamesAr: ['\u062d\u0627\u0631\u0633 \u0627\u0644\u0633\u0645\u0627\u0621 VIP', '\u0635\u0627\u0626\u062f \u0627\u0644\u0635\u0648\u0627\u0631\u064a\u062e 2', '\u062f\u0631\u0648\u0646 \u0627\u0644\u0646\u062c\u0645 3', '\u0645\u064f\u062f\u0645\u0631 \u0627\u0644\u062f\u0631\u0648\u0639 4', '\u0639\u064a\u0646 \u0627\u0644\u0635\u0642\u0631 5', '\u0646\u0628\u0636\u0629 \u0627\u0644\u0641\u0631\u0627\u063a 6', '\u062d\u0627\u0631\u0633 \u0627\u0644\u0628\u0644\u0627\u0632\u0645\u0627 7', '\u0634\u0628\u062d \u0627\u0644\u0623\u0641\u0642 8', '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0644\u064a\u0632\u0631 9', '\u062f\u0631\u0648\u0646 \u0627\u0644\u0646\u062e\u0628\u0629 10'],
+    legNamesAr: ['\u062a\u0646\u064a\u0646 \u0627\u0644\u0633\u0645\u0627\u0621', '\u0646\u0648\u0627\u0629 \u0627\u0644\u0633\u0648\u0628\u0631\u0646\u0648\u0641\u0627', '\u062d\u0627\u0631\u0633 \u0627\u0644\u0623\u0648\u0645\u064a\u063a\u0627', '\u0645\u0644\u0627\u0643 \u0627\u0644\u0635\u0648\u0627\u0639\u0642', '\u062b\u0642\u0628 \u0627\u0644\u0645\u062c\u0631\u0629', '\u0627\u0644\u062f\u0631\u0648\u0646 \u0627\u0644\u062e\u0627\u0644\u062f'],
     stdPrices: [100, 150, 210, 290, 380, 480, 590, 710, 840, 970, 1110, 1250, 1400, 1550, 1700],
-    vipCoinMin: 3200, vipCoinMax: 8500, vipUsdMin: 3.5, vipUsdMax: 10.0,
-    legCoinMin: 15000, legCoinMax: 28000, legUsdMin: 16.0, legUsdMax: 32.0,
+    vipCoinMin: 2400, vipCoinMax: 6000, vipUsdMin: 3.5, vipUsdMax: 10.0,
+    legCoinMin: 10500, legCoinMax: 19000, legUsdMin: 16.0, legUsdMax: 32.0,
     buildStats: (tier, i) => {
-      if (tier === 'std') return { damage: 11 + i * 2.5, fireRate: +(2.6 + i * 0.1).toFixed(2), interceptChance: +(0.25 + i * 0.025).toFixed(2) };
-      if (tier === 'vip') return { damage: 56 + i * 7, fireRate: +(4.2 + i * 0.15).toFixed(2), interceptChance: +(0.62 + i * 0.025).toFixed(2) };
-      return { damage: 145 + i * 19, fireRate: +(5.8 + i * 0.22).toFixed(2), interceptChance: +(0.86 + i * 0.02).toFixed(2) };
+      if (tier === 'std') return { damage: 12 + i * 2, fireRate: +(2.6 + i * 0.08).toFixed(2), interceptChance: +(0.25 + i * 0.02).toFixed(2) };
+      if (tier === 'vip') return { damage: +(45 + i * 3.5).toFixed(1), fireRate: +(3.8 + i * 0.10).toFixed(2), interceptChance: +(0.55 + i * 0.02).toFixed(2) };
+      return { damage: 86 + i * 7, fireRate: +(4.9 + i * 0.14).toFixed(2), interceptChance: +(0.76 + i * 0.025).toFixed(2) };
     }
   },
   armor: {
     prefix: 'arm', dir: 'armor',
-    stdNamesAr: ['درع فولاذي 01', 'درع تيتانيوم 02', 'درع تفاعلي 03', 'درع صحراوي 04', 'درع حراري 05', 'درع صقيع 06', 'درع كربوني 07', 'درع مغناطيسي 08', 'درع مركب 09', 'درع كيميائي 10', 'درع موجات 11', 'درع نيون 12', 'درع نانو 13', 'درع بلوري 14', 'درع القلعة 15'],
-    vipNamesAr: ['حصن النخبة VIP', 'درع البلازما 2', 'قبة التيتانيوم 3', 'درع الفولت 4', 'حاجز الليزر 5', 'درع الصهارة 6', 'درع الفراغ 7', 'درع الإمبراطور 8', 'درع السديم 9', 'درع الأبدية VIP'],
-    legNamesAr: ['درع الفينيق', 'حاجز السوبرنوفا', 'درع الأوميغا', 'قبة الثقب الأسود', 'درع المجرة', 'الدرع الخالد'],
+    stdNamesAr: ['\u062f\u0631\u0639 \u0641\u0648\u0644\u0627\u0630\u064a 01', '\u062f\u0631\u0639 \u062a\u064a\u062a\u0627\u0646\u064a\u0648\u0645 02', '\u062f\u0631\u0639 \u062a\u0641\u0627\u0639\u0644\u064a 03', '\u062f\u0631\u0639 \u0635\u062d\u0631\u0627\u0648\u064a 04', '\u062f\u0631\u0639 \u062d\u0631\u0627\u0631\u064a 05', '\u062f\u0631\u0639 \u0635\u0642\u064a\u0639 06', '\u062f\u0631\u0639 \u0643\u0631\u0628\u0648\u0646\u064a 07', '\u062f\u0631\u0639 \u0645\u063a\u0646\u0627\u0637\u064a\u0633\u064a 08', '\u062f\u0631\u0639 \u0645\u0631\u0643\u0628 09', '\u062f\u0631\u0639 \u0643\u064a\u0645\u064a\u0627\u0626\u064a 10', '\u062f\u0631\u0639 \u0645\u0648\u062c\u0627\u062a 11', '\u062f\u0631\u0639 \u0646\u064a\u0648\u0646 12', '\u062f\u0631\u0639 \u0646\u0627\u0646\u0648 13', '\u062f\u0631\u0639 \u0628\u0644\u0648\u0631\u064a 14', '\u062f\u0631\u0639 \u0627\u0644\u0642\u0644\u0639\u0629 15'],
+    vipNamesAr: ['\u062d\u0635\u0646 \u0627\u0644\u0646\u062e\u0628\u0629 VIP', '\u062f\u0631\u0639 \u0627\u0644\u0628\u0644\u0627\u0632\u0645\u0627 2', '\u0642\u0628\u0629 \u0627\u0644\u062a\u064a\u062a\u0627\u0646\u064a\u0648\u0645 3', '\u062f\u0631\u0639 \u0627\u0644\u0641\u0648\u0644\u062a 4', '\u062d\u0627\u062c\u0632 \u0627\u0644\u0644\u064a\u0632\u0631 5', '\u062f\u0631\u0639 \u0627\u0644\u0635\u0647\u0627\u0631\u0629 6', '\u062f\u0631\u0639 \u0627\u0644\u0641\u0631\u0627\u063a 7', '\u062f\u0631\u0639 \u0627\u0644\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631 8', '\u062f\u0631\u0639 \u0627\u0644\u0633\u062f\u064a\u0645 9', '\u062f\u0631\u0639 \u0627\u0644\u0623\u0628\u062f\u064a\u0629 VIP'],
+    legNamesAr: ['\u062f\u0631\u0639 \u0627\u0644\u0641\u064a\u0646\u064a\u0642', '\u062d\u0627\u062c\u0632 \u0627\u0644\u0633\u0648\u0628\u0631\u0646\u0648\u0641\u0627', '\u062f\u0631\u0639 \u0627\u0644\u0623\u0648\u0645\u064a\u063a\u0627', '\u0642\u0628\u0629 \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f', '\u062f\u0631\u0639 \u0627\u0644\u0645\u062c\u0631\u0629', '\u0627\u0644\u062f\u0631\u0639 \u0627\u0644\u062e\u0627\u0644\u062f'],
     stdPrices: [0, 90, 140, 210, 290, 380, 480, 590, 710, 830, 960, 1090, 1220, 1360, 1500],
-    vipCoinMin: 2800, vipCoinMax: 7500, vipUsdMin: 3.0, vipUsdMax: 9.0,
-    legCoinMin: 13000, legCoinMax: 24000, legUsdMin: 14.0, legUsdMax: 28.0,
+    vipCoinMin: 2200, vipCoinMax: 5500, vipUsdMin: 3.0, vipUsdMax: 9.0,
+    legCoinMin: 9500, legCoinMax: 17000, legUsdMin: 14.0, legUsdMax: 28.0,
     buildStats: (tier, i) => {
-      if (tier === 'std') return { maxHp: 80 + i * 18, regenPerSec: +(0.4 + i * 0.16).toFixed(2), hazardResist: +(0.05 + i * 0.022).toFixed(2) };
-      if (tier === 'vip') return { maxHp: 380 + i * 44, regenPerSec: +(3.0 + i * 0.4).toFixed(2), hazardResist: +(0.40 + i * 0.03).toFixed(2) };
-      return { maxHp: 920 + i * 110, regenPerSec: +(7.5 + i * 1.1).toFixed(2), hazardResist: +(0.72 + i * 0.035).toFixed(2) };
+      if (tier === 'std') return { maxHp: 85 + i * 16, regenPerSec: 0, hazardResist: +(0.05 + i * 0.015).toFixed(3) };
+      if (tier === 'vip') return { maxHp: 330 + i * 26, regenPerSec: 0, hazardResist: +(0.28 + i * 0.018).toFixed(3) };
+      return { maxHp: 620 + i * 48, regenPerSec: 0, hazardResist: +(0.46 + i * 0.022).toFixed(3) };
     }
   }
 };

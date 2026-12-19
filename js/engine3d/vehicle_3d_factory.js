@@ -1286,20 +1286,53 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
       w.position.set(wx, 0.30, wz); fallback.add(w);
     }
   } else if (typeKey === 'ally_rescue') {
-    const allyMat = new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.65, roughness: 0.32, emissive: 0x065f46, emissiveIntensity: 0.35 });
-    allyMat.userData.disposable = true;
-    const hull = new THREE.Mesh(SHARED.enemyCarHull, allyMat);
-    hull.castShadow = true; fallback.add(hull);
+    // v3.9.10: Crisp White & Emerald Armored Rescue Ambulance (lightbar + medical cross!)
+    const ambBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.45, roughness: 0.28, emissive: 0x064e3b, emissiveIntensity: 0.12 });
+    const ambStripeMat = new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.55, roughness: 0.25, emissive: 0x10b981, emissiveIntensity: 0.42 });
+    const ambCrossMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+    ambBodyMat.userData.disposable = true;
+    ambStripeMat.userData.disposable = true;
+    ambCrossMat.userData.disposable = true;
+
+    const vanBox = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.96, 2.75), ambBodyMat);
+    vanBox.geometry.userData.disposable = true;
+    vanBox.position.set(0, 0.78, -0.10); vanBox.castShadow = true; fallback.add(vanBox);
+
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.52, 0.82), ambBodyMat);
+    hood.geometry.userData.disposable = true;
+    hood.position.set(0, 0.56, 1.48); fallback.add(hood);
+
     const glass = new THREE.Mesh(SHARED.enemyGlass, SHARED.glassMat);
-    glass.position.set(0, 0.86, 0.12); fallback.add(glass);
-    for (const [wx, wz] of [[-0.68, -0.78], [0.68, -0.78], [-0.68, 0.78], [0.68, 0.78]]) {
+    glass.scale.set(1.32, 1.25, 0.65);
+    glass.position.set(0, 0.96, 1.28); glass.rotation.x = -0.22; fallback.add(glass);
+
+    // Emerald side rescue stripes
+    for (const sx of [-0.81, 0.81]) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 2.68), ambStripeMat);
+      st.geometry.userData.disposable = true;
+      st.position.set(sx, 0.64, -0.06); fallback.add(st);
+    }
+    // Glowing green roof lightbar & roof medical cross
+    const lightbar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.14, 0.24), ambCrossMat);
+    lightbar.geometry.userData.disposable = true;
+    lightbar.position.set(0, 1.32, 0.78); fallback.add(lightbar);
+
+    const crossA = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.04, 0.20), ambCrossMat);
+    const crossB = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.04, 0.68), ambCrossMat);
+    crossA.geometry.userData.disposable = true; crossB.geometry.userData.disposable = true;
+    crossA.position.set(0, 1.28, -0.35); crossB.position.set(0, 1.28, -0.35);
+    fallback.add(crossA, crossB);
+
+    for (const [wx, wz] of [[-0.80, -0.88], [0.80, -0.88], [-0.80, 1.12], [0.80, 1.12]]) {
       const w = new THREE.Mesh(SHARED.smallWheelGeo, SHARED.tireMat);
       w.position.set(wx, 0.28, wz); fallback.add(w);
+      const r = new THREE.Mesh(SHARED.rimGeo, SHARED.chromeMat);
+      r.scale.setScalar(0.76); r.position.set(wx, 0.28, wz); fallback.add(r);
     }
-    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.82, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     beaconMat.userData.disposable = true;
     const beaconRing = new THREE.Mesh(SHARED.shieldRing, beaconMat);
-    beaconRing.scale.setScalar(1.38);
+    beaconRing.scale.setScalar(1.52);
     beaconRing.position.set(0, 0.14, 0);
     root.add(beaconRing);
     root.userData.rescueRing = beaconRing;
