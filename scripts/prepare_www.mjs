@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 400;
+const MIN_VERSION_CODE = 410;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '3.9.10';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.1.0';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -41,7 +41,7 @@ function isTexturedGlb(filePath) {
       const jsonBuf = Buffer.alloc(jsonLen);
       fs.readSync(fd, jsonBuf, 0, jsonLen, 20);
       const gltf = JSON.parse(jsonBuf.toString('utf8'));
-      return Array.isArray(gltf.images) && gltf.images.length > 0;
+      return (Array.isArray(gltf.images) && gltf.images.length > 0) || (Array.isArray(gltf.materials) && gltf.materials.length > 0);
     } finally {
       fs.closeSync(fd);
     }
@@ -252,7 +252,7 @@ function walkAssetsForLite(dir, baseDir) {
     if (relPosix.startsWith('assets/models/') && relPosix.endsWith('.glb')) {
       if (!CORE_GLB_KEEP.has(relPosix)) {
         externalize = true;
-        if (relPosix.includes('/cars/car_std_') || relPosix.includes('/weapons/wpn_pri_std_') || relPosix.includes('/enemies/')) priority = 1;
+        if (relPosix.includes('/cars/') || relPosix.includes('/weapons/') || relPosix.includes('/drones/') || relPosix.includes('/enemies/')) priority = 1;
         else if (relPosix.includes('/raid_bosses/')) priority = 1;
         else if (relPosix.includes('/env_kits/')) priority = 1;
         else if (relPosix.includes('/bosses/') || relPosix.includes('/drones/')) priority = 2;
@@ -340,7 +340,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-aaa-hierarchy-prelaunch-v3910',`,
+  `  engine: 'three-3d-glb-mastery-weather-v410',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

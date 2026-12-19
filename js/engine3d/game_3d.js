@@ -15,6 +15,7 @@ import { Road3D, LANE_CENTERS_3D, PLAYER_MIN_X, PLAYER_MAX_X } from './road_3d.j
 import { animateModularEvo3D } from './evo_25_modular.js';
 import { buildPlayerRig3D, buildEnemyRig3D, buildBossRig3D, buildWreckMesh3D, animateDrone3D } from './vehicle_3d_factory.js';
 import { Vfx3D, resolveProjectileSpriteKey, resolveOverchargeKey, resolveEnemyProjectileKey, isContinuousLaserWeapon, preloadOverchargeSprite } from './vfx_3d.js';
+import { Weather3D } from './weather_3d.js';
 import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
@@ -310,12 +311,14 @@ export class Game3D {
         this.sunLight.shadow.map = null;
       }
       this.postFx?.setQuality(this.quality);
+      this.weather?.setQuality(this.quality);
       this.resize();
     });
     this._lastRenderDt = 0.016;
 
     this.road = new Road3D(this.scene);
     this.vfx = new Vfx3D(this.scene, this.quality);
+    this.weather = new Weather3D(this.scene, this.quality);
 
     this.entityGroup = new THREE.Group();
     this.scene.add(this.entityGroup);
@@ -594,6 +597,7 @@ export class Game3D {
     this._bossDying = null;
     this.playerRig = null;
     this.vfx.reset();
+    this.weather?.reset();
     this.floatingTexts = [];
     this.damageNums = [];
     this.ocBeam = null;
@@ -727,7 +731,7 @@ export class Game3D {
 
     this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, 0);
-    this.postFx?.setBiomeTint(resolveBiomeEnvKey(0));
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(0)); this.weather?.setBiome(resolveBiomeEnvKey(0));
     this._syncHeadlightBeamsForChapter(0);
     this._setupPlayerFromState(demoState);
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
@@ -777,7 +781,7 @@ export class Game3D {
 
     this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, chapterNum);
-    this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum));
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum)); this.weather?.setBiome(resolveBiomeEnvKey(chapterNum));
     this._syncHeadlightBeamsForChapter(chapterNum);
     this._setupPlayerFromState(playerState);
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
@@ -840,7 +844,7 @@ export class Game3D {
 
     this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, 1);
-    this.postFx?.setBiomeTint(resolveBiomeEnvKey(1));
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(1)); this.weather?.setBiome(resolveBiomeEnvKey(1));
     this._syncHeadlightBeamsForChapter(1);
     this._setupPlayerFromState(playerState);
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
@@ -902,7 +906,7 @@ export class Game3D {
 
     this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
     applyBiomeEnvMap(this.renderer, this.scene, arenaCh);
-    this.postFx?.setBiomeTint(resolveBiomeEnvKey(arenaCh));
+    this.postFx?.setBiomeTint(resolveBiomeEnvKey(arenaCh)); this.weather?.setBiome(resolveBiomeEnvKey(arenaCh));
     this._syncHeadlightBeamsForChapter(arenaCh);
     this._setupPlayerFromState(playerState);
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
@@ -2135,6 +2139,10 @@ export class Game3D {
 
     const isBig = e.armored || e.airborne || e.explosive;
     this.vfx.spawnExplosion(e.x, e.airborne ? 3.2 : 0.85, e.z, e.lootCarrier ? 0xfacc15 : 0xf97316, isBig);
+    if (e.typeKey === 'barrier') {
+      this.vfx.spawnDebrisBurst?.(e.x, 0.55, e.z, 0x94a3b8, 7);
+      this.vfx.spawnSmoke(e.x, 0.55, e.z, false, 1.35);
+    }
     if (!e.airborne) this.road.addScorchMark(e.x, e.z, isBig ? 3.2 : 2.1);
     audio.playExplosion(isBig);
     if (isBig) this.postFx?.triggerChromaticFlash(110, 0.0065);
@@ -2353,7 +2361,7 @@ export class Game3D {
       this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx), chapter: this.endlessBiomeIdx, hpScale: nextScale };
       this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
       applyBiomeEnvMap(this.renderer, this.scene, this.endlessBiomeIdx);
-      this.postFx?.setBiomeTint(resolveBiomeEnvKey(this.endlessBiomeIdx));
+      this.postFx?.setBiomeTint(resolveBiomeEnvKey(this.endlessBiomeIdx)); this.weather?.setBiome(resolveBiomeEnvKey(this.endlessBiomeIdx));
       this._syncHeadlightBeamsForChapter(this.endlessBiomeIdx);
       this.boostTunnelTimer = 2.2;
       this.invulnTimer = Math.max(this.invulnTimer, 2.4);
@@ -2470,6 +2478,7 @@ export class Game3D {
     this.vfx.beginLaserFrame();
     this.vfx.endLaserFrame();
     this.vfx.update(dt, [], null, 1.0, roadSpd);
+    this.weather?.update(dt, this.px, this.pz, roadSpd, true);
     for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
       this.floatingTexts[i].y += 2.2 * dt;
       this.floatingTexts[i].life -= dt;
@@ -2562,6 +2571,11 @@ export class Game3D {
     const rawDt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
     this._lastRenderDt = rawDt;
     this.lastTs = ts;
+    this._fpsEma = (this._fpsEma || 0.016) * 0.94 + rawDt * 0.06;
+    if (this._fpsEma > 0.029 && !this._fpsScaledDown) {
+      this._fpsScaledDown = true;
+      this.weather?.setDensityScale(0.35);
+    }
 
     if (!this.paused) {
       if (this.hitStopCooldownMs > 0) this.hitStopCooldownMs = Math.max(0, this.hitStopCooldownMs - rawDt * 1000);
@@ -2720,6 +2734,11 @@ export class Game3D {
       this.tireTimer = 0.04;
       this.road.addTireTrail(this.px - 0.65, this.pz + 1.25, this.nitroActive);
       this.road.addTireTrail(this.px + 0.65, this.pz + 1.25, this.nitroActive);
+      if (Math.random() < 0.45) {
+        const bk = resolveBiomeEnvKey(this.chapterCfg?.chapter || 1);
+        const sprayCol = bk === 'desert' ? 0xd97706 : (bk === 'arctic' ? 0xe0f2fe : (bk === 'ocean' || bk === 'jungle' ? 0x38bdf8 : (bk === 'volcanic' ? 0xf97316 : (bk === 'reactor' ? 0x4ade80 : 0xa855f7))));
+        this.vfx.spawnSparks(this.px + (Math.random() < 0.5 ? -0.68 : 0.68), 0.16, this.pz + 1.32, sprayCol, 2);
+      }
     }
     const hpPct = this.hp / Math.max(1, this.maxHp);
     if (hpPct < 0.60) {
@@ -2883,6 +2902,7 @@ export class Game3D {
     this._updateBoss(eDt, dt);
     this._updatePickups(dt);
     this.vfx.update(dt, this.enemies, this.boss, timeSlowFactor, worldSpeed);
+    this.weather?.update(dt, this.px, this.pz, worldSpeed, this.nitroActive || this.boostTunnelTimer > 0);
 
     if (!inBulletTime) this._handleCollisions();
 

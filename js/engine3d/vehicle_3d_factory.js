@@ -403,7 +403,8 @@ export function buildDroneRig3D(drone, droneLv = 1) {
   }
 
   // Automatic .glb model swap if assets/models/drones/<id>.glb exists!
-  modelLoader.attachIfAvailable('drones', drone?.id, group, fallback, { targetSize: 1.55, baseY: 0, rotY: Math.PI });
+  const drnTargetSz = tier === 'leg' ? 1.88 : (tier === 'vip' ? 1.68 : 1.52);
+  modelLoader.attachIfAvailable('drones', drone?.id, group, fallback, { targetSize: drnTargetSz, baseY: 0, rotY: Math.PI });
   // Physical Drone 3D Evolution (EVO II+ Glowing Halo Ring, EVO III+ Twin Micro-Wings!)
   if (dEvo.stage >= 2) {
     const evoRingMat = new THREE.MeshBasicMaterial({
@@ -848,10 +849,12 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       }
       podMount.add(podFallback);
       sideGroup.add(podMount);
+      const sideTargetSz = sideTier === 'leg' ? 1.66 : (sideTier === 'vip' ? 1.54 : 1.42);
       modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
-        targetSize: 1.42,
+        targetSize: sideTargetSz,
         baseY: -0.06,
-        rotY: Math.PI
+        rotY: Math.PI,
+        mirrorX: s > 0
       });
       const localPt = new THREE.Vector3(s * sPodX, 0.54, -0.68);
       sideLocalPts.push(localPt);
@@ -910,8 +913,9 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   chassis.add(plateMesh);
 
   // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
+  const priTargetSz = primary?.id === 'wpn_pri_leg_06' ? 1.94 : (priTier === 'leg' ? 1.82 : (priTier === 'vip' ? 1.66 : 1.52));
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
-    targetSize: 1.52,
+    targetSize: priTargetSz,
     baseY: 0.02,
     rotY: Math.PI,
     onAttached: ({ size, scale }) => {

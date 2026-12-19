@@ -123,6 +123,7 @@ class ModelLoader3D {
       mortar_truck: 'enemy_mortar_truck',
       heli: 'enemy_heli_',
       mine: 'mine_',
+      ally_rescue: 'enemy_rescue_amb',
       civilian: 'civ_'
     };
     const prefix = prefixMap[typeKey];
@@ -142,9 +143,17 @@ class ModelLoader3D {
       const loader = await this._ensureGltfLoader();
       if (!loader) return null;
       const resolvedUrl = await assetStreamer.resolveModelUrl(url).catch(() => url);
-      return new Promise((resolve) => {
+      const cleanRel = String(url).replace(/^\.\//, '');
+      const fallbackUrls = [
+        resolvedUrl,
+        `https://cdn.jsdelivr.net/gh/moaathallii-commits/moaath-arena@main/${cleanRel}`,
+        `https://raw.githubusercontent.com/moaathallii-commits/moaath-arena/main/${cleanRel}`
+      ].filter((u, idx, arr) => Boolean(u) && arr.indexOf(u) === idx);
+
+      const loadWithFallback = (idx) => new Promise((resolve) => {
+        if (idx >= fallbackUrls.length) { resolve(null); return; }
         loader.load(
-          resolvedUrl,
+          fallbackUrls[idx],
           (gltf) => {
             const root = gltf?.scene || null;
             if (root) {
@@ -227,9 +236,10 @@ class ModelLoader3D {
             resolve(root);
           },
           undefined,
-          () => resolve(null)
+          () => loadWithFallback(idx + 1).then(resolve)
         );
       });
+      return loadWithFallback(0);
     })();
     this.cache.set(url, p);
     p.then((res) => { if (!res && this.cache.get(url) === p) this.cache.delete(url); }).catch(() => { if (this.cache.get(url) === p) this.cache.delete(url); });
@@ -271,13 +281,13 @@ class ModelLoader3D {
     if (category === 'weapons') {
       const sortedDims = [size.x, size.y, size.z].sort((a, b) => a - b);
       const isFlatSquareCard = sortedDims[2] > 0.001
-        && (sortedDims[1] / sortedDims[2]) > 0.76
-        && (sortedDims[0] / sortedDims[2]) < 0.24;
+        && (sortedDims[1] / sortedDims[2]) > 0.84
+        && (sortedDims[0] / sortedDims[2]) < 0.08;
       if (specs.modelId === 'wpn_pri_std_08' || isFlatSquareCard) {
         if (fallbackGroup) fallbackGroup.visible = true;
         return;
       }
-      if (size.y > Math.max(size.x, size.z) * 0.92) {
+      if (specs.modelId !== 'wpn_pri_leg_06' && size.y > Math.max(size.x, size.z) * 1.12) {
         clone.rotation.x = -Math.PI / 2;
         orientGroup.updateMatrixWorld(true);
         box = new THREE.Box3().setFromObject(orientGroup);
@@ -310,6 +320,7 @@ class ModelLoader3D {
     const isPlayerFacing = category === 'cars' || category === 'drones' || category === 'weapons' || category === 'supports';
     const rotY = specs.rotY !== undefined ? specs.rotY : (isPlayerFacing ? Math.PI : 0);
     if (rotY) wrapper.rotation.y = rotY;
+    if (specs.mirrorX) wrapper.scale.x = -1;
 
     clone.traverse((child) => {
       if (child.isMesh) {
