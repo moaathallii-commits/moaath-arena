@@ -359,16 +359,6 @@ class LiveOpsUI {
       }
     });
 
-    document.getElementById('btn-lo-buy-vip-sham')?.addEventListener('click', () => {
-      this.close();
-      this.shamCashHandler?.({
-        kind: 'season_pass_vip',
-        targetId: 'pass_s1_vip',
-        label: isAr ? 'البطاقة الموسمية VIP — الموسم 1' : 'Season 1 VIP Pass',
-        usd: SEASON_PASS_CONFIG.vipPriceUsd,
-        syp: SEASON_PASS_CONFIG.vipPriceSyp
-      });
-    });
   }
 }
 

@@ -417,7 +417,6 @@ export class AppUI {
     this._updateAssetSyncPill(assetStreamer.getStatus());
     document.getElementById('btn-home-album')?.addEventListener('click', () => d2MetaUI.openAlbumModal());
     document.getElementById('btn-home-crates')?.addEventListener('click', () => d2MetaUI.openCrateSelector());
-    document.getElementById('btn-home-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
     liveopsUI.setShamCashHandler((order) => this.shopUI.openShamCashModal(order));
     document.getElementById('btn-home-daily')?.addEventListener('click', () => liveopsUI.open(ls.canClaim ? 'login' : 'missions'));
     document.getElementById('btn-home-pass')?.addEventListener('click', () => liveopsUI.open('pass'));

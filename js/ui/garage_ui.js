@@ -396,14 +396,6 @@ export class GarageUI {
       this.renderDock();
     });
 
-    document.getElementById('btn-preview-next-evo')?.addEventListener('click', () => {
-      audio.playClick();
-      this.previewNextEvo = !this.previewNextEvo;
-      this.renderDock();
-      if (this.previewRenderer) {
-        this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride(), this.slot);
-      }
-    });
 
     dock.querySelectorAll('[data-dock-act]').forEach((btn) => {
       btn.addEventListener('click', async () => {

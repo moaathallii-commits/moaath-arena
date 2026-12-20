@@ -43,7 +43,7 @@ class StoryUI {
   }
 
   _getModal() {
-    return document.getElementById('modal-story-briefing') || document.getElementById('modal-story');
+    return document.getElementById('modal-story-briefing');
   }
 
   openChapterBriefing(chapterNum, onDeploy = null) {

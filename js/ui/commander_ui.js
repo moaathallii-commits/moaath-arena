@@ -161,12 +161,6 @@ export class CommanderUI {
       catch (err) { showToast(err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message); }
     });
 
-    document.getElementById('btn-cmd-direct')?.addEventListener('click', () => {
-      this.handlers.onOpenShamCash?.({
-        kind: 'commander', targetId: sel.id, label: localizeName(sel),
-        usd: sel.directPriceUsd, syp: sel.directPriceSyp
-      });
-    });
 
     document.getElementById('btn-cmd-upgrade')?.addEventListener('click', async () => {
       try { await api.upgradeCommander(sel.id); audio.playUpgrade(); this.render(); }

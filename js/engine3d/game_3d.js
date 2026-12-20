@@ -309,6 +309,7 @@ export class Game3D {
     bus.on('gfx:quality_changed', (preset) => {
       this.quality = preset || getGfxPreset();
       this.renderer.shadowMap.enabled = Boolean(this.quality.shadows);
+      if (this.vfx) this.vfx.quality = this.quality;
       this.sunLight.castShadow = Boolean(this.quality.shadows);
       if (this.sunLight.shadow) {
         this.sunLight.shadow.mapSize.set(this.quality.shadowMapSize, this.quality.shadowMapSize);
@@ -423,12 +424,6 @@ export class Game3D {
     this.damageTaken = 0;
     this.chainKills = 0;
     this._camBaseX = 0;
-    this.hitStopMs = 0; this.hitStopCooldownMs = 0;
-    this.shakeDirX = 0; this.shakeDirZ = 0; this.shakeStrength = 1.0;
-    this.yawAngle = 0; this.driftSparkCd = 0;
-    this.grazeCount = 0; this.grazeFeverTier = 0; this.grazeFeverMult = 1.0; this.grazeTimer = 0;
-    this.ultSlowMoTimer = 0;
-    this.boostTunnelTimer = 0;
 
     // Shared Pickup Geometries & Materials (Zero per-pickup GPU material leak!)
     this.coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
@@ -492,14 +487,6 @@ export class Game3D {
     window.addEventListener('blur', autoPause);
     window.Capacitor?.Plugins?.App?.addListener?.('appStateChange', (s) => {
       if (s && s.isActive === false) autoPause();
-    });
-    bus.on('gfx:quality_changed', (preset) => {
-      this.postFx?.setQuality(preset);
-      this.quality = preset;
-      this.vfx.quality = preset;
-      this.renderer.shadowMap.enabled = preset.shadows;
-      this.sunLight.castShadow = preset.shadows;
-      this.resize();
     });
   }
 
@@ -701,7 +688,7 @@ export class Game3D {
     this.overchargeSpecs = {
       ...rawOcSp,
       chargeSec: Number((rawOcSp.chargeSec * ocChM).toFixed(2)),
-      autoFireSec: Number(((rawOcSp.chargeSec * ocChM) + 0.45).toFixed(2)),
+      autoFireSec: Number(((rawOcSp.chargeSec * ocChM) + Math.max(0.45, (rawOcSp.autoFireSec - rawOcSp.chargeSec) || 1.0)).toFixed(2)),
       cooldownSec: Number((rawOcSp.cooldownSec * ocCdM).toFixed(2))
     };
     this.overchargeMaxUses = this.overchargeSpecs.maxUses;
@@ -2570,7 +2557,7 @@ export class Game3D {
       usedInstantCharges: this.usedInstantCharges, meters: Math.round(this.meters),
       kills: this.kills, enemiesSpawned: this.enemiesSpawned,
       rescuesCompleted: this.rescuesCompleted, rescuesSpawned: this.rescuesSpawned,
-      chainKills: this.chainKills, medals, dmgBreakdown: { ...(this.dmgBreakdown || { primary: 0, side: 0, drone: 0, special: 0 }) }
+      medals, dmgBreakdown: { ...(this.dmgBreakdown || { primary: 0, side: 0, drone: 0, special: 0 }) }
     };
     if (victory && !this._victoryAnnounced) {
       audio.playAnnouncer('victory');
@@ -3257,7 +3244,7 @@ export class Game3D {
           this.vfx.spawnSparks(wx, 2.1, hitZ, b.core.shieldActive ? 0x38bdf8 : colorHex, 2);
           this.vfx.spawnImpactRing(wx, 2.1, hitZ, b.core.shieldActive ? 0x38bdf8 : colorHex, 0.75);
         }
-        if (!p.isShard && !isOvercharge) this._triggerElementalSet4Proc(p.x, 2.1, p.z, rawDmg);
+        if (prof._srcKind !== 'special') this._triggerElementalSet4Proc(wx, 2.1, hitZ, rawD);
           if (this.isPrologue && !this.ultReady) b.core.hp = Math.max(b.core.maxHp * 0.35, b.core.hp);
         this._syncBossTotalHp(b);
         if (!b.enraged && b.core.hp <= b.core.maxHp * 0.30) this._triggerBossEnrage(b);
@@ -3326,15 +3313,7 @@ export class Game3D {
       } else if (activeMode === 'flame') {
         // Live Volumetric Flamethrower Stream (Standard Flame #12 & VIP Twin Dragon Flame #5!)
         this.priCd -= dt;
-      if (pri?.isSiege && this.priCd > 0 && this.priCd <= 1.25 && this.playerRig?.muzzleLight) {
-        const chR = 1 - (this.priCd / 1.25);
-        this.playerRig.muzzleLight.color.setHex(chR >= 0.8 ? 0xfacc15 : 0x38bdf8);
-        this.playerRig.muzzleLight.intensity = 1.6 + chR * 4.2;
-        if (Math.random() < chR * 0.45) {
-          this.vfx.spawnSparks(this.px, (this.playerRig.turretGroup?.position?.y || 1.2) + 0.15, this.pz - 1.2, chR >= 0.8 ? 0xfacc15 : 0x38bdf8, 1);
-        }
-      }
-      if (this.priCd <= 0) {
+        if (this.priCd <= 0) {
           this.priCd = 1 / (9.5 * rateMult);
           const puffDmg = (cStats.dps * cmdDmgMult) / 9.5;
           const jetCnt = Math.max(prof.wideFlame ? 2 : 1, pEvo.flameJets);
@@ -3356,6 +3335,14 @@ export class Game3D {
         const spinMult = prof.spinUp ? (1 + (this.spinUpTime / 3.0) * 0.42) : 1.0;
 
         this.priCd -= dt;
+        if (pri?.isSiege && this.priCd > 0 && this.priCd <= 1.25 && this.playerRig?.muzzleLight) {
+          const chR = 1 - (this.priCd / 1.25);
+          this.playerRig.muzzleLight.color.setHex(chR >= 0.8 ? 0xfacc15 : 0x38bdf8);
+          this.playerRig.muzzleLight.intensity = 1.6 + chR * 4.2;
+          if (Math.random() < chR * 0.45) {
+            this.vfx.spawnSparks(this.px, (this.playerRig.turretGroup?.position?.y || 1.2) + 0.15, this.pz - 1.2, chR >= 0.8 ? 0xfacc15 : 0x38bdf8, 1);
+          }
+        }
         if (this.priCd <= 0) {
           const isBallistic = prof.fam === 'ballistic' && prof.cad === 'rapid';
           const dualAlt = isBallistic && this.playerRig.muzzleLocalPts.length === 2;

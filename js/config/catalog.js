@@ -1,4 +1,3 @@
-import { SIEGE_ITEMS_15 } from './siege_arsenal_v450.js';
 /**
  * Infinite Evolution — Full 155-Item Client Arsenal, Economic Formulas & Comparison Helpers
  * Matches worker/catalog_shared.js 1-to-1 (GDD v3.2 FINAL).
@@ -948,7 +947,3 @@ export function computeActiveSynergies(loadout = {}) {
     laserBurnMult: active.some((x) => x.id === 'meltdown_laser') ? 1.25 : 1.0
   };
 }
-
-
-// v4.5.0: Register 15 Heavy Siege Arsenal units into IE_REGISTRY
-for (const _si of SIEGE_ITEMS_15) { if (typeof IE_REGISTRY !== 'undefined') IE_REGISTRY.registerItem(_si); }
