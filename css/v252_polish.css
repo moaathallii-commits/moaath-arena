@@ -1310,3 +1310,17 @@
 #garage-action-dock #garage-toast:empty {
   display: none !important;
 }
+
+
+/* v4.5.3 HUD Anti-Overlap & Garage Evo Button Corner Fix */
+.preview-evo-fab {
+  inset-inline-start: auto !important;
+  inset-inline-end: 8px !important;
+}
+#hud-comms-bar {
+  top: 98px !important;
+  max-width: 74vw !important;
+}
+#hud-comms-bar.below-boss {
+  top: 132px !important;
+}

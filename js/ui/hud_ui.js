@@ -267,7 +267,7 @@ export class HudUI {
       this.elStageText.textContent = snap.isPrologue ? 'OMEGA 3D' : (snap.runMode === 'endless' ? `\u221e ${fmtNum(snap.meters || 0)}m` : (snap.runMode === 'raid' ? '\ud83d\udc79 RAID' : `${t('stageLabel')} ${snap.stage}${dTag}`));
     }
     this.elStageSkull?.classList.toggle('hidden', !snap.hasBoss);
-    if (this.elCoinsText) { const atCap = snap.roadCoinsCap && snap.roadCoins >= snap.roadCoinsCap; this.elCoinsText.innerHTML = atCap ? (fmtNum(snap.roadCoins) + '<span class="hud-coins-max">MAX</span>') : fmtNum(snap.roadCoins); }
+    if (this.elCoinsText) { const atCap = snap.roadCoinsCap && (snap.roadCoinsOnly ?? snap.roadCoins) >= snap.roadCoinsCap; this.elCoinsText.innerHTML = atCap ? (fmtNum(snap.roadCoins) + '<span class="hud-coins-max">MAX</span>') : fmtNum(snap.roadCoins); }
 
     if (this.elComboBox) {
       const showCombo = snap.combo >= 2;

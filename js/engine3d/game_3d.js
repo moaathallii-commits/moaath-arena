@@ -1588,7 +1588,7 @@ export class Game3D {
   }
 
   _triggerBossEnrage(b) {
-    if (!b || b.enraged) return;
+    if (!b || b.enraged || !b.active || (b.core && b.core.hp <= 0)) return;
     b.enraged = true;
     b.phaseNum = 3; audio.setBossPhase?.(3);
     b.rig.glowMat.color.setHex(0xef4444);
@@ -2591,6 +2591,7 @@ export class Game3D {
       instantCharges: this.isPrologue ? 0 : this.availableInstantCharges,
       roadCoins: Math.min(this._getRoadCoinsCap(), Math.round(this.roadCoins + this.nearMissCoins)) + Math.round(this.endlessBossBonusCoins || 0),
       roadCoinsCap: this._getRoadCoinsCap(),
+      roadCoinsOnly: Math.min(this._getRoadCoinsCap(), Math.round(this.roadCoins + this.nearMissCoins)),
       grazeCount: this.grazeCount || 0,
       grazeFeverTier: this.grazeFeverTier || 0,
       grazeFeverMult: this.grazeFeverMult || 1.0,
