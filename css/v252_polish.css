@@ -1206,3 +1206,107 @@
   position: relative !important;
   z-index: 3 !important;
 }
+
+
+/* v4.5.2 Ultra-Compact Non-Blocking Garage Dock */
+.garage-preview-box {
+  height: 136px !important;
+  min-height: 130px !important;
+}
+.garage-preview-box canvas {
+  height: 136px !important;
+}
+.preview-evo-fab {
+  position: absolute;
+  bottom: 7px;
+  inset-inline-start: 8px;
+  z-index: 8;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  background: rgba(6, 14, 34, 0.88);
+  color: #bae6fd;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.preview-evo-fab.active {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.24);
+  color: #fef08a;
+}
+#garage-action-dock.garage-action-dock {
+  padding: 7px 9px 6px !important;
+  gap: 5px !important;
+}
+.compact-dock-row {
+  margin-bottom: 2px !important;
+  gap: 6px !important;
+}
+.dock-slim-info-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+.dsi-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.slim-evo-track {
+  width: 72px !important;
+  height: 5px !important;
+  flex-shrink: 0;
+  margin: 0 !important;
+}
+.dsi-txt {
+  font-size: 10px;
+  font-weight: 800;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.btn-dock-details {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(15, 23, 42, 0.86);
+  color: #7dd3fc;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.btn-dock-details.open {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.22);
+  color: #ffffff;
+}
+.dock-details-drawer {
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: rgba(6, 12, 28, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.compact-actions {
+  margin-top: 2px !important;
+  gap: 6px !important;
+}
+.compact-actions .btn-3d {
+  min-height: 38px !important;
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+}
+#garage-action-dock #garage-toast:empty {
+  display: none !important;
+}

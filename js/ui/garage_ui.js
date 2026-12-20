@@ -36,6 +36,7 @@ export class GarageUI {
     this.previewRenderer = null;
     this.shellInitialized = false;
     this.previewNextEvo = false;
+    this.dockExpanded = false;
     this.compareEqualLv = true;
     this._actionBusy = false;
   }
@@ -83,6 +84,7 @@ export class GarageUI {
   _selectItemSmooth(itemId) {
     this.selectedItemId = itemId;
     this.previewNextEvo = false;
+    this.dockExpanded = false;
     document.querySelectorAll('#garage-catalog-area .gear-tile').forEach((tile) => {
       tile.classList.toggle('is-selected', tile.dataset.selectId === itemId);
     });
@@ -123,6 +125,7 @@ export class GarageUI {
           <div class="preview-badge" id="garage-preview-badge">${t('livePreview')}</div>
           <div class="preview-pattern-pill hidden" id="garage-pattern-pill"></div>
           <div class="preview-dps-pill hidden" id="garage-dps-pill" dir="ltr"></div>
+          <button class="preview-evo-fab hidden" id="garage-evo-fab" type="button"></button>
           <canvas id="garage-preview-canvas"></canvas>
           <canvas id="garage-fx-overlay"></canvas>
         </div>
@@ -277,73 +280,97 @@ export class GarageUI {
       return '<div class="evo-next-perks" style="border-color:' + nxtEvo.auraHex + '66"><span class="enp-dot" style="background:' + nxtEvo.auraHex + '"></span><span>' + txt + '</span></div>';
     })() : '';
 
+    const evoFab = document.getElementById('garage-evo-fab');
+    if (evoFab) {
+      if (owned && curEvo.evoRank < 25) {
+        evoFab.textContent = this.previewNextEvo
+          ? (isAr ? '\u2713 \u0627\u0644\u062d\u0627\u0644\u064a' : '\u2713 Current')
+          : (isAr ? ('\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 Lv.' + curEvo.nextEvoLv) : ('\ud83d\udc41 Lv.' + curEvo.nextEvoLv));
+        evoFab.classList.toggle('active', this.previewNextEvo);
+        evoFab.classList.remove('hidden');
+        evoFab.onclick = () => {
+          audio.playClick();
+          this.previewNextEvo = !this.previewNextEvo;
+          this.renderDock();
+          if (this.previewRenderer) this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride(), this.slot);
+        };
+      } else {
+        evoFab.classList.add('hidden');
+      }
+    }
+
+    const synPillsHtml = (() => {
+      const synLoadout = {
+        car: IE_REGISTRY.getItemSafe(sel.slot === 'car' ? sel.id : p.equipped?.car, 'car'),
+        primary: IE_REGISTRY.getItemSafe(sel.slot === 'primary' ? sel.id : p.equipped?.primary, 'primary'),
+        side: IE_REGISTRY.getItemSafe(sel.slot === 'side' ? sel.id : p.equipped?.side, 'side'),
+        armor: IE_REGISTRY.getItemSafe(sel.slot === 'armor' ? sel.id : p.equipped?.armor, 'armor'),
+        drone: (sel.slot === 'drone' ? sel : (p.equipped?.drone ? IE_REGISTRY.getItemSafe(p.equipped.drone, 'drone') : null))
+      };
+      const syn = computeActiveSynergies(synLoadout);
+      const setRes = computeElementalSetBonuses(synLoadout);
+      const setPills = setRes.active.map((es) => {
+        const tip = es.tier >= 4 ? (isAr ? es.b4Ar : es.b4En) : (isAr ? es.b2Ar : es.b2En);
+        return `<span class="syn-pill set-bonus-pill ${es.tier >= 4 ? 'set-4' : ''}" style="border-color:${es.color};color:${es.color}" title="${tip}">${es.icon} ${isAr ? es.nameAr : es.nameEn} (${es.count}/4)</span>`;
+      });
+      const synPills = syn.list.map((sy) => `<span class="syn-pill" style="border-color:${sy.color};color:${sy.color}" title="${isAr ? sy.descAr : sy.descEn}">${sy.icon} ${isAr ? sy.nameAr : sy.nameEn}</span>`);
+      const allPills = [...setPills, ...synPills];
+      return allPills.length ? ('<div class="syn-pills-row">' + allPills.join('') + '</div>') : '';
+    })();
+
+    const shortPerk = (sel.perkAr || sel.perkEn)
+      ? (isAr ? (sel.perkAr || sel.perkEn) : (sel.perkEn || sel.perkAr))
+      : '';
+
     dock.innerHTML = `
-      <div class="dock-meta-row">
+      <div class="dock-meta-row compact-dock-row">
         <div class="dock-title-grp">
           <span class="tier-pill-tag ${sel.tier}">${localizeTier(sel.tier)}</span>
           <strong>${localizeName(sel)}</strong>
-          ${owned ? `<span class="dock-lv">${t('levelShort')} ${lv}</span><span class="evo-badge-pill ${curEvo.isPrestige ? 'prestige' : ''}" style="border-color:${curEvo.auraHex};color:${curEvo.auraHex}" dir="ltr">${curEvo.label}</span>` : ''}
+          ${owned ? `<span class="dock-lv">Lv.${lv}</span><span class="evo-badge-pill ${curEvo.isPrestige ? 'prestige' : ''}" style="border-color:${curEvo.auraHex};color:${curEvo.auraHex}" dir="ltr">${curEvo.shortLabel}</span>` : ''}
         </div>
         <div class="dock-stat-grp">
           <span>${statHtml}</span>
           ${cmpHtml}
         </div>
       </div>
-      ${owned ? `
-        <div class="evo-progress-wrap">
-          <div class="evo-prog-head">
-            <span>${evoStepHtml}</span>
-            <span dir="ltr">${lv}/${curEvo.nextEvoLv}</span>
-          </div>
-        ${curEvo.evoRank < 25 ? `<button class="btn-next-evo-prev ${this.previewNextEvo ? 'active' : ''}" id="btn-preview-next-evo" type="button">${this.previewNextEvo ? (isAr ? '\u2713 \u0639\u0648\u062f\u0629 \u0644\u0644\u0637\u0648\u0631 \u0627\u0644\u062d\u0627\u0644\u064a' : '\u2713 Back to Current') : (isAr ? '\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 \u0627\u0644\u0637\u0648\u0631 \u0627\u0644\u0642\u0627\u062f\u0645 (Lv.' + curEvo.nextEvoLv + ')' : '\ud83d\udc41 Preview Next Evo (Lv.' + curEvo.nextEvoLv + ')')}</button>` : ''}
+      <div class="dock-slim-info-bar">
+        <div class="dsi-left">
+          ${owned ? `
+            <div class="evo-prog-track slim-evo-track"><div class="evo-prog-fill" style="width:${evoPct}%;background:${curEvo.auraHex}"></div></div>
+            <span class="dsi-txt">${curEvo.evoRank >= 25 ? 'MAX 25/25' : ('\u26a1 Lv.' + curEvo.nextEvoLv + ' (' + lv + '/' + curEvo.nextEvoLv + ')')}</span>
+          ` : `<span class="dsi-txt">${shortPerk ? ('\u2726 ' + shortPerk) : ''}</span>`}
+        </div>
+        <button type="button" class="btn-dock-details ${this.dockExpanded ? 'open' : ''}" id="btn-dock-toggle-details">
+          ${this.dockExpanded ? (isAr ? '\u0625\u062e\u0641\u0627\u0621 \u25b4' : 'Hide \u25b4') : (isAr ? '\u062a\u0641\u0627\u0635\u064a\u0644 \u25be' : 'Details \u25be')}
+        </button>
+      </div>
+      ${this.dockExpanded ? `
+        <div class="dock-details-drawer">
+          ${owned ? `<div class="evo-prog-head"><span>${evoStepHtml}</span><span dir="ltr">${lv}/${curEvo.nextEvoLv}</span></div>` : ''}
           ${evoNextPerksHtml}
-          <div class="evo-prog-track"><div class="evo-prog-fill" style="width:${evoPct}%;background:${curEvo.auraHex}"></div></div>
+          ${shortPerk ? `<div class="dock-perk-pill tier-${sel.tier}">\u2726 ${shortPerk}</div>` : ''}
+          ${synPillsHtml}
         </div>
       ` : ''}
-      ${(sel.perkAr || sel.perkEn) ? `
-        <div class="dock-perk-pill tier-${sel.tier}">
-          ✦ ${isAr ? (sel.perkAr || sel.perkEn) : (sel.perkEn || sel.perkAr)}
-        </div>
-      ` : ''}
-      ${(() => {
-        const synLoadout = {
-          car: IE_REGISTRY.getItemSafe(sel.slot === 'car' ? sel.id : p.equipped?.car, 'car'),
-          primary: IE_REGISTRY.getItemSafe(sel.slot === 'primary' ? sel.id : p.equipped?.primary, 'primary'),
-          side: IE_REGISTRY.getItemSafe(sel.slot === 'side' ? sel.id : p.equipped?.side, 'side'),
-          armor: IE_REGISTRY.getItemSafe(sel.slot === 'armor' ? sel.id : p.equipped?.armor, 'armor'),
-          drone: (sel.slot === 'drone' ? sel : (p.equipped?.drone ? IE_REGISTRY.getItemSafe(p.equipped.drone, 'drone') : null))
-        };
-        const syn = computeActiveSynergies(synLoadout);
-        const setRes = computeElementalSetBonuses(synLoadout);
-        const setPills = setRes.active.map((es) => {
-          const tip = es.tier >= 4 ? (isAr ? es.b4Ar : es.b4En) : (isAr ? es.b2Ar : es.b2En);
-          return `<span class="syn-pill set-bonus-pill ${es.tier >= 4 ? 'set-4' : ''}" style="border-color:${es.color};color:${es.color}" title="${tip}">${es.icon} ${isAr ? es.nameAr : es.nameEn} (${es.count}/4)</span>`;
-        });
-        const synPills = syn.list.map((sy) => `<span class="syn-pill" style="border-color:${sy.color};color:${sy.color}" title="${isAr ? sy.descAr : sy.descEn}">${sy.icon} ${isAr ? sy.nameAr : sy.nameEn}</span>`);
-        const allPills = [...setPills, ...synPills];
-        if (!allPills.length) return '';
-        return '<div class="syn-pills-row">' + allPills.join('') + '</div>';
-      })()}
-
-      <div class="dock-actions-row">
+      <div class="dock-actions-row compact-actions">
         ${owned ? `
           <button class="btn-3d ${willEvolveNext ? 'btn-3d-evo-gold' : 'btn-3d-gold'} ${canAffordUp ? 'pulse-glow' : ''}" data-dock-act="upgrade" data-id="${sel.id}">
             <span>${willEvolveNext ? `\u26a1 ${t('evoUpgradeBtn')} <span dir="ltr">${nextLvEvo.label}</span>` : t('upgrade')}</span>
             <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(upCost)}</span>
           </button>
           <button class="btn-3d btn-3d-cyan" data-dock-act="equip" data-id="${sel.id}" ${isEquipped ? 'disabled' : ''}>
-            ${isEquipped ? '✓ ' + t('equipped') : t('equip')}
+            ${isEquipped ? '\u2713 ' + t('equipped') : t('equip')}
           </button>
-          ${canSalvage ? `<button class="btn-3d btn-3d-red btn-3d-icon" data-dock-act="salvage" data-id="${sel.id}" title="${t('salvageBtn')}">♻</button>` : ''}
+          ${canSalvage ? `<button class="btn-3d btn-3d-red btn-3d-icon" data-dock-act="salvage" data-id="${sel.id}" title="${t('salvageBtn')}">\u267b</button>` : ''}
         ` : `
           <button class="btn-3d btn-3d-cyan" data-dock-act="buy" data-id="${sel.id}">
             <span>${t('buy')}</span>
             <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(sel.coinPrice)}</span>
           </button>
-          <!-- v3.1.0: All Garage gear is purchased exclusively with Game Coins -->
           ${(sel.tier === 'vip' || sel.tier === 'leg') ? `
             <button class="btn-3d btn-3d-purple" data-dock-act="test-drive" data-id="${sel.id}" ${(!tdReady && !isTestDriving) ? 'disabled' : ''}>
-              ${isTestDriving ? '✓ ' + t('testDriveBtn') : (tdReady ? '⚡ ' + t('testDriveBtn') : formatHoursMin(tdRemain))}
+              ${isTestDriving ? '\u2713 ' + t('testDriveBtn') : (tdReady ? '\u26a1 ' + t('testDriveBtn') : formatHoursMin(tdRemain))}
             </button>
           ` : ''}
         `}
@@ -355,6 +382,12 @@ export class GarageUI {
       const toast = document.getElementById('garage-toast');
       if (toast) { toast.className = `form-msg ${ok ? 'ok' : 'err'}`; toast.textContent = msg; }
     };
+
+    document.getElementById('btn-dock-toggle-details')?.addEventListener('click', () => {
+      audio.playClick();
+      this.dockExpanded = !this.dockExpanded;
+      this.renderDock();
+    });
 
     document.getElementById('btn-toggle-fair-cmp')?.addEventListener('click', () => {
       if (!canFairCmp) return;
@@ -493,7 +526,7 @@ export class GarageUI {
     const arrowCh = getLang() !== 'en' ? '◀' : '→';
 
     area.innerHTML = `
-      <div class="capacitor-bar">
+      <div class="capacitor-bar ${this.slot === 'car' ? '' : 'hidden'}">
         <div class="cap-info">
           <div class="cap-title">⚡ ${t('capacitorTitle')} <span class="dock-lv" dir="ltr">Lv.${ocCur.level}/${ocCur.maxLevel}</span></div>
           <div class="cap-stats">

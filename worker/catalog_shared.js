@@ -5,7 +5,7 @@
  */
 
 export const SCHEMA_VERSION = 3;
-export const CATALOG_VERSION = '4.5.1-b451';
+export const CATALOG_VERSION = '4.5.2-b452';
 
 export const DEFAULT_LIVE_CONFIG = Object.freeze({
   schemaVersion: SCHEMA_VERSION,
@@ -477,17 +477,17 @@ export const SIEGE_ITEMS_SERVER_MAP = Object.freeze({
   wpn_pri_siege_02:      { id: 'wpn_pri_siege_02',      slot: 'primary', tier: 'std', index: 17, coinPrice: 2450,  allowCoins: true, allowDirect: true, stats: { damage: 2150,  fireRate: 0.24 } },
   wpn_pri_siege_vip_01:  { id: 'wpn_pri_siege_vip_01',  slot: 'primary', tier: 'vip', index: 11, coinPrice: 7400,  allowCoins: true, allowDirect: true, stats: { damage: 4600,  fireRate: 0.22 } },
   wpn_pri_siege_vip_02:  { id: 'wpn_pri_siege_vip_02',  slot: 'primary', tier: 'vip', index: 12, coinPrice: 8200,  allowCoins: true, allowDirect: true, stats: { damage: 5200,  fireRate: 0.22 } },
-  wpn_pri_siege_leg_01:  { id: 'wpn_pri_siege_leg_01',  slot: 'primary', tier: 'leg', index: 7,  coinPrice: 24500, allowCoins: true, allowDirect: true, stats: { damage: 10200, fireRate: 0.20 } },
-  wpn_side_siege_01:     { id: 'wpn_side_siege_01',     slot: 'side',    tier: 'std', index: 16, coinPrice: 1950,  allowCoins: true, allowDirect: true, stats: { damage: 1100,  fireRate: 0.20, homing: true } },
-  wpn_side_siege_02:     { id: 'wpn_side_siege_02',     slot: 'side',    tier: 'std', index: 17, coinPrice: 2200,  allowCoins: true, allowDirect: true, stats: { damage: 1260,  fireRate: 0.20, homing: true } },
-  wpn_side_siege_vip_01: { id: 'wpn_side_siege_vip_01', slot: 'side',    tier: 'vip', index: 11, coinPrice: 6600,  allowCoins: true, allowDirect: true, stats: { damage: 2600,  fireRate: 0.21, homing: true } },
-  wpn_side_siege_vip_02: { id: 'wpn_side_siege_vip_02', slot: 'side',    tier: 'vip', index: 12, coinPrice: 7300,  allowCoins: true, allowDirect: true, stats: { damage: 2900,  fireRate: 0.22, homing: true } },
-  wpn_side_siege_leg_01: { id: 'wpn_side_siege_leg_01', slot: 'side',    tier: 'leg', index: 7,  coinPrice: 21500, allowCoins: true, allowDirect: true, stats: { damage: 5800,  fireRate: 0.20, homing: true } },
-  drn_siege_01:          { id: 'drn_siege_01',          slot: 'drone',   tier: 'std', index: 16, coinPrice: 1950,  allowCoins: true, allowDirect: true, stats: { damage: 1150,  fireRate: 0.20, interceptChance: 0.45 } },
-  drn_siege_02:          { id: 'drn_siege_02',          slot: 'drone',   tier: 'std', index: 17, coinPrice: 2200,  allowCoins: true, allowDirect: true, stats: { damage: 1320,  fireRate: 0.21, interceptChance: 0.48 } },
-  drn_siege_vip_01:      { id: 'drn_siege_vip_01',      slot: 'drone',   tier: 'vip', index: 11, coinPrice: 6600,  allowCoins: true, allowDirect: true, stats: { damage: 2700,  fireRate: 0.20, interceptChance: 0.72 } },
-  drn_siege_vip_02:      { id: 'drn_siege_vip_02',      slot: 'drone',   tier: 'vip', index: 12, coinPrice: 7300,  allowCoins: true, allowDirect: true, stats: { damage: 3050,  fireRate: 0.20, interceptChance: 0.76 } },
-  drn_siege_leg_01:      { id: 'drn_siege_leg_01',      slot: 'drone',   tier: 'leg', index: 7,  coinPrice: 21500, allowCoins: true, allowDirect: true, stats: { damage: 6200,  fireRate: 0.20, interceptChance: 0.90 } }
+  wpn_pri_siege_leg_01:  { id: 'wpn_pri_siege_leg_01',  slot: 'primary', tier: 'leg', index: 7,  coinPrice: 24500, allowCoins: true, allowDirect: true, stats: { damage: 8900, fireRate: 0.20 } },
+  wpn_side_siege_01:     { id: 'wpn_side_siege_01',     slot: 'side',    tier: 'std', index: 16, coinPrice: 1950,  allowCoins: true, allowDirect: true, stats: { damage: 850,  fireRate: 0.20, homing: true } },
+  wpn_side_siege_02:     { id: 'wpn_side_siege_02',     slot: 'side',    tier: 'std', index: 17, coinPrice: 2200,  allowCoins: true, allowDirect: true, stats: { damage: 950,  fireRate: 0.20, homing: true } },
+  wpn_side_siege_vip_01: { id: 'wpn_side_siege_vip_01', slot: 'side',    tier: 'vip', index: 11, coinPrice: 6600,  allowCoins: true, allowDirect: true, stats: { damage: 2050,  fireRate: 0.21, homing: true } },
+  wpn_side_siege_vip_02: { id: 'wpn_side_siege_vip_02', slot: 'side',    tier: 'vip', index: 12, coinPrice: 7300,  allowCoins: true, allowDirect: true, stats: { damage: 2150,  fireRate: 0.22, homing: true } },
+  wpn_side_siege_leg_01: { id: 'wpn_side_siege_leg_01', slot: 'side',    tier: 'leg', index: 7,  coinPrice: 21500, allowCoins: true, allowDirect: true, stats: { damage: 4100,  fireRate: 0.20, homing: true } },
+  drn_siege_01:          { id: 'drn_siege_01',          slot: 'drone',   tier: 'std', index: 16, coinPrice: 1950,  allowCoins: true, allowDirect: true, stats: { damage: 840,  fireRate: 0.20, interceptChance: 0.45 } },
+  drn_siege_02:          { id: 'drn_siege_02',          slot: 'drone',   tier: 'std', index: 17, coinPrice: 2200,  allowCoins: true, allowDirect: true, stats: { damage: 890,  fireRate: 0.21, interceptChance: 0.48 } },
+  drn_siege_vip_01:      { id: 'drn_siege_vip_01',      slot: 'drone',   tier: 'vip', index: 11, coinPrice: 6600,  allowCoins: true, allowDirect: true, stats: { damage: 2050,  fireRate: 0.20, interceptChance: 0.72 } },
+  drn_siege_vip_02:      { id: 'drn_siege_vip_02',      slot: 'drone',   tier: 'vip', index: 12, coinPrice: 7300,  allowCoins: true, allowDirect: true, stats: { damage: 2250,  fireRate: 0.20, interceptChance: 0.76 } },
+  drn_siege_leg_01:      { id: 'drn_siege_leg_01',      slot: 'drone',   tier: 'leg', index: 7,  coinPrice: 21500, allowCoins: true, allowDirect: true, stats: { damage: 3900,  fireRate: 0.20, interceptChance: 0.90 } }
 });
 for (const _sk of Object.keys(SIEGE_ITEMS_SERVER_MAP)) {
   FULL_ITEMS[_sk] = normalizeUnifiedDirectPrice({ ...SIEGE_ITEMS_SERVER_MAP[_sk] });
