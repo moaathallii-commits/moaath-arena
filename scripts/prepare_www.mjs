@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 455;
+const MIN_VERSION_CODE = 456;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.5.5';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.5.6';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -266,7 +266,10 @@ function walkAssetsForLite(dir, baseDir) {
     let externalize = false;
     let priority = 3;
     if (relPosix.startsWith('assets/models/') && relPosix.endsWith('.glb')) {
-      if (!CORE_GLB_KEEP.has(relPosix)) {
+      const isPlayerGarageGlb = relPosix.startsWith('assets/models/cars/')
+        || relPosix.startsWith('assets/models/weapons/')
+        || relPosix.startsWith('assets/models/drones/');
+      if (!isPlayerGarageGlb && !CORE_GLB_KEEP.has(relPosix)) {
         externalize = true;
         if (relPosix.includes('/cars/') || relPosix.includes('/weapons/') || relPosix.includes('/drones/') || relPosix.includes('/enemies/')) priority = 1;
         else if (relPosix.includes('/raid_bosses/')) priority = 1;
@@ -361,7 +364,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-siege-yaw-aligned-v455',`,
+  `  engine: 'three-3d-full-garage-overhaul-v456',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

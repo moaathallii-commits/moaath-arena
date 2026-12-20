@@ -13,6 +13,7 @@ import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
 import { haptics } from '../core/haptics.js';
 import { Hangar3D } from '../engine3d/hangar_3d.js';
+import { modelLoader } from '../engine3d/model_loader.js';
 import { GaragePreviewRenderer } from '../engine/game_loop.js';
 import { d2MetaUI } from './d2_meta_ui.js';
 import { computeElementalSetBonuses, loadChipsState } from '../config/tactical_chips_sets.js';
@@ -37,6 +38,7 @@ export class GarageUI {
     this.shellInitialized = false;
     this.previewNextEvo = false;
     this.dockExpanded = false;
+    this.showCapacitor = false;
     this.compareEqualLv = true;
     this._actionBusy = false;
   }
@@ -245,8 +247,12 @@ export class GarageUI {
       : `${t(statInfo.key)}: <strong dir="ltr">${statInfo.value}</strong>`;
 
     const cmpLvTag = canFairCmp ? ` <small>@Lv.${cmpLv}</small>` : '';
+    const multVal = eqPower > 0 ? (selPower / eqPower) : 1;
+    const cmpText = deltaPct >= 300
+      ? ('\u25b2 \u00d7' + (multVal >= 10 ? Math.round(multVal) : multVal.toFixed(1)))
+      : ((deltaPct >= 0 ? '\u25b2 +' : '\u25bc ') + deltaPct + '%');
     const cmpHtml = (!isEquipped && eqItem)
-      ? `<button type="button" id="btn-toggle-fair-cmp" class="cmp-pill ${deltaPct >= 0 ? 'up' : 'down'} ${canFairCmp ? 'clickable' : ''}" dir="ltr">${deltaPct >= 0 ? '\u25b2 +' : '\u25bc '}${deltaPct}%${cmpLvTag}</button>`
+      ? `<button type="button" id="btn-toggle-fair-cmp" class="cmp-pill ${deltaPct >= 0 ? 'up' : 'down'} ${canFairCmp ? 'clickable' : ''}" dir="ltr">${cmpText}${cmpLvTag}</button>`
       : '';
 
     const curEvo = getEvolutionTier(lv);
@@ -518,7 +524,7 @@ export class GarageUI {
     const arrowCh = getLang() !== 'en' ? '◀' : '→';
 
     area.innerHTML = `
-      <div class="capacitor-bar ${this.slot === 'car' ? '' : 'hidden'}">
+      <div class="capacitor-bar ${this.showCapacitor ? '' : 'hidden'}">
         <div class="cap-info">
           <div class="cap-title">⚡ ${t('capacitorTitle')} <span class="dock-lv" dir="ltr">Lv.${ocCur.level}/${ocCur.maxLevel}</span></div>
           <div class="cap-stats">
@@ -542,6 +548,7 @@ export class GarageUI {
           <button class="btn-3d btn-3d-cyan btn-3d-compact" id="btn-auto-equip">⚡ ${t('autoEquipBest')}</button>
           <button class="btn-3d btn-3d-purple btn-3d-compact" id="btn-garage-cosmetics">🎨 ${t('cosmeticsTitle')}</button>
           <button class="btn-3d btn-3d-gold btn-3d-compact" id="btn-garage-chips">\ud83e\udde9 ${getLang() !== 'en' ? '\u0627\u0644\u0634\u0631\u0627\u0626\u062d' : 'Chips'} (${Object.values(loadChipsState().equipped || {}).filter(Boolean).length}/3)</button>
+          <button class="btn-3d btn-3d-compact ${this.showCapacitor ? 'btn-3d-gold' : 'btn-3d-dark'} ${canAffordOc ? 'cap-ready-dot' : ''}" id="btn-garage-cap-toggle">\u26a1 ${getLang() !== 'en' ? '\u0627\u0644\u0645\u0643\u062b\u0651\u0641' : 'Cap'} Lv.${ocCur.level}</button>
         </div>
         <div class="tier-pills">
           ${tiers.map((tr) => `<button class="tier-pill ${this.tierFilter === tr.id ? 'active' : ''}" data-tier="${tr.id}">${tr.label}</button>`).join('')}
@@ -568,6 +575,18 @@ export class GarageUI {
 
     document.getElementById('btn-garage-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
     document.getElementById('btn-garage-chips')?.addEventListener('click', () => d2MetaUI.openChipsModal(() => this.refresh()));
+    document.getElementById('btn-garage-cap-toggle')?.addEventListener('click', () => {
+      audio.playClick();
+      this.showCapacitor = !this.showCapacitor;
+      this.renderGrid();
+    });
+    // Silently pre-warm top 8 models of current slot in memory for instant <1ms switching!
+    const preloadCat = this.slot === 'car' ? 'cars' : (this.slot === 'drone' ? 'drones' : ((this.slot === 'primary' || this.slot === 'side') ? 'weapons' : null));
+    if (preloadCat) {
+      modelLoader.loadManifest().then(() => {
+        for (const itPre of items.slice(0, 8)) modelLoader.preload(preloadCat, itPre.id).catch(() => {});
+      }).catch(() => {});
+    }
     document.getElementById('btn-auto-equip')?.addEventListener('click', async () => {
       await api.autoEquipBest();
       this.selectedItemId = api.player?.equipped?.[this.slot] || this.selectedItemId;

@@ -1,5 +1,5 @@
 /* Infinite Evolution Service Worker -- Lite APK + Persistent Progressive Asset Streaming (v2.5.9 #244) */
-const CACHE_VERSION = 'ie-v4.5.5-b455';
+const CACHE_VERSION = 'ie-v4.5.6-b456';
 const REMOTE_ASSETS_CACHE = 'ie-remote-assets-v1';
 const REMOTE_CDN_BASES = [
   'https://cdn.jsdelivr.net/gh/moaathallii-commits/moaath-arena@main/',

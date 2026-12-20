@@ -174,12 +174,10 @@ export class Hangar3D {
 
   _rebuildCar(playerState, previewOverrides = null, focusSlot = null) {
     if (focusSlot) this.focusSlot = focusSlot;
-    this.overchargeDemoCd = 0.65;
-    while (this.carHolder.children.length > 0) {
-      const ch = this.carHolder.children[0];
-      disposeDisposable(ch);
-      this.carHolder.remove(ch);
-    }
+    this.overchargeDemoCd = 0.45;
+    this.priCd = 0.22;
+    this.sideCd = 0.28;
+    this.droneCd = 0.28;
     const lvOv = previewOverrides?.__levelOverrides || {};
     const cleanOv = { ...(previewOverrides || {}) };
     delete cleanOv.__levelOverrides;
@@ -192,9 +190,18 @@ export class Hangar3D {
     const drone = eq.drone ? IE_REGISTRY.getItemSafe(eq.drone, 'drone') : null;
     const lv = (id) => Math.max(1, Number((id && lvOv[id]) || owned[id]?.level || 1));
 
-    this.loadout = { car, carLv: lv(car?.id), primary, primaryLv: lv(primary?.id), side, sideLv: lv(side?.id), armor, drone, droneLv: drone ? lv(drone.id) : 1, cosmetics: playerState?.cosmetics || {} };
-    this.rig = buildPlayerRig3D(this.loadout, true);
-    this.carHolder.add(this.rig.root);
+    const nextLoadout = { car, carLv: lv(car?.id), primary, primaryLv: lv(primary?.id), side, sideLv: lv(side?.id), armor, drone, droneLv: drone ? lv(drone.id) : 1, cosmetics: playerState?.cosmetics || {} };
+    const nextRig = buildPlayerRig3D(nextLoadout, true);
+
+    // Atomic swap: dispose old children ONLY AFTER nextRig is ready -> ZERO empty-hangar flash!
+    const oldChildren = [...this.carHolder.children];
+    this.carHolder.add(nextRig.root);
+    for (const ch of oldChildren) {
+      this.carHolder.remove(ch);
+      disposeDisposable(ch);
+    }
+    this.loadout = nextLoadout;
+    this.rig = nextRig;
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
     applyStudioEnvMap(this.renderer, this.scene);
     if (this.spotLight) this.spotLight.intensity = 3.0;
@@ -241,7 +248,10 @@ export class Hangar3D {
       applyNow();
     } else {
       this._preloadingSwap = true;
-      modelLoader.preloadLoadout(eqNext).finally(() => {
+      Promise.race([
+        modelLoader.preloadLoadout(eqNext),
+        new Promise((r) => setTimeout(r, 280))
+      ]).finally(() => {
         this._preloadingSwap = false;
         applyNow();
       });
@@ -757,10 +767,10 @@ export class Hangar3D {
     if (this._demoVolleyLeft > 0) { this._demoVolleyCd -= dt; if (this._demoVolleyCd <= 0) { this._demoVolleyLeft -= 1; this._demoVolleyCd = 0.22; this.priCd = 0; } }
     if (this.fireEnabled && !this.evoCelebrate) {
       const fSlot = this.focusSlot || 'primary';
-      const tgtY = fSlot === 'primary' ? 5.2 : (fSlot === 'drone' ? 5.6 : (fSlot === 'side' ? 5.5 : 6.2));
-      const tgtZ = fSlot === 'primary' ? 8.6 : (fSlot === 'drone' ? 8.9 : (fSlot === 'side' ? 8.8 : 9.8));
-      const lookY = fSlot === 'primary' ? 0.78 : (fSlot === 'drone' ? 1.25 : 0.62);
-      const lookZ = fSlot === 'primary' ? -1.8 : (fSlot === 'drone' ? -1.4 : -2.2);
+      const tgtY  = fSlot === 'car' ? 4.4 : (fSlot === 'primary' ? 4.4 : (fSlot === 'drone' ? 4.8 : (fSlot === 'side' ? 4.8 : 5.3)));
+      const tgtZ  = fSlot === 'car' ? 7.4 : (fSlot === 'primary' ? 7.4 : (fSlot === 'drone' ? 7.7 : (fSlot === 'side' ? 7.9 : 8.5)));
+      const lookY = fSlot === 'car' ? 0.72 : (fSlot === 'primary' ? 0.92 : (fSlot === 'drone' ? 1.65 : (fSlot === 'side' ? 0.68 : 0.74)));
+      const lookZ = fSlot === 'car' ? 0.75 : (fSlot === 'primary' ? -1.45 : (fSlot === 'drone' ? -1.05 : (fSlot === 'side' ? -1.55 : 0.25)));
       const k = Math.min(1, 6.5 * dt);
       this.camera.position.y += (tgtY - this.camera.position.y) * k;
       this.camera.position.z += (tgtZ - this.camera.position.z) * k;
@@ -783,7 +793,7 @@ export class Hangar3D {
         this._projVec.set(d.x, d.y, d.z).project(this.camera);
         if (this._projVec.z > 1) continue;
         const sx = (this._projVec.x * 0.5 + 0.5) * this.w;
-        const sy = (-this._projVec.y * 0.5 + 0.5) * this.h;
+        const sy = Math.max(42, (-this._projVec.y * 0.5 + 0.5) * this.h);
         ctx.save();
         ctx.globalAlpha = Math.min(1, (d.life / d.maxLife) * 2.0);
         ctx.font = `900 ${d.size}px Cairo, system-ui, sans-serif`;

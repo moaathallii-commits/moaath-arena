@@ -1089,11 +1089,11 @@
 
 /* v4.5.2 Ultra-Compact Non-Blocking Garage Dock */
 .garage-preview-box {
-  height: 136px !important;
-  min-height: 130px !important;
+  height: 154px !important;
+  min-height: 148px !important;
 }
 .garage-preview-box canvas {
-  height: 136px !important;
+  height: 154px !important;
 }
 .preview-evo-fab {
   position: absolute;
@@ -1254,4 +1254,20 @@
 #hud-comms-bar #comms-text {
   font-size: 10px !important;
   line-height: 1.18 !important;
+}
+
+/* v4.5.6 Garage Toolbar 4-Button Polish */
+.garage-toolbar > div:first-child {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+}
+.garage-toolbar .btn-3d-compact {
+  padding: 5px 7px !important;
+  font-size: 10px !important;
+  white-space: nowrap !important;
+}
+#btn-garage-cap-toggle.cap-ready-dot {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.35);
 }
