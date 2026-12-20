@@ -322,26 +322,28 @@ class ModelLoader3D {
     // TRELLIS & Hunyuan3D export front nose/barrels toward +Z; player road goes toward -Z!
     const isPlayerFacing = category === 'cars' || category === 'drones' || category === 'weapons' || category === 'supports';
     const siegeIdNow = String(specs.modelId || '');
+    // v4.5.5: Video-calibrated forward (-Z) yaw for all 15 Siege GLBs + symmetrical mirrorX fix
     const SIEGE_YAW_MAP = {
-      wpn_pri_siege_01:      -Math.PI * 0.50,
-      wpn_pri_siege_02:       Math.PI * 0.58,
-      wpn_pri_siege_vip_01:   Math.PI * 0.67,
-      wpn_pri_siege_vip_02:   Math.PI * 0.64,
-      wpn_pri_siege_leg_01:   Math.PI * 0.58,
-      wpn_side_siege_01:      Math.PI * 0.58,
-      wpn_side_siege_02:      Math.PI * 0.58,
-      wpn_side_siege_vip_01:  Math.PI * 0.68,
-      wpn_side_siege_vip_02:  Math.PI * 0.63,
-      wpn_side_siege_leg_01: -Math.PI * 0.75,
-      drn_siege_01:           Math.PI * 0.60,
-      drn_siege_02:           Math.PI * 0.66,
-      drn_siege_vip_01:       Math.PI * 0.70,
-      drn_siege_vip_02:       Math.PI * 0.70,
-      drn_siege_leg_01:      -Math.PI * 0.75
+      wpn_pri_siege_01:      -Math.PI * 0.83,
+      wpn_pri_siege_02:      -Math.PI * 0.84,
+      wpn_pri_siege_vip_01:  -Math.PI * 0.83,
+      wpn_pri_siege_vip_02:  -Math.PI * 0.83,
+      wpn_pri_siege_leg_01:  -Math.PI * 0.84,
+      wpn_side_siege_01:     -Math.PI * 0.83,
+      wpn_side_siege_02:     -Math.PI * 0.83,
+      wpn_side_siege_vip_01: -Math.PI * 0.83,
+      wpn_side_siege_vip_02: -Math.PI * 0.83,
+      wpn_side_siege_leg_01: -Math.PI * 0.78,
+      drn_siege_01:          -Math.PI * 0.84,
+      drn_siege_02:          -Math.PI * 0.84,
+      drn_siege_vip_01:      -Math.PI * 0.83,
+      drn_siege_vip_02:      -Math.PI * 0.83,
+      drn_siege_leg_01:      -Math.PI * 0.78
     };
-    const rotY = Object.prototype.hasOwnProperty.call(SIEGE_YAW_MAP, siegeIdNow)
+    const baseRotY = Object.prototype.hasOwnProperty.call(SIEGE_YAW_MAP, siegeIdNow)
       ? SIEGE_YAW_MAP[siegeIdNow]
       : (specs.rotY !== undefined ? specs.rotY : (isPlayerFacing ? Math.PI : 0));
+    const rotY = specs.mirrorX ? -baseRotY : baseRotY;
     if (rotY) wrapper.rotation.y = rotY;
     if (specs.mirrorX) wrapper.scale.x = -1;
 
