@@ -3314,7 +3314,7 @@ export class Game3D {
         // Live Volumetric Flamethrower Stream (Standard Flame #12 & VIP Twin Dragon Flame #5!)
         this.priCd -= dt;
         if (this.priCd <= 0) {
-          this.priCd = 1 / (9.5 * rateMult);
+          this.priCd = 1 / (14.5 * rateMult);
           const puffDmg = (cStats.dps * cmdDmgMult) / 9.5;
           const jetCnt = Math.max(prof.wideFlame ? 2 : 1, pEvo.flameJets);
           const jets = jetCnt >= 3 ? [-0.58, 0, 0.58] : (jetCnt === 2 ? [-0.42, 0.42] : [0]);

@@ -224,7 +224,11 @@ export class AppUI {
     const avImg = document.getElementById('top-cmd-avatar');
     if (avImg && cmd?.avatar) avImg.src = cmd.avatar;
     const nameEl = document.getElementById('top-player-name');
-    if (nameEl) nameEl.textContent = p?.displayName || 'بطل الطريق';
+    if (nameEl) {
+      const isEnLang = document.documentElement.lang === 'en';
+      const rawName = p?.displayName || '';
+      nameEl.textContent = (!rawName || (isEnLang && rawName === '\u0628\u0637\u0644 \u0627\u0644\u0637\u0631\u064a\u0642')) ? (isEnLang ? 'Road Champion' : '\u0628\u0637\u0644 \u0627\u0644\u0637\u0631\u064a\u0642') : rawName;
+    }
     const subEl = document.getElementById('top-player-sub');
     const maxCh = Math.max(1, IE_REGISTRY.getAllChapters().length || 3);
     const curCh = Math.min(maxCh, Math.max(1, Math.ceil(unlockedStage / STAGES_PER_CHAPTER)));

@@ -804,8 +804,8 @@ export class Vfx3D {
       const beamGrp = new THREE.Group();
       // Dark-edged saturated flowing sheath (NormalBlending so color stays deep & vivid on bright roads!)
       const sheathMat = new THREE.MeshBasicMaterial({
-        map: this.laserFlowTex, color: 0xf43f5e, transparent: true, opacity: 0.88,
-        side: THREE.DoubleSide, depthWrite: false
+        map: this.laserFlowTex, color: 0xf43f5e, transparent: true, opacity: 0.96,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const coreMat = new THREE.MeshBasicMaterial({
         color: 0xffffff, transparent: true, opacity: 0.96,
@@ -815,8 +815,8 @@ export class Vfx3D {
       const sheathV = new THREE.Mesh(laserUnitV, sheathMat);
       const coreH = new THREE.Mesh(laserUnitH, coreMat);
       const coreV = new THREE.Mesh(laserUnitV, coreMat);
-      coreH.scale.set(0.28, 1, 1);
-      coreV.scale.set(1, 0.28, 1);
+      coreH.scale.set(0.18, 1, 1);
+      coreV.scale.set(1, 0.18, 1);
       beamGrp.add(sheathH, sheathV, coreH, coreV);
 
       const originMat = new THREE.MeshBasicMaterial({
@@ -848,7 +848,7 @@ export class Vfx3D {
     for (let i = 0; i < 60; i++) {
       const mat = new THREE.MeshBasicMaterial({
         map: this.flameTex, color: 0xfef08a, transparent: true, opacity: 0,
-        side: THREE.DoubleSide, depthWrite: false
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const m = new THREE.Mesh(flameGeo, mat);
       m.visible = false;
@@ -1415,6 +1415,7 @@ export class Vfx3D {
     lb.sheathMat.color.setHex(colorHex);
     lb.hitMat.color.setHex(colorHex);
     lb.originMat.color.setHex(colorHex);
+    if (lb.coreMat) lb.coreMat.color.setHex(colorHex).lerp(new THREE.Color(0xffffff), 0.58);
 
     lb.beamGrp.position.set(x, y, midZ);
     lb.beamGrp.scale.set(width * pulse, width * pulse, len);
@@ -1452,7 +1453,7 @@ export class Vfx3D {
     slot.vz = vz;
     slot.life = maxLife;
     slot.maxLife = maxLife;
-    slot.startScale = 0.65;
+    slot.startScale = 0.96;
     slot.endScale = endScale;
     slot.damage = damage;
     slot.hitIds.clear();
@@ -1509,6 +1510,7 @@ export class Vfx3D {
     slot.splash = splash; slot.split = split; slot.pull = pull;
     slot.knockback = knockback; slot.armorBreak = armorBreak;
     slot.isShard = Boolean(isShard);
+    slot.flameTrail = Boolean(arguments[0]?.flameTrail);
     slot.spriteKey = spriteKey;
     slot.hitIds.clear();
     slot.isSiege = Boolean(arguments[0]?.isSiege);
@@ -1579,7 +1581,7 @@ export class Vfx3D {
     const arg0 = arguments[0] || {};
     const evoMajor = Number(arg0.evoMajor || 0), evoSub = Number(arg0.evoSub || 0);
     slot.evoMajor = evoMajor; slot.evoSub = evoSub;
-    if (kind === 'side') slot.mesh.scale.multiplyScalar(0.90); else if (kind === 'drone') slot.mesh.scale.multiplyScalar(0.82);
+    if (kind === 'side') slot.mesh.scale.multiplyScalar(0.98); else if (kind === 'drone') slot.mesh.scale.multiplyScalar(scale >= 1.05 ? 1.12 : 0.96);
     if (slot.evoAuraRing && slot.evoAuraMat) {
       const evoRankNow = Number(arg0.evoRank || evoMajor || 0);
       const showAura = kind === 'primary' && evoRankNow >= 1;
@@ -2157,7 +2159,10 @@ export class Vfx3D {
           } else if (!p.isShard && (p.waveAmp > 0 || p.homing || p.ricochet)) {
             p.trailCd = 0.045;
               this.spawnTrailRibbon(p.x, p.y, p.z + 0.55, p.mesh.rotation.y, p.colorHex, 0.55, 1.05, 0.12);
-            } else if (!p.isShard && (p.spriteKey === 'proj_10_railgun_slug' || p.spriteKey === 'p3d_02_sniper_rail')) {
+            } else if (!p.isShard && p.flameTrail) {
+            p.trailCd = 0.055;
+            this.spawnFlamePuff({ x: p.x, y: p.y, z: p.z + 0.55, vz: -4, damage: 0, maxLife: 0.34, endScale: 1.55 });
+          } else if (!p.isShard && (p.spriteKey === 'proj_10_railgun_slug' || p.spriteKey === 'p3d_02_sniper_rail')) {
             p.trailCd = 0.048;
             this.spawnImpactRing(p.x, p.y, p.z + 0.45, p.colorHex, 0.62);
             this.spawnTrailRibbon(p.x, p.y, p.z + 0.75, p.mesh.rotation.y, p.colorHex, 0.48, 1.85, 0.14);

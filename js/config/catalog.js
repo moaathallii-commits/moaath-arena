@@ -44,9 +44,9 @@ export function scoreItemPower(item, level = 1) {
   if (!item?.stats) return 0;
   const s = item.stats;
   if (item.slot === 'car') return calcScaledPower(s.baseHp, level) + (s.speed * 80) + (s.nitroCap * 0.4);
-  if (item.slot === 'primary') return calcScaledPower(s.damage, level) * (s.fireRate || 5);
-  if (item.slot === 'side') return calcScaledPower(s.damage, level) * (s.fireRate || 2) * (s.homing ? 1.18 : 1);
-  if (item.slot === 'drone') return calcScaledPower(s.damage, level) * (s.fireRate || 2.5) * (1 + (s.interceptChance || 0));
+  if (item.slot === 'primary') return getWeaponCombatStats(item, level).dps;
+  if (item.slot === 'side') return getWeaponCombatStats(item, level).dps * ((s.homing || item.isSiege) ? 1.15 : 1);
+  if (item.slot === 'drone') return getWeaponCombatStats(item, level).dps * (1 + (s.interceptChance || 0) * 0.5);
   if (item.slot === 'armor') return calcScaledPower(s.maxHp, level) + (s.regenPerSec * 25) + (s.hazardResist * 200);
   return 0;
 }
@@ -202,7 +202,7 @@ const PRIMARY_IDENTITY = {
   wpn_pri_leg_01: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'heavy',    perkAr: 'أسطوري: طيور فينيق موجهة + انفجار حارق', perkEn: 'LEGEND: Homing Phoenix + Inferno', homing: true, splash: 3.6, burn: true, critChance: 0.30 },
   wpn_pri_leg_02: { fam: 'volt',         spr: 'p3d_02_sniper_rail',     cad: 'sniper',   perkAr: 'أسطوري: اختراق كامل + صواعق جانبية x3',  perkEn: 'LEGEND: Full Pierce + Chain x3',   pierce: 5, chain: 3, critChance: 0.50 },
   wpn_pri_leg_03: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'أسطوري: كرات سوبرنوفا تنشطر لـ 4 شظايا', perkEn: 'LEGEND: Supernova 4-Way Split',    splash: 3.8, split: 4, critChance: 0.28 },
-  wpn_pri_leg_04: { fam: 'laser', spr: 'proj_05_void_vortex', cad: 'balanced', perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a: \u0644\u064a\u0632\u0631 \u062b\u0642\u0628 \u0623\u0633\u0648\u062f \u064a\u062c\u0630\u0628 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 (+8% \u0636\u0631\u0631 \u0625\u0636\u0627\u0641\u064a)', perkEn: 'LEGEND: Void Laser Pull & +8% Bonus Dmg', mode: 'laser', col: '#a855f7', pull: true, lifesteal: 0.65, laserRamp: true },
+  wpn_pri_leg_04: { fam: 'laser', spr: 'proj_05_void_vortex', cad: 'balanced', perkAr: '\u0623\u0633\u0637\u0648\u0631\u064a: \u0644\u064a\u0632\u0631 \u062b\u0642\u0628 \u0623\u0633\u0648\u062f \u064a\u062c\u0630\u0628 \u0627\u0644\u0623\u0639\u062f\u0627\u0621 (+8% \u0636\u0631\u0631 \u0625\u0636\u0627\u0641\u064a)', perkEn: 'LEGEND: Void Laser Pull & +8% Bonus Dmg', mode: 'laser', col: '#9333ea', pull: true, lifesteal: 0.65, laserRamp: true },
   wpn_pri_leg_05: { fam: 'cosmic_omega', spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'أسطوري: برق كوني x3 + موجة صدمة كل 5',   perkEn: 'LEGEND: Cosmic Chain + Nova Wave', chain: 3, novaPulse: true, critChance: 0.32 },
   wpn_pri_leg_06: { fam: 'cosmic_omega', spr: 'p3d_10_omega_celestial', cad: 'balanced', perkAr: 'أسطوري: تبديل تلقائي بين 3 أنماط خالدة', perkEn: 'LEGEND: 3-Mode Immortal Cycle',    immortalCycle: true, homing: true, critChance: 0.38 }
 };
@@ -214,7 +214,7 @@ const SIDE_IDENTITY = {
   wpn_side_std_04: { fam: 'ballistic',    spr: 'p3d_01_ballistic_gold',  cad: 'rapid',    perkAr: 'رشاش جناحي سريع الإطلاق',               perkEn: 'Rapid Wing Autocannons' },
   wpn_side_std_05: { fam: 'incendiary',   spr: 'p3d_03_fire_phoenix',    cad: 'rapid',    perkAr: 'قاذف لهب جانبي يحرق المسارين',          perkEn: 'Twin Side Flamethrowers',          mode: 'flame', burn: true },
   wpn_side_std_06: { fam: 'volt',         spr: 'p3d_05_volt_arc',        cad: 'balanced', perkAr: 'شرارات فولت تقفز بين الأعداء',          perkEn: 'Wing Volt Chain Sparks',           chain: 1, homing: true },
-  wpn_side_std_07: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     cad: 'balanced', perkAr: 'شعاعا ليزر جانبيان متصلان',             perkEn: 'Twin Wing Continuous Lasers',      mode: 'laser', col: '#f43f5e' },
+  wpn_side_std_07: { fam: 'laser',        spr: 'p3d_02_sniper_rail',     cad: 'balanced', perkAr: 'شعاعا ليزر جانبيان متصلان',             perkEn: 'Twin Wing Continuous Lasers',      mode: 'laser', col: '#38bdf8' },
   wpn_side_std_08: { fam: 'plasma',       spr: 'p3d_07_plasma_star',     cad: 'heavy',    perkAr: 'كرات طاقة بلازمية موجهة',               perkEn: 'Homing Wing Plasma Orbs',          homing: true },
   wpn_side_std_09: { fam: 'bio_acid',     spr: 'p3d_06_acid_venom',      cad: 'balanced', perkAr: 'سموم متناثرة تذيب الدروع',              perkEn: 'Corrosive Wing Venom',             acid: true, homing: true },
   wpn_side_std_10: { fam: 'sonic',        spr: 'p3d_08_sonic_wave',      cad: 'heavy',    perkAr: 'نبضات صوتية جانبية متسعة',              perkEn: 'Expanding Wing Sonic Arcs',        expand: true, knockback: true },
@@ -727,6 +727,34 @@ const SLOT_SPECS = {
   }
 };
 
+const ENGLISH_NAMES_155 = Object.freeze({
+  car: {
+    std: ['Desert Chaser', 'Iron Falcon', 'Sandstorm Cruiser', 'Bridge Armored', 'Swift Panther', 'Silver Arrow', 'Desert Aegis', 'Asphalt Phantom', 'Road Artillery', 'Steel Wolf', 'Mountain Storm', 'Express Striker', 'Armored Thunder', 'Iron Eagle', 'Dune Conqueror'],
+    vip: ['Phantom VIP-1', 'Supernova VIP-2', 'Neon Emperor', 'Armored Valkyrie', 'Asphalt Dragon', 'Golden Claw', 'Froststorm VIP', 'EMP Wraith', 'Royal Predator', 'Velocity Throne VIP'],
+    leg: ['Phoenix Wings', 'Galaxy Destroyer', 'Omega X', 'Thunder Titan', 'Black Hole Wraith', 'Immortal Sovereign']
+  },
+  primary: {
+    std: ['Brass Autocannon 01', 'Twin Cannon 02', 'Ember Launcher 03', 'Neon Salvo 04', 'Frost Cannon 05', 'Tactical Volt 06', 'Crimson Laser 07', 'Plasma Pulser 08', 'Acid Repeater 09', 'Sonic Cannon 10', 'Steel Sniper 11', 'Thermal Flamer 12', 'Crystal Launcher 13', 'Thunder Cannon 14', 'Desert Vulcan 15'],
+    vip: ['Elite Minigun 1', 'Volt Shocker 2', 'Emerald Beam 3', 'Royal Plasma 4', 'Dragon Flamer 5', 'Blizzard Storm 6', 'Void Cannon 7', 'Elite Railgun 8', 'Quake Pulser 9', 'Starlight Prism VIP'],
+    leg: ['Phoenix Fury', 'Omega Railgun', 'Supernova Cannon', 'Black Hole Beam', 'Cosmic Tempest', 'Immortal Weapon 100']
+  },
+  side: {
+    std: ['Side Rockets 01', 'Homing Missiles 02', 'Cryo Shells 03', 'Wing Autocannon 04', 'Side Flamer 05', 'Volt Sparks 06', 'Side Lasers 07', 'Energy Orbs 08', 'Venom Spray 09', 'Sonic Pulses 10', 'Piercing Darts 11', 'Ice Shards 12', 'Twin Rockets 13', 'Lightning Arc 14', 'Fire Wings 15'],
+    vip: ['Falcon Wings VIP', 'Lightning Claws 2', 'Napalm Storm 3', 'Cryo Missiles 4', 'Wing Laser 5', 'Twin Plasma 6', 'Shockwaves 7', 'Shadow Crescents 8', 'Cyclone Pods 9', 'Emperor Wings'],
+    leg: ['Supernova Wings', 'Gravity Missiles', 'Omega Storm', 'Dragon Wings', 'Galaxy Reaper', 'Immortal Wings']
+  },
+  drone: {
+    std: ['Scout Drone 01', 'Laser Drone 02', 'Frost Drone 03', 'Shock Drone 04', 'Pyro Drone 05', 'Defense Drone 06', 'Plasma Drone 07', 'Acid Drone 08', 'Sonic Drone 09', 'Radar Drone 10', 'Sniper Drone 11', 'Storm Drone 12', 'Armored Drone 13', 'Volt Drone 14', 'Vanguard Drone 15'],
+    vip: ['Sky Guardian VIP', 'Missile Hunter 2', 'Star Drone 3', 'Shield Breaker 4', 'Hawkeye 5', 'Void Pulse 6', 'Plasma Guard 7', 'Horizon Phantom 8', 'Laser Storm 9', 'Elite Drone 10'],
+    leg: ['Sky Dragon', 'Supernova Core', 'Omega Guardian', 'Thunder Angel', 'Galaxy Singularity', 'Immortal Drone']
+  },
+  armor: {
+    std: ['Steel Shield 01', 'Titanium Shield 02', 'Reactive Shield 03', 'Desert Shield 04', 'Thermal Shield 05', 'Cryo Shield 06', 'Carbon Shield 07', 'Magnetic Shield 08', 'Composite Shield 09', 'Bio Shield 10', 'Wave Shield 11', 'Neon Shield 12', 'Nano Shield 13', 'Crystal Shield 14', 'Fortress Shield 15'],
+    vip: ['Elite Bastion VIP', 'Plasma Shield 2', 'Titanium Dome 3', 'Volt Shield 4', 'Laser Barrier 5', 'Magma Shield 6', 'Void Shield 7', 'Emperor Shield 8', 'Nebula Shield 9', 'Eternity Shield VIP'],
+    leg: ['Phoenix Shield', 'Supernova Barrier', 'Omega Shield', 'Black Hole Dome', 'Galaxy Shield', 'Immortal Shield']
+  }
+});
+
 export function registerFullCatalog() {
   registerVfxFamilies();
 
@@ -742,7 +770,7 @@ export function registerFullCatalog() {
       list.push({
         id, slot, tier: 'std', index: i + 1,
         nameAr: spec.stdNamesAr[i],
-        nameEn: `${slot.toUpperCase()} STD #${num}`,
+        nameEn: ENGLISH_NAMES_155[slot]?.std?.[i] || `${slot.toUpperCase()} STD #${num}`,
         asset: `assets/${spec.dir}/${id}.webp`,
         coinPrice, directPriceUsd: directUsd, directPriceSyp: Math.round(directUsd * 150),
         allowCoins: true, allowDirect: coinPrice > 0,
@@ -763,7 +791,7 @@ export function registerFullCatalog() {
       list.push({
         id, slot, tier: 'vip', index: i + 1,
         nameAr: spec.vipNamesAr[i],
-        nameEn: `${slot.toUpperCase()} VIP #${num}`,
+        nameEn: ENGLISH_NAMES_155[slot]?.vip?.[i] || `${slot.toUpperCase()} VIP #${num}`,
         asset: `assets/${spec.dir}/${id}.webp`,
         exclusiveVfx: (slot === 'primary' || slot === 'side') ? `assets/vfx_exclusive/vfx_vip_${num}.webp` : null,
         coinPrice, directPriceUsd: directUsd, directPriceSyp: Math.round(directUsd * 150),
@@ -785,7 +813,7 @@ export function registerFullCatalog() {
       list.push({
         id, slot, tier: 'leg', index: i + 1,
         nameAr: spec.legNamesAr[i],
-        nameEn: `${slot.toUpperCase()} LEGEND #${num}`,
+        nameEn: ENGLISH_NAMES_155[slot]?.leg?.[i] || `${slot.toUpperCase()} LEGEND #${num}`,
         asset: `assets/${spec.dir}/${id}.webp`,
         auraAsset: slot === 'car' ? `assets/vfx_exclusive/aura_leg_${num}.webp` : null,
         exclusiveVfx: (slot === 'primary' || slot === 'side') ? `assets/vfx_exclusive/vfx_leg_${num}.webp` : null,

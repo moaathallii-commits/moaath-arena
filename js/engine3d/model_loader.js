@@ -306,6 +306,10 @@ class ModelLoader3D {
       }
     }
 
+    if (!Number.isFinite(size.x) || !Number.isFinite(size.y) || !Number.isFinite(size.z) || Math.max(size.x, size.y, size.z) < 0.002) {
+      if (fallbackGroup) fallbackGroup.visible = true;
+      return;
+    }
     const maxDim = Math.max(size.x, size.y, size.z, 0.001);
     const desiredSize = specs.targetSize || 3.65;
     const scale = desiredSize / maxDim;
@@ -331,7 +335,7 @@ class ModelLoader3D {
       wpn_pri_siege_leg_01:  -Math.PI * 0.94,
       wpn_side_siege_01:     -Math.PI * 0.99,
       wpn_side_siege_02:     -Math.PI * 0.99,
-      wpn_side_siege_vip_01: -Math.PI * 0.99,
+      wpn_side_siege_vip_01: -Math.PI * 0.94,
       wpn_side_siege_vip_02: -Math.PI * 0.99,
       wpn_side_siege_leg_01: -Math.PI * 0.78,
       drn_siege_01:          -Math.PI * 0.99,
@@ -340,9 +344,14 @@ class ModelLoader3D {
       drn_siege_vip_02:      -Math.PI * 0.99,
       drn_siege_leg_01:      -Math.PI * 0.78
     };
+    const DRONE_YAW_MAP = {
+
+    };
     const baseRotY = Object.prototype.hasOwnProperty.call(SIEGE_YAW_MAP, siegeIdNow)
       ? SIEGE_YAW_MAP[siegeIdNow]
-      : (specs.rotY !== undefined ? specs.rotY : (isPlayerFacing ? Math.PI : 0));
+      : (Object.prototype.hasOwnProperty.call(DRONE_YAW_MAP, siegeIdNow)
+        ? DRONE_YAW_MAP[siegeIdNow]
+        : (specs.rotY !== undefined ? specs.rotY : (isPlayerFacing ? Math.PI : 0)));
     const rotY = specs.mirrorX ? -baseRotY : baseRotY;
     if (rotY) wrapper.rotation.y = rotY;
     if (specs.mirrorX) wrapper.scale.x = -1;

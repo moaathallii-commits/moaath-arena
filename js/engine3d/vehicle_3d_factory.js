@@ -823,7 +823,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     const sPodX = fenderX + 0.14;
     for (const s of [-1, 1]) {
       const podMount = new THREE.Group();
-      podMount.position.set(s * sPodX, 0.54, -0.08);
+      podMount.position.set(s * sPodX, 0.56, side.id === 'wpn_side_siege_01' ? -0.32 : -0.14);
       const podFallback = new THREE.Group();
       podFallback.scale.setScalar(1.38);
       const pod = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.88), sideMat);
@@ -858,7 +858,10 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       }
       podMount.add(podFallback);
       sideGroup.add(podMount);
-      const sideTargetSz = sideTier === 'leg' ? 1.66 : (sideTier === 'vip' ? 1.54 : 1.42);
+      const isSiegeSide = Boolean(side.isSiege);
+      const sideTargetSz = isSiegeSide
+        ? (sideTier === 'leg' ? 1.72 : (sideTier === 'vip' ? 1.60 : 1.50))
+        : (sideTier === 'leg' ? 2.15 : (sideTier === 'vip' ? 1.98 : 1.82));
       modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
         targetSize: sideTargetSz,
         baseY: -0.06,

@@ -504,23 +504,24 @@ export class Hangar3D {
         const pEvo = pStats.evo || getEvolutionTier(this.loadout.primaryLv);
         if (activeMode === 'laser') {
           const beamOffs = pEvo.laserStreams >= 3 ? [-0.50, 0, 0.50] : (pEvo.laserStreams === 2 ? [-0.30, 0.30] : [0]);
-          const bw = (pri.tier === 'leg' ? 0.66 : (pri.tier === 'vip' ? 0.54 : 0.44)) * (1 + Math.min(4, pEvo.stage - 1) * 0.09);
+          const isVoidLaser = pri.id === 'wpn_pri_leg_04';
+          const bw = (isVoidLaser ? 0.96 : (pri.tier === 'leg' ? 0.72 : (pri.tier === 'vip' ? 0.62 : 0.48))) * (1 + Math.min(4, pEvo.stage - 1) * 0.08);
           const tickD = Math.max(4, Math.round((pStats.dps * 0.14) / beamOffs.length));
+          // Always preserve signature laser hue (Emerald #10b981, Black Hole #9333ea, Crimson #f43f5e)!
           for (const ox of beamOffs) {
-            castHangarLaser(swayX + ox, turretY + 0.04, 1.4 + this.rig.turretBaseZ - 1.25, pEvo.projTintHex || colHex, bw, tickD);
+            castHangarLaser(swayX + ox, turretY + 0.04, 1.4 + this.rig.turretBaseZ - 1.25, colHex, bw, tickD);
           }
         } else if (activeMode === 'flame') {
           this.priCd -= dt;
           if (this.priCd <= 0) {
-            this.priCd = 1 / 8.5;
-            const jCnt = Math.max(prof.wideFlame ? 2 : 1, pEvo.flameJets);
-            const jets = jCnt >= 3 ? [-0.52, 0, 0.52] : (jCnt === 2 ? [-0.40, 0.40] : [0]);
-            const puffD = Math.max(4, Math.round(pStats.dps / 8.5 / Math.pow(jets.length, 0.85)));
+            this.priCd = 1 / 16.0;
+            const jets = prof.wideFlame ? [-0.46, 0, 0.46] : [-0.20, 0.20];
+            const puffD = Math.max(4, Math.round(pStats.dps / 16.0 / Math.pow(jets.length, 0.85)));
             for (const ox of jets) {
               this.vfx.spawnFlamePuff({
-                x: swayX + ox, y: turretY + 0.15, z: 1.4 + this.rig.turretBaseZ - 1.1,
-                vx: ox * 3.0, vz: -12.5, damage: puffD,
-                maxLife: 0.72, endScale: prof.wideFlame ? 2.5 : 1.95
+                x: swayX + ox, y: turretY + 0.16, z: 1.4 + this.rig.turretBaseZ - 1.1,
+                vx: ox * 2.2, vz: -14.0, damage: puffD,
+                maxLife: 0.78, endScale: prof.wideFlame ? 3.2 : 2.55
               });
             }
           }
@@ -549,15 +550,22 @@ export class Hangar3D {
                 const eDir = pt.x < 0 ? -1 : (pt.x > 0 ? 1 : ((this.barrelToggle % 2 === 0) ? 1 : -1));
                 this.vfx.spawnShellCasing(wx + eDir * 0.20, wy + 0.04, wz + 0.45, eDir);
               }
-              spreads.forEach((ang, sIdx) => {
+              if (pri?.id === 'wpn_pri_siege_vip_01') {
+              this.vfx.spawnImpactRing(wx, wy, wz - 0.5, 0x22d3ee, 2.15);
+              for (const tg of this.holoTargets) {
+                if (tg.respawn <= 0) { this.vfx.spawnLightningArc(wx, wz, tg.x, tg.z, 0x22d3ee, 0.95); break; }
+              }
+            }
+            const isPhoenixPri = pri?.id === 'wpn_pri_leg_01';
+            spreads.forEach((ang, sIdx) => {
                 this.vfx.spawnFriendlyBolt({
                   x: wx, y: wy, z: wz, vx: Math.sin(ang) * 7.5, vz: -spd,
-                  damage: displayDmg, colorHex: pColUse, kind: 'primary', scale: Math.min(1.36, pStats.projScale * 0.96), spriteKey: activeSpr, weaponId: pri?.id, evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
+                  damage: displayDmg, colorHex: pColUse, kind: 'primary', scale: (isPhoenixPri ? 1.52 : (pri?.isSiege ? Math.min(1.68, pStats.projScale * 1.12) : Math.min(1.36, pStats.projScale * 0.96))), spriteKey: activeSpr, weaponId: pri?.id, evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
                   waveAmp: prof.helix ? 0.30 : 0,
                   waveFreq: 11, waveSign: sIdx % 2 === 0 ? 1 : -1,
                   expandRate: prof.expand ? 1.55 : 0,
                   ricochet: prof.ricochet, maxXBound: 3.6,
-                  critChance: prof.critChance, burn: prof.burn, acid: prof.acid,
+                  critChance: prof.critChance, homing: Boolean(prof.homing), flameTrail: isPhoenixPri, burn: prof.burn, acid: prof.acid,
                   slow: prof.slow, chain: prof.chain, split: activeSplit
                 });
               });
@@ -573,7 +581,7 @@ export class Hangar3D {
         const colHex = parseInt(sProf.col.replace('#', ''), 16);
         if (sProf.mode === 'laser') {
           const sEvoL = sStats.evo || getEvolutionTier(this.loadout.sideLv);
-          const sColL = sEvoL.projTintHex || colHex;
+          const sColL = colHex;
           const sBw = 0.40 * (1 + Math.min(5, sEvoL.evoRank || 0) * 0.08);
           const tickD = Math.max(4, Math.round((sStats.dps * 0.14) / 2));
           for (const pt of this.rig.sideLocalPts) {
@@ -582,10 +590,10 @@ export class Hangar3D {
         } else if (sProf.mode === 'flame') {
           this.sideCd -= dt;
           if (this.sideCd <= 0) {
-            this.sideCd = 1 / 7.5;
-            const puffD = Math.max(4, Math.round(sStats.dps / 15));
+            this.sideCd = 1 / 14.0;
+            const puffD = Math.max(4, Math.round(sStats.dps / 28));
             for (const pt of this.rig.sideLocalPts) {
-              this.vfx.spawnFlamePuff({ x: swayX + pt.x, y: pt.y, z: 1.4 + pt.z - 0.3, vz: -11.5, damage: puffD, maxLife: 0.68, endScale: 1.85 });
+              this.vfx.spawnFlamePuff({ x: swayX + pt.x, y: pt.y, z: 1.4 + pt.z - 0.3, vz: -13.5, damage: puffD, maxLife: 0.76, endScale: 2.45 });
             }
           }
         } else {
@@ -601,7 +609,8 @@ export class Hangar3D {
               for (let k = 0; k < cnt; k++) {
                 this.vfx.spawnFriendlyBolt({
                   x: wx, y: wy, z: wz - k * 0.3,
-                  vx: sProf.ricochet ? sideSign * 7.2 : sideSign * (1.2 + k * 2.1),
+                  vx: sProf.ricochet ? sideSign * 6.2 : sideSign * (0.28 + k * 0.45),
+                homing: Boolean(sProf.homing),
                   vz: -7.5, targetVz: -14.5, launchBoost: true,
                   damage: Math.max(5, Math.round(sStats.perShotDmg / cnt)),
                   colorHex: sEvo.projTintHex || colHex, kind: 'side', scale: Math.min(1.30, 1.02 * sEvo.scaleMult), spriteKey: sProf.spr, evoTintHex: sEvo.projTintHex, evoRank: sEvo.evoRank,
@@ -625,7 +634,7 @@ export class Hangar3D {
         const wx = swayX + dp.x, wy = dp.y, wz = 1.4 + dp.z - 0.55;
         if (dProf.mode === 'laser') {
           const dEvoL = dStats.evo || getEvolutionTier(this.loadout.droneLv);
-          const dColL = dEvoL.projTintHex || colHex;
+          const dColL = colHex;
           const dBw = 0.36 * (1 + Math.min(5, dEvoL.evoRank || 0) * 0.09);
           castHangarLaser(wx, wy, wz, dColL, dBw, Math.max(4, Math.round(dStats.dps * 0.14)));
         } else {
@@ -638,7 +647,7 @@ export class Hangar3D {
               this.vfx.spawnFriendlyBolt({
                 x: wx, y: wy, z: wz, vx: Math.sin(dAng) * 7.5, vz: -Math.cos(dAng) * 14.5,
                 damage: Math.max(5, Math.round(dStats.perShotDmg / Math.pow(dEvo.droneSpreads.length, 0.78))),
-                colorHex: dEvo.projTintHex || colHex, kind: 'drone', scale: 0.96 * Math.min(1.30, dEvo.scaleMult), spriteKey: dProf.spr, evoTintHex: dEvo.projTintHex, evoRank: dEvo.evoRank,
+                colorHex: dEvo.projTintHex || colHex, kind: 'drone', scale: (drone.tier === 'leg' ? 1.24 : (drone.tier === 'vip' ? 1.08 : 0.96)) * Math.min(1.30, dEvo.scaleMult), homing: drone.tier === 'leg' || drone.isSiege, spriteKey: dProf.spr, evoTintHex: dEvo.projTintHex, evoRank: dEvo.evoRank,
                 expandRate: dProf.expand ? 1.3 : 0,
                 critChance: Math.min(0.85, dProf.critChance + dEvo.critBonus), burn: dProf.burn, acid: dProf.acid,
                 chain: dProf.chain, split: dProf.split
@@ -767,10 +776,10 @@ export class Hangar3D {
     if (this._demoVolleyLeft > 0) { this._demoVolleyCd -= dt; if (this._demoVolleyCd <= 0) { this._demoVolleyLeft -= 1; this._demoVolleyCd = 0.22; this.priCd = 0; } }
     if (this.fireEnabled && !this.evoCelebrate) {
       const fSlot = this.focusSlot || 'primary';
-      const tgtY  = fSlot === 'car' ? 4.4 : (fSlot === 'primary' ? 4.4 : (fSlot === 'drone' ? 4.8 : (fSlot === 'side' ? 4.8 : 5.3)));
-      const tgtZ  = fSlot === 'car' ? 7.4 : (fSlot === 'primary' ? 7.4 : (fSlot === 'drone' ? 7.7 : (fSlot === 'side' ? 7.9 : 8.5)));
-      const lookY = fSlot === 'car' ? 0.72 : (fSlot === 'primary' ? 0.92 : (fSlot === 'drone' ? 1.65 : (fSlot === 'side' ? 0.68 : 0.74)));
-      const lookZ = fSlot === 'car' ? 0.75 : (fSlot === 'primary' ? -1.45 : (fSlot === 'drone' ? -1.05 : (fSlot === 'side' ? -1.55 : 0.25)));
+      const tgtY  = fSlot === 'car' ? 5.4 : (fSlot === 'primary' ? 4.5 : (fSlot === 'drone' ? 4.8 : (fSlot === 'side' ? 4.9 : 5.3)));
+      const tgtZ  = fSlot === 'car' ? 8.9 : (fSlot === 'primary' ? 7.6 : (fSlot === 'drone' ? 7.8 : (fSlot === 'side' ? 8.1 : 8.5)));
+      const lookY = fSlot === 'car' ? 0.65 : (fSlot === 'primary' ? 0.92 : (fSlot === 'drone' ? 1.65 : (fSlot === 'side' ? 0.68 : 0.74)));
+      const lookZ = fSlot === 'car' ? -2.20 : (fSlot === 'primary' ? -1.55 : (fSlot === 'drone' ? -1.15 : (fSlot === 'side' ? -1.75 : 0.10)));
       const k = Math.min(1, 6.5 * dt);
       this.camera.position.y += (tgtY - this.camera.position.y) * k;
       this.camera.position.z += (tgtZ - this.camera.position.z) * k;
@@ -778,7 +787,8 @@ export class Hangar3D {
       this._camLookZ = (this._camLookZ ?? lookZ) + (lookZ - (this._camLookZ ?? lookZ)) * k;
       this.camera.lookAt(0, this._camLookY, this._camLookZ);
     }
-    this.vfx.update(dt, [], null, 1.0, 0);
+    const virtualTargets = this.holoTargets.filter((tg) => tg.respawn <= 0).map((tg) => ({ active: true, x: tg.x, z: tg.z }));
+    this.vfx.update(dt, virtualTargets, null, 1.0, 0);
     this.renderer.render(this.scene, this.camera);
 
     if (this.overlayCtx) {
