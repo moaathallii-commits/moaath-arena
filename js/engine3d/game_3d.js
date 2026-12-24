@@ -377,7 +377,7 @@ export class Game3D {
 
     // Floating 2D Screen-Projected Texts
     if (this._disposeQueue?.length) { while (this._disposeQueue.length) { try { disposeDisposable(this._disposeQueue.shift()); } catch {} } }
-    this._biomeSwapQueue = []; this._warpFlashTimer = 0; this._bossBreakZoom = 0;
+    this._biomeSwapQueue = []; this._warpFlashTimer = 0; this._bossBreakZoom = 0; this._nitroDropCd = 0; this._magnetDropCd = 0; this._bossDmgMuteTimer = 0;
     this.floatingTexts = [];
     this.damageNums = [];
     this.spinUpTime = 0;
@@ -477,17 +477,66 @@ export class Game3D {
         this.pickupGroup.add(m);
         this._coinPool.push({ mesh: m, inUse: false });
       }
+      // v4.8.3 P1: AAA Multi-Part 3D Pickups (Horseshoe Magnet, Twin-Nozzle Turbo Canister, Armored Crate) + Auto .glb Swap!
+      this._nitroDropCd = 0;
+      this._magnetDropCd = 0;
+      this._bossDmgMuteTimer = 0;
+      const buildSculptedPickup = (kind) => {
+        const g = new THREE.Group();
+        if (kind === 'magnet') {
+          const armMat = new THREE.MeshStandardMaterial({ color: 0x7e22ce, emissive: 0x581c87, emissiveIntensity: 0.45, metalness: 0.88, roughness: 0.18 });
+          const coilMat = new THREE.MeshStandardMaterial({ color: 0xd97706, emissive: 0x92400e, emissiveIntensity: 0.35, metalness: 0.92, roughness: 0.16 });
+          const tipMat = new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 1.15, metalness: 0.5, roughness: 0.12 });
+          const arch = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.16, 10, 20, Math.PI), armMat);
+          arch.rotation.z = Math.PI; arch.position.y = 0.05; g.add(arch);
+          for (const sx of [-0.46, 0.46]) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.46, 10), armMat);
+            leg.position.set(sx, 0.28, 0); g.add(leg);
+            const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.22, 10), coilMat);
+            coil.position.set(sx, 0.20, 0); g.add(coil);
+            const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.16, 10), tipMat);
+            tip.position.set(sx, 0.54, 0); g.add(tip);
+          }
+          const spark = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.92 }));
+          spark.position.set(0, 0.54, 0); g.add(spark);
+          g.rotation.z = 0.18;
+        } else if (kind === 'nitro') {
+          const tankMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x0284c7, emissiveIntensity: 0.35, metalness: 0.92, roughness: 0.14 });
+          const coreMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.15, metalness: 0.3, roughness: 0.10 });
+          const capMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 });
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.96, 14), tankMat); g.add(body);
+          const core = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.44, 14), coreMat); g.add(core);
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.34, 14), capMat); nose.position.y = 0.65; g.add(nose);
+          const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.24, 12), capMat); noz.position.y = -0.58; g.add(noz);
+          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.48, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.88 }));
+          flame.rotation.x = Math.PI; flame.position.y = -0.90; g.add(flame);
+          for (let f = 0; f < 3; f++) {
+            const a = (f / 3) * Math.PI * 2;
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.26), capMat);
+            fin.position.set(Math.cos(a) * 0.36, -0.22, Math.sin(a) * 0.36); fin.rotation.y = -a; g.add(fin);
+          }
+          g.rotation.z = -0.32;
+        } else {
+          const box = new THREE.Mesh(this.crateGeo, this.powerupMats.crate); g.add(box);
+          const latch = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.96), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.9, metalness: 0.85, roughness: 0.15 }));
+          g.add(latch);
+        }
+        return g;
+      };
+      this._buildSculptedPickup = buildSculptedPickup;
       this._powerupPool = [];
       for (let i = 0; i < 12; i++) {
-        const m = new THREE.Mesh(this.orbGeo, this.powerupMats.nitro);
-        const hMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+        const root = new THREE.Group();
+        const hMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
         const halo = new THREE.Mesh(this._pickupHaloGeo, hMat);
-        halo.position.y = -0.35;
-        m.add(halo);
-        m.userData.haloMat = hMat;
-        m.visible = false;
-        this.pickupGroup.add(m);
-        this._powerupPool.push({ mesh: m, inUse: false });
+        halo.position.y = -0.52;
+        root.add(halo);
+        const visualSlot = new THREE.Group();
+        root.add(visualSlot);
+        root.userData = { haloMat: hMat, visualSlot, builtKind: null };
+        root.visible = false;
+        this.pickupGroup.add(root);
+        this._powerupPool.push({ mesh: root, inUse: false });
       }
       this._wreckPool = [];
       for (let i = 0; i < 6; i++) {
@@ -824,7 +873,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 2600))]);
+    await Promise.race([Promise.all([assets.loadAnchors(), Promise.all([modelLoader.preloadLoadout(eqPre, preBossId), modelLoader.preload('pickups', 'pk_magnet').catch(() => {}), modelLoader.preload('pickups', 'pk_nitro').catch(() => {}), modelLoader.preload('pickups', 'pk_crate').catch(() => {})]), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 2600))]);
     this._clearEntities();
     this.resize();
 
@@ -1536,7 +1585,7 @@ export class Game3D {
 
   _capBossHit(partMaxHp, rawDmg) {
     if (this.isPrologue) return rawDmg;
-    const maxSingle = Math.max(40, Math.round((partMaxHp || 1000) * 0.07));
+    const maxSingle = Math.max(35, Math.round((partMaxHp || 1000) * 0.042));
     return Math.min(rawDmg, maxSingle);
   }
 
@@ -1574,13 +1623,20 @@ export class Game3D {
     // v2.5.8 (#243): Functional Boss Part Disable -- reward player with Repair/Nitro drop & weakened Phase 2 cadence
     const isArB = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
     const bothDownNow = !b.leftTurret.alive && !b.rightTurret.alive;
+    this._bossDmgMuteTimer = Math.max(this._bossDmgMuteTimer || 0, 1.35);
     if (sideKey === 'leftTurret') {
       b.leftDisabled = true;
-      this._spawnPowerup3D(wx, Math.min(wz + 1.5, this.pz - 6), 'magnet');
+      if (Math.random() < 0.35 && (this._magnetDropCd || 0) <= 0 && !this.pickups.some((p) => p.active && p.kind === 'magnet')) {
+        this._magnetDropCd = 24;
+        this._spawnPowerup3D(wx, Math.min(wz + 1.5, this.pz - 6), 'magnet');
+      }
       if (!bothDownNow) this._addFloat3D(wx, 3.1, wz, isArB ? '\u26a1 \u062a\u0639\u0637\u064a\u0644 \u0627\u0644\u0628\u0631\u062c \u0627\u0644\u0623\u064a\u0633\u0631!' : '\u26a1 LEFT TURRET DOWN!', '#4ade80', false);
     } else {
       b.rightDisabled = true;
-      this._spawnPowerup3D(wx, Math.min(wz + 1.5, this.pz - 6), 'nitro');
+      if (Math.random() < 0.40 && (this._nitroDropCd || 0) <= 0 && !this.pickups.some((p) => p.active && p.kind === 'nitro')) {
+        this._nitroDropCd = 18;
+        this._spawnPowerup3D(wx, Math.min(wz + 1.5, this.pz - 6), 'nitro');
+      }
       if (!bothDownNow) this._addFloat3D(wx, 3.1, wz, isArB ? '\u26a1 \u062a\u0639\u0637\u064a\u0644 \u0627\u0644\u0628\u0631\u062c \u0627\u0644\u0623\u064a\u0645\u0646!' : '\u26a1 RIGHT TURRET DOWN!', '#38bdf8', false);
     }
     this._triggerSoftHitStop?.(48);
@@ -1628,6 +1684,7 @@ export class Game3D {
     if (b.rig.beamOuterMat) b.rig.beamOuterMat.color.setHex(b.combatProf?.laserOuter || 0xef4444);
     audio.playBossWarning();
     haptics.heavy();
+    this._bossDmgMuteTimer = Math.max(this._bossDmgMuteTimer || 0, 1.35);
     this.shakeMs = Math.max(this.shakeMs, 240);
     this._addFloat3D(b.x, 3.4, b.z, t('bossEnrage'), '#f43f5e', false);
     audio.speakBoss(b.cfg.id, 'enrage');
@@ -2160,9 +2217,9 @@ export class Game3D {
             : calcScaledPower((this.loadout.drone.stats?.damage || 12) * (this.loadout.drone.stats?.fireRate || 2.6), this.loadout?.droneLv || 1))
           : 0;
         const estDps = Math.max(110, priDps + sideDps + drnDps);
-        const targetSec = 36 + Math.min(24, this.endlessBossKills * 6);
+        const targetSec = 88 + Math.min(54, this.endlessBossKills * 14);
         const adaptiveHp = Math.round(estDps * targetSec);
-        const floorHp = Math.round((cfg.baseHp || 1850) * (4.4 + this.endlessBossKills * 1.75));
+        const floorHp = Math.round((cfg.baseHp || 1850) * (9.5 + this.endlessBossKills * 3.8));
         maxHp = Math.max(floorHp, adaptiveHp);
       } else {
         const scale = isRaidMode ? 2.25 : campBossScale;
@@ -2231,12 +2288,19 @@ export class Game3D {
     if (!slot) return;
     slot.inUse = true;
     const mesh = slot.mesh;
-    mesh.geometry = kind === 'crate' ? this.crateGeo : this.orbGeo;
-    mesh.material = this.powerupMats[kind] || this.powerupMats.nitro;
+    const kNorm = (kind === 'crate' || kind === 'magnet') ? kind : 'nitro';
     if (mesh.userData?.haloMat) {
-      mesh.userData.haloMat.color.setHex(kind === 'crate' ? 0xfacc15 : (kind === 'magnet' ? 0xc084fc : 0x38bdf8));
+      mesh.userData.haloMat.color.setHex(kNorm === 'crate' ? 0xfacc15 : (kNorm === 'magnet' ? 0xc084fc : 0x38bdf8));
     }
-    mesh.position.set(x, 0.75, z);
+    const vSlot = mesh.userData?.visualSlot;
+    if (vSlot && mesh.userData.builtKind !== kNorm) {
+      while (vSlot.children.length) vSlot.remove(vSlot.children[0]);
+      const fb = this._buildSculptedPickup(kNorm);
+      vSlot.add(fb);
+      mesh.userData.builtKind = kNorm;
+      modelLoader.mountPickup3D?.('pk_' + kNorm, vSlot, fb, kNorm === 'crate' ? 1.40 : 1.48);
+    }
+    mesh.position.set(x, 0.92, z);
     mesh.visible = true;
     this.pickups.push({ active: true, kind, mesh, poolSlot: slot, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 4 : 0 });
   }
@@ -2437,7 +2501,12 @@ export class Game3D {
     } else if (e.eliteStars === 4) {
       const allow4 = this._getPacedCoinAllowance(false);
       if (allow4 > 0) this._spawnCoinFountain3D(e.x, e.z, Math.min(allow4, 3));
-      this._spawnPowerup3D(e.x + 0.5, e.z, Math.random() < 0.5 ? 'nitro' : 'magnet');
+      const eKind = Math.random() < 0.55 ? 'nitro' : 'magnet';
+      const eCd = eKind === 'nitro' ? (this._nitroDropCd || 0) : (this._magnetDropCd || 0);
+      if (Math.random() < 0.42 && eCd <= 0 && !this.pickups.some((p) => p.active && p.kind === eKind)) {
+        if (eKind === 'nitro') this._nitroDropCd = 18; else this._magnetDropCd = 24;
+        this._spawnPowerup3D(e.x + 0.5, e.z, eKind);
+      }
     } else if (e.lootCarrier) {
       this._spawnPowerup3D(e.x, e.z, 'crate');
     } else if (e.coins > 0) {
@@ -2455,9 +2524,15 @@ export class Game3D {
           this._spawnCoinFountain3D(e.x, e.z, dropVal);
         }
       }
+      // v4.8.3 P1: Rare Magnet (2.2%, 24s CD) & Nitro (2.8%, 18s CD) — max 1 of each on road!
       const r = Math.random();
-      if (r < 0.09) this._spawnPowerup3D(e.x + 0.5, e.z, 'nitro');
-      else if (r < 0.16) this._spawnPowerup3D(e.x + 0.5, e.z, 'magnet');
+      if (r < 0.028 && (this._nitroDropCd || 0) <= 0 && !this.pickups.some((p) => p.active && p.kind === 'nitro')) {
+        this._nitroDropCd = 18;
+        this._spawnPowerup3D(e.x + 0.5, e.z, 'nitro');
+      } else if (r >= 0.028 && r < 0.050 && (this._magnetDropCd || 0) <= 0 && !this.pickups.some((p) => p.active && p.kind === 'magnet')) {
+        this._magnetDropCd = 24;
+        this._spawnPowerup3D(e.x + 0.5, e.z, 'magnet');
+      }
     }
   }
 
@@ -2475,8 +2550,8 @@ export class Game3D {
     this.entityGroup.remove(this.boss.rig.root);
     this.bossDefeated = true;
     this.vfx.spawnExplosion(bx, 1.6, bz, 0xf59e0b, true);
-    this.vfx.spawnExplosion(bx - 2.0, 1.4, bz + 0.8, 0xfacc15, true);
-    this.vfx.spawnExplosion(bx + 2.0, 1.4, bz + 0.8, 0xf97316, true);
+    this.vfx.spawnImpactRing(bx, 1.5, bz, 0xfacc15, 4.2);
+    this.vfx.spawnSparks(bx, 1.8, bz + 0.6, 0xf97316, 14);
     this.road.addScorchMark(bx, bz, 6.2);
     if (!this.isPrologue) {
       const bossRemCoins = this._getPacedCoinAllowance(true);
@@ -2588,7 +2663,7 @@ export class Game3D {
       this.playerRig.root.rotation.y = -this.pvx * 0.012;
       this.playerRig.chassis.rotation.z = this.bankAngle;
       this._animatePlayerRig(dt, roadSpd);
-      this.playerRig.root.visible = true;
+      this.playerRig.root.visible = (this.hitIframes <= 0) ? true : (Math.floor(this.hitIframes * 18) % 2 === 0);
     }
     this._updatePickups(dt);
     const celebFov = 54;
@@ -2861,6 +2936,8 @@ export class Game3D {
     this.playerRig.chassis.rotation.z = this.bankAngle;
     this.playerRig.turretGroup.position.z = this.playerRig.turretBaseZ + this.recoilZ;
     this._animatePlayerRig(dt, worldSpeed);
+    // v4.8.3 P0: Guarantee playerRig & drone NEVER stay stuck invisible after invuln/warp corridor!
+    if (this.playerRig?.root && this.hitIframes <= 0) this.playerRig.root.visible = (this.hitIframes <= 0) ? true : (Math.floor(this.hitIframes * 18) % 2 === 0);
 
     // Guardrail contact sparks
     if (this.hittingRailSide !== 0 && this.pointerActive) {
@@ -2925,6 +3002,9 @@ export class Game3D {
     if (this.empDomeTimer > 0) this.empDomeTimer = Math.max(0, this.empDomeTimer - dt);
     if (this.timeDilationTimer > 0) this.timeDilationTimer = Math.max(0, this.timeDilationTimer - dt);
     if (this.magnetTimer > 0) this.magnetTimer = Math.max(0, this.magnetTimer - dt);
+    if (this._nitroDropCd > 0) this._nitroDropCd = Math.max(0, this._nitroDropCd - dt);
+    if (this._magnetDropCd > 0) this._magnetDropCd = Math.max(0, this._magnetDropCd - dt);
+    if (this._bossDmgMuteTimer > 0) this._bossDmgMuteTimer = Math.max(0, this._bossDmgMuteTimer - dt);
     if (this.shakeMs > 0) this.shakeMs = Math.max(0, this.shakeMs - dt * 1000);
     if (this.comboTimer > 0) { this.comboTimer -= dt; if (this.comboTimer <= 0) { this.combo = 0; this._comboMaxAnnounced = 0; } }
 
@@ -2990,6 +3070,9 @@ export class Game3D {
             this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, 6.5 * dt);
             this.camera.updateProjectionMatrix();
           }
+        } else if (this.camera && this._bossBreakZoom <= 0 && Math.abs(this.camera.fov - 47) > 0.08) {
+          this.camera.fov += (47 - this.camera.fov) * Math.min(1, 7.5 * dt);
+          this.camera.updateProjectionMatrix();
         }
         // v3.9.2: Biome stays locked until the 5,000m Boss is defeated!
         if (!this.bossWarningFired && this.meters >= this.nextEndlessBossAt - 650) {
@@ -3280,7 +3363,7 @@ export class Game3D {
       this.playerRig.magnetRing.material.opacity = 0;
     }
     // Blink during post-revive invulnerability
-    this.playerRig.root.visible = !(this.invulnTimer > 0 && Math.floor(this.invulnTimer * 16) % 2 === 0);
+    this.playerRig.root.visible = (this.hitIframes <= 0) ? true : (Math.floor(this.hitIframes * 18) % 2 === 0);
   }
 
   /**
@@ -5489,11 +5572,14 @@ export class Game3D {
       // D. Crisp Floating Damage Numbers (Normal / Crit / Elemental DoT / Shielded / Mega!)
       if (this.damageNums.length > 0) {
         ctx.textAlign = 'center';
-        if (!(this.boss?.active && this.boss.introTimer > 0)) for (const d of this.damageNums) {
+        if (!(this.boss?.active && this.boss.introTimer > 0) && (this._bossDmgMuteTimer || 0) <= 0) for (const d of this.damageNums) {
           this._projVec.set(d.x, d.y, d.z).project(this.camera);
           if (this._projVec.z > 1) continue;
-          const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
-          const sy = Math.max(96, (-this._projVec.y * 0.5 + 0.5) * this.height);
+          let sx = (this._projVec.x * 0.5 + 0.5) * this.width;
+          let sy = Math.max(96, (-this._projVec.y * 0.5 + 0.5) * this.height);
+          sy = Math.max(this.boss?.active ? 214 : 152, Math.min(this.height - 135, sy));
+          if (this.boss?.active && Math.abs(sx - this.width * 0.5) < 56) sx += (sx >= this.width * 0.5 ? 58 : -58);
+          if (this._lastFloatScreenPts?.length && this._lastFloatScreenPts.some((pt) => Math.abs(pt.x - sx) < 130 && Math.abs(pt.y - sy) < 36)) sy += 38;
           const lifeRatio = Math.max(0, d.life / d.maxLife);
           const popScale = lifeRatio > 0.78 ? (1 + (lifeRatio - 0.78) * 1.4) : 1.0;
           ctx.save();
@@ -5606,6 +5692,25 @@ export class Game3D {
         ctx.fillStyle = colCss;
         ctx.fillText(isAr ? (cpB.specAr || '') : (cpB.specEn || ''), cx, cy + 13);
         ctx.restore();
+      }
+
+      // E2.4. v4.8.3 P2 Rare Magnet Active Countdown Arc beside Player Car!
+      if (this.magnetTimer > 0 && this.playerRig?.root) {
+        this._projVec.set(this.px - 1.65, 1.55, this.pz).project(this.camera);
+        if (this._projVec.z <= 1) {
+          const mx = Math.max(30, Math.min(this.width - 30, (this._projVec.x * 0.5 + 0.5) * this.width));
+          const my = Math.max(120, Math.min(this.height - 120, (-this._projVec.y * 0.5 + 0.5) * this.height));
+          const mp = Math.max(0, Math.min(1, this.magnetTimer / 7.5));
+          ctx.save();
+          ctx.beginPath(); ctx.arc(mx, my, 16, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(24, 12, 46, 0.78)'; ctx.fill();
+          ctx.strokeStyle = 'rgba(192, 132, 252, 0.35)'; ctx.lineWidth = 3.5; ctx.stroke();
+          ctx.beginPath(); ctx.arc(mx, my, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * mp);
+          ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.stroke();
+          ctx.font = '900 10px Cairo, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#f3e8ff'; ctx.fillText(this.magnetTimer.toFixed(1) + 's', mx, my + 0.5);
+          ctx.restore();
+        }
       }
 
       // E2.5. v4.8.2 P2 Cosmic Warp Flash (masks 3-frame biome swap smoothly!)

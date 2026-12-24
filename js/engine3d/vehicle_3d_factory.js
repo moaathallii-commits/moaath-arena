@@ -1138,16 +1138,16 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     // Immortal Sovereign: Elevated golden Sovereign Crown Halo + celestial prism wings
     const crownGeo = new THREE.TorusGeometry(1.12, 0.055, 8, 24);
     crownGeo.userData.disposable = true;
-    addLegPart(crownGeo, 0xfacc15, 0.72, Math.PI / 2, 0, 0, [0, 0, 1.6], [0, 1.25, 0]);
+    addLegPart(crownGeo, 0xfacc15, 0.72, Math.PI / 2, 0, 0, [0, 0, 1.6], [0, 1.05, 0]);
     const spikeOrbit = new THREE.Group();
-    const spGeo = new THREE.ConeGeometry(0.12, 0.42, 4);
+    const spGeo = new THREE.ConeGeometry(0.11, 0.34, 4);
     spGeo.userData.disposable = true;
     const spMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     spMat.userData.disposable = true;
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * Math.PI * 2;
       const sp = new THREE.Mesh(spGeo, spMat);
-      sp.position.set(Math.cos(a) * 1.12, 1.46, Math.sin(a) * 1.12);
+      sp.position.set(Math.cos(a) * 1.12, 1.24, Math.sin(a) * 1.12);
       spikeOrbit.add(sp);
     }
     shieldLegFx.add(spikeOrbit);

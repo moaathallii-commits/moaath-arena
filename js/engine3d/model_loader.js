@@ -23,7 +23,8 @@ const EMPTY_MANIFEST = () => ({
   raid_bosses: {},
   enemies: {},
   overcharge: {},
-  env_kits: {}
+  env_kits: {},
+  pickups: {}
 });
 
 class ModelLoader3D {
@@ -54,7 +55,8 @@ class ModelLoader3D {
             raid_bosses: json.raid_bosses || {},
             enemies: json.enemies || {},
             overcharge: json.overcharge || {},
-            env_kits: json.env_kits || {}
+            env_kits: json.env_kits || {},
+            pickups: json.pickups || {}
           };
         }
       } catch {
@@ -101,6 +103,39 @@ class ModelLoader3D {
       if (stdId !== id && catMap[stdId]) return catMap[stdId];
     }
     return null;
+  }
+
+  mountPickup3D(id, container, fallbackObj = null, targetSize = 1.42) {
+    if (!id || !container) return;
+    const tok = (container.userData._pkMountTok = (container.userData._pkMountTok || 0) + 1);
+    const applyGroup = (src) => {
+      if (!src || container.userData._pkMountTok !== tok) return;
+      for (let i = container.children.length - 1; i >= 0; i--) {
+        if (container.children[i].userData?.isPickupGlb) container.remove(container.children[i]);
+      }
+      const clone = src.clone(true);
+      clone.userData.isPickupGlb = true;
+      const box = new THREE.Box3().setFromObject(clone);
+      const sz = new THREE.Vector3();
+      const ctr = new THREE.Vector3();
+      box.getSize(sz);
+      box.getCenter(ctr);
+      const maxDim = Math.max(sz.x, sz.y, sz.z, 0.001);
+      const sc = targetSize / maxDim;
+      clone.scale.setScalar(sc);
+      clone.position.set(-ctr.x * sc, -ctr.y * sc, -ctr.z * sc);
+      if (fallbackObj) fallbackObj.visible = false;
+      container.add(clone);
+    };
+    const url = this.getModelUrl('pickups', id);
+    if (url && this.rawCache.has(url)) {
+      applyGroup(this.rawCache.get(url));
+      return;
+    }
+    this.loadManifest().then(() => this.preload('pickups', id)).then((grp) => {
+      const u2 = this.getModelUrl('pickups', id);
+      applyGroup(grp || (u2 ? this.rawCache.get(u2) : null));
+    }).catch(() => {});
   }
 
   /**
