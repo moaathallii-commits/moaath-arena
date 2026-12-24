@@ -377,7 +377,7 @@ export class Game3D {
 
     // Floating 2D Screen-Projected Texts
     if (this._disposeQueue?.length) { while (this._disposeQueue.length) { try { disposeDisposable(this._disposeQueue.shift()); } catch {} } }
-    this._biomeSwapQueue = []; this._warpFlashTimer = 0; this._bossBreakZoom = 0; this._nitroDropCd = 0; this._magnetDropCd = 0; this._bossDmgMuteTimer = 0;
+    this._biomeSwapQueue = []; this._envPrewarmedIdx = 0; this._warpFlashTimer = 0; this._bossBreakZoom = 0; this._nitroDropCd = 0; this._magnetDropCd = 0; this._bossDmgMuteTimer = 0;
     this.floatingTexts = [];
     this.damageNums = [];
     this.spinUpTime = 0;
@@ -515,7 +515,8 @@ export class Game3D {
             const fin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.26), capMat);
             fin.position.set(Math.cos(a) * 0.36, -0.22, Math.sin(a) * 0.36); fin.rotation.y = -a; g.add(fin);
           }
-          g.rotation.z = -0.32;
+          g.rotation.z = -0.10;
+          g.scale.setScalar(1.16);
         } else {
           const box = new THREE.Mesh(this.crateGeo, this.powerupMats.crate); g.add(box);
           const latch = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.96), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.9, metalness: 0.85, roughness: 0.15 }));
@@ -1843,6 +1844,7 @@ export class Game3D {
    */
   _addDamageNumber(x, y, z, amount, kind = 'normal') {
     if (this.introTimer > 0) return;
+    if (Number(amount || 0) < 2.5 && kind !== 'crit' && kind !== 'mega') return;
     const val = Math.max(1, Math.round(amount));
     if (kind === 'normal' || kind === 'dot' || kind === 'shield') {
       // Coalesce rapid same-target ticks within 130ms so numbers stay clean & readable!
@@ -2227,7 +2229,8 @@ export class Game3D {
         maxHp = Math.round((cfg.baseHp || 1350) * scale * diffBossHp);
       }
     }
-    const tHp = Math.round(maxHp * 0.28);
+    // v4.8.4: 22% Left / 22% Right / 56% Core for longer Phase 2 & 3 Laser/Enrage showdown
+    const tHp = Math.round(maxHp * 0.22);
     const cHp = Math.max(200, maxHp - tHp * 2);
 
     this.boss = {
@@ -2298,7 +2301,8 @@ export class Game3D {
       const fb = this._buildSculptedPickup(kNorm);
       vSlot.add(fb);
       mesh.userData.builtKind = kNorm;
-      modelLoader.mountPickup3D?.('pk_' + kNorm, vSlot, fb, kNorm === 'crate' ? 1.40 : 1.48);
+      const pkTargetSz = kNorm === 'nitro' ? 1.72 : (kNorm === 'crate' ? 1.42 : 1.48);
+      modelLoader.mountPickup3D?.('pk_' + kNorm, vSlot, fb, pkTargetSz);
     }
     mesh.position.set(x, 0.92, z);
     mesh.visible = true;
@@ -3045,16 +3049,22 @@ export class Game3D {
         if (this.boostTunnelTimer > 0) {
         if (this.endlessTransitionRemain > 0) {
           this.endlessTransitionRemain = Math.max(0, this.endlessTransitionRemain - (112 * speedMult + 145) * dt);
+          const preIdx = this.endlessPendingBiomeIdx || ((this.endlessBiomeIdx % 25) + 1);
+          if (this.endlessTransitionRemain <= 280 && this._envPrewarmedIdx !== preIdx) {
+            this._envPrewarmedIdx = preIdx;
+            applyBiomeEnvMap(this.renderer, this.scene, preIdx);
+          }
           if (this.endlessTransitionRemain <= 0) {
-            // v4.8.2 P0+P2: Zero-Stutter 3-Frame Staggered Biome Swap masked by Cosmic Warp Flash!
-            this.endlessBiomeIdx = this.endlessPendingBiomeIdx || ((this.endlessBiomeIdx % 25) + 1);
+            // v4.8.4: Zero-Hitch Biome Swap (PMREM already cached at 280m + spaced frames!)
+            this.endlessBiomeIdx = preIdx;
+            this._envPrewarmedIdx = 0;
             this._elite4SpawnedThisPhase = false;
             this._elite5SpawnedThisPhase = false;
             const nextScale = 1.35 + this.endlessBossKills * (this.runMode === 'skill_league' ? 0.65 : 0.85);
             this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx), chapter: this.endlessBiomeIdx, hpScale: nextScale };
             this._warpFlashTimer = 0.52;
             this._biomeSwapTarget = this.endlessBiomeIdx;
-            this._biomeSwapQueue = [1, 2, 3];
+            this._biomeSwapQueue = [1, 0, 2];
             audio.playUpgrade();
             const isArT = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
             this._addFloat3D(0, 3.2, -10, (isArT ? '\ud83c\udf0d \u0627\u0644\u0628\u064a\u0626\u0629 \u0627\u0644\u062c\u062f\u064a\u062f\u0629: ' : '\ud83c\udf0d NEW BIOME: ') + localizeName(this.chapterCfg), '#38bdf8', false);

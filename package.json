@@ -1,6 +1,6 @@
 {
   "name": "infinite-evolution",
-  "version": "4.8.3",
+  "version": "4.8.4",
   "private": true,
   "description": "Infinite Evolution (تطور لانهائي) — Phase A Three.js 3D Engine + 3D Hangar + 25s Prologue (#214 First Real GLB Car + Freeze/Ring Fixes)",
   "type": "module",
