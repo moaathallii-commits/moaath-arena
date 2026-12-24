@@ -376,6 +376,8 @@ export class Game3D {
     this.bossId = null; this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
 
     // Floating 2D Screen-Projected Texts
+    if (this._disposeQueue?.length) { while (this._disposeQueue.length) { try { disposeDisposable(this._disposeQueue.shift()); } catch {} } }
+    this._biomeSwapQueue = []; this._warpFlashTimer = 0; this._bossBreakZoom = 0;
     this.floatingTexts = [];
     this.damageNums = [];
     this.spinUpTime = 0;
@@ -429,16 +431,45 @@ export class Game3D {
     this.coinGeo = new THREE.CylinderGeometry(0.30, 0.30, 0.09, 14);
     this.coinGeo.rotateZ(Math.PI / 2); // Sleek gleaming upright 3D gold coin!
     this.coinMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xb45309, emissiveIntensity: 0.38, metalness: 0.96, roughness: 0.10 });
-    this.crateGeo = new THREE.BoxGeometry(1.12, 0.72, 0.86);
-    this.orbGeo = new THREE.OctahedronGeometry(0.56, 0);
+    // v4.8.2 P1: Procedural AAA Metallic Tech-Crate & Energy-Core Pickup Textures + Spinning Halo Rings!
+    const makePickupTex = (bg, accent, kind) => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const x = c.getContext('2d');
+      x.fillStyle = bg; x.fillRect(0, 0, 128, 128);
+      x.strokeStyle = accent; x.lineWidth = 10; x.strokeRect(8, 8, 112, 112);
+      x.strokeStyle = 'rgba(255,255,255,0.45)'; x.lineWidth = 3; x.strokeRect(18, 18, 92, 92);
+      if (kind === 'crate') {
+        x.fillStyle = accent; x.fillRect(14, 54, 100, 20);
+        x.fillStyle = '#fef08a'; x.fillRect(50, 44, 28, 40);
+      } else {
+        x.strokeStyle = '#ffffff'; x.lineWidth = 5;
+        x.beginPath(); x.moveTo(64, 20); x.lineTo(106, 64); x.lineTo(64, 108); x.lineTo(22, 64); x.closePath(); x.stroke();
+        x.fillStyle = accent; x.beginPath(); x.arc(64, 64, 18, 0, Math.PI * 2); x.fill();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    const crateTex = makePickupTex('#1e293b', '#facc15', 'crate');
+    const nitroTex = makePickupTex('#082f49', '#38bdf8', 'orb');
+    const magTex   = makePickupTex('#2e1065', '#c084fc', 'orb');
+    this.crateGeo = new THREE.BoxGeometry(1.18, 0.78, 0.90);
+    this.orbGeo = new THREE.OctahedronGeometry(0.60, 1);
+    this._pickupHaloGeo = new THREE.RingGeometry(0.72, 0.92, 20);
+    this._pickupHaloGeo.rotateX(-Math.PI / 2);
     this.powerupMats = {
-      crate:  new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.72, roughness: 0.22 }),
-      repair: new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x16a34a, emissiveIntensity: 0.55, metalness: 0.6, roughness: 0.25 }),
-      nitro:  new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 }),
-        magnet: new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.65, metalness: 0.6, roughness: 0.25 })
-      };
+      crate:  new THREE.MeshStandardMaterial({ map: crateTex, color: 0xffffff, emissive: 0xd97706, emissiveIntensity: 0.62, metalness: 0.78, roughness: 0.20 }),
+      repair: new THREE.MeshStandardMaterial({ map: nitroTex, color: 0xffffff, emissive: 0x0284c7, emissiveIntensity: 0.68, metalness: 0.70, roughness: 0.20 }),
+      nitro:  new THREE.MeshStandardMaterial({ map: nitroTex, color: 0xffffff, emissive: 0x0ea5e9, emissiveIntensity: 0.75, metalness: 0.72, roughness: 0.18 }),
+      magnet: new THREE.MeshStandardMaterial({ map: magTex,   color: 0xffffff, emissive: 0xa855f7, emissiveIntensity: 0.75, metalness: 0.72, roughness: 0.18 })
+    };
 
       // Zero-Allocation Object Pools (Coins, Powerups & Flaming Wrecks — 60 FPS lock!)
+      this._disposeQueue = [];
+      this._biomeSwapQueue = [];
+      this._warpFlashTimer = 0;
+      this._bossBreakZoom = 0;
       this._coinPool = [];
       for (let i = 0; i < 44; i++) {
         const m = new THREE.Mesh(this.coinGeo, this.coinMat);
@@ -449,6 +480,11 @@ export class Game3D {
       this._powerupPool = [];
       for (let i = 0; i < 12; i++) {
         const m = new THREE.Mesh(this.orbGeo, this.powerupMats.nitro);
+        const hMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+        const halo = new THREE.Mesh(this._pickupHaloGeo, hMat);
+        halo.position.y = -0.35;
+        m.add(halo);
+        m.userData.haloMat = hMat;
         m.visible = false;
         this.pickupGroup.add(m);
         this._powerupPool.push({ mesh: m, inUse: false });
@@ -1563,8 +1599,17 @@ export class Game3D {
       for (const p of this.vfx.projectiles) {
         if (p.active && !p.friendly) { p.active = false; p.mesh.visible = false; }
       }
-      this.vfx.spawnImpactRing(b.x, 2.2, b.z, 0x38bdf8, 1.9);
+      // v4.8.2 P2: 75ms Cinematic Hit-Stop + Heavy Shake + Chromatic Flash + Metallic Debris Burst!
+      this.hitStopMs = Math.max(this.hitStopMs || 0, 75);
+      this.shakeMs = Math.max(this.shakeMs || 0, 380);
+      this.shakeStrength = Math.max(this.shakeStrength || 1.0, 1.48);
+      this._bossBreakZoom = 0.58;
+      this.postFx?.triggerChromaticFlash?.(220, 0.014);
+      haptics.heavy();
+      this.vfx.spawnImpactRing(b.x, 2.2, b.z, 0x38bdf8, 2.4);
+      this.vfx.spawnImpactRing(b.x, 2.5, b.z + 0.4, 0xfacc15, 3.5);
       this.vfx.spawnExplosion(b.x, 2.6, b.z + 0.6, 0x38bdf8, true);
+      this.vfx.spawnDebrisBurst?.(b.x, 2.5, b.z + 0.6, 0xfacc15, 14);
       audio.playBossWarning();
       this.floatingTexts = this.floatingTexts.filter((ft) => ft.text !== t('floatBreakTurrets'));
       this._addFloat3D(b.x, 3.95, b.z, t('floatCoreExposed'), '#38bdf8', false);
@@ -2097,18 +2142,34 @@ export class Game3D {
 
     const isRaidMode = this.runMode === 'raid';
     const isEndlessMode = this.runMode === 'endless' || this.runMode === 'skill_league';
-    // v4.8.1: Fix Boss HP double-scaling (true 60-75s epic showdowns across all 25 chapters!)
+    // v4.8.2 P0: Adaptive Endless Boss HP (true 50-65s battles at ANY loadout!) + 60-75s Campaign Bosses
     const chN = Math.max(1, Number(this.chapterCfg?.chapter || 1));
     const campBossScale = 3.20 + (chN - 1) * 0.08;
-    const scale = this.isPrologue
-      ? 1.8
-      : (isRaidMode
-        ? 2.25
-        : (isEndlessMode
-          ? (2.8 + this.endlessBossKills * 1.35)
-          : campBossScale));
-    const diffBossHp = this.runMode === 'campaign' ? (this.diffCfg?.hpMult || 1.0) : 1.0;
-    const maxHp = this.isPrologue ? 8500 : Math.round((cfg.baseHp || 1350) * scale * diffBossHp);
+    let maxHp = 8500;
+    if (!this.isPrologue) {
+      if (isEndlessMode) {
+        const priDps = (typeof getWeaponCombatStats === 'function' && this.loadout?.primary)
+          ? (getWeaponCombatStats(this.loadout.primary, this.loadout.primaryLv || 1)?.dps || 120)
+          : calcScaledPower((this.loadout?.primary?.stats?.damage || 22) * (this.loadout?.primary?.stats?.fireRate || 5.4), this.loadout?.primaryLv || 1);
+        const sideDps = (typeof getWeaponCombatStats === 'function' && this.loadout?.side)
+          ? (getWeaponCombatStats(this.loadout.side, this.loadout.sideLv || 1)?.dps || 35)
+          : calcScaledPower((this.loadout?.side?.stats?.damage || 14) * (this.loadout?.side?.stats?.fireRate || 2.2), this.loadout?.sideLv || 1);
+        const drnDps = this.loadout?.drone
+          ? ((typeof getWeaponCombatStats === 'function')
+            ? (getWeaponCombatStats(this.loadout.drone, this.loadout.droneLv || 1)?.dps || 25)
+            : calcScaledPower((this.loadout.drone.stats?.damage || 12) * (this.loadout.drone.stats?.fireRate || 2.6), this.loadout?.droneLv || 1))
+          : 0;
+        const estDps = Math.max(110, priDps + sideDps + drnDps);
+        const targetSec = 36 + Math.min(24, this.endlessBossKills * 6);
+        const adaptiveHp = Math.round(estDps * targetSec);
+        const floorHp = Math.round((cfg.baseHp || 1850) * (4.4 + this.endlessBossKills * 1.75));
+        maxHp = Math.max(floorHp, adaptiveHp);
+      } else {
+        const scale = isRaidMode ? 2.25 : campBossScale;
+        const diffBossHp = this.runMode === 'campaign' ? (this.diffCfg?.hpMult || 1.0) : 1.0;
+        maxHp = Math.round((cfg.baseHp || 1350) * scale * diffBossHp);
+      }
+    }
     const tHp = Math.round(maxHp * 0.28);
     const cHp = Math.max(200, maxHp - tHp * 2);
 
@@ -2172,6 +2233,9 @@ export class Game3D {
     const mesh = slot.mesh;
     mesh.geometry = kind === 'crate' ? this.crateGeo : this.orbGeo;
     mesh.material = this.powerupMats[kind] || this.powerupMats.nitro;
+    if (mesh.userData?.haloMat) {
+      mesh.userData.haloMat.color.setHex(kind === 'crate' ? 0xfacc15 : (kind === 'magnet' ? 0xc084fc : 0x38bdf8));
+    }
     mesh.position.set(x, 0.75, z);
     mesh.visible = true;
     this.pickups.push({ active: true, kind, mesh, poolSlot: slot, x, y: 0.75, z, vx: 0, vy: 0, vz: 0, popTimer: 0, value: kind === 'crate' ? 4 : 0 });
@@ -2407,7 +2471,7 @@ export class Game3D {
     }
     const bx = this.boss.x, bz = this.boss.z;
     this.boss.active = false;
-    disposeDisposable(this.boss.rig.root);
+    this._deferDispose(this.boss.rig.root);
     this.entityGroup.remove(this.boss.rig.root);
     this.bossDefeated = true;
     this.vfx.spawnExplosion(bx, 1.6, bz, 0xf59e0b, true);
@@ -2438,7 +2502,7 @@ export class Game3D {
       for (const en of this.enemies) {
         if (!en.active) continue;
         en.active = false;
-        disposeDisposable(en.rig.root);
+        this._deferDispose(en.rig.root);
         this.entityGroup.remove(en.rig.root);
       }
       this.enemies = [];
@@ -2902,16 +2966,15 @@ export class Game3D {
         if (this.endlessTransitionRemain > 0) {
           this.endlessTransitionRemain = Math.max(0, this.endlessTransitionRemain - (112 * speedMult + 145) * dt);
           if (this.endlessTransitionRemain <= 0) {
+            // v4.8.2 P0+P2: Zero-Stutter 3-Frame Staggered Biome Swap masked by Cosmic Warp Flash!
             this.endlessBiomeIdx = this.endlessPendingBiomeIdx || ((this.endlessBiomeIdx % 25) + 1);
             this._elite4SpawnedThisPhase = false;
             this._elite5SpawnedThisPhase = false;
             const nextScale = 1.35 + this.endlessBossKills * (this.runMode === 'skill_league' ? 0.65 : 0.85);
             this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx), chapter: this.endlessBiomeIdx, hpScale: nextScale };
-            this.road.applyChapterTheme(this.endlessBiomeIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
-            applyBiomeEnvMap(this.renderer, this.scene, this.endlessBiomeIdx);
-            this.postFx?.setBiomeTint(resolveBiomeEnvKey(this.endlessBiomeIdx));
-            this.weather?.setBiome(resolveBiomeEnvKey(this.endlessBiomeIdx));
-            this._syncHeadlightBeamsForChapter(this.endlessBiomeIdx);
+            this._warpFlashTimer = 0.52;
+            this._biomeSwapTarget = this.endlessBiomeIdx;
+            this._biomeSwapQueue = [1, 2, 3];
             audio.playUpgrade();
             const isArT = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
             this._addFloat3D(0, 3.2, -10, (isArT ? '\ud83c\udf0d \u0627\u0644\u0628\u064a\u0626\u0629 \u0627\u0644\u062c\u062f\u064a\u062f\u0629: ' : '\ud83c\udf0d NEW BIOME: ') + localizeName(this.chapterCfg), '#38bdf8', false);
@@ -3053,10 +3116,56 @@ export class Game3D {
       if (d.life <= 0) this.damageNums.splice(i, 1);
     }
 
+    // v4.8.2 P0: Process at most 1 deferred GPU dispose & 1 biome-swap step per frame (zero frame-freeze!)
+    if (this._disposeQueue?.length) {
+      try { disposeDisposable(this._disposeQueue.shift()); } catch {}
+    }
+    if (this._biomeSwapQueue?.length) {
+      const bStep = this._biomeSwapQueue.shift();
+      const bIdx = this._biomeSwapTarget || this.endlessBiomeIdx || 1;
+      if (bStep === 1) {
+        this.road.applyChapterTheme(bIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+        this._syncHeadlightBeamsForChapter(bIdx);
+      } else if (bStep === 2) {
+        this.postFx?.setBiomeTint(resolveBiomeEnvKey(bIdx));
+        this.weather?.setBiome(resolveBiomeEnvKey(bIdx));
+      } else if (bStep === 3) {
+        applyBiomeEnvMap(this.renderer, this.scene, bIdx);
+      }
+    }
+    if (this._warpFlashTimer > 0) this._warpFlashTimer = Math.max(0, this._warpFlashTimer - dt);
+    if (this._bossBreakZoom > 0 && this.camera) {
+      this._bossBreakZoom = Math.max(0, this._bossBreakZoom - dt);
+      const wantFov = this._bossBreakZoom > 0.25 ? 43.2 : 47;
+      this.camera.fov += (wantFov - this.camera.fov) * Math.min(1, 9.5 * dt);
+      this.camera.updateProjectionMatrix();
+    }
+
     this._emitHud();
   }
 
+  _deferDispose(obj) {
+    if (!obj) return;
+    obj.visible = false;
+    this._disposeQueue = this._disposeQueue || [];
+    this._disposeQueue.push(obj);
+  }
+
   _animatePlayerRig(dt, worldSpeed) {
+    if (this.playerRig?.shieldLegFx && this.playerRig?.shieldLegParts?.length) {
+      const shOp = this.playerRig.shieldDome?.material?.opacity || 0;
+      const showLeg = shOp > 0.015;
+      this.playerRig.shieldLegFx.visible = showLeg;
+      if (showLeg) {
+        const k = Math.min(1, shOp * 4.5);
+        for (const lp of this.playerRig.shieldLegParts) {
+          lp.mat.opacity = lp.baseOp * k;
+          lp.mesh.rotation.x += lp.spinX * dt;
+          lp.mesh.rotation.y += lp.spinY * dt;
+          lp.mesh.rotation.z += lp.spinZ * dt;
+        }
+      }
+    }
     if (!this.playerRig) return;
     // Spin 4 wheels
     for (const w of this.playerRig.wheels) w.rotation.x -= worldSpeed * 0.35 * dt;
@@ -3484,7 +3593,7 @@ export class Game3D {
           this.playerRig.sideLocalPts.forEach((pt, idx) => {
             const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
             const sideSign = idx === 0 ? -1 : 1;
-            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.88);
+            this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 1.13);
             // Side Weapon Evolution: EVO III+ launches 2 rockets/wing, Legendary/Prestige up to 3!
             const sEvo = sStats.evo || getEvolutionTier(this.loadout.sideLv);
             const countPerWing = Math.min(3, Math.max(sProf.salvo4 ? 2 : 1, sEvo.sidePerWing));
@@ -3604,7 +3713,7 @@ export class Game3D {
         this.droneCd -= dt;
         if (this.droneCd <= 0) {
           this.droneCd = drone?.isSiege ? ((dStats.siegeCooldown || drone.siegeCooldown || 5.0) / (this.chipBuffs?.droneRateMult || 1.0)) : (1 / Math.max(0.8, dStats.fireRate * (this.chipBuffs?.droneRateMult || 1.0)));
-          this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.78);
+          this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 1.0);
           const dEvo = dStats.evo || getEvolutionTier(this.loadout.droneLv);
           const dSpreads = dEvo.droneSpreads;
           const dPerDmg = dStats.perShotDmg / Math.pow(dSpreads.length, 0.78);
@@ -5380,7 +5489,7 @@ export class Game3D {
       // D. Crisp Floating Damage Numbers (Normal / Crit / Elemental DoT / Shielded / Mega!)
       if (this.damageNums.length > 0) {
         ctx.textAlign = 'center';
-        for (const d of this.damageNums) {
+        if (!(this.boss?.active && this.boss.introTimer > 0)) for (const d of this.damageNums) {
           this._projVec.set(d.x, d.y, d.z).project(this.camera);
           if (this._projVec.z > 1) continue;
           const sx = (this._projVec.x * 0.5 + 0.5) * this.width;
@@ -5407,6 +5516,7 @@ export class Game3D {
         ctx.font = '900 15.5px Cairo, system-ui, sans-serif';
         ctx.textAlign = 'center';
         const usedScreenPts = [];
+      this._lastFloatScreenPts = usedScreenPts;
         for (const ft of this.floatingTexts) {
           this._projVec.set(ft.x, ft.y, ft.z).project(this.camera);
           // v4.8.1: True 2D anti-overlap (pushes DOWN when near top dialog safe zone, never stacks on ceiling!)
@@ -5495,6 +5605,19 @@ export class Game3D {
         ctx.font = '900 13px Cairo, system-ui, sans-serif';
         ctx.fillStyle = colCss;
         ctx.fillText(isAr ? (cpB.specAr || '') : (cpB.specEn || ''), cx, cy + 13);
+        ctx.restore();
+      }
+
+      // E2.5. v4.8.2 P2 Cosmic Warp Flash (masks 3-frame biome swap smoothly!)
+      if (this._warpFlashTimer > 0) {
+        const wf = Math.sin(Math.min(1, this._warpFlashTimer / 0.52) * Math.PI);
+        ctx.save();
+        const wg = ctx.createRadialGradient(this.width * 0.5, this.height * 0.44, 18, this.width * 0.5, this.height * 0.44, Math.max(this.width, this.height) * 0.72);
+        wg.addColorStop(0, `rgba(224, 242, 254, ${(wf * 0.55).toFixed(3)})`);
+        wg.addColorStop(0.55, `rgba(56, 189, 248, ${(wf * 0.34).toFixed(3)})`);
+        wg.addColorStop(1, 'rgba(6, 14, 34, 0)');
+        ctx.fillStyle = wg;
+        ctx.fillRect(0, 0, this.width, this.height);
         ctx.restore();
       }
 

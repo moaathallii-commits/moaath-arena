@@ -435,23 +435,76 @@ export class Hangar3D {
         }
       }
 
-      // Dramatic Tier-Colored 3D Energy Shield Dome + Hex Cage when browsing Armor tab!
+      // v4.8.2 P2: Dramatic 3D Shield Dome + 6 Legendary Signatures + Live Target Deflection Demo!
       if (this.rig.shieldDome && this.rig.shieldRing) {
+        this._shieldHitPulse = Math.max(0, (this._shieldHitPulse || 0) - dt * 3.6);
+        const hitBoost = this._shieldHitPulse;
         if (focus === 'armor') {
           const armTier = this.loadout?.armor?.tier || 'std';
-          const baseOp = armTier === 'leg' ? 0.14 : (armTier === 'vip' ? 0.12 : 0.10);
-          const sp = baseOp + Math.sin(this.phase * 4.8) * 0.04;
+          const baseOp = armTier === 'leg' ? 0.16 : (armTier === 'vip' ? 0.13 : 0.10);
+          const sp = baseOp + Math.sin(this.phase * 4.8) * 0.04 + hitBoost * 0.24;
           this.rig.shieldDome.material.opacity = sp;
-          this.rig.shieldRing.material.opacity = 0.88;
-          this.rig.shieldRing.rotation.y += 2.6 * dt;
+          const domeSc = 1.0 + hitBoost * 0.06;
+          this.rig.shieldDome.scale.set(1.0 * domeSc, 0.65 * domeSc, 1.25 * domeSc);
+          this.rig.shieldRing.material.opacity = Math.min(1, 0.88 + hitBoost * 0.12);
+          this.rig.shieldRing.rotation.y += (2.6 + hitBoost * 3.5) * dt;
           if (this.rig.shieldCage) {
-            this.rig.shieldCage.material.opacity = armTier === 'leg' ? 0.30 : (armTier === 'vip' ? 0.24 : 0.20);
+            this.rig.shieldCage.material.opacity = Math.min(0.85, (armTier === 'leg' ? 0.32 : (armTier === 'vip' ? 0.25 : 0.20)) + hitBoost * 0.35);
             this.rig.shieldCage.rotation.y -= 1.4 * dt;
+          }
+          if (this.rig.shieldLegFx && this.rig.shieldLegParts?.length) {
+            this.rig.shieldLegFx.visible = true;
+            for (const lp of this.rig.shieldLegParts) {
+              lp.mat.opacity = Math.min(0.95, lp.baseOp + hitBoost * 0.28);
+              lp.mesh.rotation.x += lp.spinX * dt;
+              lp.mesh.rotation.y += lp.spinY * dt;
+              lp.mesh.rotation.z += lp.spinZ * dt;
+            }
+          }
+          // Hologram targets fire live test shots that deflect & shatter on the 3D shield dome!
+          this._armorDemoShots = this._armorDemoShots || [];
+          this._armorDemoCd = (this._armorDemoCd || 0.45) - dt;
+          if (this._armorDemoCd <= 0 && !this._preloadingSwap && this.holoTargets?.length) {
+            this._armorDemoCd = 0.62;
+            const aliveTgs = this.holoTargets.filter((t) => t.respawn <= 0);
+            const srcTg = aliveTgs.length ? aliveTgs[Math.floor(Math.random() * aliveTgs.length)] : null;
+            if (srcTg) {
+              if (!this._armorShotGeo) {
+                this._armorShotGeo = new THREE.SphereGeometry(0.18, 8, 8);
+                this._armorShotMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.95 });
+              }
+              const sm = new THREE.Mesh(this._armorShotGeo, this._armorShotMat);
+              sm.position.set(srcTg.x, srcTg.mesh.position.y, srcTg.z + 0.5);
+              sm.scale.set(0.9, 0.9, 2.4);
+              this.scene.add(sm);
+              this.vfx.spawnMuzzleFlash(srcTg.x, srcTg.mesh.position.y, srcTg.z + 0.6, 0xf43f5e, 0.85);
+              this._armorDemoShots.push({ mesh: sm, x: srcTg.x, y: srcTg.mesh.position.y, z: srcTg.z + 0.5, tx: swayX + (Math.random() - 0.5) * 0.8 });
+            }
+          }
+          for (let i = this._armorDemoShots.length - 1; i >= 0; i--) {
+            const sh = this._armorDemoShots[i];
+            sh.z += 15.0 * dt;
+            sh.x += (sh.tx - sh.x) * Math.min(1, 3.6 * dt);
+            sh.y += (0.95 - sh.y) * Math.min(1, 3.6 * dt);
+            sh.mesh.position.set(sh.x, sh.y, sh.z);
+            if (sh.z >= -0.35) {
+              const sCol = this.rig.armorShieldHex || 0x38bdf8;
+              this._shieldHitPulse = 1.0;
+              this.vfx.spawnImpactRing(sh.x, sh.y, sh.z, sCol, 1.35);
+              this.vfx.spawnSparks(sh.x, sh.y, sh.z, sCol, 6);
+              this.scene.remove(sh.mesh);
+              this._armorDemoShots.splice(i, 1);
+            }
           }
         } else {
           this.rig.shieldDome.material.opacity = 0;
           this.rig.shieldRing.material.opacity = 0;
           if (this.rig.shieldCage) this.rig.shieldCage.material.opacity = 0;
+          if (this.rig.shieldLegFx) this.rig.shieldLegFx.visible = false;
+          if (this._armorDemoShots?.length) {
+            for (const sh of this._armorDemoShots) this.scene.remove(sh.mesh);
+            this._armorDemoShots.length = 0;
+          }
         }
       }
 
@@ -807,7 +860,7 @@ export class Hangar3D {
         this._projVec.set(d.x, d.y, d.z).project(this.camera);
         if (this._projVec.z > 1) continue;
         const sx = (this._projVec.x * 0.5 + 0.5) * this.w;
-        const sy = Math.max(42, (-this._projVec.y * 0.5 + 0.5) * this.h);
+        const sy = Math.max(42, Math.max(58, ((-this._projVec.y * 0.5 + 0.5) * this.h)));
         ctx.save();
         ctx.globalAlpha = Math.min(1, (d.life / d.maxLife) * 2.0);
         ctx.font = `900 ${d.size}px Cairo, system-ui, sans-serif`;

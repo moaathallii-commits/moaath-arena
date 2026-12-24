@@ -1012,12 +1012,22 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   shieldDome.position.set(0, 0.72, 0);
   root.add(shieldDome);
 
+  const armId = loadout?.armor?.id || '';
   const armTier = loadout?.armor?.tier || 'std';
-  const armorShieldHex = armTier === 'leg' ? 0xfacc15 : (armTier === 'vip' ? 0xc084fc : 0x38bdf8);
+  const LEG_ARMOR_PAL = {
+    arm_leg_01: { dome: 0xf97316, cage: 0xfacc15, ring: 0xfb923c }, // Phoenix
+    arm_leg_02: { dome: 0xfef08a, cage: 0xffffff, ring: 0xfacc15 }, // Supernova
+    arm_leg_03: { dome: 0x38bdf8, cage: 0xfacc15, ring: 0x22d3ee }, // Omega
+    arm_leg_04: { dome: 0x9333ea, cage: 0xfacc15, ring: 0xc084fc }, // Black Hole
+    arm_leg_05: { dome: 0x6366f1, cage: 0xfacc15, ring: 0x38bdf8 }, // Galaxy
+    arm_leg_06: { dome: 0xfef9c3, cage: 0xfacc15, ring: 0xffffff }  // Immortal
+  };
+  const legPal = LEG_ARMOR_PAL[armId] || null;
+  const armorShieldHex = legPal ? legPal.dome : (armTier === 'leg' ? 0xfacc15 : (armTier === 'vip' ? 0xc084fc : 0x38bdf8));
   shDomeMat.color.setHex(armorShieldHex);
 
   const shCageMat = new THREE.MeshBasicMaterial({
-    color: armorShieldHex, wireframe: true, transparent: true, opacity: 0,
+    color: legPal ? legPal.cage : armorShieldHex, wireframe: true, transparent: true, opacity: 0,
     blending: THREE.AdditiveBlending, depthWrite: false
   });
   shCageMat.userData.disposable = true;
@@ -1027,13 +1037,127 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   root.add(shieldCage);
 
   const shRingMat = new THREE.MeshBasicMaterial({
-    color: armorShieldHex, transparent: true, opacity: 0,
+    color: legPal ? legPal.ring : armorShieldHex, transparent: true, opacity: 0,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
   });
   shRingMat.userData.disposable = true;
   const shieldRing = new THREE.Mesh(SHARED.shieldRing, shRingMat);
   shieldRing.position.set(0, 0.14, 0);
   root.add(shieldRing);
+
+  // v4.8.2 P2: 6 Bespoke 3D Legendary Armor Shield Signatures (Garage + Combat)
+  const shieldLegFx = new THREE.Group();
+  shieldLegFx.position.set(0, 0.72, 0);
+  shieldLegFx.visible = false;
+  const shieldLegParts = [];
+  const addLegPart = (geo, col, baseOp, rx = 0, ry = 0, rz = 0, spin = [0, 0, 0], pos = [0, 0, 0], scl = [1, 1, 1], wire = false) => {
+    const mat = new THREE.MeshBasicMaterial({
+      color: col, transparent: true, opacity: 0, wireframe: wire,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    mat.userData.disposable = true;
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.position.set(pos[0], pos[1], pos[2]);
+    mesh.scale.set(scl[0], scl[1], scl[2]);
+    shieldLegFx.add(mesh);
+    shieldLegParts.push({ mesh, mat, baseOp, spinX: spin[0], spinY: spin[1], spinZ: spin[2] });
+    return mesh;
+  };
+  if (armId === 'arm_leg_01') {
+    // Phoenix: Swept blazing golden wings flanking the shield dome + solar ring
+    const wingGeo = new THREE.ConeGeometry(0.42, 2.05, 4);
+    wingGeo.userData.disposable = true;
+    addLegPart(wingGeo, 0xf97316, 0.42, 0.25, 0.2, 1.05, [0, 0, 0], [-1.72, 0.35, 0.2], [1, 1, 0.28]);
+    addLegPart(wingGeo, 0xf97316, 0.42, 0.25, -0.2, -1.05, [0, 0, 0], [1.72, 0.35, 0.2], [1, 1, 0.28]);
+    addLegPart(wingGeo, 0xfacc15, 0.36, 0.35, 0.15, 1.28, [0, 0, 0], [-1.55, 0.05, 0.55], [0.85, 0.85, 0.22]);
+    addLegPart(wingGeo, 0xfacc15, 0.36, 0.35, -0.15, -1.28, [0, 0, 0], [1.55, 0.05, 0.55], [0.85, 0.85, 0.22]);
+    const phRing = new THREE.TorusGeometry(1.75, 0.045, 8, 28);
+    phRing.userData.disposable = true;
+    addLegPart(phRing, 0xfacc15, 0.58, Math.PI / 2, 0, 0, [0, 0, 1.8], [0, -0.15, 0], [1, 1.2, 1]);
+  } else if (armId === 'arm_leg_02') {
+    // Supernova: 3 angled white-gold plasma starburst rings
+    const snRing = new THREE.TorusGeometry(1.78, 0.04, 8, 32);
+    snRing.userData.disposable = true;
+    addLegPart(snRing, 0xfef08a, 0.55, 0.72, 0.2, 0, [0.8, 1.4, 0.4]);
+    addLegPart(snRing, 0xffffff, 0.48, -0.72, 0.6, 0, [-0.7, -1.5, 0.5], [0, 0, 0], [0.92, 0.92, 0.92]);
+    addLegPart(snRing, 0xfacc15, 0.50, Math.PI / 2, 0, 0, [0, 0, 2.2], [0, 0.22, 0], [1.05, 1.18, 1]);
+  } else if (armId === 'arm_leg_03') {
+    // Omega Aegis: 6 orbiting hexagonal armor plates
+    const hexOrbit = new THREE.Group();
+    const plateGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.06, 6);
+    plateGeo.userData.disposable = true;
+    const plateMat = new THREE.MeshBasicMaterial({
+      color: 0xfacc15, transparent: true, opacity: 0,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    plateMat.userData.disposable = true;
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const pm = new THREE.Mesh(plateGeo, plateMat);
+      pm.position.set(Math.cos(a) * 1.68, 0.12, Math.sin(a) * 1.92);
+      pm.rotation.set(Math.PI / 2, 0, -a + Math.PI / 2);
+      hexOrbit.add(pm);
+    }
+    shieldLegFx.add(hexOrbit);
+    shieldLegParts.push({ mesh: hexOrbit, mat: plateMat, baseOp: 0.48, spinX: 0, spinY: 1.35, spinZ: 0 });
+    const omRing = new THREE.TorusGeometry(1.72, 0.04, 6, 6);
+    omRing.userData.disposable = true;
+    addLegPart(omRing, 0x38bdf8, 0.58, Math.PI / 2, 0, 0, [0, 0, -1.6], [0, 0.48, 0]);
+  } else if (armId === 'arm_leg_04') {
+    // Black Hole Dome: Tilted blazing golden accretion disk + dark-violet event-horizon core
+    const accGeo = new THREE.RingGeometry(1.48, 2.28, 36);
+    accGeo.userData.disposable = true;
+    addLegPart(accGeo, 0xfacc15, 0.58, Math.PI / 2 - 0.42, 0.22, 0, [0, 0, 2.4], [0, 0.15, 0]);
+    const ehGeo = new THREE.TorusGeometry(1.62, 0.06, 10, 32);
+    ehGeo.userData.disposable = true;
+    addLegPart(ehGeo, 0xc084fc, 0.62, Math.PI / 2 + 0.35, -0.18, 0, [0, 0, -2.0], [0, 0.12, 0]);
+    const coreGeo = new THREE.SphereGeometry(0.55, 12, 10);
+    coreGeo.userData.disposable = true;
+    addLegPart(coreGeo, 0x3b0764, 0.55, 0, 0, 0, [0, 1.5, 0], [0, 0.95, 0], [1, 0.35, 1]);
+  } else if (armId === 'arm_leg_05') {
+    // Galaxy Shield: Twin counter-rotating cosmic spiral rings + starlight nodes
+    const galR1 = new THREE.TorusGeometry(1.92, 0.035, 8, 36);
+    galR1.userData.disposable = true;
+    addLegPart(galR1, 0x38bdf8, 0.52, Math.PI / 2 - 0.28, 0.15, 0, [0, 0, 1.5], [0, 0.18, 0]);
+    addLegPart(galR1, 0xfacc15, 0.50, Math.PI / 2 + 0.28, -0.15, 0, [0, 0, -1.8], [0, 0.18, 0], [0.88, 0.88, 0.88]);
+    const starOrbit = new THREE.Group();
+    const starGeo = new THREE.OctahedronGeometry(0.14, 0);
+    starGeo.userData.disposable = true;
+    const starMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    starMat.userData.disposable = true;
+    for (let s = 0; s < 8; s++) {
+      const a = (s / 8) * Math.PI * 2;
+      const sm = new THREE.Mesh(starGeo, starMat);
+      sm.position.set(Math.cos(a) * 1.85, Math.sin(a * 2) * 0.32 + 0.25, Math.sin(a) * 1.85);
+      starOrbit.add(sm);
+    }
+    shieldLegFx.add(starOrbit);
+    shieldLegParts.push({ mesh: starOrbit, mat: starMat, baseOp: 0.78, spinX: 0, spinY: 2.1, spinZ: 0 });
+  } else if (armId === 'arm_leg_06') {
+    // Immortal Sovereign: Elevated golden Sovereign Crown Halo + celestial prism wings
+    const crownGeo = new THREE.TorusGeometry(1.12, 0.055, 8, 24);
+    crownGeo.userData.disposable = true;
+    addLegPart(crownGeo, 0xfacc15, 0.72, Math.PI / 2, 0, 0, [0, 0, 1.6], [0, 1.25, 0]);
+    const spikeOrbit = new THREE.Group();
+    const spGeo = new THREE.ConeGeometry(0.12, 0.42, 4);
+    spGeo.userData.disposable = true;
+    const spMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    spMat.userData.disposable = true;
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const sp = new THREE.Mesh(spGeo, spMat);
+      sp.position.set(Math.cos(a) * 1.12, 1.46, Math.sin(a) * 1.12);
+      spikeOrbit.add(sp);
+    }
+    shieldLegFx.add(spikeOrbit);
+    shieldLegParts.push({ mesh: spikeOrbit, mat: spMat, baseOp: 0.75, spinX: 0, spinY: -1.4, spinZ: 0 });
+    const diaWing = new THREE.OctahedronGeometry(0.55, 0);
+    diaWing.userData.disposable = true;
+    addLegPart(diaWing, 0xfef08a, 0.42, 0, 0, 0.4, [0, 1.2, 0], [-1.85, 0.45, 0.1], [0.55, 1.35, 0.25]);
+    addLegPart(diaWing, 0xfef08a, 0.42, 0, 0, -0.4, [0, -1.2, 0], [1.85, 0.45, 0.1], [0.55, 1.35, 0.25]);
+  }
+  root.add(shieldLegFx);
 
   const magMat = new THREE.MeshBasicMaterial({
     color: 0xc084fc, transparent: true, opacity: 0,
@@ -1103,7 +1227,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     root, chassis, turretGroup, turretBaseZ: tmZ, sideGroup, droneGroup, droneRig,
     wheels, flames, auraGroup, turretEvoHalo, carEvoRing,
     evoFlameHex: carEvo.flameHexInt, priEvo, carEvo, sideEvo,
-    shieldDome, shieldCage, shieldRing, armorShieldHex, magnetRing, underglowMesh, customGlowRainbow, muzzleLight,
+    shieldDome, shieldCage, shieldRing, shieldLegFx, shieldLegParts, armorId: armId, armorShieldHex, magnetRing, underglowMesh, customGlowRainbow, muzzleLight,
     overchargeOrb, overchargeRing,
     muzzleLocalPts, sideLocalPts
   };

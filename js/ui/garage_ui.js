@@ -502,8 +502,8 @@ export class GarageUI {
               : (owned ? `<span class="tile-lv-chip">\u2713</span>` : `<span class="tile-lock-chip">🔒</span>`)
             }
           </div>
-          <div class="tile-art">
-            <img src="${it.asset}" alt="${localizeName(it)}" loading="${idx < 8 ? 'eager' : 'lazy'}" decoding="async" />
+          <div class="tile-art" style="background:radial-gradient(circle at 50% 45%,#13203d 0%,#080f1f 100%)">
+            <img src="${it.asset}" alt="${localizeName(it)}" loading="${idx < 18 ? 'eager' : 'lazy'}" decoding="async" style="opacity:0;transition:opacity .18s ease" onload="this.style.opacity=1" onerror="this.style.opacity=1" />
           </div>
           <div class="tile-foot">
             <div class="tile-name">${localizeName(it)}</div>
@@ -580,6 +580,8 @@ export class GarageUI {
       this.showCapacitor = !this.showCapacitor;
       this.renderGrid();
     });
+    // v4.8.2 P1: Pre-warm all 2D card images of the active tab for zero blank tiles on fast scroll!
+    for (const itImg of items) { const im = new Image(); im.decoding = 'async'; im.src = itImg.asset; }
     // Silently pre-warm top 8 models of current slot in memory for instant <1ms switching!
     const preloadCat = this.slot === 'car' ? 'cars' : (this.slot === 'drone' ? 'drones' : ((this.slot === 'primary' || this.slot === 'side') ? 'weapons' : null));
     if (preloadCat) {
