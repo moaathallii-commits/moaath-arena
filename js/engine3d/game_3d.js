@@ -851,7 +851,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, null)]), new Promise((r) => setTimeout(r, 1600))]);
+    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, null), this.road.preloadChapterAssets(1)]), new Promise((r) => setTimeout(r, 2200))]);
     this._clearEntities();
     this.resize();
 
@@ -2408,6 +2408,8 @@ export class Game3D {
       const transDist = ENDLESS_CONFIG.transitionMeters || 500;
       this.endlessTransitionRemain = transDist;
       this.endlessPendingBiomeIdx = (this.endlessBiomeIdx % 25) + 1;
+      // v4.8.0: Preload next Endless biome road & env assets during the 500m warp corridor!
+      this.road?.preloadChapterAssets?.(this.endlessPendingBiomeIdx).catch?.(() => {});
       this.nextEndlessBossAt = this.meters + transDist + ENDLESS_CONFIG.bossStepMeters;
       this.nextEndlessBiomeAt = this.nextEndlessBossAt;
       // Clear remaining enemies so the 500m warp corridor is crisp & unobstructed!
@@ -5381,9 +5383,9 @@ export class Game3D {
         for (const ft of this.floatingTexts) {
           this._projVec.set(ft.x, ft.y, ft.z).project(this.camera);
           const sx = Math.max(66, Math.min(this.width - 66, (this._projVec.x * 0.5 + 0.5) * this.width));
-          let sy = Math.max(138, Math.min(this.height - 125, (-this._projVec.y * 0.5 + 0.5) * this.height));
+          let sy = Math.max(138, Math.min(this.height - (this.boss?.active ? 168 : 138), (-this._projVec.y * 0.5 + 0.5) * this.height));
           for (let tries = 0; tries < 5; tries++) {
-            const clash = usedScreenPts.some((pt) => Math.abs(pt.x - sx) < 225 && Math.abs(pt.y - sy) < 28);
+            const clash = usedScreenPts.some((pt) => Math.abs(pt.x - sx) < 255 && Math.abs(pt.y - sy) < 38);
             if (!clash) break;
             sy = Math.max(136, sy - 28);
           }

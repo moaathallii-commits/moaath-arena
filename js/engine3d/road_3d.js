@@ -1104,8 +1104,23 @@ export class Road3D {
       }
     }
 
-    this.roadTexture = loadTexture3D(theme.roadAsset, { repeat: true, repeatX: 1, repeatY: 12 });
-    this.roadMat.map = this.roadTexture;
+    // v4.8.0: Swap-on-Ready road texture (keeps valid road visible until next biome texture decodes!)
+    const nextRoadTex = loadTexture3D(theme.roadAsset, { repeat: true, repeatX: 1, repeatY: 12 });
+    const swapToken = (this._roadSwapToken = (this._roadSwapToken || 0) + 1);
+    const isTexReady = Boolean(nextRoadTex && (nextRoadTex.userData?._ieReady || (nextRoadTex.image && nextRoadTex.image.width > 0)));
+    if (isTexReady || !this.roadMat.map) {
+      this.roadTexture = nextRoadTex;
+      this.roadMat.map = nextRoadTex;
+    } else if (nextRoadTex) {
+      nextRoadTex.userData = nextRoadTex.userData || {};
+      nextRoadTex.userData._ieOnReady = nextRoadTex.userData._ieOnReady || [];
+      nextRoadTex.userData._ieOnReady.push((loadedTex) => {
+        if (this._roadSwapToken !== swapToken) return;
+        this.roadTexture = loadedTex;
+        this.roadMat.map = loadedTex;
+        this.roadMat.needsUpdate = true;
+      });
+    }
 
     const roadStem = (theme.roadAsset || '').split('/').pop().replace(/\.webp$/i, '');
     const pbr = this.pbrManifest?.[roadStem] || null;

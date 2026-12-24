@@ -102,11 +102,21 @@ export function loadTexture3D(url, options = {}) {
     t.needsUpdate = true;
   };
 
+  const markReady = (t) => {
+    t.userData = t.userData || {};
+    t.userData._ieReady = true;
+    applyProps(t);
+    if (Array.isArray(t.userData._ieOnReady)) {
+      const cbs = t.userData._ieOnReady.splice(0);
+      for (const cb of cbs) { try { cb(t); } catch {} }
+    }
+  };
+
   const cleanTexUrl = String(url).replace(/^\.\//, '');
   const initialTexUrl = assetStreamer.blobUrls?.get(cleanTexUrl) || url;
   const tex = texLoader.load(
     initialTexUrl,
-    (t) => applyProps(t),
+    (t) => markReady(t),
     undefined,
     () => {
       if (assetStreamer.isRemote(url)) {
@@ -116,7 +126,7 @@ export function loadTexture3D(url, options = {}) {
           img.crossOrigin = 'anonymous';
           img.onload = () => {
             tex.image = img;
-            applyProps(tex);
+            markReady(tex);
           };
           img.src = blobUrl;
         }).catch(() => {});
