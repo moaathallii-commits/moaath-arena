@@ -47,13 +47,17 @@ export class Hangar3D {
       this.camera.lookAt(0, 0.62, 0);
     }
 
-    // Pro 3-Point Studio Lighting (Key + Warm Fill + Cyan Back Rim)
-    this.scene.add(new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 1.25));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.85);
+    // v4.7.1: Enhanced 4-Point Studio Lighting (reveals dark metallic drones & side weapons crisply!)
+    this.scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.58));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.15);
     keyLight.position.set(5, 10, 7);
     this.scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.15);
+    const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.95);
+    fillLight.position.set(0, 4.5, 8.5);
+    this.scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.55);
     rimLight.position.set(-6, 5, -6);
     this.scene.add(rimLight);
 
@@ -250,7 +254,7 @@ export class Hangar3D {
       this._preloadingSwap = true;
       Promise.race([
         modelLoader.preloadLoadout(eqNext),
-        new Promise((r) => setTimeout(r, 280))
+        new Promise((r) => setTimeout(r, 2400))
       ]).finally(() => {
         this._preloadingSwap = false;
         applyNow();
@@ -742,7 +746,7 @@ export class Hangar3D {
       if (this.rig.droneGroup) {
         const isDroneTab = this.fireEnabled && (this.focusSlot === 'drone');
         const dRad = isDroneTab ? 1.15 : (this.fireEnabled ? 1.45 : 1.72);
-        const dBaseY = isDroneTab ? 2.38 : 2.18;
+        const dBaseY = isDroneTab ? 2.64 : 2.36;
         const dX = isDroneTab ? Math.sin(this.phase * 1.6) * dRad : Math.cos(this.phase * 2.1) * dRad;
         this.rig.droneGroup.position.set(dX, dBaseY + Math.sin(this.phase * 3.8) * 0.12, this.fireEnabled ? -0.45 : -0.1);
         if (this.rig.droneRig) animateDrone3D(this.rig.droneRig, dt, this.phase);

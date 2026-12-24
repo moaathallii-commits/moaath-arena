@@ -336,7 +336,7 @@ export class Game3D {
     // Player state
     this.playerRig = null;
     this.loadout = null;
-    this.px = 0; this.targetPx = 0; this.pz = 3.8; this.basePz = 3.8;
+    this.px = 0; this.targetPx = 0; this.pz = 4.6; this.basePz = 4.6; this._bossCamBlend = 0;
     this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
     this.hp = 200; this.maxHp = 200; this.openingShield = 0;
     this.nitro = 50; this.maxNitro = 100; this.nitroActive = false;
@@ -697,6 +697,7 @@ export class Game3D {
     preloadOverchargeSprite(getCarOverchargeProfile(car).ocKey);
 
     this.playerRig = buildPlayerRig3D(this.loadout, this.quality.pointLights);
+    this.playerRig.root.scale.setScalar(0.84); // v4.7.1: 16% sleeker combat scale for wider road maneuvering!
     this.entityGroup.add(this.playerRig.root);
     this.px = 0; this.targetPx = 0; this.pz = 14.5; // Starts behind camera for Roll-In!
     this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
@@ -1698,11 +1699,21 @@ export class Game3D {
   _addFloat3D(x, y, z, text, color = '#facc15', forceLtr = false) {
     if (this.victoryCelebTimer > 0) return;
     if (this.floatingTexts.length > 14) this.floatingTexts.shift();
-    let yOff = y;
+    let yOff = (Math.abs(z - this.pz) < 3.6) ? Math.max(y, 2.85) : y;
     for (let i = 0; i < this.floatingTexts.length; i++) {
       const f = this.floatingTexts[i];
       if (f.text === text && f.life > 0.60) return;
-      if (Math.abs(f.x - x) < 4.0 && Math.abs(f.z - z) < 5.2 && Math.abs(f.y - yOff) < 0.95) yOff += 0.98;
+    }
+    for (let pass = 0; pass < 6; pass++) {
+      let bumped = false;
+      for (let i = 0; i < this.floatingTexts.length; i++) {
+        const f = this.floatingTexts[i];
+        if (Math.abs(f.x - x) < 6.5 && Math.abs(f.z - z) < 7.0 && Math.abs(f.y - yOff) < 1.38) {
+          yOff = f.y + 1.42;
+          bumped = true;
+        }
+      }
+      if (!bumped) break;
     }
     this.floatingTexts.push({ x, y: yOff, z, text, color, forceLtr, life: 0.85 });
   }
@@ -2982,8 +2993,12 @@ export class Game3D {
       shakeY = (Math.random() - 0.5) * m * 0.55;
       shakeZ = (this.shakeDirZ || 0) * m * 0.40;
     }
-    this.camera.position.set(this._camBaseX + shakeX, 18.2 + shakeY, 22.8 + shakeZ);
-    this.camera.lookAt(this._camBaseX * 0.72, 0.4, -7.5);
+    // v4.7.1: Dynamic Boss Camera Zoom-Out for ~45% larger tactical dodge arena!
+    const wantBossCam = (this.boss?.active && !this.isPrologue) ? 1 : 0;
+    this._bossCamBlend = (this._bossCamBlend || 0) + (wantBossCam - (this._bossCamBlend || 0)) * Math.min(1, 2.2 * dt);
+    const bCam = this._bossCamBlend;
+    this.camera.position.set(this._camBaseX + shakeX, 18.2 + bCam * 2.6 + shakeY, 22.8 + bCam * 3.6 + shakeZ);
+    this.camera.lookAt(this._camBaseX * 0.72, 0.4, -7.5 - bCam * 1.8);
     this.camera.rotation.z = 0;
 
     // v3.6.0 (#360): Metallic guardrail scrape sparks when rubbing barriers
@@ -3314,7 +3329,7 @@ export class Game3D {
         // Live Volumetric Flamethrower Stream (Standard Flame #12 & VIP Twin Dragon Flame #5!)
         this.priCd -= dt;
         if (this.priCd <= 0) {
-          this.priCd = 1 / (14.5 * rateMult);
+          this.priCd = 1 / (10.0 * rateMult);
           const puffDmg = (cStats.dps * cmdDmgMult) / 9.5;
           const jetCnt = Math.max(prof.wideFlame ? 2 : 1, pEvo.flameJets);
           const jets = jetCnt >= 3 ? [-0.58, 0, 0.58] : (jetCnt === 2 ? [-0.42, 0.42] : [0]);
@@ -3429,7 +3444,7 @@ export class Game3D {
       } else if (sProf.mode === 'flame') {
         this.sideCd -= dt;
         if (this.sideCd <= 0) {
-          this.sideCd = 1 / (7.5 * rateMult);
+          this.sideCd = 1 / (5.2 * rateMult);
           const pDmg = (sStats.dps) / 15;
           for (const pt of this.playerRig.sideLocalPts) {
             this.vfx.spawnFlamePuff({ x: this.px + pt.x, y: pt.y, z: this.pz + pt.z - 0.5, vz: -22, damage: pDmg, maxLife: 0.50, endScale: 2.0 });
@@ -3921,6 +3936,12 @@ export class Game3D {
   _updateBoss(eDt, dt) {
     const b = this.boss;
     if (!b || !b.active) return;
+    if (!b._v471ZAdjusted) {
+      b._v471ZAdjusted = true;
+      const bid = b.cfg?.id || '';
+      const isAirBoss = bid === 'boss_02_twin_heli' || bid === 'boss_06_heavy_gunship' || bid === 'boss_11_sky_mothership';
+      b.targetZ = isAirBoss ? -17.2 : -21.2;
+    }
 
     if (b.introTimer > 0) {
       b.introTimer = Math.max(0, b.introTimer - dt);
@@ -5042,7 +5063,7 @@ export class Game3D {
           }
         }
         // Fair Hitbox (-19% tighter player hurtbox for AAA Sky Force near-miss feel)
-        if (Math.abs(p.x - this.px) < 0.84 && Math.abs(p.z - this.pz) < 1.24) {
+        if (Math.abs(p.x - this.px) < 0.58 && Math.abs(p.z - this.pz) < 0.88) {
           p.active = false; p.mesh.visible = false;
           if (this.armorProfile?.kind === 'magnetic_reflect' && Math.random() < (this.armorProfile.refChance || 0.25)) {
             this.vfx.spawnFriendlyBolt({

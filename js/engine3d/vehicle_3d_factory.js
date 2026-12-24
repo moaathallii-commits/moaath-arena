@@ -859,9 +859,10 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       podMount.add(podFallback);
       sideGroup.add(podMount);
       const isSiegeSide = Boolean(side.isSiege);
-      const sideTargetSz = isSiegeSide
+      const sideBoost = (side.id === 'wpn_side_vip_08' || side.id === 'wpn_side_leg_05') ? 1.15 : 1.0;
+      const sideTargetSz = (isSiegeSide
         ? (sideTier === 'leg' ? 1.72 : (sideTier === 'vip' ? 1.60 : 1.50))
-        : (sideTier === 'leg' ? 2.15 : (sideTier === 'vip' ? 1.98 : 1.82));
+        : (sideTier === 'leg' ? 2.15 : (sideTier === 'vip' ? 1.98 : 1.82))) * sideBoost;
       modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
         targetSize: sideTargetSz,
         baseY: -0.06,
@@ -925,7 +926,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   chassis.add(plateMesh);
 
   // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
-  const priTargetSz = primary?.id === 'wpn_pri_leg_06' ? 1.94 : (priTier === 'leg' ? 1.82 : (priTier === 'vip' ? 1.66 : 1.52));
+  const priTargetSz = primary?.id === 'wpn_pri_leg_06' ? 1.94 : ((primary?.id === 'wpn_pri_siege_vip_01' || primary?.id === 'wpn_pri_siege_vip_02') ? 1.50 : (priTier === 'leg' ? 1.82 : (priTier === 'vip' ? 1.66 : 1.52)));
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
     targetSize: priTargetSz,
     baseY: 0.02,

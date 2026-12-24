@@ -249,7 +249,7 @@ function getFlamePuffTexture() {
 function getWeaponCoreMaterial(weaponId) {
   if (!weaponId || !WEAPON_CORE_SPRITE_PATHS[weaponId]) return null;
   if (_weaponCoreMatCache.has(weaponId)) return _weaponCoreMatCache.get(weaponId);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1.0, alphaTest: 0.05, depthWrite: false, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.84, alphaTest: 0.05, depthWrite: false, side: THREE.DoubleSide });
   mat.userData.ready = false; _weaponCoreMatCache.set(weaponId, mat);
   _spriteTexLoader.load(WEAPON_CORE_SPRITE_PATHS[weaponId], (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true; mat.map = tex; mat.userData.ready = true; mat.needsUpdate = true; }, undefined, () => { mat.userData.ready = false; });
   return mat;
@@ -258,11 +258,11 @@ function getAAAProjectileMaterial(key, tintHex = null) {
   if (!key || !AAA_PROJ_SPRITE_PATHS[key]) return null;
   let baseMat = _aaaMatCache.get(key);
   if (!baseMat) {
-    // NormalBlending preserves crisp dark contrast rims & glowing white cores on bright roads!
+    // v4.7.1: Subtle 0.84 friendly opacity keeps enemy 1.0 projectiles unmistakably clear!
     baseMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 1.0,
+      opacity: 0.84,
       alphaTest: 0.05,
       depthWrite: false,
       side: THREE.DoubleSide
@@ -863,7 +863,7 @@ export class Vfx3D {
 
     // 3E. Pre-allocated Subtle Fading Ribbon Trail Pool (120 slots)
     this._trailsPool = [];
-    const trailGeo = new THREE.PlaneGeometry(0.42, 1.45);
+    const trailGeo = new THREE.PlaneGeometry(0.30, 0.92);
     trailGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 120; i++) {
       const mat = new THREE.MeshBasicMaterial({

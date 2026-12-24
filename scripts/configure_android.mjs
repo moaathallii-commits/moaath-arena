@@ -4,10 +4,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const ANDROID_DIR = path.join(ROOT, 'android');
 const APP_DIR = path.join(ANDROID_DIR, 'app');
-const MIN_VC = 460;
+const MIN_VC = 471;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = envVc >= MIN_VC ? envVc : MIN_VC;
-const VERSION_NAME = (envVc >= MIN_VC && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.6.0';
+const VERSION_NAME = (envVc >= MIN_VC && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '4.7.1';
 const BUILD_FLAVOR = (process.env.BUILD_FLAVOR || 'direct').toLowerCase();
 const APP_NAME = 'تطور لانهائي';
 const SAFE_ADMOB_TEST_ID = 'ca-app-pub-3940256099942544~3347511713';
@@ -122,4 +122,50 @@ if (fs.existsSync(iconSrc)) {
   } catch (err) {
     console.warn('[configure_android] sharp icon resize skipped:', err.message);
   }
+}
+
+
+// v4.7.1: Inject Android Sticky Immersive Mode (hides bottom navigation & status bars during play)
+const mainActPath = path.join(APP_DIR, 'src', 'main', 'java', 'com', 'moaath', 'arena', 'MainActivity.java');
+if (fs.existsSync(mainActPath)) {
+  const immersiveJava = [
+    'package com.moaath.arena;',
+    '',
+    'import android.os.Bundle;',
+    'import android.view.View;',
+    'import androidx.core.view.WindowCompat;',
+    'import androidx.core.view.WindowInsetsCompat;',
+    'import androidx.core.view.WindowInsetsControllerCompat;',
+    'import com.getcapacitor.BridgeActivity;',
+    '',
+    'public class MainActivity extends BridgeActivity {',
+    '    @Override',
+    '    protected void onCreate(Bundle savedInstanceState) {',
+    '        super.onCreate(savedInstanceState);',
+    '        applyImmersiveMode();',
+    '    }',
+    '',
+    '    @Override',
+    '    public void onWindowFocusChanged(boolean hasFocus) {',
+    '        super.onWindowFocusChanged(hasFocus);',
+    '        if (hasFocus) {',
+    '            applyImmersiveMode();',
+    '        }',
+    '    }',
+    '',
+    '    private void applyImmersiveMode() {',
+    '        try {',
+    '            WindowCompat.setDecorFitsSystemWindows(getWindow(), false);',
+    '            View decor = getWindow().getDecorView();',
+    '            WindowInsetsControllerCompat controller = new WindowInsetsControllerCompat(getWindow(), decor);',
+    '            controller.hide(WindowInsetsCompat.Type.systemBars());',
+    '            controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);',
+    '        } catch (Exception ignored) {',
+    '        }',
+    '    }',
+    '}',
+    ''
+  ].join('\n');
+  fs.writeFileSync(mainActPath, immersiveJava, 'utf8');
+  console.log('[configure_android] Enabled Sticky Immersive Mode in MainActivity.java');
 }

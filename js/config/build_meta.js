@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '4.7.0',
-  versionCode: 470,
+  versionName: '4.7.1',
+  versionCode: 471,
   flavor: 'direct',
-  cacheTag: 'ie-v4.7.0-b470',
-  engine: 'three-3d-phase3-trellis360-v470',
-  builtAt: '2026-12-23T11:08:21.000Z'
+  cacheTag: 'ie-v4.7.1-b471',
+  engine: 'three-3d-phase3-trellis360-v471',
+  builtAt: '2026-12-24T01:06:39.000Z'
 });

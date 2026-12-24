@@ -277,6 +277,15 @@ class ModelLoader3D {
     box.getSize(size);
     box.getCenter(center);
 
+    // v4.7.1: Auto-orient any sideways car mesh (X > Z) straight along forward Z axis!
+    if (category === 'cars' && size.x > size.z * 1.15) {
+      clone.rotation.y += Math.PI / 2;
+      orientGroup.updateMatrixWorld(true);
+      box = new THREE.Box3().setFromObject(orientGroup);
+      box.getSize(size);
+      box.getCenter(center);
+    }
+
     // v3.5.1 (#351): Guard against broken flat-card weapon slabs (e.g. wpn_pri_std_08) & tighter horizontal auto-orient
     if (category === 'weapons') {
       const sortedDims = [size.x, size.y, size.z].sort((a, b) => a - b);
@@ -347,6 +356,17 @@ class ModelLoader3D {
     const DRONE_YAW_MAP = {
 
     };
+    // v4.7.1: Pitch, scale & hover-height polish for prominent Legendary Drones
+    const DRONE_TUNE_MAP = {
+      drn_leg_02: { pitchX: 0.34, scaleMult: 0.80, yOff: 0.24 },
+      drn_leg_03: { pitchX: 0.00, scaleMult: 0.84, yOff: 0.22 },
+      drn_leg_06: { pitchX: 0.22, scaleMult: 0.85, yOff: 0.22 }
+    };
+    const drnTune = category === 'drones' ? DRONE_TUNE_MAP[siegeIdNow] : null;
+    if (drnTune) {
+      if (drnTune.pitchX) orientGroup.rotation.x += drnTune.pitchX;
+      if (drnTune.scaleMult) orientGroup.scale.multiplyScalar(drnTune.scaleMult);
+    }
     const baseRotY = Object.prototype.hasOwnProperty.call(SIEGE_YAW_MAP, siegeIdNow)
       ? SIEGE_YAW_MAP[siegeIdNow]
       : (Object.prototype.hasOwnProperty.call(DRONE_YAW_MAP, siegeIdNow)
@@ -379,7 +399,7 @@ class ModelLoader3D {
       });
     }
 
-    wrapper.position.y = specs.baseY || 0;
+    wrapper.position.y = (specs.baseY || 0) + (drnTune?.yOff || 0);
     wrapper.add(orientGroup);
     targetParent.add(wrapper);
 
@@ -421,7 +441,7 @@ class ModelLoader3D {
 
     // Auto-hug symmetrical Side Weapon Pods flush against real GLB car doors (no floating gap!)
     if (Array.isArray(specs.sideMounts) && specs.sideMounts.length) {
-      const flushX = Math.max(0.84, fittedWidth * 0.5 + 0.16);
+      const flushX = Math.max(0.96, fittedWidth * 0.5 + 0.28);
       const flushY = Math.max(0.46, Math.min(0.68, fittedHeight * 0.44));
       for (const sm of specs.sideMounts) {
         if (sm.mount) {

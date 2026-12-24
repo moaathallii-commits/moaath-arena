@@ -136,10 +136,11 @@ export function getCarOverchargeProfile(car) {
 }
 
 const CADENCE_TUNING = Object.freeze({
-  rapid:    { rateMult: 0.44, dmgMult: 2.27, speed: 44, scale: 1.00 }, // Low crisp Lv.1 cadence -> ramps every 5 levels!
-  balanced: { rateMult: 0.34, dmgMult: 2.94, speed: 39, scale: 1.14 }, // Deliberate rhythmic energy shots
-  heavy:    { rateMult: 0.26, dmgMult: 3.85, speed: 35, scale: 1.28 }, // Punchy heavy warheads
-  sniper:   { rateMult: 0.22, dmgMult: 4.55, speed: 52, scale: 1.24 }  // High-impact piercing rail
+  // v4.7.1: Calmer, high-clarity cadence (-35% projectiles) with exact 1:1 per-shot DPS compensation
+  rapid:    { rateMult: 0.29, dmgMult: 3.45, speed: 45, scale: 1.02 },
+  balanced: { rateMult: 0.22, dmgMult: 4.55, speed: 40, scale: 1.15 },
+  heavy:    { rateMult: 0.17, dmgMult: 5.88, speed: 36, scale: 1.28 },
+  sniper:   { rateMult: 0.15, dmgMult: 6.67, speed: 54, scale: 1.24 }
 });
 
 const FAMILY_COLORS = Object.freeze({
@@ -567,11 +568,11 @@ export function getEvolutionTier(level = 1) {
   const auraHex = evoRank === 0 ? evoPalette[0] : evoPalette[1 + ((evoRank - 1) % (evoPalette.length - 1))];
   const auraHexInt = parseInt(auraHex.replace('#', ''), 16);
 
-  // Noticeable Fire-Rate Acceleration every 5 levels (from low Lv.1 baseline!)
-  const rateTable = [1.00, 1.20, 1.42, 1.66, 1.92, 2.15];
+  // v4.7.1: Controlled Fire-Rate Acceleration (smoother FPS & cleaner battlefield at high levels)
+  const rateTable = [1.00, 1.12, 1.24, 1.36, 1.48, 1.60];
   const rateBonus = evoRank < rateTable.length
     ? rateTable[evoRank]
-    : Number(Math.min(2.65, 2.15 + (evoRank - 5) * 0.025).toFixed(3));
+    : Number(Math.min(1.85, 1.60 + (evoRank - 5) * 0.014).toFixed(3));
 
   const compModes = ['core', 'core_evo1', 'core_evo2', 'core_evo3', 'sovereign_core'];
   const label = evoRank === 0 ? 'EVO 0' : ('EVO ' + evoRank + '/25');
@@ -621,9 +622,10 @@ export function getWeaponCombatStats(item, level = 1) {
   const rawDmg = calcScaledPower(item?.stats?.damage || 16, level);
   const rawRate = Number(item?.stats?.fireRate || 4.5);
   const rateBoost = evo.rateBonus || 1.0;
-  const fireRate = Number((rawRate * tune.rateMult * rateBoost).toFixed(2));
-  // Balance per-shot damage gently against rateBoost so every 5-level milestone grants a clean +18%..+25% DPS jump!
-  const perShotDmg = Number((rawDmg * tune.dmgMult * evo.dmgBonus / Math.pow(rateBoost, 0.58)).toFixed(1));
+  const slotCadMult = item?.slot === 'side' ? 0.72 : (item?.slot === 'drone' ? 0.75 : 1.0);
+  const fireRate = Number(Math.max(0.45, rawRate * tune.rateMult * rateBoost * slotCadMult).toFixed(2));
+  // v4.7.1: Exact DPS preservation across all 25 evolution ranks while firing fewer, punchier shots!
+  const perShotDmg = Number(((rawDmg * tune.dmgMult * evo.dmgBonus / Math.pow(rateBoost, 0.32)) / slotCadMult).toFixed(1));
   const dps = Math.round(perShotDmg * fireRate);
   return {
     profile: prof,

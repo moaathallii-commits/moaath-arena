@@ -115,10 +115,10 @@ export const CHAPTER_THEMES_3D = {
     roadAsset: 'assets/roads/road_11_reactor_road.webp', scenery: 'reactor'
   },
   12: {
-    skyColor: 0x1f365c, fogColor: 0x395b8c, fogNear: 54, fogFar: 174,
-    sunColor: 0xfef9c3, sunIntensity: 1.85,
-    hemiSky: 0xbae6fd, hemiGround: 0x1e3a8a, hemiIntensity: 1.18,
-    groundColor: 0x4b70a8, railAccent: 0xfacc15,
+    skyColor: 0x1a2d4d, fogColor: 0x2c4770, fogNear: 54, fogFar: 174,
+    sunColor: 0xfef3c7, sunIntensity: 1.42,
+    hemiSky: 0x93c5fd, hemiGround: 0x1e3a8a, hemiIntensity: 0.92,
+    groundColor: 0x3b598a, railAccent: 0xfacc15,
     roadAsset: 'assets/roads/road_12_sky_bridge.webp', scenery: 'sky_bridge'
   },
   13: {
@@ -1000,7 +1000,7 @@ export class Road3D {
             const tex = loadTexture3D(theme.roadAsset, { repeat: true, repeatX: 1, repeatY: 12 });
             if (!tex || tex.image?.complete) return null;
             return new Promise((resolve) => {
-              const tmr = setTimeout(resolve, 750);
+              const tmr = setTimeout(resolve, 2200);
               const poll = () => {
                 if (tex.image && (tex.image.complete || tex.image.width > 0)) {
                   clearTimeout(tmr);
@@ -1121,7 +1121,7 @@ export class Road3D {
       this.roadMat.roughnessMap = this.roadRoughTex;
       this.roadMat.emissiveMap = this.roadEmissiveTex;
       this.roadMat.emissive = new THREE.Color(this.roadEmissiveTex ? 0xffffff : 0x000000);
-      this.roadMat.emissiveIntensity = this.roadEmissiveTex ? 1.28 : 0.0;
+      this.roadMat.emissiveIntensity = this.roadEmissiveTex ? 0.68 : 0.0;
     } else {
       this.roadNormalTex = null;
       this.roadRoughTex = null;
@@ -1133,10 +1133,22 @@ export class Road3D {
       this.roadMat.emissiveIntensity = 0.0;
     }
 
+    // v4.7.1: Anti-Glare matte road tuning (eliminates specular washout on Sea Bridge, Neon, Volcanic & Golden Sky Bridge!)
+    const antiGlare = sc === 'bridge' || sc === 'neon_city' || sc === 'volcanic' || sc === 'sky_bridge' || sc === 'dam';
     const noisyDark = sc === 'neon_city' || sc === 'reactor' || sc === 'orbital' || chapterNum >= 15;
-    this.roadMat.color.setHex(noisyDark ? 0x6f819c : (sc === 'arctic' ? 0x8ea8bf : 0xcbd5e1));
-    this.roadMat.roughness = this.roadRoughTex ? 1.0 : (noisyDark ? 0.34 : 0.56);
-    this.roadMat.metalness = pbr?.wet ? 0.34 : (noisyDark ? 0.28 : 0.16);
+    if (antiGlare) {
+      this.roadMat.roughnessMap = null;
+      this.roadMat.roughness = 0.88;
+      this.roadMat.metalness = 0.05;
+      this.roadMat.envMapIntensity = 0.20;
+      const agTint = sc === 'sky_bridge' ? 0x7c786e : (sc === 'volcanic' ? 0x6b5c58 : (sc === 'bridge' || sc === 'dam' ? 0x7a90a6 : 0x5c6e8a));
+      this.roadMat.color.setHex(agTint);
+    } else {
+      this.roadMat.color.setHex(noisyDark ? 0x677994 : (sc === 'arctic' ? 0x8ea8bf : 0xbcc7d4));
+      this.roadMat.roughness = this.roadRoughTex ? 0.96 : 0.76;
+      this.roadMat.metalness = pbr?.wet ? 0.14 : 0.08;
+      this.roadMat.envMapIntensity = 0.34;
+    }
     this.roadMat.needsUpdate = true;
 
     this._buildChapterScenery(sc, propDensity);
