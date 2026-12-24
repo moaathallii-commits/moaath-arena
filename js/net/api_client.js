@@ -725,16 +725,23 @@ class ApiClient {
       const ch = Math.ceil((payload.stage || 1) / 7);
       const sub = (((payload.stage || 1) - 1) % 7) + 1;
       const collectedRaw = Math.max(0, Math.floor(Number(payload.roadCoins || 0))) + Math.min(20, Math.max(0, Math.floor(Number(payload.nearMissCoins || 0))));
-      const diffMult = payload.difficulty === 'nightmare' ? 2.10 : (payload.difficulty === 'heroic' ? 1.50 : 1.0);
+      const isCampMode = !payload.mode || payload.mode === 'campaign';
+      const diffMult = isCampMode ? (payload.difficulty === 'nightmare' ? 2.10 : (payload.difficulty === 'heroic' ? 1.50 : 1.0)) : 1.0;
+      const stars = Math.max(0, Math.min(3, Math.floor(Number(payload.stars || 0))));
+      const starMult = (isCampMode && payload.victory) ? (stars >= 3 ? 1.35 : (stars === 2 ? 1.15 : 1.0)) : 1.0;
+      const maxReachedCh = Math.ceil(Math.max(1, Number(p.campaignStage || 1)) / 7);
+      const isOldEasyFarm = (isCampMode && (!payload.difficulty || payload.difficulty === 'normal') && ch < maxReachedCh - 2);
+      const farmMult = isOldEasyFarm ? 0.50 : 1.0;
+      const isFirstClear = (isCampMode && payload.victory && (payload.stage || 1) >= Math.max(1, Number(p.campaignStage || 1)));
       const campaignRoadCap = Math.round((22 + ch * 14) * diffMult);
       const collected = Math.min(collectedRaw, campaignRoadCap);
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
-      let stageClearBonus = payload.victory ? Math.round((12 + (ch - 1) * 6 + (sub - 1) * 1.5) * diffMult) : 0;
-      let roadAwarded = payload.victory ? collected : Math.floor(collected * keepRatio);
+      let stageClearBonus = payload.victory ? Math.round((24 + (ch - 1) * 8 + (sub - 1) * 2) * diffMult * (isFirstClear ? 2.0 : 1.0) * starMult * farmMult) : 0;
+      let roadAwarded = payload.victory ? Math.round(collected * starMult * farmMult) : Math.floor(collected * keepRatio * farmMult);
       let leagueGain = payload.victory ? (90 + ch * 18) : 20;
       let clanDmgAdd = payload.victory ? 450 : 120;
       if (payload.mode === 'endless') {
-        stageClearBonus = Math.min(200, Math.round((Math.min(Number(payload.meters || 0), 60000) / 1000) * ENDLESS_CONFIG.coinsPerKm));
+        stageClearBonus = Math.min(500, Math.round((Math.min(Number(payload.meters || 0), 80000) / 1000) * ENDLESS_CONFIG.coinsPerKm));
         roadAwarded = Math.min(ENDLESS_CONFIG.maxRoadCoinsCap, collectedRaw);
         leagueGain = Math.round((Number(payload.meters || 0) / 100) * ENDLESS_CONFIG.leagueScorePer100m) + (payload.endlessBossKills || 0) * 180;
         clanDmgAdd = Math.max(300, Math.round(Number(payload.meters || 0) * 0.45));
@@ -760,12 +767,13 @@ class ApiClient {
       if (p.clanId) this._bumpLocalClanDamage(p.clanId, clanDmgAdd);
       let firstBossBonus = 0;
       if (payload.victory && payload.bossDefeated && payload.bossId && !p.firstBossKills[payload.bossId]) {
-        firstBossBonus = 55 + (ch - 1) * 15;
+        firstBossBonus = 120 + (ch - 1) * 45;
         p.firstBossKills[payload.bossId] = Date.now();
       }
       if (payload.mode === 'endless' && (payload.endlessBossKills || 0) > 0) {
-        const bk = Math.min(20, Math.floor(Number(payload.endlessBossKills || 0)));
-        firstBossBonus += Math.round(50 * ((bk * (bk + 1)) / 2));
+        const maxBk = Math.min(20, Math.floor(Math.max(0, Number(payload.meters || 0)) / 4800));
+        const bk = Math.min(maxBk, Math.floor(Number(payload.endlessBossKills || 0)));
+        if (bk > 0) firstBossBonus += Math.round(bk * 50 + 15 * ((bk * (bk - 1)) / 2));
       }
       let medalBonus = 0;
       const newMedalsEarned = [];

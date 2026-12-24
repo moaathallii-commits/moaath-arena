@@ -83,11 +83,30 @@ export class AppUI {
         }).catch(() => {});
       }
     };
+    // v4.8.1: P1 Auto-Pause battle immediately on Android system dialogs (low battery / calls / app switch)
+    const triggerAutoPause = () => {
+      try {
+        const gScreen = document.getElementById('screen-game');
+        const pBtn = document.getElementById('btn-hud-pause');
+        const pModal = document.getElementById('modal-pause') || document.getElementById('pause-modal');
+        const alreadyPaused = pModal && !pModal.classList.contains('hidden');
+        if (gScreen && !gScreen.classList.contains('hidden') && !alreadyPaused && pBtn) {
+          pBtn.click();
+        }
+      } catch {}
+    };
+    window.addEventListener('blur', triggerAutoPause);
     window.addEventListener('focus', () => triggerResumeSync(false));
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) triggerResumeSync(true); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) triggerAutoPause();
+      else triggerResumeSync(true);
+    });
     const capApp = window.Capacitor?.Plugins?.App;
     if (capApp?.addListener) {
-      capApp.addListener('appStateChange', (st) => { if (st?.isActive) triggerResumeSync(true); });
+      capApp.addListener('appStateChange', (st) => {
+        if (st?.isActive) triggerResumeSync(true);
+        else triggerAutoPause();
+      });
     }
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {

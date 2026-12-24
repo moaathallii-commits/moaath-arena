@@ -15,9 +15,11 @@ export function getUltCooldownForCast(castIndex) {
 
 export function calcCommanderUpgradeCost(tier, currentStrikeLevel) {
   const base = tier === 'leg' ? 110 : tier === 'vip' ? 60 : 30;
+  const cap = tier === 'leg' ? 1350 : tier === 'vip' ? 850 : 450;
   const lv = Math.max(1, Math.floor(Number(currentStrikeLevel) || 1));
-  const d = lv - 1;
-  return Math.round(base * (1 + 0.22 * d + 0.012 * d * d));
+  const d = Math.min(29, lv - 1);
+  if (d >= 29) return cap;
+  return Math.round(base + (cap - base) * Math.pow(d / 29, 1.55));
 }
 
 export function getStrikeVisualTier(strikeLevel) {
@@ -60,9 +62,9 @@ export function registerAll7Commanders() {
       avatar: 'assets/commanders/avatars/av_cmd_02.webp',
       strikeSprites: ['assets/commanders/strikes/stk_02_t1.webp', 'assets/commanders/strikes/stk_02_t2.webp', 'assets/commanders/strikes/stk_02_t3.webp'],
       coinPrice: 0, directPriceUsd: 0, directPriceSyp: 0,
-      passive: { magnetMult: 1.15, selfRepairPerSec: 1.8 },
-      passiveChipsAr: ['+15% مغناطيس', 'إصلاح ذاتي'],
-      passiveChipsEn: ['+15% Magnet', 'Self-Repair'],
+      passive: { magnetMult: 1.15, dmgResistPct: 0.12 },
+      passiveChipsAr: ['+15% مغناطيس', '+12% مقاومة ضرر'],
+      passiveChipsEn: ['+15% Magnet', '+12% DMG Resist'],
       ultimateType: 'emp_dome',
       ultimateNameAr: 'قبة الـ EMP الواقية', ultimateNameEn: 'Protective EMP Dome',
       ultimateBaseDamage: 185, ultimateDurationSec: 4.5, accentColor: '#38bdf8'

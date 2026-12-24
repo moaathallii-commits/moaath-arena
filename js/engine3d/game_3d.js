@@ -301,7 +301,7 @@ export class Game3D {
     this.scene.add(this.sunLight);
 
     // v3.1.0 (#310): Dedicated Back Rim Light separates metallic car & boss silhouettes from road
-    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 1.18);
+    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 1.55);
     this.rimLight.position.set(0, 14, -28);
     this.scene.add(this.rimLight);
 
@@ -788,7 +788,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 900))]);
+    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, preBossId), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 2600))]);
     this._clearEntities();
     this.resize();
 
@@ -1683,6 +1683,23 @@ export class Game3D {
     const cur = Math.round((this.roadCoins || 0) + (this.nearMissCoins || 0)) + (includeInFlight ? this._getInFlightCoinValue() : 0);
     return Math.max(0, cap - cur);
   }
+  _getPacedCoinAllowance(isBossOrFinal = false) {
+    const cap = Math.max(1, this._getRoadCoinsCap());
+    const spent = Math.round((this.roadCoins || 0) + (this.nearMissCoins || 0)) + this._getInFlightCoinValue();
+    const totalRem = Math.max(0, cap - spent);
+    if (totalRem <= 0) return 0;
+    if (isBossOrFinal) return totalRem;
+    if (this.runMode === 'endless' || this.runMode === 'skill_league') {
+      const progE = Math.min(1, (this.meters || 0) / 18000);
+      return Math.max(0, Math.min(totalRem, Math.floor(cap * (0.08 + progE * 0.92)) - spent));
+    }
+    if (this.runMode === 'raid') {
+      return Math.max(0, Math.min(totalRem, Math.floor(cap * 0.78) - spent));
+    }
+    const prog = Math.min(1, (this.meters || 0) / Math.max(1, this.targetMeters || 1));
+    const maxShare = this.bossId ? (0.04 + prog * 0.76) : (0.04 + prog * 0.96);
+    return Math.max(0, Math.min(totalRem, Math.floor(cap * maxShare) - spent));
+  }
   _addRoadCoins(amount) {
     const rem = this._getRemainingCoinBudget(false);
     if (rem <= 0) return;
@@ -2080,13 +2097,16 @@ export class Game3D {
 
     const isRaidMode = this.runMode === 'raid';
     const isEndlessMode = this.runMode === 'endless' || this.runMode === 'skill_league';
+    // v4.8.1: Fix Boss HP double-scaling (true 60-75s epic showdowns across all 25 chapters!)
+    const chN = Math.max(1, Number(this.chapterCfg?.chapter || 1));
+    const campBossScale = 3.20 + (chN - 1) * 0.08;
     const scale = this.isPrologue
       ? 1.8
       : (isRaidMode
-        ? 1.95
+        ? 2.25
         : (isEndlessMode
-          ? (2.2 + this.endlessBossKills * 1.55)
-          : Math.max(2.0, (this.chapterCfg?.hpScale || 1) * 1.98)));
+          ? (2.8 + this.endlessBossKills * 1.35)
+          : campBossScale));
     const diffBossHp = this.runMode === 'campaign' ? (this.diffCfg?.hpMult || 1.0) : 1.0;
     const maxHp = this.isPrologue ? 8500 : Math.round((cfg.baseHp || 1350) * scale * diffBossHp);
     const tHp = Math.round(maxHp * 0.28);
@@ -2346,28 +2366,28 @@ export class Game3D {
       const shGain = e.eliteSpec?.shards || 2;
       addCardShards(shGain);
       this._spawnPowerup3D(e.x, e.z, 'crate');
-      this._spawnCoinFountain3D(e.x, e.z, 6);
+      const allow5 = this._getPacedCoinAllowance(false);
+      if (allow5 > 0) this._spawnCoinFountain3D(e.x, e.z, Math.min(allow5, 4));
       const isArSh = document.documentElement.lang !== 'en';
       this._addFloat3D(e.x, 2.5, e.z, isArSh ? ('\ud83d\udc8e +' + shGain + ' \u0634\u0638\u0627\u064a\u0627 \u0646\u062e\u0628\u0629 5\u2605!') : ('\ud83d\udc8e +' + shGain + ' APEX SHARDS!'), '#facc15', false);
     } else if (e.eliteStars === 4) {
-      this._spawnCoinFountain3D(e.x, e.z, 4);
+      const allow4 = this._getPacedCoinAllowance(false);
+      if (allow4 > 0) this._spawnCoinFountain3D(e.x, e.z, Math.min(allow4, 3));
       this._spawnPowerup3D(e.x + 0.5, e.z, Math.random() < 0.5 ? 'nitro' : 'magnet');
     } else if (e.lootCarrier) {
       this._spawnPowerup3D(e.x, e.z, 'crate');
     } else if (e.coins > 0) {
-      const remCap = this._getRemainingCoinBudget(true);
-      if (remCap > 0) {
-        const cap = Math.max(1, this._getRoadCoinsCap());
+      // v4.8.1: Strict distance-paced coin drops across full stage (zero premature MAX excess!)
+      const allowNow = this._getPacedCoinAllowance(false);
+      if (allowNow > 0) {
         const prog = (this.runMode === 'endless' || this.runMode === 'skill_league')
           ? 0.5
           : Math.min(1, this.meters / Math.max(1, this.targetMeters));
-        const earnedNow = cap - remCap;
-        const expectedByNow = cap * (prog * 0.84 + 0.04);
-        let dropChance = (e.armored || e.airborne) ? 0.28 : 0.14;
-        if (earnedNow > expectedByNow + 2) dropChance = 0.04;
-        else if (prog > 0.78 && earnedNow < cap * 0.70) dropChance = 0.48;
+        let dropChance = (e.armored || e.airborne) ? 0.24 : 0.12;
+        if (prog > 0.78 && allowNow >= 6) dropChance = 0.62;
+        else if (allowNow >= 4) dropChance = Math.max(dropChance, 0.34);
         if (Math.random() < dropChance) {
-          const dropVal = Math.min(remCap, (e.armored || e.airborne) ? 2 : 1);
+          const dropVal = Math.min(allowNow, (prog > 0.80 && allowNow >= 4) ? 3 : ((e.armored || e.airborne) ? 2 : 1));
           this._spawnCoinFountain3D(e.x, e.z, dropVal);
         }
       }
@@ -2390,17 +2410,19 @@ export class Game3D {
     disposeDisposable(this.boss.rig.root);
     this.entityGroup.remove(this.boss.rig.root);
     this.bossDefeated = true;
-    this._addRoadCoins(6);
     this.vfx.spawnExplosion(bx, 1.6, bz, 0xf59e0b, true);
     this.vfx.spawnExplosion(bx - 2.0, 1.4, bz + 0.8, 0xfacc15, true);
     this.vfx.spawnExplosion(bx + 2.0, 1.4, bz + 0.8, 0xf97316, true);
     this.road.addScorchMark(bx, bz, 6.2);
-    if (!this.isPrologue) this._spawnCoinFountain3D(bx, bz, 6);
+    if (!this.isPrologue) {
+      const bossRemCoins = this._getPacedCoinAllowance(true);
+      if (bossRemCoins > 0) this._spawnCoinFountain3D(bx, bz, bossRemCoins);
+    }
     audio.playExplosion(true);
     haptics.heavy();
     if (this.runMode === 'endless' || this.runMode === 'skill_league') {
       this.endlessBossKills += 1;
-      const stepReward = this.endlessBossKills * (ENDLESS_CONFIG.bossRewardStepCoins || 50);
+      const stepReward = (ENDLESS_CONFIG.bossKillBonusCoins || 50) + (this.endlessBossKills - 1) * (ENDLESS_CONFIG.bossRewardStepCoins || 15);
       this.endlessBossBonusCoins = (this.endlessBossBonusCoins || 0) + stepReward;
       this.bossSpawned = false;
       this.bossWarningFired = false;
@@ -2911,6 +2933,7 @@ export class Game3D {
           const chBoss = IE_REGISTRY.getChapterSafe(this.endlessBiomeIdx)?.bossId || 'boss_01_juggernaut';
           this.bossId = chBoss;
           this.bossWarningFired = true;
+          modelLoader.preload('bosses', chBoss).catch(() => {});
           audio.playBossWarning();
           audio.playAnnouncer('boss');
           bus.emit('boss:warning', { boss: IE_REGISTRY.getBossSafe(chBoss) });
@@ -2922,6 +2945,7 @@ export class Game3D {
       } else {
         if (this.bossId && !this.bossWarningFired && this.meters >= this.targetMeters * 0.86) {
           this.bossWarningFired = true;
+          modelLoader.preload('bosses', this.bossId).catch(() => {});
           audio.playBossWarning();
           audio.playAnnouncer('boss');
           if (!this.isPrologue) bus.emit('comms:show', { commander: this.loadout.commander, text: t('commsBossAlert') });
@@ -4747,6 +4771,9 @@ export class Game3D {
     this._setHitCounter = 0;
 
     const isAr = document.documentElement.lang !== 'en';
+    const _nowSet = performance.now();
+    const _showSetFloat = (_nowSet - (this._lastSetFloatAt || 0)) >= 10000;
+    const _emitSetFloat = (fx, fy, fz, ftxt, fcol) => { if (_showSetFloat) { this._lastSetFloatAt = _nowSet; this._addFloat3D(fx, fy, fz, ftxt, fcol, false); } };
     const procDmg = Math.max(45, Math.round(baseDmg * 1.85));
     const colHex = parseInt(String(pSet.color || '#facc15').replace('#', ''), 16);
 
@@ -4756,7 +4783,7 @@ export class Game3D {
       this.vfx.spawnImpactRing(hx, hy, hz, 0x22d3ee, 2.8);
       this._triggerChainLightning(hx, hz, null, procDmg, 3, 0x22d3ee);
       if (this.boss?.active) this._damageBossSplash(procDmg * 0.75, 0x22d3ee);
-      this._addFloat3D(hx, 2.5, hz, isAr ? '\u26a1 \u0635\u0627\u0639\u0642\u0629 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\u26a1 VOLT 4/4 THUNDER!', '#22d3ee', false);
+      _emitSetFloat(hx, 2.5, hz, isAr ? '\u26a1 \u0635\u0627\u0639\u0642\u0629 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\u26a1 VOLT 4/4 THUNDER!', '#22d3ee');
     } else if (pSet.id === 'fire') {
       this.vfx.spawnExplosion(hx, hy, hz, 0xf97316, true);
       this.vfx.spawnImpactRing(hx, hy, hz, 0xf97316, 3.4);
@@ -4769,7 +4796,7 @@ export class Game3D {
         }
       }
       if (this.boss?.active) this._damageBossSplash(procDmg * 0.72, 0xf97316);
-      this._addFloat3D(hx, 2.5, hz, isAr ? '\ud83d\udd25 \u062c\u062d\u064a\u0645 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\ud83d\udd25 FIRE 4/4 NOVA!', '#f97316', false);
+      _emitSetFloat(hx, 2.5, hz, isAr ? '\ud83d\udd25 \u062c\u062d\u064a\u0645 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\ud83d\udd25 FIRE 4/4 NOVA!', '#f97316');
     } else if (pSet.id === 'cryo') {
       this.vfx.spawnImpactRing(hx, hy, hz, 0x38bdf8, 3.4);
       this.vfx.spawnSplitShards(hx, hy, hz, 4, Math.round(procDmg * 0.45), 0x38bdf8, 'proj_02_cryo_comet', 0.45, false);
@@ -4780,7 +4807,7 @@ export class Game3D {
           if (oe.hp <= 0) this._killEnemy(oe, false);
         }
       }
-      this._addFloat3D(hx, 2.5, hz, isAr ? '\u2744 \u0635\u0642\u064a\u0639 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\u2744 CRYO 4/4 NOVA!', '#38bdf8', false);
+      _emitSetFloat(hx, 2.5, hz, isAr ? '\u2744 \u0635\u0642\u064a\u0639 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\u2744 CRYO 4/4 NOVA!', '#38bdf8');
     } else if (pSet.id === 'void') {
       this.vfx.spawnImpactRing(hx, hy, hz, 0xc084fc, 3.6);
       for (const ep of this.vfx.projectiles) {
@@ -4793,7 +4820,7 @@ export class Game3D {
           if (oe.hp <= 0) this._killEnemy(oe, false);
         }
       }
-      this._addFloat3D(hx, 2.5, hz, isAr ? '\ud83c\udf00 \u062c\u0627\u0630\u0628\u064a\u0629 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\ud83c\udf00 VOID 4/4 CRUSH!', '#c084fc', false);
+      _emitSetFloat(hx, 2.5, hz, isAr ? '\ud83c\udf00 \u062c\u0627\u0630\u0628\u064a\u0629 \u0627\u0644\u0637\u0642\u0645 4/4!' : '\ud83c\udf00 VOID 4/4 CRUSH!', '#c084fc');
     } else {
       // Omega 4/4 Surge
       this.nitro = Math.min(this.maxNitro, this.nitro + 8);
@@ -4808,7 +4835,7 @@ export class Game3D {
           }
         }
       }
-      this._addFloat3D(this.px, 2.45, this.pz, isAr ? '\ud83d\udc51 \u0637\u0642\u0645 \u0623\u0648\u0645\u064a\u063a\u0627 4/4 (+8 \u062a\u0648\u0631\u0628\u0648)' : '\ud83d\udc51 OMEGA 4/4 (+8 TURBO)', '#facc15', false);
+      _emitSetFloat(this.px, 2.45, this.pz, isAr ? '\ud83d\udc51 \u0637\u0642\u0645 \u0623\u0648\u0645\u064a\u063a\u0627 4/4 (+8 \u062a\u0648\u0631\u0628\u0648)' : '\ud83d\udc51 OMEGA 4/4 (+8 TURBO)', '#facc15');
     }
     audio.playCombo(7);
   }
@@ -5382,12 +5409,18 @@ export class Game3D {
         const usedScreenPts = [];
         for (const ft of this.floatingTexts) {
           this._projVec.set(ft.x, ft.y, ft.z).project(this.camera);
+          // v4.8.1: True 2D anti-overlap (pushes DOWN when near top dialog safe zone, never stacks on ceiling!)
+          const topSafe = this.boss?.active ? 208 : 168;
+          const botSafe = Math.max(topSafe + 80, this.height - 140);
           const sx = Math.max(66, Math.min(this.width - 66, (this._projVec.x * 0.5 + 0.5) * this.width));
-          let sy = Math.max(138, Math.min(this.height - (this.boss?.active ? 168 : 138), (-this._projVec.y * 0.5 + 0.5) * this.height));
-          for (let tries = 0; tries < 5; tries++) {
-            const clash = usedScreenPts.some((pt) => Math.abs(pt.x - sx) < 255 && Math.abs(pt.y - sy) < 38);
+          let sy = Math.max(topSafe, Math.min(botSafe, (-this._projVec.y * 0.5 + 0.5) * this.height));
+          let pushDir = sy <= topSafe + 42 ? 1 : -1;
+          for (let tries = 0; tries < 8; tries++) {
+            const clash = usedScreenPts.some((pt) => Math.abs(pt.x - sx) < 260 && Math.abs(pt.y - sy) < 38);
             if (!clash) break;
-            sy = Math.max(136, sy - 28);
+            sy += pushDir * 38;
+            if (sy < topSafe) { sy = topSafe; pushDir = 1; }
+            else if (sy > botSafe) { sy = botSafe; pushDir = -1; }
           }
           usedScreenPts.push({ x: sx, y: sy });
           ctx.save();

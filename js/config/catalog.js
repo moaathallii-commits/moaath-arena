@@ -28,11 +28,15 @@ export function getOverchargeSpecs(level = 1) {
   };
 }
 
+export const TIER_MAX_UPGRADE_COST = Object.freeze({ std: 400, vip: 750, leg: 1200 });
+
 export function calcUpgradeCost(tier, currentLevel) {
   const cBase = TIER_BASE_UPGRADE_COST[tier] ?? 18;
+  const cCap = TIER_MAX_UPGRADE_COST[tier] ?? 400;
   const lv = Math.max(1, Math.floor(Number(currentLevel) || 1));
-  const d = lv - 1;
-  return Math.round(cBase * (1 + 0.24 * d + 0.014 * d * d));
+  const d = Math.min(29, lv - 1);
+  if (d >= 29) return cCap;
+  return Math.round(cBase + (cCap - cBase) * Math.pow(d / 29, 1.55));
 }
 
 export function calcScaledPower(baseVal, level) {
@@ -833,40 +837,40 @@ export function registerFullCatalog() {
 
   // 5 Coin Packs
   IE_REGISTRY.setCoinPacks([
-    { id: 'pack_starter', nameAr: 'باقة الانطلاق', nameEn: 'Starter Pack', usd: 1, syp: 150, coins: 150, bonusPct: 0 },
-    { id: 'pack_driver', nameAr: 'باقة السائق', nameEn: 'Driver Pack', usd: 3, syp: 450, coins: 480, bonusPct: 7 },
-    { id: 'pack_pro', nameAr: 'باقة المحترف', nameEn: 'Pro Pack', usd: 5, syp: 750, coins: 825, bonusPct: 10 },
-    { id: 'pack_elite', nameAr: 'باقة النخبة', nameEn: 'Elite Pack', usd: 10, syp: 1500, coins: 1750, bonusPct: 17 },
-    { id: 'pack_legend', nameAr: 'باقة الأسطورة', nameEn: 'Legend Pack', usd: 25, syp: 3750, coins: 4600, bonusPct: 23 }
+    { id: 'pack_starter', nameAr: 'باقة الانطلاق', nameEn: 'Starter Pack', usd: 1,   syp: 140,  coins: 1000,  bonusPct: 0  },
+    { id: 'pack_driver',  nameAr: 'باقة السائق',   nameEn: 'Driver Pack',  usd: 2.5, syp: 350,  coins: 2800,  bonusPct: 12 },
+    { id: 'pack_pro',     nameAr: 'باقة المحترف',  nameEn: 'Pro Pack',     usd: 5,   syp: 700,  coins: 6200,  bonusPct: 24 },
+    { id: 'pack_elite',   nameAr: 'باقة النخبة',   nameEn: 'Elite Pack',   usd: 10,  syp: 1400, coins: 13800, bonusPct: 38 },
+    { id: 'pack_legend',  nameAr: 'باقة الأسطورة', nameEn: 'Legend Pack',  usd: 20,  syp: 2800, coins: 30000, bonusPct: 50 }
   ]);
 
   // Full Phase D1 Campaign Boss Roster: 13 Campaign Bosses + Ch4 Ignis Foundry Warden (14 Unique Showdowns!)
   const bosses = [
-    { id: 'boss_01_juggernaut', nameAr: 'المدمرة المدرعة', nameEn: 'Iron Juggernaut', asset: 'assets/bosses/boss_01_juggernaut.webp', baseHp: 1850, enrageSec: 58, accentColor: '#f59e0b', archetype: 'heavy' },
-      { id: 'boss_02_twin_heli', nameAr: 'المروحية المزدوجة', nameEn: 'Twin Gunship', asset: 'assets/bosses/boss_02_twin_heli.webp', baseHp: 2950, enrageSec: 56, accentColor: '#38bdf8', archetype: 'aerial' },
-      { id: 'boss_03_laser_crawler', nameAr: 'زاحفة الليزر', nameEn: 'Laser Crawler', asset: 'assets/bosses/boss_03_laser_crawler.webp', baseHp: 4200, enrageSec: 54, accentColor: '#a855f7', archetype: 'laser' },
-    { id: 'raid_boss_01_ignis',       nameAr: 'حارس الصهارة إغنيس',    nameEn: 'Ignis Foundry Warden',  asset: 'assets/raid_bosses/raid_boss_01_ignis.webp',  baseHp: 4400,  enrageSec: 54, accentColor: '#f97316', archetype: 'molten', mortar: true },
-    { id: 'boss_04_cryo_plow',        nameAr: 'كاسحة الصقيع',          nameEn: 'Cryo Plow',             asset: 'assets/bosses/boss_04_cryo_plow.webp',        baseHp: 5600,  enrageSec: 52, accentColor: '#22d3ee', archetype: 'cryo' },
-    { id: 'boss_05_drill_rig',        nameAr: 'حفّارة الأنفاق العملاقة',nameEn: 'Colossal Drill Rig',    asset: 'assets/bosses/boss_05_drill_rig.webp',        baseHp: 7200,  enrageSec: 52, accentColor: '#f59e0b', archetype: 'drill',  mortar: true },
-    { id: 'boss_06_heavy_gunship',    nameAr: 'القاذفة الحربية الثقيلة',nameEn: 'Heavy Assault Gunship', asset: 'assets/bosses/boss_06_heavy_gunship.webp',    baseHp: 9200,  enrageSec: 50, accentColor: '#ef4444', archetype: 'aerial', mortar: true },
-    { id: 'boss_07_swamp_mech',       nameAr: 'عملاق المستنقع الآلي',  nameEn: 'Swamp Siege Mech',      asset: 'assets/bosses/boss_07_swamp_mech.webp',       baseHp: 11600, enrageSec: 50, accentColor: '#10b981', archetype: 'heavy',  mortar: true },
-    { id: 'boss_08_hydro_tank',       nameAr: 'الدبابة الهيدروليكية',  nameEn: 'Hydro Fortress Tank',   asset: 'assets/bosses/boss_08_hydro_tank.webp',       baseHp: 14500, enrageSec: 48, accentColor: '#0ea5e9', archetype: 'heavy',  mortar: true },
-    { id: 'boss_09_scrap_rig',        nameAr: 'قاطرة الخردة المدمّرة', nameEn: 'Wasteland Scrap Rig',   asset: 'assets/bosses/boss_09_scrap_rig.webp',        baseHp: 17800, enrageSec: 48, accentColor: '#fb923c', archetype: 'drill',  mortar: true },
-    { id: 'boss_10_isotope_carrier',  nameAr: 'ناقلة النظائر النووية', nameEn: 'Isotope Reactor Rig',   asset: 'assets/bosses/boss_10_isotope_carrier.webp',  baseHp: 21600, enrageSec: 46, accentColor: '#4ade80', archetype: 'laser',  mortar: true },
-    { id: 'boss_11_sky_mothership',   nameAr: 'سفينة السماء الأم',     nameEn: 'Sky Citadel Mothership',asset: 'assets/bosses/boss_11_sky_mothership.webp',   baseHp: 26000, enrageSec: 46, accentColor: '#facc15', archetype: 'aerial', mortar: true },
-    { id: 'boss_12_molten_walker',    nameAr: 'سائر الحمم المنصهرة',   nameEn: 'Molten Rift Walker',    asset: 'assets/bosses/boss_12_molten_walker.webp',    baseHp: 31000, enrageSec: 45, accentColor: '#ef4444', archetype: 'molten', mortar: true },
-    { id: 'boss_13_omega_dreadnought',nameAr: 'البارجة الكونية أوميغا',nameEn: 'Omega Dreadnought',     asset: 'assets/bosses/boss_13_omega_dreadnought.webp',baseHp: 38000, enrageSec: 44, accentColor: '#facc15', archetype: 'omega',  mortar: true },
-    { id: 'boss_14_meteor_crusher',  nameAr: '\u0633\u0627\u062d\u0642 \u0627\u0644\u0646\u064a\u0627\u0632\u0643',             nameEn: 'Meteor Crusher',             asset: 'assets/bosses/boss_14_meteor_crusher.webp',  baseHp: 46000,  enrageSec: 44, accentColor: '#f97316', archetype: 'heavy',  mortar: true },
-    { id: 'boss_15_gravity_weaver',  nameAr: '\u0639\u0646\u0643\u0628\u0648\u062a \u0627\u0644\u062c\u0627\u0630\u0628\u064a\u0629',       nameEn: 'Gravity Weaver',             asset: 'assets/bosses/boss_15_gravity_weaver.webp',  baseHp: 56000,  enrageSec: 44, accentColor: '#c084fc', archetype: 'laser',  mortar: true },
-    { id: 'boss_16_storm_leviathan', nameAr: '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0628\u0644\u0627\u0632\u0645\u0627 \u0627\u0644\u0641\u0627\u0626\u0642\u0629', nameEn: 'Storm Leviathan',    asset: 'assets/bosses/boss_16_storm_leviathan.webp', baseHp: 68000,  enrageSec: 43, accentColor: '#22d3ee', archetype: 'aerial', mortar: true },
-    { id: 'boss_17_void_reaper',     nameAr: '\u062d\u0635\u0651\u0627\u062f \u0627\u0644\u062d\u0637\u0627\u0645 \u0627\u0644\u0643\u0648\u0646\u064a',   nameEn: 'Void Reaper',        asset: 'assets/bosses/boss_17_void_reaper.webp',     baseHp: 82000,  enrageSec: 43, accentColor: '#a855f7', archetype: 'aerial', mortar: true },
-    { id: 'boss_18_solar_colossus',  nameAr: '\u062d\u0627\u0631\u0633 \u0627\u0644\u062a\u0648\u0647\u0651\u062c \u0627\u0644\u0634\u0645\u0633\u064a', nameEn: 'Solar Colossus',     asset: 'assets/bosses/boss_18_solar_colossus.webp',  baseHp: 98000,  enrageSec: 42, accentColor: '#f59e0b', archetype: 'molten', mortar: true },
-    { id: 'boss_19_chrono_behemoth', nameAr: '\u0645\u0641\u062a\u0631\u0633 \u0627\u0644\u0632\u0645\u0646',                     nameEn: 'Chrono Behemoth',            asset: 'assets/bosses/boss_19_chrono_behemoth.webp', baseHp: 118000, enrageSec: 42, accentColor: '#38bdf8', archetype: 'heavy',  mortar: true },
-    { id: 'boss_20_quantum_prism',   nameAr: '\u0645\u0646\u0634\u0648\u0631 \u0627\u0644\u0625\u0628\u0627\u062f\u0629',       nameEn: 'Quantum Prism',              asset: 'assets/bosses/boss_20_quantum_prism.webp',   baseHp: 142000, enrageSec: 41, accentColor: '#e879f9', archetype: 'laser',  mortar: true },
-    { id: 'boss_21_iron_matriarch',  nameAr: '\u0627\u0644\u0623\u0645 \u0627\u0644\u062d\u062f\u064a\u062f\u064a\u0629',       nameEn: 'Iron Matriarch',             asset: 'assets/bosses/boss_21_iron_matriarch.webp',  baseHp: 170000, enrageSec: 41, accentColor: '#ef4444', archetype: 'heavy',  mortar: true },
-    { id: 'boss_22_rift_phantom',    nameAr: '\u0634\u0628\u062d \u0627\u0644\u0635\u062f\u0639',                                   nameEn: 'Rift Phantom',               asset: 'assets/bosses/boss_22_rift_phantom.webp',    baseHp: 205000, enrageSec: 40, accentColor: '#a855f7', archetype: 'aerial', mortar: true },
-    { id: 'boss_23_twin_wardens',    nameAr: '\u062d\u0627\u0631\u0633\u0627 \u0627\u0644\u0639\u0631\u0634 \u0627\u0644\u062a\u0648\u0623\u0645',     nameEn: 'Twin Wardens',       asset: 'assets/bosses/boss_23_twin_wardens.webp',    baseHp: 245000, enrageSec: 40, accentColor: '#facc15', archetype: 'omega',  mortar: true },
-    { id: 'boss_24_rift_emperor',    nameAr: '\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631 \u0627\u0644\u0635\u062f\u0639 \u2014 \u0646\u0648\u0627\u0629 \u0623\u0648\u0645\u064a\u063a\u0627', nameEn: 'Rift Emperor - Omega Core', asset: 'assets/bosses/boss_24_rift_emperor.webp', baseHp: 300000, enrageSec: 39, accentColor: '#fef08a', archetype: 'omega', mortar: true }
+    { id: 'boss_01_juggernaut', nameAr: 'المدمرة المدرعة', nameEn: 'Iron Juggernaut', asset: 'assets/bosses/boss_01_juggernaut.webp', baseHp: 1850, enrageSec: 78, accentColor: '#f59e0b', archetype: 'heavy' },
+      { id: 'boss_02_twin_heli', nameAr: 'المروحية المزدوجة', nameEn: 'Twin Gunship', asset: 'assets/bosses/boss_02_twin_heli.webp', baseHp: 2950, enrageSec: 76, accentColor: '#38bdf8', archetype: 'aerial' },
+      { id: 'boss_03_laser_crawler', nameAr: 'زاحفة الليزر', nameEn: 'Laser Crawler', asset: 'assets/bosses/boss_03_laser_crawler.webp', baseHp: 4200, enrageSec: 74, accentColor: '#a855f7', archetype: 'laser' },
+    { id: 'raid_boss_01_ignis',       nameAr: 'حارس الصهارة إغنيس',    nameEn: 'Ignis Foundry Warden',  asset: 'assets/raid_bosses/raid_boss_01_ignis.webp',  baseHp: 4400,  enrageSec: 74, accentColor: '#f97316', archetype: 'molten', mortar: true },
+    { id: 'boss_04_cryo_plow',        nameAr: 'كاسحة الصقيع',          nameEn: 'Cryo Plow',             asset: 'assets/bosses/boss_04_cryo_plow.webp',        baseHp: 5600,  enrageSec: 72, accentColor: '#22d3ee', archetype: 'cryo' },
+    { id: 'boss_05_drill_rig',        nameAr: 'حفّارة الأنفاق العملاقة',nameEn: 'Colossal Drill Rig',    asset: 'assets/bosses/boss_05_drill_rig.webp',        baseHp: 7200,  enrageSec: 72, accentColor: '#f59e0b', archetype: 'drill',  mortar: true },
+    { id: 'boss_06_heavy_gunship',    nameAr: 'القاذفة الحربية الثقيلة',nameEn: 'Heavy Assault Gunship', asset: 'assets/bosses/boss_06_heavy_gunship.webp',    baseHp: 9200,  enrageSec: 70, accentColor: '#ef4444', archetype: 'aerial', mortar: true },
+    { id: 'boss_07_swamp_mech',       nameAr: 'عملاق المستنقع الآلي',  nameEn: 'Swamp Siege Mech',      asset: 'assets/bosses/boss_07_swamp_mech.webp',       baseHp: 11600, enrageSec: 70, accentColor: '#10b981', archetype: 'heavy',  mortar: true },
+    { id: 'boss_08_hydro_tank',       nameAr: 'الدبابة الهيدروليكية',  nameEn: 'Hydro Fortress Tank',   asset: 'assets/bosses/boss_08_hydro_tank.webp',       baseHp: 14500, enrageSec: 68, accentColor: '#0ea5e9', archetype: 'heavy',  mortar: true },
+    { id: 'boss_09_scrap_rig',        nameAr: 'قاطرة الخردة المدمّرة', nameEn: 'Wasteland Scrap Rig',   asset: 'assets/bosses/boss_09_scrap_rig.webp',        baseHp: 17800, enrageSec: 68, accentColor: '#fb923c', archetype: 'drill',  mortar: true },
+    { id: 'boss_10_isotope_carrier',  nameAr: 'ناقلة النظائر النووية', nameEn: 'Isotope Reactor Rig',   asset: 'assets/bosses/boss_10_isotope_carrier.webp',  baseHp: 21600, enrageSec: 66, accentColor: '#4ade80', archetype: 'laser',  mortar: true },
+    { id: 'boss_11_sky_mothership',   nameAr: 'سفينة السماء الأم',     nameEn: 'Sky Citadel Mothership',asset: 'assets/bosses/boss_11_sky_mothership.webp',   baseHp: 26000, enrageSec: 66, accentColor: '#facc15', archetype: 'aerial', mortar: true },
+    { id: 'boss_12_molten_walker',    nameAr: 'سائر الحمم المنصهرة',   nameEn: 'Molten Rift Walker',    asset: 'assets/bosses/boss_12_molten_walker.webp',    baseHp: 31000, enrageSec: 65, accentColor: '#ef4444', archetype: 'molten', mortar: true },
+    { id: 'boss_13_omega_dreadnought',nameAr: 'البارجة الكونية أوميغا',nameEn: 'Omega Dreadnought',     asset: 'assets/bosses/boss_13_omega_dreadnought.webp',baseHp: 38000, enrageSec: 64, accentColor: '#facc15', archetype: 'omega',  mortar: true },
+    { id: 'boss_14_meteor_crusher',  nameAr: '\u0633\u0627\u062d\u0642 \u0627\u0644\u0646\u064a\u0627\u0632\u0643',             nameEn: 'Meteor Crusher',             asset: 'assets/bosses/boss_14_meteor_crusher.webp',  baseHp: 46000,  enrageSec: 64, accentColor: '#f97316', archetype: 'heavy',  mortar: true },
+    { id: 'boss_15_gravity_weaver',  nameAr: '\u0639\u0646\u0643\u0628\u0648\u062a \u0627\u0644\u062c\u0627\u0630\u0628\u064a\u0629',       nameEn: 'Gravity Weaver',             asset: 'assets/bosses/boss_15_gravity_weaver.webp',  baseHp: 56000,  enrageSec: 64, accentColor: '#c084fc', archetype: 'laser',  mortar: true },
+    { id: 'boss_16_storm_leviathan', nameAr: '\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0628\u0644\u0627\u0632\u0645\u0627 \u0627\u0644\u0641\u0627\u0626\u0642\u0629', nameEn: 'Storm Leviathan',    asset: 'assets/bosses/boss_16_storm_leviathan.webp', baseHp: 68000,  enrageSec: 63, accentColor: '#22d3ee', archetype: 'aerial', mortar: true },
+    { id: 'boss_17_void_reaper',     nameAr: '\u062d\u0635\u0651\u0627\u062f \u0627\u0644\u062d\u0637\u0627\u0645 \u0627\u0644\u0643\u0648\u0646\u064a',   nameEn: 'Void Reaper',        asset: 'assets/bosses/boss_17_void_reaper.webp',     baseHp: 82000,  enrageSec: 63, accentColor: '#a855f7', archetype: 'aerial', mortar: true },
+    { id: 'boss_18_solar_colossus',  nameAr: '\u062d\u0627\u0631\u0633 \u0627\u0644\u062a\u0648\u0647\u0651\u062c \u0627\u0644\u0634\u0645\u0633\u064a', nameEn: 'Solar Colossus',     asset: 'assets/bosses/boss_18_solar_colossus.webp',  baseHp: 98000,  enrageSec: 62, accentColor: '#f59e0b', archetype: 'molten', mortar: true },
+    { id: 'boss_19_chrono_behemoth', nameAr: '\u0645\u0641\u062a\u0631\u0633 \u0627\u0644\u0632\u0645\u0646',                     nameEn: 'Chrono Behemoth',            asset: 'assets/bosses/boss_19_chrono_behemoth.webp', baseHp: 118000, enrageSec: 62, accentColor: '#38bdf8', archetype: 'heavy',  mortar: true },
+    { id: 'boss_20_quantum_prism',   nameAr: '\u0645\u0646\u0634\u0648\u0631 \u0627\u0644\u0625\u0628\u0627\u062f\u0629',       nameEn: 'Quantum Prism',              asset: 'assets/bosses/boss_20_quantum_prism.webp',   baseHp: 142000, enrageSec: 61, accentColor: '#e879f9', archetype: 'laser',  mortar: true },
+    { id: 'boss_21_iron_matriarch',  nameAr: '\u0627\u0644\u0623\u0645 \u0627\u0644\u062d\u062f\u064a\u062f\u064a\u0629',       nameEn: 'Iron Matriarch',             asset: 'assets/bosses/boss_21_iron_matriarch.webp',  baseHp: 170000, enrageSec: 61, accentColor: '#ef4444', archetype: 'heavy',  mortar: true },
+    { id: 'boss_22_rift_phantom',    nameAr: '\u0634\u0628\u062d \u0627\u0644\u0635\u062f\u0639',                                   nameEn: 'Rift Phantom',               asset: 'assets/bosses/boss_22_rift_phantom.webp',    baseHp: 205000, enrageSec: 60, accentColor: '#a855f7', archetype: 'aerial', mortar: true },
+    { id: 'boss_23_twin_wardens',    nameAr: '\u062d\u0627\u0631\u0633\u0627 \u0627\u0644\u0639\u0631\u0634 \u0627\u0644\u062a\u0648\u0623\u0645',     nameEn: 'Twin Wardens',       asset: 'assets/bosses/boss_23_twin_wardens.webp',    baseHp: 245000, enrageSec: 60, accentColor: '#facc15', archetype: 'omega',  mortar: true },
+    { id: 'boss_24_rift_emperor',    nameAr: '\u0625\u0645\u0628\u0631\u0627\u0637\u0648\u0631 \u0627\u0644\u0635\u062f\u0639 \u2014 \u0646\u0648\u0627\u0629 \u0623\u0648\u0645\u064a\u063a\u0627', nameEn: 'Rift Emperor - Omega Core', asset: 'assets/bosses/boss_24_rift_emperor.webp', baseHp: 300000, enrageSec: 59, accentColor: '#fef08a', archetype: 'omega', mortar: true }
   ];
   for (const b of bosses) IE_REGISTRY.registerBoss(b);
     for (const rb of RAID_BOSSES_10) {

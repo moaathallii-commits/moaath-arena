@@ -16,8 +16,8 @@ export const ENDLESS_CONFIG = Object.freeze({
   transitionMeters: 500,
   bossKillHealPct: 0,
   bossKillBonusCoins: 50,
-  bossRewardStepCoins: 50,
-  coinsPerKm: 6,
+  bossRewardStepCoins: 15,
+  coinsPerKm: 8,
   leagueScorePer100m: 10,
   maxRoadCoinsCap: 120
 });

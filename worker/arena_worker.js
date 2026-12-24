@@ -1078,17 +1078,27 @@ async function handleRequest(request, env) {
         raid_boss_09_chrono:      { coins: 490, crate: 'crate_omega',  pts: 1900, dmg: 16500 },
         raid_boss_10_omega:       { coins: 650, crate: 'crate_omega',  pts: 2600, dmg: 22000 }
       };
-      let stageClearBonus = victory ? Math.round(12 + (chapter - 1) * 6 + (subStage - 1) * 1.5) : 0;
-      let maxCollectedCap = Math.round(22 + chapter * 14);
+      // v4.8.1: Fair-but-Hard Economy (Difficulty Mult + Real Chapter Bonus + 3-Star Skill + First Clear 2x + Old-Stage Anti-Farm -50%)
+      const difficulty = String(body.difficulty || 'normal').toLowerCase();
+      const diffMult = (runMode === 'campaign') ? (difficulty === 'nightmare' ? 2.10 : (difficulty === 'heroic' ? 1.50 : 1.0)) : 1.0;
+      const stars = Math.max(0, Math.min(3, Math.floor(Number(body.stars || 0))));
+      const starMult = (runMode === 'campaign' && victory) ? (stars >= 3 ? 1.35 : (stars === 2 ? 1.15 : 1.0)) : 1.0;
+      const maxReachedCh = Math.ceil(Math.max(1, Number(player.campaignStage || 1)) / 7);
+      const isOldEasyFarm = (runMode === 'campaign' && difficulty === 'normal' && chapter < maxReachedCh - 2);
+      const farmMult = isOldEasyFarm ? 0.50 : 1.0;
+      const isFirstClear = (runMode === 'campaign' && victory && stage >= Math.max(1, Number(player.campaignStage || 1)));
+
+      let stageClearBonus = victory ? Math.round((24 + (chapter - 1) * 8 + (subStage - 1) * 2) * diffMult * (isFirstClear ? 2.0 : 1.0) * starMult * farmMult) : 0;
+      let maxCollectedCap = Math.round((22 + chapter * 14) * diffMult);
       if (runMode === 'endless') {
-        stageClearBonus = Math.min(200, Math.round((Math.min(meters, 60000) / 1000) * 6));
+        stageClearBonus = Math.min(500, Math.round((Math.min(meters, 80000) / 1000) * 8));
         maxCollectedCap = 120;
       } else if (runMode === 'raid') {
         const rbDef = raidBossId ? raidTable[raidBossId] : null;
         stageClearBonus = (victory && bossDefeated && rbDef) ? Math.round(rbDef.coins * 0.62) : 0;
         maxCollectedCap = 45;
       } else if (runMode === 'skill_league') {
-        stageClearBonus = Math.min(45, Math.round((Math.min(meters, 60000) / 1000) * 6));
+        stageClearBonus = Math.min(60, Math.round((Math.min(meters, 60000) / 1000) * 6));
         maxCollectedCap = 45;
       }
       const clampedCollected = Math.min(collectedCoinsRaw + Math.min(nearMissCoinsRaw, 20), maxCollectedCap);
@@ -1102,18 +1112,23 @@ async function handleRequest(request, env) {
       const coinMult = (cmdDef?.passive?.coinsMult || 1.0) * (1 + tacticsRank * 0.06);
 
       const keepRatio = Number(liveCfg.defeat_keep_coins_ratio ?? 0.25);
-      const roadAwarded = Math.round((victory ? clampedCollected : Math.floor(clampedCollected * keepRatio)) * coinMult);
+      const roadBase = victory ? Math.round(clampedCollected * starMult * farmMult) : Math.floor(clampedCollected * keepRatio * farmMult);
+      const roadAwarded = Math.round(roadBase * coinMult);
       const stageCoinsAwarded = Math.round(stageClearBonus * coinMult) + roadAwarded;
 
       let firstBossBonus = 0;
       const firstBossKills = { ...(player.firstBossKills || {}) };
       if (victory && bossDefeated && bossId && !firstBossKills[bossId]) {
-        firstBossBonus = 55 + (chapter - 1) * 15;
+        firstBossBonus = 120 + (chapter - 1) * 45;
         firstBossKills[bossId] = Date.now();
       }
       if (runMode === 'endless' && endlessBossKills > 0) {
-        // v4.5.1: Escalating Endless Boss Rewards (+50, +100, +150... = 50 * N*(N+1)/2) outside road cap!
-        firstBossBonus += Math.round(50 * ((endlessBossKills * (endlessBossKills + 1)) / 2));
+        // v4.8.1: Distance-verified linear escalating Endless Boss bonus (50, 65, 80...)
+        const maxAllowedBosses = Math.min(20, Math.floor(Math.max(0, meters) / 4800));
+        const validBosses = Math.min(endlessBossKills, maxAllowedBosses);
+        if (validBosses > 0) {
+          firstBossBonus += Math.round(validBosses * 50 + 15 * ((validBosses * (validBosses - 1)) / 2));
+        }
       }
 
       let medalBonus = 0;

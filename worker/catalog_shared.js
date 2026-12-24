@@ -46,11 +46,11 @@ export const DEFAULT_LIVE_CONFIG = Object.freeze({
 });
 
 export const COIN_PACKS = Object.freeze([
-  { id: 'pack_starter', nameAr: 'باقة الانطلاق', nameEn: 'Starter Pack', usd: 1, syp: 150, coins: 150, bonusPct: 0 },
-  { id: 'pack_driver', nameAr: 'باقة السائق', nameEn: 'Driver Pack', usd: 3, syp: 450, coins: 480, bonusPct: 7 },
-  { id: 'pack_pro', nameAr: 'باقة المحترف', nameEn: 'Pro Pack', usd: 5, syp: 750, coins: 825, bonusPct: 10 },
-  { id: 'pack_elite', nameAr: 'باقة النخبة', nameEn: 'Elite Pack', usd: 10, syp: 1500, coins: 1750, bonusPct: 17 },
-  { id: 'pack_legend', nameAr: 'باقة الأسطورة', nameEn: 'Legend Pack', usd: 25, syp: 3750, coins: 4600, bonusPct: 23 }
+  { id: 'pack_starter', nameAr: 'باقة الانطلاق', nameEn: 'Starter Pack', usd: 1, syp: 140, coins: 1000, bonusPct: 0 },
+  { id: 'pack_driver', nameAr: 'باقة السائق', nameEn: 'Driver Pack', usd: 2.5, syp: 350, coins: 2800, bonusPct: 12 },
+  { id: 'pack_pro', nameAr: 'باقة المحترف', nameEn: 'Pro Pack', usd: 5, syp: 700, coins: 6200, bonusPct: 24 },
+  { id: 'pack_elite', nameAr: 'باقة النخبة', nameEn: 'Elite Pack', usd: 10, syp: 1400, coins: 13800, bonusPct: 38 },
+  { id: 'pack_legend', nameAr: 'باقة الأسطورة', nameEn: 'Legend Pack', usd: 20, syp: 2800, coins: 30000, bonusPct: 50 }
 ]);
 
 export const TIER_BASE_UPGRADE_COST = Object.freeze({
@@ -63,18 +63,24 @@ export const TIER_BASE_UPGRADE_COST = Object.freeze({
  * Quadratic Upgrade Cost Formula (GDD v3.2 FINAL):
  * UpgradeCost(L -> L+1) = round(C_base * (1 + 0.24*(L-1) + 0.014*(L-1)^2))
  */
+export const TIER_MAX_UPGRADE_COST = Object.freeze({ std: 400, vip: 750, leg: 1200 });
+
 export function calcUpgradeCost(tier, currentLevel) {
   const cBase = TIER_BASE_UPGRADE_COST[tier] ?? 18;
+  const cCap = TIER_MAX_UPGRADE_COST[tier] ?? 400;
   const lv = Math.max(1, Math.floor(Number(currentLevel) || 1));
-  const d = lv - 1;
-  return Math.round(cBase * (1 + 0.24 * d + 0.014 * d * d));
+  const d = Math.min(29, lv - 1);
+  if (d >= 29) return cCap;
+  return Math.round(cBase + (cCap - cBase) * Math.pow(d / 29, 1.55));
 }
 
 export function calcCommanderUpgradeCost(tier, currentStrikeLevel) {
   const base = tier === 'leg' ? 110 : tier === 'vip' ? 60 : 30;
+  const cap = tier === 'leg' ? 1350 : tier === 'vip' ? 850 : 450;
   const lv = Math.max(1, Math.floor(Number(currentStrikeLevel) || 1));
-  const d = lv - 1;
-  return Math.round(base * (1 + 0.22 * d + 0.012 * d * d));
+  const d = Math.min(29, lv - 1);
+  if (d >= 29) return cap;
+  return Math.round(base + (cap - base) * Math.pow(d / 29, 1.55));
 }
 
 /**
@@ -297,7 +303,7 @@ export const FULL_COMMANDERS = {
     avatar: 'assets/commanders/avatars/av_cmd_02.webp',
     strikeSprites: ['assets/commanders/strikes/stk_02_t1.webp', 'assets/commanders/strikes/stk_02_t2.webp', 'assets/commanders/strikes/stk_02_t3.webp'],
     coinPrice: 0, directPriceUsd: 0, directPriceSyp: 0, allowCoins: true, allowDirect: false,
-    passive: { magnetMult: 1.15, selfRepairPerSec: 1.8 },
+    passive: { magnetMult: 1.15, dmgResistPct: 0.12 },
     ultimateType: 'emp_dome', ultimateBaseDamage: 185, ultimateDurationSec: 4.5
   },
   cmd_03_saqr: {

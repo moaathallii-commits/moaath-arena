@@ -361,8 +361,8 @@ export class Hangar3D {
       this.rig.chassis.rotation.z = -(swayX - prevX) * 2.2;
 
       const focus = this.focusSlot || 'primary';
-      const allowPri = focus === 'primary' || focus === 'armor';
-      const allowSide = focus === 'side' || focus === 'armor';
+      const allowPri = focus === 'primary';
+      const allowSide = focus === 'side';
       const allowDrone = focus === 'drone';
 
       // Live 31-Car Unique Overcharge Signature Showcase when browsing Cars tab!
