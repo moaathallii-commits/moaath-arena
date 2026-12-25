@@ -952,8 +952,12 @@ class ApiClient {
         p.coins = Math.max(0, (p.coins || 0) - roll.cost + roll.totalCoinsBack);
         p.instantCharges = (p.instantCharges || 0) + (roll.bonusInstant || 0);
         p.bonusCards = roll.nextBonusCards;
+        const _crMap = { crate_bronze: 2, crate_silver: 5, crate_gold: 10, crate_omega: 20 };
+        const mythicShardsGain = _crMap[crateId] || 2;
+        p.mythicShards = getMythicShardsBalance(p) + mythicShardsGain;
+        p.extensions = { ...(p.extensions || {}), mythicShards: p.mythicShards };
         this._savePlayer(p);
-        return { ok: true, offline: true, ...roll, player: p };
+        return { ok: true, offline: true, ...roll, mythicShardsGain, player: p };
       }
     }
 

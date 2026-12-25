@@ -236,7 +236,7 @@ export function getMythicShardsBalance(player) {
   if (!player) return 0;
   if (typeof player.mythicShards === 'number') return Math.max(0, Math.floor(player.mythicShards));
   if (typeof player.extensions?.mythicShards === 'number') return Math.max(0, Math.floor(player.extensions.mythicShards));
-  const cardsSum = Object.values(player.bonusCards || {}).reduce((acc, v) => acc + Math.max(0, Number(v || 0)), 0);
+  const cardsSum = Object.values(player.bonusCards || {}).reduce((acc, v) => acc + Math.max(0, typeof v === 'number' ? v : Number(v?.level || 0)), 0);
   return cardsSum * 5;
 }
 

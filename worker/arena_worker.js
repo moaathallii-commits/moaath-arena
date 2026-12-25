@@ -716,7 +716,7 @@ async function handleRequest(request, env) {
       }
 
       const exts = { ...(player.extensions || {}) };
-      const cardsSum = Object.values(player.bonusCards || {}).reduce((a, b) => a + Math.max(0, Number(b || 0)), 0);
+      const cardsSum = Object.values(player.bonusCards || {}).reduce((a, b) => a + Math.max(0, typeof b === 'number' ? b : Number(b?.level || 0)), 0);
       const shardsHave = typeof player.mythicShards === 'number'
         ? Math.max(0, Math.floor(player.mythicShards))
         : (typeof exts.mythicShards === 'number' ? Math.max(0, Math.floor(exts.mythicShards)) : cardsSum * 5);
@@ -1260,6 +1260,24 @@ async function handleRequest(request, env) {
         nextBonusCards[cid] = { level: Math.min(5, prevLv + 1), unlockedAt: prevC?.unlockedAt || Date.now() };
       }
       const nextCoins = player.coins + totalEarned;
+      let mythicShardsGain = 0;
+      if (runMode === 'raid' && victory && bossDefeated) {
+        mythicShardsGain = 6;
+      } else if (runMode === 'endless' && endlessBossKills > 0) {
+        const maxShBosses = Math.min(20, Math.floor((Math.max(0, meters) + 500) / 4800));
+        const validShBosses = Math.min(endlessBossKills, Math.max(1, maxShBosses));
+        mythicShardsGain = validShBosses * 4;
+      } else if (runMode === 'campaign' && victory && bossDefeated) {
+        mythicShardsGain = 3;
+      }
+      const _prevCardsSum = Object.values(player.bonusCards || {}).reduce((a, b) => a + Math.max(0, typeof b === 'number' ? b : Number(b?.level || 0)), 0);
+      const _curMythShards = typeof player.mythicShards === 'number'
+        ? Math.max(0, Math.floor(player.mythicShards))
+        : (typeof nextExtensions.mythicShards === 'number' ? Math.max(0, Math.floor(nextExtensions.mythicShards)) : _prevCardsSum * 5);
+      const nextMythicShards = _curMythShards + mythicShardsGain;
+      if (mythicShardsGain > 0) {
+        nextExtensions.mythicShards = nextMythicShards;
+      }
       const nextCharges = Math.max(0, player.instantCharges - usedInstantCharges);
 
       const tzOffRun = Number(liveCfg.referral_tz_offset_hours ?? 3);
@@ -1298,8 +1316,12 @@ async function handleRequest(request, env) {
       if (firstBossBonus > 0) await accrueReferralCommission(env, liveCfg, player, firstBossBonus, 'first_boss_bonus');
 
       Object.assign(player, patchObj);
-      return jsonRes({
-        ok: true,
+      if (mythicShardsGain > 0) {
+        await fbPatch(env, `players/${uid}`, { mythicShards: nextMythicShards, extensions: nextExtensions });
+        player.mythicShards = nextMythicShards;
+        player.extensions = nextExtensions;
+      }
+      return jsonRes({ ok: true, mythicShardsGain,
         victory,
         stageClearBonus: Math.round(stageClearBonus * coinMult),
         roadAwarded,
@@ -1619,7 +1641,16 @@ async function handleRequest(request, env) {
       player.coins = nextCoins;
       player.instantCharges = nextCharges;
       player.bonusCards = bonusCards;
-      return jsonRes({ ok: true, crateId, cost: cr.cost, cards, bonusCoins, dupRefundTotal, totalCoinsBack, bonusInstant, player });
+      const crateShardMap = { crate_bronze: 2, crate_silver: 5, crate_gold: 10, crate_omega: 20 };
+      const mythicShardsGain = crateShardMap[String(crateId || '')] || 2;
+      const _crCardsSum = Object.values(player.bonusCards || {}).reduce((a, b) => a + Math.max(0, typeof b === 'number' ? b : Number(b?.level || 0)), 0);
+      const _crCurSh = typeof player.mythicShards === 'number' ? Math.max(0, Math.floor(player.mythicShards)) : (typeof player.extensions?.mythicShards === 'number' ? Math.max(0, Math.floor(player.extensions.mythicShards)) : _crCardsSum * 5);
+      const _crNextSh = _crCurSh + mythicShardsGain;
+      const _crExts = { ...(player.extensions || {}), mythicShards: _crNextSh };
+      await fbPatch(env, `players/${uid}`, { mythicShards: _crNextSh, extensions: _crExts });
+      player.mythicShards = _crNextSh;
+      player.extensions = _crExts;
+      return jsonRes({ ok: true, mythicShardsGain, crateId, cost: cr.cost, cards, bonusCoins, dupRefundTotal, totalCoinsBack, bonusInstant, player });
     }
 
     if (path === '/api/cosmetics/buy' && method === 'POST') {

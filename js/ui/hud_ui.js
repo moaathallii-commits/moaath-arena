@@ -410,6 +410,33 @@ export class HudUI {
    * 3-Star AAA Victory Spectacle with slamming golden stars & rolling coin counter!
    */
   showResult(runRes, serverRes, isRefresh = false) {
+    queueMicrotask(() => {
+      try {
+        const _rm = document.getElementById('modal-result');
+        const _shGain = Math.max(0, Math.floor(Number(serverRes?.mythicShardsGain || 0)));
+        if (!_rm) return;
+        let _shBox = _rm.querySelector('#ie-result-shards-pill');
+        if (_shGain > 0) {
+          if (!_shBox) {
+            _shBox = document.createElement('div');
+            _shBox.id = 'ie-result-shards-pill';
+            _shBox.style.cssText = 'margin:8px auto 6px;padding:7px 14px;border-radius:10px;background:linear-gradient(90deg,rgba(126,34,206,0.38),rgba(234,179,8,0.24));border:1px solid rgba(192,132,252,0.72);color:#fef08a;font-weight:900;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 0 14px rgba(168,85,247,0.45);';
+            const _acts = _rm.querySelector('.result-actions, .modal-actions, .btn-row');
+            const _host = _rm.querySelector('#res-rewards, .result-rewards, .result-breakdown, .modal-card, .modal-box');
+            if (_acts && _acts.parentNode) _acts.parentNode.insertBefore(_shBox, _acts);
+            else if (_host) _host.appendChild(_shBox);
+            else _rm.appendChild(_shBox);
+          }
+          const _isArSh = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
+          _shBox.textContent = _isArSh
+            ? ('🔮 +' + _shGain + ' شظايا سيادية (مختبر الصهر)')
+            : ('🔮 +' + _shGain + ' Sovereign Shards (Fusion Lab)');
+          _shBox.style.display = 'flex';
+        } else if (_shBox) {
+          _shBox.style.display = 'none';
+        }
+      } catch {}
+    });
     if (!this.elResultModal) return;
     const isEndless = runRes.mode === 'endless';
     const isRaid = runRes.mode === 'raid';

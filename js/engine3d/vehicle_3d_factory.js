@@ -509,7 +509,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   const stripeMat = new THREE.MeshStandardMaterial({
     color: pal.stripe,
     emissive: pal.accent,
-    emissiveIntensity: tier === 'leg' ? 0.58 : (tier === 'vip' ? 0.28 : 0.10),
+    emissiveIntensity: (tier === 'mythic' || tier === 'leg') ? 0.78 : (tier === 'vip' ? 0.44 : 0.24),
     metalness: 0.82, roughness: 0.20, envMapIntensity: 1.3
   });
   stripeMat.userData.disposable = true;

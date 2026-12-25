@@ -622,15 +622,23 @@ export class AppUI {
     this.game.onRunEnd = (runRes) => {
       const kmBonus = Math.round((Number(runRes.meters || 0) / 1000) * ENDLESS_CONFIG.coinsPerKm);
       const collected = Math.min(ENDLESS_CONFIG.maxRoadCoinsCap, (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0));
+      const endBk = Math.min(20, Math.floor(Number(runRes.endlessBossKills || 0)));
+      const endBossCoins = endBk > 0 ? Math.round(endBk * 50 + 15 * ((endBk * (endBk - 1)) / 2)) : 0;
       const optimistic = {
         stageClearBonus: kmBonus,
         roadAwarded: collected,
-        firstBossBonus: 0,
+        firstBossBonus: endBossCoins,
+        mythicShardsGain: endBk * 4,
         xpEarned: Math.min(75, 10 + Math.floor(Number(runRes.meters || 0) / 1000) * 8),
-        totalEarned: kmBonus + collected
+        totalEarned: kmBonus + collected + endBossCoins
       };
-      this.hud.showResult(runRes, optimistic);
-      api.submitRun(runRes).catch(() => {});
+      this.hud.showResult(runRes, optimistic, false);
+      api.submitRun(runRes).then((srvRes) => {
+        const resModal = document.getElementById('modal-result');
+        if (srvRes && resModal && !resModal.classList.contains('hidden')) {
+          this.hud.showResult(runRes, { ...optimistic, ...srvRes }, true);
+        }
+      }).catch(() => {});
     };
     try { await this.game.startEndless(api.player, runId); this.hud.show(); }
     finally { this._hideArenaCurtain(); this._launching = false; }
@@ -715,11 +723,17 @@ export class AppUI {
         stageClearBonus: win ? rbCfg.rewardCoins : 0,
         roadAwarded: win ? (runRes.roadCoins || 0) : rewardCoins,
         firstBossBonus: 0,
+        mythicShardsGain: win ? 6 : 0,
         xpEarned: win ? 75 : 20,
         totalEarned: win ? (rbCfg.rewardCoins + (runRes.roadCoins || 0)) : rewardCoins
       };
-      this.hud.showResult(runRes, optimistic);
-      api.submitRun(runRes).catch(() => {});
+      this.hud.showResult(runRes, optimistic, false);
+      api.submitRun(runRes).then((srvRes) => {
+        const resModal = document.getElementById('modal-result');
+        if (srvRes && resModal && !resModal.classList.contains('hidden')) {
+          this.hud.showResult(runRes, { ...optimistic, ...srvRes }, true);
+        }
+      }).catch(() => {});
     };
     try { await this.game.startRaidBoss(raidBossId, api.player, runId); this.hud.show(); }
     finally { this._hideArenaCurtain(); this._launching = false; }
@@ -986,6 +1000,7 @@ export class AppUI {
       const xpEarned = (runRes.victory ? 25 : 10) + (runRes.bossDefeated ? 15 : 0) + (medalBonus > 0 ? 10 : 0);
       const optimistic = {
         stageClearBonus, roadAwarded, firstBossBonus, medalBonus, xpEarned,
+        mythicShardsGain: (runRes.victory && runRes.bossDefeated) ? 3 : 0,
         totalEarned: stageClearBonus + roadAwarded + firstBossBonus + medalBonus
       };
       this.hud.showResult(runRes, optimistic, false);

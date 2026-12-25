@@ -942,6 +942,7 @@ export class Game3D {
     this.resize();
 
     this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    if (this.rimLight) this.rimLight.intensity = Math.max(1.85, this.rimLight.intensity || 0);
     applyBiomeEnvMap(this.renderer, this.scene, 1);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(1)); this.weather?.setBiome(resolveBiomeEnvKey(1));
     this._syncHeadlightBeamsForChapter(1);
