@@ -1,3 +1,4 @@
+import { MYTHIC_OVERCHARGE_PROFILES, MYTHIC_WEAPON_PROFILES } from './fusion_catalog.js';
 /**
  * Infinite Evolution — Full 155-Item Client Arsenal, Economic Formulas & Comparison Helpers
  * Matches worker/catalog_shared.js 1-to-1 (GDD v3.2 FINAL).
@@ -6,7 +7,7 @@ import { IE_REGISTRY } from './registry.js';
 import { registerVfxFamilies } from './vfx_patterns_100.js';
 import { RAID_BOSSES_10 } from './endgame_e2.js';
 
-export const TIER_BASE_UPGRADE_COST = Object.freeze({ std: 18, vip: 45, leg: 90 });
+export const TIER_BASE_UPGRADE_COST = Object.freeze({ std: 18, vip: 45, leg: 90, mythic: 140 });
 
 // Independent Overcharge Capacitor Upgrades (Lv.1 -> Lv.10):
 // Controls max uses per run (1..10) & lowers full charge time (3.8s -> 2.0s) across ALL cars!
@@ -28,7 +29,7 @@ export function getOverchargeSpecs(level = 1) {
   };
 }
 
-export const TIER_MAX_UPGRADE_COST = Object.freeze({ std: 400, vip: 750, leg: 1200 });
+export const TIER_MAX_UPGRADE_COST = Object.freeze({ std: 400, vip: 750, leg: 1200, mythic: 1500 });
 
 export function calcUpgradeCost(tier, currentLevel) {
   const cBase = TIER_BASE_UPGRADE_COST[tier] ?? 18;
@@ -136,7 +137,7 @@ export const CAR_OVERCHARGE_PROFILES = Object.freeze({
 
 export function getCarOverchargeProfile(car) {
   const id = typeof car === 'string' ? car : car?.id;
-  return CAR_OVERCHARGE_PROFILES[id] || CAR_OVERCHARGE_PROFILES.car_std_01;
+  return MYTHIC_OVERCHARGE_PROFILES[id] || CAR_OVERCHARGE_PROFILES[id] || CAR_OVERCHARGE_PROFILES.car_std_01;
 }
 
 const CADENCE_TUNING = Object.freeze({
@@ -456,6 +457,7 @@ const WEAPON_AAA_SPRITE_V397 = Object.freeze({
 
 export function getWeaponProfile(item) {
   if (!item) return { fam: 'ballistic', spr: 'p3d_01_ballistic_gold', cad: 'balanced', col: '#f59e0b', perkAr: '', perkEn: '' };
+  if (MYTHIC_WEAPON_PROFILES[item.id]) return { ...MYTHIC_WEAPON_PROFILES[item.id] };
   if (item.isSiege) {
     const fam = item.vfxFamily || 'sonic';
     return {
@@ -957,8 +959,8 @@ export function computeActiveSynergies(loadout = {}) {
       laserBurnMult: 1.25
     });
   }
-  const heavyCar = Boolean(car && ((car.stats?.baseHp || 0) >= 184 || car.tier === 'vip' || car.tier === 'leg'));
-  const heavyArm = Boolean(arm && ((arm.stats?.hazardResist || 0) >= 0.11 || arm.tier === 'vip' || arm.tier === 'leg'));
+  const heavyCar = Boolean(car && ((car.stats?.baseHp || 0) >= 184 || car.tier === 'vip' || car.tier === 'leg' || car.tier === 'mythic'));
+  const heavyArm = Boolean(arm && ((arm.stats?.hazardResist || 0) >= 0.11 || arm.tier === 'vip' || arm.tier === 'leg' || arm.tier === 'mythic'));
   if (heavyCar && heavyArm) {
     active.push({
       id: 'juggernaut_pulse',

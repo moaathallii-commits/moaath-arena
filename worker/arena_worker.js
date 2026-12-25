@@ -682,6 +682,69 @@ async function handleRequest(request, env) {
       return jsonRes({ ok: true, chipId: id, cost, player });
     }
 
+        // --- v4.9.0 GARAGE: MYTHIC FUSION LAB (/api/garage/fuse) + 80% UPGRADE COIN REFUND ---
+    if (path === '/api/garage/fuse' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const recipeId = String(body.recipeId || '');
+      const sacrificeIds = Array.from(new Set(Array.isArray(body.sacrificeIds) ? body.sacrificeIds.map(String) : []));
+      const FUSION_RECIPES_MAP = {
+        recipe_car_myth_01: { outputId: 'car_myth_01', slot: 'car', costCoins: 3500, shardsRequired: 15, reqs: [{ slot: 'car', minTier: 'std', minLevel: 15 }, { slot: 'car', minTier: 'std', minLevel: 15 }] },
+        recipe_wpn_pri_myth_01: { outputId: 'wpn_pri_myth_01', slot: 'primary', costCoins: 3000, shardsRequired: 15, reqs: [{ slot: 'primary', minTier: 'std', minLevel: 15 }, { slot: 'primary', minTier: 'std', minLevel: 15 }] },
+        recipe_wpn_side_myth_01: { outputId: 'wpn_side_myth_01', slot: 'side', costCoins: 6500, shardsRequired: 35, reqs: [{ slot: 'side', minTier: 'vip', minLevel: 20 }, { slot: 'side', minTier: 'std', minLevel: 20 }] },
+        recipe_drn_myth_01: { outputId: 'drn_myth_01', slot: 'drone', costCoins: 6500, shardsRequired: 35, reqs: [{ slot: 'drone', minTier: 'vip', minLevel: 20 }, { slot: 'drone', minTier: 'std', minLevel: 20 }] },
+        recipe_arm_myth_01: { outputId: 'arm_myth_01', slot: 'armor', costCoins: 5500, shardsRequired: 30, reqs: [{ slot: 'armor', minTier: 'vip', minLevel: 20 }, { slot: 'armor', minTier: 'std', minLevel: 20 }] },
+        recipe_car_myth_02: { outputId: 'car_myth_02', slot: 'car', costCoins: 15000, shardsRequired: 80, reqs: [{ slot: 'car', minTier: 'leg', minLevel: 25 }, { slot: 'car', minTier: 'vip', minLevel: 25 }] },
+        recipe_wpn_pri_myth_02: { outputId: 'wpn_pri_myth_02', slot: 'primary', costCoins: 14000, shardsRequired: 75, reqs: [{ slot: 'primary', minTier: 'leg', minLevel: 25 }, { slot: 'primary', minTier: 'vip', minLevel: 25 }] },
+        recipe_wpn_side_myth_02: { outputId: 'wpn_side_myth_02', slot: 'side', costCoins: 13500, shardsRequired: 75, reqs: [{ slot: 'side', minTier: 'leg', minLevel: 25 }, { slot: 'side', minTier: 'vip', minLevel: 25 }] }
+      };
+      const tRank = { std: 1, vip: 2, leg: 3, mythic: 4 };
+      const rec = FUSION_RECIPES_MAP[recipeId];
+      if (!rec) return jsonRes({ ok: false, error: 'RECIPE_NOT_FOUND' }, 404);
+      if (player.owned?.[rec.outputId]) return jsonRes({ ok: false, error: 'ALREADY_OWNED' }, 409);
+      if (sacrificeIds.length !== rec.reqs.length) return jsonRes({ ok: false, error: 'INVALID_SACRIFICE_COUNT' }, 400);
+
+      const { items } = resolveCatalog(liveCfg);
+      const ownedMap = { ...(player.owned || {}) };
+      for (let i = 0; i < rec.reqs.length; i++) {
+        const sid = sacrificeIds[i];
+        const own = ownedMap[sid];
+        const itDef = items[sid] || player.custom_vault?.[sid];
+        const r = rec.reqs[i];
+        if (!own || !itDef || itDef.slot !== r.slot || (own.level || 1) < r.minLevel || (tRank[itDef.tier] || 0) < (tRank[r.minTier] || 0)) {
+          return jsonRes({ ok: false, error: 'MATERIAL_NOT_ELIGIBLE', itemId: sid }, 400);
+        }
+      }
+
+      const exts = { ...(player.extensions || {}) };
+      const cardsSum = Object.values(player.bonusCards || {}).reduce((a, b) => a + Math.max(0, Number(b || 0)), 0);
+      const shardsHave = typeof player.mythicShards === 'number'
+        ? Math.max(0, Math.floor(player.mythicShards))
+        : (typeof exts.mythicShards === 'number' ? Math.max(0, Math.floor(exts.mythicShards)) : cardsSum * 5);
+      if (shardsHave < rec.shardsRequired) return jsonRes({ ok: false, error: 'INSUFFICIENT_SHARDS', required: rec.shardsRequired, have: shardsHave }, 400);
+      if ((player.coins || 0) < rec.costCoins) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: rec.costCoins, have: player.coins }, 400);
+
+      let spentSum = 0;
+      for (const sid of sacrificeIds) {
+        spentSum += Math.max(0, Math.floor(Number(ownedMap[sid]?.spentCoins || 0)));
+        delete ownedMap[sid];
+      }
+      const refundCoins = Math.floor(spentSum * 0.80);
+      const nextCoins = Math.max(0, Math.floor(Number(player.coins || 0)) - rec.costCoins + refundCoins);
+      const nextShards = Math.max(0, shardsHave - rec.shardsRequired);
+      exts.mythicShards = nextShards;
+      ownedMap[rec.outputId] = { level: 1, spentCoins: 0 };
+      const nextEquipped = { ...(player.equipped || {}), [rec.slot]: rec.outputId };
+
+      await fbPut(env, `players/${uid}/owned`, ownedMap);
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins, mythicShards: nextShards, extensions: exts, equipped: nextEquipped });
+      player.owned = ownedMap;
+      player.coins = nextCoins;
+      player.mythicShards = nextShards;
+      player.extensions = exts;
+      player.equipped = nextEquipped;
+      return jsonRes({ ok: true, recipeId, outputId: rec.outputId, refundCoins, player });
+    }
+
     // --- GARAGE: BUY ---
     if (path === '/api/garage/buy' && method === 'POST') {
       const { itemId } = await request.json().catch(() => ({}));

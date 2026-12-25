@@ -1,3 +1,4 @@
+import { MYTHIC_ITEMS } from './fusion_catalog.js';
 /**
  * Infinite Evolution — Future-Proof Dynamic Content Registry (v2.1.8 #224)
  * Patch-Only:
@@ -106,7 +107,7 @@ class ContentRegistry {
   }
 
   getItemsBySlot(slot, tierFilter = 'all') {
-    const tierOrder = { std: 0, vip: 1, leg: 2 };
+    const tierOrder = { std: 0, vip: 1, leg: 2, mythic: 3 };
     return Array.from(this.items.values())
       .filter((it) => it.slot === slot && (tierFilter === 'all' || it.tier === tierFilter))
       .sort((a, b) => (tierOrder[a.tier] - tierOrder[b.tier]) || ((a.index || 0) - (b.index || 0)));
@@ -127,3 +128,4 @@ class ContentRegistry {
 
 export const IE_REGISTRY = new ContentRegistry();
 IE_REGISTRY.registerItems(SIEGE_ITEMS_15);
+IE_REGISTRY.registerItems(Object.values(MYTHIC_ITEMS));

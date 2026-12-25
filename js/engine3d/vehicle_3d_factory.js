@@ -66,7 +66,7 @@ function pickPalette(item) {
 }
 
 function pickSilhouetteStyle(item) {
-  if (item?.tier === 'leg') return 'apex_legend';
+  if (item?.tier === 'leg' || item?.tier === 'mythic') return 'apex_legend';
   const idx = (item?.index || 1) % 4;
   if (idx === 1) return 'interceptor';
   if (idx === 2) return 'muscle';
@@ -1020,7 +1020,8 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     arm_leg_03: { dome: 0x38bdf8, cage: 0xfacc15, ring: 0x22d3ee }, // Omega
     arm_leg_04: { dome: 0x9333ea, cage: 0xfacc15, ring: 0xc084fc }, // Black Hole
     arm_leg_05: { dome: 0x6366f1, cage: 0xfacc15, ring: 0x38bdf8 }, // Galaxy
-    arm_leg_06: { dome: 0xfef9c3, cage: 0xfacc15, ring: 0xffffff }  // Immortal
+    arm_leg_06: { dome: 0xfef9c3, cage: 0xfacc15, ring: 0xffffff }, // Immortal
+    arm_myth_01: { dome: 0xa855f7, cage: 0x38bdf8, ring: 0xfacc15 } // Sovereign Rift Aegis
   };
   const legPal = LEG_ARMOR_PAL[armId] || null;
   const armorShieldHex = legPal ? legPal.dome : (armTier === 'leg' ? 0xfacc15 : (armTier === 'vip' ? 0xc084fc : 0x38bdf8));
@@ -1156,6 +1157,13 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     diaWing.userData.disposable = true;
     addLegPart(diaWing, 0xfef08a, 0.42, 0, 0, 0.4, [0, 1.2, 0], [-1.85, 0.45, 0.1], [0.55, 1.35, 0.25]);
     addLegPart(diaWing, 0xfef08a, 0.42, 0, 0, -0.4, [0, -1.2, 0], [1.85, 0.45, 0.1], [0.55, 1.35, 0.25]);
+  } else if (armId === 'arm_myth_01') {
+    const hexRing = new THREE.TorusGeometry(1.52, 0.06, 6, 6);
+    hexRing.userData.disposable = true;
+    addLegPart(hexRing, 0xc084fc, 0.78, Math.PI / 2, 0, 0, [0, 0, 1.8], [0, 0.45, 0]);
+    const innerRing = new THREE.TorusGeometry(1.18, 0.045, 6, 6);
+    innerRing.userData.disposable = true;
+    addLegPart(innerRing, 0x38bdf8, 0.72, Math.PI / 2, 0, 0, [0, 0, -2.4], [0, 0.92, 0]);
   }
   root.add(shieldLegFx);
 

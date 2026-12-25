@@ -1,3 +1,4 @@
+import { fusionLabUI } from './fusion_lab_ui.js';
 /**
  * Infinite Evolution — Zero-Jump Sticky Garage UI (v1.3.0)
  *  - Decoupled renderDock() vs renderGrid(): tapping any tile NEVER rebuilds the grid or resets scroll!
@@ -476,7 +477,8 @@ export class GarageUI {
       { id: 'all', label: t('tierAll') },
       { id: 'std', label: t('tierStd') },
       { id: 'vip', label: t('tierVip') },
-      { id: 'leg', label: t('tierLeg') }
+      { id: 'leg', label: t('tierLeg') },
+      { id: 'mythic', label: (getLang() !== 'en' ? 'سيادي' : 'Mythic') }
     ];
 
     const items = IE_REGISTRY.getItemsBySlot(this.slot, this.tierFilter);
@@ -485,18 +487,20 @@ export class GarageUI {
       const isEquipped = p.equipped?.[it.slot] === it.id;
       const isSelected = this.selectedItemId === it.id;
       const lv = owned ? owned.level : 1;
-      const frameSrc = it.tier === 'leg'
-        ? 'assets/ui/frames/frame_card_leg.webp'
-        : it.tier === 'vip'
-          ? 'assets/ui/frames/frame_card_vip.webp'
-          : 'assets/ui/frames/frame_card_std.webp';
+      const frameSrc = it.tier === 'mythic'
+        ? 'assets/ui/frames/frame_card_mythic.webp'
+        : (it.tier === 'leg'
+          ? 'assets/ui/frames/frame_card_leg.webp'
+          : (it.tier === 'vip'
+            ? 'assets/ui/frames/frame_card_vip.webp'
+            : 'assets/ui/frames/frame_card_std.webp'));
 
       return `
         <div class="gear-tile tier-${it.tier} ${isEquipped ? 'is-equipped' : ''} ${isSelected ? 'is-selected' : ''}"
              data-select-id="${it.id}"
              style="background-image: linear-gradient(180deg, rgba(10,18,36,0.42), rgba(7,12,24,0.86)), url('${frameSrc}')">
           <div class="tile-top-row">
-            <span class="tier-pill-tag ${it.tier}">${localizeTier(it.tier)}</span>
+            <span class="tier-pill-tag ${it.tier}">${it.tier === 'mythic' ? (getLang() !== 'en' ? 'سيادي' : 'MYTHIC') : localizeTier(it.tier)}</span>
             ${isEquipped
               ? `<span class="tile-eq-chip">★</span>`
               : (owned ? `<span class="tile-lv-chip">\u2713</span>` : `<span class="tile-lock-chip">🔒</span>`)
@@ -547,6 +551,7 @@ export class GarageUI {
         <div style="display:flex;gap:6px">
           <button class="btn-3d btn-3d-cyan btn-3d-compact" id="btn-auto-equip">⚡ ${t('autoEquipBest')}</button>
           <button class="btn-3d btn-3d-purple btn-3d-compact" id="btn-garage-cosmetics">🎨 ${t('cosmeticsTitle')}</button>
+          <button class="btn-3d btn-3d-gold btn-3d-compact" id="btn-garage-fusion">🔥 ${getLang() !== 'en' ? 'مختبر الصهر' : 'Fusion Lab'}</button>
           <button class="btn-3d btn-3d-gold btn-3d-compact" id="btn-garage-chips">\ud83e\udde9 ${getLang() !== 'en' ? '\u0627\u0644\u0634\u0631\u0627\u0626\u062d' : 'Chips'} (${Object.values(loadChipsState().equipped || {}).filter(Boolean).length}/3)</button>
           <button class="btn-3d btn-3d-compact ${this.showCapacitor ? 'btn-3d-gold' : 'btn-3d-dark'} ${canAffordOc ? 'cap-ready-dot' : ''}" id="btn-garage-cap-toggle">\u26a1 ${getLang() !== 'en' ? '\u0627\u0644\u0645\u0643\u062b\u0651\u0641' : 'Cap'} Lv.${ocCur.level}</button>
         </div>
@@ -574,6 +579,10 @@ export class GarageUI {
     });
 
     document.getElementById('btn-garage-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
+    document.getElementById('btn-garage-fusion')?.addEventListener('click', () => {
+      audio.playClick();
+      fusionLabUI.open(this.selectedItemId, () => this.refresh());
+    });
     document.getElementById('btn-garage-chips')?.addEventListener('click', () => d2MetaUI.openChipsModal(() => this.refresh()));
     document.getElementById('btn-garage-cap-toggle')?.addEventListener('click', () => {
       audio.playClick();

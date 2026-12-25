@@ -4,6 +4,7 @@
 import { bus } from '../core/event_bus.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { calcUpgradeCost, scoreItemPower, getOverchargeSpecs, ENERGY_MAX_FREE, ENERGY_REGEN_MS, ENERGY_AD_DAILY_MAX, calcEnergyPurchaseCosts } from '../config/catalog.js';
+import { MYTHIC_FUSION_RECIPES, FUSION_REFUND_RATE, isItemEligibleForReq, computeFusionRefund, getMythicShardsBalance } from '../config/fusion_catalog.js';
 import { calcCommanderUpgradeCost } from '../config/commanders.js';
 import { CRATE_MAP, rollCrateOffline, findCosmeticDef } from '../config/meta_d2.js';
 import { LOGIN_STREAK_7, DAILY_MISSIONS, DAILY_BONUS_CHEST, SEASON_PASS_CONFIG, SEASON_PASS_TIERS, getSyriaDayKey } from '../config/liveops_e1.js';
@@ -459,6 +460,42 @@ class ApiClient {
       this._savePlayer(p);
       return { ok: true, offline: true, player: p };
     }
+  }
+
+  async fuseMythicRecipe(recipeId, sacrificeIds = []) {
+    return this._enqueueMutation(async () => {
+      try {
+        const res = await this._req('/api/garage/fuse', { method: 'POST', body: { recipeId, sacrificeIds } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const rec = MYTHIC_FUSION_RECIPES.find((r) => r.id === recipeId);
+        if (!rec) throw new Error('RECIPE_NOT_FOUND');
+        const p = structuredClone(this.player);
+        if (p.owned?.[rec.outputId]) throw new Error('ALREADY_OWNED');
+        const ids = Array.from(new Set(sacrificeIds));
+        if (ids.length !== rec.slotsReq.length) throw new Error('INVALID_SACRIFICE_COUNT');
+        for (let i = 0; i < rec.slotsReq.length; i++) {
+          const itDef = IE_REGISTRY.items.get(ids[i]);
+          const ownEn = p.owned?.[ids[i]];
+          if (!isItemEligibleForReq(itDef, ownEn, rec.slotsReq[i])) throw new Error('MATERIAL_NOT_ELIGIBLE');
+        }
+        const shardsHave = getMythicShardsBalance(p);
+        if (shardsHave < rec.shardsRequired) throw new Error('INSUFFICIENT_SHARDS');
+        if ((p.coins || 0) < rec.costCoins) throw new Error('INSUFFICIENT_COINS');
+
+        const refundCoins = computeFusionRefund(p.owned, ids);
+        for (const sid of ids) delete p.owned[sid];
+        p.coins = Math.max(0, Number(p.coins || 0) - rec.costCoins + refundCoins);
+        p.mythicShards = Math.max(0, shardsHave - rec.shardsRequired);
+        p.extensions = { ...(p.extensions || {}), mythicShards: p.mythicShards };
+        p.owned[rec.outputId] = { level: 1, spentCoins: 0 };
+        p.equipped = { ...(p.equipped || {}), [rec.slot]: rec.outputId };
+        this._savePlayer(p);
+        return { ok: true, offline: true, outputId: rec.outputId, refundCoins, player: p };
+      }
+    });
   }
 
   async activateTestDrive(itemId) {

@@ -13,6 +13,14 @@
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
+  oc_myth_01_neon_twin: 'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
+  oc_myth_02_titan_core: 'assets/vfx/mythic/oc_myth_02_titan_core.webp',
+  proj_myth_cryo_lance: 'assets/vfx/mythic/proj_myth_cryo_lance.webp',
+  proj_myth_magma_slug: 'assets/vfx/mythic/proj_myth_magma_slug.webp',
+  proj_myth_quantum_orb: 'assets/vfx/mythic/proj_myth_quantum_orb.webp',
+  proj_myth_volt_cluster: 'assets/vfx/mythic/proj_myth_volt_cluster.webp',
+  proj_myth_phoenix_blade: 'assets/vfx/mythic/proj_myth_phoenix_blade.webp',
+  proj_myth_twin_arc: 'assets/vfx/mythic/proj_myth_twin_arc.webp',
   p3d_01_ballistic_gold: 'assets/sprites/projectiles/proj_01_chrono_lance.webp',
   p3d_02_sniper_rail: 'assets/sprites/projectiles/proj_10_railgun_slug.webp',
   p3d_03_fire_phoenix: 'assets/sprites/projectiles/proj_04_phoenix_lance.webp',

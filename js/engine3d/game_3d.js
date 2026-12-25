@@ -1396,7 +1396,13 @@ export class Game3D {
       ...opts
     });
 
-    if (pat === 'heavy_splash') {
+    if (pat === 'myth_titan_core' || this.loadout?.car?.id === 'car_myth_02') {
+      spawnMain({ vz: -42, expandRate: 2.1, eatBullets: true, scaleMult: 1.48, overchargeKey: 'oc_myth_02_titan_core' });
+      this._damageBossSplash?.(blastDmg * 0.95, 0xfacc15);
+    } else if (pat === 'myth_neon_twin' || this.loadout?.car?.id === 'car_myth_01') {
+      spawnMain({ x: this.px - 1.35, vx: 4.2, vz: -38, eatBullets: true, scaleMult: 1.18, overchargeKey: 'oc_myth_01_neon_twin' });
+      spawnMain({ x: this.px + 1.35, vx: -4.2, vz: -38, eatBullets: true, scaleMult: 1.18, overchargeKey: 'oc_myth_01_neon_twin' });
+    } else if (pat === 'heavy_splash') {
       spawnMain({ splash: 4.6, knockback: true });
     } else if (pat === 'fan3') {
       for (const ang of [-0.24, 0, 0.24]) {
