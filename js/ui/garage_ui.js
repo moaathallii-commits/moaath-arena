@@ -508,7 +508,7 @@ export class GarageUI {
       return `
         <div class="gear-tile tier-${it.tier} ${isEquipped ? 'is-equipped' : ''} ${isSelected ? 'is-selected' : ''}"
              data-select-id="${it.id}"
-             style="background-image: linear-gradient(180deg, rgba(10,18,36,0.42), rgba(7,12,24,0.86)), url('${frameSrc}')">
+             style="background-image: linear-gradient(180deg, ${it.tier === 'mythic' ? 'rgba(10,18,36,0.12), rgba(7,12,24,0.48)' : 'rgba(10,18,36,0.42), rgba(7,12,24,0.86)'}), url('${frameSrc}')">
           <div class="tile-top-row">
             <span class="tier-pill-tag ${it.tier}">${it.tier === 'mythic' ? (getLang() !== 'en' ? 'سيادي' : 'MYTHIC') : localizeTier(it.tier)}</span>
             ${isEquipped

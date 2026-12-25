@@ -865,17 +865,33 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       const sideTargetSz = (isSiegeSide
         ? (sideTier === 'leg' ? 1.72 : (sideTier === 'vip' ? 1.60 : 1.50))
         : (sideTier === 'leg' ? 2.15 : (sideTier === 'vip' ? 1.98 : 1.82))) * sideBoost;
-      modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
+      const isUnifiedMythWings = side?.id === 'wpn_side_myth_01' || side?.id === 'wpn_side_myth_02';
+      if (isUnifiedMythWings) {
+        if (podFallback) podFallback.visible = false;
+      } else {
+        modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
         targetSize: sideTargetSz,
         baseY: -0.06,
         rotY: Math.PI,
         mirrorX: s > 0
       });
+      }
       const localPt = new THREE.Vector3(s * sPodX, 0.54, -0.68);
       sideLocalPts.push(localPt);
       sideMounts.push({ mount: podMount, sign: s, localPt });
     }
     chassis.add(sideGroup);
+  if (side?.id === 'wpn_side_myth_01' || side?.id === 'wpn_side_myth_02') {
+    const wingCenterMount = new THREE.Group();
+    const isMechCar = car?.id === 'car_myth_02';
+    wingCenterMount.position.set(0, isMechCar ? 1.15 : 0.76, isMechCar ? 0.55 : 0.24);
+    sideGroup.add(wingCenterMount);
+    modelLoader.attachIfAvailable('weapons', side.id, wingCenterMount, null, {
+      targetSize: side.id === 'wpn_side_myth_02' ? 3.15 : 2.75,
+      baseY: 0,
+      rotY: Math.PI
+    });
+  }
   }
 
   // Automatic .glb Car Model Hot-Swap + Custom Cosmetic Paint Tint (preserves UV texture detail!)

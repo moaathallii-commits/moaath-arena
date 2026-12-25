@@ -830,6 +830,15 @@ class ApiClient {
       }
       const totalEarned = stageCoinsAwarded + firstBossBonus + medalBonus;
       p.coins += totalEarned;
+      let mythicShardsGain = 0;
+      if (payload.mode === 'raid' && payload.victory && payload.bossDefeated) mythicShardsGain = 6;
+      else if (payload.mode === 'endless' && (payload.endlessBossKills || 0) > 0) mythicShardsGain = Math.min(24, Math.floor(Number(payload.endlessBossKills || 0)) * 4);
+      else if (payload.victory && payload.bossDefeated) mythicShardsGain = 3;
+      if (mythicShardsGain > 0) {
+        const curSh = getMythicShardsBalance(p);
+        p.mythicShards = curSh + mythicShardsGain;
+        p.extensions = { ...(p.extensions || {}), mythicShards: p.mythicShards };
+      }
       p.instantCharges = Math.max(0, (p.instantCharges || 0) - (payload.usedInstantCharges || 0));
       p.activeTestDrive = null;
       if (payload.victory && (!payload.mode || payload.mode === 'campaign')) p.campaignStage = Math.max(p.campaignStage, (payload.stage || 1) + 1);

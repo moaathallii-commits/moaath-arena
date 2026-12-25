@@ -324,7 +324,7 @@ class ModelLoader3D {
     // v4.9.1 P0: Exact per-model orientation locks for Sovereign (Mythic) .glb assets -> aim forward (-Z)!
     const MYTHIC_Y_ROT_FIX = {
       car_myth_01: Math.PI,
-      car_myth_02: -Math.PI / 2,
+      car_myth_02: -Math.PI,
       wpn_pri_myth_01: -Math.PI / 2,
       wpn_pri_myth_02: -Math.PI / 2,
       wpn_side_myth_01: -Math.PI / 2,
