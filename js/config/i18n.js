@@ -56,6 +56,7 @@ const DICT = {
     tierStd: 'قياسي',
     tierVip: 'VIP',
     tierLeg: 'أسطوري',
+    tierMythic: 'سيادي',
     equip: 'تجهيز',
     equipped: 'مجهّز',
     upgrade: 'ترقية',
@@ -333,6 +334,7 @@ const DICT = {
     tierStd: 'Standard',
     tierVip: 'VIP',
     tierLeg: 'Legend',
+    tierMythic: 'Sovereign',
     equip: 'Equip',
     equipped: 'Equipped',
     upgrade: 'Upgrade',
@@ -578,6 +580,7 @@ export function localizeName(obj) {
   return currentLang === 'en' ? (obj.nameEn || obj.nameAr || obj.id) : (obj.nameAr || obj.nameEn || obj.id);
 }
 export function localizeTier(tier) {
+  if (tier === 'mythic') return t('tierMythic');
   if (tier === 'leg') return t('tierLeg');
   if (tier === 'vip') return t('tierVip');
   return t('tierStd');

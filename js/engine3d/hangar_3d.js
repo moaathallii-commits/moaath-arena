@@ -418,6 +418,17 @@ export class Hangar3D {
               if (tg.respawn <= 0) this.vfx.spawnLightningArc(swayX, wz, tg.x, tg.z, colH, 1.15);
             }
             fireDemo({ chain: 3 });
+          } else if (pat === 'myth_titan_core') {
+            fireDemo({ vz: -15.5, expandRate: 1.85, scaleMult: 1.42 });
+            for (const s of [-1, 1]) {
+              this.vfx.spawnFriendlyBolt({ x: swayX + s * 0.85, y: ty + 0.25, z: wz, vx: s * 1.4, vz: -14.5, damage: 95, colorHex: 0xfacc15, kind: 'primary', scale: 1.22, spriteKey: 'proj_myth_quantum_orb' });
+            }
+          } else if (pat === 'myth_neon_twin') {
+            fireDemo({ x: swayX - 0.95, vx: 2.8, vz: -14.5, scaleMult: 1.15 });
+            fireDemo({ x: swayX + 0.95, vx: -2.8, vz: -14.5, scaleMult: 1.15 });
+            for (const tg of this.holoTargets) {
+              if (tg.respawn <= 0) this.vfx.spawnLightningArc(swayX, wz, tg.x, tg.z, 0xe879f9, 1.25);
+            }
           } else if (pat === 'immortal_apex') {
             fireDemo({ scaleMult: 1.05 });
             for (const s of [-1, 1]) {
@@ -441,7 +452,7 @@ export class Hangar3D {
         const hitBoost = this._shieldHitPulse;
         if (focus === 'armor') {
           const armTier = this.loadout?.armor?.tier || 'std';
-          const baseOp = armTier === 'leg' ? 0.16 : (armTier === 'vip' ? 0.13 : 0.10);
+          const baseOp = armTier === 'mythic' ? 0.20 : (armTier === 'leg' ? 0.16 : (armTier === 'vip' ? 0.13 : 0.10));
           const sp = baseOp + Math.sin(this.phase * 4.8) * 0.04 + hitBoost * 0.24;
           this.rig.shieldDome.material.opacity = sp;
           const domeSc = 1.0 + hitBoost * 0.06;
@@ -614,10 +625,18 @@ export class Hangar3D {
               }
             }
             const isPhoenixPri = pri?.id === 'wpn_pri_leg_01';
+            if (pri?.id === 'wpn_pri_myth_01') {
+              this._mythCryoFlip = !this._mythCryoFlip;
+            }
+            const mythSprOverride = pri?.id === 'wpn_pri_myth_01'
+              ? (this._mythCryoFlip ? 'proj_myth_cryo_lance' : 'proj_myth_magma_slug')
+              : (pri?.tier === 'mythic' ? prof.spr : null);
+            const finalPriSpr = mythSprOverride || activeSpr;
+            const finalPriCol = pri?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 0x67e8f9 : 0xf97316) : pColUse;
             spreads.forEach((ang, sIdx) => {
                 this.vfx.spawnFriendlyBolt({
                   x: wx, y: wy, z: wz, vx: Math.sin(ang) * 7.5, vz: -spd,
-                  damage: displayDmg, colorHex: pColUse, kind: 'primary', scale: (isPhoenixPri ? 1.52 : (pri?.isSiege ? Math.min(1.68, pStats.projScale * 1.12) : Math.min(1.36, pStats.projScale * 0.96))), spriteKey: activeSpr, weaponId: pri?.id, evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
+                  damage: displayDmg, colorHex: finalPriCol, kind: 'primary', scale: (pri?.tier === 'mythic' ? 1.55 : (isPhoenixPri ? 1.52 : (pri?.isSiege ? Math.min(1.68, pStats.projScale * 1.12) : Math.min(1.36, pStats.projScale * 0.96)))), spriteKey: finalPriSpr, weaponId: pri?.id, evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
                   waveAmp: prof.helix ? 0.30 : 0,
                   waveFreq: 11, waveSign: sIdx % 2 === 0 ? 1 : -1,
                   expandRate: prof.expand ? 1.55 : 0,

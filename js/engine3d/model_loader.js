@@ -198,7 +198,7 @@ class ModelLoader3D {
                 if (child.geometry && !child.geometry.attributes?.normal) {
                   child.geometry.computeVertexNormals();
                 }
-                const isPremiumCar = url.includes('/cars/car_vip_') || url.includes('/cars/car_leg_');
+                const isPremiumCar = url.includes('/cars/car_vip_') || url.includes('/cars/car_leg_') || url.includes('/cars/car_myth_');
               const allowCoat = Boolean(getGfxPreset()?.clearcoat);
               const aniso = getMaxAnisotropy();
               const mats = Array.isArray(child.material) ? child.material : [child.material];
@@ -315,6 +315,24 @@ class ModelLoader3D {
     // v4.7.1: Auto-orient any sideways car mesh (X > Z) straight along forward Z axis!
     if (category === 'cars' && size.x > size.z * 1.15) {
       clone.rotation.y += Math.PI / 2;
+      orientGroup.updateMatrixWorld(true);
+      box = new THREE.Box3().setFromObject(orientGroup);
+      box.getSize(size);
+      box.getCenter(center);
+    }
+
+    // v4.9.1 P0: Exact per-model orientation locks for Sovereign (Mythic) .glb assets -> aim forward (-Z)!
+    const MYTHIC_Y_ROT_FIX = {
+      car_myth_01: Math.PI,
+      car_myth_02: -Math.PI / 2,
+      wpn_pri_myth_01: -Math.PI / 2,
+      wpn_pri_myth_02: -Math.PI / 2,
+      wpn_side_myth_01: -Math.PI / 2,
+      wpn_side_myth_02: -Math.PI / 2,
+      drn_myth_01: -Math.PI / 2
+    };
+    if (MYTHIC_Y_ROT_FIX[specs.modelId]) {
+      clone.rotation.y += MYTHIC_Y_ROT_FIX[specs.modelId];
       orientGroup.updateMatrixWorld(true);
       box = new THREE.Box3().setFromObject(orientGroup);
       box.getSize(size);

@@ -371,10 +371,16 @@ export class GarageUI {
           </button>
           ${canSalvage ? `<button class="btn-3d btn-3d-red btn-3d-icon" data-dock-act="salvage" data-id="${sel.id}" title="${t('salvageBtn')}">\u267b</button>` : ''}
         ` : `
+          ${sel.tier === 'mythic' ? `
+          <button class="btn-3d btn-3d-gold" id="btn-dock-open-fusion" data-id="${sel.id}">
+            <span>🔥 ${isAr ? 'اصهر في المختبر' : 'Forge in Lab'}</span>
+          </button>
+          ` : `
           <button class="btn-3d btn-3d-cyan" data-dock-act="buy" data-id="${sel.id}">
             <span>${t('buy')}</span>
             <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(sel.coinPrice)}</span>
           </button>
+          `}
           ${(sel.tier === 'vip' || sel.tier === 'leg') ? `
             <button class="btn-3d btn-3d-purple" data-dock-act="test-drive" data-id="${sel.id}" ${(!tdReady && !isTestDriving) ? 'disabled' : ''}>
               ${isTestDriving ? '\u2713 ' + t('testDriveBtn') : (tdReady ? '\u26a1 ' + t('testDriveBtn') : formatHoursMin(tdRemain))}
@@ -394,6 +400,10 @@ export class GarageUI {
       audio.playClick();
       this.dockExpanded = !this.dockExpanded;
       this.renderDock();
+    });
+    document.getElementById('btn-dock-open-fusion')?.addEventListener('click', () => {
+      audio.playClick();
+      fusionLabUI.open(sel.id, () => this.refresh());
     });
 
     document.getElementById('btn-toggle-fair-cmp')?.addEventListener('click', () => {
@@ -514,7 +524,9 @@ export class GarageUI {
             <div class="tile-sub">
               ${owned
                 ? `<span class="cyan">${t('levelShort')} ${lv}</span>${lv >= 5 ? ` <span class="tile-evo-tag" style="color:${getEvolutionTier(lv).auraHex}" dir="ltr">${getEvolutionTier(lv).shortLabel}</span>` : ''}`
-                : `<span class="gold tile-coin-tag" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(it.coinPrice)}</span>`
+                : (it.tier === 'mythic'
+                  ? `<span style="color:#e879f9;font-weight:900;font-size:10px">🔥 ${getLang() !== 'en' ? 'صهر فقط' : 'Forge Only'}</span>`
+                  : `<span class="gold tile-coin-tag" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(it.coinPrice)}</span>`)
               }
             </div>
           </div>

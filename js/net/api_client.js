@@ -337,7 +337,8 @@ class ApiClient {
       } catch (err) {
         if (err.status) throw err;
         const item = IE_REGISTRY.items.get(itemId);
-        if (!item || this.player.coins < item.coinPrice) throw new Error('INSUFFICIENT_COINS');
+        if (!item || item.allowCoins === false || item.tier === 'mythic') throw new Error('FUSION_ONLY_ITEM');
+        if (this.player.coins < item.coinPrice) throw new Error('INSUFFICIENT_COINS');
         const p = structuredClone(this.player);
         p.coins -= item.coinPrice;
         p.owned[itemId] = { level: 1, spentCoins: 0, pendingBuySync: true };

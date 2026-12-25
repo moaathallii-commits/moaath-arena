@@ -708,9 +708,11 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   // Primary 3D Weapon Turret
   const turretGroup = new THREE.Group();
-  const tmY = style === 'buggy' ? 1.24 : 1.12;
-  const tmZ = 0.14; // v3.9.2: Centered squarely on car roof/back
+  const isHoverMech = car?.id === 'car_myth_02';
+  const tmY = isHoverMech ? 1.98 : (style === 'buggy' ? 1.24 : 1.12);
+  const tmZ = isHoverMech ? 0.72 : 0.14; // v4.9.1: Dorsal backpack pylon behind Hover-Titan head
   turretGroup.position.set(0, tmY, tmZ);
+  if (isHoverMech) turretGroup.scale.setScalar(0.70);
   chassis.add(turretGroup);
 
   const priTier = primary?.tier || 'std';
@@ -878,10 +880,10 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   // Automatic .glb Car Model Hot-Swap + Custom Cosmetic Paint Tint (preserves UV texture detail!)
   modelLoader.attachIfAvailable('cars', car?.id, chassis, proceduralBody, {
-    targetSize: 3.65,
-    baseY: 0,
+    targetSize: car?.id === 'car_myth_02' ? 2.95 : 3.65,
+    baseY: car?.id === 'car_myth_02' ? 0.22 : 0,
     rotY: Math.PI,
-    turretGroup,
+    turretGroup: car?.id === 'car_myth_02' ? null : turretGroup,
     sideMounts,
     onAttached: ({ clone }) => {
       if (!customPaintInt) return;
@@ -926,7 +928,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   chassis.add(plateMesh);
 
   // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
-  const priTargetSz = primary?.id === 'wpn_pri_leg_06' ? 1.94 : ((primary?.id === 'wpn_pri_siege_vip_01' || primary?.id === 'wpn_pri_siege_vip_02') ? 1.50 : (priTier === 'leg' ? 1.82 : (priTier === 'vip' ? 1.66 : 1.52)));
+  const priTargetSz = priTier === 'mythic' ? 1.98 : (primary?.id === 'wpn_pri_leg_06' ? 1.94 : ((primary?.id === 'wpn_pri_siege_vip_01' || primary?.id === 'wpn_pri_siege_vip_02') ? 1.50 : (priTier === 'leg' ? 1.82 : (priTier === 'vip' ? 1.66 : 1.52))));
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
     targetSize: priTargetSz,
     baseY: 0.02,
@@ -944,7 +946,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   // HD .webp Legendary Cyber-Energy Wings + Rotating Cosmic Ground Halo + Real PointLight!
   const auraGroup = new THREE.Group();
-  if (tier === 'leg') {
+  if (tier === 'leg' || tier === 'mythic') {
     const wingsTex = loadTexture3D('assets/sprites/vfx/vfx_leg_cyber_wings.webp');
     const cosmicTex = loadTexture3D('assets/sprites/vfx/vfx_leg_cosmic_aura.webp');
 

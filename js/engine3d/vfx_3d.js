@@ -62,6 +62,8 @@ const ENEMY_PROJ_SPRITE_PATHS = Object.freeze({
 });
 
 const OVERCHARGE_SPRITE_PATHS = Object.freeze({
+  oc_myth_01_neon_twin:     'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
+  oc_myth_02_titan_core:    'assets/vfx/mythic/oc_myth_02_titan_core.webp',
   // 10 Original Base Overcharge Warheads (8 assigned uniquely to STD cars + 2 legacy fallbacks)
   oc_01_ballistic:          'assets/sprites/overcharge/oc_01_ballistic.webp',
   oc_02_incendiary:         'assets/sprites/overcharge/oc_02_incendiary.webp',
@@ -484,6 +486,8 @@ export function preloadOverchargeSprites(onlyKey = null) {
 }
 
 export function resolveOverchargeKey(car) {
+  if (car?.id === 'car_myth_01') return 'oc_myth_01_neon_twin';
+  if (car?.id === 'car_myth_02') return 'oc_myth_02_titan_core';
   const fam = car?.vfxFamily || 'ballistic';
   if (car?.tier === 'leg' && (car?.index === 3 || car?.index === 6)) return 'oc_10_cosmic_omega';
   return FAMILY_TO_OVERCHARGE[fam] || 'oc_01_ballistic';
@@ -528,6 +532,12 @@ export function isContinuousLaserWeapon(weapon, familyId = '') {
 }
 
 export function resolveProjectileSpriteKey(weapon, kind = 'primary', familyId = '') {
+  const wid = weapon?.id || '';
+  if (wid === 'wpn_pri_myth_01') return 'proj_myth_cryo_lance';
+  if (wid === 'wpn_pri_myth_02') return 'proj_myth_quantum_orb';
+  if (wid === 'wpn_side_myth_01') return 'proj_myth_volt_cluster';
+  if (wid === 'wpn_side_myth_02') return 'proj_myth_phoenix_blade';
+  if (wid === 'drn_myth_01') return 'proj_myth_twin_arc';
   const fam = familyId || weapon?.vfxFamily || 'ballistic';
   const map = {
     ballistic: 'p3d_01_ballistic_gold',
