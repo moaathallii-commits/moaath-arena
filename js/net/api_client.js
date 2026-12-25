@@ -852,7 +852,7 @@ class ApiClient {
       p.seasonPass = { seasonId: 'S1', xp: 0, vip: false, claimedFree: {}, claimedVip: {}, ...(p.seasonPass || {}) };
       p.seasonPass.xp = Number(p.seasonPass.xp || 0) + offXp;
       this._savePlayer(p);
-      return { ok: true, offline: true, victory: payload.victory, stageClearBonus, roadAwarded, stageCoinsAwarded, firstBossBonus, medalBonus, newMedalsEarned, totalEarned, player: p };
+      return { ok: true, offline: true, victory: payload.victory, stageClearBonus, roadAwarded, stageCoinsAwarded, firstBossBonus, medalBonus, newMedalsEarned, totalEarned, mythicShardsGain, player: p };
     }
   }
 
