@@ -134,6 +134,8 @@ const WEAPON_CORE_SPRITE_PATHS = Object.freeze((() => {
   for (let i = 1; i <= 15; i++) { const n = String(i).padStart(2, '0'); out['wpn_pri_std_' + n] = 'assets/sprites/weapon_cores/wpn_pri_std_' + n + '.webp'; }
   for (let i = 1; i <= 10; i++) { const n = String(i).padStart(2, '0'); out['wpn_pri_vip_' + n] = 'assets/sprites/weapon_cores/wpn_pri_vip_' + n + '.webp'; }
   for (let i = 1; i <= 6; i++)  { const n = String(i).padStart(2, '0'); out['wpn_pri_leg_' + n] = 'assets/sprites/weapon_cores/wpn_pri_leg_' + n + '.webp'; }
+  out['wpn_pri_myth_01'] = 'assets/vfx/mythic/proj_myth_cryo_lance.webp';
+  out['wpn_pri_myth_02'] = 'assets/vfx/mythic/proj_myth_quantum_orb.webp';
   return out;
 })());
 const _weaponCoreMatCache = new Map();

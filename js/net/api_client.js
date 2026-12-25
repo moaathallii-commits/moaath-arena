@@ -4,7 +4,7 @@
 import { bus } from '../core/event_bus.js';
 import { IE_REGISTRY } from '../config/registry.js';
 import { calcUpgradeCost, scoreItemPower, getOverchargeSpecs, ENERGY_MAX_FREE, ENERGY_REGEN_MS, ENERGY_AD_DAILY_MAX, calcEnergyPurchaseCosts } from '../config/catalog.js';
-import { MYTHIC_FUSION_RECIPES, FUSION_REFUND_RATE, isItemEligibleForReq, computeFusionRefund, getMythicShardsBalance } from '../config/fusion_catalog.js';
+import { MYTHIC_FUSION_RECIPES, MYTHIC_SHARD_PACKS, FUSION_REFUND_RATE, isItemEligibleForReq, computeFusionRefund, getMythicShardsBalance } from '../config/fusion_catalog.js';
 import { calcCommanderUpgradeCost } from '../config/commanders.js';
 import { CRATE_MAP, rollCrateOffline, findCosmeticDef } from '../config/meta_d2.js';
 import { LOGIN_STREAK_7, DAILY_MISSIONS, DAILY_BONUS_CHEST, SEASON_PASS_CONFIG, SEASON_PASS_TIERS, getSyriaDayKey } from '../config/liveops_e1.js';
@@ -499,6 +499,27 @@ class ApiClient {
     });
   }
 
+  async buyMythicShards(packId) {
+    return this._enqueueMutation(async () => {
+      try {
+        const res = await this._req('/api/garage/buy-shards', { method: 'POST', body: { packId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const pk = MYTHIC_SHARD_PACKS.find((x) => x.id === packId);
+        if (!pk) throw new Error('PACK_NOT_FOUND');
+        if ((this.player?.coins || 0) < pk.costCoins) throw new Error('INSUFFICIENT_COINS');
+        const p = structuredClone(this.player);
+        p.coins = Math.max(0, Math.floor(Number(p.coins || 0)) - pk.costCoins);
+        p.mythicShards = getMythicShardsBalance(p) + pk.shards;
+        p.extensions = { ...(p.extensions || {}), mythicShards: p.mythicShards };
+        this._savePlayer(p);
+        return { ok: true, offline: true, packId, shardsAdded: pk.shards, costCoins: pk.costCoins, player: p };
+      }
+    });
+  }
+
   async activateTestDrive(itemId) {
     try {
       const res = await this._req('/api/garage/test-drive', { method: 'POST', body: { itemId } });
@@ -831,9 +852,15 @@ class ApiClient {
       const totalEarned = stageCoinsAwarded + firstBossBonus + medalBonus;
       p.coins += totalEarned;
       let mythicShardsGain = 0;
-      if (payload.mode === 'raid' && payload.victory && payload.bossDefeated) mythicShardsGain = 6;
-      else if (payload.mode === 'endless' && (payload.endlessBossKills || 0) > 0) mythicShardsGain = Math.min(24, Math.floor(Number(payload.endlessBossKills || 0)) * 4);
-      else if (payload.victory && payload.bossDefeated) mythicShardsGain = 3;
+      if (payload.mode === 'raid' && payload.victory && payload.bossDefeated) {
+        const rbT = Number(payload.stage || 1);
+        mythicShardsGain = rbT >= 8 ? 3 : (rbT >= 5 ? 2 : 1);
+      } else if (payload.mode === 'endless' && (payload.endlessBossKills || 0) > 0) {
+        mythicShardsGain = Math.min(4, Math.floor(Number(payload.endlessBossKills || 0)));
+      } else if (payload.victory && payload.bossDefeated) {
+        if (payload.difficulty === 'nightmare') mythicShardsGain = 2;
+        else if (payload.difficulty === 'heroic' || ch >= 5) mythicShardsGain = 1;
+      }
       if (mythicShardsGain > 0) {
         const curSh = getMythicShardsBalance(p);
         p.mythicShards = curSh + mythicShardsGain;
@@ -952,8 +979,8 @@ class ApiClient {
         p.coins = Math.max(0, (p.coins || 0) - roll.cost + roll.totalCoinsBack);
         p.instantCharges = (p.instantCharges || 0) + (roll.bonusInstant || 0);
         p.bonusCards = roll.nextBonusCards;
-        const _crMap = { crate_bronze: 2, crate_silver: 5, crate_gold: 10, crate_omega: 20 };
-        const mythicShardsGain = _crMap[crateId] || 2;
+        const _crMap = { crate_bronze: 0, crate_silver: 0, crate_gold: 1, crate_omega: 3 };
+        const mythicShardsGain = _crMap[crateId] || 0;
         p.mythicShards = getMythicShardsBalance(p) + mythicShardsGain;
         p.extensions = { ...(p.extensions || {}), mythicShards: p.mythicShards };
         this._savePlayer(p);

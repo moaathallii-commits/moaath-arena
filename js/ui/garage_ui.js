@@ -403,7 +403,7 @@ export class GarageUI {
     });
     document.getElementById('btn-dock-open-fusion')?.addEventListener('click', () => {
       audio.playClick();
-      fusionLabUI.open(sel.id, () => this.refresh());
+      fusionLabUI.open(sel.id, (newId) => { if (newId) { const nIt = IE_REGISTRY.items.get(newId); if (nIt) { this.slot = nIt.slot; this.selectedItemId = newId; } } this.refresh(); });
     });
 
     document.getElementById('btn-toggle-fair-cmp')?.addEventListener('click', () => {
@@ -593,7 +593,7 @@ export class GarageUI {
     document.getElementById('btn-garage-cosmetics')?.addEventListener('click', () => d2MetaUI.openCosmeticsModal());
     document.getElementById('btn-garage-fusion')?.addEventListener('click', () => {
       audio.playClick();
-      fusionLabUI.open(this.selectedItemId, () => this.refresh());
+      fusionLabUI.open(this.selectedItemId, (newId) => { if (newId) { const nIt = IE_REGISTRY.items.get(newId); if (nIt) { this.slot = nIt.slot; this.selectedItemId = newId; } } this.refresh(); });
     });
     document.getElementById('btn-garage-chips')?.addEventListener('click', () => d2MetaUI.openChipsModal(() => this.refresh()));
     document.getElementById('btn-garage-cap-toggle')?.addEventListener('click', () => {

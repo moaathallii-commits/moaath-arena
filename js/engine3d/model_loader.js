@@ -441,11 +441,11 @@ class ModelLoader3D {
     // v4.9.3 P0: Guaranteed post-mount orientation lock on wrapper for all 7 Sovereign .glb assets -> forward (-Z)
     const MYTHIC_ROT_DELTA = {
       car_myth_01: Math.PI,
-      car_myth_02: Math.PI,
-      wpn_pri_myth_01: Math.PI,
-      wpn_pri_myth_02: Math.PI,
+      car_myth_02: -Math.PI / 2,
+      wpn_pri_myth_01: 0,
+      wpn_pri_myth_02: 0,
       wpn_side_myth_01: Math.PI,
-      wpn_side_myth_02: Math.PI,
+      wpn_side_myth_02: -Math.PI / 2,
       drn_myth_01: Math.PI
     };
     if (MYTHIC_ROT_DELTA[specs.modelId]) {

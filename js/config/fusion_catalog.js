@@ -1,5 +1,12 @@
-// Infinite Evolution v4.9.0 — Sovereign (Mythic) Fusion Catalog & 80% Refund Rules
+// Infinite Evolution v4.9.7 — Sovereign (Mythic) Fusion Catalog, Hard Shards Economy & Coin Shop
 export const FUSION_REFUND_RATE = 0.80;
+
+export const MYTHIC_SHARD_PACKS = Object.freeze([
+  { id: 'shard_p1',  shards: 1,  costCoins: 450,   tagAr: 'شظية مفردة',   tagEn: 'Single Shard' },
+  { id: 'shard_p5',  shards: 5,  costCoins: 2150,  tagAr: 'حزمة نخبة',     tagEn: 'Elite Pack' },
+  { id: 'shard_p15', shards: 15, costCoins: 6200,  tagAr: 'خزنة سيادية',   tagEn: 'Sovereign Vault' },
+  { id: 'shard_p50', shards: 50, costCoins: 19500, tagAr: 'كنز الإمبراطور', tagEn: 'Emperor Hoard' }
+]);
 
 export const MYTHIC_ITEMS = Object.freeze({
   car_myth_01: {
@@ -143,7 +150,7 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_car_myth_01', outputId: 'car_myth_01', slot: 'car', grade: 'T1',
     gradeLabelAr: 'مبتدئ (T1)', gradeLabelEn: 'Starter (T1)',
-    costCoins: 3500, shardsRequired: 15,
+    costCoins: 3500, shardsRequired: 20,
     slotsReq: [
       { labelAr: 'مركبة قياسية Lv.15+', labelEn: 'STD Car Lv.15+', slot: 'car', minTier: 'std', minLevel: 15 },
       { labelAr: 'مركبة قياسية Lv.15+', labelEn: 'STD Car Lv.15+', slot: 'car', minTier: 'std', minLevel: 15 }
@@ -154,7 +161,7 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_wpn_pri_myth_01', outputId: 'wpn_pri_myth_01', slot: 'primary', grade: 'T1',
     gradeLabelAr: 'مبتدئ (T1)', gradeLabelEn: 'Starter (T1)',
-    costCoins: 3000, shardsRequired: 15,
+    costCoins: 3000, shardsRequired: 20,
     slotsReq: [
       { labelAr: 'سلاح أساسي Lv.15+', labelEn: 'Primary Lv.15+', slot: 'primary', minTier: 'std', minLevel: 15 },
       { labelAr: 'سلاح أساسي Lv.15+', labelEn: 'Primary Lv.15+', slot: 'primary', minTier: 'std', minLevel: 15 }
@@ -165,7 +172,7 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_wpn_side_myth_01', outputId: 'wpn_side_myth_01', slot: 'side', grade: 'T2',
     gradeLabelAr: 'متوسط (T2)', gradeLabelEn: 'Adept (T2)',
-    costCoins: 6500, shardsRequired: 35,
+    costCoins: 6500, shardsRequired: 45,
     slotsReq: [
       { labelAr: 'سلاح جانبي VIP/أسطوري Lv.20+', labelEn: 'Side VIP/LEG Lv.20+', slot: 'side', minTier: 'vip', minLevel: 20 },
       { labelAr: 'سلاح جانبي Lv.20+', labelEn: 'Side Lv.20+', slot: 'side', minTier: 'std', minLevel: 20 }
@@ -176,7 +183,7 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_drn_myth_01', outputId: 'drn_myth_01', slot: 'drone', grade: 'T2',
     gradeLabelAr: 'متوسط (T2)', gradeLabelEn: 'Adept (T2)',
-    costCoins: 6500, shardsRequired: 35,
+    costCoins: 6500, shardsRequired: 45,
     slotsReq: [
       { labelAr: 'درون VIP/أسطوري Lv.20+', labelEn: 'Drone VIP/LEG Lv.20+', slot: 'drone', minTier: 'vip', minLevel: 20 },
       { labelAr: 'درون Lv.20+', labelEn: 'Drone Lv.20+', slot: 'drone', minTier: 'std', minLevel: 20 }
@@ -187,7 +194,7 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_arm_myth_01', outputId: 'arm_myth_01', slot: 'armor', grade: 'T2',
     gradeLabelAr: 'متوسط (T2)', gradeLabelEn: 'Adept (T2)',
-    costCoins: 5500, shardsRequired: 30,
+    costCoins: 5500, shardsRequired: 40,
     slotsReq: [
       { labelAr: 'درع VIP/أسطوري Lv.20+', labelEn: 'Armor VIP/LEG Lv.20+', slot: 'armor', minTier: 'vip', minLevel: 20 },
       { labelAr: 'درع Lv.20+', labelEn: 'Armor Lv.20+', slot: 'armor', minTier: 'std', minLevel: 20 }
@@ -198,7 +205,7 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_car_myth_02', outputId: 'car_myth_02', slot: 'car', grade: 'T3',
     gradeLabelAr: 'قمة (T3)', gradeLabelEn: 'Apex (T3)',
-    costCoins: 15000, shardsRequired: 80,
+    costCoins: 15000, shardsRequired: 95,
     slotsReq: [
       { labelAr: 'مركبة أسطورية Lv.25+', labelEn: 'LEG Car Lv.25+', slot: 'car', minTier: 'leg', minLevel: 25 },
       { labelAr: 'مركبة VIP/أسطورية Lv.25+', labelEn: 'VIP/LEG Car Lv.25+', slot: 'car', minTier: 'vip', minLevel: 25 }
@@ -209,7 +216,7 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_wpn_pri_myth_02', outputId: 'wpn_pri_myth_02', slot: 'primary', grade: 'T3',
     gradeLabelAr: 'قمة (T3)', gradeLabelEn: 'Apex (T3)',
-    costCoins: 14000, shardsRequired: 75,
+    costCoins: 14000, shardsRequired: 90,
     slotsReq: [
       { labelAr: 'سلاح أساسي أسطوري Lv.25+', labelEn: 'LEG Primary Lv.25+', slot: 'primary', minTier: 'leg', minLevel: 25 },
       { labelAr: 'سلاح أساسي VIP/أسطوري Lv.25+', labelEn: 'VIP/LEG Primary Lv.25+', slot: 'primary', minTier: 'vip', minLevel: 25 }
@@ -220,7 +227,7 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_wpn_side_myth_02', outputId: 'wpn_side_myth_02', slot: 'side', grade: 'T3',
     gradeLabelAr: 'قمة (T3)', gradeLabelEn: 'Apex (T3)',
-    costCoins: 13500, shardsRequired: 75,
+    costCoins: 13500, shardsRequired: 90,
     slotsReq: [
       { labelAr: 'سلاح جانبي أسطوري Lv.25+', labelEn: 'LEG Side Lv.25+', slot: 'side', minTier: 'leg', minLevel: 25 },
       { labelAr: 'سلاح جانبي VIP/أسطوري Lv.25+', labelEn: 'VIP/LEG Side Lv.25+', slot: 'side', minTier: 'vip', minLevel: 25 }
@@ -232,12 +239,12 @@ export const MYTHIC_FUSION_RECIPES = Object.freeze([
 
 const TIER_RANK = { std: 1, vip: 2, leg: 3, mythic: 4 };
 
+// v4.9.7: No free shards from normal Bonus Cards — strictly earned via hard endgame bosses, top crates, or coin shop!
 export function getMythicShardsBalance(player) {
   if (!player) return 0;
   if (typeof player.mythicShards === 'number') return Math.max(0, Math.floor(player.mythicShards));
   if (typeof player.extensions?.mythicShards === 'number') return Math.max(0, Math.floor(player.extensions.mythicShards));
-  const cardsSum = Object.values(player.bonusCards || {}).reduce((acc, v) => acc + Math.max(0, typeof v === 'number' ? v : Number(v?.level || 0)), 0);
-  return cardsSum * 5;
+  return 0;
 }
 
 export function isItemEligibleForReq(itemDef, ownedEntry, req) {

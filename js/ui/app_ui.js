@@ -628,7 +628,7 @@ export class AppUI {
         stageClearBonus: kmBonus,
         roadAwarded: collected,
         firstBossBonus: endBossCoins,
-        mythicShardsGain: endBk * 4,
+        mythicShardsGain: Math.min(4, endBk),
         xpEarned: Math.min(75, 10 + Math.floor(Number(runRes.meters || 0) / 1000) * 8),
         totalEarned: kmBonus + collected + endBossCoins
       };
@@ -723,7 +723,7 @@ export class AppUI {
         stageClearBonus: win ? rbCfg.rewardCoins : 0,
         roadAwarded: win ? (runRes.roadCoins || 0) : rewardCoins,
         firstBossBonus: 0,
-        mythicShardsGain: win ? 6 : 0,
+        mythicShardsGain: win ? (rbCfg.tier >= 8 ? 3 : (rbCfg.tier >= 5 ? 2 : 1)) : 0,
         xpEarned: win ? 75 : 20,
         totalEarned: win ? (rbCfg.rewardCoins + (runRes.roadCoins || 0)) : rewardCoins
       };
@@ -1000,7 +1000,7 @@ export class AppUI {
       const xpEarned = (runRes.victory ? 25 : 10) + (runRes.bossDefeated ? 15 : 0) + (medalBonus > 0 ? 10 : 0);
       const optimistic = {
         stageClearBonus, roadAwarded, firstBossBonus, medalBonus, xpEarned,
-        mythicShardsGain: (runRes.victory && runRes.bossDefeated) ? 3 : 0,
+        mythicShardsGain: (runRes.victory && runRes.bossDefeated) ? (this.selectedDifficulty === 'nightmare' ? 2 : ((this.selectedDifficulty === 'heroic' || ch >= 5) ? 1 : 0)) : 0,
         totalEarned: stageClearBonus + roadAwarded + firstBossBonus + medalBonus
       };
       this.hud.showResult(runRes, optimistic, false);

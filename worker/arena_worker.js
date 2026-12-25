@@ -688,14 +688,14 @@ async function handleRequest(request, env) {
       const recipeId = String(body.recipeId || '');
       const sacrificeIds = Array.from(new Set(Array.isArray(body.sacrificeIds) ? body.sacrificeIds.map(String) : []));
       const FUSION_RECIPES_MAP = {
-        recipe_car_myth_01: { outputId: 'car_myth_01', slot: 'car', costCoins: 3500, shardsRequired: 15, reqs: [{ slot: 'car', minTier: 'std', minLevel: 15 }, { slot: 'car', minTier: 'std', minLevel: 15 }] },
-        recipe_wpn_pri_myth_01: { outputId: 'wpn_pri_myth_01', slot: 'primary', costCoins: 3000, shardsRequired: 15, reqs: [{ slot: 'primary', minTier: 'std', minLevel: 15 }, { slot: 'primary', minTier: 'std', minLevel: 15 }] },
-        recipe_wpn_side_myth_01: { outputId: 'wpn_side_myth_01', slot: 'side', costCoins: 6500, shardsRequired: 35, reqs: [{ slot: 'side', minTier: 'vip', minLevel: 20 }, { slot: 'side', minTier: 'std', minLevel: 20 }] },
-        recipe_drn_myth_01: { outputId: 'drn_myth_01', slot: 'drone', costCoins: 6500, shardsRequired: 35, reqs: [{ slot: 'drone', minTier: 'vip', minLevel: 20 }, { slot: 'drone', minTier: 'std', minLevel: 20 }] },
-        recipe_arm_myth_01: { outputId: 'arm_myth_01', slot: 'armor', costCoins: 5500, shardsRequired: 30, reqs: [{ slot: 'armor', minTier: 'vip', minLevel: 20 }, { slot: 'armor', minTier: 'std', minLevel: 20 }] },
-        recipe_car_myth_02: { outputId: 'car_myth_02', slot: 'car', costCoins: 15000, shardsRequired: 80, reqs: [{ slot: 'car', minTier: 'leg', minLevel: 25 }, { slot: 'car', minTier: 'vip', minLevel: 25 }] },
-        recipe_wpn_pri_myth_02: { outputId: 'wpn_pri_myth_02', slot: 'primary', costCoins: 14000, shardsRequired: 75, reqs: [{ slot: 'primary', minTier: 'leg', minLevel: 25 }, { slot: 'primary', minTier: 'vip', minLevel: 25 }] },
-        recipe_wpn_side_myth_02: { outputId: 'wpn_side_myth_02', slot: 'side', costCoins: 13500, shardsRequired: 75, reqs: [{ slot: 'side', minTier: 'leg', minLevel: 25 }, { slot: 'side', minTier: 'vip', minLevel: 25 }] }
+        recipe_car_myth_01: { outputId: 'car_myth_01', slot: 'car', costCoins: 3500, shardsRequired: 20, reqs: [{ slot: 'car', minTier: 'std', minLevel: 15 }, { slot: 'car', minTier: 'std', minLevel: 15 }] },
+        recipe_wpn_pri_myth_01: { outputId: 'wpn_pri_myth_01', slot: 'primary', costCoins: 3000, shardsRequired: 20, reqs: [{ slot: 'primary', minTier: 'std', minLevel: 15 }, { slot: 'primary', minTier: 'std', minLevel: 15 }] },
+        recipe_wpn_side_myth_01: { outputId: 'wpn_side_myth_01', slot: 'side', costCoins: 6500, shardsRequired: 45, reqs: [{ slot: 'side', minTier: 'vip', minLevel: 20 }, { slot: 'side', minTier: 'std', minLevel: 20 }] },
+        recipe_drn_myth_01: { outputId: 'drn_myth_01', slot: 'drone', costCoins: 6500, shardsRequired: 45, reqs: [{ slot: 'drone', minTier: 'vip', minLevel: 20 }, { slot: 'drone', minTier: 'std', minLevel: 20 }] },
+        recipe_arm_myth_01: { outputId: 'arm_myth_01', slot: 'armor', costCoins: 5500, shardsRequired: 40, reqs: [{ slot: 'armor', minTier: 'vip', minLevel: 20 }, { slot: 'armor', minTier: 'std', minLevel: 20 }] },
+        recipe_car_myth_02: { outputId: 'car_myth_02', slot: 'car', costCoins: 15000, shardsRequired: 95, reqs: [{ slot: 'car', minTier: 'leg', minLevel: 25 }, { slot: 'car', minTier: 'vip', minLevel: 25 }] },
+        recipe_wpn_pri_myth_02: { outputId: 'wpn_pri_myth_02', slot: 'primary', costCoins: 14000, shardsRequired: 90, reqs: [{ slot: 'primary', minTier: 'leg', minLevel: 25 }, { slot: 'primary', minTier: 'vip', minLevel: 25 }] },
+        recipe_wpn_side_myth_02: { outputId: 'wpn_side_myth_02', slot: 'side', costCoins: 13500, shardsRequired: 90, reqs: [{ slot: 'side', minTier: 'leg', minLevel: 25 }, { slot: 'side', minTier: 'vip', minLevel: 25 }] }
       };
       const tRank = { std: 1, vip: 2, leg: 3, mythic: 4 };
       const rec = FUSION_RECIPES_MAP[recipeId];
@@ -719,7 +719,7 @@ async function handleRequest(request, env) {
       const cardsSum = Object.values(player.bonusCards || {}).reduce((a, b) => a + Math.max(0, typeof b === 'number' ? b : Number(b?.level || 0)), 0);
       const shardsHave = typeof player.mythicShards === 'number'
         ? Math.max(0, Math.floor(player.mythicShards))
-        : (typeof exts.mythicShards === 'number' ? Math.max(0, Math.floor(exts.mythicShards)) : cardsSum * 5);
+        : (typeof exts.mythicShards === 'number' ? Math.max(0, Math.floor(exts.mythicShards)) : 0);
       if (shardsHave < rec.shardsRequired) return jsonRes({ ok: false, error: 'INSUFFICIENT_SHARDS', required: rec.shardsRequired, have: shardsHave }, 400);
       if ((player.coins || 0) < rec.costCoins) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: rec.costCoins, have: player.coins }, 400);
 
@@ -743,6 +743,34 @@ async function handleRequest(request, env) {
       player.extensions = exts;
       player.equipped = nextEquipped;
       return jsonRes({ ok: true, recipeId, outputId: rec.outputId, refundCoins, player });
+    }
+
+        // --- v4.9.7 GARAGE: HIGH-PRICE SOVEREIGN SHARDS COIN SHOP (/api/garage/buy-shards) ---
+    if (path === '/api/garage/buy-shards' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const packId = String(body.packId || '');
+      const SHARD_PACKS_SRV = {
+        shard_p1:  { shards: 1,  costCoins: 450 },
+        shard_p5:  { shards: 5,  costCoins: 2150 },
+        shard_p15: { shards: 15, costCoins: 6200 },
+        shard_p50: { shards: 50, costCoins: 19500 }
+      };
+      const pk = SHARD_PACKS_SRV[packId];
+      if (!pk) return jsonRes({ ok: false, error: 'PACK_NOT_FOUND' }, 404);
+      if ((player.coins || 0) < pk.costCoins) {
+        return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', required: pk.costCoins, have: player.coins }, 400);
+      }
+      const curSh = typeof player.mythicShards === 'number'
+        ? Math.max(0, Math.floor(player.mythicShards))
+        : (typeof player.extensions?.mythicShards === 'number' ? Math.max(0, Math.floor(player.extensions.mythicShards)) : 0);
+      const nextCoins = Math.floor(Number(player.coins || 0)) - pk.costCoins;
+      const nextShards = curSh + pk.shards;
+      const nextExts = { ...(player.extensions || {}), mythicShards: nextShards };
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins, mythicShards: nextShards, extensions: nextExts });
+      player.coins = nextCoins;
+      player.mythicShards = nextShards;
+      player.extensions = nextExts;
+      return jsonRes({ ok: true, packId, shardsAdded: pk.shards, costCoins: pk.costCoins, player });
     }
 
     // --- GARAGE: BUY ---
@@ -1262,18 +1290,19 @@ async function handleRequest(request, env) {
       const nextCoins = player.coins + totalEarned;
       let mythicShardsGain = 0;
       if (runMode === 'raid' && victory && bossDefeated) {
-        mythicShardsGain = 6;
+        const rbTier = Number(stage || 1);
+        mythicShardsGain = rbTier >= 8 ? 3 : (rbTier >= 5 ? 2 : 1);
       } else if (runMode === 'endless' && endlessBossKills > 0) {
-        const maxShBosses = Math.min(20, Math.floor((Math.max(0, meters) + 500) / 4800));
-        const validShBosses = Math.min(endlessBossKills, Math.max(1, maxShBosses));
-        mythicShardsGain = validShBosses * 4;
+        const maxShBosses = Math.min(4, Math.floor((Math.max(0, meters) + 500) / 4800));
+        mythicShardsGain = Math.min(4, Math.min(endlessBossKills, Math.max(1, maxShBosses)));
       } else if (runMode === 'campaign' && victory && bossDefeated) {
-        mythicShardsGain = 3;
+        if (difficulty === 'nightmare') mythicShardsGain = 2;
+        else if (difficulty === 'heroic' || chapter >= 5) mythicShardsGain = 1;
       }
       const _prevCardsSum = Object.values(player.bonusCards || {}).reduce((a, b) => a + Math.max(0, typeof b === 'number' ? b : Number(b?.level || 0)), 0);
       const _curMythShards = typeof player.mythicShards === 'number'
         ? Math.max(0, Math.floor(player.mythicShards))
-        : (typeof nextExtensions.mythicShards === 'number' ? Math.max(0, Math.floor(nextExtensions.mythicShards)) : _prevCardsSum * 5);
+        : (typeof nextExtensions.mythicShards === 'number' ? Math.max(0, Math.floor(nextExtensions.mythicShards)) : 0);
       const nextMythicShards = _curMythShards + mythicShardsGain;
       if (mythicShardsGain > 0) {
         nextExtensions.mythicShards = nextMythicShards;
@@ -1641,10 +1670,10 @@ async function handleRequest(request, env) {
       player.coins = nextCoins;
       player.instantCharges = nextCharges;
       player.bonusCards = bonusCards;
-      const crateShardMap = { crate_bronze: 2, crate_silver: 5, crate_gold: 10, crate_omega: 20 };
-      const mythicShardsGain = crateShardMap[String(crateId || '')] || 2;
+      const crateShardMap = { crate_bronze: 0, crate_silver: 0, crate_gold: 1, crate_omega: 3 };
+      const mythicShardsGain = crateShardMap[String(crateId || '')] || 0;
       const _crCardsSum = Object.values(player.bonusCards || {}).reduce((a, b) => a + Math.max(0, typeof b === 'number' ? b : Number(b?.level || 0)), 0);
-      const _crCurSh = typeof player.mythicShards === 'number' ? Math.max(0, Math.floor(player.mythicShards)) : (typeof player.extensions?.mythicShards === 'number' ? Math.max(0, Math.floor(player.extensions.mythicShards)) : _crCardsSum * 5);
+      const _crCurSh = typeof player.mythicShards === 'number' ? Math.max(0, Math.floor(player.mythicShards)) : (typeof player.extensions?.mythicShards === 'number' ? Math.max(0, Math.floor(player.extensions.mythicShards)) : 0);
       const _crNextSh = _crCurSh + mythicShardsGain;
       const _crExts = { ...(player.extensions || {}), mythicShards: _crNextSh };
       await fbPatch(env, `players/${uid}`, { mythicShards: _crNextSh, extensions: _crExts });

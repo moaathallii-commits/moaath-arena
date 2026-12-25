@@ -808,6 +808,66 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     }
   }
 
+  /* v497_mythic_3d_evo_rig: Visible 3D Sovereign Evolution from Lv.5 (E1) -> Lv.125 (E25)! */
+  if (priTier === 'mythic' && (priEvo.evoRank || 0) >= 1) {
+    const rk = priEvo.evoRank || 1;
+    const eCol = priEvo.auraHexInt || 0xfacc15;
+    const mythEvoGrp = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({ color: eCol, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    ringMat.userData.disposable = true;
+    // E1 (Lv.5+): Spinning Sovereign Barrel Halo Ring
+    const r1Geo = new THREE.TorusGeometry(0.56, 0.038, 8, 24);
+    r1Geo.userData.disposable = true;
+    const r1 = new THREE.Mesh(r1Geo, ringMat);
+    r1.position.set(0, 0.24, -0.42);
+    r1.onBeforeRender = () => { r1.rotation.z = performance.now() * 0.0032; };
+    mythEvoGrp.add(r1);
+    // E2 (Lv.10+): Orbiting Sovereign Energy Prisms
+    if (rk >= 2) {
+      const orbGrp = new THREE.Group();
+      orbGrp.position.set(0, 0.34, 0.0);
+      const pGeo = new THREE.OctahedronGeometry(0.14, 0);
+      pGeo.userData.disposable = true;
+      const pMat = new THREE.MeshBasicMaterial({ color: rk >= 5 ? 0xfacc15 : 0x38bdf8, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+      pMat.userData.disposable = true;
+      const pCnt = rk >= 6 ? 4 : 2;
+      for (let k = 0; k < pCnt; k++) {
+        const a = (k / pCnt) * Math.PI * 2;
+        const pm = new THREE.Mesh(pGeo, pMat);
+        pm.position.set(Math.cos(a) * 0.72, 0.08, Math.sin(a) * 0.72);
+        orbGrp.add(pm);
+      }
+      orbGrp.children[0].onBeforeRender = () => { orbGrp.rotation.y = performance.now() * 0.0028; };
+      mythEvoGrp.add(orbGrp);
+    }
+    // E3 (Lv.15+): Swept Sovereign Plasma Fins
+    if (rk >= 3) {
+      const fGeo = new THREE.BoxGeometry(0.07, 0.34, 0.86);
+      fGeo.userData.disposable = true;
+      const fMat = new THREE.MeshBasicMaterial({ color: eCol, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+      fMat.userData.disposable = true;
+      for (const s of [-1, 1]) {
+        const fm = new THREE.Mesh(fGeo, fMat);
+        fm.position.set(s * 0.62, 0.24, 0.05);
+        fm.rotation.z = s * -0.45;
+        mythEvoGrp.add(fm);
+      }
+    }
+    // E4 (Lv.20+): Elevated Counter-Rotating Sovereign Crown Ring
+    if (rk >= 4) {
+      const crGeo = new THREE.TorusGeometry(0.78, 0.042, 6, 6);
+      crGeo.userData.disposable = true;
+      const crMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
+      crMat.userData.disposable = true;
+      const cr = new THREE.Mesh(crGeo, crMat);
+      cr.rotation.x = Math.PI / 2;
+      cr.position.set(0, 0.66, 0);
+      cr.onBeforeRender = () => { cr.rotation.z = -performance.now() * 0.0024; };
+      mythEvoGrp.add(cr);
+    }
+    turretGroup.add(mythEvoGrp);
+  }
+
   const muzzleLight = enablePointLights ? new THREE.PointLight(0xfde047, 0, 7) : null;
   if (muzzleLight) { muzzleLight.position.set(0, 0.35, -1.35); turretGroup.add(muzzleLight); }
 

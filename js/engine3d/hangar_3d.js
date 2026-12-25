@@ -632,11 +632,20 @@ export class Hangar3D {
               ? (this._mythCryoFlip ? 'proj_myth_cryo_lance' : 'proj_myth_magma_slug')
               : (pri?.tier === 'mythic' ? prof.spr : null);
             const finalPriSpr = mythSprOverride || activeSpr;
-            const finalPriCol = pri?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 0x67e8f9 : 0xf97316) : pColUse;
-            spreads.forEach((ang, sIdx) => {
+            const mythRank = pEvo.evoRank || 0;
+            const finalPriCol = pri?.id === 'wpn_pri_myth_01'
+              ? (this._mythCryoFlip ? 0x67e8f9 : 0xf97316)
+              : (pri?.tier === 'mythic' && mythRank >= 1 ? (pEvo.projTintHex || pColUse) : pColUse);
+            const mythSpreads = (pri?.tier === 'mythic' && mythRank >= 1)
+              ? (mythRank >= 4 ? [-0.20, 0, 0.20] : (mythRank >= 2 ? [-0.11, 0.11] : [-0.07, 0.07]))
+              : spreads;
+            const mythScaleUse = pri?.tier === 'mythic'
+              ? Math.min(2.15, 1.32 * (pEvo.scaleMult || 1) * (1 + Math.min(10, mythRank) * 0.032))
+              : (isPhoenixPri ? 1.52 : (pri?.isSiege ? Math.min(1.68, pStats.projScale * 1.12) : Math.min(1.36, pStats.projScale * 0.96)));
+            mythSpreads.forEach((ang, sIdx) => {
                 this.vfx.spawnFriendlyBolt({
-                  x: wx, y: wy, z: wz, vx: Math.sin(ang) * 7.5, vz: -spd,
-                  damage: displayDmg, colorHex: finalPriCol, kind: 'primary', scale: (pri?.tier === 'mythic' ? 1.55 : (isPhoenixPri ? 1.52 : (pri?.isSiege ? Math.min(1.68, pStats.projScale * 1.12) : Math.min(1.36, pStats.projScale * 0.96)))), spriteKey: finalPriSpr, weaponId: pri?.id, evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
+                  x: wx + (pri?.tier === 'mythic' && mythRank >= 1 ? ang * 1.8 : 0), y: wy, z: wz, vx: Math.sin(ang) * 7.5, vz: -spd,
+                  damage: displayDmg, colorHex: finalPriCol, kind: 'primary', scale: mythScaleUse, spriteKey: (pri?.id === 'wpn_pri_myth_01' && mythSpreads.length >= 2 ? (sIdx % 2 === 0 ? 'proj_myth_cryo_lance' : 'proj_myth_magma_slug') : finalPriSpr), weaponId: pri?.id, evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
                   waveAmp: prof.helix ? 0.30 : 0,
                   waveFreq: 11, waveSign: sIdx % 2 === 0 ? 1 : -1,
                   expandRate: prof.expand ? 1.55 : 0,
