@@ -321,23 +321,6 @@ class ModelLoader3D {
       box.getCenter(center);
     }
 
-    // v4.9.1 P0: Exact per-model orientation locks for Sovereign (Mythic) .glb assets -> aim forward (-Z)!
-    const MYTHIC_Y_ROT_FIX = {
-      car_myth_01: Math.PI,
-      car_myth_02: -Math.PI,
-      wpn_pri_myth_01: -Math.PI / 2,
-      wpn_pri_myth_02: -Math.PI / 2,
-      wpn_side_myth_01: -Math.PI / 2,
-      wpn_side_myth_02: -Math.PI / 2,
-      drn_myth_01: -Math.PI / 2
-    };
-    if (MYTHIC_Y_ROT_FIX[specs.modelId]) {
-      clone.rotation.y += MYTHIC_Y_ROT_FIX[specs.modelId];
-      orientGroup.updateMatrixWorld(true);
-      box = new THREE.Box3().setFromObject(orientGroup);
-      box.getSize(size);
-      box.getCenter(center);
-    }
 
     // v3.5.1 (#351): Guard against broken flat-card weapon slabs (e.g. wpn_pri_std_08) & tighter horizontal auto-orient
     if (category === 'weapons') {
@@ -455,6 +438,19 @@ class ModelLoader3D {
     wrapper.position.y = (specs.baseY || 0) + (drnTune?.yOff || 0);
     wrapper.add(orientGroup);
     targetParent.add(wrapper);
+    // v4.9.3 P0: Guaranteed post-mount orientation lock on wrapper for all 7 Sovereign .glb assets -> forward (-Z)
+    const MYTHIC_ROT_DELTA = {
+      car_myth_01: Math.PI,
+      car_myth_02: -Math.PI / 2,
+      wpn_pri_myth_01: -Math.PI / 2,
+      wpn_pri_myth_02: -Math.PI / 2,
+      wpn_side_myth_01: -Math.PI / 2,
+      wpn_side_myth_02: -Math.PI / 2,
+      drn_myth_01: -Math.PI / 2
+    };
+    if (MYTHIC_ROT_DELTA[specs.modelId]) {
+      wrapper.rotation.y += MYTHIC_ROT_DELTA[specs.modelId];
+    }
 
     if (fallbackGroup) fallbackGroup.visible = false;
 
@@ -517,6 +513,7 @@ class ModelLoader3D {
    * Instant synchronous swap if already preloaded, or non-blocking async hot-swap otherwise.
    */
   attachIfAvailable(category, id, targetParent, fallbackGroup, specs = {}) {
+    specs = { ...(specs || {}), modelId: specs?.modelId || id };
     const url = this.getModelUrl(category, id);
     if (!url) return false;
 

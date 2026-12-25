@@ -111,12 +111,12 @@ export class FusionLabUI {
         <!-- مساحة المفاعل والمنصات الثلاث (المنصتان الجانبيتان + الهولوغرام المركزي الدائري الناعم) -->
         <div style="position:relative;z-index:2;flex:0 0 36%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:8px;">
           ${leftDef ? `
-            <div style="position:absolute;left:9%;bottom:36%;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(168,85,247,0.34),transparent 72%);border:1px solid rgba(192,132,252,0.55);box-shadow:0 0 14px rgba(168,85,247,0.65);">
+            <div style="position:absolute;left:9%;bottom:24%;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(168,85,247,0.34),transparent 72%);border:1px solid rgba(192,132,252,0.55);box-shadow:0 0 14px rgba(168,85,247,0.65);">
               <img src="${leftDef.asset}" alt="" style="width:50px;height:50px;object-fit:contain;border-radius:50%;-webkit-mask-image:radial-gradient(circle,#000 56%,transparent 76%);mask-image:radial-gradient(circle,#000 56%,transparent 76%);" />
             </div>
           ` : ''}
           ${rightDef ? `
-            <div style="position:absolute;right:9%;bottom:36%;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(56,189,248,0.34),transparent 72%);border:1px solid rgba(56,189,248,0.55);box-shadow:0 0 14px rgba(56,189,248,0.65);">
+            <div style="position:absolute;right:9%;bottom:24%;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(56,189,248,0.34),transparent 72%);border:1px solid rgba(56,189,248,0.55);box-shadow:0 0 14px rgba(56,189,248,0.65);">
               <img src="${rightDef.asset}" alt="" style="width:50px;height:50px;object-fit:contain;border-radius:50%;-webkit-mask-image:radial-gradient(circle,#000 56%,transparent 76%);mask-image:radial-gradient(circle,#000 56%,transparent 76%);" />
             </div>
           ` : ''}
