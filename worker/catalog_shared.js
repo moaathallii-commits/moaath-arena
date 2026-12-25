@@ -503,11 +503,11 @@ for (const _sk of Object.keys(SIEGE_ITEMS_SERVER_MAP)) {
 // v4.9.0 Sovereign (Mythic) Server Items merged into FULL_ITEMS
 export const MYTHIC_ITEMS_SERVER_MAP = Object.freeze({
   car_myth_01:      { id: 'car_myth_01',      slot: 'car',     tier: 'mythic', index: 1, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 340, speed: 1.52, nitroCap: 155 } },
-  car_myth_02:      { id: 'car_myth_02',      slot: 'car',     tier: 'mythic', index: 2, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 460, speed: 1.38, nitroCap: 165 } },
+  car_myth_02:      { id: 'car_myth_02',      slot: 'car',     tier: 'mythic', index: 2, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 720, speed: 1.50, nitroCap: 185 } },
   wpn_pri_myth_01:  { id: 'wpn_pri_myth_01',  slot: 'primary', tier: 'mythic', index: 1, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 118, fireRate: 5.4 } },
-  wpn_pri_myth_02:  { id: 'wpn_pri_myth_02',  slot: 'primary', tier: 'mythic', index: 2, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 168, fireRate: 4.9 } },
+  wpn_pri_myth_02:  { id: 'wpn_pri_myth_02',  slot: 'primary', tier: 'mythic', index: 2, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 265, fireRate: 5.0 } },
   wpn_side_myth_01: { id: 'wpn_side_myth_01', slot: 'side',    tier: 'mythic', index: 1, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 96, fireRate: 2.8, homing: true } },
-  wpn_side_myth_02: { id: 'wpn_side_myth_02', slot: 'side',    tier: 'mythic', index: 2, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 132, fireRate: 3.1, homing: true } },
+  wpn_side_myth_02: { id: 'wpn_side_myth_02', slot: 'side',    tier: 'mythic', index: 2, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 215, fireRate: 3.2, homing: true } },
   drn_myth_01:      { id: 'drn_myth_01',      slot: 'drone',   tier: 'mythic', index: 1, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 88, fireRate: 3.4, interceptChance: 0.85 } },
   arm_myth_01:      { id: 'arm_myth_01',      slot: 'armor',   tier: 'mythic', index: 1, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 390, regenPerSec: 0, hazardResist: 0.24 } }
 });

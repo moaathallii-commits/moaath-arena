@@ -20,14 +20,14 @@ export const MYTHIC_ITEMS = Object.freeze({
     stats: { baseHp: 340, speed: 1.52, nitroCap: 155 }
   },
   car_myth_02: {
-    id: 'car_myth_02', slot: 'car', tier: 'mythic', grade: 'T3', index: 2,
+    id: 'car_myth_02', slot: 'car', tier: 'mythic', grade: 'T5', subType: 'mech', index: 2,
     nameAr: 'تيتان أوميغا النفاث', nameEn: 'Omega Hover-Titan',
     asset: 'assets/items/mythic/car_myth_02.webp',
     coinPrice: 0, directPriceSyp: 0, directPriceUsd: 0, allowCoins: false, allowDirect: false,
     vfxFamily: 'cosmic_omega', basePatternId: 98,
     perkAr: 'روبوت نفاث مدرّع + شعاع صدر كوني يمحو الرصاص',
     perkEn: 'Armored Hover-Mech + Cosmic Chest Beam Wipe',
-    stats: { baseHp: 460, speed: 1.38, nitroCap: 165 }
+    stats: { baseHp: 720, speed: 1.50, nitroCap: 185 }
   },
   wpn_pri_myth_01: {
     id: 'wpn_pri_myth_01', slot: 'primary', tier: 'mythic', grade: 'T1', index: 1,
@@ -40,14 +40,14 @@ export const MYTHIC_ITEMS = Object.freeze({
     stats: { damage: 118, fireRate: 5.4, projSpeed: 980 }
   },
   wpn_pri_myth_02: {
-    id: 'wpn_pri_myth_02', slot: 'primary', tier: 'mythic', grade: 'T3', index: 2,
+    id: 'wpn_pri_myth_02', slot: 'primary', tier: 'mythic', grade: 'T5', index: 2,
     nameAr: 'مُبيد السوبرنوفا الكمّي', nameEn: 'Quantum Supernova Siege',
     asset: 'assets/items/mythic/wpn_pri_myth_02.webp',
     coinPrice: 0, directPriceSyp: 0, directPriceUsd: 0, allowCoins: false, allowDirect: false,
     vfxFamily: 'void', basePatternId: 88,
     perkAr: 'نواة ثقب أسود تجذب الأعداء وتمسح الرصاص بـ 4 نبضات',
     perkEn: 'Blackhole Vortex Pull + Bullet Wipe + 4-Pulse Burst',
-    stats: { damage: 168, fireRate: 4.9, projSpeed: 1040 }
+    stats: { damage: 265, fireRate: 5.0, projSpeed: 1060 }
   },
   wpn_side_myth_01: {
     id: 'wpn_side_myth_01', slot: 'side', tier: 'mythic', grade: 'T2', index: 1,
@@ -60,14 +60,14 @@ export const MYTHIC_ITEMS = Object.freeze({
     stats: { damage: 96, fireRate: 2.8, projSpeed: 920, homing: true }
   },
   wpn_side_myth_02: {
-    id: 'wpn_side_myth_02', slot: 'side', tier: 'mythic', grade: 'T3', index: 2,
+    id: 'wpn_side_myth_02', slot: 'side', tier: 'mythic', grade: 'T5', index: 2,
     nameAr: 'سرب الفينيق الخالد', nameEn: 'Immortal Phoenix Swarm',
     asset: 'assets/items/mythic/wpn_side_myth_02.webp',
     coinPrice: 0, directPriceSyp: 0, directPriceUsd: 0, allowCoins: false, allowDirect: false,
     vfxFamily: 'incendiary', basePatternId: 18,
     perkAr: 'شفرات فينيق نارية مرتدة تخترق وتزيد شحن التوربو',
     perkEn: 'Ricochet Phoenix Blades + Turbo Surge Boost',
-    stats: { damage: 132, fireRate: 3.1, projSpeed: 960, homing: true }
+    stats: { damage: 215, fireRate: 3.2, projSpeed: 980, homing: true }
   },
   drn_myth_01: {
     id: 'drn_myth_01', slot: 'drone', tier: 'mythic', grade: 'T2', index: 1,
@@ -149,88 +149,88 @@ export const MYTHIC_WEAPON_PROFILES = Object.freeze({
 export const MYTHIC_FUSION_RECIPES = Object.freeze([
   {
     id: 'recipe_car_myth_01', outputId: 'car_myth_01', slot: 'car', grade: 'T1',
-    gradeLabelAr: 'مبتدئ (T1)', gradeLabelEn: 'Starter (T1)',
-    costCoins: 3500, shardsRequired: 20,
+    gradeLabelAr: 'سيادي T1 (قياسي×2)', gradeLabelEn: 'Sovereign T1 (2x STD)',
+    costCoins: 8000, shardsRequired: 25,
     slotsReq: [
-      { labelAr: 'مركبة قياسية Lv.15+', labelEn: 'STD Car Lv.15+', slot: 'car', minTier: 'std', minLevel: 15 },
-      { labelAr: 'مركبة قياسية Lv.15+', labelEn: 'STD Car Lv.15+', slot: 'car', minTier: 'std', minLevel: 15 }
+      { labelAr: 'مركبة قياسية Lv.50+', labelEn: 'STD Car Lv.50+', slot: 'car', minTier: 'std', minLevel: 50 },
+      { labelAr: 'مركبة قياسية Lv.50+', labelEn: 'STD Car Lv.50+', slot: 'car', minTier: 'std', minLevel: 50 }
     ],
     perkAr: 'شفرات نيون مزدوجة + قوس صاعق يمسح مسارين',
     perkEn: 'Twin Neon Blades + Dual-Lane Lightning Arc'
   },
   {
     id: 'recipe_wpn_pri_myth_01', outputId: 'wpn_pri_myth_01', slot: 'primary', grade: 'T1',
-    gradeLabelAr: 'مبتدئ (T1)', gradeLabelEn: 'Starter (T1)',
-    costCoins: 3000, shardsRequired: 20,
+    gradeLabelAr: 'سيادي T1 (قياسي×2)', gradeLabelEn: 'Sovereign T1 (2x STD)',
+    costCoins: 8000, shardsRequired: 25,
     slotsReq: [
-      { labelAr: 'سلاح أساسي Lv.15+', labelEn: 'Primary Lv.15+', slot: 'primary', minTier: 'std', minLevel: 15 },
-      { labelAr: 'سلاح أساسي Lv.15+', labelEn: 'Primary Lv.15+', slot: 'primary', minTier: 'std', minLevel: 15 }
+      { labelAr: 'سلاح أساسي قياسي Lv.50+', labelEn: 'STD Primary Lv.50+', slot: 'primary', minTier: 'std', minLevel: 50 },
+      { labelAr: 'سلاح أساسي قياسي Lv.50+', labelEn: 'STD Primary Lv.50+', slot: 'primary', minTier: 'std', minLevel: 50 }
     ],
     perkAr: 'رمح صقيع يبطّئ + قذيفة صهارة تفجّر صدمة حرارية',
     perkEn: 'Cryo Lance Slow + Magma Thermal Shock Burst'
   },
   {
-    id: 'recipe_wpn_side_myth_01', outputId: 'wpn_side_myth_01', slot: 'side', grade: 'T2',
-    gradeLabelAr: 'متوسط (T2)', gradeLabelEn: 'Adept (T2)',
-    costCoins: 6500, shardsRequired: 45,
+    id: 'recipe_drn_myth_01', outputId: 'drn_myth_01', slot: 'drone', grade: 'T1',
+    gradeLabelAr: 'سيادي T1 (قياسي×2)', gradeLabelEn: 'Sovereign T1 (2x STD)',
+    costCoins: 7000, shardsRequired: 25,
     slotsReq: [
-      { labelAr: 'سلاح جانبي VIP/أسطوري Lv.20+', labelEn: 'Side VIP/LEG Lv.20+', slot: 'side', minTier: 'vip', minLevel: 20 },
-      { labelAr: 'سلاح جانبي Lv.20+', labelEn: 'Side Lv.20+', slot: 'side', minTier: 'std', minLevel: 20 }
+      { labelAr: 'درون قياسي Lv.50+', labelEn: 'STD Drone Lv.50+', slot: 'drone', minTier: 'std', minLevel: 50 },
+      { labelAr: 'درون قياسي Lv.50+', labelEn: 'STD Drone Lv.50+', slot: 'drone', minTier: 'std', minLevel: 50 }
     ],
-    perkAr: 'صواريخ عنقودية تتشظى لصواعق متسلسلة على 4 أهداف',
-    perkEn: 'Cluster Missiles -> 4-Target Chain Lightning'
+    perkAr: 'توأم صاعق يعترض 78% من الرصاص بقوس كهربائي',
+    perkEn: 'Twin Volt Pods + 78% Bullet Intercept Arc'
   },
   {
-    id: 'recipe_drn_myth_01', outputId: 'drn_myth_01', slot: 'drone', grade: 'T2',
-    gradeLabelAr: 'متوسط (T2)', gradeLabelEn: 'Adept (T2)',
-    costCoins: 6500, shardsRequired: 45,
+    id: 'recipe_arm_myth_01', outputId: 'arm_myth_01', slot: 'armor', grade: 'T1',
+    gradeLabelAr: 'سيادي T1 (قياسي×2)', gradeLabelEn: 'Sovereign T1 (2x STD)',
+    costCoins: 7000, shardsRequired: 25,
     slotsReq: [
-      { labelAr: 'درون VIP/أسطوري Lv.20+', labelEn: 'Drone VIP/LEG Lv.20+', slot: 'drone', minTier: 'vip', minLevel: 20 },
-      { labelAr: 'درون Lv.20+', labelEn: 'Drone Lv.20+', slot: 'drone', minTier: 'std', minLevel: 20 }
-    ],
-    perkAr: 'توأم صاعق يعترض 85% من الرصاص بقوس كهربائي',
-    perkEn: 'Twin Volt Pods + 85% Bullet Intercept Arc'
-  },
-  {
-    id: 'recipe_arm_myth_01', outputId: 'arm_myth_01', slot: 'armor', grade: 'T2',
-    gradeLabelAr: 'متوسط (T2)', gradeLabelEn: 'Adept (T2)',
-    costCoins: 5500, shardsRequired: 40,
-    slotsReq: [
-      { labelAr: 'درع VIP/أسطوري Lv.20+', labelEn: 'Armor VIP/LEG Lv.20+', slot: 'armor', minTier: 'vip', minLevel: 20 },
-      { labelAr: 'درع Lv.20+', labelEn: 'Armor Lv.20+', slot: 'armor', minTier: 'std', minLevel: 20 }
+      { labelAr: 'درع قياسي Lv.50+', labelEn: 'STD Armor Lv.50+', slot: 'armor', minTier: 'std', minLevel: 50 },
+      { labelAr: 'درع قياسي Lv.50+', labelEn: 'STD Armor Lv.50+', slot: 'armor', minTier: 'std', minLevel: 50 }
     ],
     perkAr: 'قبة صدع سداسية تمتص 75% وتعكس موجة طاقة كل 14ث',
     perkEn: 'Hex Rift Dome: 75% Absorb + 14s Shockwave'
   },
   {
-    id: 'recipe_car_myth_02', outputId: 'car_myth_02', slot: 'car', grade: 'T3',
-    gradeLabelAr: 'قمة (T3)', gradeLabelEn: 'Apex (T3)',
-    costCoins: 15000, shardsRequired: 95,
+    id: 'recipe_wpn_side_myth_01', outputId: 'wpn_side_myth_01', slot: 'side', grade: 'T3',
+    gradeLabelAr: 'سيادي T3 (VIP×2)', gradeLabelEn: 'Sovereign T3 (2x VIP)',
+    costCoins: 22000, shardsRequired: 70,
     slotsReq: [
-      { labelAr: 'مركبة أسطورية Lv.25+', labelEn: 'LEG Car Lv.25+', slot: 'car', minTier: 'leg', minLevel: 25 },
-      { labelAr: 'مركبة VIP/أسطورية Lv.25+', labelEn: 'VIP/LEG Car Lv.25+', slot: 'car', minTier: 'vip', minLevel: 25 }
+      { labelAr: 'سلاح جانبي VIP Lv.45+', labelEn: 'VIP Side Lv.45+', slot: 'side', minTier: 'vip', minLevel: 45 },
+      { labelAr: 'سلاح جانبي VIP Lv.45+', labelEn: 'VIP Side Lv.45+', slot: 'side', minTier: 'vip', minLevel: 45 }
     ],
-    perkAr: 'روبوت نفاث مدرّع + شعاع صدر كوني يمحو الرصاص',
-    perkEn: 'Armored Hover-Mech + Cosmic Chest Beam Wipe'
+    perkAr: 'صواريخ عنقودية تتشظى لصواعق متسلسلة على 4 أهداف',
+    perkEn: 'Cluster Missiles -> 4-Target Chain Lightning'
   },
   {
-    id: 'recipe_wpn_pri_myth_02', outputId: 'wpn_pri_myth_02', slot: 'primary', grade: 'T3',
-    gradeLabelAr: 'قمة (T3)', gradeLabelEn: 'Apex (T3)',
-    costCoins: 14000, shardsRequired: 90,
+    id: 'recipe_car_myth_02', outputId: 'car_myth_02', slot: 'car', grade: 'T5',
+    gradeLabelAr: 'روبوت قمة T5 (أسطوري×2)', gradeLabelEn: 'Apex Mech T5 (2x LEG)',
+    costCoins: 60000, shardsRequired: 140,
     slotsReq: [
-      { labelAr: 'سلاح أساسي أسطوري Lv.25+', labelEn: 'LEG Primary Lv.25+', slot: 'primary', minTier: 'leg', minLevel: 25 },
-      { labelAr: 'سلاح أساسي VIP/أسطوري Lv.25+', labelEn: 'VIP/LEG Primary Lv.25+', slot: 'primary', minTier: 'vip', minLevel: 25 }
+      { labelAr: 'مركبة أسطورية Lv.50+', labelEn: 'LEG Car Lv.50+', slot: 'car', minTier: 'leg', minLevel: 50 },
+      { labelAr: 'مركبة أسطورية Lv.50+', labelEn: 'LEG Car Lv.50+', slot: 'car', minTier: 'leg', minLevel: 50 }
+    ],
+    perkAr: 'روبوت قتالي مدرّع + شعاع صدر كوني يمحو الرصاص',
+    perkEn: 'Armored Combat Mech + Cosmic Chest Beam Wipe'
+  },
+  {
+    id: 'recipe_wpn_pri_myth_02', outputId: 'wpn_pri_myth_02', slot: 'primary', grade: 'T5',
+    gradeLabelAr: 'قمة T5 (أسطوري×2)', gradeLabelEn: 'Apex T5 (2x LEG)',
+    costCoins: 50000, shardsRequired: 140,
+    slotsReq: [
+      { labelAr: 'سلاح أساسي أسطوري Lv.50+', labelEn: 'LEG Primary Lv.50+', slot: 'primary', minTier: 'leg', minLevel: 50 },
+      { labelAr: 'سلاح أساسي أسطوري Lv.50+', labelEn: 'LEG Primary Lv.50+', slot: 'primary', minTier: 'leg', minLevel: 50 }
     ],
     perkAr: 'نواة ثقب أسود تجذب الأعداء وتفجّر 4 نبضات سوبرنوفا',
     perkEn: 'Blackhole Vortex Pull + 4-Pulse Supernova Detonation'
   },
   {
-    id: 'recipe_wpn_side_myth_02', outputId: 'wpn_side_myth_02', slot: 'side', grade: 'T3',
-    gradeLabelAr: 'قمة (T3)', gradeLabelEn: 'Apex (T3)',
-    costCoins: 13500, shardsRequired: 90,
+    id: 'recipe_wpn_side_myth_02', outputId: 'wpn_side_myth_02', slot: 'side', grade: 'T5',
+    gradeLabelAr: 'قمة T5 (أسطوري×2)', gradeLabelEn: 'Apex T5 (2x LEG)',
+    costCoins: 50000, shardsRequired: 140,
     slotsReq: [
-      { labelAr: 'سلاح جانبي أسطوري Lv.25+', labelEn: 'LEG Side Lv.25+', slot: 'side', minTier: 'leg', minLevel: 25 },
-      { labelAr: 'سلاح جانبي VIP/أسطوري Lv.25+', labelEn: 'VIP/LEG Side Lv.25+', slot: 'side', minTier: 'vip', minLevel: 25 }
+      { labelAr: 'سلاح جانبي أسطوري Lv.50+', labelEn: 'LEG Side Lv.50+', slot: 'side', minTier: 'leg', minLevel: 50 },
+      { labelAr: 'سلاح جانبي أسطوري Lv.50+', labelEn: 'LEG Side Lv.50+', slot: 'side', minTier: 'leg', minLevel: 50 }
     ],
     perkAr: 'شفرات فينيق نارية مرتدة تخترق وتزيد شحن التوربو',
     perkEn: 'Ricochet Phoenix Blades + Turbo Surge Boost'

@@ -688,14 +688,14 @@ async function handleRequest(request, env) {
       const recipeId = String(body.recipeId || '');
       const sacrificeIds = Array.from(new Set(Array.isArray(body.sacrificeIds) ? body.sacrificeIds.map(String) : []));
       const FUSION_RECIPES_MAP = {
-        recipe_car_myth_01: { outputId: 'car_myth_01', slot: 'car', costCoins: 3500, shardsRequired: 20, reqs: [{ slot: 'car', minTier: 'std', minLevel: 15 }, { slot: 'car', minTier: 'std', minLevel: 15 }] },
-        recipe_wpn_pri_myth_01: { outputId: 'wpn_pri_myth_01', slot: 'primary', costCoins: 3000, shardsRequired: 20, reqs: [{ slot: 'primary', minTier: 'std', minLevel: 15 }, { slot: 'primary', minTier: 'std', minLevel: 15 }] },
-        recipe_wpn_side_myth_01: { outputId: 'wpn_side_myth_01', slot: 'side', costCoins: 6500, shardsRequired: 45, reqs: [{ slot: 'side', minTier: 'vip', minLevel: 20 }, { slot: 'side', minTier: 'std', minLevel: 20 }] },
-        recipe_drn_myth_01: { outputId: 'drn_myth_01', slot: 'drone', costCoins: 6500, shardsRequired: 45, reqs: [{ slot: 'drone', minTier: 'vip', minLevel: 20 }, { slot: 'drone', minTier: 'std', minLevel: 20 }] },
-        recipe_arm_myth_01: { outputId: 'arm_myth_01', slot: 'armor', costCoins: 5500, shardsRequired: 40, reqs: [{ slot: 'armor', minTier: 'vip', minLevel: 20 }, { slot: 'armor', minTier: 'std', minLevel: 20 }] },
-        recipe_car_myth_02: { outputId: 'car_myth_02', slot: 'car', costCoins: 15000, shardsRequired: 95, reqs: [{ slot: 'car', minTier: 'leg', minLevel: 25 }, { slot: 'car', minTier: 'vip', minLevel: 25 }] },
-        recipe_wpn_pri_myth_02: { outputId: 'wpn_pri_myth_02', slot: 'primary', costCoins: 14000, shardsRequired: 90, reqs: [{ slot: 'primary', minTier: 'leg', minLevel: 25 }, { slot: 'primary', minTier: 'vip', minLevel: 25 }] },
-        recipe_wpn_side_myth_02: { outputId: 'wpn_side_myth_02', slot: 'side', costCoins: 13500, shardsRequired: 90, reqs: [{ slot: 'side', minTier: 'leg', minLevel: 25 }, { slot: 'side', minTier: 'vip', minLevel: 25 }] }
+        recipe_car_myth_01:      { outputId: 'car_myth_01',      slot: 'car',     costCoins: 8000,  shardsRequired: 25,  reqs: [{ slot: 'car',     minTier: 'std', minLevel: 50 }, { slot: 'car',     minTier: 'std', minLevel: 50 }] },
+        recipe_wpn_pri_myth_01:  { outputId: 'wpn_pri_myth_01',  slot: 'primary', costCoins: 8000,  shardsRequired: 25,  reqs: [{ slot: 'primary', minTier: 'std', minLevel: 50 }, { slot: 'primary', minTier: 'std', minLevel: 50 }] },
+        recipe_drn_myth_01:      { outputId: 'drn_myth_01',      slot: 'drone',   costCoins: 7000,  shardsRequired: 25,  reqs: [{ slot: 'drone',   minTier: 'std', minLevel: 50 }, { slot: 'drone',   minTier: 'std', minLevel: 50 }] },
+        recipe_arm_myth_01:      { outputId: 'arm_myth_01',      slot: 'armor',   costCoins: 7000,  shardsRequired: 25,  reqs: [{ slot: 'armor',   minTier: 'std', minLevel: 50 }, { slot: 'armor',   minTier: 'std', minLevel: 50 }] },
+        recipe_wpn_side_myth_01: { outputId: 'wpn_side_myth_01', slot: 'side',    costCoins: 22000, shardsRequired: 70,  reqs: [{ slot: 'side',    minTier: 'vip', minLevel: 45 }, { slot: 'side',    minTier: 'vip', minLevel: 45 }] },
+        recipe_car_myth_02:      { outputId: 'car_myth_02',      slot: 'car',     costCoins: 60000, shardsRequired: 140, reqs: [{ slot: 'car',     minTier: 'leg', minLevel: 50 }, { slot: 'car',     minTier: 'leg', minLevel: 50 }] },
+        recipe_wpn_pri_myth_02:  { outputId: 'wpn_pri_myth_02',  slot: 'primary', costCoins: 50000, shardsRequired: 140, reqs: [{ slot: 'primary', minTier: 'leg', minLevel: 50 }, { slot: 'primary', minTier: 'leg', minLevel: 50 }] },
+        recipe_wpn_side_myth_02: { outputId: 'wpn_side_myth_02', slot: 'side',    costCoins: 50000, shardsRequired: 140, reqs: [{ slot: 'side',    minTier: 'leg', minLevel: 50 }, { slot: 'side',    minTier: 'leg', minLevel: 50 }] }
       };
       const tRank = { std: 1, vip: 2, leg: 3, mythic: 4 };
       const rec = FUSION_RECIPES_MAP[recipeId];
