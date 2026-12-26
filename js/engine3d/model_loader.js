@@ -76,6 +76,17 @@ class ModelLoader3D {
       const mod = await import('../../vendor/three/GLTFLoader.js');
       if (mod?.GLTFLoader) {
         this.gltfLoader = new mod.GLTFLoader();
+        try {
+          const dMod = await import('../../vendor/three/DRACOLoader.js');
+          if (dMod?.DRACOLoader) {
+            const draco = new dMod.DRACOLoader();
+            draco.setDecoderPath('assets/draco/');
+            draco.preload();
+            this.gltfLoader.setDRACOLoader(draco);
+          }
+        } catch (dErr) {
+          console.warn('[ModelLoader3D] DRACOLoader init warning:', dErr?.message);
+        }
         return this.gltfLoader;
       }
     } catch (err) {
@@ -457,6 +468,9 @@ class ModelLoader3D {
       wpn_pri_myth_05: 0,
       wpn_side_myth_01: Math.PI,
       wpn_side_myth_02: -Math.PI / 2,
+      wpn_side_myth_03: 0,
+      wpn_side_myth_04: 0,
+      wpn_side_myth_05: 0,
       drn_myth_01: Math.PI,
       drn_myth_02: 0,
       drn_myth_03: 0,

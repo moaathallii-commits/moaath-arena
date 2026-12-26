@@ -721,7 +721,10 @@ async function handleRequest(request, env) {
         recipe_arm_myth_03:      _mkSrvRec('arm_myth_03',      'armor',   'T3', 19000, 70),
         recipe_arm_myth_04:      _mkSrvRec('arm_myth_04',      'armor',   'T4', 29000, 100),
         recipe_arm_myth_05:      _mkSrvRec('arm_myth_05',      'armor',   'T5', 42000, 140),
+        recipe_wpn_side_myth_03: _mkSrvRec('wpn_side_myth_03', 'side',    'T1', 8000,  25),
+        recipe_wpn_side_myth_04: _mkSrvRec('wpn_side_myth_04', 'side',    'T2', 14000, 45),
         recipe_wpn_side_myth_01: _mkSrvRec('wpn_side_myth_01', 'side',    'T3', 22000, 70),
+        recipe_wpn_side_myth_05: _mkSrvRec('wpn_side_myth_05', 'side',    'T4', 34000, 100),
         recipe_wpn_side_myth_02: _mkSrvRec('wpn_side_myth_02', 'side',    'T5', 50000, 140)
       };
       const tRank = { std: 1, vip: 2, leg: 3, mythic: 4 };

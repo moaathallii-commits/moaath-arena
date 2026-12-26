@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 502;
+const MIN_VERSION_CODE = 510;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.0.2';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.1.0';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -105,7 +105,13 @@ if (fs.existsSync(threeSrcDir)) {
       bguCode = bguCode.replace(/from\s+['"]three['"]/g, "from './three.module.min.js'");
       fs.writeFileSync(path.join(threeDestDir, 'BufferGeometryUtils.js'), bguCode, 'utf8');
     }
-    console.log('[prepare_www] Bundled Three.js + GLTFLoader offline -> www/vendor/three/');
+    const dracoSrc = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm', 'loaders', 'DRACOLoader.js');
+    if (fs.existsSync(dracoSrc)) {
+      let dracoCode = fs.readFileSync(dracoSrc, 'utf8');
+      dracoCode = dracoCode.replace(/from\s+['"]three['"]/g, "from './three.module.min.js'");
+      fs.writeFileSync(path.join(threeDestDir, 'DRACOLoader.js'), dracoCode, 'utf8');
+    }
+    console.log('[prepare_www] Bundled Three.js + GLTFLoader + DRACOLoader offline -> www/vendor/three/');
 
   // v3.1.0 (#310): Bundle Three.js Post-Processing (Selective Bloom + OutputPass) 100% offline!
   const jsmRoot = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm');
@@ -199,32 +205,20 @@ console.log(`[prepare_www] Generated assets/models/manifest.json (${glbCount} te
 // v2.5.9 (#244): Lite APK Mode (Default ON; pass LITE_APK=0 for full standalone bundle)
 const LITE_APK = process.env.LITE_APK !== '0';
 const CORE_GLB_KEEP = new Set([
+  // Starter loadout (instant launch & 100% offline playable)
   'assets/models/cars/car_std_01.glb',
-  'assets/models/cars/car_leg_06.glb',
   'assets/models/weapons/wpn_pri_std_01.glb',
-  'assets/models/weapons/wpn_pri_std_08.glb',
-  'assets/models/weapons/wpn_pri_siege_01.glb',
-  'assets/models/weapons/wpn_pri_siege_02.glb',
-  'assets/models/weapons/wpn_pri_siege_vip_01.glb',
-  'assets/models/weapons/wpn_pri_siege_vip_02.glb',
-  'assets/models/weapons/wpn_pri_siege_leg_01.glb',
-  'assets/models/weapons/wpn_side_siege_01.glb',
-  'assets/models/weapons/wpn_side_siege_02.glb',
-  'assets/models/weapons/wpn_side_siege_vip_01.glb',
-  'assets/models/weapons/wpn_side_siege_vip_02.glb',
-  'assets/models/weapons/wpn_side_siege_leg_01.glb',
-  'assets/models/drones/drn_siege_01.glb',
-  'assets/models/drones/drn_siege_02.glb',
-  'assets/models/drones/drn_siege_vip_01.glb',
-  'assets/models/drones/drn_siege_vip_02.glb',
-  'assets/models/drones/drn_siege_leg_01.glb',
-  'assets/models/weapons/wpn_pri_leg_06.glb',
   'assets/models/weapons/wpn_side_std_01.glb',
-  'assets/models/weapons/wpn_side_leg_06.glb',
   'assets/models/drones/drn_std_01.glb',
-  'assets/models/drones/drn_leg_06.glb',
+  // Tiny Draco-compressed pickups (~480 KB total)
+  'assets/models/pickups/pk_crate.glb',
+  'assets/models/pickups/pk_magnet.glb',
+  'assets/models/pickups/pk_nitro.glb',
+  // Iconic Sovereign showcases (tiny Draco: 90 KB + 145 KB)
+  'assets/models/cars/car_myth_01.glb',
+  'assets/models/cars/car_myth_02.glb',
+  // Chapter 1 enemies, boss & desert environment (Draco-compressed: ~1.3 MB total)
   'assets/models/bosses/boss_01_juggernaut.glb',
-  'assets/models/bosses/boss_03_laser_crawler.glb',
   'assets/models/enemies/enemy_bike_01.glb',
   'assets/models/enemies/enemy_car_01.glb',
   'assets/models/enemies/enemy_truck_01.glb',
@@ -267,16 +261,12 @@ function walkAssetsForLite(dir, baseDir) {
     let externalize = false;
     let priority = 3;
     if (relPosix.startsWith('assets/models/') && relPosix.endsWith('.glb')) {
-      const isPlayerGarageGlb = relPosix.startsWith('assets/models/cars/')
-        || relPosix.startsWith('assets/models/weapons/')
-        || relPosix.startsWith('assets/models/drones/')
-        || relPosix.startsWith('assets/models/pickups/');
-      if (!isPlayerGarageGlb && !CORE_GLB_KEEP.has(relPosix)) {
+      // v5.1.0 Ultra-Slim Lite APK: ONLY CORE_GLB_KEEP stays inside APK; ALL other models stream progressively & on-demand!
+      if (!CORE_GLB_KEEP.has(relPosix)) {
         externalize = true;
-        if (relPosix.includes('/cars/') || relPosix.includes('/weapons/') || relPosix.includes('/drones/') || relPosix.includes('/enemies/')) priority = 1;
-        else if (relPosix.includes('/raid_bosses/')) priority = 1;
-        else if (relPosix.includes('/env_kits/')) priority = 1;
-        else if (relPosix.includes('/bosses/') || relPosix.includes('/drones/')) priority = 2;
+        if (relPosix.includes('_myth_')) priority = 0; // Tiny Draco Sovereign models stream first!
+        else if (relPosix.includes('/enemies/') || relPosix.includes('/env_kits/') || relPosix.includes('/raid_bosses/')) priority = 1;
+        else if (relPosix.includes('/bosses/') || relPosix.includes('/cars/') || relPosix.includes('/weapons/') || relPosix.includes('/drones/')) priority = 2;
         else priority = 3;
       }
     } else if (relPosix.startsWith('assets/roads/') && relPosix.endsWith('.webp')) {
@@ -366,7 +356,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-sovereign-clean-v502',`,
+  `  engine: 'three-3d-draco-slim-v510',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

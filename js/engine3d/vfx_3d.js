@@ -23,6 +23,9 @@ const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   proj_myth_volt_rail: 'assets/vfx/mythic/proj_myth_volt_rail.webp',
   proj_myth_bio_plasma: 'assets/vfx/mythic/proj_myth_bio_plasma.webp',
   proj_myth_solar_saw: 'assets/vfx/mythic/proj_myth_solar_saw.webp',
+  proj_myth_neon_slicer: 'assets/vfx/mythic/proj_myth_neon_slicer.webp',
+  proj_myth_frost_missile: 'assets/vfx/mythic/proj_myth_frost_missile.webp',
+  proj_myth_void_gravity: 'assets/vfx/mythic/proj_myth_void_gravity.webp',
   oc_myth_02_titan_core: 'assets/vfx/mythic/oc_myth_02_titan_core.webp',
   proj_myth_cryo_lance: 'assets/vfx/mythic/proj_myth_cryo_lance.webp',
   proj_myth_magma_slug: 'assets/vfx/mythic/proj_myth_magma_slug.webp',
@@ -567,6 +570,9 @@ export function resolveProjectileSpriteKey(weapon, kind = 'primary', familyId = 
   if (wid === 'wpn_pri_myth_04' || wid === 'drn_myth_03') return 'proj_myth_bio_plasma';
   if (wid === 'wpn_pri_myth_05' || wid === 'drn_myth_04') return 'proj_myth_solar_saw';
   if (wid === 'drn_myth_05') return 'proj_myth_quantum_orb';
+  if (wid === 'wpn_side_myth_03') return 'proj_myth_neon_slicer';
+  if (wid === 'wpn_side_myth_04') return 'proj_myth_frost_missile';
+  if (wid === 'wpn_side_myth_05') return 'proj_myth_void_gravity';
   if (wid === 'drn_myth_01') return 'proj_myth_twin_arc';
   const fam = familyId || weapon?.vfxFamily || 'ballistic';
   const map = {

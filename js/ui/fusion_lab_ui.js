@@ -392,7 +392,7 @@ export class FusionLabUI {
         <div style="position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(9,13,28,0.93),rgba(5,8,18,0.98));border-top:1.5px solid rgba(192,132,252,0.45);padding:10px 12px 12px;gap:7px;overflow-y:auto;">
           <div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;">
             ${[
-              { id: 'all',     ar: 'الكل (27)',    en: 'All (27)' },
+              { id: 'all',     ar: 'الكل (30)',    en: 'All (30)' },
               { id: 'car',     ar: '🚗 سيارات',    en: '🚗 Cars' },
               { id: 'mech',    ar: '🤖 روبوتات',   en: '🤖 Mechs' },
               { id: 'primary', ar: '🔫 أساسي',     en: '🔫 Primary' },
