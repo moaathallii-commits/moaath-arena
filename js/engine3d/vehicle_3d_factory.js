@@ -938,7 +938,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     const sPodX = fenderX + 0.14;
     for (const s of [-1, 1]) {
       const podMount = new THREE.Group();
-      podMount.position.set(s * sPodX, 0.56, side.id === 'wpn_side_siege_01' ? -0.32 : -0.14);
+      podMount.position.set(s * sPodX, 0.34, side.id === 'wpn_side_siege_01' ? -0.32 : -0.14);
       const podFallback = new THREE.Group();
       podFallback.scale.setScalar(1.38);
       const pod = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.88), sideMat);
@@ -975,21 +975,22 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       sideGroup.add(podMount);
       const isSiegeSide = Boolean(side.isSiege);
       const sideBoost = (side.id === 'wpn_side_vip_08' || side.id === 'wpn_side_leg_05') ? 1.15 : 1.0;
+      const isMythSidePod = sideTier === 'mythic';
       const sideTargetSz = (isSiegeSide
-        ? (sideTier === 'leg' ? 1.72 : (sideTier === 'vip' ? 1.60 : 1.50))
-        : (sideTier === 'leg' ? 2.15 : (sideTier === 'vip' ? 1.98 : 1.82))) * sideBoost;
+        ? (sideTier === 'leg' ? 1.52 : (sideTier === 'vip' ? 1.42 : 1.34))
+        : (isMythSidePod ? 1.48 : (sideTier === 'leg' ? 1.68 : (sideTier === 'vip' ? 1.56 : 1.44)))) * sideBoost;
       const isUnifiedMythWings = side?.id === 'wpn_side_myth_01' || side?.id === 'wpn_side_myth_02';
       if (isUnifiedMythWings) {
         if (podFallback) podFallback.visible = false;
       } else {
         modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
-        targetSize: sideTargetSz,
-        baseY: -0.06,
-        rotY: Math.PI,
-        mirrorX: s > 0
-      });
+          targetSize: sideTargetSz,
+          baseY: -0.34,
+          rotY: Math.PI,
+          mirrorX: s > 0
+        });
       }
-      const localPt = new THREE.Vector3(s * sPodX, 0.54, -0.68);
+      const localPt = new THREE.Vector3(s * sPodX, 0.36, -0.68);
       sideLocalPts.push(localPt);
       sideMounts.push({ mount: podMount, sign: s, localPt });
     }
@@ -997,11 +998,11 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   if (side?.id === 'wpn_side_myth_01' || side?.id === 'wpn_side_myth_02') {
     const wingCenterMount = new THREE.Group();
     const isMechCar = (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_'));
-    wingCenterMount.position.set(0, isMechCar ? 1.15 : 0.76, isMechCar ? 0.55 : 0.24);
+    wingCenterMount.position.set(0, isMechCar ? 0.78 : 0.34, isMechCar ? 0.45 : 0.16);
     sideGroup.add(wingCenterMount);
     modelLoader.attachIfAvailable('weapons', side.id, wingCenterMount, null, {
-      targetSize: side.id === 'wpn_side_myth_02' ? 3.15 : 2.75,
-      baseY: 0,
+      targetSize: side.id === 'wpn_side_myth_02' ? 2.55 : 2.38,
+      baseY: -0.18,
       rotY: Math.PI
     });
   }

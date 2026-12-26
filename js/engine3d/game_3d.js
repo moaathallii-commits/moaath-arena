@@ -3650,16 +3650,22 @@ export class Game3D {
               const eDir = pt.x < 0 ? -1 : (pt.x > 0 ? 1 : ((this.barrelToggle % 2 === 0) ? 1 : -1));
               this.vfx.spawnShellCasing(wx + eDir * 0.22, wy + 0.05, wz + 0.55, eDir);
             }
-            spreads.forEach((ang, sIdx) => {
+            /* v511_cryo_magma_arena_flip: True Cryo (Blue Slow) <-> Magma (Orange Burn + Flame) alternation in Arena! */
+      const _isCryoMagmaMyth = (this.loadout?.primary?.id === 'wpn_pri_myth_01');
+      if (_isCryoMagmaMyth) this._mythCryoFlip = !this._mythCryoFlip;
+      const _cmIsCryo = Boolean(this._mythCryoFlip);
+      const _cmSpr = _isCryoMagmaMyth ? (_cmIsCryo ? 'proj_myth_cryo_lance' : 'proj_myth_magma_slug') : null;
+      const _cmCol = _isCryoMagmaMyth ? (_cmIsCryo ? 0x67e8f9 : 0xf97316) : null;
+      spreads.forEach((ang, sIdx) => {
               const laneXOff = isSniper && spreads.length > 1 ? (sIdx - (spreads.length - 1) * 0.5) * 0.42 : 0;
               this.vfx.spawnFriendlyBolt({
                 x: wx + laneXOff, y: wy, z: wz,
                 vx: Math.sin(ang) * (cStats.projSpeed * 0.48),
                 vz: -Math.cos(ang) * cStats.projSpeed,
-                damage: perDmg, colorHex: evoColHex, kind: 'primary',
+                damage: perDmg, colorHex: _cmCol ?? (evoColHex), kind: 'primary', flameTrail: _isCryoMagmaMyth && !_cmIsCryo,
                 pierce: Math.max(pat.pierce || 1, prof.pierce || 1) + pEvo.pierceBonus + (this.chipBuffs?.extraPierce || 0),
                 scale: cStats.projScale,
-                spriteKey: shotSpr,
+                spriteKey: _cmSpr || (shotSpr),
               evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
                 homing: prof.homing,
                 waveAmp: prof.helix ? 0.38 : 0,
@@ -3667,7 +3673,7 @@ export class Game3D {
                 expandRate: shotExpand,
                 ricochet: Boolean(prof.ricochet || this.chipBuffs?.ricochet),
               critChance: Math.min(0.92, prof.critChance + pEvo.critBonus + (this.chipBuffs?.critChanceBonus || 0) + (this.elementalSets?.stats?.critBonus || 0)),
-              burn: prof.burn, acid: prof.acid, slow: prof.slow,
+              burn: _isCryoMagmaMyth ? !_cmIsCryo : (prof.burn), acid: prof.acid, slow: _isCryoMagmaMyth ? (_cmIsCryo ? 0.42 : 0) : (prof.slow),
               chain: (prof.chain || 0) + (this.elementalSets?.stats?.extraChain || 0), splash: prof.splash, split: activeSplit,
                 pull: prof.pull, knockback: prof.knockback, armorBreak: prof.armorBreak, isSiege: Boolean(pri.isSiege), siegeMultiHit: pri.siegeMultiHit || 1, clearBullets: Boolean(pri.siegeClearBullets)
               });

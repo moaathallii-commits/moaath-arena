@@ -657,12 +657,12 @@ export class Hangar3D {
             mythSpreads.forEach((ang, sIdx) => {
                 this.vfx.spawnFriendlyBolt({
                   x: wx + (pri?.tier === 'mythic' && mythRank >= 1 ? ang * 1.8 : 0), y: wy, z: wz, vx: Math.sin(ang) * 7.5, vz: -spd,
-                  damage: displayDmg, colorHex: finalPriCol, kind: 'primary', scale: mythScaleUse, spriteKey: (pri?.id === 'wpn_pri_myth_01' && mythSpreads.length >= 2 ? (sIdx % 2 === 0 ? 'proj_myth_cryo_lance' : 'proj_myth_magma_slug') : finalPriSpr), weaponId: pri?.id, evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
+                  damage: displayDmg, colorHex: finalPriCol, kind: 'primary', scale: mythScaleUse, spriteKey: finalPriSpr, weaponId: pri?.id, evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
                   waveAmp: prof.helix ? 0.30 : 0,
                   waveFreq: 11, waveSign: sIdx % 2 === 0 ? 1 : -1,
                   expandRate: prof.expand ? 1.55 : 0,
                   ricochet: prof.ricochet, maxXBound: 3.6,
-                  critChance: prof.critChance, homing: Boolean(prof.homing), flameTrail: isPhoenixPri, burn: prof.burn, acid: prof.acid,
+                  critChance: prof.critChance, homing: Boolean(prof.homing), flameTrail: isPhoenixPri || (pri?.id === 'wpn_pri_myth_01' && !this._mythCryoFlip), burn: prof.burn, acid: prof.acid,
                   slow: prof.slow, chain: prof.chain, split: activeSplit
                 });
               });
