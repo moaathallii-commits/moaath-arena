@@ -441,27 +441,27 @@ class ModelLoader3D {
     // v4.9.3 P0: Guaranteed post-mount orientation lock on wrapper for all 7 Sovereign .glb assets -> forward (-Z)
     const MYTHIC_ROT_DELTA = {
       car_myth_01: 0,
-      car_myth_03: 0,
-      car_myth_04: 0,
-      car_myth_05: 0,
-      car_myth_06: 0,
+      car_myth_03: -Math.PI / 2,
+      car_myth_04: -Math.PI / 2,
+      car_myth_05: -Math.PI / 2,
+      car_myth_06: -Math.PI / 2,
       car_myth_02: -Math.PI / 2,
-      mech_myth_01: -Math.PI / 2,
-      mech_myth_02: -Math.PI / 2,
-      mech_myth_03: -Math.PI / 2,
-      mech_myth_04: -Math.PI / 2,
+      mech_myth_01: Math.PI,
+      mech_myth_02: Math.PI,
+      mech_myth_03: Math.PI,
+      mech_myth_04: Math.PI,
       wpn_pri_myth_01: 0,
       wpn_pri_myth_02: 0,
-      wpn_pri_myth_03: 0,
-      wpn_pri_myth_04: 0,
-      wpn_pri_myth_05: 0,
+      wpn_pri_myth_03: -Math.PI / 2,
+      wpn_pri_myth_04: -Math.PI / 2,
+      wpn_pri_myth_05: -Math.PI / 2,
       wpn_side_myth_01: Math.PI,
       wpn_side_myth_02: -Math.PI / 2,
       drn_myth_01: Math.PI,
-      drn_myth_02: Math.PI,
-      drn_myth_03: Math.PI,
-      drn_myth_04: Math.PI,
-      drn_myth_05: Math.PI
+      drn_myth_02: -Math.PI / 2,
+      drn_myth_03: -Math.PI / 2,
+      drn_myth_04: -Math.PI / 2,
+      drn_myth_05: -Math.PI / 2
     };
     if (MYTHIC_ROT_DELTA[specs.modelId]) {
       wrapper.rotation.y += MYTHIC_ROT_DELTA[specs.modelId];
