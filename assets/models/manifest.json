@@ -30,7 +30,15 @@
     "car_vip_07": "assets/models/cars/car_vip_07.glb",
     "car_vip_08": "assets/models/cars/car_vip_08.glb",
     "car_vip_09": "assets/models/cars/car_vip_09.glb",
-    "car_vip_10": "assets/models/cars/car_vip_10.glb"
+    "car_vip_10": "assets/models/cars/car_vip_10.glb",
+    "car_myth_03": "assets/models/cars/car_myth_03.glb",
+    "car_myth_04": "assets/models/cars/car_myth_04.glb",
+    "car_myth_05": "assets/models/cars/car_myth_05.glb",
+    "car_myth_06": "assets/models/cars/car_myth_06.glb",
+    "mech_myth_01": "assets/models/cars/mech_myth_01.glb",
+    "mech_myth_02": "assets/models/cars/mech_myth_02.glb",
+    "mech_myth_03": "assets/models/cars/mech_myth_03.glb",
+    "mech_myth_04": "assets/models/cars/mech_myth_04.glb"
   },
   "drones": {
     "drn_leg_01": "assets/models/drones/drn_leg_01.glb",
@@ -59,7 +67,11 @@
     "drn_vip_07": "assets/models/drones/drn_vip_07.glb",
     "drn_vip_08": "assets/models/drones/drn_vip_08.glb",
     "drn_vip_09": "assets/models/drones/drn_vip_09.glb",
-    "drn_vip_10": "assets/models/drones/drn_vip_10.glb"
+    "drn_vip_10": "assets/models/drones/drn_vip_10.glb",
+    "drn_myth_02": "assets/models/drones/drn_myth_02.glb",
+    "drn_myth_03": "assets/models/drones/drn_myth_03.glb",
+    "drn_myth_04": "assets/models/drones/drn_myth_04.glb",
+    "drn_myth_05": "assets/models/drones/drn_myth_05.glb"
   },
   "weapons": {
     "wpn_pri_leg_01": "assets/models/weapons/wpn_pri_leg_01.glb",
@@ -123,7 +135,10 @@
     "wpn_side_vip_07": "assets/models/weapons/wpn_side_vip_07.glb",
     "wpn_side_vip_08": "assets/models/weapons/wpn_side_vip_08.glb",
     "wpn_side_vip_09": "assets/models/weapons/wpn_side_vip_09.glb",
-    "wpn_side_vip_10": "assets/models/weapons/wpn_side_vip_10.glb"
+    "wpn_side_vip_10": "assets/models/weapons/wpn_side_vip_10.glb",
+    "wpn_pri_myth_03": "assets/models/weapons/wpn_pri_myth_03.glb",
+    "wpn_pri_myth_04": "assets/models/weapons/wpn_pri_myth_04.glb",
+    "wpn_pri_myth_05": "assets/models/weapons/wpn_pri_myth_05.glb"
   },
   "supports": {
     "pod_side_tactical_3d_01": "assets/models/supports/pod_side_tactical_3d_01.glb",

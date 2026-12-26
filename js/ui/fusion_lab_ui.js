@@ -73,6 +73,7 @@ export class FusionLabUI {
   constructor() {
     this.root = null;
     this.recipeId = MYTHIC_FUSION_RECIPES[0].id;
+    this.catFilter = 'all';
     this.selectedIds = [];
     this.onDone = null;
     this.isFusing = false;
@@ -98,7 +99,7 @@ export class FusionLabUI {
     this.revealPayload = null;
     if (initialRecipeOrOutputId) {
       const found = MYTHIC_FUSION_RECIPES.find((r) => r.id === initialRecipeOrOutputId || r.outputId === initialRecipeOrOutputId);
-      if (found) this.recipeId = found.id;
+      if (found) { this.recipeId = found.id; this.catFilter = found.cat || 'all'; }
     }
     this._syncAutoSelection();
     this._ensureEl().style.display = 'flex';
@@ -389,8 +390,22 @@ export class FusionLabUI {
         </div>
 
         <div style="position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(180deg,rgba(9,13,28,0.93),rgba(5,8,18,0.98));border-top:1.5px solid rgba(192,132,252,0.45);padding:10px 12px 12px;gap:7px;overflow-y:auto;">
+          <div style="display:flex;gap:5px;overflow-x:auto;padding-bottom:2px;">
+            ${[
+              { id: 'all',     ar: 'الكل (27)',    en: 'All (27)' },
+              { id: 'car',     ar: '🚗 سيارات',    en: '🚗 Cars' },
+              { id: 'mech',    ar: '🤖 روبوتات',   en: '🤖 Mechs' },
+              { id: 'primary', ar: '🔫 أساسي',     en: '🔫 Primary' },
+              { id: 'drone',   ar: '🛸 درون',      en: '🛸 Drones' },
+              { id: 'armor',   ar: '🛡 دروع',      en: '🛡 Armor' },
+              { id: 'side',    ar: '⚡ جانبي',     en: '⚡ Side' }
+            ].map((c) => {
+              const isC = this.catFilter === c.id;
+              return `<button class="fl-cat-btn" data-cat="${c.id}" style="flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid ${isC ? '#facc15' : 'rgba(148,163,184,0.28)'};background:${isC ? 'linear-gradient(135deg,rgba(126,34,206,0.78),rgba(234,179,8,0.35))' : 'rgba(15,23,42,0.86)'};color:${isC ? '#fef08a' : '#cbd5e1'};font-size:10px;font-weight:900;cursor:pointer;">${isAr ? c.ar : c.en}</button>`;
+            }).join('')}
+          </div>
           <div id="fl-rec-strip" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scroll-behavior:smooth;">
-            ${MYTHIC_FUSION_RECIPES.map((r) => {
+            ${MYTHIC_FUSION_RECIPES.filter((r) => this.catFilter === 'all' || r.cat === this.catFilter).map((r) => {
               const oIt = IE_REGISTRY.items.get(r.outputId);
               const act = r.id === rec.id;
               const isOwn = Boolean(p.owned?.[r.outputId]);
@@ -492,6 +507,19 @@ export class FusionLabUI {
       this.render();
     });
 
+    el.querySelectorAll('.fl-cat-btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (this.isFusing) return;
+        audio.playClick();
+        this.catFilter = b.dataset.cat;
+        const list = MYTHIC_FUSION_RECIPES.filter((r) => this.catFilter === 'all' || r.cat === this.catFilter);
+        if (list.length && !list.some((r) => r.id === this.recipeId)) {
+          this.recipeId = list[0].id;
+          this._syncAutoSelection();
+        }
+        this.render();
+      });
+    });
     el.querySelectorAll('.fl-rec-btn').forEach((b) => {
       b.addEventListener('click', () => {
         if (this.isFusing) return;

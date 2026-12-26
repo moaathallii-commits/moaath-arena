@@ -14,6 +14,15 @@ import { THREE, getSoftGlowTexture } from './three_bridge.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   oc_myth_01_neon_twin: 'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
+  oc_myth_03_frost_storm: 'assets/vfx/mythic/oc_myth_03_frost_storm.webp',
+  oc_myth_04_plasma_phantom: 'assets/vfx/mythic/oc_myth_04_plasma_phantom.webp',
+  oc_myth_05_magma_dragon: 'assets/vfx/mythic/oc_myth_05_magma_dragon.webp',
+  oc_myth_06_nebula_emperor: 'assets/vfx/mythic/oc_myth_06_nebula_emperor.webp',
+  oc_mech_01_volt_emp: 'assets/vfx/mythic/oc_mech_01_volt_emp.webp',
+  oc_mech_03_void_nova: 'assets/vfx/mythic/oc_mech_03_void_nova.webp',
+  proj_myth_volt_rail: 'assets/vfx/mythic/proj_myth_volt_rail.webp',
+  proj_myth_bio_plasma: 'assets/vfx/mythic/proj_myth_bio_plasma.webp',
+  proj_myth_solar_saw: 'assets/vfx/mythic/proj_myth_solar_saw.webp',
   oc_myth_02_titan_core: 'assets/vfx/mythic/oc_myth_02_titan_core.webp',
   proj_myth_cryo_lance: 'assets/vfx/mythic/proj_myth_cryo_lance.webp',
   proj_myth_magma_slug: 'assets/vfx/mythic/proj_myth_magma_slug.webp',
@@ -64,6 +73,12 @@ const ENEMY_PROJ_SPRITE_PATHS = Object.freeze({
 const OVERCHARGE_SPRITE_PATHS = Object.freeze({
   oc_myth_01_neon_twin:     'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
   oc_myth_02_titan_core:    'assets/vfx/mythic/oc_myth_02_titan_core.webp',
+  oc_myth_03_frost_storm:   'assets/vfx/mythic/oc_myth_03_frost_storm.webp',
+  oc_myth_04_plasma_phantom:'assets/vfx/mythic/oc_myth_04_plasma_phantom.webp',
+  oc_myth_05_magma_dragon:  'assets/vfx/mythic/oc_myth_05_magma_dragon.webp',
+  oc_myth_06_nebula_emperor:'assets/vfx/mythic/oc_myth_06_nebula_emperor.webp',
+  oc_mech_01_volt_emp:      'assets/vfx/mythic/oc_mech_01_volt_emp.webp',
+  oc_mech_03_void_nova:     'assets/vfx/mythic/oc_mech_03_void_nova.webp',
   // 10 Original Base Overcharge Warheads (8 assigned uniquely to STD cars + 2 legacy fallbacks)
   oc_01_ballistic:          'assets/sprites/overcharge/oc_01_ballistic.webp',
   oc_02_incendiary:         'assets/sprites/overcharge/oc_02_incendiary.webp',
@@ -136,6 +151,9 @@ const WEAPON_CORE_SPRITE_PATHS = Object.freeze((() => {
   for (let i = 1; i <= 6; i++)  { const n = String(i).padStart(2, '0'); out['wpn_pri_leg_' + n] = 'assets/sprites/weapon_cores/wpn_pri_leg_' + n + '.webp'; }
   out['wpn_pri_myth_01'] = 'assets/vfx/mythic/proj_myth_cryo_lance.webp';
   out['wpn_pri_myth_02'] = 'assets/vfx/mythic/proj_myth_quantum_orb.webp';
+  out['wpn_pri_myth_03'] = 'assets/vfx/mythic/proj_myth_volt_rail.webp';
+  out['wpn_pri_myth_04'] = 'assets/vfx/mythic/proj_myth_bio_plasma.webp';
+  out['wpn_pri_myth_05'] = 'assets/vfx/mythic/proj_myth_solar_saw.webp';
   return out;
 })());
 const _weaponCoreMatCache = new Map();
@@ -490,6 +508,12 @@ export function preloadOverchargeSprites(onlyKey = null) {
 export function resolveOverchargeKey(car) {
   if (car?.id === 'car_myth_01') return 'oc_myth_01_neon_twin';
   if (car?.id === 'car_myth_02') return 'oc_myth_02_titan_core';
+  if (car?.id === 'car_myth_03' || car?.id === 'mech_myth_02') return 'oc_myth_03_frost_storm';
+  if (car?.id === 'car_myth_04') return 'oc_myth_04_plasma_phantom';
+  if (car?.id === 'car_myth_05') return 'oc_myth_05_magma_dragon';
+  if (car?.id === 'car_myth_06') return 'oc_myth_06_nebula_emperor';
+  if (car?.id === 'mech_myth_01') return 'oc_mech_01_volt_emp';
+  if (car?.id === 'mech_myth_03' || car?.id === 'mech_myth_04') return 'oc_mech_03_void_nova';
   const fam = car?.vfxFamily || 'ballistic';
   if (car?.tier === 'leg' && (car?.index === 3 || car?.index === 6)) return 'oc_10_cosmic_omega';
   return FAMILY_TO_OVERCHARGE[fam] || 'oc_01_ballistic';
@@ -539,6 +563,10 @@ export function resolveProjectileSpriteKey(weapon, kind = 'primary', familyId = 
   if (wid === 'wpn_pri_myth_02') return 'proj_myth_quantum_orb';
   if (wid === 'wpn_side_myth_01') return 'proj_myth_volt_cluster';
   if (wid === 'wpn_side_myth_02') return 'proj_myth_phoenix_blade';
+  if (wid === 'wpn_pri_myth_03' || wid === 'drn_myth_02') return 'proj_myth_volt_rail';
+  if (wid === 'wpn_pri_myth_04' || wid === 'drn_myth_03') return 'proj_myth_bio_plasma';
+  if (wid === 'wpn_pri_myth_05' || wid === 'drn_myth_04') return 'proj_myth_solar_saw';
+  if (wid === 'drn_myth_05') return 'proj_myth_quantum_orb';
   if (wid === 'drn_myth_01') return 'proj_myth_twin_arc';
   const fam = familyId || weapon?.vfxFamily || 'ballistic';
   const map = {

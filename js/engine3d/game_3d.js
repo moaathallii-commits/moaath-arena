@@ -1397,7 +1397,23 @@ export class Game3D {
       ...opts
     });
 
-    if (pat === 'myth_titan_core' || this.loadout?.car?.id === 'car_myth_02') {
+    if (pat === 'myth_nebula_emperor' || this.loadout?.car?.id === 'car_myth_06') {
+      spawnMain({ vz: -44, expandRate: 2.2, eatBullets: true, scaleMult: 1.52, overchargeKey: 'oc_myth_06_nebula_emperor' });
+      this._damageBossSplash?.(blastDmg * 0.98, 0xfacc15);
+    } else if (pat === 'myth_magma_dragon') {
+      for (const ox of [-1.45, 0, 1.45]) spawnMain({ x: this.px + ox, vx: ox * 2.2, vz: -40, eatBullets: true, scaleMult: 1.18, overchargeKey: 'oc_myth_05_magma_dragon' });
+    } else if (pat === 'myth_frost_storm') {
+      spawnMain({ vz: -38, expandRate: 2.0, eatBullets: true, scaleMult: 1.38, overchargeKey: 'oc_myth_03_frost_storm' });
+    } else if (pat === 'myth_plasma_phantom') {
+      spawnMain({ x: this.px - 1.3, vx: 4.0, vz: -41, eatBullets: true, scaleMult: 1.24, overchargeKey: 'oc_myth_04_plasma_phantom' });
+      spawnMain({ x: this.px + 1.3, vx: -4.0, vz: -41, eatBullets: true, scaleMult: 1.24, overchargeKey: 'oc_myth_04_plasma_phantom' });
+    } else if (pat === 'myth_mech_emp') {
+      spawnMain({ vz: -39, expandRate: 2.05, eatBullets: true, scaleMult: 1.38, overchargeKey: 'oc_mech_01_volt_emp' });
+      this._damageBossSplash?.(blastDmg * 0.65, 0x38bdf8);
+    } else if (pat === 'myth_mech_void_nova') {
+      spawnMain({ vz: -41, expandRate: 2.1, eatBullets: true, scaleMult: 1.42, overchargeKey: 'oc_mech_03_void_nova' });
+      this._damageBossSplash?.(blastDmg * 0.80, 0xa855f7);
+    } else if (pat === 'myth_titan_core' || this.loadout?.car?.id === 'car_myth_02') {
       spawnMain({ vz: -42, expandRate: 2.1, eatBullets: true, scaleMult: 1.48, overchargeKey: 'oc_myth_02_titan_core' });
       this._damageBossSplash?.(blastDmg * 0.95, 0xfacc15);
     } else if (pat === 'myth_neon_twin' || this.loadout?.car?.id === 'car_myth_01') {

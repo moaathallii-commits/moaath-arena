@@ -418,6 +418,18 @@ export class Hangar3D {
               if (tg.respawn <= 0) this.vfx.spawnLightningArc(swayX, wz, tg.x, tg.z, colH, 1.15);
             }
             fireDemo({ chain: 3 });
+          } else if (pat === 'myth_nebula_emperor') {
+            fireDemo({ vz: -15.5, expandRate: 1.95, scaleMult: 1.46 });
+            for (const s of [-1, 1]) {
+              this.vfx.spawnFriendlyBolt({ x: swayX + s * 1.15, y: ty + 0.15, z: wz, vx: s * 2.4, vz: -14.8, damage: 110, colorHex: 0xfacc15, kind: 'primary', scale: 1.24, spriteKey: 'proj_myth_quantum_orb' });
+            }
+          } else if (pat === 'myth_magma_dragon') {
+            for (const ox of [-1.05, 0, 1.05]) fireDemo({ x: swayX + ox, vx: ox * 1.9, vz: -14.5, scaleMult: 1.08, flameTrail: true });
+          } else if (pat === 'myth_frost_storm' || pat === 'myth_mech_emp' || pat === 'myth_mech_void_nova') {
+            fireDemo({ vz: -14.5, expandRate: 1.80, scaleMult: 1.32, chain: 3 });
+          } else if (pat === 'myth_plasma_phantom') {
+            fireDemo({ x: swayX - 0.9, vx: 2.6, vz: -15.0, scaleMult: 1.18 });
+            fireDemo({ x: swayX + 0.9, vx: -2.6, vz: -15.0, scaleMult: 1.18 });
           } else if (pat === 'myth_titan_core') {
             fireDemo({ vz: -15.5, expandRate: 1.85, scaleMult: 1.42 });
             for (const s of [-1, 1]) {

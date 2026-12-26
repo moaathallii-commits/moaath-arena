@@ -708,7 +708,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   // Primary 3D Weapon Turret
   const turretGroup = new THREE.Group();
-  const isHoverMech = car?.id === 'car_myth_02';
+  const isHoverMech = (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_'));
   const tmY = isHoverMech ? 1.98 : (style === 'buggy' ? 1.24 : 1.12);
   const tmZ = isHoverMech ? 0.72 : 0.14; // v4.9.1: Dorsal backpack pylon behind Hover-Titan head
   turretGroup.position.set(0, tmY, tmZ);
@@ -943,7 +943,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     chassis.add(sideGroup);
   if (side?.id === 'wpn_side_myth_01' || side?.id === 'wpn_side_myth_02') {
     const wingCenterMount = new THREE.Group();
-    const isMechCar = car?.id === 'car_myth_02';
+    const isMechCar = (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_'));
     wingCenterMount.position.set(0, isMechCar ? 1.15 : 0.76, isMechCar ? 0.55 : 0.24);
     sideGroup.add(wingCenterMount);
     modelLoader.attachIfAvailable('weapons', side.id, wingCenterMount, null, {
@@ -956,10 +956,10 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   // Automatic .glb Car Model Hot-Swap + Custom Cosmetic Paint Tint (preserves UV texture detail!)
   modelLoader.attachIfAvailable('cars', car?.id, chassis, proceduralBody, {
-    targetSize: car?.id === 'car_myth_02' ? 2.95 : 3.65,
-    baseY: car?.id === 'car_myth_02' ? 0.22 : 0,
+    targetSize: (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_')) ? 2.95 : 3.65,
+    baseY: (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_')) ? 0.22 : 0,
     rotY: Math.PI,
-    turretGroup: car?.id === 'car_myth_02' ? null : turretGroup,
+    turretGroup: (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_')) ? null : turretGroup,
     sideMounts,
     onAttached: ({ clone }) => {
       if (!customPaintInt) return;
@@ -1099,7 +1099,11 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     arm_leg_04: { dome: 0x9333ea, cage: 0xfacc15, ring: 0xc084fc }, // Black Hole
     arm_leg_05: { dome: 0x6366f1, cage: 0xfacc15, ring: 0x38bdf8 }, // Galaxy
     arm_leg_06: { dome: 0xfef9c3, cage: 0xfacc15, ring: 0xffffff }, // Immortal
-    arm_myth_01: { dome: 0xa855f7, cage: 0x38bdf8, ring: 0xfacc15 } // Sovereign Rift Aegis
+    arm_myth_01: { dome: 0xa855f7, cage: 0x38bdf8, ring: 0xfacc15 }, // Sovereign Rift Aegis
+    arm_myth_02: { dome: 0x67e8f9, cage: 0xe0f2fe, ring: 0x38bdf8 }, // Reflective Frost Aegis
+    arm_myth_03: { dome: 0x3b82f6, cage: 0xc084fc, ring: 0x38bdf8 }, // Magnetic Volt Aegis
+    arm_myth_04: { dome: 0xf97316, cage: 0xfacc15, ring: 0xfef08a }, // Blazing Phoenix Aegis
+    arm_myth_05: { dome: 0xfef08a, cage: 0xc084fc, ring: 0xffffff }  // Imperial Crown Aegis
   };
   const legPal = LEG_ARMOR_PAL[armId] || null;
   const armorShieldHex = legPal ? legPal.dome : (armTier === 'leg' ? 0xfacc15 : (armTier === 'vip' ? 0xc084fc : 0x38bdf8));
@@ -1242,6 +1246,37 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     const innerRing = new THREE.TorusGeometry(1.18, 0.045, 6, 6);
     innerRing.userData.disposable = true;
     addLegPart(innerRing, 0x38bdf8, 0.72, Math.PI / 2, 0, 0, [0, 0, -2.4], [0, 0.92, 0]);
+  } else if (armId === 'arm_myth_02') {
+    const frostHex = new THREE.TorusGeometry(1.58, 0.065, 6, 6);
+    frostHex.userData.disposable = true;
+    addLegPart(frostHex, 0x67e8f9, 0.82, Math.PI / 2, 0, 0, [0, 0, 2.2], [0, 0.55, 0]);
+    const frostCrown = new THREE.TorusGeometry(1.05, 0.045, 6, 6);
+    frostCrown.userData.disposable = true;
+    addLegPart(frostCrown, 0xe0f2fe, 0.76, Math.PI / 2, 0, 0, [0, 0, -2.8], [0, 1.15, 0]);
+  } else if (armId === 'arm_myth_03') {
+    const magRing1 = new THREE.TorusGeometry(1.50, 0.055, 8, 24);
+    magRing1.userData.disposable = true;
+    addLegPart(magRing1, 0x38bdf8, 0.80, Math.PI / 3, 0, 0.35, [0, 2.4, 0], [0, 0.72, 0]);
+    const magRing2 = new THREE.TorusGeometry(1.50, 0.055, 8, 24);
+    magRing2.userData.disposable = true;
+    addLegPart(magRing2, 0xc084fc, 0.80, -Math.PI / 3, 0, -0.35, [0, -2.4, 0], [0, 0.72, 0]);
+  } else if (armId === 'arm_myth_04') {
+    const fireHalo = new THREE.TorusGeometry(1.62, 0.07, 8, 20);
+    fireHalo.userData.disposable = true;
+    addLegPart(fireHalo, 0xf97316, 0.84, Math.PI / 2, 0, 0, [0, 0, 2.6], [0, 0.50, 0]);
+    const goldWing = new THREE.TorusGeometry(1.24, 0.05, 6, 12);
+    goldWing.userData.disposable = true;
+    addLegPart(goldWing, 0xfacc15, 0.80, Math.PI / 2, 0, 0, [0, 0, -3.1], [0, 1.05, 0]);
+  } else if (armId === 'arm_myth_05') {
+    const imp1 = new THREE.TorusGeometry(1.68, 0.075, 6, 6);
+    imp1.userData.disposable = true;
+    addLegPart(imp1, 0xfacc15, 0.88, Math.PI / 2, 0, 0, [0, 0, 2.0], [0, 0.42, 0]);
+    const imp2 = new THREE.TorusGeometry(1.38, 0.055, 8, 24);
+    imp2.userData.disposable = true;
+    addLegPart(imp2, 0xc084fc, 0.84, Math.PI / 2, 0, 0, [0, 0, -2.6], [0, 0.88, 0]);
+    const imp3 = new THREE.TorusGeometry(0.95, 0.05, 6, 6);
+    imp3.userData.disposable = true;
+    addLegPart(imp3, 0xffffff, 0.86, Math.PI / 2, 0, 0, [0, 0, 3.4], [0, 1.32, 0]);
   }
   root.add(shieldLegFx);
 

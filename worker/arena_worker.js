@@ -687,15 +687,42 @@ async function handleRequest(request, env) {
       const body = await request.json().catch(() => ({}));
       const recipeId = String(body.recipeId || '');
       const sacrificeIds = Array.from(new Set(Array.isArray(body.sacrificeIds) ? body.sacrificeIds.map(String) : []));
+      const _mkSrvRec = (outputId, slot, grade, costCoins, shardsRequired) => {
+        const reqs = grade === 'T1' ? [{ slot, minTier: 'std', minLevel: 50 }, { slot, minTier: 'std', minLevel: 50 }]
+          : grade === 'T2' ? [{ slot, minTier: 'vip', minLevel: 40 }, { slot, minTier: 'std', minLevel: 50 }]
+          : grade === 'T3' ? [{ slot, minTier: 'vip', minLevel: 45 }, { slot, minTier: 'vip', minLevel: 45 }]
+          : grade === 'T4' ? [{ slot, minTier: 'leg', minLevel: 40 }, { slot, minTier: 'vip', minLevel: 50 }]
+          : [{ slot, minTier: 'leg', minLevel: 50 }, { slot, minTier: 'leg', minLevel: 50 }];
+        return { outputId, slot, costCoins, shardsRequired, reqs };
+      };
       const FUSION_RECIPES_MAP = {
-        recipe_car_myth_01:      { outputId: 'car_myth_01',      slot: 'car',     costCoins: 8000,  shardsRequired: 25,  reqs: [{ slot: 'car',     minTier: 'std', minLevel: 50 }, { slot: 'car',     minTier: 'std', minLevel: 50 }] },
-        recipe_wpn_pri_myth_01:  { outputId: 'wpn_pri_myth_01',  slot: 'primary', costCoins: 8000,  shardsRequired: 25,  reqs: [{ slot: 'primary', minTier: 'std', minLevel: 50 }, { slot: 'primary', minTier: 'std', minLevel: 50 }] },
-        recipe_drn_myth_01:      { outputId: 'drn_myth_01',      slot: 'drone',   costCoins: 7000,  shardsRequired: 25,  reqs: [{ slot: 'drone',   minTier: 'std', minLevel: 50 }, { slot: 'drone',   minTier: 'std', minLevel: 50 }] },
-        recipe_arm_myth_01:      { outputId: 'arm_myth_01',      slot: 'armor',   costCoins: 7000,  shardsRequired: 25,  reqs: [{ slot: 'armor',   minTier: 'std', minLevel: 50 }, { slot: 'armor',   minTier: 'std', minLevel: 50 }] },
-        recipe_wpn_side_myth_01: { outputId: 'wpn_side_myth_01', slot: 'side',    costCoins: 22000, shardsRequired: 70,  reqs: [{ slot: 'side',    minTier: 'vip', minLevel: 45 }, { slot: 'side',    minTier: 'vip', minLevel: 45 }] },
-        recipe_car_myth_02:      { outputId: 'car_myth_02',      slot: 'car',     costCoins: 60000, shardsRequired: 140, reqs: [{ slot: 'car',     minTier: 'leg', minLevel: 50 }, { slot: 'car',     minTier: 'leg', minLevel: 50 }] },
-        recipe_wpn_pri_myth_02:  { outputId: 'wpn_pri_myth_02',  slot: 'primary', costCoins: 50000, shardsRequired: 140, reqs: [{ slot: 'primary', minTier: 'leg', minLevel: 50 }, { slot: 'primary', minTier: 'leg', minLevel: 50 }] },
-        recipe_wpn_side_myth_02: { outputId: 'wpn_side_myth_02', slot: 'side',    costCoins: 50000, shardsRequired: 140, reqs: [{ slot: 'side',    minTier: 'leg', minLevel: 50 }, { slot: 'side',    minTier: 'leg', minLevel: 50 }] }
+        recipe_car_myth_01:      _mkSrvRec('car_myth_01',      'car',     'T1', 8000,  25),
+        recipe_car_myth_03:      _mkSrvRec('car_myth_03',      'car',     'T2', 14000, 45),
+        recipe_car_myth_04:      _mkSrvRec('car_myth_04',      'car',     'T3', 22000, 70),
+        recipe_car_myth_05:      _mkSrvRec('car_myth_05',      'car',     'T4', 34000, 100),
+        recipe_car_myth_06:      _mkSrvRec('car_myth_06',      'car',     'T5', 50000, 140),
+        recipe_mech_myth_01:     _mkSrvRec('mech_myth_01',     'car',     'T1', 9500,  25),
+        recipe_mech_myth_02:     _mkSrvRec('mech_myth_02',     'car',     'T2', 16500, 45),
+        recipe_mech_myth_03:     _mkSrvRec('mech_myth_03',     'car',     'T3', 26000, 70),
+        recipe_mech_myth_04:     _mkSrvRec('mech_myth_04',     'car',     'T4', 40000, 100),
+        recipe_car_myth_02:      _mkSrvRec('car_myth_02',      'car',     'T5', 60000, 140),
+        recipe_wpn_pri_myth_01:  _mkSrvRec('wpn_pri_myth_01',  'primary', 'T1', 8000,  25),
+        recipe_wpn_pri_myth_03:  _mkSrvRec('wpn_pri_myth_03',  'primary', 'T2', 14000, 45),
+        recipe_wpn_pri_myth_04:  _mkSrvRec('wpn_pri_myth_04',  'primary', 'T3', 22000, 70),
+        recipe_wpn_pri_myth_05:  _mkSrvRec('wpn_pri_myth_05',  'primary', 'T4', 34000, 100),
+        recipe_wpn_pri_myth_02:  _mkSrvRec('wpn_pri_myth_02',  'primary', 'T5', 50000, 140),
+        recipe_drn_myth_01:      _mkSrvRec('drn_myth_01',      'drone',   'T1', 7000,  25),
+        recipe_drn_myth_02:      _mkSrvRec('drn_myth_02',      'drone',   'T2', 12000, 45),
+        recipe_drn_myth_03:      _mkSrvRec('drn_myth_03',      'drone',   'T3', 19000, 70),
+        recipe_drn_myth_04:      _mkSrvRec('drn_myth_04',      'drone',   'T4', 29000, 100),
+        recipe_drn_myth_05:      _mkSrvRec('drn_myth_05',      'drone',   'T5', 42000, 140),
+        recipe_arm_myth_01:      _mkSrvRec('arm_myth_01',      'armor',   'T1', 7000,  25),
+        recipe_arm_myth_02:      _mkSrvRec('arm_myth_02',      'armor',   'T2', 12000, 45),
+        recipe_arm_myth_03:      _mkSrvRec('arm_myth_03',      'armor',   'T3', 19000, 70),
+        recipe_arm_myth_04:      _mkSrvRec('arm_myth_04',      'armor',   'T4', 29000, 100),
+        recipe_arm_myth_05:      _mkSrvRec('arm_myth_05',      'armor',   'T5', 42000, 140),
+        recipe_wpn_side_myth_01: _mkSrvRec('wpn_side_myth_01', 'side',    'T3', 22000, 70),
+        recipe_wpn_side_myth_02: _mkSrvRec('wpn_side_myth_02', 'side',    'T5', 50000, 140)
       };
       const tRank = { std: 1, vip: 2, leg: 3, mythic: 4 };
       const rec = FUSION_RECIPES_MAP[recipeId];
@@ -710,7 +737,7 @@ async function handleRequest(request, env) {
         const own = ownedMap[sid];
         const itDef = items[sid] || player.custom_vault?.[sid];
         const r = rec.reqs[i];
-        if (!own || !itDef || itDef.slot !== r.slot || (own.level || 1) < r.minLevel || (tRank[itDef.tier] || 0) < (tRank[r.minTier] || 0)) {
+        if (!own || !itDef || itDef.tier === 'mythic' || itDef.slot !== r.slot || (own.level || 1) < r.minLevel || (tRank[itDef.tier] || 0) < (tRank[r.minTier] || 0)) {
           return jsonRes({ ok: false, error: 'MATERIAL_NOT_ELIGIBLE', itemId: sid }, 400);
         }
       }
