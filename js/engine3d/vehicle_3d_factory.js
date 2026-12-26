@@ -868,7 +868,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     turretGroup.add(mythEvoGrp);
   }
 
-  /* v501_sovereign_prestige_aura: Unmistakable God-Tier 3D Aura for ALL Sovereign Cars, Mechs & Drones! */
+  /* v502_sovereign_clean_aura: Sleek Imperial Floor Sigil + Orbiting T4/T5 Crown (NO flat wing planks!) */
   if (car?.tier === 'mythic') {
     const sovGrp = new THREE.Group();
     const famMap = {
@@ -879,73 +879,43 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     const gNum = Number(String(car?.grade || 'T1').replace(/[^0-9]/g, '')) || 1;
     const isMechSov = (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_'));
 
-    // 1) Twin Counter-Rotating Imperial Floor Sigil Rings (visible in Hangar & Combat)
-    const sigOutGeo = new THREE.RingGeometry(1.78, 1.94, 6);
+    // 1) Sleek Dual Counter-Rotating Ground Sigil (subtle, royal, zero clipping)
+    const sigOutGeo = new THREE.RingGeometry(1.75, 1.88, 6);
     sigOutGeo.userData.disposable = true;
-    const sigOutMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sigOutMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.45 + gNum * 0.05, blending: THREE.AdditiveBlending, depthWrite: false });
     sigOutMat.userData.disposable = true;
     const sigOut = new THREE.Mesh(sigOutGeo, sigOutMat);
     sigOut.rotation.x = -Math.PI / 2;
-    sigOut.position.y = 0.06;
-    sigOut.onBeforeRender = () => { sigOut.rotation.z = performance.now() * 0.0011; };
+    sigOut.position.y = 0.05;
+    sigOut.onBeforeRender = () => { sigOut.rotation.z = performance.now() * 0.0010; };
     sovGrp.add(sigOut);
 
-    const sigInGeo = new THREE.TorusGeometry(1.48, 0.036, 8, 32);
+    const sigInGeo = new THREE.TorusGeometry(1.42, 0.026, 8, 32);
     sigInGeo.userData.disposable = true;
-    const sigInMat = new THREE.MeshBasicMaterial({ color: sovCol, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    const sigInMat = new THREE.MeshBasicMaterial({ color: sovCol, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false });
     sigInMat.userData.disposable = true;
     const sigIn = new THREE.Mesh(sigInGeo, sigInMat);
     sigIn.rotation.x = Math.PI / 2;
-    sigIn.position.y = 0.09;
-    sigIn.onBeforeRender = () => { sigIn.rotation.z = -performance.now() * 0.0018; };
+    sigIn.position.y = 0.08;
+    sigIn.onBeforeRender = () => { sigIn.rotation.z = -performance.now() * 0.0016; };
     sovGrp.add(sigIn);
 
-    // 2) Swept Sovereign Plasma Wings (scales with Tier T1 -> T5 for unmistakable prestige!)
-    const wingLen = 1.05 + gNum * 0.22;
-    const wGeo = new THREE.BoxGeometry(wingLen, 0.055, 0.42 + gNum * 0.04);
-    wGeo.userData.disposable = true;
-    const wMat = new THREE.MeshBasicMaterial({ color: sovCol, transparent: true, opacity: 0.56 + gNum * 0.06, blending: THREE.AdditiveBlending, depthWrite: false });
-    wMat.userData.disposable = true;
-    const wGoldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.70, blending: THREE.AdditiveBlending, depthWrite: false });
-    wGoldMat.userData.disposable = true;
-    const wingY = isMechSov ? 1.55 : 0.72;
-    const wingZ = isMechSov ? 0.55 : 0.65;
-    for (const side of [-1, 1]) {
-      const wm = new THREE.Mesh(wGeo, wMat);
-      wm.position.set(side * (1.25 + wingLen * 0.34), wingY, wingZ);
-      wm.rotation.y = side * -0.42;
-      wm.rotation.z = side * 0.22;
-      wm.onBeforeRender = () => {
-        const pulse = 0.92 + Math.sin(performance.now() * 0.0045) * 0.12;
-        wm.scale.set(pulse, 1, 1);
-      };
-      sovGrp.add(wm);
-      if (gNum >= 3) {
-        const wm2 = new THREE.Mesh(wGeo, wGoldMat);
-        wm2.scale.set(0.76, 0.8, 0.7);
-        wm2.position.set(side * (1.15 + wingLen * 0.28), wingY + 0.30, wingZ + 0.24);
-        wm2.rotation.y = side * -0.58;
-        wm2.rotation.z = side * 0.38;
-        sovGrp.add(wm2);
-      }
-    }
-
-    // 3) Orbiting Sovereign Crown Crystals (T3..T5)
-    if (gNum >= 3) {
+    // 2) Refined Orbiting Crown Gems ONLY for Apex T4 & T5 (positioned wide & clean above chassis)
+    if (gNum >= 4) {
       const crGrp = new THREE.Group();
-      crGrp.position.set(0, isMechSov ? 1.95 : 1.08, 0.15);
-      const cGeo = new THREE.OctahedronGeometry(0.14 + (gNum >= 5 ? 0.04 : 0), 0);
+      crGrp.position.set(0, isMechSov ? 2.35 : 1.38, 0.05);
+      const cGeo = new THREE.OctahedronGeometry(0.11, 0);
       cGeo.userData.disposable = true;
-      const cMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+      const cMat = new THREE.MeshBasicMaterial({ color: gNum >= 5 ? 0xfef08a : sovCol, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
       cMat.userData.disposable = true;
-      const cnt = gNum >= 5 ? 6 : (gNum >= 4 ? 4 : 3);
+      const cnt = gNum >= 5 ? 4 : 3;
       for (let k = 0; k < cnt; k++) {
         const a = (k / cnt) * Math.PI * 2;
         const cm = new THREE.Mesh(cGeo, cMat);
-        cm.position.set(Math.cos(a) * 1.72, Math.sin(a * 2) * 0.12, Math.sin(a) * 1.72);
+        cm.position.set(Math.cos(a) * 1.95, 0, Math.sin(a) * 1.95);
         crGrp.add(cm);
       }
-      crGrp.children[0].onBeforeRender = () => { crGrp.rotation.y = performance.now() * 0.0019; };
+      crGrp.children[0].onBeforeRender = () => { crGrp.rotation.y = performance.now() * 0.0017; };
       sovGrp.add(crGrp);
     }
     chassis.add(sovGrp);

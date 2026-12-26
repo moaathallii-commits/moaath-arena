@@ -18,7 +18,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'volt', basePatternId: 38,
     perkAr: 'شفرات نيون مزدوجة + قوس صاعق يمسح مسارين',
     perkEn: 'Twin Neon Blades + Dual-Lane Lightning Arc',
-    stats: { baseHp: 530, speed: 1.52, nitroCap: 155 }
+    stats: { baseHp: 508, speed: 1.52, nitroCap: 155 }
   },
   car_myth_03: {
     id: 'car_myth_03', slot: 'car', subType: 'car', tier: 'mythic', grade: 'T2', index: 2,
@@ -28,7 +28,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cryo', basePatternId: 28,
     perkAr: 'موجة تجميد كاسحة تبطّئ الأعداء 45% وتمحو الرصاص',
     perkEn: 'Cryo Tidal Wave: 45% Slow + Bullet Wipe',
-    stats: { baseHp: 640, speed: 1.56, nitroCap: 162 }
+    stats: { baseHp: 599, speed: 1.56, nitroCap: 162 }
   },
   car_myth_04: {
     id: 'car_myth_04', slot: 'car', subType: 'car', tier: 'mythic', grade: 'T3', index: 3,
@@ -38,7 +38,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'plasma', basePatternId: 58,
     perkAr: 'شفرتا بلازما متقاطعتان عاليتا الاختراق مع شحن توربو',
     perkEn: 'Crossing Plasma Blades + High Pierce & Turbo Surge',
-    stats: { baseHp: 764, speed: 1.62, nitroCap: 168 }
+    stats: { baseHp: 823, speed: 1.62, nitroCap: 168 }
   },
   car_myth_05: {
     id: 'car_myth_05', slot: 'car', subType: 'car', tier: 'mythic', grade: 'T4', index: 4,
@@ -48,7 +48,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'incendiary', basePatternId: 18,
     perkAr: 'زئير تنين ناري ثلاثي المسارات مع انفجارات احتراق متتابعة',
     perkEn: 'Triple-Lane Dragon Flame Roar + Chain Burn Blasts',
-    stats: { baseHp: 920, speed: 1.66, nitroCap: 175 }
+    stats: { baseHp: 991, speed: 1.66, nitroCap: 175 }
   },
   car_myth_06: {
     id: 'car_myth_06', slot: 'car', subType: 'car', tier: 'mythic', grade: 'T5', index: 5,
@@ -58,7 +58,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cosmic_omega', basePatternId: 98,
     perkAr: 'عاصفة أجنحة كونية شاملة + محو كامل للرصاص وشحن فوري',
     perkEn: 'Celestial Wing Storm + Full Bullet Wipe & Instant Surge',
-    stats: { baseHp: 1108, speed: 1.74, nitroCap: 188 }
+    stats: { baseHp: 1193, speed: 1.74, nitroCap: 188 }
   },
 
   // === 5 SOVEREIGN COMBAT MECHS (T1 -> T5: Heavy Armor & Chest/Shoulder Cannons) ===
@@ -70,7 +70,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'volt', basePatternId: 38,
     perkAr: 'روبوت قتالي: نبضة EMP واسعة تشلّ الأبراج وتمسح المقذوفات',
     perkEn: 'Combat Mech: Wide EMP Pulse disables turrets & wipes bullets',
-    stats: { baseHp: 610, speed: 1.36, nitroCap: 155 }
+    stats: { baseHp: 585, speed: 1.36, nitroCap: 155 }
   },
   mech_myth_02: {
     id: 'mech_myth_02', slot: 'car', subType: 'mech', tier: 'mythic', grade: 'T2', index: 12,
@@ -80,7 +80,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cryo', basePatternId: 28,
     perkAr: 'روبوت ثقيل: وابل صواريخ جليدية كتفية تجمّد الزعماء وتضاعف الحرج',
     perkEn: 'Heavy Mech: Shoulder Cryo Salvo freezes bosses & boosts Crit',
-    stats: { baseHp: 736, speed: 1.38, nitroCap: 162 }
+    stats: { baseHp: 794, speed: 1.38, nitroCap: 162 }
   },
   mech_myth_03: {
     id: 'mech_myth_03', slot: 'car', subType: 'mech', tier: 'mythic', grade: 'T3', index: 13,
@@ -90,7 +90,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'void', basePatternId: 88,
     perkAr: 'روبوت نفاث: هلال فراغ دوّار يمزق الدروع ويمتص المقذوفات',
     perkEn: 'Jet Mech: Spinning Void Crescent shreds armor & absorbs shots',
-    stats: { baseHp: 879, speed: 1.42, nitroCap: 170 }
+    stats: { baseHp: 1077, speed: 1.42, nitroCap: 170 }
   },
   mech_myth_04: {
     id: 'mech_myth_04', slot: 'car', subType: 'mech', tier: 'mythic', grade: 'T4', index: 14,
@@ -100,7 +100,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'incendiary', basePatternId: 18,
     perkAr: 'روبوت مدرّع: مدفعا كتف حراريان + موجة شمسية تكسر درع الزعيم 35%',
     perkEn: 'Apex Mech: Twin Thermal Shoulder Cannons + 35% Boss Armor Break',
-    stats: { baseHp: 1058, speed: 1.45, nitroCap: 178 }
+    stats: { baseHp: 1461, speed: 1.45, nitroCap: 178 }
   },
   car_myth_02: {
     id: 'car_myth_02', slot: 'car', subType: 'mech', tier: 'mythic', grade: 'T5', index: 15,
@@ -110,7 +110,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cosmic_omega', basePatternId: 98,
     perkAr: 'قمة الروبوتات: شعاع نواة الصدر الكوني + محو شامل للرصاص + سوبرنوفا',
     perkEn: 'Apex Mech: Cosmic Chest Beam + Full Bullet Wipe + Supernova',
-    stats: { baseHp: 1274, speed: 1.50, nitroCap: 185 }
+    stats: { baseHp: 1983, speed: 1.50, nitroCap: 185 }
   },
 
   // === 5 SOVEREIGN PRIMARY WEAPONS (T1 -> T5) ===
@@ -122,7 +122,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cryo', basePatternId: 28,
     perkAr: 'رمح صقيع يبطّئ + قذيفة صهارة تفجّر صدمة حرارية',
     perkEn: 'Cryo Lance Slow + Magma Thermal Shock Burst',
-    stats: { damage: 6052, fireRate: 5.4, projSpeed: 980 }
+    stats: { damage: 2902, fireRate: 5.4, projSpeed: 980 }
   },
   wpn_pri_myth_03: {
     id: 'wpn_pri_myth_03', slot: 'primary', tier: 'mythic', grade: 'T2', index: 2,
@@ -132,7 +132,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'volt', basePatternId: 38,
     perkAr: 'رماح كهرومغناطيسية خارقة تتسلسل صاعقياً على 4 أهداف',
     perkEn: 'Piercing Railgun Lances -> 4-Target Chain Lightning',
-    stats: { damage: 7298, fireRate: 5.2, projSpeed: 1080 }
+    stats: { damage: 3424, fireRate: 5.2, projSpeed: 1080 }
   },
   wpn_pri_myth_04: {
     id: 'wpn_pri_myth_04', slot: 'primary', tier: 'mythic', grade: 'T3', index: 3,
@@ -142,7 +142,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'bio_acid', basePatternId: 68,
     perkAr: 'رشاش بلازما حمضية يذيب دروع الزعماء بضرر متراكم +30%',
     perkEn: 'Corrosive Bio-Plasma Rotary melting Boss Armor +30%',
-    stats: { damage: 8722, fireRate: 5.5, projSpeed: 990 }
+    stats: { damage: 4040, fireRate: 5.5, projSpeed: 990 }
   },
   wpn_pri_myth_05: {
     id: 'wpn_pri_myth_05', slot: 'primary', tier: 'mythic', grade: 'T4', index: 4,
@@ -152,7 +152,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'incendiary', basePatternId: 18,
     perkAr: 'أقراص لهب عملاقة ترتد بين الحواف وتخترق وتمسح الرصاص',
     perkEn: 'Ricochet Solar Sawblades: Pierce + Burn + Bullet Wipe',
-    stats: { damage: 10502, fireRate: 5.1, projSpeed: 960 }
+    stats: { damage: 4767, fireRate: 5.1, projSpeed: 960 }
   },
   wpn_pri_myth_02: {
     id: 'wpn_pri_myth_02', slot: 'primary', tier: 'mythic', grade: 'T5', index: 5,
@@ -162,7 +162,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'void', basePatternId: 88,
     perkAr: 'نواة ثقب أسود تجذب الأعداء وتمسح الرصاص بـ 4 نبضات سوبرنوفا',
     perkEn: 'Blackhole Vortex Pull + Bullet Wipe + 4-Pulse Supernova',
-    stats: { damage: 12638, fireRate: 5.0, projSpeed: 1060 }
+    stats: { damage: 5625, fireRate: 5.0, projSpeed: 1060 }
   },
 
   // === 5 SOVEREIGN DRONES (T1 -> T5) ===
@@ -174,7 +174,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'volt', basePatternId: 38,
     perkAr: 'توأم صاعق يعترض 78% من الرصاص بقوس كهربائي متسلسل',
     perkEn: 'Twin Volt Pods + 78% Bullet Intercept Chain Arc',
-    stats: { damage: 2652, fireRate: 3.4, projSpeed: 1020, interceptChance: 0.78 }
+    stats: { damage: 1202, fireRate: 3.4, projSpeed: 1020, interceptChance: 0.78 }
   },
   drn_myth_02: {
     id: 'drn_myth_02', slot: 'drone', tier: 'mythic', grade: 'T2', index: 2,
@@ -184,7 +184,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cryo', basePatternId: 28,
     perkAr: 'بلورات تجميد موجهة تبطّئ هجمات الزعماء وتعترض 82% من الرصاص',
     perkEn: 'Homing Cryo Crystals: Slow Bosses + 82% Intercept',
-    stats: { damage: 3198, fireRate: 3.5, projSpeed: 1040, interceptChance: 0.82 }
+    stats: { damage: 1418, fireRate: 3.5, projSpeed: 1040, interceptChance: 0.82 }
   },
   drn_myth_03: {
     id: 'drn_myth_03', slot: 'drone', tier: 'mythic', grade: 'T3', index: 3,
@@ -194,7 +194,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'plasma', basePatternId: 58,
     perkAr: 'طيف ليزر مركّز يكسر درع الأبراج ويعترض 86% من المقذوفات',
     perkEn: 'Focused Nebula Beam: Armor Break + 86% Intercept',
-    stats: { damage: 3822, fireRate: 3.6, projSpeed: 1080, interceptChance: 0.86 }
+    stats: { damage: 1673, fireRate: 3.6, projSpeed: 1080, interceptChance: 0.86 }
   },
   drn_myth_04: {
     id: 'drn_myth_04', slot: 'drone', tier: 'mythic', grade: 'T4', index: 4,
@@ -204,7 +204,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'incendiary', basePatternId: 18,
     perkAr: 'شفرات فينيق موجهة ترفع شحن الخارقة +18% وتعترض 90% من الرصاص',
     perkEn: 'Homing Phoenix Blades: +18% Ult Charge + 90% Intercept',
-    stats: { damage: 4602, fireRate: 3.7, projSpeed: 1060, interceptChance: 0.90 }
+    stats: { damage: 1974, fireRate: 3.7, projSpeed: 1060, interceptChance: 0.90 }
   },
   drn_myth_05: {
     id: 'drn_myth_05', slot: 'drone', tier: 'mythic', grade: 'T5', index: 5,
@@ -214,7 +214,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cosmic_omega', basePatternId: 98,
     perkAr: 'مدار كوني ثلاثي يعترض 95% من الرصاص ويطلق نبضات سوبرنوفا',
     perkEn: 'Tri-Pylon Cosmic Drone: 95% Intercept + Supernova Pulses',
-    stats: { damage: 5538, fireRate: 3.9, projSpeed: 1120, interceptChance: 0.95 }
+    stats: { damage: 2329, fireRate: 3.9, projSpeed: 1120, interceptChance: 0.95 }
   },
 
   // === 5 SOVEREIGN ARMORS (T1 -> T5, Strict NO Auto-Regen: regenPerSec = 0) ===
@@ -226,7 +226,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'plasma', basePatternId: 58,
     perkAr: 'قبة صدع سداسية تمتص 75% وتعكس موجة طاقة كل 14ث',
     perkEn: 'Hex Rift Dome: 75% Absorb + 14s Shockwave',
-    stats: { maxHp: 435, regenPerSec: 0, hazardResist: 0.22 }
+    stats: { maxHp: 508, regenPerSec: 0, hazardResist: 0.22 }
   },
   arm_myth_02: {
     id: 'arm_myth_02', slot: 'armor', tier: 'mythic', grade: 'T2', index: 2,
@@ -236,7 +236,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cryo', basePatternId: 28,
     perkAr: 'عند الإصابة يطلق حلقة تجميد تبطّئ الأعداء 40% (مقاومة 26%)',
     perkEn: 'Frost Nova Counter: 40% Enemy Slow + 26% Hazard Resist',
-    stats: { maxHp: 525, regenPerSec: 0, hazardResist: 0.26 }
+    stats: { maxHp: 599, regenPerSec: 0, hazardResist: 0.26 }
   },
   arm_myth_03: {
     id: 'arm_myth_03', slot: 'armor', tier: 'mythic', grade: 'T3', index: 3,
@@ -246,7 +246,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'volt', basePatternId: 38,
     perkAr: 'يحوّل 20% من الضرر الممتص إلى شحن للضربة الخارقة (مقاومة 30%)',
     perkEn: 'Converts 20% absorbed damage to Ult Charge + 30% Resist',
-    stats: { maxHp: 627, regenPerSec: 0, hazardResist: 0.30 }
+    stats: { maxHp: 843, regenPerSec: 0, hazardResist: 0.30 }
   },
   arm_myth_04: {
     id: 'arm_myth_04', slot: 'armor', tier: 'mythic', grade: 'T4', index: 4,
@@ -256,7 +256,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'incendiary', basePatternId: 18,
     perkAr: 'هالة فينيق تحرق الرصاص القريب + صمود لمرة واحدة (مقاومة 35%)',
     perkEn: 'Phoenix Bullet-Burn Aura + Last-Stand Shield (35% Resist)',
-    stats: { maxHp: 755, regenPerSec: 0, hazardResist: 0.35 }
+    stats: { maxHp: 1015, regenPerSec: 0, hazardResist: 0.35 }
   },
   arm_myth_05: {
     id: 'arm_myth_05', slot: 'armor', tier: 'mythic', grade: 'T5', index: 5,
@@ -266,7 +266,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'cosmic_omega', basePatternId: 98,
     perkAr: 'قبة إمبراطورية مزدوجة تقلل ضرر الزعماء 30% وتمحو الرصاص كل 12ث',
     perkEn: 'Imperial Twin Dome: -30% Boss DMG + 12s Bullet Wipe (42% Resist)',
-    stats: { maxHp: 909, regenPerSec: 0, hazardResist: 0.42 }
+    stats: { maxHp: 1221, regenPerSec: 0, hazardResist: 0.42 }
   },
 
   // === 2 SOVEREIGN SIDE WINGS (Preserved T3 & T5) ===
@@ -278,7 +278,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'volt', basePatternId: 38,
     perkAr: 'صواريخ عنقودية تتشظى لصواعق متسلسلة على 4 أهداف',
     perkEn: 'Cluster Missiles -> 4-Target Chain Lightning',
-    stats: { damage: 4305, fireRate: 2.9, projSpeed: 940, homing: true }
+    stats: { damage: 162, fireRate: 2.9, projSpeed: 940, homing: true }
   },
   wpn_side_myth_02: {
     id: 'wpn_side_myth_02', slot: 'side', tier: 'mythic', grade: 'T5', index: 2,
@@ -288,7 +288,7 @@ export const MYTHIC_ITEMS = Object.freeze({
     vfxFamily: 'incendiary', basePatternId: 18,
     perkAr: 'شفرات فينيق نارية مرتدة تخترق وتزيد شحن التوربو',
     perkEn: 'Ricochet Phoenix Blades + Turbo Surge Boost',
-    stats: { damage: 5945, fireRate: 3.2, projSpeed: 980, homing: true }
+    stats: { damage: 218, fireRate: 3.2, projSpeed: 980, homing: true }
   }
 });
 
