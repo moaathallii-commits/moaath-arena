@@ -796,7 +796,7 @@ export class AppUI {
         this.exitToHome();
       }
     };
-    await this.game.startPrologue();
+    /* v551_safe_prologue */ try { await this.game.startPrologue(); } catch (err) { console.error('[UI] Prologue err:', err); this.game.skipPrologue?.(); }
   }
 
   _fmtCountdown(ms) {

@@ -1142,3 +1142,17 @@ html, body {
 }
 .v540-hand { display: inline-block; animation: v540SwipeHand 1.1s ease-in-out infinite alternate; }
 @keyframes v540SwipeHand { 0% { transform: translateX(-6px); } 100% { transform: translateX(6px); } }
+
+/* v551_prologue_skip_fix: Ensure Skip button is always tappable above any HUD overlay */
+#hud-prologue-bar {
+  position: relative;
+  z-index: 120 !important;
+  pointer-events: auto !important;
+}
+#btn-prologue-skip {
+  position: relative;
+  z-index: 125 !important;
+  pointer-events: auto !important;
+  touch-action: manipulation;
+  min-height: 36px;
+}

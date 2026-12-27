@@ -806,64 +806,89 @@ export class Game3D {
    * Player drives Legendary Car #06 + Legendary Weapons + Drone + Commander Omega!
    */
   async startPrologue() {
-    await Promise.all([
-      assets.loadAnchors(),
-      modelLoader.preloadLoadout({ car: 'car_leg_06', primary: 'wpn_pri_leg_06', side: 'wpn_side_leg_06', drone: 'drn_leg_06' }, 'boss_03_laser_crawler')
-    ]);
-    this._clearEntities();
-    this.resize();
-
+    // v5.5.1 P0 Fix: Mark prologue active BEFORE any await so Skip button works instantly!
     this.isPrologue = true;
-    this.prologueTimer = 25.0;
-    this.prologueUltPrompted = false;
-    this.stage = 0;
-    this.chapterCfg = { chapter: 0, hpScale: 3.0, targetMeters: 1650 };
+    this._prologueAborted = false;
+    this._prologueEnding = false;
 
-    const demoState = {
-      instantCharges: 0,
-      equipped: {
-        car: 'car_leg_06',
-        primary: 'wpn_pri_leg_06',
-        side: 'wpn_side_leg_06',
-        armor: 'arm_leg_06',
-        drone: 'drn_leg_06',
-        commander: 'cmd_07_omega'
-      },
-      owned: {
-        car_leg_06: { level: 12 }, wpn_pri_leg_06: { level: 12 },
-        wpn_side_leg_06: { level: 12 }, arm_leg_06: { level: 12 }, drn_leg_06: { level: 12 }
-      },
-      commanders: { cmd_07_omega: { strikeLevel: 20, tree: { offense: 2, duration_range: 2, tactics: 0 } } }
-    };
+    try {
+      await Promise.race([
+        Promise.all([
+          assets.loadAnchors().catch(() => {}),
+          modelLoader.preloadLoadout(
+            { car: 'car_leg_06', primary: 'wpn_pri_leg_06', side: 'wpn_side_leg_06', drone: 'drn_leg_06' },
+            'boss_03_laser_crawler'
+          ).catch(() => {})
+        ]),
+        new Promise((resolve) => setTimeout(resolve, 1600))
+      ]);
+    } catch {}
 
-    this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
-    applyBiomeEnvMap(this.renderer, this.scene, 0);
-    this.postFx?.setBiomeTint(resolveBiomeEnvKey(0)); this.weather?.setBiome(resolveBiomeEnvKey(0));
-    this._syncHeadlightBeamsForChapter(0);
-    this._setupPlayerFromState(demoState);
-    this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
+    // If user tapped Skip during the brief preload window, abort cleanly without starting render loop
+    if (this._prologueAborted || !this.isPrologue) return;
 
-    this.meters = 0; this.targetMeters = 1250;
-    this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
-    this.bossId = 'boss_03_laser_crawler';
-    this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
-    this.introTimer = 0.8; this.finisherTimer = 0;
-    this.ultCastCount = 0; this.ultRequiredSec = 7.5; this.ultChargeSec = 0; this.ultReady = false; this.prologueBossElapsed = 0;
-    this.spawnTimer = 0.4; this.waveCount = 0;
+    try {
+      this._clearEntities();
+      this.resize();
 
-    this.running = true; this.paused = false;
-    audio.startCombatMusic(false);
-    this.lastTs = performance.now();
-    this._emitHud();
-    bus.emit('comms:show', { commander: this.loadout.commander, text: t('prologueIntroMsg') });
-    this._tick(this.lastTs);
+      this.prologueTimer = 25.0;
+      this.prologueUltPrompted = false;
+      this.stage = 0;
+      this.chapterCfg = { chapter: 0, hpScale: 3.0, targetMeters: 1650 };
+
+      const demoState = {
+        instantCharges: 0,
+        equipped: {
+          car: 'car_leg_06',
+          primary: 'wpn_pri_leg_06',
+          side: 'wpn_side_leg_06',
+          armor: 'arm_leg_06',
+          drone: 'drn_leg_06',
+          commander: 'cmd_07_omega'
+        },
+        owned: {
+          car_leg_06: { level: 12 }, wpn_pri_leg_06: { level: 12 },
+          wpn_side_leg_06: { level: 12 }, arm_leg_06: { level: 12 }, drn_leg_06: { level: 12 }
+        },
+        commanders: { cmd_07_omega: { strikeLevel: 20, tree: { offense: 2, duration_range: 2, tactics: 0 } } }
+      };
+
+      try { this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); } catch {}
+      try { applyBiomeEnvMap(this.renderer, this.scene, 0); } catch {}
+      try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(0)); this.weather?.setBiome(resolveBiomeEnvKey(0)); } catch {}
+      try { this._syncHeadlightBeamsForChapter(0); } catch {}
+      this._setupPlayerFromState(demoState);
+      try { this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1); } catch {}
+
+      this.meters = 0; this.targetMeters = 1250;
+      this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
+      this.bossId = 'boss_03_laser_crawler';
+      this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
+      this.introTimer = 0.8; this.finisherTimer = 0;
+      this.ultCastCount = 0; this.ultRequiredSec = 7.5; this.ultChargeSec = 0; this.ultReady = false; this.prologueBossElapsed = 0;
+      this.spawnTimer = 0.4; this.waveCount = 0;
+
+      if (this._prologueAborted || !this.isPrologue) return;
+      this.running = true; this.paused = false;
+      audio.startCombatMusic(false);
+      this.lastTs = performance.now();
+      this._emitHud();
+      bus.emit('comms:show', { commander: this.loadout.commander, text: t('prologueIntroMsg') });
+      this._tick(this.lastTs);
+    } catch (err) {
+      console.error('[Prologue] fatal init fallback:', err);
+      this.skipPrologue();
+    }
   }
 
   skipPrologue() {
-    if (!this.isPrologue) return;
-    this.stop();
+    if (this._prologueEnding) return;
+    this._prologueEnding = true;
+    this._prologueAborted = true;
     this.isPrologue = false;
-    this.onPrologueEnd?.({ skipped: true });
+    try { this.stop(); } catch {}
+    try { this.onPrologueEnd?.({ skipped: true }); } catch {}
+    setTimeout(() => { this._prologueEnding = false; }, 450);
   }
 
   async startStage(stageNum, playerState, runId = '', difficulty = 'normal') {

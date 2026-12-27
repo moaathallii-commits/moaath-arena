@@ -8,7 +8,7 @@
     "cleartext": false
   },
   "android": {
-    "backgroundColor": "#070c18",
+    "backgroundColor": "#070d1c",
     "allowMixedContent": false,
     "captureInput": true,
     "webContentsDebuggingEnabled": false
@@ -18,6 +18,9 @@
       "style": "DARK",
       "backgroundColor": "#070c18",
       "overlaysWebView": true
+    },
+    "SplashScreen": {
+      "backgroundColor": "#070d1c"
     }
   }
 }

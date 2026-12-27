@@ -303,6 +303,8 @@ class ModelLoader3D {
    * Frame 1 of Hangar & Stage renders the real .glb instantly with ZERO blue flash!
    */
   async preloadLoadout(eq = {}, bossId = null) {
+    /* v551_preload_timeout */ return Promise.race([
+      (async () => {
     await this.loadManifest();
     const tasks = [];
     if (eq.car) tasks.push(this.preload('cars', eq.car));
@@ -311,6 +313,9 @@ class ModelLoader3D {
     if (eq.drone) tasks.push(this.preload('drones', eq.drone));
     if (bossId) tasks.push(this.preload('bosses', bossId));
     if (tasks.length) await Promise.allSettled(tasks);
+        })().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 2400))
+    ]);
   }
 
   _mountClone(rawScene, category, targetParent, fallbackGroup, specs = {}) {
