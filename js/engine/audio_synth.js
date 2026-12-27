@@ -353,6 +353,8 @@ class AudioEngine {
   }
 
   setBossPhase(phaseNum = 1) {
+    if (phaseNum >= 2 && this._lastBossPhaseNotified !== phaseNum) { this._lastBossPhaseNotified = phaseNum; this._playBossPhaseStinger(phaseNum); }
+    if (phaseNum <= 1) this._lastBossPhaseNotified = 1;
     this.bossPhaseAudio = Math.max(1, Math.min(3, Math.floor(Number(phaseNum) || 1)));
     if (this.activeMusicSrc && this.ctx && this.activeMusicKey && this.activeMusicKey !== 'bgm_menu') {
       const rate = this.bossPhaseAudio >= 3 ? 1.14 : (this.bossPhaseAudio === 2 ? 1.09 : 1.04);
@@ -417,13 +419,16 @@ class AudioEngine {
     } catch { /* ignore */ }
   }
 
-  updateEngine(nitroActive = false, timeSlowFactor = 1.0) {
+  updateEngine(nitroActive = false, timeSlowFactor = 1.0, strafeMag = 0, isMech = false, isMythic = false) {
     if (!this.engineSrc || !this.ctx || !this.engineGain) return;
     const now = this.ctx.currentTime;
-    const targetRate = (nitroActive ? 1.22 : 1.0) * (timeSlowFactor < 0.8 ? 0.72 : 1.0);
-    const targetVol = this.sfxEnabled ? (nitroActive ? 0.20 : 0.13) : 0;
-    this.engineSrc.playbackRate.setTargetAtTime(targetRate, now, 0.12);
-    this.engineGain.gain.setTargetAtTime(targetVol, now, 0.12);
+    const baseRate = isMech ? (isMythic ? 0.86 : 0.80) : (isMythic ? 1.12 : 1.0);
+    const rate = Math.max(0.42, (baseRate + (nitroActive ? 0.34 : 0) + Math.min(0.16, strafeMag * 0.14)) * (timeSlowFactor || 1.0));
+    const vol = this.sfxEnabled ? ((nitroActive ? 0.23 : 0.16) + Math.min(0.05, strafeMag * 0.05)) : 0;
+    try {
+      this.engineSrc.playbackRate.setTargetAtTime(rate, now, 0.08);
+      this.engineGain.gain.setTargetAtTime(vol, now, 0.10);
+    } catch {}
   }
 
   stopEngine() {
@@ -454,6 +459,55 @@ class AudioEngine {
     } catch {
       return false;
     }
+  }
+
+  /** v5.2.0 AAA Synthesized Sub-Bass Punch (clean weight on mobile speakers via masterComp) */
+  _playSubThump(startHz = 95, endHz = 28, durSec = 0.22, peakGain = 0.34) {
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    try {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(startHz, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endHz), now + durSec);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(peakGain, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, now + durSec);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + durSec + 0.02);
+    } catch {}
+  }
+
+  /** v5.2.0 Dramatic Boss Phase Escalation Stinger (Phase 2 / Enrage Phase 3) */
+  _playBossPhaseStinger(phaseNum = 2) {
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    const now = this.ctx.currentTime;
+    try {
+      this._playSubThump(phaseNum >= 3 ? 115 : 88, 24, 0.45, 0.44);
+      const freqs = phaseNum >= 3 ? [110, 165, 220] : [98, 147];
+      for (const f of freqs) {
+        const osc = this.ctx.createOscillator();
+        const flt = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * (phaseNum >= 3 ? 1.18 : 1.08), now + 0.36);
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(1400, now);
+        flt.frequency.exponentialRampToValueAtTime(320, now + 0.42);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.11, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+        osc.connect(flt);
+        flt.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.46);
+      }
+    } catch {}
   }
 
   playClick() { this._playSfx('click', 0.45, 1.0, 0.04); }
@@ -531,6 +585,7 @@ class AudioEngine {
   }
 
   playShot(patternId = 1, familyId = '', cadence = 'balanced', evoRank = 0) {
+    if (cadence === 'heavy' || familyId === 'void' || familyId === 'cosmic_omega' || familyId === 'incendiary') { const _t = performance.now(); if (_t - (this._lastSubShotAt || 0) > 120) { this._lastSubShotAt = _t; this._playSubThump(familyId === 'void' ? 88 : 118, 38, 0.075, 0.17); } }
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
     if (now - this.lastShotAt < 105) return;
@@ -547,8 +602,8 @@ class AudioEngine {
     this._playWeaponSignatureLayer(fam, cadence, evoRank);
   }
 
-  playSideShot() { this._playSfx('missile', 0.28, 1.04, 0.07); }
-  playOvercharge() { this._playSfx('overcharge', 0.88, 1.0, 0.04); }
+  playSideShot() { this._playSfx('missile', 0.32, 1.04, 0.07); this._playSubThump(130, 52, 0.065, 0.14); }
+  playOvercharge() { this._playSfx('overcharge', 0.94, 1.0, 0.04); this._playSubThump(105, 26, 0.38, 0.46); }
 
   playHit(armored = false) {
     if (!this.sfxEnabled || this.appInBackground) return;
@@ -572,6 +627,7 @@ class AudioEngine {
   playNearMiss() { this._playSfx('nearmiss', 0.58, 1.0, 0.06); }
   playCombo(comboCount = 2) { this._playSfx('coin', 0.20, 0.92 + Math.min(comboCount, 8) * 0.035, 0.02); }
   playExplosion(large = false) {
+    if (large) this._playSubThump(86, 24, 0.30, 0.42);
     if (large) this._playSfx('exp_lg', 0.96, 0.96, 0.07);
     else this._playSfx('exp_sm', 0.76, 1.02, 0.09);
   }

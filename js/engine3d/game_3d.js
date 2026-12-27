@@ -338,6 +338,7 @@ export class Game3D {
     this.loadout = null;
     this.px = 0; this.targetPx = 0; this.pz = 4.6; this.basePz = 4.6; this._bossCamBlend = 0;
     this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
+    this._turretKickZ = 0; this._sideKickZ = 0; this._fovKick = 0; this._baseCamFov = 0; this._juiceTime = 0;
     this.hp = 200; this.maxHp = 200; this.openingShield = 0;
     this.nitro = 50; this.maxNitro = 100; this.nitroActive = false;
     this.invulnTimer = 0; this.hitIframes = 0; this.shieldFlashMs = 0;
@@ -1582,6 +1583,7 @@ export class Game3D {
       this.playerRig.muzzleLight.color.setHex(colHex);
       this.playerRig.muzzleLight.intensity = 2.4 + ratio * (isCritical ? 4.6 : 2.8);
     }
+    this._fovKick = Math.max(this._fovKick || 0, 3.2 + ratio * 3.8);
     audio.playOvercharge();
     if (ratio >= 0.65) audio.playAnnouncer('overcharge');
     haptics.heavy();
@@ -2690,6 +2692,7 @@ export class Game3D {
       this.playerRig.root.rotation.y = -this.pvx * 0.012;
       this.playerRig.chassis.rotation.z = this.bankAngle;
       this._animatePlayerRig(dt, roadSpd);
+      this._applyV520PhysicsJuice(dt, roadSpd);
       this.playerRig.root.visible = (this.hitIframes <= 0) ? true : (Math.floor(this.hitIframes * 18) % 2 === 0);
     }
     this._updatePickups(dt);
@@ -3267,6 +3270,83 @@ export class Game3D {
     this._disposeQueue.push(obj);
   }
 
+
+  /**
+   * v5.2.0 AAA Physics & Game Juice:
+   * - Snappy car suspension, acceleration nose-lift & drift yaw
+   * - Heavy Combat Mech hover bob & forward thruster lean
+   * - True 3D spring recoil on Primary Turret & Side Weapon Pods
+   * - Dynamic Camera FOV + CSS Turbo Speed-Lines + Live Engine Strafe Modulation
+   */
+  _applyV520PhysicsJuice(dt, roadSpd = 24) {
+    const rig = this.playerRig;
+    if (!rig || !rig.chassis) return;
+    const safeDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+    this._juiceTime = (this._juiceTime || 0) + safeDt;
+    const car = this.loadout?.car;
+    const isMech = Boolean(car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_'));
+    const isMythic = car?.tier === 'mythic';
+    const strafeNorm = Math.max(-1, Math.min(1, (this.pvx || 0) / 14));
+    const nitroOn = Boolean(this.nitroActive || this.boostTunnelTimer > 0);
+
+    // 1) Dynamic Chassis Banking, Pitch & Suspension
+    const targetBank = -strafeNorm * (isMech ? 0.16 : 0.26);
+    rig.chassis.rotation.z += (targetBank - rig.chassis.rotation.z) * Math.min(1, safeDt * 13);
+    rig.root.rotation.y = -strafeNorm * (isMech ? 0.13 : 0.18);
+
+    const recoilPitch = Math.min(0.10, (this._turretKickZ || 0) * 0.18 + (this.recoilZ || 0) * 0.22);
+    const targetPitch = isMech
+      ? (nitroOn ? -0.13 : -0.04) - Math.abs(strafeNorm) * 0.04 + recoilPitch * 0.5
+      : (nitroOn ? 0.075 : 0.008) + recoilPitch;
+    rig.chassis.rotation.x += (targetPitch - rig.chassis.rotation.x) * Math.min(1, safeDt * 10);
+
+    if (isMech) {
+      const hoverY = Math.sin(this._juiceTime * 4.8) * 0.085 + (nitroOn ? 0.08 : 0);
+      rig.chassis.position.y += (hoverY - rig.chassis.position.y) * Math.min(1, safeDt * 12);
+    } else {
+      const roadVib = Math.sin(this._juiceTime * (nitroOn ? 36 : 22)) * (nitroOn ? 0.024 : 0.011);
+      const squatY = nitroOn ? -0.02 : 0;
+      rig.chassis.position.y += ((roadVib + squatY) - rig.chassis.position.y) * Math.min(1, safeDt * 18);
+    }
+
+    // 2) Crisp 3D Spring Recoil on Primary Turret & Side Weapon Pods
+    this._turretKickZ = (this._turretKickZ || 0) * Math.exp(-20 * safeDt);
+    this._sideKickZ = (this._sideKickZ || 0) * Math.exp(-17 * safeDt);
+    if (rig.turretGroup && typeof rig.turretBaseZ === 'number') {
+      rig.turretGroup.position.z = rig.turretBaseZ + this._turretKickZ + (this.recoilZ || 0) * 0.35;
+      rig.turretGroup.rotation.x = Math.min(0.16, this._turretKickZ * 0.36);
+    }
+    if (rig.sideGroup) {
+      rig.sideGroup.position.z = this._sideKickZ;
+    }
+
+    // 3) Dynamic Camera FOV Surge (Nitro / Boost Tunnel / Overcharge Punch)
+    if (this.camera && typeof this.camera.fov === 'number') {
+      if (!this._baseCamFov) this._baseCamFov = this.camera.fov;
+      this._fovKick = (this._fovKick || 0) * Math.exp(-6.5 * safeDt);
+      const targetFov = this._baseCamFov + (nitroOn ? 6.2 : 0) + (this.boss?.enraged ? 1.8 : 0) + this._fovKick;
+      if (Math.abs(targetFov - this.camera.fov) > 0.03) {
+        this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, safeDt * 7.5);
+        this.camera.updateProjectionMatrix();
+      }
+    }
+
+    // 4) Zero-Draw-Call Arcade Speed Lines Overlay (Nitro / Boss Enrage)
+    let slEl = document.getElementById('v520-speed-lines');
+    if (!slEl && document.body) {
+      slEl = document.createElement('div');
+      slEl.id = 'v520-speed-lines';
+      document.body.appendChild(slEl);
+    }
+    if (slEl) {
+      const wantOp = this.running && !this.paused ? (nitroOn ? 0.55 : (this.boss?.enraged ? 0.20 : 0)) : 0;
+      slEl.style.opacity = String(wantOp);
+    }
+
+    // 5) Feed live speed, strafe & vehicle type into Dynamic Engine Audio
+    audio.updateEngine?.(nitroOn, this.timeDilationTimer > 0 ? 0.55 : 1.0, Math.abs(strafeNorm), isMech, isMythic);
+  }
+
   _animatePlayerRig(dt, worldSpeed) {
     if (this.playerRig?.shieldLegFx && this.playerRig?.shieldLegParts?.length) {
       const shOp = this.playerRig.shieldDome?.material?.opacity || 0;
@@ -3650,7 +3730,8 @@ export class Game3D {
               const eDir = pt.x < 0 ? -1 : (pt.x > 0 ? 1 : ((this.barrelToggle % 2 === 0) ? 1 : -1));
               this.vfx.spawnShellCasing(wx + eDir * 0.22, wy + 0.05, wz + 0.55, eDir);
             }
-            /* v511_cryo_magma_arena_flip: True Cryo (Blue Slow) <-> Magma (Orange Burn + Flame) alternation in Arena! */
+            /* v520_turret_recoil_kick */ this._turretKickZ = Math.min(0.42, (this._turretKickZ || 0) + (this.loadout?.primary?.tier === 'mythic' ? 0.22 : 0.14));
+      /* v511_cryo_magma_arena_flip: True Cryo (Blue Slow) <-> Magma (Orange Burn + Flame) alternation in Arena! */
       const _isCryoMagmaMyth = (this.loadout?.primary?.id === 'wpn_pri_myth_01');
       if (_isCryoMagmaMyth) this._mythCryoFlip = !this._mythCryoFlip;
       const _cmIsCryo = Boolean(this._mythCryoFlip);
@@ -3711,7 +3792,7 @@ export class Game3D {
         this.sideCd -= dt;
         if (this.sideCd <= 0) {
           this.sideCd = side?.isSiege ? (sStats.siegeCooldown || side.siegeCooldown || 4.8) : (1 / Math.max(0.7, sStats.fireRate * rateMult));
-          audio.playSideShot();
+          /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot());
           this.playerRig.sideLocalPts.forEach((pt, idx) => {
             const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
             const sideSign = idx === 0 ? -1 : 1;
@@ -3899,7 +3980,7 @@ export class Game3D {
           if (e.suicideTimer <= 0) {
             e.suicideState = 'dash';
             if (e.rig.laserBeam) e.rig.laserBeam.material.opacity = 0;
-            audio.playSideShot();
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot());
           }
         } else {
           e.z += 41 * (e.slowFactor || 1.0) * eDt;
@@ -4038,7 +4119,7 @@ export class Game3D {
             // Arcing Heavy Mortar Shell with 0.95s Pulsing Crimson Warning Reticle!
             const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (Math.random() - 0.5) * 1.4));
             const tz = this.pz;
-            audio.playSideShot();
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot());
             this.vfx.spawnEnemyMortar({
               sx: e.x, sz: e.z, tx, tz, damage: e.dmg * 1.32, colorHex: 0xf97316, flightSec: 0.95,
               onImpact: (ix, iz, mDmg) => {
@@ -4062,7 +4143,7 @@ export class Game3D {
             // Staggered MLRS Rocket Salvo (covers 2-3 lanes while ALWAYS keeping a fair dodge corridor!)
             const salvoCnt = e.variantCfg?.salvoCount || 3;
             const colHex = e.variantCfg?.projColor || 0xf97316;
-            audio.playSideShot();
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot());
             for (let k = 0; k < salvoCnt; k++) {
               const spreadAng = (k - (salvoCnt - 1) * 0.5) * 0.22;
               this.vfx.spawnEnemyOrb({

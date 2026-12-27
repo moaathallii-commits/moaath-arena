@@ -638,9 +638,9 @@ export class Vfx3D {
     const cryoCoreGeo = new THREE.OctahedronGeometry(0.16, 0);
     const cryoIceMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 });
     const cryoEdgeMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff });
-    const enemyHaloGeo = new THREE.PlaneGeometry(1.28, 1.28);
+    const enemyHaloGeo = new THREE.PlaneGeometry(1.48, 1.48);
     enemyHaloGeo.rotateX(-Math.PI / 2);
-    const enemyDarkRimGeo = new THREE.RingGeometry(0.40, 0.82, 16);
+    const enemyDarkRimGeo = new THREE.RingGeometry(0.36, 0.94, 16);
     enemyDarkRimGeo.rotateX(-Math.PI / 2);
     const enemyDarkRimMat = new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.92, side: THREE.DoubleSide, depthWrite: false });
     // AAA 3D Side Rocket Geometries (Replaces flat orange circle droplets on side launchers!)

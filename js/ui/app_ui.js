@@ -1182,7 +1182,7 @@ export class AppUI {
     const btnQ = document.getElementById('btn-set-quality');
     if (btnQ) {
       const q = getGfxQuality();
-      btnQ.textContent = q === 'ultra' ? t('qualUltra') : (q === 'medium' ? t('qualMedium') : t('qualHigh'));
+      btnQ.textContent = q === 'ultra' ? t('qualUltra') : (q === 'low' ? (document.documentElement.lang === 'en' ? 'Low (60 FPS)' : 'منخفض (60 FPS)') : q === 'medium' ? t('qualMedium') : t('qualHigh'));
       btnQ.className = `btn-3d btn-3d-compact ${q === 'ultra' ? 'btn-3d-gold' : (q === 'high' ? 'btn-3d-cyan' : 'btn-3d-dark')}`;
     }
 

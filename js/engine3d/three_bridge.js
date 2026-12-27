@@ -8,6 +8,19 @@ import { assetStreamer } from '../core/asset_streamer.js';
 export { THREE };
 
 export const QUALITY_PRESETS = Object.freeze({
+  low: {
+    id: 'low',
+    maxDpr: 0.85,
+    antialias: false,
+    shadows: false,
+    shadowMapSize: 256,
+    contactShadows: false,
+    bloom: false,
+    clearcoat: false,
+    particleScale: 0.42,
+    propDensity: 0.45,
+    pointLights: false
+  },
   medium: {
     id: 'medium',
     maxDpr: 1.0,
@@ -63,7 +76,7 @@ export function setGfxQuality(level) {
 }
 
 export function cycleGfxQuality() {
-  const order = ['medium', 'high', 'ultra'];
+  const order = ['low', 'medium', 'high', 'ultra'];
   const next = order[(order.indexOf(currentQuality) + 1) % order.length];
   setGfxQuality(next);
   return next;
