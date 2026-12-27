@@ -554,7 +554,7 @@ class AudioEngine {
       return;
     }
 
-    const minGap = fam === 'incendiary' ? 92 : 64;
+    const minGap = fam === 'incendiary' ? 92 : (fam === 'cryo' ? 78 : 64);
     if (tNow - (this._lastImpactAt || 0) < minGap) return;
     this._lastImpactAt = tNow;
     const impMap = {
@@ -569,7 +569,7 @@ class AudioEngine {
       ballistic: 'imp_metal'
     };
     const stem = impMap[fam] || 'imp_metal';
-    const baseVol = stem === 'imp_magma' ? 0.58 : (stem === 'imp_cryo' || stem === 'imp_acid' ? 0.40 : 0.34);
+    const baseVol = stem === 'imp_magma' ? 0.58 : (stem === 'imp_cryo' ? 0.34 : (stem === 'imp_acid' ? 0.40 : 0.34));
     const vol = (boss ? baseVol + 0.08 : baseVol) * (crit ? 1.12 : 1.0);
     const rate = boss ? 0.94 : 1.02;
     if (!this._playStudioSfx(stem, { volume: vol, rate, jitter: 0.06 })) {
@@ -914,7 +914,7 @@ class AudioEngine {
     }
 
     // 3) Discrete Projectile Weapons (Fireballs, Cryo, Volt, Ballistic, Acid, Plasma, Void)
-    const minGap = stem === 'wpn_incendiary' ? 115 : (stem === 'wpn_void' ? 110 : 62);
+    const minGap = stem === 'wpn_incendiary' ? 115 : (stem === 'wpn_void' ? 110 : (stem === 'wpn_cryo' ? 82 : 62));
     if (now - this.lastShotAt < minGap) return;
     this.lastShotAt = now;
 
@@ -923,8 +923,8 @@ class AudioEngine {
       ? (0.96 + ((h % 9) / 100))
       : baseRate * (0.94 + ((h % 13) / 100));
     const eqFreq = 350 + ((h >>> 5) % 9) * 320;
-    const eqGainDb = stem === 'wpn_incendiary' ? 0 : ((h >>> 10) % 2 === 0 ? 2.0 : -1.5);
-    const vol = stem === 'wpn_incendiary' ? 0.78 : (cadence === 'heavy' ? 0.56 : 0.45);
+    const eqGainDb = (stem === 'wpn_incendiary' || stem === 'wpn_cryo') ? 0 : ((h >>> 10) % 2 === 0 ? 2.0 : -1.5);
+    const vol = stem === 'wpn_incendiary' ? 0.78 : (stem === 'wpn_cryo' ? 0.48 : (cadence === 'heavy' ? 0.56 : 0.45));
     if (!this._playStudioSfx(stem, { volume: vol, rate: idPitch, jitter: 0.035, eqFreq, eqGainDb })) {
       this._playSfx('wpn_ballistic', 0.40, idPitch, 0.03);
     }
