@@ -1172,18 +1172,15 @@ class AudioEngine {
 
   speakBoss(bossId = '', phase = 'intro') {
     if (!this.radioEnabled || !this.sfxEnabled || this.appInBackground) return;
-    const id = String(bossId || '').toLowerCase();
-    let file = 'boss_intro_steel.mp3';
-    if (phase === 'enrage') {
-      const idx = (this._hashStr(id || String(Date.now())) % 3) + 1;
-      file = `boss_enrage_${idx}.mp3`;
-    } else if (id.includes('cryo') || id.includes('zero') || id.includes('hydro') || id.includes('arctic')) {
-      file = 'boss_intro_frost.mp3';
-    } else if (id.includes('void') || id.includes('omega') || id.includes('rift') || id.includes('quantum') || id.includes('singularity') || id.includes('chrono') || id.includes('prism') || id.includes('gravity')) {
-      file = 'boss_intro_void.mp3';
-    }
+    const ph = (phase === 'enrage' || phase === 'turret' || phase === 'defeat') ? phase : 'intro';
+    this._lastBossVoPick = this._lastBossVoPick || {};
+    const prevIdx = this._lastBossVoPick[ph] || 0;
+    let pick = 1 + Math.floor(Math.random() * 5);
+    if (pick === prevIdx) pick = (pick % 5) + 1;
+    this._lastBossVoPick[ph] = pick;
+    const file = `boss_${ph}_0${pick}.mp3`;
     this._playRadioSquelch(false);
-    this._playVoiceFile(file, { priority: true, lockMs: 1750, delayMs: 55, volume: 1.0 });
+    this._playVoiceFile(file, { priority: true, lockMs: ph === 'defeat' ? 2400 : 1950, delayMs: 45, volume: 1.0 });
   }
 
   playChargePulse(ratio = 0.5) {

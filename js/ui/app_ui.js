@@ -9,7 +9,7 @@ import { assetStreamer } from '../core/asset_streamer.js';
 import { t, toggleLang, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
 import { calcUpgradeCost } from '../config/catalog.js';
-import { DIFFICULTY_TIERS, getDifficultyConfig, getStageDifficultyUnlock, recordDifficultyClear } from '../config/waves_choreographed.js';
+import { DIFFICULTY_TIERS, getDifficultyConfig, getStageDifficultyUnlock, getStageStarsForDifficulty, isStagePlayableInDifficulty, recordDifficultyClear } from '../config/waves_choreographed.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
 import { audio } from '../engine/audio_synth.js';
@@ -249,6 +249,8 @@ export class AppUI {
   }
 
   refreshAll() {
+    /* v560_no_hangar_during_game */ const _gsEl = document.getElementById('game-stage'); const _inArenaNow = Boolean(_gsEl && !_gsEl.classList.contains('hidden')); if (_inArenaNow) { try { this._renderTopBar?.(); } catch {} try { this._renderEnergyModalBody?.(); } catch {} return; }
+
     const p = api.player;
     const unlockedStage = Math.min(IE_REGISTRY.getMaxCampaignStage(), Math.max(1, p?.campaignStage || 1));
     if (unlockedStage > this.highestUnlockedSeen) {
@@ -316,16 +318,22 @@ export class AppUI {
     const tdItem = p?.activeTestDrive?.itemId ? IE_REGISTRY.items.get(p.activeTestDrive.itemId) : null;
 
     const startStage = (ch.chapter - 1) * STAGES_PER_CHAPTER + 1;
+    const curDiffPill = this.selectedDifficulty || 'normal';
     const stagePills = [0, 1, 2, 3, 4, 5, 6].map((offset) => {
       const s = startStage + offset;
-      const unlocked = s <= unlockedStage;
+      const unlocked = isStagePlayableInDifficulty(s, curDiffPill, p);
+      const starsCnt = getStageStarsForDifficulty(s, curDiffPill, p);
       const isBoss = offset === STAGES_PER_CHAPTER - 1;
       const isConvoy = offset === 3;
       const active = s === this.selectedStage;
+      const starsHtml = starsCnt > 0
+        ? `<span class="stage-pill-stars s${starsCnt}">${'★'.repeat(starsCnt)}${'☆'.repeat(3 - starsCnt)}</span>`
+        : (!unlocked ? `<span class="stage-pill-lock">🔒</span>` : `<span class="stage-pill-stars empty">☆☆☆</span>`);
       return `
-        <button class="stage-pill-3d ${unlocked ? 'unlocked' : 'locked'} ${active ? 'selected' : ''} ${isBoss ? 'boss' : ''} ${isConvoy ? 'convoy' : ''}"
+        <button class="stage-pill-3d ${unlocked ? 'unlocked' : 'locked'} ${starsCnt > 0 ? 'cleared' : ''} ${active ? 'selected' : ''} ${isBoss ? 'boss' : ''} ${isConvoy ? 'convoy' : ''}"
           data-stage="${s}" ${unlocked ? '' : 'disabled'}>
-          ${isBoss ? '<span class="skull">☠</span>' : (isConvoy ? '<span class="convoy-ico">🎁</span>' : '')}${s}
+          <span class="stage-pill-num">${isBoss ? '<span class="skull">☠</span>' : (isConvoy ? '<span class="convoy-ico">🎁</span>' : '')}${s}</span>
+          ${starsHtml}
         </button>
       `;
     }).join('');
@@ -509,7 +517,7 @@ export class AppUI {
       const done = Boolean(unl.cleared[id]);
       const bonusTxt = df.coinMult > 1 ? (' +' + Math.round((df.coinMult - 1) * 100) + '%') : '';
       const lbl = (isAr ? df.nameAr : df.nameEn) + bonusTxt;
-      return `<button type="button" class="diff-pill ${id} ${active ? 'active' : ''} ${ok ? '' : 'locked'}" data-diff="${id}" ${ok ? '' : 'disabled'}><span>${ok ? df.starsTag : '\ud83d\udd12'} ${lbl}${done ? ' \u2713' : ''}</span></button>`;
+      return `<button type="button" class="diff-pill ${id} ${active ? 'active' : ''} ${ok ? '' : 'locked'}" data-diff="${id}" ><span>${ok ? df.starsTag : '\ud83d\udd12'} ${lbl}${done ? ' \u2713' : ''}</span></button>`;
     }).join('') + '</div>';
   }
 
@@ -530,8 +538,19 @@ export class AppUI {
     });
     document.querySelectorAll('#home-chapter-card [data-diff]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (btn.disabled) return;
-        this.selectedDifficulty = btn.dataset.diff || 'normal';
+        const diffId = btn.dataset.diff || 'normal';
+        const unlNow = getStageDifficultyUnlock(this.selectedStage, api.player);
+        if (!unlNow[diffId]) {
+          audio.playClick();
+          const isArD = document.documentElement.lang !== 'en';
+          const reqName = diffId === 'nightmare' ? (isArD ? 'كابوس' : 'Nightmare') : (isArD ? 'بطولي' : 'Heroic');
+          const msg = this.selectedStage > 1
+            ? (isArD ? `🔒 يجب إنهاء المراحل 1 إلى ${this.selectedStage - 1} بصعوبة «${reqName}» أولاً!` : `🔒 Clear Stages 1–${this.selectedStage - 1} on ${reqName} first!`)
+            : (isArD ? `🔒 أكمل المرحلة 1 بالصعوبة السابقة أولاً!` : `🔒 Clear Stage 1 on previous difficulty first!`);
+          this._showToast?.(msg);
+          return;
+        }
+        this.selectedDifficulty = diffId;
         audio.playClick();
         this._updateChapterCardOnly();
       });
@@ -551,16 +570,22 @@ export class AppUI {
     const ch = IE_REGISTRY.getChapterSafe(this.viewChapter);
     const boss = IE_REGISTRY.getBossSafe(ch.bossId);
     const startStage = (ch.chapter - 1) * STAGES_PER_CHAPTER + 1;
+    const curDiffPill = this.selectedDifficulty || 'normal';
     const stagePills = [0, 1, 2, 3, 4, 5, 6].map((offset) => {
       const s = startStage + offset;
-      const unlocked = s <= unlockedStage;
+      const unlocked = isStagePlayableInDifficulty(s, curDiffPill, p);
+      const starsCnt = getStageStarsForDifficulty(s, curDiffPill, p);
       const isBoss = offset === STAGES_PER_CHAPTER - 1;
       const isConvoy = offset === 3;
       const active = s === this.selectedStage;
+      const starsHtml = starsCnt > 0
+        ? `<span class="stage-pill-stars s${starsCnt}">${'★'.repeat(starsCnt)}${'☆'.repeat(3 - starsCnt)}</span>`
+        : (!unlocked ? `<span class="stage-pill-lock">🔒</span>` : `<span class="stage-pill-stars empty">☆☆☆</span>`);
       return `
-        <button class="stage-pill-3d ${unlocked ? 'unlocked' : 'locked'} ${active ? 'selected' : ''} ${isBoss ? 'boss' : ''} ${isConvoy ? 'convoy' : ''}"
+        <button class="stage-pill-3d ${unlocked ? 'unlocked' : 'locked'} ${starsCnt > 0 ? 'cleared' : ''} ${active ? 'selected' : ''} ${isBoss ? 'boss' : ''} ${isConvoy ? 'convoy' : ''}"
           data-stage="${s}" ${unlocked ? '' : 'disabled'}>
-          ${isBoss ? '<span class="skull">☠</span>' : (isConvoy ? '<span class="convoy-ico">🎁</span>' : '')}${s}
+          <span class="stage-pill-num">${isBoss ? '<span class="skull">☠</span>' : (isConvoy ? '<span class="convoy-ico">🎁</span>' : '')}${s}</span>
+          ${starsHtml}
         </button>
       `;
     }).join('');
@@ -870,27 +895,31 @@ export class AppUI {
     if (btn1) {
       btn1.innerHTML = `${t('energyBuy1')} — <span dir="ltr">${st.pricing.price1.toLocaleString('en-US')}</span> ${t('coinUnit')}`;
       btn1.onclick = async () => {
+        /* v560_safe_energy_buy */ if (this._buyingEnergy) return;
+        this._buyingEnergy = true; btn1.disabled = true;
         try {
           await api.buyEnergy(1);
           audio.playUpgrade();
           if (msgEl) { msgEl.className = 'form-msg ok'; msgEl.textContent = t('energyAddedOk'); }
-          this.refreshAll();
+          this._renderTopBar?.(); this._renderEnergyModalBody();
         } catch (err) {
           if (msgEl) { msgEl.className = 'form-msg err'; msgEl.textContent = err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message; }
-        }
+        } finally { this._buyingEnergy = false; if (btn1) btn1.disabled = false; if (btn5) btn5.disabled = false; }
       };
     }
     if (btn5) {
       btn5.innerHTML = `${t('energyBuy5')} — <span dir="ltr">${st.pricing.price5.toLocaleString('en-US')}</span> ${t('coinUnit')}`;
       btn5.onclick = async () => {
+        if (this._buyingEnergy) return;
+        this._buyingEnergy = true; btn5.disabled = true;
         try {
           await api.buyEnergy(5);
           audio.playUpgrade();
           if (msgEl) { msgEl.className = 'form-msg ok'; msgEl.textContent = t('energyAddedOk'); }
-          this.refreshAll();
+          this._renderTopBar?.(); this._renderEnergyModalBody();
         } catch (err) {
           if (msgEl) { msgEl.className = 'form-msg err'; msgEl.textContent = err.message === 'INSUFFICIENT_COINS' ? t('notEnoughCoins') : err.message; }
-        }
+        } finally { this._buyingEnergy = false; if (btn1) btn1.disabled = false; if (btn5) btn5.disabled = false; }
       };
     }
     if (btnAd) {
@@ -911,7 +940,7 @@ export class AppUI {
     }
     if (btnClose) {
       btnClose.textContent = t('close');
-      btnClose.onclick = () => document.getElementById('modal-energy')?.classList.add('hidden');
+      btnClose.onclick = () => { document.getElementById('modal-energy')?.classList.add('hidden'); this._buyingEnergy = false; };
     }
   }
 
@@ -926,7 +955,9 @@ export class AppUI {
       this.openEnergyModal(eState.offlineLocked ? t('energyOfflineSync') : t('energyEmptyMsg'));
       return;
     }
-    this._launching = true;
+    /* v560_launch_clean_modals */ this._launching = true;
+    document.getElementById('modal-energy')?.classList.add('hidden');
+    document.getElementById('modal-result')?.classList.add('hidden');
     const launchBtn = document.getElementById('btn-launch-stage');
     const prevBtnHtml = launchBtn ? launchBtn.innerHTML : '';
     if (launchBtn) {
@@ -1001,19 +1032,23 @@ export class AppUI {
       const ch = Math.ceil((runRes.stage || 1) / STAGES_PER_CHAPTER);
       const sub = (((runRes.stage || 1) - 1) % STAGES_PER_CHAPTER) + 1;
       const dCfgEnd = getDifficultyConfig(runRes.difficulty || this.selectedDifficulty);
-      if (runRes.victory) recordDifficultyClear(runRes.stage || stageNum, dCfgEnd.id);
+      const _mCntE = runRes.medals ? Object.values(runRes.medals).filter(Boolean).length : 0;
+      const _earnedStarsE = runRes.victory ? Math.max(1, Math.min(3, Math.max(Number(runRes.stars || 0), _mCntE >= 3 ? 3 : (_mCntE >= 2 ? 2 : 1)))) : 0;
+      if (runRes.victory) recordDifficultyClear(runRes.stage || stageNum, dCfgEnd.id, _earnedStarsE);
       const maxReachedCh = Math.ceil(Math.max(1, Number(api.player?.campaignStage || 1)) / STAGES_PER_CHAPTER);
       const farmMult = (dCfgEnd.id === 'normal' && ch < maxReachedCh - 2) ? 0.50 : 1.0;
       const isFirstClear = Boolean(runRes.victory && (runRes.stage || stageNum) >= Math.max(1, Number(api.player?.campaignStage || 1)));
       const cmdDefEnd = IE_REGISTRY.getCommanderSafe?.(api.player?.equipped?.commander || 'cmd_01_tariq');
       const tacticsRk = Number(api.player?.commanders?.[api.player?.equipped?.commander || 'cmd_01_tariq']?.tree?.tactics || 0);
       const coinMult = (cmdDefEnd?.passive?.coinsMult || 1.0) * (1 + tacticsRk * 0.06);
-      const baseClear = runRes.victory ? Math.round((24 + (ch - 1) * 8 + (sub - 1) * 2) * (dCfgEnd.coinMult || 1) * (isFirstClear ? 2.0 : 1.0)) : 0;
+      const starMultClr = _earnedStarsE >= 3 ? 1.35 : (_earnedStarsE === 2 ? 1.15 : 1.0);
+      const baseClear = runRes.victory ? Math.round((24 + (ch - 1) * 8 + (sub - 1) * 2) * (dCfgEnd.coinMult || 1) * (isFirstClear ? 2.0 : 1.0) * starMultClr) : 0;
       const stageClearBonus = Math.round(baseClear * coinMult);
       const maxRoadCap = Math.round((22 + ch * 14) * (dCfgEnd.coinMult || 1));
       const collected = Math.min(maxRoadCap, (runRes.roadCoins || 0) + Math.min(runRes.nearMissCoins || 0, 20));
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
-      const roadBase = runRes.victory ? Math.round(collected * farmMult) : Math.floor(collected * keepRatio * farmMult);
+      const starMultOpt = _earnedStarsE >= 3 ? 1.35 : (_earnedStarsE === 2 ? 1.15 : 1.0);
+      const roadBase = runRes.victory ? Math.round(collected * starMultOpt * farmMult) : Math.floor(collected * keepRatio * farmMult);
       const roadAwarded = Math.round(roadBase * coinMult);
       const firstBossBonus = (runRes.victory && runRes.bossDefeated && runRes.bossId && !api.player?.firstBossKills?.[runRes.bossId])
         ? (120 + (ch - 1) * 45)

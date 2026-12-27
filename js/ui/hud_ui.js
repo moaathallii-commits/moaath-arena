@@ -543,10 +543,7 @@ export class HudUI {
           const pD = Math.round(db.primary || 0), sD = Math.round(db.side || 0), dD = Math.round(db.drone || 0), spD = Math.round(db.special || 0);
           const totD = pD + sD + dD + spD;
           if (totD <= 0) return '';
-          const pP = Math.round((pD / totD) * 100);
-          const sP = Math.round((sD / totD) * 100);
-          const dP = Math.round((dD / totD) * 100);
-          const spP = Math.max(0, 100 - pP - sP - dP);
+          /* v560_dmg_100pct */ const rawP = [pD, sD, dD, spD].map((v) => (v / totD) * 100); const flP = rawP.map(Math.floor); let rem = 100 - flP.reduce((a, b) => a + b, 0); const ord = [0, 1, 2, 3].sort((a, b) => (rawP[b] - flP[b]) - (rawP[a] - flP[a])); for (let i = 0; i < rem; i++) flP[ord[i % 4]] += 1; const [pP, sP, dP, spP] = flP;
           return `
             <div class="res-dmg-card">
               <div class="rdc-head"><span>\u2694 ${isAr ? '\u062a\u0641\u0635\u064a\u0644 \u0627\u0644\u0636\u0631\u0631' : 'Damage Breakdown'}</span><strong dir="ltr">${fmtNum(totD)}</strong></div>

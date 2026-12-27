@@ -1182,3 +1182,43 @@ html, body {
 #bg-asset-bar, #home-streamer-bar, .bg-dl-banner, .streamer-progress-banner {
   display: none !important;
 }
+
+/* v560_stage_stars_css: Crisp Star Badges under Completed Stage Pills */
+.stage-pill-3d {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1px !important;
+  padding: 5px 2px 4px !important;
+  line-height: 1.05 !important;
+}
+.stage-pill-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-weight: 900;
+}
+.stage-pill-stars {
+  font-size: 9px;
+  letter-spacing: -0.5px;
+  line-height: 1;
+  color: #facc15;
+  text-shadow: 0 0 6px rgba(250, 204, 21, 0.55);
+}
+.stage-pill-stars.empty {
+  color: rgba(148, 163, 184, 0.35);
+  text-shadow: none;
+}
+.stage-pill-stars.s3 {
+  color: #fde047;
+  text-shadow: 0 0 8px rgba(253, 224, 71, 0.85);
+}
+.stage-pill-lock {
+  font-size: 8.5px;
+  opacity: 0.72;
+  line-height: 1;
+}
+.stage-pill-3d.cleared {
+  border-color: rgba(250, 204, 21, 0.55) !important;
+}

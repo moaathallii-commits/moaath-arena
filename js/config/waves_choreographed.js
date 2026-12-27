@@ -65,36 +65,96 @@ export function loadDifficultyClears() {
   }
 }
 
-export function recordDifficultyClear(stageNum, diffId = 'normal') {
+export function recordDifficultyClear(stageNum, diffId = 'normal', stars = 0) {
   const stg = Math.max(1, Math.floor(Number(stageNum) || 1));
   const map = loadDifficultyClears();
   const key = 's' + stg;
-  const cur = map[key] || { normal: false, heroic: false, nightmare: false };
+  const cur = map[key] || { normal: false, heroic: false, nightmare: false, stars: { normal: 0, heroic: 0, nightmare: 0 } };
+  if (!cur.stars || typeof cur.stars !== 'object') cur.stars = { normal: 0, heroic: 0, nightmare: 0 };
+  const sVal = Math.max(1, Math.min(3, Math.floor(Number(stars) || 1)));
   cur.normal = true;
-  if (diffId === 'heroic') cur.heroic = true;
-  if (diffId === 'nightmare') { cur.heroic = true; cur.nightmare = true; }
+  if (diffId === 'heroic') {
+    cur.heroic = true;
+    cur.stars.heroic = Math.max(Number(cur.stars.heroic || 0), sVal);
+  } else if (diffId === 'nightmare') {
+    cur.heroic = true;
+    cur.nightmare = true;
+    cur.stars.nightmare = Math.max(Number(cur.stars.nightmare || 0), sVal);
+  } else {
+    cur.stars.normal = Math.max(Number(cur.stars.normal || 0), sVal);
+  }
   map[key] = cur;
   try { localStorage.setItem(DIFF_STORAGE_KEY, JSON.stringify(map)); } catch {}
   return map;
 }
 
+export function getStageStarsForDifficulty(stageNum, diffId = 'normal', playerState = null) {
+  const stg = Math.max(1, Math.floor(Number(stageNum) || 1));
+  const map = loadDifficultyClears();
+  const cur = map['s' + stg] || {};
+  const d = (diffId === 'heroic' || diffId === 'nightmare') ? diffId : 'normal';
+  const stored = Math.max(0, Math.min(3, Math.floor(Number(cur?.stars?.[d] || 0))));
+  if (stored > 0) return stored;
+  if (d === 'normal') {
+    const sm = playerState?.stageMedals?.['s' + stg];
+    if (sm && typeof sm === 'object') {
+      const cnt = ['clear', 'kills85', 'rescue', 'noDmg'].filter((k) => Boolean(sm[k])).length;
+      if (cnt >= 3) return 3;
+      if (cnt >= 2) return 2;
+      if (cnt >= 1) return 1;
+    }
+    const unlockedStage = Math.max(1, Number(playerState?.campaignStage || 1));
+    if (stg < unlockedStage || cur.normal) return 1;
+  } else if (cur[d]) {
+    return 1;
+  }
+  return 0;
+}
+
+/**
+ * v5.6.0 STRICT Sequential Difficulty Progression:
+ * - Normal Stage N: requires Stage N <= player.campaignStage
+ * - Heroic Stage N: requires Stage N cleared on Normal AND Stages 1..(N-1) cleared on Heroic!
+ * - Nightmare Stage N: requires Stage N cleared on Heroic AND Stages 1..(N-1) cleared on Nightmare!
+ */
 export function getStageDifficultyUnlock(stageNum, playerState = null) {
   const stg = Math.max(1, Math.floor(Number(stageNum) || 1));
   const unlockedStage = Math.max(1, Number(playerState?.campaignStage || 1));
-  const clears = loadDifficultyClears()['s' + stg] || {};
-  const normalCleared = Boolean(clears.normal || stg < unlockedStage);
-  const heroicUnlocked = normalCleared;
-  const nightmareUnlocked = Boolean(clears.heroic);
+  const all = loadDifficultyClears();
+  const cur = all['s' + stg] || {};
+  const normalCleared = Boolean(cur.normal || stg < unlockedStage);
+  const heroicCleared = Boolean(cur.heroic);
+  const nightmareCleared = Boolean(cur.nightmare);
+
+  let prevHeroicAll = true;
+  let prevNightmareAll = true;
+  for (let i = 1; i < stg; i++) {
+    const rec = all['s' + i];
+    if (!rec?.heroic) prevHeroicAll = false;
+    if (!rec?.nightmare) prevNightmareAll = false;
+    if (!prevHeroicAll && !prevNightmareAll) break;
+  }
+
+  const heroicUnlocked = Boolean(normalCleared && prevHeroicAll);
+  const nightmareUnlocked = Boolean(heroicCleared && prevNightmareAll);
   return {
-    normal: true,
+    normal: stg <= unlockedStage,
     heroic: heroicUnlocked,
     nightmare: nightmareUnlocked,
+    prevHeroicAll,
+    prevNightmareAll,
     cleared: {
       normal: normalCleared,
-      heroic: Boolean(clears.heroic),
-      nightmare: Boolean(clears.nightmare)
+      heroic: heroicCleared,
+      nightmare: nightmareCleared
     }
   };
+}
+
+export function isStagePlayableInDifficulty(stageNum, diffId = 'normal', playerState = null) {
+  const d = (diffId === 'heroic' || diffId === 'nightmare') ? diffId : 'normal';
+  const unl = getStageDifficultyUnlock(stageNum, playerState);
+  return Boolean(unl[d]);
 }
 
 // ============================================================================

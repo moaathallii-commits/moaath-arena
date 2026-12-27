@@ -373,7 +373,7 @@ export class Game3D {
     this.pickups = [];
     this.spawnTimer = 0.7;
     this.waveCount = 0;
-    this.boss = null;
+    this._clearAaaBossLasers?.(); this.boss = null;
     this.bossId = null; this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
 
     // Floating 2D Screen-Projected Texts
@@ -678,7 +678,7 @@ export class Game3D {
     this.enemies = [];
     this.wrecks = [];
     this.pickups = [];
-    this.boss = null;
+    this._clearAaaBossLasers?.(); this.boss = null;
     this._bossDying = null;
     this.playerRig = null;
     this.vfx.reset();
@@ -1735,6 +1735,7 @@ export class Game3D {
       this.floatingTexts = this.floatingTexts.filter((ft) => ft.text !== t('floatBreakTurrets'));
       this._addFloat3D(b.x, 3.95, b.z, t('floatCoreExposed'), '#38bdf8', false);
         audio.playRadioCue?.('turret_down');
+        setTimeout(() => { if (this.running && this.boss?.active) audio.speakBoss?.(b.cfg?.id, 'turret'); }, 900);
       b.laserState = 'idle';
       b.laserTimer = 1.6;
       this._spawnEnemy('bike', 0, b.z + 4);
@@ -2076,7 +2077,7 @@ export class Game3D {
     const chNow = this.chapterCfg?.chapter || 1;
     const hasActiveRescue = this.enemies.some((en) => en.active && en.rescue);
     const rescueGapOk = (performance.now() - (this._lastRescueAt || 0)) > 18000;
-    const allowRescue = this.runMode === 'campaign' && !hasActiveRescue && rescueGapOk && this.rescuesSpawned < 2 && this.waveCount >= 3;
+    const allowRescue = this.runMode === 'campaign' && !hasActiveRescue && rescueGapOk && this.rescuesSpawned < (this.stage <= 3 ? 1 : 2) && (this.meters / Math.max(1, this.targetMeters)) < 0.56 && this.waveCount >= 3;
     const isEndl = this.runMode === 'endless' || this.runMode === 'skill_league';
     const cycleM = isEndl ? (this.meters % (ENDLESS_CONFIG.bossStepMeters + (ENDLESS_CONFIG.transitionMeters || 500))) : 0;
     if (!this._elite4SpawnedThisPhase && ((this.runMode === 'campaign' && this.wavePhase >= 2) || (isEndl && cycleM >= 1500))) {
@@ -2620,6 +2621,7 @@ export class Game3D {
     this._deferDispose(this.boss.rig.root);
     this.entityGroup.remove(this.boss.rig.root);
     this.bossDefeated = true;
+      audio.speakBoss?.(this.boss?.cfg?.id || this.bossId || '', 'defeat');
     this.vfx.spawnExplosion(bx, 1.6, bz, 0xf59e0b, true);
     this.vfx.spawnImpactRing(bx, 1.5, bz, 0xfacc15, 4.2);
     this.vfx.spawnSparks(bx, 1.8, bz + 0.6, 0xf97316, 14);
@@ -3200,7 +3202,7 @@ export class Game3D {
           audio.playUpgrade();
         }
         // Spawn 2 Ally Rescue Missions cleanly spaced across regular campaign stages!
-        if (this.rescuesSpawned < 2 && prog > 0.14 && prog < 0.66 && !this.enemies.some((en) => en.active && en.rescue) && (performance.now() - (this._lastRescueAt || 0)) > 18000) {
+        if (this.rescuesSpawned < (this.stage <= 3 ? 1 : 2) && prog > 0.14 && prog < 0.58 && !this.enemies.some((en) => en.active && en.rescue) && (performance.now() - (this._lastRescueAt || 0)) > 18000) {
           this.rescueSpawnTimer -= eDt;
           if (this.rescueSpawnTimer <= 0) {
             this.rescueSpawnTimer = 26;
@@ -5002,62 +5004,8 @@ export class Game3D {
 
     // Phase 2 & 3: Sweeping Laser Beam with Red Telegraph Warning + Escort Bikes!
     if (b.phaseNum >= 2 && b.rig.sweepLaserGroup) {
-      b.laserTimer -= eDt;
-      if (b.laserDmgCd > 0) b.laserDmgCd -= dt;
-
-      if (b.laserState === 'idle') {
-        b.rig.sweepLaserGroup.visible = false;
-        if (b.laserTimer <= 0) {
-          b.laserState = 'warn';
-          b.laserTimer = (b.enraged ? 0.85 : 1.12) * (b.rightDisabled ? 1.25 : 1.0);
-          b.laserSweepDir = this.px >= b.x ? 1 : -1;
-          b.laserTargetX = Math.max(-3.6, Math.min(3.6, this.px - b.laserSweepDir * 1.4));
-          const tCol = cp.laserOuter || (isCryoBoss ? 0x38bdf8 : 0xf43f5e);
-          this.vfx.spawnTelegraphLine?.(b.laserTargetX, b.z + 1.5, this.pz + 6, tCol, b.laserTimer, 0.68);
-          audio.playTelegraphCharge?.(isCryoBoss ? 'cryo' : 'laser');
-          b.rig.sweepLaserGroup.visible = true;
-          b.rig.sweepBeamMat.opacity = 0;
-          b.rig.beamOuterMat.opacity = 0;
-        }
-      } else if (b.laserState === 'warn') {
-        const localX = Math.max(-3.2, Math.min(3.2, b.laserTargetX - b.x));
-        b.rig.sweepLaserGroup.position.x = localX;
-        b.rig.sweepWarnMat.opacity = 0.45 + Math.abs(Math.sin(performance.now() * 0.028)) * 0.48;
-        b.rig.sweepBeamMat.opacity = 0;
-        b.rig.beamOuterMat.opacity = 0;
-        if (b.laserTimer <= 0) {
-          b.laserState = 'fire';
-          b.laserTimer = (b.enraged ? 1.55 : 1.35) * (cp.pattern === 'long_track_laser' ? 1.35 : 1.0);
-          b.rig.sweepWarnMat.opacity = 0;
-          audio.playShot(48, 'laser', 'beam', 0, '', 'laser');
-          haptics.medium();
-        }
-      } else if (b.laserState === 'fire') {
-        b.laserTargetX += b.laserSweepDir * (b.enraged ? 4.4 : 3.2) * eDt;
-        b.laserTargetX = Math.max(-4.5, Math.min(4.5, b.laserTargetX));
-        b.rig.sweepLaserGroup.position.x = b.laserTargetX - b.x;
-        const bPulse = 0.90 + Math.sin(performance.now() * 0.055) * 0.16;
-        b.rig.sweepLaserGroup.scale.set(bPulse, 1, 1);
-        b.rig.sweepBeamMat.opacity = 0.94;
-        b.rig.beamOuterMat.opacity = 0.58 + Math.sin(performance.now() * 0.04) * 0.18;
-        if (Math.random() < 0.65) {
-          this.vfx.spawnSparks(b.laserTargetX, 0.45, this.pz - Math.random() * 14, cp.laserOuter || 0xfacc15, 2);
-        }
-
-        if (b.laserDmgCd <= 0 && Math.abs(this.px - b.laserTargetX) < 1.32 && this.pz > b.z) {
-          b.laserDmgCd = 0.34;
-          const lScale = this.runMode === 'raid'
-            ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42)
-            : (1 + Math.min((this.chapterCfg?.chapter || 1) - 1, 13) * 0.34 + Math.max(0, (this.chapterCfg?.chapter || 1) - 14) * 0.16);
-          this._takePlayerDamage(Math.round((b.enraged ? 34 : 25) * lScale));
-        }
-
-        if (b.laserTimer <= 0) {
-          b.laserState = 'idle';
-          b.laserTimer = b.enraged ? 2.1 : 3.3;
-          b.rig.sweepLaserGroup.visible = false;
-        }
-      }
+        // v5.6.0 AAA 5-Pattern Fair & Dodgeable Multi-Beam Boss Lasers
+        this._updateAaaBossLasers(b, cp, isCryoBoss, dt, eDt);
 
       // Escort & Mortar Artillery Support during Phase 2 & 3
       b.escortTimer -= eDt;
@@ -5159,6 +5107,220 @@ export class Game3D {
         if (pk.poolSlot) { pk.poolSlot.inUse = false; pk.poolSlot.mesh.visible = false; }
         else this.pickupGroup.remove(pk.mesh);
         this.pickups.splice(i, 1);
+      }
+    }
+  }
+
+  _clearAaaBossLasers() {
+    if (!this._aaaBossBeams) return;
+    for (const bm of this._aaaBossBeams) {
+      if (bm.group) bm.group.visible = false;
+    }
+  }
+
+  _ensureAaaBossBeams(count = 3) {
+    if (!this._aaaBossBeams) this._aaaBossBeams = [];
+    while (this._aaaBossBeams.length < count) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+      const len = 36;
+      const warnMat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e, transparent: true, opacity: 0,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const warnPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.95, len), warnMat);
+      warnPlane.rotation.x = -Math.PI / 2;
+      warnPlane.position.set(0, 0.24, len * 0.5);
+      warnPlane.renderOrder = 22;
+      grp.add(warnPlane);
+
+      const outerMat = new THREE.MeshBasicMaterial({
+        color: 0xf97316, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const outerGeo = new THREE.CylinderGeometry(0.46, 0.56, len, 10, 1, true);
+      outerGeo.rotateX(Math.PI / 2);
+      const outerMesh = new THREE.Mesh(outerGeo, outerMat);
+      outerMesh.position.set(0, 1.05, len * 0.5);
+      outerMesh.renderOrder = 24;
+      grp.add(outerMesh);
+
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const coreGeo = new THREE.CylinderGeometry(0.18, 0.22, len, 8, 1, true);
+      coreGeo.rotateX(Math.PI / 2);
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      coreMesh.position.set(0, 1.05, len * 0.5);
+      coreMesh.renderOrder = 25;
+      grp.add(coreMesh);
+
+      const flareMat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const flareMesh = new THREE.Mesh(new THREE.SphereGeometry(0.68, 10, 10), flareMat);
+      flareMesh.position.set(0, 1.08, 0.2);
+      flareMesh.renderOrder = 26;
+      grp.add(flareMesh);
+
+      this.scene.add(grp);
+      this._aaaBossBeams.push({ group: grp, warnMat, outerMat, coreMat, flareMat, outerMesh, coreMesh, flareMesh });
+    }
+    return this._aaaBossBeams;
+  }
+
+  _pickBossLaserPattern(b) {
+    const patterns = ['corridor_snipe', 'twin_pincer', 'gated_sweep', 'alternating_lanes', 'tri_fan'];
+    const idStr = String(b.cfg?.id || 'boss');
+    let h = 0;
+    for (let i = 0; i < idStr.length; i++) h = ((h << 5) - h + idStr.charCodeAt(i)) | 0;
+    const cycle = (b._laserCycle = (b._laserCycle || 0) + 1);
+    if (b.enraged) {
+      const enrList = ['twin_pincer', 'alternating_lanes', 'tri_fan', 'gated_sweep'];
+      return enrList[(Math.abs(h) + cycle) % enrList.length];
+    }
+    return patterns[(Math.abs(h) + cycle) % patterns.length];
+  }
+
+  _updateAaaBossLasers(b, cp, isCryoBoss, dt, eDt) {
+    if (b.rig.sweepLaserGroup) b.rig.sweepLaserGroup.visible = false;
+    const beams = this._ensureAaaBossBeams(3);
+    const outerHex = cp.laserOuter || (isCryoBoss ? 0x38bdf8 : (String(b.cfg?.id || '').includes('void') ? 0xa855f7 : 0xf97316));
+    const warnHex = isCryoBoss ? 0x67e8f9 : 0xf43f5e;
+    const bossZ = b.z + 1.4;
+
+    b.laserTimer -= eDt;
+    if (b.laserDmgCd > 0) b.laserDmgCd -= dt;
+
+    if (b.laserState === 'idle') {
+      this._clearAaaBossLasers();
+      if (b.laserTimer <= 0) {
+        const pat = this._pickBossLaserPattern(b);
+        b.laserPattern = pat;
+        b.laserState = 'warn';
+        b.laserSubPhase = 0;
+        b.laserTimer = (b.enraged ? 0.85 : 1.05) * (b.rightDisabled ? 1.22 : 1.0);
+        if (pat === 'corridor_snipe') {
+          const lx = Math.max(-3.3, Math.min(3.3, this.px));
+          b.laserLanes = [{ x: lx, vx: 0, minX: lx, maxX: lx, halfW: 0.92 }];
+        } else if (pat === 'twin_pincer') {
+          b.laserLanes = [
+            { x: -3.85, vx: 1.55, minX: -3.85, maxX: -1.55, halfW: 0.78 },
+            { x:  3.85, vx: -1.55, minX: 1.55, maxX:  3.85, halfW: 0.78 }
+          ];
+        } else if (pat === 'gated_sweep') {
+          const fromLeft = this.px < 0;
+          const startX = fromLeft ? -3.65 : 3.65;
+          const endX   = fromLeft ?  0.85 : -0.85;
+          const spd = (b.enraged ? 3.2 : 2.5) * (fromLeft ? 1 : -1);
+          b.laserLanes = [{ x: startX, vx: spd, minX: Math.min(startX, endX), maxX: Math.max(startX, endX), halfW: 0.86 }];
+        } else if (pat === 'alternating_lanes') {
+          b.laserLanes = [
+            { x: -2.95, vx: 0, minX: -2.95, maxX: -2.95, halfW: 0.78 },
+            { x:  1.05, vx: 0, minX:  1.05, maxX:  1.05, halfW: 0.78 }
+          ];
+        } else {
+          b.laserLanes = [
+            { x: -3.45, vx: 0, minX: -3.45, maxX: -3.45, halfW: 0.72 },
+            { x:  0.00, vx: 0, minX:  0.00, maxX:  0.00, halfW: 0.72 },
+            { x:  3.45, vx: 0, minX:  3.45, maxX:  3.45, halfW: 0.72 }
+          ];
+        }
+        for (const ln of b.laserLanes) {
+          this.vfx.spawnTelegraphLine?.(ln.x, bossZ, this.pz + 6, warnHex, b.laserTimer, 0.72);
+        }
+        audio.playTelegraphCharge?.(isCryoBoss ? 'cryo' : 'laser');
+      }
+      return;
+    }
+
+    const lanes = b.laserLanes || [];
+    const tMs = performance.now();
+
+    if (b.laserState === 'warn') {
+      const pulse = 0.42 + Math.abs(Math.sin(tMs * 0.026)) * 0.50;
+      for (let i = 0; i < beams.length; i++) {
+        const bm = beams[i];
+        if (i < lanes.length) {
+          bm.group.visible = true;
+          bm.group.position.set(lanes[i].x, 0, bossZ);
+          bm.warnMat.color.setHex(warnHex);
+          bm.warnMat.opacity = pulse;
+          bm.outerMat.opacity = 0;
+          bm.coreMat.opacity = 0;
+          bm.flareMat.color.setHex(outerHex);
+          bm.flareMat.opacity = pulse * 0.55;
+          bm.flareMesh.scale.setScalar(0.55 + pulse * 0.45);
+        } else {
+          bm.group.visible = false;
+        }
+      }
+      if (b.laserTimer <= 0) {
+        b.laserState = 'fire';
+        b.laserTimer = b.laserPattern === 'alternating_lanes' ? 0.92 : (b.enraged ? 1.45 : 1.25);
+        audio.playShot(48, 'laser', 'beam', 0, '', 'laser');
+        haptics.medium();
+      }
+      return;
+    }
+
+    if (b.laserState === 'fire') {
+      const shimmer = 0.90 + Math.sin(tMs * 0.06) * 0.16;
+      let playerHit = false;
+      for (let i = 0; i < beams.length; i++) {
+        const bm = beams[i];
+        if (i < lanes.length) {
+          const ln = lanes[i];
+          if (ln.vx) ln.x = Math.max(ln.minX, Math.min(ln.maxX, ln.x + ln.vx * eDt));
+          bm.group.visible = true;
+          bm.group.position.set(ln.x, 0, bossZ);
+          bm.warnMat.opacity = 0;
+          bm.outerMat.color.setHex(outerHex);
+          bm.outerMat.opacity = 0.62 + Math.sin(tMs * 0.045 + i) * 0.16;
+          bm.coreMat.opacity = 0.96;
+          bm.outerMesh.scale.set(shimmer, 1, 1);
+          bm.coreMesh.scale.set(0.88 + Math.sin(tMs * 0.08 + i) * 0.14, 1, 1);
+          bm.flareMat.color.setHex(outerHex);
+          bm.flareMat.opacity = 0.92;
+          bm.flareMesh.scale.setScalar(1.05 + Math.sin(tMs * 0.07) * 0.22);
+          if (Math.random() < 0.45) {
+            this.vfx.spawnSparks(ln.x, 0.42, this.pz - Math.random() * 14, outerHex, 1);
+          }
+          if (Math.abs(this.px - ln.x) < (ln.halfW || 0.85) && this.pz > b.z) playerHit = true;
+        } else {
+          bm.group.visible = false;
+        }
+      }
+      audio.pulseLaserBeam?.(0.55, 160, isCryoBoss ? 1.12 : 0.92);
+
+      if (playerHit && b.laserDmgCd <= 0) {
+        b.laserDmgCd = 0.36;
+        const lScale = this.runMode === 'raid'
+          ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42)
+          : (1 + Math.min((this.chapterCfg?.chapter || 1) - 1, 13) * 0.34 + Math.max(0, (this.chapterCfg?.chapter || 1) - 14) * 0.22);
+        this._takePlayerDamage(Math.round((b.enraged ? 32 : 24) * lScale));
+      }
+
+      if (b.laserTimer <= 0) {
+        if (b.laserPattern === 'alternating_lanes' && b.laserSubPhase === 0) {
+          b.laserSubPhase = 1;
+          b.laserState = 'warn';
+          b.laserTimer = 0.78;
+          b.laserLanes = [
+            { x: -1.05, vx: 0, minX: -1.05, maxX: -1.05, halfW: 0.78 },
+            { x:  2.95, vx: 0, minX:  2.95, maxX:  2.95, halfW: 0.78 }
+          ];
+          for (const ln of b.laserLanes) {
+            this.vfx.spawnTelegraphLine?.(ln.x, bossZ, this.pz + 6, warnHex, b.laserTimer, 0.72);
+          }
+          audio.playTelegraphCharge?.(isCryoBoss ? 'cryo' : 'laser');
+        } else {
+          b.laserState = 'idle';
+          b.laserTimer = b.enraged ? 2.2 : 3.2;
+          this._clearAaaBossLasers();
+        }
       }
     }
   }
