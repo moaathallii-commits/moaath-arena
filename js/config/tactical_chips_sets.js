@@ -277,6 +277,7 @@ function resolveItemSetId(item) {
 
 export function computeElementalSetBonuses(loadout = {}) {
   const pieces = [loadout?.car, loadout?.primary, loadout?.side, loadout?.drone].filter(Boolean);
+  const allFive = [loadout?.car, loadout?.primary, loadout?.side, loadout?.drone, loadout?.armor].filter(Boolean);
   const counts = {};
   for (const it of pieces) {
     const sid = resolveItemSetId(it);
@@ -288,19 +289,73 @@ export function computeElementalSetBonuses(loadout = {}) {
     fireRateMult: 1.0,
     critBonus: 0,
     extraChain: 0,
+    hpMult: 1.0,
+    ocCdMult: 1.0,
+    sovereignCount: 0,
+    sovereignTier: 0,
     procSet: null
   };
+
+  // 1) Elemental 2/4 & 4/4 Sets
   for (const def of ELEMENTAL_SETS_5) {
     const cnt = counts[def.id] || 0;
     if (cnt >= 2) {
       const tier = cnt >= 4 ? 4 : 2;
-      active.push({ ...def, count: cnt, tier });
+      active.push({ ...def, count: cnt, maxCount: 4, tier });
       if (def.id === 'fire' || def.id === 'cryo' || def.id === 'void') stats.dmgMult += 0.12;
       if (def.id === 'volt') { stats.dmgMult += 0.10; stats.extraChain += 1; }
       if (def.id === 'omega') { stats.fireRateMult += 0.10; stats.critBonus += 0.08; }
       if (tier >= 4) stats.procSet = def;
     }
   }
+
+  // 2) v5.4.0 Sovereign Royalty Set Synergy (2/5, 3/5, 5/5 — Zero Shield Regen!)
+  const sovCount = allFive.filter((it) => it?.tier === 'mythic' || String(it?.id || '').includes('_myth_')).length;
+  stats.sovereignCount = sovCount;
+  if (sovCount >= 2) {
+    const sTier = sovCount >= 5 ? 5 : (sovCount >= 3 ? 3 : 2);
+    stats.sovereignTier = sTier;
+    const sovDef = {
+      id: 'sovereign',
+      isSovereign: true,
+      icon: '👑',
+      color: sTier >= 5 ? '#facc15' : (sTier >= 3 ? '#e879f9' : '#c084fc'),
+      nameAr: sTier >= 5 ? 'السيادة المطلقة' : (sTier >= 3 ? 'عهد السيادة' : 'طليعة السيادة'),
+      nameEn: sTier >= 5 ? 'Absolute Sovereignty' : (sTier >= 3 ? 'Sovereign Pact' : 'Sovereign Vanguard'),
+      b2Ar: '2/5: +10% سعة درع • +8% ضرر • +6% حرج',
+      b2En: '2/5: +10% Max Shield • +8% DMG • +6% Crit',
+      b3Ar: '3/5: +18% درع • +15% ضرر • +10% إطلاق • -10% تبريد الخارقة',
+      b3En: '3/5: +18% Shield • +15% DMG • +10% Fire Rate • -10% OC CD',
+      b4Ar: '5/5: +28% درع • +24% ضرر • +15% إطلاق • +14% حرج • -18% خارقة',
+      b4En: '5/5: +28% Shield • +24% DMG • +15% Fire Rate • +14% Crit • -18% OC CD',
+      procHits: 7,
+      count: sovCount,
+      maxCount: 5,
+      tier: sTier
+    };
+    active.unshift(sovDef);
+    if (sTier === 2) {
+      stats.hpMult += 0.10;
+      stats.dmgMult += 0.08;
+      stats.critBonus += 0.06;
+    } else if (sTier === 3) {
+      stats.hpMult += 0.18;
+      stats.dmgMult += 0.15;
+      stats.fireRateMult += 0.10;
+      stats.critBonus += 0.09;
+      stats.ocCdMult *= 0.90;
+    } else {
+      stats.hpMult += 0.28;
+      stats.dmgMult += 0.24;
+      stats.fireRateMult += 0.15;
+      stats.critBonus += 0.14;
+      stats.ocCdMult *= 0.82;
+      if (!stats.procSet) {
+        stats.procSet = { ...ELEMENTAL_SETS_5.find((d) => d.id === 'omega') || sovDef, procHits: 7 };
+      }
+    }
+  }
+
   return { counts, active, stats };
 }
 

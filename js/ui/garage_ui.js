@@ -317,8 +317,12 @@ export class GarageUI {
       const syn = computeActiveSynergies(synLoadout);
       const setRes = computeElementalSetBonuses(synLoadout);
       const setPills = setRes.active.map((es) => {
-        const tip = es.tier >= 4 ? (isAr ? es.b4Ar : es.b4En) : (isAr ? es.b2Ar : es.b2En);
-        return `<span class="syn-pill set-bonus-pill ${es.tier >= 4 ? 'set-4' : ''}" style="border-color:${es.color};color:${es.color}" title="${tip}">${es.icon} ${isAr ? es.nameAr : es.nameEn} (${es.count}/4)</span>`;
+        const maxC = es.maxCount || 4;
+        const tip = es.isSovereign
+          ? (es.tier >= 5 ? (isAr ? es.b4Ar : es.b4En) : (es.tier >= 3 ? (isAr ? es.b3Ar : es.b3En) : (isAr ? es.b2Ar : es.b2En)))
+          : (es.tier >= 4 ? (isAr ? es.b4Ar : es.b4En) : (isAr ? es.b2Ar : es.b2En));
+        const hiCls = es.isSovereign ? 'set-sov' : (es.tier >= 4 ? 'set-4' : '');
+        return `<span class="syn-pill set-bonus-pill ${hiCls}" style="border-color:${es.color};color:${es.color}" title="${tip}">${es.icon} ${isAr ? es.nameAr : es.nameEn} (${es.count}/${maxC})</span>`;
       });
       const synPills = syn.list.map((sy) => `<span class="syn-pill" style="border-color:${sy.color};color:${sy.color}" title="${isAr ? sy.descAr : sy.descEn}">${sy.icon} ${isAr ? sy.nameAr : sy.nameEn}</span>`);
       const allPills = [...setPills, ...synPills];
@@ -352,6 +356,7 @@ export class GarageUI {
           ${this.dockExpanded ? (isAr ? '\u0625\u062e\u0641\u0627\u0621 \u25b4' : 'Hide \u25b4') : (isAr ? '\u062a\u0641\u0627\u0635\u064a\u0644 \u25be' : 'Details \u25be')}
         </button>
       </div>
+      ${!this.dockExpanded && synPillsHtml ? `<div class="v540-syn-inline">${synPillsHtml}</div>` : ''}
       ${this.dockExpanded ? `
         <div class="dock-details-drawer">
           ${owned ? `<div class="evo-prog-head"><span>${evoStepHtml}</span><span dir="ltr">${lv}/${curEvo.nextEvoLv}</span></div>` : ''}

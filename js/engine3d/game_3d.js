@@ -751,7 +751,7 @@ export class Game3D {
       };
     this.activeSynergies = computeActiveSynergies(this.loadout);
     this.chipBuffs = this.skillNormalized ? { ricochet: false, extraPierce: 0, bossArmorBonus: 0, critChanceBonus: 0, critMultBonus: 0, ocChargeMult: 1, ocCdMult: 1, chainBlastRadius: 0, chainBlastDmgRatio: 0, ultChargeRateMult: 1, ultDurMult: 1, magnetMult: 1, grazeTurboBonus: 0, droneRateMult: 1, droneInterceptMult: 1, maxHpMult: 1, shieldCdMult: 1 } : computeActiveChipBuffs();
-    this.elementalSets = this.skillNormalized ? { active: [], stats: { dmgMult: 1, fireRateMult: 1, critBonus: 0, extraChain: 0, procSet: null } } : computeElementalSetBonuses(this.loadout);
+    this.elementalSets = this.skillNormalized ? { active: [], stats: { dmgMult: 1, fireRateMult: 1, critBonus: 0, extraChain: 0, hpMult: 1, ocCdMult: 1, sovereignCount: 0, sovereignTier: 0, procSet: null } } : computeElementalSetBonuses(this.loadout);
     this._setHitCounter = 0;
     this.juggernautPulseCd = 0;
     this.armorProfile = getArmorProfile(this.loadout?.armor);
@@ -761,7 +761,7 @@ export class Game3D {
     const armHp = calcScaledPower(armor?.stats?.maxHp || 80, this.loadout.armorLv);
     const tacticsMult = 1 + (this.loadout.cmdTree.tactics || 0) * 0.08;
     const cb = this.loadout.cardBuffs || { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 };
-    this.maxHp = Math.round((carHp + armHp) * tacticsMult * cb.hpMult * (this.chipBuffs?.maxHpMult || 1.0));
+    this.maxHp = Math.round((carHp + armHp) * tacticsMult * cb.hpMult * (this.chipBuffs?.maxHpMult || 1.0) * (this.elementalSets?.stats?.hpMult || 1.0));
     if (this.skillNormalized) { this.maxHp = 1250; this.loadout.cardBuffs = { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 }; }
     this.hp = this.maxHp;
     this.openingShield = Math.round(this.maxHp * (commander?.passive?.openingShieldPct || 0));
@@ -771,7 +771,7 @@ export class Game3D {
     const capLv = this.isPrologue ? 10 : (this.skillNormalized ? 5 : Number(playerState?.overchargeCapacitorLevel || 1));
     const rawOcSp = getOverchargeSpecs(capLv);
     const ocChM = this.chipBuffs?.ocChargeMult || 1.0;
-    const ocCdM = this.chipBuffs?.ocCdMult || 1.0;
+    const ocCdM = (this.chipBuffs?.ocCdMult || 1.0) * (this.elementalSets?.stats?.ocCdMult || 1.0);
     this.overchargeSpecs = {
       ...rawOcSp,
       chargeSec: Number((rawOcSp.chargeSec * ocChM).toFixed(2)),
@@ -789,6 +789,16 @@ export class Game3D {
     this.px = 0; this.targetPx = 0; this.pz = 14.5; // Starts behind camera for Roll-In!
     this.pvx = 0; this.bankAngle = 0; this.recoilZ = 0;
     this.playerRig.root.position.set(0, 0, this.pz);
+    // v5.4.0 Capture chapter base lighting/fog for Dynamic Boss Atmosphere & emit active Set Synergy toast!
+    this._captureBaseAtmosphere?.();
+    if (!this.isPrologue && !this.skillNormalized && this.elementalSets?.active?.length) {
+      const topSet = this.elementalSets.active[0];
+      const isEn = document.documentElement.lang === 'en';
+      const lbl = `${topSet.icon} ${isEn ? topSet.nameEn : topSet.nameAr} (${topSet.count}/${topSet.maxCount || 4})`;
+      setTimeout(() => {
+        if (this.running) this._addFloat3D?.(0, 2.7, this.pz - 2.6, lbl, topSet.color || '#facc15', false);
+      }, 900);
+    }
   }
 
   /**
@@ -3246,7 +3256,7 @@ export class Game3D {
       const bIdx = this._biomeSwapTarget || this.endlessBiomeIdx || 1;
       if (bStep === 1) {
         this.road.applyChapterTheme(bIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
-        this._syncHeadlightBeamsForChapter(bIdx);
+        this._syncHeadlightBeamsForChapter(bIdx); /* v540_recap_endless */ this._captureBaseAtmosphere?.();
       } else if (bStep === 2) {
         this.postFx?.setBiomeTint(resolveBiomeEnvKey(bIdx));
         this.weather?.setBiome(resolveBiomeEnvKey(bIdx));
@@ -3280,6 +3290,118 @@ export class Game3D {
    * - True 3D spring recoil on Primary Turret & Side Weapon Pods
    * - Dynamic Camera FOV + CSS Turbo Speed-Lines + Live Engine Strafe Modulation
    */
+
+  /**
+   * v5.4.0 Dynamic Boss Arena Atmosphere:
+   * Captures current Chapter lighting/fog palette and smoothly shifts the arena's
+   * sky light, rim light, fog & screen vignette to match the active Boss archetype
+   * (Cryo / Magma / Void / Steel) and escalates into Crimson Enrage Pulse in Phase 3!
+   */
+  _captureBaseAtmosphere() {
+    this._ftueSteeredSent = false;
+    this._ftuePowerSent = false;
+    this._bossAtmoBlend = 0;
+    this._baseAtmo = {
+      hemiSky: this.hemiLight?.color ? this.hemiLight.color.clone() : new THREE.Color(0xfde68a),
+      hemiGnd: this.hemiLight?.groundColor ? this.hemiLight.groundColor.clone() : new THREE.Color(0x1e293b),
+      hemiInt: this.hemiLight?.intensity ?? 0.95,
+      sunCol: this.sunLight?.color ? this.sunLight.color.clone() : new THREE.Color(0xffffff),
+      sunInt: this.sunLight?.intensity ?? 1.65,
+      rimCol: this.rimLight?.color ? this.rimLight.color.clone() : new THREE.Color(0x38bdf8),
+      rimInt: this.rimLight?.intensity ?? 1.2,
+      fogCol: this.scene?.fog?.color ? this.scene.fog.color.clone() : null
+    };
+    const vig = document.getElementById('v540-boss-vignette');
+    if (vig) vig.style.opacity = '0';
+  }
+
+  _resolveBossAtmoPalette(boss) {
+    const id = String(boss?.cfg?.id || '').toLowerCase();
+    const enraged = Boolean(boss?.enraged || (boss?.phaseNum || 1) >= 3);
+    if (enraged) {
+      return {
+        hemiSky: 0xfca5a5, hemiGnd: 0x3b0712, sunCol: 0xff6b6b, rimCol: 0xef4444, fogCol: 0x2a0810,
+        rimBoost: 1.55, vigCss: 'radial-gradient(circle at 50% 50%, transparent 52%, rgba(220,38,38,0.42) 100%)', pulse: true
+      };
+    }
+    if (id.includes('cryo') || id.includes('zero') || id.includes('hydro') || id.includes('arctic')) {
+      return {
+        hemiSky: 0xbae6fd, hemiGnd: 0x0c2d48, sunCol: 0x7dd3fc, rimCol: 0x22d3ee, fogCol: 0x082032,
+        rimBoost: 1.30, vigCss: 'radial-gradient(circle at 50% 50%, transparent 58%, rgba(14,165,233,0.28) 100%)', pulse: false
+      };
+    }
+    if (id.includes('ignis') || id.includes('molten') || id.includes('magma') || id.includes('volcan')) {
+      return {
+        hemiSky: 0xfdba74, hemiGnd: 0x3b1306, sunCol: 0xf97316, rimCol: 0xfb923c, fogCol: 0x280d06,
+        rimBoost: 1.38, vigCss: 'radial-gradient(circle at 50% 50%, transparent 56%, rgba(234,88,12,0.32) 100%)', pulse: false
+      };
+    }
+    if (id.includes('void') || id.includes('omega') || id.includes('quantum') || id.includes('rift') || id.includes('singularity') || id.includes('chrono') || id.includes('prism') || id.includes('gravity')) {
+      return {
+        hemiSky: 0xe9d5ff, hemiGnd: 0x220a3d, sunCol: 0xc084fc, rimCol: 0xa855f7, fogCol: 0x16072b,
+        rimBoost: 1.42, vigCss: 'radial-gradient(circle at 50% 50%, transparent 56%, rgba(147,51,234,0.32) 100%)', pulse: false
+      };
+    }
+    return {
+      hemiSky: 0xfde68a, hemiGnd: 0x291a0a, sunCol: 0xfbbf24, rimCol: 0xf59e0b, fogCol: 0x1e1308,
+      rimBoost: 1.28, vigCss: 'radial-gradient(circle at 50% 50%, transparent 60%, rgba(217,119,6,0.24) 100%)', pulse: false
+    };
+  }
+
+  _updateBossAtmosphere(dt = 0.016) {
+    if (!this._baseAtmo) return;
+    const activeBoss = this.boss && this.boss.active ? this.boss : null;
+    const targetBlend = activeBoss ? (activeBoss.enraged ? 0.88 : ((activeBoss.phaseNum || 1) >= 2 ? 0.62 : 0.42)) : 0;
+    this._bossAtmoBlend = (this._bossAtmoBlend || 0) + (targetBlend - (this._bossAtmoBlend || 0)) * Math.min(1, dt * 2.2);
+
+    const b = this._baseAtmo;
+    const k = Math.max(0, Math.min(1, this._bossAtmoBlend));
+    if (k < 0.004 && !activeBoss) {
+      const vig0 = document.getElementById('v540-boss-vignette');
+      if (vig0 && vig0.style.opacity !== '0') vig0.style.opacity = '0';
+      return;
+    }
+
+    const pal = activeBoss ? this._resolveBossAtmoPalette(activeBoss) : (this._lastBossPal || null);
+    if (activeBoss) this._lastBossPal = pal;
+    if (!pal) return;
+
+    const pulseWave = pal.pulse ? (0.85 + 0.15 * Math.sin((this._juiceTime || 0) * 6.5)) : 1.0;
+    const effK = Math.min(0.92, k * pulseWave);
+    if (!this._tmpAtmoCol) this._tmpAtmoCol = new THREE.Color();
+
+    if (this.hemiLight) {
+      this._tmpAtmoCol.setHex(pal.hemiSky);
+      this.hemiLight.color.copy(b.hemiSky).lerp(this._tmpAtmoCol, effK);
+      this._tmpAtmoCol.setHex(pal.hemiGnd);
+      this.hemiLight.groundColor.copy(b.hemiGnd).lerp(this._tmpAtmoCol, effK);
+    }
+    if (this.sunLight) {
+      this._tmpAtmoCol.setHex(pal.sunCol);
+      this.sunLight.color.copy(b.sunCol).lerp(this._tmpAtmoCol, effK * 0.85);
+    }
+    if (this.rimLight) {
+      this._tmpAtmoCol.setHex(pal.rimCol);
+      this.rimLight.color.copy(b.rimCol).lerp(this._tmpAtmoCol, effK);
+      this.rimLight.intensity = b.rimInt * (1 + (pal.rimBoost - 1) * effK);
+    }
+    if (this.scene?.fog?.color && b.fogCol) {
+      this._tmpAtmoCol.setHex(pal.fogCol);
+      this.scene.fog.color.copy(b.fogCol).lerp(this._tmpAtmoCol, effK * 0.78);
+    }
+
+    let vig = document.getElementById('v540-boss-vignette');
+    if (!vig && document.body) {
+      vig = document.createElement('div');
+      vig.id = 'v540-boss-vignette';
+      document.body.appendChild(vig);
+    }
+    if (vig) {
+      vig.style.background = pal.vigCss;
+      vig.style.opacity = this.running && !this.paused ? String((effK * 0.95).toFixed(2)) : '0';
+    }
+  }
+
   _applyV520PhysicsJuice(dt, roadSpd = 24) {
     const rig = this.playerRig;
     if (!rig || !rig.chassis) return;
@@ -3347,6 +3469,9 @@ export class Game3D {
 
     // 5) Feed live speed, strafe & vehicle type into Dynamic Engine Audio
     audio.updateEngine?.(nitroOn, this.timeDilationTimer > 0 ? 0.55 : 1.0, Math.abs(strafeNorm), isMech, isMythic);
+    this._updateBossAtmosphere?.(safeDt);
+    if (Math.abs(strafeNorm) > 0.25 && !this._ftueSteeredSent) { this._ftueSteeredSent = true; bus.emit('ftue:steered'); }
+    if (!this.isPrologue && (this.nitro >= this.maxNitro * 0.92 || this.ultReady) && !this._ftuePowerSent) { this._ftuePowerSent = true; bus.emit('ftue:power_ready'); }
   }
 
   _animatePlayerRig(dt, worldSpeed) {
