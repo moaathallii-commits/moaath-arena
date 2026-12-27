@@ -341,7 +341,7 @@ export class Game3D {
     this._turretKickZ = 0; this._sideKickZ = 0; this._fovKick = 0; this._baseCamFov = 0; this._juiceTime = 0;
     this.hp = 200; this.maxHp = 200; this.openingShield = 0;
     this.nitro = 50; this.maxNitro = 100; this.nitroActive = false;
-    this.invulnTimer = 0; this.hitIframes = 0; this.shieldFlashMs = 0;
+    this.invulnTimer = 0; this.hitIframes = 0; if (this.hp > 0 && this.hp <= this.maxHp * 0.25) audio.playRadioCue?.('low_shield'); this.shieldFlashMs = 0;
     this.empDomeTimer = 0; this.timeDilationTimer = 0; this.magnetTimer = 0;
     this.hittingRailSide = 0;
 
@@ -1209,6 +1209,7 @@ export class Game3D {
             damage: Math.max(40, tr.perTickDmg * 0.8), colorHex: 0x38bdf8, kind: 'drone',
             spriteKey: 'p3d_05_volt_arc', scale: 1.05
           });
+          audio.playDroneShot?.(this.loadout?.drone?.id, this.loadout?.drone?.vfxFamily);
           this.vfx.spawnSparks(p.x, 1.0, p.z, 0x38bdf8, 3);
         }
       }
@@ -1695,6 +1696,7 @@ export class Game3D {
       audio.playBossWarning();
       this.floatingTexts = this.floatingTexts.filter((ft) => ft.text !== t('floatBreakTurrets'));
       this._addFloat3D(b.x, 3.95, b.z, t('floatCoreExposed'), '#38bdf8', false);
+        audio.playRadioCue?.('turret_down');
       b.laserState = 'idle';
       b.laserTimer = 1.6;
       this._spawnEnemy('bike', 0, b.z + 4);
@@ -3655,7 +3657,7 @@ export class Game3D {
           this.playerRig.muzzleLight.color.setHex(colHex);
           this.playerRig.muzzleLight.intensity = 2.4;
         }
-        if (dealLaserTick) audio.playShot(pat.id, prof.fam);
+        if (dealLaserTick) /* v530_uniq_shot */ audio.playShot(pat.id, prof.fam, 'balanced', 0, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
       } else if (activeMode === 'flame') {
         // Live Volumetric Flamethrower Stream (Standard Flame #12 & VIP Twin Dragon Flame #5!)
         this.priCd -= dt;
@@ -3673,7 +3675,7 @@ export class Game3D {
               endScale: (prof.wideFlame ? 3.0 : 2.3) * Math.min(1.32, pEvo.scaleMult)
             });
           }
-          if (Math.random() < 0.35) audio.playShot(12, 'incendiary');
+          if (Math.random() < 0.35) /* v530_uniq_shot */ audio.playShot(12, 'incendiary', 'balanced', 0, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
         }
       } else {
         // Spin-Up Bonus for Vulcan #15 & VIP Minigun #1
@@ -3699,7 +3701,7 @@ export class Game3D {
             this.playerRig.muzzleLight.color.setHex(colHex);
             this.playerRig.muzzleLight.intensity = 3.0;
           }
-          audio.playShot(pat.id, prof.fam, prof.cad, pEvo.evoRank);
+          /* v530_uniq_shot */ audio.playShot(pat.id, prof.fam, prof.cad, pEvo.evoRank, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
 
           // Cosmic Storm #5 fires a bonus giant Sonic Nova Wave every 5th shot!
           let shotSpr = activeSpr;
@@ -3792,7 +3794,7 @@ export class Game3D {
         this.sideCd -= dt;
         if (this.sideCd <= 0) {
           this.sideCd = side?.isSiege ? (sStats.siegeCooldown || side.siegeCooldown || 4.8) : (1 / Math.max(0.7, sStats.fireRate * rateMult));
-          /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot());
+          /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, this.loadout?.side?.vfxFamily));
           this.playerRig.sideLocalPts.forEach((pt, idx) => {
             const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
             const sideSign = idx === 0 ? -1 : 1;
@@ -3980,7 +3982,7 @@ export class Game3D {
           if (e.suicideTimer <= 0) {
             e.suicideState = 'dash';
             if (e.rig.laserBeam) e.rig.laserBeam.material.opacity = 0;
-            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot());
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, this.loadout?.side?.vfxFamily));
           }
         } else {
           e.z += 41 * (e.slowFactor || 1.0) * eDt;
@@ -4119,7 +4121,7 @@ export class Game3D {
             // Arcing Heavy Mortar Shell with 0.95s Pulsing Crimson Warning Reticle!
             const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (Math.random() - 0.5) * 1.4));
             const tz = this.pz;
-            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot());
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, this.loadout?.side?.vfxFamily));
             this.vfx.spawnEnemyMortar({
               sx: e.x, sz: e.z, tx, tz, damage: e.dmg * 1.32, colorHex: 0xf97316, flightSec: 0.95,
               onImpact: (ix, iz, mDmg) => {
@@ -4143,7 +4145,7 @@ export class Game3D {
             // Staggered MLRS Rocket Salvo (covers 2-3 lanes while ALWAYS keeping a fair dodge corridor!)
             const salvoCnt = e.variantCfg?.salvoCount || 3;
             const colHex = e.variantCfg?.projColor || 0xf97316;
-            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot());
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, this.loadout?.side?.vfxFamily));
             for (let k = 0; k < salvoCnt; k++) {
               const spreadAng = (k - (salvoCnt - 1) * 0.5) * 0.22;
               this.vfx.spawnEnemyOrb({
@@ -4388,7 +4390,7 @@ export class Game3D {
         if (b.pendingIntroTaunt) {
           b.pendingIntroTaunt = false;
           audio.speakBoss(b.cfg.id, 'intro');
-          bus.emit('boss:dialogue', { boss: b.cfg, phase: 'intro', text: this._getBossTaunt(b.cfg.id, 'intro') });
+          bus.emit('boss:dialogue', { boss: b.cfg, phase: 'intro', text: this._getBossTaunt(b.cfg.id, 'intro') }); /* v530_boss_intro_radio */ audio.speakBoss?.(b.cfg.id, 'intro');
         if (this.loadout?.commander && !this.isPrologue) {
           const replyCmd = this.loadout.commander;
           const replyBossId = b.cfg?.id || '';
@@ -4506,7 +4508,7 @@ export class Game3D {
               this.vfx.spawnTelegraphLine?.(LANE_CENTERS_3D[ln], b.z + 1.5, this.pz + 6, cp.projCol, 0.85, 0.95);
             }
           }
-          audio.playShot(48);
+          /* v530_uniq_shot */ audio.playShot(48, this.loadout?.primary?.vfxFamily || 'ballistic', 'balanced', 0, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
           haptics.heavy();
         }
       } else {
@@ -4849,7 +4851,7 @@ export class Game3D {
           b.laserState = 'fire';
           b.laserTimer = (b.enraged ? 1.55 : 1.35) * (cp.pattern === 'long_track_laser' ? 1.35 : 1.0);
           b.rig.sweepWarnMat.opacity = 0;
-          audio.playShot(48);
+          /* v530_uniq_shot */ audio.playShot(48, this.loadout?.primary?.vfxFamily || 'ballistic', 'balanced', 0, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
           haptics.medium();
         }
       } else if (b.laserState === 'fire') {
@@ -5239,7 +5241,7 @@ export class Game3D {
               this.vfx.spawnSparks(p.x, 1.85, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 7 : 3);
               this.vfx.spawnImpactRing(p.x, 1.85, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 1.8 : 0.92);
               if (b[hitPart].hp <= 0) this._destroyBossTurret(b, hitPart);
-              else audio.playHit();
+              else /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : this.loadout?.primary?.vfxFamily))) : this.loadout?.primary?.vfxFamily), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false) });
             } else {
               const coreMult = b.core.shieldActive ? 0.35 : 1.0;
               const isSiegeCore = Boolean(p.isSiege); const sCoreHits = isSiegeCore ? Math.max(2, p.siegeMultiHit || 3) : 1; const dealt = isSiegeCore ? (this._capBossHit(b.core.maxHp, (rawDmg * coreMult) / sCoreHits) * sCoreHits) : this._capBossHit(b.core.maxHp, rawDmg * coreMult);
@@ -5257,7 +5259,7 @@ export class Game3D {
                 this._addDamageNumber(p.x, 2.3, p.z, dealt, isOvercharge ? 'mega' : (isCrit ? 'crit' : 'normal'));
                 this.vfx.spawnSparks(p.x, 2.1, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 8 : 4);
                 this.vfx.spawnImpactRing(p.x, 2.1, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 1.9 : 0.96);
-                audio.playHit();
+                /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : this.loadout?.primary?.vfxFamily))) : this.loadout?.primary?.vfxFamily), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false) });
               }
             }
 
@@ -5391,7 +5393,7 @@ export class Game3D {
             }
 
             if (e.hp <= 0) this._killEnemy(e);
-            else audio.playHit();
+            else /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : this.loadout?.primary?.vfxFamily))) : this.loadout?.primary?.vfxFamily), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false) });
             if (!isOvercharge && p.pierce <= 1) break;
           }
         }

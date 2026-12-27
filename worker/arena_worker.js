@@ -682,7 +682,38 @@ async function handleRequest(request, env) {
       return jsonRes({ ok: true, chipId: id, cost, player });
     }
 
-        // --- v4.9.0 GARAGE: MYTHIC FUSION LAB (/api/garage/fuse) + 80% UPGRADE COIN REFUND ---
+        // --- v5.3.0 SOVEREIGN CODEX MILESTONE REWARDS (/api/codex/claim) ---
+    if (path === '/api/codex/claim' && method === 'POST') {
+      const body = await request.json().catch(() => ({}));
+      const milestoneId = String(body.milestoneId || '');
+      const CODEX_MILESTONES = {
+        codex_sov_1:  { req: 1,  coins: 1500,  shards: 5 },
+        codex_sov_3:  { req: 3,  coins: 4000,  shards: 12 },
+        codex_sov_6:  { req: 6,  coins: 8000,  shards: 20 },
+        codex_sov_12: { req: 12, coins: 16000, shards: 35 },
+        codex_sov_20: { req: 20, coins: 30000, shards: 60 },
+        codex_sov_30: { req: 30, coins: 60000, shards: 120 }
+      };
+      const ms = CODEX_MILESTONES[milestoneId];
+      if (!ms) return jsonRes({ ok: false, error: 'MILESTONE_NOT_FOUND' }, 404);
+      const exts = (player.extensions && typeof player.extensions === 'object') ? player.extensions : {};
+      const claims = (exts.codexClaims && typeof exts.codexClaims === 'object') ? exts.codexClaims : {};
+      if (claims[milestoneId]) return jsonRes({ ok: false, error: 'ALREADY_CLAIMED' }, 409);
+      const ownedMythCount = Object.keys(player.owned || {}).filter((id) => id.includes('_myth_')).length;
+      if (ownedMythCount < ms.req) return jsonRes({ ok: false, error: 'MILESTONE_LOCKED', ownedMythCount, req: ms.req }, 400);
+      claims[milestoneId] = Date.now();
+      exts.codexClaims = claims;
+      player.coins = Math.max(0, Math.floor(Number(player.coins || 0))) + ms.coins;
+      const curShards = typeof player.mythicShards === 'number' ? player.mythicShards : Number(exts.mythicShards || 0);
+      player.mythicShards = Math.max(0, Math.floor(curShards)) + ms.shards;
+      exts.mythicShards = player.mythicShards;
+      player.extensions = exts;
+      await fbPut(env, `players/${uid}/owned`, ownedMap);
+      await fbPatch(env, `players/${uid}`, { coins: nextCoins, mythicShards: nextShards, extensions: exts, equipped: nextEquipped });
+      return jsonRes({ ok: true, milestoneId, rewardCoins: ms.coins, rewardShards: ms.shards, player });
+    }
+
+    // --- v4.9.0 GARAGE: MYTHIC FUSION LAB (/api/garage/fuse) + 80% UPGRADE COIN REFUND ---
     if (path === '/api/garage/fuse' && method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const recipeId = String(body.recipeId || '');

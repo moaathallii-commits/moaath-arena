@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 520;
+const MIN_VERSION_CODE = 530;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.2.0';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.3.0';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -274,7 +274,7 @@ function walkAssetsForLite(dir, baseDir) {
     } else if (relPosix.startsWith('assets/story/') && relPosix.endsWith('.webp')) {
       if (!CORE_STORY_KEEP.has(relPosix)) { externalize = true; priority = 2; }
     } else if (relPosix.startsWith('assets/audio/voices/') && relPosix.endsWith('.mp3')) {
-      const isAnnouncer = relPosix.includes('/ann_');
+      const isAnnouncer = relPosix.includes('/ann_') || relPosix.includes('/radio_') || relPosix.includes('/boss_intro_') || relPosix.includes('/boss_enrage_');
       if (!isAnnouncer) {
         // v4.4.2: Strip disabled Commander & Boss voiceovers cleanly from Lite APK & remote queue
         if (LITE_APK) {
@@ -356,7 +356,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-juice-audio-v520',`,
+  `  engine: 'three-3d-radio-codex-v530',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

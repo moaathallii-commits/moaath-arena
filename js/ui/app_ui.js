@@ -143,6 +143,27 @@ export class AppUI {
       audio.playClick();
       this._renderSettingsModal();
     });
+    
+    // v5.3.0 Independent Tactical Radio Toggle
+    const btnRadio = document.getElementById('btn-set-radio');
+    const syncRadioBtn = () => {
+      if (!btnRadio) return;
+      const isEn = document.documentElement.lang === 'en';
+      const lbl = document.getElementById('lbl-set-radio');
+      if (lbl) lbl.textContent = isEn ? 'Tactical Radio' : 'الراديو القتالي';
+      btnRadio.textContent = audio.radioEnabled
+        ? (isEn ? '📻 ON' : '📻 مفعّل')
+        : (isEn ? '🔇 OFF' : '🔇 مكتوم');
+      btnRadio.className = `btn-3d btn-3d-compact ${audio.radioEnabled ? 'btn-3d-cyan' : 'btn-3d-dark'}`;
+    };
+    syncRadioBtn();
+    btnRadio?.addEventListener('click', () => {
+      audio.unlock();
+      audio.setRadioEnabled(!audio.radioEnabled);
+      syncRadioBtn();
+    });
+    bus.on('lang:changed', syncRadioBtn);
+
     document.getElementById('btn-set-music')?.addEventListener('click', () => {
       audio.setMusicEnabled(!audio.musicEnabled);
       audio.playClick();

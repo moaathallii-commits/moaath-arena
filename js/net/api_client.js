@@ -463,6 +463,40 @@ class ApiClient {
     }
   }
 
+  async claimCodexMilestone(milestoneId) {
+    return this._enqueueMutation(async () => {
+      try {
+        const res = await this._req('/api/codex/claim', { method: 'POST', body: { milestoneId } });
+        if (res.player) this._savePlayer(res.player);
+        return res;
+      } catch (err) {
+        if (err.status && err.status !== 404 && err.status < 500) throw err;
+        const MAP = {
+          codex_sov_1:  { req: 1,  coins: 1500,  shards: 5 },
+          codex_sov_3:  { req: 3,  coins: 4000,  shards: 12 },
+          codex_sov_6:  { req: 6,  coins: 8000,  shards: 20 },
+          codex_sov_12: { req: 12, coins: 16000, shards: 35 },
+          codex_sov_20: { req: 20, coins: 30000, shards: 60 },
+          codex_sov_30: { req: 30, coins: 60000, shards: 120 }
+        };
+        const ms = MAP[milestoneId];
+        if (!ms) throw new Error('MILESTONE_NOT_FOUND');
+        const p = structuredClone(this.player);
+        p.extensions = p.extensions || {};
+        p.extensions.codexClaims = p.extensions.codexClaims || {};
+        if (p.extensions.codexClaims[milestoneId]) throw new Error('ALREADY_CLAIMED');
+        const cnt = Object.keys(p.owned || {}).filter((id) => id.includes('_myth_')).length;
+        if (cnt < ms.req) throw new Error('MILESTONE_LOCKED');
+        p.extensions.codexClaims[milestoneId] = Date.now();
+        p.coins = Math.max(0, Math.floor(Number(p.coins || 0))) + ms.coins;
+        p.mythicShards = getMythicShardsBalance(p) + ms.shards;
+        p.extensions.mythicShards = p.mythicShards;
+        this._savePlayer(p);
+        return { ok: true, offline: true, milestoneId, rewardCoins: ms.coins, rewardShards: ms.shards, player: p };
+      }
+    });
+  }
+
   async fuseMythicRecipe(recipeId, sacrificeIds = []) {
     return this._enqueueMutation(async () => {
       try {
