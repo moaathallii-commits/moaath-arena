@@ -23,6 +23,7 @@ const AUDIO_BASE_FILES = {
   wpn_sonic:        ['assets/audio/sfx_wpn_08_sonic.mp3'],
   wpn_void:         ['assets/audio/sfx_wpn_09_void.mp3'],
   wpn_cosmic_omega: ['assets/audio/sfx_wpn_10_cosmic_omega.mp3'],
+  wpn_flame_loop:   ['assets/audio/sfx_wpn_flame_loop.mp3', 'assets/audio/sfx_wpn_02_incendiary.mp3'],
   wpn_side_missile: ['assets/audio/sfx_wpn_side_missile.mp3', 'assets/audio/sfx_missile.mp3'],
   wpn_solar_saw:    ['assets/audio/sfx_wpn_solar_saw.mp3', 'assets/audio/sfx_wpn_02_incendiary.mp3'],
   wpn_neon_slicer:  ['assets/audio/sfx_wpn_neon_slicer.mp3', 'assets/audio/sfx_wpn_04_volt.mp3'],
@@ -109,6 +110,10 @@ class AudioEngine {
     this.lastCoinAt = 0;
 
     this._bindAppLifecycle();
+  
+    this._v542LoopStateInited = true;
+    this.laserSrc = null; this.laserGain = null; this._laserStopTimer = null; this._lastLaserPulseAt = 0; this._lastLaserHitAt = 0;
+    this.flameSrc = null; this.flameGain = null; this._flameStopTimer = null; this._lastFlamePulseAt = 0;
   }
 
   _bindAppLifecycle() {
@@ -143,6 +148,7 @@ class AudioEngine {
   }
 
   suspendAll() {
+    this.stopLaserBeam?.(true); this.stopFlameStream?.(true);
     this.appInBackground = true;
     try {
       if (typeof window.speechSynthesis !== 'undefined') window.speechSynthesis.cancel();
@@ -255,6 +261,8 @@ class AudioEngine {
       this._stopVoiceNode();
       this.stopEngine();
     }
+  
+    if (!this.sfxEnabled) { this.stopLaserBeam?.(true); this.stopFlameStream?.(true); }
   }
 
   setRadioEnabled(flag) {
@@ -318,6 +326,134 @@ class AudioEngine {
   }
 
   /** v5.3.1 Pure AAA Studio Sample Player (Zero Synth Oscillators — Natural EQ Nuance Only) */
+  /** v5.4.2 Seamless Continuous Sci-Fi Laser Beam Loop (Zero Clicking/Ticking!) */
+  pulseLaserBeam(volume = 0.62, holdMs = 320, rate = 1.0) {
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    const buf = this.buffers.get('wpn_laser');
+    if (!buf) return;
+    const tNow = performance.now();
+    const now = this.ctx.currentTime;
+    const targetVol = Math.max(0.08, Math.min(0.92, volume));
+    const targetRate = Math.max(0.75, Math.min(1.28, rate));
+
+    if (!this.laserSrc) {
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.playbackRate.value = targetRate;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.setTargetAtTime(targetVol, now, 0.032);
+        src.connect(g);
+        g.connect(this.sfxGain);
+        src.start(0);
+        this.laserSrc = src;
+        this.laserGain = g;
+      } catch {
+        return;
+      }
+    } else if (tNow - (this._lastLaserPulseAt || 0) >= 55) {
+      try {
+        this.laserSrc.playbackRate.setTargetAtTime(targetRate, now, 0.05);
+        this.laserGain?.gain.setTargetAtTime(targetVol, now, 0.035);
+      } catch {}
+    }
+    if (tNow - (this._lastLaserPulseAt || 0) >= 55 || !this._laserStopTimer) {
+      this._lastLaserPulseAt = tNow;
+      if (this._laserStopTimer) clearTimeout(this._laserStopTimer);
+      this._laserStopTimer = setTimeout(() => this.stopLaserBeam(false), Math.max(150, holdMs));
+    }
+  }
+
+  stopLaserBeam(immediate = false) {
+    if (this._laserStopTimer) {
+      clearTimeout(this._laserStopTimer);
+      this._laserStopTimer = null;
+    }
+    const src = this.laserSrc;
+    const g = this.laserGain;
+    this.laserSrc = null;
+    this.laserGain = null;
+    if (!src) return;
+    try {
+      if (!immediate && this.ctx && g) {
+        const now = this.ctx.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setTargetAtTime(0.0001, now, 0.028);
+        setTimeout(() => { try { src.stop(); src.disconnect(); g.disconnect(); } catch {} }, 130);
+      } else {
+        src.stop();
+        src.disconnect();
+        g?.disconnect();
+      }
+    } catch {}
+  }
+
+  /** v5.4.2 Seamless Continuous Roaring Flamethrower Loop (High Clarity on Phone Speakers) */
+  pulseFlameStream(volume = 0.84, holdMs = 320, rate = 1.0) {
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    const buf = this.buffers.get('wpn_flame_loop') || this.buffers.get('wpn_incendiary');
+    if (!buf) return;
+    const tNow = performance.now();
+    const now = this.ctx.currentTime;
+    const targetVol = Math.max(0.10, Math.min(1.05, volume));
+    const targetRate = Math.max(0.84, Math.min(1.18, rate));
+
+    if (!this.flameSrc) {
+      try {
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.playbackRate.value = targetRate;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.setTargetAtTime(targetVol, now, 0.038);
+        src.connect(g);
+        g.connect(this.sfxGain);
+        src.start(0);
+        this.flameSrc = src;
+        this.flameGain = g;
+      } catch {
+        return;
+      }
+    } else if (tNow - (this._lastFlamePulseAt || 0) >= 55) {
+      try {
+        this.flameSrc.playbackRate.setTargetAtTime(targetRate, now, 0.06);
+        this.flameGain?.gain.setTargetAtTime(targetVol, now, 0.04);
+      } catch {}
+    }
+    if (tNow - (this._lastFlamePulseAt || 0) >= 55 || !this._flameStopTimer) {
+      this._lastFlamePulseAt = tNow;
+      if (this._flameStopTimer) clearTimeout(this._flameStopTimer);
+      this._flameStopTimer = setTimeout(() => this.stopFlameStream(false), Math.max(160, holdMs));
+    }
+  }
+
+  stopFlameStream(immediate = false) {
+    if (this._flameStopTimer) {
+      clearTimeout(this._flameStopTimer);
+      this._flameStopTimer = null;
+    }
+    const src = this.flameSrc;
+    const g = this.flameGain;
+    this.flameSrc = null;
+    this.flameGain = null;
+    if (!src) return;
+    try {
+      if (!immediate && this.ctx && g) {
+        const now = this.ctx.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setTargetAtTime(0.0001, now, 0.036);
+        setTimeout(() => { try { src.stop(); src.disconnect(); g.disconnect(); } catch {} }, 150);
+      } else {
+        src.stop();
+        src.disconnect();
+        g?.disconnect();
+      }
+    } catch {}
+  }
+
   _playStudioSfx(key, { volume = 0.55, rate = 1.0, jitter = 0.03, eqFreq = 0, eqGainDb = 0 } = {}) {
     if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return false;
     const buf = this.buffers.get(key);
@@ -403,34 +539,46 @@ class AudioEngine {
     // v5.3.1: Purged raw synth oscillators — replaced by pure studio sample playback.
   }
 
-  playProjectileImpact(familyHint = 'ballistic', { armored = false, boss = false, crit = false, weaponId = '' } = {}) {
+  playProjectileImpact(familyHint = 'ballistic', { armored = false, boss = false, crit = false, weaponId = '', beamHit = false, slot = '' } = {}) {
     if (!this.sfxEnabled || this.appInBackground) return;
     const tNow = performance.now();
-    if (tNow - (this._lastImpactAt || 0) < 58) return;
-    this._lastImpactAt = tNow;
     const fam = this._resolveImpactFamily(familyHint, weaponId);
+
+    // v5.4.2 ZERO LASER MACHINE-GUN RATTLE:
+    // While continuous laser hits enemies, NEVER spam percussive imp_metal/imp_crit every 58ms!
+    const isBeamTick = Boolean(beamHit || fam === 'laser' || (this.laserSrc && slot !== 'side' && slot !== 'drone'));
+    if (isBeamTick) {
+      if (tNow - (this._lastLaserHitAt || 0) < 280) return;
+      this._lastLaserHitAt = tNow;
+      this._playStudioSfx('imp_plasma', { volume: boss ? 0.20 : 0.14, rate: 1.18, jitter: 0.05 });
+      return;
+    }
+
+    const minGap = fam === 'incendiary' ? 92 : 64;
+    if (tNow - (this._lastImpactAt || 0) < minGap) return;
+    this._lastImpactAt = tNow;
     const impMap = {
       cryo: 'imp_cryo',
       incendiary: 'imp_magma',
       volt: 'imp_volt',
       bio_acid: 'imp_acid',
       plasma: 'imp_plasma',
-      laser: 'imp_plasma',
       sonic: 'imp_plasma',
       void: 'imp_void',
       cosmic_omega: 'imp_void',
       ballistic: 'imp_metal'
     };
     const stem = impMap[fam] || 'imp_metal';
-    const vol = (boss ? 0.44 : 0.34) * (crit ? 1.15 : 1.0);
+    const baseVol = stem === 'imp_magma' ? 0.58 : (stem === 'imp_cryo' || stem === 'imp_acid' ? 0.40 : 0.34);
+    const vol = (boss ? baseVol + 0.08 : baseVol) * (crit ? 1.12 : 1.0);
     const rate = boss ? 0.94 : 1.02;
     if (!this._playStudioSfx(stem, { volume: vol, rate, jitter: 0.06 })) {
       this._playSfx('hit', 0.24, rate, 0.06);
     }
     if (crit) {
-      this._playStudioSfx('imp_crit', { volume: 0.36, rate: 1.04, jitter: 0.04 });
-    } else if ((boss || armored) && stem !== 'imp_metal') {
-      this._playStudioSfx('imp_metal', { volume: 0.22, rate: 0.90, jitter: 0.05 });
+      this._playStudioSfx('imp_crit', { volume: 0.32, rate: 1.04, jitter: 0.04 });
+    } else if ((boss || armored) && stem !== 'imp_metal' && stem !== 'imp_magma') {
+      this._playStudioSfx('imp_metal', { volume: 0.18, rate: 0.90, jitter: 0.05 });
     }
   }
 
@@ -438,15 +586,19 @@ class AudioEngine {
     this.unlock();
     if (weaponId === 'wpn_pri_myth_01') {
       this.playShot(1, 'cryo', 'balanced', 1, weaponId, 'cryo');
-      setTimeout(() => this.playProjectileImpact('cryo', { weaponId, crit: true }), 185);
-      setTimeout(() => this.playShot(1, 'incendiary', 'balanced', 1, weaponId, 'magma'), 420);
-      setTimeout(() => this.playProjectileImpact('incendiary', { weaponId, crit: true }), 605);
+      setTimeout(() => this.playProjectileImpact('cryo', { weaponId, crit: true }), 200);
+      setTimeout(() => this.playShot(1, 'incendiary', 'balanced', 1, weaponId, 'magma'), 520);
+      setTimeout(() => this.playProjectileImpact('incendiary', { weaponId, crit: true }), 740);
+      return;
+    }
+    if (fam === 'laser' || weaponId === 'drn_myth_03') {
+      this.pulseLaserBeam(0.62, 850, 1.0);
       return;
     }
     if (slot === 'side') this.playSideShot(weaponId, fam);
     else if (slot === 'drone') this.playDroneShot(weaponId, fam);
     else this.playShot(1, fam, 'balanced', 1, weaponId);
-    setTimeout(() => this.playProjectileImpact(fam, { weaponId, crit: true }), 190);
+    setTimeout(() => this.playProjectileImpact(fam, { weaponId, crit: true, slot }), 210);
   }
 
   playDroneShot(weaponId = '', familyId = 'volt') {
@@ -654,6 +806,7 @@ class AudioEngine {
   }
 
   stopEngine() {
+    this.stopLaserBeam?.(true); this.stopFlameStream?.(true);
     if (this.engineSrc) {
       try { this.engineSrc.stop(); } catch { /* ignore */ }
       this.engineSrc = null;
@@ -745,16 +898,23 @@ class AudioEngine {
     const stem = this._resolveWeaponFireStem(idSeed, familyId, 'primary', variant, patternId);
     const h = this._hashStr(idSeed);
 
-    // Seamless Continuous Beam Mode for ALL Laser & Beam weapons (zero machine-gun stutter!)
+    // 1) Continuous Laser Beam Mode (Silky smooth 1.20s hum, zero machine-gun ticks!)
     if (cadence === 'beam' || stem === 'wpn_laser' || familyId === 'laser') {
       const famPitch = familyId === 'void' ? 0.80 : (familyId === 'plasma' ? 0.90 : (familyId === 'cryo' ? 1.12 : (familyId === 'volt' ? 1.08 : 1.0)));
       const beamRate = famPitch * (0.96 + ((h % 9) / 100));
-      this.pulseLaserBeam(cadence === 'heavy' ? 0.52 : 0.44, 300, beamRate);
+      this.pulseLaserBeam(cadence === 'heavy' ? 0.68 : 0.60, 320, beamRate);
       return;
     }
 
-    // Roaring Flame Stream & Heavy Energy cadence spacing
-    const minGap = (cadence === 'stream' || stem === 'wpn_incendiary') ? 135 : (stem === 'wpn_void' ? 110 : 62);
+    // 2) Continuous Flamethrower Stream Mode (Unmistakable roaring blazing fire!)
+    if (cadence === 'stream' || variant === 'flame') {
+      const flameRate = 0.96 + ((h % 9) / 100);
+      this.pulseFlameStream(0.84, 320, flameRate);
+      return;
+    }
+
+    // 3) Discrete Projectile Weapons (Fireballs, Cryo, Volt, Ballistic, Acid, Plasma, Void)
+    const minGap = stem === 'wpn_incendiary' ? 115 : (stem === 'wpn_void' ? 110 : 62);
     if (now - this.lastShotAt < minGap) return;
     this.lastShotAt = now;
 
@@ -764,7 +924,7 @@ class AudioEngine {
       : baseRate * (0.94 + ((h % 13) / 100));
     const eqFreq = 350 + ((h >>> 5) % 9) * 320;
     const eqGainDb = stem === 'wpn_incendiary' ? 0 : ((h >>> 10) % 2 === 0 ? 2.0 : -1.5);
-    const vol = stem === 'wpn_incendiary' ? 0.58 : (cadence === 'heavy' ? 0.56 : 0.45);
+    const vol = stem === 'wpn_incendiary' ? 0.78 : (cadence === 'heavy' ? 0.56 : 0.45);
     if (!this._playStudioSfx(stem, { volume: vol, rate: idPitch, jitter: 0.035, eqFreq, eqGainDb })) {
       this._playSfx('wpn_ballistic', 0.40, idPitch, 0.03);
     }

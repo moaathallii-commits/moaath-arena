@@ -3469,6 +3469,7 @@ export class Game3D {
 
     // 5) Feed live speed, strafe & vehicle type into Dynamic Engine Audio
     audio.updateEngine?.(nitroOn, this.timeDilationTimer > 0 ? 0.55 : 1.0, Math.abs(strafeNorm), isMech, isMythic);
+    /* v532_ocbeam_loop */ if (this.ocBeam && this.ocBeam.timer > 0) audio.pulseLaserBeam?.(0.66, 180, 0.90);
     this._updateBossAtmosphere?.(safeDt);
     if (Math.abs(strafeNorm) > 0.25 && !this._ftueSteeredSent) { this._ftueSteeredSent = true; bus.emit('ftue:steered'); }
     if (!this.isPrologue && (this.nitro >= this.maxNitro * 0.92 || this.ultReady) && !this._ftuePowerSent) { this._ftuePowerSent = true; bus.emit('ftue:power_ready'); }
@@ -3782,8 +3783,9 @@ export class Game3D {
           this.playerRig.muzzleLight.color.setHex(colHex);
           this.playerRig.muzzleLight.intensity = 2.4;
         }
-        if (dealLaserTick) audio.playShot(pat.id, prof.fam || 'laser', 'beam', 0, this.loadout?.primary?.id, '');
+        audio.playShot(pat.id, prof.fam || 'laser', 'beam', 0, this.loadout?.primary?.id, '');
       } else if (activeMode === 'flame') {
+        /* v542_flame_loop */ audio.playShot(12, 'incendiary', 'stream', 0, this.loadout?.primary?.id || '', 'flame');
         // Live Volumetric Flamethrower Stream (Standard Flame #12 & VIP Twin Dragon Flame #5!)
         this.priCd -= dt;
         if (this.priCd <= 0) {
@@ -5366,7 +5368,7 @@ export class Game3D {
               this.vfx.spawnSparks(p.x, 1.85, p.z, isOvercharge ? 0x38bdf8 : p.colorHex, isOvercharge ? 7 : 3);
               this.vfx.spawnImpactRing(p.x, 1.85, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 1.8 : 0.92);
               if (b[hitPart].hp <= 0) this._destroyBossTurret(b, hitPart);
-              else /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : this.loadout?.primary?.vfxFamily))) : this.loadout?.primary?.vfxFamily), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false) });
+              else /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : (getWeaponProfile(this.loadout?.primary)?.fam || this.loadout?.primary?.vfxFamily || 'ballistic')))) : (getWeaponProfile(this.loadout?.primary)?.fam || this.loadout?.primary?.vfxFamily || 'ballistic')), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false), slot: (typeof p !== 'undefined' && p?.kind) || 'primary' });
             } else {
               const coreMult = b.core.shieldActive ? 0.35 : 1.0;
               const isSiegeCore = Boolean(p.isSiege); const sCoreHits = isSiegeCore ? Math.max(2, p.siegeMultiHit || 3) : 1; const dealt = isSiegeCore ? (this._capBossHit(b.core.maxHp, (rawDmg * coreMult) / sCoreHits) * sCoreHits) : this._capBossHit(b.core.maxHp, rawDmg * coreMult);
@@ -5384,7 +5386,7 @@ export class Game3D {
                 this._addDamageNumber(p.x, 2.3, p.z, dealt, isOvercharge ? 'mega' : (isCrit ? 'crit' : 'normal'));
                 this.vfx.spawnSparks(p.x, 2.1, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 8 : 4);
                 this.vfx.spawnImpactRing(p.x, 2.1, p.z, isOvercharge ? 0xfacc15 : p.colorHex, isOvercharge ? 1.9 : 0.96);
-                /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : this.loadout?.primary?.vfxFamily))) : this.loadout?.primary?.vfxFamily), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false) });
+                /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : (getWeaponProfile(this.loadout?.primary)?.fam || this.loadout?.primary?.vfxFamily || 'ballistic')))) : (getWeaponProfile(this.loadout?.primary)?.fam || this.loadout?.primary?.vfxFamily || 'ballistic')), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false), slot: (typeof p !== 'undefined' && p?.kind) || 'primary' });
               }
             }
 
@@ -5518,7 +5520,7 @@ export class Game3D {
             }
 
             if (e.hp <= 0) this._killEnemy(e);
-            else /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : this.loadout?.primary?.vfxFamily))) : this.loadout?.primary?.vfxFamily), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false) });
+            else /* v530_elem_hit */ audio.playHit(false, (typeof p !== 'undefined' && p ? (p.spriteKey || p.weaponId || (p.kind === 'side' ? this.loadout?.side?.vfxFamily : (p.kind === 'drone' ? this.loadout?.drone?.vfxFamily : (getWeaponProfile(this.loadout?.primary)?.fam || this.loadout?.primary?.vfxFamily || 'ballistic')))) : (getWeaponProfile(this.loadout?.primary)?.fam || this.loadout?.primary?.vfxFamily || 'ballistic')), { weaponId: (typeof p !== 'undefined' && p?.weaponId) || this.loadout?.primary?.id, boss: Boolean(false), slot: (typeof p !== 'undefined' && p?.kind) || 'primary' });
             if (!isOvercharge && p.pierce <= 1) break;
           }
         }
