@@ -348,30 +348,54 @@ class AudioEngine {
     }
   }
 
-  _resolveWeaponFireStem(weaponId = '', fam = 'ballistic', slot = 'primary', variant = '') {
+  _familyFromPatternId(patternId = 0) {
+    const pid = Number(patternId || 0);
+    if (pid >= 1 && pid <= 10) return 'ballistic';
+    if (pid >= 11 && pid <= 20) return 'incendiary';
+    if (pid >= 21 && pid <= 30) return 'cryo';
+    if (pid >= 31 && pid <= 40) return 'volt';
+    if (pid >= 41 && pid <= 50) return 'laser';
+    if (pid >= 51 && pid <= 60) return 'plasma';
+    if (pid >= 61 && pid <= 70) return 'bio_acid';
+    if (pid >= 71 && pid <= 80) return 'sonic';
+    if (pid >= 81 && pid <= 90) return 'void';
+    if (pid >= 91 && pid <= 100) return 'cosmic_omega';
+    return '';
+  }
+
+  _resolveWeaponFireStem(weaponId = '', fam = '', slot = 'primary', variant = '', patternId = 0) {
     const id = String(weaponId || '').toLowerCase();
-    if (id === 'wpn_pri_myth_01') return variant === 'magma' ? 'wpn_incendiary' : 'wpn_cryo';
+    const v = String(variant || '').toLowerCase();
+    // Explicit runtime element override (e.g. flamethrower stream or Cryo-Magma dual volley)
+    if (v === 'flame' || v === 'magma') return 'wpn_incendiary';
+    if (v === 'cryo') return 'wpn_cryo';
+    if (v === 'laser') return 'wpn_laser';
+
+    // Exact Sovereign custom-weapon acoustic signatures
+    if (id === 'wpn_pri_myth_01') return 'wpn_cryo';
     if (id === 'wpn_pri_myth_05' || id === 'wpn_side_myth_02') return 'wpn_solar_saw';
     if (id === 'wpn_side_myth_03') return 'wpn_neon_slicer';
     if (id === 'wpn_pri_myth_02' || id === 'wpn_side_myth_05') return 'wpn_void';
     if (id === 'wpn_pri_myth_03' || id === 'wpn_side_myth_01') return 'wpn_volt';
     if (id === 'wpn_pri_myth_04') return 'wpn_bio_acid';
     if (id === 'wpn_side_myth_04') return 'wpn_cryo';
+    if (id === 'drn_myth_03') return 'wpn_laser'; // درون ليزر السديم!
+
+    // Trust explicit weapon profile family FIRST, then patternId bucket (1..100)!
+    const validFams = new Set(['ballistic', 'incendiary', 'cryo', 'volt', 'laser', 'plasma', 'bio_acid', 'sonic', 'void', 'cosmic_omega']);
+    const cleanFam = validFams.has(String(fam || '').toLowerCase())
+      ? String(fam).toLowerCase()
+      : (this._familyFromPatternId(patternId) || this._resolveImpactFamily(fam, id));
+
     if (slot === 'drone') {
-      if (id === 'drn_myth_02') return 'wpn_cryo';
-      if (id === 'drn_myth_04') return 'wpn_incendiary';
-      if (id === 'drn_myth_05') return 'wpn_cosmic_omega';
-      if (id === 'drn_myth_01') return 'wpn_volt';
-      if (id === 'drn_myth_03') return 'wpn_plasma';
+      if (cleanFam && cleanFam !== 'ballistic' && this.buffers.has(`wpn_${cleanFam}`)) return `wpn_${cleanFam}`;
       return 'wpn_drone_pulse';
     }
     if (slot === 'side') {
-      const f = this._resolveImpactFamily(fam, id);
-      if (f && f !== 'ballistic' && this.buffers.has(`wpn_${f}`)) return `wpn_${f}`;
+      if (cleanFam && cleanFam !== 'ballistic' && this.buffers.has(`wpn_${cleanFam}`)) return `wpn_${cleanFam}`;
       return 'wpn_side_missile';
     }
-    const f = variant === 'magma' ? 'incendiary' : (variant === 'cryo' ? 'cryo' : this._resolveImpactFamily(fam, id));
-    const cand = `wpn_${f}`;
+    const cand = `wpn_${cleanFam || 'ballistic'}`;
     return this.buffers.has(cand) ? cand : 'wpn_ballistic';
   }
 
@@ -428,13 +452,17 @@ class AudioEngine {
   playDroneShot(weaponId = '', familyId = 'volt') {
     if (!this.sfxEnabled || this.appInBackground) return;
     const tNow = performance.now();
-    if (tNow - (this._lastDroneShotAt || 0) < 135) return;
+    if (tNow - (this._lastDroneShotAt || 0) < 140) return;
     this._lastDroneShotAt = tNow;
     const idSeed = weaponId || 'drn_std';
     const stem = this._resolveWeaponFireStem(idSeed, familyId, 'drone');
+    if (stem === 'wpn_laser') {
+      this.pulseLaserBeam(0.28, 220, 1.14);
+      return;
+    }
     const h = this._hashStr(idSeed);
-    const rate = (stem === 'wpn_drone_pulse' ? 0.96 : 1.14) + ((h % 12) / 100);
-    this._playStudioSfx(stem, { volume: 0.25, rate, jitter: 0.04 });
+    const rate = (stem === 'wpn_drone_pulse' ? 0.96 : 1.10) + ((h % 10) / 100);
+    this._playStudioSfx(stem, { volume: 0.27, rate, jitter: 0.04 });
   }
 
   setMusicEnabled(flag) {
@@ -713,17 +741,30 @@ class AudioEngine {
   playShot(patternId = 1, familyId = '', cadence = 'balanced', evoRank = 0, weaponId = '', variant = '') {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastShotAt < 60) return;
-    this.lastShotAt = now;
     const idSeed = weaponId || `pat_${patternId}_${familyId || 'ballistic'}`;
-    const stem = this._resolveWeaponFireStem(idSeed, familyId, 'primary', variant);
+    const stem = this._resolveWeaponFireStem(idSeed, familyId, 'primary', variant, patternId);
     const h = this._hashStr(idSeed);
-    // Natural studio pitch & subtle EQ nuance per weapon ID (zero artificial synth tone!)
-    const baseRate = cadence === 'heavy' ? 0.92 : (cadence === 'rapid' ? 1.07 : 1.0);
-    const idPitch = baseRate * (0.93 + ((h % 15) / 100));
+
+    // Seamless Continuous Beam Mode for ALL Laser & Beam weapons (zero machine-gun stutter!)
+    if (cadence === 'beam' || stem === 'wpn_laser' || familyId === 'laser') {
+      const famPitch = familyId === 'void' ? 0.80 : (familyId === 'plasma' ? 0.90 : (familyId === 'cryo' ? 1.12 : (familyId === 'volt' ? 1.08 : 1.0)));
+      const beamRate = famPitch * (0.96 + ((h % 9) / 100));
+      this.pulseLaserBeam(cadence === 'heavy' ? 0.52 : 0.44, 300, beamRate);
+      return;
+    }
+
+    // Roaring Flame Stream & Heavy Energy cadence spacing
+    const minGap = (cadence === 'stream' || stem === 'wpn_incendiary') ? 135 : (stem === 'wpn_void' ? 110 : 62);
+    if (now - this.lastShotAt < minGap) return;
+    this.lastShotAt = now;
+
+    const baseRate = cadence === 'heavy' ? 0.92 : (cadence === 'rapid' ? 1.06 : 1.0);
+    const idPitch = stem === 'wpn_incendiary'
+      ? (0.96 + ((h % 9) / 100))
+      : baseRate * (0.94 + ((h % 13) / 100));
     const eqFreq = 350 + ((h >>> 5) % 9) * 320;
-    const eqGainDb = ((h >>> 10) % 2 === 0 ? 2.4 : -1.8);
-    const vol = cadence === 'heavy' ? 0.56 : 0.44;
+    const eqGainDb = stem === 'wpn_incendiary' ? 0 : ((h >>> 10) % 2 === 0 ? 2.0 : -1.5);
+    const vol = stem === 'wpn_incendiary' ? 0.58 : (cadence === 'heavy' ? 0.56 : 0.45);
     if (!this._playStudioSfx(stem, { volume: vol, rate: idPitch, jitter: 0.035, eqFreq, eqGainDb })) {
       this._playSfx('wpn_ballistic', 0.40, idPitch, 0.03);
     }

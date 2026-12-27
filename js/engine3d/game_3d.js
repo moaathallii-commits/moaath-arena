@@ -1219,7 +1219,7 @@ export class Game3D {
             damage: Math.max(40, tr.perTickDmg * 0.8), colorHex: 0x38bdf8, kind: 'drone',
             spriteKey: 'p3d_05_volt_arc', scale: 1.05
           });
-          audio.playDroneShot?.(this.loadout?.drone?.id, this.loadout?.drone?.vfxFamily);
+          audio.playDroneShot?.(this.loadout?.drone?.id, getWeaponProfile(this.loadout?.drone)?.fam || this.loadout?.drone?.vfxFamily || '');
           this.vfx.spawnSparks(p.x, 1.0, p.z, 0x38bdf8, 3);
         }
       }
@@ -3782,7 +3782,7 @@ export class Game3D {
           this.playerRig.muzzleLight.color.setHex(colHex);
           this.playerRig.muzzleLight.intensity = 2.4;
         }
-        if (dealLaserTick) /* v530_uniq_shot */ audio.playShot(pat.id, prof.fam, 'balanced', 0, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
+        if (dealLaserTick) audio.playShot(pat.id, prof.fam || 'laser', 'beam', 0, this.loadout?.primary?.id, '');
       } else if (activeMode === 'flame') {
         // Live Volumetric Flamethrower Stream (Standard Flame #12 & VIP Twin Dragon Flame #5!)
         this.priCd -= dt;
@@ -3800,7 +3800,7 @@ export class Game3D {
               endScale: (prof.wideFlame ? 3.0 : 2.3) * Math.min(1.32, pEvo.scaleMult)
             });
           }
-          if (Math.random() < 0.35) /* v530_uniq_shot */ audio.playShot(12, 'incendiary', 'balanced', 0, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
+          audio.playShot(12, 'incendiary', 'stream', 0, '', 'flame');
         }
       } else {
         // Spin-Up Bonus for Vulcan #15 & VIP Minigun #1
@@ -3919,7 +3919,7 @@ export class Game3D {
         this.sideCd -= dt;
         if (this.sideCd <= 0) {
           this.sideCd = side?.isSiege ? (sStats.siegeCooldown || side.siegeCooldown || 4.8) : (1 / Math.max(0.7, sStats.fireRate * rateMult));
-          /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, this.loadout?.side?.vfxFamily));
+          /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, getWeaponProfile(this.loadout?.side)?.fam || this.loadout?.side?.vfxFamily || ''));
           this.playerRig.sideLocalPts.forEach((pt, idx) => {
             const wx = this.px + pt.x, wy = pt.y, wz = this.pz + pt.z;
             const sideSign = idx === 0 ? -1 : 1;
@@ -4107,7 +4107,7 @@ export class Game3D {
           if (e.suicideTimer <= 0) {
             e.suicideState = 'dash';
             if (e.rig.laserBeam) e.rig.laserBeam.material.opacity = 0;
-            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, this.loadout?.side?.vfxFamily));
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, getWeaponProfile(this.loadout?.side)?.fam || this.loadout?.side?.vfxFamily || ''));
           }
         } else {
           e.z += 41 * (e.slowFactor || 1.0) * eDt;
@@ -4246,7 +4246,7 @@ export class Game3D {
             // Arcing Heavy Mortar Shell with 0.95s Pulsing Crimson Warning Reticle!
             const tx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px + (Math.random() - 0.5) * 1.4));
             const tz = this.pz;
-            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, this.loadout?.side?.vfxFamily));
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, getWeaponProfile(this.loadout?.side)?.fam || this.loadout?.side?.vfxFamily || ''));
             this.vfx.spawnEnemyMortar({
               sx: e.x, sz: e.z, tx, tz, damage: e.dmg * 1.32, colorHex: 0xf97316, flightSec: 0.95,
               onImpact: (ix, iz, mDmg) => {
@@ -4270,7 +4270,7 @@ export class Game3D {
             // Staggered MLRS Rocket Salvo (covers 2-3 lanes while ALWAYS keeping a fair dodge corridor!)
             const salvoCnt = e.variantCfg?.salvoCount || 3;
             const colHex = e.variantCfg?.projColor || 0xf97316;
-            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, this.loadout?.side?.vfxFamily));
+            /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, getWeaponProfile(this.loadout?.side)?.fam || this.loadout?.side?.vfxFamily || ''));
             for (let k = 0; k < salvoCnt; k++) {
               const spreadAng = (k - (salvoCnt - 1) * 0.5) * 0.22;
               this.vfx.spawnEnemyOrb({
@@ -4633,7 +4633,7 @@ export class Game3D {
               this.vfx.spawnTelegraphLine?.(LANE_CENTERS_3D[ln], b.z + 1.5, this.pz + 6, cp.projCol, 0.85, 0.95);
             }
           }
-          /* v530_uniq_shot */ audio.playShot(48, this.loadout?.primary?.vfxFamily || 'ballistic', 'balanced', 0, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
+          audio.playShot(48, 'laser', 'beam', 0, '', 'laser');
           haptics.heavy();
         }
       } else {
@@ -4976,7 +4976,7 @@ export class Game3D {
           b.laserState = 'fire';
           b.laserTimer = (b.enraged ? 1.55 : 1.35) * (cp.pattern === 'long_track_laser' ? 1.35 : 1.0);
           b.rig.sweepWarnMat.opacity = 0;
-          /* v530_uniq_shot */ audio.playShot(48, this.loadout?.primary?.vfxFamily || 'ballistic', 'balanced', 0, this.loadout?.primary?.id, (this.loadout?.primary?.id === 'wpn_pri_myth_01' ? (this._mythCryoFlip ? 'cryo' : 'magma') : ''));
+          audio.playShot(48, 'laser', 'beam', 0, '', 'laser');
           haptics.medium();
         }
       } else if (b.laserState === 'fire') {
