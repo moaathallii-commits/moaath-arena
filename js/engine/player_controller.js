@@ -245,7 +245,7 @@ export class PlayerController {
     this.exhaustPhase += dt * (this.nitroActive ? 40 : 22);
     this.droneOrbit += dt * 2.4;
 
-    const armorRegen = this.loadout?.armor?.stats?.regenPerSec || 0;
+    const armorRegen = 0; // v5.5.0 Gold Master: Zero shield regeneration enforced
     const cmdRegen = this.loadout?.commander?.passive?.selfRepairPerSec || 0;
     if (this.hp > 0 && this.hp < this.maxHp) this.heal((armorRegen + cmdRegen) * dt);
 

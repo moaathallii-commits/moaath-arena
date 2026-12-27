@@ -3297,10 +3297,21 @@ export class Game3D {
    * sky light, rim light, fog & screen vignette to match the active Boss archetype
    * (Cryo / Magma / Void / Steel) and escalates into Crimson Enrage Pulse in Phase 3!
    */
+  _getCachedFxEl(cacheKey, id) {
+    let el = this[cacheKey];
+    if (el && el.isConnected) return el;
+    el = typeof document !== 'undefined' ? document.getElementById(id) : null;
+    if (el) this[cacheKey] = el;
+    return el;
+  }
+
   _captureBaseAtmosphere() {
     this._ftueSteeredSent = false;
     this._ftuePowerSent = false;
     this._bossAtmoBlend = 0;
+    this._lastBossVigOp = '';
+    this._lastBossVigBg = '';
+    if (!this._tmpAtmoCol) this._tmpAtmoCol = new THREE.Color();
     this._baseAtmo = {
       hemiSky: this.hemiLight?.color ? this.hemiLight.color.clone() : new THREE.Color(0xfde68a),
       hemiGnd: this.hemiLight?.groundColor ? this.hemiLight.groundColor.clone() : new THREE.Color(0x1e293b),
@@ -3311,8 +3322,8 @@ export class Game3D {
       rimInt: this.rimLight?.intensity ?? 1.2,
       fogCol: this.scene?.fog?.color ? this.scene.fog.color.clone() : null
     };
-    const vig = document.getElementById('v540-boss-vignette');
-    if (vig) vig.style.opacity = '0';
+    const vig = this._getCachedFxEl('_bossVigEl', 'v540-boss-vignette');
+    if (vig) { vig.style.opacity = '0'; this._lastBossVigOp = '0'; }
   }
 
   _resolveBossAtmoPalette(boss) {
@@ -3349,7 +3360,7 @@ export class Game3D {
   }
 
   _updateBossAtmosphere(dt = 0.016) {
-    if (!this._baseAtmo) return;
+    if (!this._baseAtmo || !this._tmpAtmoCol) return;
     const activeBoss = this.boss && this.boss.active ? this.boss : null;
     const targetBlend = activeBoss ? (activeBoss.enraged ? 0.88 : ((activeBoss.phaseNum || 1) >= 2 ? 0.62 : 0.42)) : 0;
     this._bossAtmoBlend = (this._bossAtmoBlend || 0) + (targetBlend - (this._bossAtmoBlend || 0)) * Math.min(1, dt * 2.2);
@@ -3357,8 +3368,10 @@ export class Game3D {
     const b = this._baseAtmo;
     const k = Math.max(0, Math.min(1, this._bossAtmoBlend));
     if (k < 0.004 && !activeBoss) {
-      const vig0 = document.getElementById('v540-boss-vignette');
-      if (vig0 && vig0.style.opacity !== '0') vig0.style.opacity = '0';
+      if (this._bossVigEl && this._lastBossVigOp !== '0') {
+        this._bossVigEl.style.opacity = '0';
+        this._lastBossVigOp = '0';
+      }
       return;
     }
 
@@ -3368,37 +3381,45 @@ export class Game3D {
 
     const pulseWave = pal.pulse ? (0.85 + 0.15 * Math.sin((this._juiceTime || 0) * 6.5)) : 1.0;
     const effK = Math.min(0.92, k * pulseWave);
-    if (!this._tmpAtmoCol) this._tmpAtmoCol = new THREE.Color();
+    const tmpCol = this._tmpAtmoCol;
 
     if (this.hemiLight) {
-      this._tmpAtmoCol.setHex(pal.hemiSky);
-      this.hemiLight.color.copy(b.hemiSky).lerp(this._tmpAtmoCol, effK);
-      this._tmpAtmoCol.setHex(pal.hemiGnd);
-      this.hemiLight.groundColor.copy(b.hemiGnd).lerp(this._tmpAtmoCol, effK);
+      tmpCol.setHex(pal.hemiSky);
+      this.hemiLight.color.copy(b.hemiSky).lerp(tmpCol, effK);
+      tmpCol.setHex(pal.hemiGnd);
+      this.hemiLight.groundColor.copy(b.hemiGnd).lerp(tmpCol, effK);
     }
     if (this.sunLight) {
-      this._tmpAtmoCol.setHex(pal.sunCol);
-      this.sunLight.color.copy(b.sunCol).lerp(this._tmpAtmoCol, effK * 0.85);
+      tmpCol.setHex(pal.sunCol);
+      this.sunLight.color.copy(b.sunCol).lerp(tmpCol, effK * 0.85);
     }
     if (this.rimLight) {
-      this._tmpAtmoCol.setHex(pal.rimCol);
-      this.rimLight.color.copy(b.rimCol).lerp(this._tmpAtmoCol, effK);
+      tmpCol.setHex(pal.rimCol);
+      this.rimLight.color.copy(b.rimCol).lerp(tmpCol, effK);
       this.rimLight.intensity = b.rimInt * (1 + (pal.rimBoost - 1) * effK);
     }
     if (this.scene?.fog?.color && b.fogCol) {
-      this._tmpAtmoCol.setHex(pal.fogCol);
-      this.scene.fog.color.copy(b.fogCol).lerp(this._tmpAtmoCol, effK * 0.78);
+      tmpCol.setHex(pal.fogCol);
+      this.scene.fog.color.copy(b.fogCol).lerp(tmpCol, effK * 0.78);
     }
 
-    let vig = document.getElementById('v540-boss-vignette');
-    if (!vig && document.body) {
+    let vig = this._getCachedFxEl('_bossVigEl', 'v540-boss-vignette');
+    if (!vig && typeof document !== 'undefined' && document.body) {
       vig = document.createElement('div');
       vig.id = 'v540-boss-vignette';
       document.body.appendChild(vig);
+      this._bossVigEl = vig;
     }
     if (vig) {
-      vig.style.background = pal.vigCss;
-      vig.style.opacity = this.running && !this.paused ? String((effK * 0.95).toFixed(2)) : '0';
+      if (this._lastBossVigBg !== pal.vigCss) {
+        vig.style.background = pal.vigCss;
+        this._lastBossVigBg = pal.vigCss;
+      }
+      const nextOp = this.running && !this.paused ? (effK * 0.95).toFixed(2) : '0';
+      if (this._lastBossVigOp !== nextOp) {
+        vig.style.opacity = nextOp;
+        this._lastBossVigOp = nextOp;
+      }
     }
   }
 
@@ -3456,7 +3477,7 @@ export class Game3D {
     }
 
     // 4) Zero-Draw-Call Arcade Speed Lines Overlay (Nitro / Boss Enrage)
-    let slEl = document.getElementById('v520-speed-lines');
+    let slEl = this._getCachedFxEl('_speedLinesEl', 'v520-speed-lines');
     if (!slEl && document.body) {
       slEl = document.createElement('div');
       slEl.id = 'v520-speed-lines';

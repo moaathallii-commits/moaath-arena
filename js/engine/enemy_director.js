@@ -69,7 +69,7 @@ export class EnemyDirector {
     };
 
     assets.preloadList([
-      'assets/pickups/pk_coin.webp', 'assets/pickups/pk_repair.webp',
+      'assets/pickups/pk_coin.webp', 
       'assets/pickups/pk_nitro.webp', 'assets/pickups/pk_magnet.webp',
       'assets/pickups/pk_crate_std.webp', 'assets/pickups/pk_crate_vip.webp',
       'assets/enemies/enemy_bike_01.webp', 'assets/enemies/enemy_car_01.webp',
@@ -112,7 +112,7 @@ export class EnemyDirector {
   maybeSpawnPowerup(x, y) {
     const r = Math.random();
     if (r > 0.20) return;
-    const pick = r < 0.08 ? { kind: 'repair', asset: 'assets/pickups/pk_repair.webp' }
+    const pick = r < 0.08 ? { kind: 'coin', asset: 'assets/pickups/pk_coin.webp' }
       : r < 0.14 ? { kind: 'nitro', asset: 'assets/pickups/pk_nitro.webp' }
       : { kind: 'magnet', asset: 'assets/pickups/pk_magnet.webp' };
     this.pickups.push({ active: true, ...pick, x, y, vx: 0, vy: 145, popTimer: 0, size: 34, phase: Math.random() * 6 });
