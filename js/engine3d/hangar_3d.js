@@ -206,6 +206,26 @@ export class Hangar3D {
     }
     this.loadout = nextLoadout;
     this.rig = nextRig;
+    /* v552_hangar_showcase_fix */
+    if (this.rig) {
+      const carObj = this.loadout?.car;
+      const isMechCar = Boolean(carObj?.subType === 'mech' || carObj?.id === 'car_myth_02' || String(carObj?.id || '').startsWith('mech_myth_'));
+      if (isMechCar && this.focusSlot === 'car') {
+        if (this.rig.turretGroup) this.rig.turretGroup.visible = false;
+        if (this.rig.sideGroup) this.rig.sideGroup.visible = false;
+      }
+      if (this.rig.droneGroup) {
+        if (this.focusSlot === 'drone') {
+          this.rig.droneGroup.visible = true;
+          this.rig.droneGroup.position.set(1.22, 1.28, 0.35);
+          this.rig.droneGroup.scale.setScalar(1.35);
+        } else {
+          this.rig.droneGroup.position.set(1.55, 1.68, -0.15);
+          this.rig.droneGroup.scale.setScalar(1.0);
+        }
+      }
+    }
+
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
     applyStudioEnvMap(this.renderer, this.scene);
     if (this.spotLight) this.spotLight.intensity = 3.0;
@@ -222,6 +242,27 @@ export class Hangar3D {
       this.lastTs = performance.now();
       this._loop(this.lastTs);
     }
+  }
+
+  _setSwapLoadingPill(show) {
+    try {
+      const host = this.canvas?.parentElement;
+      if (!host) return;
+      let pill = host.querySelector('#v552-glb-loading');
+      if (show) {
+        if (!pill) {
+          pill = document.createElement('div');
+          pill.id = 'v552-glb-loading';
+          pill.style.cssText = 'position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.65);color:#bae6fd;font-size:11px;font-weight:800;pointer-events:none;white-space:nowrap;';
+          host.style.position = host.style.position || 'relative';
+          host.appendChild(pill);
+        }
+        pill.textContent = document.documentElement.lang === 'en' ? '⏳ Loading 3D Model...' : '⏳ جاري تحميل المجسم 3D...';
+        pill.style.display = 'block';
+      } else if (pill) {
+        pill.style.display = 'none';
+      }
+    } catch {}
   }
 
   updateLoadout(playerState, previewOverrides = null, focusSlot = null) {
@@ -249,14 +290,17 @@ export class Hangar3D {
     });
     if (!needPreload) {
       this._preloadingSwap = false;
+      this._setSwapLoadingPill(false);
       applyNow();
     } else {
       this._preloadingSwap = true;
+      this._setSwapLoadingPill(true);
       Promise.race([
         modelLoader.preloadLoadout(eqNext),
-        new Promise((r) => setTimeout(r, 2400))
+        new Promise((r) => setTimeout(r, 3400))
       ]).finally(() => {
         this._preloadingSwap = false;
+        this._setSwapLoadingPill(false);
         applyNow();
       });
     }

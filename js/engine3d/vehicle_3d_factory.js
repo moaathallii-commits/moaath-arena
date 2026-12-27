@@ -709,10 +709,10 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   // Primary 3D Weapon Turret
   const turretGroup = new THREE.Group();
   const isHoverMech = (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_'));
-  const tmY = isHoverMech ? 1.98 : (style === 'buggy' ? 1.24 : 1.12);
-  const tmZ = isHoverMech ? 0.72 : 0.14; // v4.9.1: Dorsal backpack pylon behind Hover-Titan head
-  turretGroup.position.set(0, tmY, tmZ);
-  if (isHoverMech) turretGroup.scale.setScalar(0.70);
+  const tmY = isHoverMech ? 1.76 : (style === 'buggy' ? 1.24 : 1.12);
+  const tmZ = isHoverMech ? 0.16 : 0.14;
+  turretGroup.position.set(isHoverMech ? 0.88 : 0, tmY, tmZ);
+  if (isHoverMech) turretGroup.scale.setScalar(0.56);
   chassis.add(turretGroup);
 
   const priTier = primary?.tier || 'std';
@@ -726,7 +726,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
 
   const turretFallback = new THREE.Group();
   turretGroup.add(turretFallback);
-  turretFallback.scale.setScalar(1.32);
+  turretFallback.scale.setScalar(1.18);
 
   const tBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.24, 0.72), priMat);
   tBase.geometry.userData.disposable = true;
@@ -938,7 +938,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
     const sPodX = fenderX + 0.14;
     for (const s of [-1, 1]) {
       const podMount = new THREE.Group();
-      podMount.position.set(s * sPodX, 0.34, side.id === 'wpn_side_siege_01' ? -0.32 : -0.14);
+      podMount.position.set(s * (isHoverMech ? 1.18 : sPodX), isHoverMech ? 1.48 : 0.34, isHoverMech ? 0.14 : (side.id === 'wpn_side_siege_01' ? -0.32 : -0.14)); if (isHoverMech) podMount.scale.setScalar(0.64);
       const podFallback = new THREE.Group();
       podFallback.scale.setScalar(1.38);
       const pod = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.88), sideMat);

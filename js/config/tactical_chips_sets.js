@@ -252,7 +252,10 @@ export const ELEMENTAL_SETS_5 = Object.freeze([
     procHits: 8
   },
   {
-    id: 'omega', families: ['cosmic_omega', 'laser', 'sonic', 'ballistic'],
+    id: 'vanguard', icon: '⚙️', color: '#94a3b8', nameAr: 'طقم طليعة الفولاذ', nameEn: 'Steel Vanguard Set', families: ['ballistic'], desc2Ar: 'سرعة إطلاق +6%', desc2En: 'Fire Rate +6%', desc4Ar: 'سرعة إطلاق +12% وحرج +4%', desc4En: 'Fire Rate +12% & Crit +4%'
+  },
+  {
+    id: 'omega', families: ['cosmic_omega', 'laser', 'sonic'],
     icon: '\ud83d\udc51', color: '#facc15',
     nameAr: '\u0637\u0642\u0645 \u0637\u0644\u064a\u0639\u0629 \u0623\u0648\u0645\u064a\u063a\u0627',
     nameEn: 'Omega Vanguard Set',
@@ -272,7 +275,7 @@ function resolveItemSetId(item) {
   for (const s of ELEMENTAL_SETS_5) {
     if (s.families.includes(fam)) return s.id;
   }
-  return 'omega';
+  return 'vanguard';
 }
 
 export function computeElementalSetBonuses(loadout = {}) {
@@ -304,7 +307,8 @@ export function computeElementalSetBonuses(loadout = {}) {
       active.push({ ...def, count: cnt, maxCount: 4, tier });
       if (def.id === 'fire' || def.id === 'cryo' || def.id === 'void') stats.dmgMult += 0.12;
       if (def.id === 'volt') { stats.dmgMult += 0.10; stats.extraChain += 1; }
-      if (def.id === 'omega') { stats.fireRateMult += 0.10; stats.critBonus += 0.08; }
+      if (def.id === 'vanguard') { stats.fireRateMult += 0.06; stats.critBonus += 0.03; }
+    if (def.id === 'omega') { stats.fireRateMult += 0.10; stats.critBonus += 0.08; }
       if (tier >= 4) stats.procSet = def;
     }
   }

@@ -48,7 +48,7 @@ const ENEMY_SPECS = {
   suicide_drone:  { hp: 46,  speed: 14.5, dmg: 26, coins: 5, rx: 0.82, rz: 1.05, fires: false, airborne: false, suicide: true },
   mortar_truck: { hp: 185, speed: 10.0, dmg: 24, coins: 7, rx: 1.18, rz: 2.05, fires: true, fireRate: 2.85, armored: true, mortar: true },
     mlrs_truck:   { hp: 195, speed: 9.8,  dmg: 22, coins: 9, rx: 1.18, rz: 2.10, fires: true, fireRate: 2.95, armored: true, mlrs: true },
-  ally_rescue: { hp: 9999, speed: 4.6, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
+  ally_rescue: { hp: 9999, speed: 7.2, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
 
@@ -423,7 +423,7 @@ export class Game3D {
     this.enemiesSpawned = 0;
     this.rescuesSpawned = 0;
     this.rescuesCompleted = 0;
-    this.rescueSpawnTimer = 22;
+    this.rescueSpawnTimer = 9;
     this.damageTaken = 0;
     this.chainKills = 0;
     this._camBaseX = 0;
@@ -695,7 +695,7 @@ export class Game3D {
     this.enemiesSpawned = 0;
     this.rescuesSpawned = 0;
     this.rescuesCompleted = 0;
-    this.rescueSpawnTimer = 22;
+    this.rescueSpawnTimer = 9;
     this.damageTaken = 0;
     this.chainKills = 0;
     this._camBaseX = 0;
@@ -765,6 +765,8 @@ export class Game3D {
     if (this.skillNormalized) { this.maxHp = 1250; this.loadout.cardBuffs = { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 }; }
     this.hp = this.maxHp;
     this.openingShield = Math.round(this.maxHp * (commander?.passive?.openingShieldPct || 0));
+    this._maxAllowedHp = this.maxHp;
+    this._maxAllowedOpeningShield = this.openingShield;
     this.maxNitro = Math.round((car?.stats?.nitroCap || 100) * cb.nitroMult);
     this.nitro = Math.round(this.maxNitro * 0.5);
 
@@ -910,13 +912,13 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.race([Promise.all([assets.loadAnchors(), Promise.all([modelLoader.preloadLoadout(eqPre, preBossId), modelLoader.preload('pickups', 'pk_magnet').catch(() => {}), modelLoader.preload('pickups', 'pk_nitro').catch(() => {}), modelLoader.preload('pickups', 'pk_crate').catch(() => {})]), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 2600))]);
+    /* v552_safe_start */ try { await Promise.race([Promise.all([assets.loadAnchors(), Promise.all([modelLoader.preloadLoadout(eqPre, preBossId), modelLoader.preload('pickups', 'pk_magnet').catch(() => {}), modelLoader.preload('pickups', 'pk_nitro').catch(() => {}), modelLoader.preload('pickups', 'pk_crate').catch(() => {})]), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 2600))]); } catch (preErr) { console.warn('[Game3D] preload fallback:', preErr); }
     this._clearEntities();
     this.resize();
 
-    this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
-    applyBiomeEnvMap(this.renderer, this.scene, chapterNum);
-    this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum)); this.weather?.setBiome(resolveBiomeEnvKey(chapterNum));
+    try { this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); } catch {}
+    try { applyBiomeEnvMap(this.renderer, this.scene, chapterNum); } catch {}
+    try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum)); } catch {} this.weather?.setBiome(resolveBiomeEnvKey(chapterNum));
     this._syncHeadlightBeamsForChapter(chapterNum);
     this._setupPlayerFromState(playerState);
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
@@ -973,14 +975,14 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
-    await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, null), this.road.preloadChapterAssets(1)]), new Promise((r) => setTimeout(r, 2200))]);
+    /* v552_safe_start */ try { await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, null), this.road.preloadChapterAssets(1)]), new Promise((r) => setTimeout(r, 2200))]); } catch (preErr) { console.warn('[Game3D] preload fallback:', preErr); }
     this._clearEntities();
     this.resize();
 
-    this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    try { this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); } catch {}
     if (this.rimLight) this.rimLight.intensity = Math.max(1.85, this.rimLight.intensity || 0);
-    applyBiomeEnvMap(this.renderer, this.scene, 1);
-    this.postFx?.setBiomeTint(resolveBiomeEnvKey(1)); this.weather?.setBiome(resolveBiomeEnvKey(1));
+    try { applyBiomeEnvMap(this.renderer, this.scene, 1); } catch {}
+    try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(1)); } catch {} this.weather?.setBiome(resolveBiomeEnvKey(1));
     this._syncHeadlightBeamsForChapter(1);
     this._setupPlayerFromState(playerState);
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
@@ -1191,6 +1193,7 @@ export class Game3D {
     const dmgScale = Math.max(1, priDmg / 16);
     const offenseMult = 1 + (this.loadout.cmdTree.offense || 0) * 0.10 + (this.loadout.cmdStrikeLv - 1) * 0.04;
     const totalDmg = Math.round((cmd.ultimateBaseDamage || 240) * dmgScale * offenseMult * (cmd.passive?.ultDmgMult || 1) * (this.loadout?.cardBuffs?.ultMult || 1));
+    if (this.dmgBreakdown) this.dmgBreakdown.special = (this.dmgBreakdown.special || 0) + totalDmg;
 
     // Decisions 13 & 14: 4-Second Extended Cinematic Transformation Mode (Kronos passive extends +20%!)
     const durMult = (cmd.passive?.ultDurationMult || 1.0) * (1 + (this.loadout.cmdTree.duration_range || 0) * 0.08) * (this.chipBuffs?.ultDurMult || 1.0);
@@ -1642,7 +1645,7 @@ export class Game3D {
   _recordDmg(sourceKey, amount) {
     if (!this.dmgBreakdown || !amount || amount <= 0) return;
     const k = (sourceKey === 'side' || sourceKey === 'drone' || sourceKey === 'special') ? sourceKey : 'primary';
-    this.dmgBreakdown[k] = (this.dmgBreakdown[k] || 0) + Math.round(amount);
+    const effK = (k === 'drone' && !this.loadout?.drone) ? 'primary' : k; this.dmgBreakdown[effK] = (this.dmgBreakdown[effK] || 0) + Math.round(amount);
   }
 
   _capBossHit(partMaxHp, rawDmg) {
@@ -1818,6 +1821,8 @@ export class Game3D {
   applyRevive(shieldRatio = 0.5) {
     this.revivedOnce = true;
     this.hp = Math.max(20, Math.round(this.maxHp * shieldRatio));
+    this._maxAllowedHp = this.hp;
+    this._maxAllowedOpeningShield = 0;
     this.invulnTimer = 2.6;
     this.shieldFlashMs = 220;
     for (const p of this.vfx.projectiles) if (!p.friendly) { p.active = false; p.mesh.visible = false; }
@@ -2811,7 +2816,7 @@ export class Game3D {
   _emitHud() {
     if (!this.onHudTick) return;
     this.onHudTick({
-      hp: Math.min(this.maxHp, this.hp), maxHp: this.maxHp, openingShield: this.openingShield,
+      hp: (() => { if (!this.isPrologue && this._maxAllowedHp != null && this.hp > this._maxAllowedHp) this.hp = this._maxAllowedHp; if (!this.isPrologue && this._maxAllowedOpeningShield != null && this.openingShield > this._maxAllowedOpeningShield) this.openingShield = this._maxAllowedOpeningShield; return Math.min(this.maxHp, this.hp); })(), maxHp: this.maxHp, openingShield: this.openingShield,
       lowHp: !this.isPrologue && this.hp > 0 && (this.hp / Math.max(1, this.maxHp)) < 0.28,
       nitro: this.nitro, maxNitro: this.maxNitro, nitroActive: this.nitroActive,
       ultProgress: this.ultRequiredSec > 0 ? Math.min(1, this.ultChargeSec / this.ultRequiredSec) : 0,
@@ -2959,7 +2964,7 @@ export class Game3D {
 
     // 2. Prologue Countdown & Dramatic Boss Ult Showcase
     if (this.isPrologue && !inBulletTime) {
-      this.prologueTimer -= dt;
+      /* v552_prologue_boss_hold */ if (this.boss?.active) { this.prologueBossElapsed = (this.prologueBossElapsed || 0) + dt; if (this.prologueBossElapsed < 8.5 && this.prologueTimer < 2.2) this.prologueTimer = 2.2; else this.prologueTimer -= dt; } else { this.prologueTimer -= dt; }
       if (this.boss?.active && this.ultReady) {
         this.prologueBossElapsed += dt;
         if (this.prologueBossElapsed > 5.5) this.triggerUltimate();
@@ -3195,7 +3200,7 @@ export class Game3D {
           audio.playUpgrade();
         }
         // Spawn 2 Ally Rescue Missions cleanly spaced across regular campaign stages!
-        if (this.rescuesSpawned < 2 && prog > 0.16 && prog < 0.80 && !this.enemies.some((en) => en.active && en.rescue) && (performance.now() - (this._lastRescueAt || 0)) > 18000) {
+        if (this.rescuesSpawned < 2 && prog > 0.14 && prog < 0.66 && !this.enemies.some((en) => en.active && en.rescue) && (performance.now() - (this._lastRescueAt || 0)) > 18000) {
           this.rescueSpawnTimer -= eDt;
           if (this.rescueSpawnTimer <= 0) {
             this.rescueSpawnTimer = 26;
@@ -5190,6 +5195,8 @@ export class Game3D {
       dmg -= abs;
     }
     if (dmg > 0) { this.hp = Math.max(0, this.hp - dmg); this.damageTaken += dmg; }
+    this._maxAllowedHp = Math.min(this._maxAllowedHp ?? this.maxHp, this.hp);
+    this._maxAllowedOpeningShield = Math.min(this._maxAllowedOpeningShield ?? this.openingShield, this.openingShield);
     // v3.8.0: 6 Active Reactive Shield Systems!
     const ap = this.armorProfile;
     const isArSh = document.documentElement.lang !== 'en';

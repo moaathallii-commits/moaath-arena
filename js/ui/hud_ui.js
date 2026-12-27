@@ -443,7 +443,8 @@ export class HudUI {
     const isAr = getLang() !== 'en';
     const victory = !isEndless && Boolean(runRes.victory);
     if (!isRefresh && runRes && !runRes._cwRecorded) { runRes._cwRecorded = true; recordClanWarRun(runRes, api.getTrustedNowMs ? api.getTrustedNowMs() : Date.now()); }
-    const stars = victory ? Math.max(1, Math.min(3, Number(runRes.stars || 2))) : 0;
+    const _mCnt = runRes.medals ? Object.values(runRes.medals).filter(Boolean).length : 0;
+    const stars = victory ? Math.max(1, Math.min(3, Math.max(Number(runRes.stars || 0), _mCnt >= 3 ? 3 : (_mCnt >= 2 ? 2 : 1)))) : 0;
 
     const titleEl = document.getElementById('result-title');
     const starsEl = document.getElementById('result-stars-row');
@@ -525,7 +526,7 @@ export class HudUI {
           <strong class="gold"><span dir="ltr">+${fmtNum(clearBonus)}</span> ${t('coinUnit')}</strong>
         </div>` : ''}
         <div class="res-row">
-          <span>${(victory || isEndless) ? t('roadCoins') : t('fairConsolation')}</span>
+          <span>${victory ? t('roadCoins') : (isEndless ? (isAr ? 'عملات الطريق (احتفاظ 25%)' : 'Road Coins (25% Kept)') : `${t('fairConsolation')} (25%)`)}</span>
           <strong class="gold"><span dir="ltr">+${fmtNum(roadAwarded)}</span> ${t('coinUnit')}</strong>
         </div>
         ${bossBonus > 0 ? `

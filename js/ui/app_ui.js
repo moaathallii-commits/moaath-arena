@@ -647,11 +647,11 @@ export class AppUI {
       const endBossCoins = endBk > 0 ? Math.round(endBk * 50 + 15 * ((endBk * (endBk - 1)) / 2)) : 0;
       const optimistic = {
         stageClearBonus: kmBonus,
-        roadAwarded: collected,
+        roadAwarded: Math.floor(collected * Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25)),
         firstBossBonus: endBossCoins,
         mythicShardsGain: Math.min(4, endBk),
         xpEarned: Math.min(75, 10 + Math.floor(Number(runRes.meters || 0) / 1000) * 8),
-        totalEarned: kmBonus + collected + endBossCoins
+        totalEarned: kmBonus + Math.floor(collected * Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25)) + endBossCoins
       };
       this.hud.showResult(runRes, optimistic, false);
       api.submitRun(runRes).then((srvRes) => {
@@ -1002,14 +1002,21 @@ export class AppUI {
       const sub = (((runRes.stage || 1) - 1) % STAGES_PER_CHAPTER) + 1;
       const dCfgEnd = getDifficultyConfig(runRes.difficulty || this.selectedDifficulty);
       if (runRes.victory) recordDifficultyClear(runRes.stage || stageNum, dCfgEnd.id);
-      const baseClear = runRes.victory ? Math.round(12 + (ch - 1) * 6 + (sub - 1) * 1.5) : 0;
-      const stageClearBonus = Math.round(baseClear * (dCfgEnd.coinMult || 1));
+      const maxReachedCh = Math.ceil(Math.max(1, Number(api.player?.campaignStage || 1)) / STAGES_PER_CHAPTER);
+      const farmMult = (dCfgEnd.id === 'normal' && ch < maxReachedCh - 2) ? 0.50 : 1.0;
+      const isFirstClear = Boolean(runRes.victory && (runRes.stage || stageNum) >= Math.max(1, Number(api.player?.campaignStage || 1)));
+      const cmdDefEnd = IE_REGISTRY.getCommanderSafe?.(api.player?.equipped?.commander || 'cmd_01_tariq');
+      const tacticsRk = Number(api.player?.commanders?.[api.player?.equipped?.commander || 'cmd_01_tariq']?.tree?.tactics || 0);
+      const coinMult = (cmdDefEnd?.passive?.coinsMult || 1.0) * (1 + tacticsRk * 0.06);
+      const baseClear = runRes.victory ? Math.round((24 + (ch - 1) * 8 + (sub - 1) * 2) * (dCfgEnd.coinMult || 1) * (isFirstClear ? 2.0 : 1.0)) : 0;
+      const stageClearBonus = Math.round(baseClear * coinMult);
       const maxRoadCap = Math.round((22 + ch * 14) * (dCfgEnd.coinMult || 1));
-      const collected = Math.min(maxRoadCap, (runRes.roadCoins || 0) + (runRes.nearMissCoins || 0));
+      const collected = Math.min(maxRoadCap, (runRes.roadCoins || 0) + Math.min(runRes.nearMissCoins || 0, 20));
       const keepRatio = Number(IE_REGISTRY.liveConfig?.defeat_keep_coins_ratio ?? 0.25);
-      const roadAwarded = runRes.victory ? collected : Math.floor(collected * keepRatio);
+      const roadBase = runRes.victory ? Math.round(collected * farmMult) : Math.floor(collected * keepRatio * farmMult);
+      const roadAwarded = Math.round(roadBase * coinMult);
       const firstBossBonus = (runRes.victory && runRes.bossDefeated && runRes.bossId && !api.player?.firstBossKills?.[runRes.bossId])
-        ? (55 + (ch - 1) * 15)
+        ? (120 + (ch - 1) * 45)
         : 0;
       let medalBonus = 0;
       if (runRes.victory && runRes.medals) {
@@ -1039,8 +1046,15 @@ export class AppUI {
     try {
       await this.game.startStage(stageNum, api.player, runId, this.selectedDifficulty || 'normal');
       this.hud.show();
+    } catch (stageErr) {
+      console.error('[UI] launchStage recovery:', stageErr);
+      try { this.game.stop(); } catch {}
+      try { this.hud.hide(); } catch {}
+      document.getElementById('game-stage')?.classList.add('hidden');
+      document.getElementById('shell-ui')?.classList.remove('hidden');
+      this._showToast?.(document.documentElement.lang === 'en' ? 'Arena load interrupted — please tap Launch again.' : 'تعذّر تجهيز الساحة مؤقتاً — أعد المحاولة الآن.');
     } finally {
-      this._hideArenaCurtain();
+      this._hideArenaCurtain(true);
       resetLaunchBtn();
     }
   }

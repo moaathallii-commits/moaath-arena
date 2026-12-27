@@ -1143,16 +1143,42 @@ html, body {
 .v540-hand { display: inline-block; animation: v540SwipeHand 1.1s ease-in-out infinite alternate; }
 @keyframes v540SwipeHand { 0% { transform: translateX(-6px); } 100% { transform: translateX(6px); } }
 
-/* v551_prologue_skip_fix: Ensure Skip button is always tappable above any HUD overlay */
+
+/* v552_ui_polish_pack: Fixed Prologue Skip Bar + Clean Settings Row + Calm Lv.1 Lobby */
 #hud-prologue-bar {
-  position: relative;
-  z-index: 120 !important;
+  position: fixed !important;
+  top: max(48px, env(safe-area-inset-top, 48px)) !important;
+  left: 10px !important;
+  right: 10px !important;
+  z-index: 125 !important;
   pointer-events: auto !important;
 }
 #btn-prologue-skip {
   position: relative;
-  z-index: 125 !important;
+  z-index: 130 !important;
   pointer-events: auto !important;
   touch-action: manipulation;
   min-height: 36px;
+}
+#set-bg-dl-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+#set-bg-dl-row #lbl-set-bgdl {
+  flex: 1 1 auto !important;
+  text-align: start !important;
+  font-size: 13px !important;
+  line-height: 1.35 !important;
+}
+#set-bg-dl-row #btn-set-bgdl {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+/* إخفاء شريط تحميل الأصول بالخلفية من اللوبي الرئيسي (يبقى نظيفاً داخل الإعدادات) */
+#bg-asset-bar, #home-streamer-bar, .bg-dl-banner, .streamer-progress-banner {
+  display: none !important;
 }

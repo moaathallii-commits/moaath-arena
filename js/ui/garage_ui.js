@@ -77,6 +77,7 @@ export class GarageUI {
     this.renderGrid();
     if (this.previewRenderer) {
       this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride(), this.slot);
+        if (['primary','side','drone'].includes(this.slot) && (performance.now() - (this._lastSfxPrevAt || 0) > 480)) { this._lastSfxPrevAt = performance.now(); const _sel = IE_REGISTRY.items.get(this.selectedId); if (_sel) audio.previewWeaponAudio?.(_sel.id, _sel.vfxFamily || 'ballistic', this.slot); }
     }
   }
 
@@ -94,6 +95,7 @@ export class GarageUI {
     this.renderDock();
     if (this.previewRenderer) {
       this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride(), this.slot);
+        if (['primary','side','drone'].includes(this.slot) && (performance.now() - (this._lastSfxPrevAt || 0) > 480)) { this._lastSfxPrevAt = performance.now(); const _sel = IE_REGISTRY.items.get(this.selectedId); if (_sel) audio.previewWeaponAudio?.(_sel.id, _sel.vfxFamily || 'ballistic', this.slot); }
     }
   }
 
@@ -522,7 +524,7 @@ export class GarageUI {
             }
           </div>
           <div class="tile-art" style="background:radial-gradient(circle at 50% 45%,#13203d 0%,#080f1f 100%)">
-            <img src="${it.asset}" alt="${localizeName(it)}" loading="${idx < 18 ? 'eager' : 'lazy'}" decoding="async" style="opacity:0;transition:opacity .18s ease" onload="this.style.opacity=1" onerror="this.style.opacity=1" />
+            <img src="${it.asset}" alt="${localizeName(it)}" loading="eager" decoding="async" style="opacity:1" onerror="this.style.opacity=1" />
           </div>
           <div class="tile-foot">
             <div class="tile-name">${localizeName(it)}</div>
