@@ -1120,6 +1120,23 @@ class AudioEngine {
     this._playVoiceFile(`radio_${cue}.mp3`, { priority, lockMs: 1700, delayMs: 45, volume: 1.0 });
   }
 
+  playRadioCue(cue = 'overcharge') {
+    if (!this.radioEnabled || !this.sfxEnabled || this.appInBackground) return;
+    const valid = ['overcharge', 'boss_incoming', 'boss_enrage', 'low_shield', 'turret_down', 'victory'];
+    if (!valid.includes(cue)) return;
+    const now = performance.now();
+    if (cue === 'low_shield') {
+      if (now - (this._lastLowShieldRadioAt || 0) < 22000) return;
+      this._lastLowShieldRadioAt = now;
+    } else if (now - (this._lastRadioAt || 0) < 1600 && cue !== 'victory') {
+      return;
+    }
+    this._lastRadioAt = now;
+    this._playRadioSquelch(false);
+    const priority = cue === 'boss_incoming' || cue === 'boss_enrage' || cue === 'victory' || cue === 'turret_down';
+    this._playVoiceFile(`radio_${cue}.mp3`, { priority, lockMs: 1700, delayMs: 45, volume: 1.0 });
+  }
+
   speakCommander(cue = '') {
     if (cue) this.playRadioCue(cue);
   }
