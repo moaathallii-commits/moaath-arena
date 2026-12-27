@@ -23,6 +23,18 @@ const AUDIO_BASE_FILES = {
   wpn_sonic:        ['assets/audio/sfx_wpn_08_sonic.mp3'],
   wpn_void:         ['assets/audio/sfx_wpn_09_void.mp3'],
   wpn_cosmic_omega: ['assets/audio/sfx_wpn_10_cosmic_omega.mp3'],
+  wpn_side_missile: ['assets/audio/sfx_wpn_side_missile.mp3', 'assets/audio/sfx_missile.mp3'],
+  wpn_solar_saw:    ['assets/audio/sfx_wpn_solar_saw.mp3', 'assets/audio/sfx_wpn_02_incendiary.mp3'],
+  wpn_neon_slicer:  ['assets/audio/sfx_wpn_neon_slicer.mp3', 'assets/audio/sfx_wpn_04_volt.mp3'],
+  wpn_drone_pulse:  ['assets/audio/sfx_wpn_drone_pulse.mp3', 'assets/audio/sfx_wpn_05_laser.mp3'],
+  imp_metal:        ['assets/audio/sfx_imp_metal.mp3', 'assets/audio/sfx_hit.mp3'],
+  imp_cryo:         ['assets/audio/sfx_imp_cryo.mp3', 'assets/audio/sfx_hit.mp3'],
+  imp_magma:        ['assets/audio/sfx_imp_magma.mp3', 'assets/audio/sfx_hit.mp3'],
+  imp_volt:         ['assets/audio/sfx_imp_volt.mp3', 'assets/audio/sfx_hit.mp3'],
+  imp_acid:         ['assets/audio/sfx_imp_acid.mp3', 'assets/audio/sfx_hit.mp3'],
+  imp_plasma:       ['assets/audio/sfx_imp_plasma.mp3', 'assets/audio/sfx_hit.mp3'],
+  imp_void:         ['assets/audio/sfx_imp_void.mp3', 'assets/audio/sfx_hit.mp3'],
+  imp_crit:         ['assets/audio/sfx_imp_crit.mp3', 'assets/audio/sfx_hit.mp3'],
   eng_std:          ['assets/audio/sfx_engine_std.mp3'],
   eng_vip:          ['assets/audio/sfx_engine_vip.mp3'],
   eng_leg:          ['assets/audio/sfx_engine_leg.mp3'],
@@ -305,246 +317,112 @@ class AudioEngine {
     return 'ballistic';
   }
 
-  _playUniqueWeaponFireDSP(weaponId = '', fam = 'ballistic', slot = 'primary', variant = '') {
-    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const id = String(weaponId || `${slot}_${fam}`);
-    const h = this._hashStr(id);
-    const toneScale = 0.80 + ((h % 45) / 100);
-    const effFam = variant || this._resolveImpactFamily(fam, id);
-    const volBase = slot === 'drone' ? 0.085 : (slot === 'side' ? 0.13 : 0.15);
-
+  /** v5.3.1 Pure AAA Studio Sample Player (Zero Synth Oscillators — Natural EQ Nuance Only) */
+  _playStudioSfx(key, { volume = 0.55, rate = 1.0, jitter = 0.03, eqFreq = 0, eqGainDb = 0 } = {}) {
+    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return false;
+    const buf = this.buffers.get(key);
+    if (!buf) return false;
     try {
-      const osc = ctx.createOscillator();
-      const flt = ctx.createBiquadFilter();
-      const g = ctx.createGain();
-      let dur = 0.085;
-
-      if (id === 'wpn_pri_myth_01') {
-        if (variant === 'magma') {
-          osc.type = 'sawtooth';
-          osc.frequency.setValueAtTime(175, now);
-          osc.frequency.exponentialRampToValueAtTime(48, now + 0.11);
-          flt.type = 'lowpass'; flt.frequency.setValueAtTime(980, now);
-          dur = 0.115;
-          this._playSubThump(125, 42, 0.08, 0.19);
-        } else {
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(1680, now);
-          osc.frequency.exponentialRampToValueAtTime(620, now + 0.09);
-          flt.type = 'bandpass'; flt.frequency.setValueAtTime(2200, now); flt.Q.value = 3.2;
-          dur = 0.095;
-        }
-      } else if (id === 'wpn_pri_myth_03') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(1950, now);
-        osc.frequency.exponentialRampToValueAtTime(190, now + 0.10);
-        flt.type = 'bandpass'; flt.frequency.setValueAtTime(2400, now); flt.Q.value = 2.6;
-        dur = 0.105;
-        this._playSubThump(145, 50, 0.06, 0.16);
-      } else if (id === 'wpn_pri_myth_04') {
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(340, now);
-        osc.frequency.exponentialRampToValueAtTime(740, now + 0.045);
-        osc.frequency.exponentialRampToValueAtTime(210, now + 0.10);
-        flt.type = 'bandpass'; flt.frequency.setValueAtTime(1150, now); flt.Q.value = 4.5;
-        dur = 0.105;
-      } else if (id === 'wpn_pri_myth_05') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(980, now + 0.055);
-        osc.frequency.exponentialRampToValueAtTime(260, now + 0.12);
-        flt.type = 'bandpass'; flt.frequency.setValueAtTime(1650, now); flt.Q.value = 3.6;
-        dur = 0.125;
-        this._playSubThump(110, 44, 0.075, 0.18);
-      } else if (id === 'wpn_pri_myth_02') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(62, now + 0.15);
-        flt.type = 'lowpass'; flt.frequency.setValueAtTime(1200, now);
-        dur = 0.155;
-        this._playSubThump(92, 28, 0.13, 0.24);
-      } else if (id === 'wpn_side_myth_03') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(1540, now);
-        osc.frequency.exponentialRampToValueAtTime(520, now + 0.07);
-        flt.type = 'highpass'; flt.frequency.setValueAtTime(700, now);
-        dur = 0.075;
-      } else if (id === 'wpn_side_myth_04') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1120, now);
-        osc.frequency.exponentialRampToValueAtTime(1780, now + 0.05);
-        osc.frequency.exponentialRampToValueAtTime(680, now + 0.11);
-        flt.type = 'bandpass'; flt.frequency.setValueAtTime(1900, now); flt.Q.value = 2.5;
-        dur = 0.11;
-      } else if (id === 'wpn_side_myth_05') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(290, now);
-        osc.frequency.exponentialRampToValueAtTime(72, now + 0.13);
-        flt.type = 'lowpass'; flt.frequency.setValueAtTime(860, now);
-        dur = 0.135;
-        this._playSubThump(100, 36, 0.09, 0.18);
-      } else if (id === 'wpn_side_myth_02') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(840, now);
-        osc.frequency.exponentialRampToValueAtTime(320, now + 0.11);
-        flt.type = 'bandpass'; flt.frequency.setValueAtTime(1400, now); flt.Q.value = 2.4;
-        dur = 0.115;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const r = Math.max(0.65, Math.min(1.45, rate * (1 + (Math.random() * 2 - 1) * jitter)));
+      src.playbackRate.value = r;
+      const g = this.ctx.createGain();
+      g.gain.value = Math.max(0, Math.min(1.15, volume));
+      if (eqFreq > 0 && Math.abs(eqGainDb) >= 0.5) {
+        const eq = this.ctx.createBiquadFilter();
+        eq.type = 'peaking';
+        eq.frequency.value = eqFreq;
+        eq.Q.value = 1.1;
+        eq.gain.value = eqGainDb;
+        src.connect(eq);
+        eq.connect(g);
       } else {
-        const waves = ['sawtooth', 'triangle', 'square', 'sine'];
-        const famBase = {
-          ballistic: [260, 82, 'lowpass', 1200, 0.068],
-          incendiary: [210, 62, 'lowpass', 960, 0.095],
-          cryo: [1380, 560, 'bandpass', 2100, 0.082],
-          volt: [1520, 290, 'bandpass', 2200, 0.080],
-          laser: [1780, 920, 'highpass', 950, 0.072],
-          plasma: [690, 240, 'bandpass', 1450, 0.090],
-          bio_acid: [380, 620, 'bandpass', 1050, 0.088],
-          sonic: [460, 220, 'bandpass', 900, 0.100],
-          void: [310, 68, 'lowpass', 820, 0.115],
-          cosmic_omega: [920, 190, 'bandpass', 1800, 0.110]
-        }[effFam] || [320, 95, 'lowpass', 1300, 0.075];
-
-        osc.type = waves[(h >>> 3) % waves.length];
-        osc.frequency.setValueAtTime(famBase[0] * toneScale, now);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(35, famBase[1] * toneScale), now + famBase[4]);
-        flt.type = famBase[2];
-        flt.frequency.setValueAtTime(famBase[3] * (0.85 + ((h >>> 7) % 35) / 100), now);
-        flt.Q.value = 1.4 + ((h >>> 11) % 30) / 10;
-        dur = famBase[4];
+        src.connect(g);
       }
-
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(volBase, now + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(flt);
-      flt.connect(g);
       g.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + dur + 0.015);
-    } catch {}
+      src.start(0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  _resolveWeaponFireStem(weaponId = '', fam = 'ballistic', slot = 'primary', variant = '') {
+    const id = String(weaponId || '').toLowerCase();
+    if (id === 'wpn_pri_myth_01') return variant === 'magma' ? 'wpn_incendiary' : 'wpn_cryo';
+    if (id === 'wpn_pri_myth_05' || id === 'wpn_side_myth_02') return 'wpn_solar_saw';
+    if (id === 'wpn_side_myth_03') return 'wpn_neon_slicer';
+    if (id === 'wpn_pri_myth_02' || id === 'wpn_side_myth_05') return 'wpn_void';
+    if (id === 'wpn_pri_myth_03' || id === 'wpn_side_myth_01') return 'wpn_volt';
+    if (id === 'wpn_pri_myth_04') return 'wpn_bio_acid';
+    if (id === 'wpn_side_myth_04') return 'wpn_cryo';
+    if (slot === 'drone') {
+      if (id === 'drn_myth_02') return 'wpn_cryo';
+      if (id === 'drn_myth_04') return 'wpn_incendiary';
+      if (id === 'drn_myth_05') return 'wpn_cosmic_omega';
+      if (id === 'drn_myth_01') return 'wpn_volt';
+      if (id === 'drn_myth_03') return 'wpn_plasma';
+      return 'wpn_drone_pulse';
+    }
+    if (slot === 'side') {
+      const f = this._resolveImpactFamily(fam, id);
+      if (f && f !== 'ballistic' && this.buffers.has(`wpn_${f}`)) return `wpn_${f}`;
+      return 'wpn_side_missile';
+    }
+    const f = variant === 'magma' ? 'incendiary' : (variant === 'cryo' ? 'cryo' : this._resolveImpactFamily(fam, id));
+    const cand = `wpn_${f}`;
+    return this.buffers.has(cand) ? cand : 'wpn_ballistic';
+  }
+
+  _playUniqueWeaponFireDSP() {
+    // v5.3.1: Purged raw synth oscillators — replaced by pure studio sample playback.
   }
 
   playProjectileImpact(familyHint = 'ballistic', { armored = false, boss = false, crit = false, weaponId = '' } = {}) {
-    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
+    if (!this.sfxEnabled || this.appInBackground) return;
     const tNow = performance.now();
     if (tNow - (this._lastImpactAt || 0) < 58) return;
     this._lastImpactAt = tNow;
-
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
     const fam = this._resolveImpactFamily(familyHint, weaponId);
-    const vol = (boss ? 0.22 : 0.17) * (crit ? 1.24 : 1.0);
-
-    try {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      let dur = 0.068;
-
-      if (fam === 'cryo') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(2600 + Math.random() * 450, now);
-        osc.frequency.exponentialRampToValueAtTime(1150, now + 0.065);
-        dur = 0.070;
-      } else if (fam === 'incendiary') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(210, now);
-        osc.frequency.exponentialRampToValueAtTime(48, now + 0.085);
-        dur = 0.090;
-      } else if (fam === 'volt') {
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(1850, now);
-        osc.frequency.exponentialRampToValueAtTime(420, now + 0.055);
-        dur = 0.060;
-      } else if (fam === 'bio_acid') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(440, now);
-        osc.frequency.exponentialRampToValueAtTime(980, now + 0.055);
-        dur = 0.065;
-      } else if (fam === 'void' || fam === 'cosmic_omega') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(145, now);
-        osc.frequency.exponentialRampToValueAtTime(36, now + 0.10);
-        dur = 0.105;
-      } else if (fam === 'plasma' || fam === 'laser') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(1180, now);
-        osc.frequency.exponentialRampToValueAtTime(280, now + 0.062);
-        dur = 0.066;
-      } else if (fam === 'sonic') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(520, now);
-        osc.frequency.exponentialRampToValueAtTime(210, now + 0.085);
-        dur = 0.090;
-      } else {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(armored || boss ? 760 : 320, now);
-        osc.frequency.exponentialRampToValueAtTime(armored || boss ? 290 : 95, now + 0.055);
-        dur = 0.060;
-      }
-
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(vol, now + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(g);
-      g.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + dur + 0.012);
-
-      const nBuf = this._ensureNoiseBuffer();
-      if (nBuf) {
-        const nSrc = ctx.createBufferSource();
-        nSrc.buffer = nBuf;
-        const flt = ctx.createBiquadFilter();
-        flt.type = fam === 'incendiary' || fam === 'void' ? 'lowpass' : 'bandpass';
-        flt.frequency.setValueAtTime(
-          fam === 'cryo' ? 4200 : fam === 'volt' ? 3100 : fam === 'bio_acid' ? 1900 : fam === 'incendiary' ? 950 : 1600,
-          now
-        );
-        flt.Q.value = fam === 'cryo' || fam === 'volt' ? 2.4 : 1.2;
-        const ng = ctx.createGain();
-        const nDur = fam === 'bio_acid' || fam === 'incendiary' ? 0.085 : 0.048;
-        ng.gain.setValueAtTime(0.001, now);
-        ng.gain.linearRampToValueAtTime(vol * 0.62, now + 0.005);
-        ng.gain.exponentialRampToValueAtTime(0.001, now + nDur);
-        nSrc.connect(flt);
-        flt.connect(ng);
-        ng.connect(this.sfxGain);
-        nSrc.start(now);
-        nSrc.stop(now + nDur + 0.01);
-      }
-
-      if (crit || boss) {
-        const pOsc = ctx.createOscillator();
-        const pg = ctx.createGain();
-        pOsc.type = 'sine';
-        pOsc.frequency.setValueAtTime(crit ? 2280 : 1080, now);
-        pOsc.frequency.exponentialRampToValueAtTime(crit ? 1420 : 620, now + 0.055);
-        pg.gain.setValueAtTime(0.001, now);
-        pg.gain.linearRampToValueAtTime(crit ? 0.12 : 0.08, now + 0.004);
-        pg.gain.exponentialRampToValueAtTime(0.001, now + 0.060);
-        pOsc.connect(pg);
-        pg.connect(this.sfxGain);
-        pOsc.start(now);
-        pOsc.stop(now + 0.068);
-      }
-    } catch {}
+    const impMap = {
+      cryo: 'imp_cryo',
+      incendiary: 'imp_magma',
+      volt: 'imp_volt',
+      bio_acid: 'imp_acid',
+      plasma: 'imp_plasma',
+      laser: 'imp_plasma',
+      sonic: 'imp_plasma',
+      void: 'imp_void',
+      cosmic_omega: 'imp_void',
+      ballistic: 'imp_metal'
+    };
+    const stem = impMap[fam] || 'imp_metal';
+    const vol = (boss ? 0.44 : 0.34) * (crit ? 1.15 : 1.0);
+    const rate = boss ? 0.94 : 1.02;
+    if (!this._playStudioSfx(stem, { volume: vol, rate, jitter: 0.06 })) {
+      this._playSfx('hit', 0.24, rate, 0.06);
+    }
+    if (crit) {
+      this._playStudioSfx('imp_crit', { volume: 0.36, rate: 1.04, jitter: 0.04 });
+    } else if ((boss || armored) && stem !== 'imp_metal') {
+      this._playStudioSfx('imp_metal', { volume: 0.22, rate: 0.90, jitter: 0.05 });
+    }
   }
 
   previewWeaponAudio(weaponId = '', fam = 'ballistic', slot = 'primary') {
     this.unlock();
     if (weaponId === 'wpn_pri_myth_01') {
-      this._playUniqueWeaponFireDSP(weaponId, 'cryo', slot, 'cryo');
-      setTimeout(() => this.playProjectileImpact('cryo', { weaponId, crit: true }), 160);
-      setTimeout(() => this._playUniqueWeaponFireDSP(weaponId, 'incendiary', slot, 'magma'), 340);
-      setTimeout(() => this.playProjectileImpact('incendiary', { weaponId, crit: true }), 500);
+      this.playShot(1, 'cryo', 'balanced', 1, weaponId, 'cryo');
+      setTimeout(() => this.playProjectileImpact('cryo', { weaponId, crit: true }), 185);
+      setTimeout(() => this.playShot(1, 'incendiary', 'balanced', 1, weaponId, 'magma'), 420);
+      setTimeout(() => this.playProjectileImpact('incendiary', { weaponId, crit: true }), 605);
       return;
     }
     if (slot === 'side') this.playSideShot(weaponId, fam);
     else if (slot === 'drone') this.playDroneShot(weaponId, fam);
     else this.playShot(1, fam, 'balanced', 1, weaponId);
-    setTimeout(() => this.playProjectileImpact(fam, { weaponId, crit: true }), 175);
+    setTimeout(() => this.playProjectileImpact(fam, { weaponId, crit: true }), 190);
   }
 
   playDroneShot(weaponId = '', familyId = 'volt') {
@@ -552,7 +430,11 @@ class AudioEngine {
     const tNow = performance.now();
     if (tNow - (this._lastDroneShotAt || 0) < 135) return;
     this._lastDroneShotAt = tNow;
-    this._playUniqueWeaponFireDSP(weaponId || 'drn_std', familyId || 'volt', 'drone');
+    const idSeed = weaponId || 'drn_std';
+    const stem = this._resolveWeaponFireStem(idSeed, familyId, 'drone');
+    const h = this._hashStr(idSeed);
+    const rate = (stem === 'wpn_drone_pulse' ? 0.96 : 1.14) + ((h % 12) / 100);
+    this._playStudioSfx(stem, { volume: 0.25, rate, jitter: 0.04 });
   }
 
   setMusicEnabled(flag) {
@@ -824,110 +706,40 @@ class AudioEngine {
 
   playClick() { this._playSfx('click', 0.45, 1.0, 0.04); }
 
-  _playWeaponSignatureLayer(fam = 'ballistic', cadence = 'balanced', evoRank = 0) {
-    if (!this.sfxEnabled || this.appInBackground || !this.ctx || !this.sfxGain) return;
-    try {
-      const now = this.ctx.currentTime;
-      const evoPitch = 1 + Math.min(5, Math.max(0, Number(evoRank) || 0)) * 0.025;
-      const heavyBoost = (cadence === 'heavy' || cadence === 'sniper') ? 1.25 : 1.0;
-      const osc = this.ctx.createOscillator();
-      const g = this.ctx.createGain();
-      let dur = 0.058;
-      let peak = 0.062 * heavyBoost;
-      if (fam === 'ballistic') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(195 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(58, now + 0.048);
-        dur = 0.052; peak = 0.072 * heavyBoost;
-      } else if (fam === 'incendiary') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(240 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(92, now + 0.075);
-        dur = 0.078; peak = 0.055 * heavyBoost;
-      } else if (fam === 'cryo') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(1520 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(2180 * evoPitch, now + 0.065);
-        dur = 0.068; peak = 0.048 * heavyBoost;
-      } else if (fam === 'volt') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(940 * evoPitch, now);
-        osc.frequency.setValueAtTime(1680 * evoPitch, now + 0.018);
-        osc.frequency.exponentialRampToValueAtTime(420, now + 0.062);
-        dur = 0.066; peak = 0.056 * heavyBoost;
-      } else if (fam === 'laser') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(760 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(540 * evoPitch, now + 0.075);
-        dur = 0.080; peak = 0.045;
-      } else if (fam === 'plasma') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(480 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(210 * evoPitch, now + 0.072);
-        dur = 0.076; peak = 0.062 * heavyBoost;
-      } else if (fam === 'bio_acid') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(540 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(185, now + 0.072);
-        dur = 0.076; peak = 0.058 * heavyBoost;
-      } else if (fam === 'sonic') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(165 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(44, now + 0.088);
-        dur = 0.092; peak = 0.095 * heavyBoost;
-      } else if (fam === 'void') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(220 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(86, now + 0.085);
-        dur = 0.090; peak = 0.080 * heavyBoost;
-      } else {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(660 * evoPitch, now);
-        osc.frequency.exponentialRampToValueAtTime(990 * evoPitch, now + 0.078);
-        dur = 0.082; peak = 0.062 * heavyBoost;
-      }
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(Math.min(0.12, peak), now + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      osc.connect(g);
-      g.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + dur + 0.01);
-    } catch {}
+  _playWeaponSignatureLayer() {
+    // v5.3.1: Purged legacy WebAudio synth oscillators in favor of 22 real AAA studio .mp3 stems.
   }
 
   playShot(patternId = 1, familyId = '', cadence = 'balanced', evoRank = 0, weaponId = '', variant = '') {
     if (!this.sfxEnabled || this.appInBackground) return;
     const now = performance.now();
-    if (now - this.lastShotAt < 58) return;
+    if (now - this.lastShotAt < 60) return;
     this.lastShotAt = now;
-    const fam = familyId || 'ballistic';
-    const wKey = `wpn_${fam}`;
-    const idSeed = weaponId || `pat_${patternId}_${fam}`;
+    const idSeed = weaponId || `pat_${patternId}_${familyId || 'ballistic'}`;
+    const stem = this._resolveWeaponFireStem(idSeed, familyId, 'primary', variant);
     const h = this._hashStr(idSeed);
-    const uniqRate = 0.84 + ((h % 34) / 100);
-    if (this.buffers.has(wKey)) {
-      this._playSfx(wKey, cadence === 'heavy' ? 0.34 : 0.25, uniqRate, 0.03);
-    } else {
-      this._playSfx('wpn_ballistic', 0.24, uniqRate, 0.03);
-    }
-    this._playUniqueWeaponFireDSP(idSeed, fam, 'primary', variant);
-    if (cadence === 'heavy' || fam === 'void' || fam === 'cosmic_omega' || fam === 'incendiary') {
-      if (now - (this._lastSubShotAt || 0) > 120) {
-        this._lastSubShotAt = now;
-        this._playSubThump(fam === 'void' ? 88 : 118, 38, 0.075, 0.17);
-      }
+    // Natural studio pitch & subtle EQ nuance per weapon ID (zero artificial synth tone!)
+    const baseRate = cadence === 'heavy' ? 0.92 : (cadence === 'rapid' ? 1.07 : 1.0);
+    const idPitch = baseRate * (0.93 + ((h % 15) / 100));
+    const eqFreq = 350 + ((h >>> 5) % 9) * 320;
+    const eqGainDb = ((h >>> 10) % 2 === 0 ? 2.4 : -1.8);
+    const vol = cadence === 'heavy' ? 0.56 : 0.44;
+    if (!this._playStudioSfx(stem, { volume: vol, rate: idPitch, jitter: 0.035, eqFreq, eqGainDb })) {
+      this._playSfx('wpn_ballistic', 0.40, idPitch, 0.03);
     }
   }
 
   playSideShot(weaponId = '', familyId = '') {
     if (!this.sfxEnabled || this.appInBackground) return;
     const idSeed = weaponId || 'side_default';
+    const stem = this._resolveWeaponFireStem(idSeed, familyId, 'side');
     const h = this._hashStr(idSeed);
-    const rate = 0.86 + ((h % 32) / 100);
-    this._playSfx('missile', 0.28, rate, 0.04);
-    this._playUniqueWeaponFireDSP(idSeed, familyId || this._resolveImpactFamily('', idSeed), 'side');
-    this._playSubThump(128, 48, 0.065, 0.13);
+    const rate = 0.94 + ((h % 14) / 100);
+    this._playStudioSfx(stem, { volume: 0.40, rate, jitter: 0.04 });
+    // Layer tight pneumatic missile whoosh under mythic launchers (non-saw/non-neon)
+    if (stem !== 'wpn_side_missile' && stem !== 'wpn_solar_saw' && stem !== 'wpn_neon_slicer') {
+      this._playStudioSfx('wpn_side_missile', { volume: 0.20, rate: 1.04, jitter: 0.04 });
+    }
   }
   playOvercharge() { this._playSfx('overcharge', 0.94, 1.0, 0.04); this._playSubThump(105, 26, 0.38, 0.46); }
 
@@ -936,7 +748,6 @@ class AudioEngine {
     const now = performance.now();
     if (now - this.lastHitAt < 58) return;
     this.lastHitAt = now;
-    this._playSfx('hit', armored ? 0.22 : 0.16, armored ? 0.82 : 1.06, 0.08);
     this.playProjectileImpact(familyHint, { armored, ...(opts || {}) });
   }
 
@@ -1142,16 +953,20 @@ class AudioEngine {
   }
 
   playAnnouncer(cue = 'streak') {
-    if (!this.radioEnabled) return;
-    if (cue === 'overcharge') return this.playRadioCue('overcharge');
-    if (cue === 'boss') return this.playRadioCue('boss_incoming');
-    if (cue === 'victory') return this.playRadioCue('victory');
-    const valid = ['double', 'streak', 'unstoppable'];
+    // v5.3.1: Restore original powerful "ضربة خارقة!" (ann_overcharge.mp3) + original Boss/Victory/Streak announcer!
+    const valid = ['double', 'streak', 'unstoppable', 'boss', 'overcharge', 'victory'];
     if (!valid.includes(cue)) return;
+    const isComboCue = cue === 'double' || cue === 'streak' || cue === 'unstoppable';
     const now = performance.now();
-    if (now - this.lastAnnouncerAt < 14500) return;
-    this.lastAnnouncerAt = now;
-    this._playVoiceFile(`ann_${cue}.mp3`, { priority: false, lockMs: 1800, delayMs: 0, volume: 0.96 });
+    if (isComboCue && (now - this.lastAnnouncerAt < 14500)) return;
+    if (isComboCue) this.lastAnnouncerAt = now;
+    const priority = cue === 'boss' || cue === 'victory' || cue === 'overcharge';
+    this._playVoiceFile(`ann_${cue}.mp3`, {
+      priority,
+      lockMs: cue === 'boss' ? 3000 : 2100,
+      delayMs: cue === 'boss' ? 180 : 0,
+      volume: 1.0
+    });
   }
 
   speakBoss(bossId = '', phase = 'intro') {
