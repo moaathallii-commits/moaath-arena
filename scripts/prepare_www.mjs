@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 570;
+const MIN_VERSION_CODE = 571;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.7.0';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.7.1';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -272,7 +272,7 @@ function walkAssetsForLite(dir, baseDir) {
     let priority = 3;
     if (relPosix.startsWith('assets/models/') && relPosix.endsWith('.glb')) {
       // v5.1.0 Ultra-Slim Lite APK: ONLY CORE_GLB_KEEP stays inside APK; ALL other models stream progressively & on-demand!
-      if (!CORE_GLB_KEEP.has(relPosix)) {
+      if (!CORE_GLB_KEEP.has(relPosix) && !relPosix.startsWith('assets/models/projectiles/')) {
         externalize = true;
         if (relPosix.includes('_myth_')) priority = 0; // Tiny Draco Sovereign models stream first!
         else if (relPosix.includes('/enemies/') || relPosix.includes('/env_kits/') || relPosix.includes('/raid_bosses/')) priority = 1;
@@ -369,7 +369,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-story-lock-cam3-v570',`,
+  `  engine: 'three-3d-glb-proj-multitouch-v571',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

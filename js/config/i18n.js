@@ -27,7 +27,7 @@ const DICT = {
     qualMedium: 'متوسط',
     qualHigh: 'عالي',
     qualUltra: 'فائق Ultra',
-    replayPrologue: 'إعادة العرض الاستعراضي (25ث)',
+    replayPrologue: 'إعادة العرض الاستعراضي (تفاعلي)',
     prologueBadge: 'عرض أسطوري — سيد التطور الخالد',
     prologueSkip: 'تخطي العرض ⏭',
     prologueIntroMsg: 'قائد أوميغا: جرّب قوة المركبة الأسطورية القصوى قبل بدء رحلتك!',

@@ -161,13 +161,13 @@ class TacticalGuideUI {
         cursor: pointer; backdrop-filter: blur(6px);
       }
       #btn-cam-view-mode {
-        position: fixed; left: 10px; top: 96px; z-index: 75;
+        position: fixed; left: 10px; top: 132px; z-index: 75;
         display: none; align-items: center; gap: 4px;
         padding: 6px 10px; border-radius: 999px;
         background: rgba(15,23,42,0.82); border: 1.5px solid rgba(56,189,248,0.65);
         color: #e0f2fe; font-size: 11.5px; font-weight: 800;
         box-shadow: 0 4px 14px rgba(0,0,0,0.45); cursor: pointer;
-        touch-action: manipulation; user-select: none;
+        touch-action: none; user-select: none;
       }
       #fpv-hitbox-guide {
         position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
@@ -177,6 +177,20 @@ class TacticalGuideUI {
         background: linear-gradient(90deg, rgba(56,189,248,0.08), rgba(56,189,248,0.38), rgba(56,189,248,0.08));
         box-shadow: 0 0 12px rgba(56,189,248,0.55);
       }
+            #prologue-coach-pill {
+        position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 82;
+        display: none; max-width: 88vw; padding: 8px 14px; border-radius: 14px;
+        background: linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.92));
+        border: 1.5px solid #facc15; color: #fef9c3;
+        font-size: 12.5px; font-weight: 800; text-align: center; line-height: 1.45;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.55); pointer-events: none;
+      }
+      .ie-coach-pulse {
+        box-shadow: 0 0 0 4px rgba(250,204,21,0.85), 0 0 22px rgba(250,204,21,0.95) !important;
+        transform: scale(1.08);
+        transition: transform 0.2s ease;
+      }
+      #btn-hud-nitro, #btn-hud-ult, #btn-hud-instant, #btn-hud-pause { touch-action: none !important; }
       #modal-tactical-guide {
         position: fixed; inset: 0; z-index: 9500;
         background: rgba(3,7,18,0.86); backdrop-filter: blur(8px);
@@ -240,15 +254,17 @@ class TacticalGuideUI {
     const btn = document.createElement('button');
     btn.id = 'btn-cam-view-mode';
     btn.type = 'button';
-    const stopAll = (e) => { e.stopPropagation(); };
-    btn.addEventListener('pointerdown', stopAll);
-    btn.addEventListener('touchstart', stopAll, { passive: true });
-    btn.addEventListener('click', (e) => {
+    let lastCamTap = 0;
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       e.stopPropagation();
+      const now = performance.now();
+      if (now - lastCamTap < 160) return;
+      lastCamTap = now;
       audio.playClick?.();
       const next = this._game?.cycleCameraMode?.() ?? 0;
       this._syncCamButton(next);
-    });
+    }, { passive: false });
     stage.appendChild(btn);
 
     const fpv = document.createElement('div');
@@ -276,6 +292,72 @@ class TacticalGuideUI {
     if (btn) btn.textContent = `🎥 ${isAr ? lbl.ar : lbl.en}`;
     const stageVis = forceVisible !== null ? forceVisible : Boolean(stage && !stage.classList.contains('hidden'));
     if (fpv) fpv.style.display = (stageVis && mode === 2) ? 'block' : 'none';
+  }
+
+  updatePrologueCoach(snap) {
+    const stage = document.getElementById('game-stage');
+    let pill = document.getElementById('prologue-coach-pill');
+    const nitroBtn = document.getElementById('btn-hud-nitro');
+    const ultBtn = document.getElementById('btn-hud-ult');
+    const camBtn = document.getElementById('btn-cam-view-mode');
+
+    if (!snap?.isPrologue || !stage || stage.classList.contains('hidden')) {
+      if (pill) pill.style.display = 'none';
+      nitroBtn?.classList.remove('ie-coach-pulse');
+      ultBtn?.classList.remove('ie-coach-pulse');
+      camBtn?.classList.remove('ie-coach-pulse');
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement('div');
+      pill.id = 'prologue-coach-pill';
+      stage.appendChild(pill);
+    }
+
+    const isAr = getLang() !== 'en';
+    const el = Number(snap.prologueElapsed || 0);
+    const bossOn = Boolean(snap.prologueBossActive);
+    const ultRdy = Boolean(snap.ultReady);
+
+    let step = 0;
+    let msg = '';
+    if (bossOn && ultRdy) {
+      step = 5;
+      msg = isAr
+        ? '👑 الضربة الخارقة جاهزة! اضغط زر القائد الآن لإطلاق التحوّل الكوني (4 ثوانٍ) وحسم الزعيم!'
+        : '👑 ULTIMATE READY! Tap the Commander button now for 4s Cosmic Overdrive!';
+    } else if (bossOn) {
+      step = 4;
+      msg = isAr
+        ? '☠️ زعيم الاستعراض (صحة ×15)! دمّر البرجين الجانبيين (L / R) أولاً لكشف النواة — درعك محمي بالاستعراض!'
+        : '☠️ Showcase Boss (15x HP)! Break Left & Right turrets first to expose the Core!';
+    } else if (el < 8) {
+      step = 1;
+      msg = isAr
+        ? '👆 اسحب للتوجيه • وجرّب زر الكاميرا (🎥) لتبديل المنظور الحي (تكتيكي / مطاردة / شخص أول)!'
+        : '👆 Drag to steer • Tap 🎥 Camera anytime for Tactical, Chase, or Action FPV!';
+    } else if (el < 16) {
+      step = 2;
+      msg = isAr
+        ? '🔥 التوربو (NITRO): اضغطه باليد الثانية أثناء التوجيه للاندفاع الخاطف وتفعيل قدرة المركبة!'
+        : '🔥 NITRO TURBO: Tap with your 2nd thumb while steering for an instant surge!';
+    } else if (el < 25) {
+      step = 3;
+      msg = isAr
+        ? '⚡ الضربة الخاصة (الشحن بالرفع): ارفع إصبعك للحظة لشحن قذيفة خارقة للدروع ثم أعد اللمس!'
+        : '⚡ SPECIAL LIFT-CHARGE: Briefly lift your finger to charge an armor-piercing warhead!';
+    } else {
+      step = 35;
+      msg = isAr
+        ? '🛡️ استعد لمواجهة الزعيم الاستعراضي — تفادَ الطلقات القريبة (Graze) لتسريع شحن الضربة الخارقة!'
+        : '🛡️ Boss incoming — near-miss enemy fire (Graze) to supercharge your Ultimate!';
+    }
+
+    pill.textContent = msg;
+    pill.style.display = 'block';
+    camBtn?.classList.toggle('ie-coach-pulse', step === 1);
+    nitroBtn?.classList.toggle('ie-coach-pulse', step === 2);
+    ultBtn?.classList.toggle('ie-coach-pulse', step === 5);
   }
 
   open(sectionId = 'ultimates') {

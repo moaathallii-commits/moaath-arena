@@ -667,7 +667,7 @@ export class AppUI {
     
     this.hud.handlers.onReplayMode = () => this.launchEndless();
     tacticalGuideUI.init(this.game);
-    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onHudTick = (snap) => { this.hud.update(snap); tacticalGuideUI.updatePrologueCoach?.(snap); };
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {
       const kmBonus = Math.round((Number(runRes.meters || 0) / 1000) * ENDLESS_CONFIG.coinsPerKm);
@@ -716,7 +716,7 @@ export class AppUI {
     this.hud.show();
     this.hud.handlers.onReplayMode = () => this.launchSkillLeague();
     tacticalGuideUI.init(this.game);
-    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onHudTick = (snap) => { this.hud.update(snap); tacticalGuideUI.updatePrologueCoach?.(snap); };
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {
       const m = Number(runRes.meters || 0);
@@ -766,7 +766,7 @@ export class AppUI {
     
     this.hud.handlers.onReplayMode = () => this.launchRaidBoss(raidBossId);
     tacticalGuideUI.init(this.game);
-    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onHudTick = (snap) => { this.hud.update(snap); tacticalGuideUI.updatePrologueCoach?.(snap); };
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {
       const win = Boolean(runRes.victory && runRes.bossDefeated);
@@ -811,12 +811,12 @@ export class AppUI {
     this.hud.show();
 
     tacticalGuideUI.init(this.game);
-    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onHudTick = (snap) => { this.hud.update(snap); tacticalGuideUI.updatePrologueCoach?.(snap); };
     this.game.onPrologueEnd = () => {
       const hadDone = Boolean(api.player?.prologueDone);
       api.completePrologue().catch(() => {});
       const res = { bonusCoins: hadDone ? 0 : 40 };
-      this.hud.hide();
+      this.hud.hide(); tacticalGuideUI.updatePrologueCoach?.(null);
       const modal = document.getElementById('modal-prologue-done');
       if (modal) {
         document.getElementById('prologue-done-title').textContent = t('prologueDoneTitle');
@@ -1041,7 +1041,7 @@ export class AppUI {
     this.hud.resetForStage(stageNum);
 
     tacticalGuideUI.init(this.game);
-    this.game.onHudTick = (snap) => this.hud.update(snap);
+    this.game.onHudTick = (snap) => { this.hud.update(snap); tacticalGuideUI.updatePrologueCoach?.(snap); };
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {
       const ch = Math.ceil((runRes.stage || 1) / STAGES_PER_CHAPTER);
@@ -1099,7 +1099,7 @@ export class AppUI {
     } catch (stageErr) {
       console.error('[UI] launchStage recovery:', stageErr);
       try { this.game.stop(); } catch {}
-      try { this.hud.hide(); } catch {}
+      try { this.hud.hide(); tacticalGuideUI.updatePrologueCoach?.(null); } catch {}
       document.getElementById('game-stage')?.classList.add('hidden');
       document.getElementById('shell-ui')?.classList.remove('hidden');
       this._showToast?.(document.documentElement.lang === 'en' ? 'Arena load interrupted — please tap Launch again.' : 'تعذّر تجهيز الساحة مؤقتاً — أعد المحاولة الآن.');
@@ -1148,7 +1148,7 @@ export class AppUI {
     this._launching = false;
     this._hideArenaCurtain(true);
     // Switch DOM visibility FIRST so player NEVER gets stuck on frozen stage frame!
-    try { this.hud.hide(); } catch { /* ignore */ }
+    try { this.hud.hide(); tacticalGuideUI.updatePrologueCoach?.(null); } catch { /* ignore */ }
     document.getElementById('modal-result')?.classList.add('hidden');
     document.getElementById('modal-pause')?.classList.add('hidden');
     document.getElementById('modal-revive')?.classList.add('hidden');

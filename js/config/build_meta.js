@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '5.7.0',
-  versionCode: 570,
+  versionName: '5.7.1',
+  versionCode: 571,
   flavor: 'direct',
-  cacheTag: 'ie-v5.7.0-cam3-guide-b570',
-  engine: 'three-3d-story-lock-cam3-v570',
-  builtAt: '2026-12-28T12:55:47.000Z'
+  cacheTag: 'ie-v5.7.1-glbproj-b571',
+  engine: 'three-3d-glb-proj-multitouch-v571',
+  builtAt: '2026-12-28T14:49:07.000Z'
 });

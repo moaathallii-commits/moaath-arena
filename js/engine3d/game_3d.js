@@ -578,18 +578,28 @@ export class Game3D {
   }
 
   _bindInputs() {
-    // True Multi-Touch: locks steering to the FIRST finger touching the road canvas (steerPointerId).
-    // Any 2nd thumb tapping Turbo / Ultimate / Instant Charge NEVER interrupts or steals steering!
+    // v5.7.1 True Multi-Touch Engine:
+    // - Enforces touch-action:none on canvas & stage so Android WebView NEVER cancels steering on 2nd finger!
+    // - Tracks all active canvas pointers in a Map for seamless finger-handoff with zero snap & zero false Lift-Charge!
+    this._canvasPointers = new Map();
+    try {
+      this.canvas.style.touchAction = 'none';
+      const stg = document.getElementById('game-stage');
+      if (stg) stg.style.touchAction = 'none';
+    } catch {}
+
     const onDown = (e) => {
       if (!this.running || this.paused) return;
+      if (e.cancelable) e.preventDefault();
       audio.unlock();
-      if (this.steerPointerId !== null) return; // Keep existing steering finger uninterrupted!
+      this._canvasPointers.set(e.pointerId, { clientX: e.clientX });
+      try { this.canvas.setPointerCapture?.(e.pointerId); } catch {}
+      if (this.steerPointerId !== null) return; // Primary steering finger stays locked; 2nd finger tracked for handoff!
       this.steerPointerId = e.pointerId;
       this.pointerActive = true;
       this.hasTouchedToSteer = true;
       this.dragAnchorClientX = e.clientX;
       this.dragAnchorCarX = this.targetPx;
-      try { this.canvas.setPointerCapture?.(e.pointerId); } catch { /* ignore */ }
 
       // Re-touching while Bullet-Time Charging unleashes Overcharge Blast!
       if (this.liftChargeActive) {
@@ -601,7 +611,11 @@ export class Game3D {
         }
       }
     };
+
     const onMove = (e) => {
+      if (this._canvasPointers.has(e.pointerId)) {
+        this._canvasPointers.set(e.pointerId, { clientX: e.clientX });
+      }
       if (!this.pointerActive || e.pointerId !== this.steerPointerId || !this.running || this.paused) return;
       if (e.cancelable) e.preventDefault();
       const rect = this.canvas.getBoundingClientRect();
@@ -612,14 +626,27 @@ export class Game3D {
       else this.hittingRailSide = 0;
       this.targetPx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, rawX));
     };
+
     const onUp = (e) => {
+      this._canvasPointers.delete(e.pointerId);
       if (e.pointerId !== this.steerPointerId) return;
-      try { this.canvas.releasePointerCapture?.(e.pointerId); } catch { /* ignore */ }
+      try { this.canvas.releasePointerCapture?.(e.pointerId); } catch {}
+
+      // Seamless Multi-Touch Handoff: if a 2nd finger is already touching the canvas, promote it cleanly!
+      if (this._canvasPointers.size > 0 && this.running && !this.paused) {
+        const [nextId, nextPos] = this._canvasPointers.entries().next().value;
+        this.steerPointerId = nextId;
+        this.pointerActive = true;
+        this.dragAnchorClientX = nextPos.clientX;
+        this.dragAnchorCarX = this.targetPx;
+        return;
+      }
+
       this.steerPointerId = null;
       this.pointerActive = false;
       this.hittingRailSide = 0;
 
-      // Decision 12: Lifting steering finger enters Tactical 0.35x Bullet-Time Overcharge (uses & charge time via Capacitor Lv.1..10)!
+      // Lifting final steering finger enters Tactical Bullet-Time Overcharge
       if (
         this.running && !this.paused && this.introTimer <= 0 &&
         this.finisherTimer <= 0 && this.hasTouchedToSteer &&
@@ -632,7 +659,7 @@ export class Game3D {
       }
     };
 
-    this.canvas.addEventListener('pointerdown', onDown);
+    this.canvas.addEventListener('pointerdown', onDown, { passive: false });
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
@@ -921,7 +948,7 @@ export class Game3D {
       this._clearEntities();
       this.resize();
 
-      this.prologueTimer = 25.0;
+      this.prologueTimer = 72.0;
       this.prologueUltPrompted = false;
       this.stage = 0;
       this.chapterCfg = { chapter: 0, hpScale: 3.0, targetMeters: 1650 };
@@ -948,14 +975,15 @@ export class Game3D {
       try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(0)); this.weather?.setBiome(resolveBiomeEnvKey(0)); } catch {}
       try { this._syncHeadlightBeamsForChapter(0); } catch {}
       this._setupPlayerFromState(demoState);
+      this.maxHp = Math.max(this.maxHp, 3600); this.hp = this.maxHp; this._maxAllowedHp = this.maxHp;
       try { this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1); } catch {}
 
-      this.meters = 0; this.targetMeters = 1250;
+      this.meters = 0; this.targetMeters = 2200;
       this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
       this.bossId = 'boss_03_laser_crawler';
       this.bossWarningFired = false; this.bossSpawned = false; this.bossDefeated = false;
       this.introTimer = 0.8; this.finisherTimer = 0;
-      this.ultCastCount = 0; this.ultRequiredSec = 7.5; this.ultChargeSec = 0; this.ultReady = false; this.prologueBossElapsed = 0;
+      this.ultCastCount = 0; this.ultRequiredSec = 11.0; this.ultChargeSec = 0; this.ultReady = false; this.prologueBossElapsed = 0;
       this.spawnTimer = 0.4; this.waveCount = 0;
 
       if (this._prologueAborted || !this.isPrologue) return;
@@ -1461,7 +1489,7 @@ export class Game3D {
           }
         }
         if (this.boss?.active) {
-          this._damageBossSplash(this.isPrologue ? this.boss.maxHp * 0.35 : tr.perTickDmg * 1.15, 0xfacc15);
+          this._damageBossSplash(this.isPrologue ? this.boss.maxHp * 0.045 : tr.perTickDmg * 1.15, 0xfacc15);
         }
       } else {
         // time_dilation / emp_dome periodic shock pulse
@@ -1737,14 +1765,14 @@ export class Game3D {
   }
 
   _capBossHit(partMaxHp, rawDmg) {
-    if (this.isPrologue) return rawDmg;
+    if (this.isPrologue) return Math.min(rawDmg, Math.max(120, Math.round(partMaxHp * 0.065)));
     const maxSingle = Math.max(35, Math.round((partMaxHp || 1000) * 0.042));
     return Math.min(rawDmg, maxSingle);
   }
 
   _syncBossTotalHp(b) {
     if (!b) return;
-    if (b.core.shieldActive && (b.leftTurret.alive || b.rightTurret.alive) && !this.isPrologue) {
+    if (b.core.shieldActive && (b.leftTurret.alive || b.rightTurret.alive)) {
       b.core.hp = Math.max(Math.round(b.core.maxHp * 0.55), b.core.hp);
     }
     b.hp = Math.max(0, Math.round(b.leftTurret.hp) + Math.round(b.rightTurret.hp) + Math.round(b.core.hp));
@@ -2386,6 +2414,7 @@ export class Game3D {
       }
     }
     // v4.8.4: 22% Left / 22% Right / 56% Core for longer Phase 2 & 3 Laser/Enrage showdown
+    if (this.isPrologue) maxHp = Math.round(maxHp * 15);
     const tHp = Math.round(maxHp * 0.22);
     const cHp = Math.max(200, maxHp - tHp * 2);
 
@@ -2919,12 +2948,12 @@ export class Game3D {
       grazeFeverTier: this.grazeFeverTier || 0,
       grazeFeverMult: this.grazeFeverMult || 1.0,
       combo: this.combo, comboRatio: Math.max(0, this.comboTimer / 3.8),
-      progress: this.isPrologue ? Math.min(1, (25 - this.prologueTimer) / 25) : (this.runMode === 'endless' ? Math.min(1, Math.max(0, 1 - ((this.nextEndlessBossAt - this.meters) / ENDLESS_CONFIG.bossStepMeters))) : Math.min(1, this.meters / Math.max(1, this.targetMeters))),
+      progress: this.isPrologue ? Math.min(1, (72 - this.prologueTimer) / 72) : (this.runMode === 'endless' ? Math.min(1, Math.max(0, 1 - ((this.nextEndlessBossAt - this.meters) / ENDLESS_CONFIG.bossStepMeters))) : Math.min(1, this.meters / Math.max(1, this.targetMeters))),
         hasBoss: Boolean(this.bossId),
         stage: this.stage,
         runMode: this.runMode,
         meters: Math.floor(this.meters),
-        isPrologue: this.isPrologue,
+        isPrologue: this.isPrologue, prologueElapsed: this.isPrologue ? Math.max(0, 72 - this.prologueTimer) : 0, prologueBossActive: Boolean(this.isPrologue && this.boss?.active),
       bossActive: Boolean(this.boss?.active), bossName: this.boss?.cfg || null,
       bossHp: this.boss?.hp || 0, bossMaxHp: this.boss?.maxHp || 1,
       bossPhase: this.boss?.phaseNum || 1,
@@ -3054,10 +3083,11 @@ export class Game3D {
 
     // 2. Prologue Countdown & Dramatic Boss Ult Showcase
     if (this.isPrologue && !inBulletTime) {
+      /* v571_prologue_hp_floor */ const pFloor = Math.round(this.maxHp * 0.60); if (this.hp < pFloor) this.hp = pFloor;
       /* v552_prologue_boss_hold */ if (this.boss?.active) { this.prologueBossElapsed = (this.prologueBossElapsed || 0) + dt; if (this.prologueBossElapsed < 8.5 && this.prologueTimer < 2.2) this.prologueTimer = 2.2; else this.prologueTimer -= dt; } else { this.prologueTimer -= dt; }
       if (this.boss?.active && this.ultReady) {
         this.prologueBossElapsed += dt;
-        if (this.prologueBossElapsed > 5.5) this.triggerUltimate();
+        if (this.prologueBossElapsed > 22.0) this.triggerUltimate();
       }
       if (this.prologueTimer <= 0) { this._finishRun(true); return; }
     }

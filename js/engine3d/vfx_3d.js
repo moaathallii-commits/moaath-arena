@@ -11,6 +11,7 @@
  *  - Preserves 10 HD Overcharge Warheads (.webp) & 6 High-Contrast Enemy/Boss Projectiles (.webp)!
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
+import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb } from './proj_glb_bank.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   oc_myth_01_neon_twin: 'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
@@ -600,6 +601,7 @@ export class Vfx3D {
     preloadProjectileSprites();
     preloadOverchargeSprites();
     preloadEnemyProjectileSprites();
+    preloadProjectileGlbs();
 
     this.glowTex = getSoftGlowTexture();
     this.streakTex = getEnergyStreakTexture();
@@ -846,11 +848,11 @@ export class Vfx3D {
 
     // 3C. Pre-allocated REAL Scrolling-UV Continuous 3D Laser Beams (6 slots — High Contrast!)
     this._playerLasers = [];
-    const laserUnitH = new THREE.PlaneGeometry(1.0, 1.0);
-    laserUnitH.rotateX(-Math.PI / 2);
-    const laserUnitV = new THREE.PlaneGeometry(1.0, 1.0);
-    laserUnitV.rotateX(-Math.PI / 2);
-    laserUnitV.rotateZ(Math.PI / 2);
+    // v5.7.1: True 3D Volumetric Coaxial Laser Cylinders (crisp in Chase & FPV!)
+    const laserUnitH = new THREE.CylinderGeometry(0.42, 0.42, 1.0, 10, 1, true);
+    laserUnitH.rotateX(Math.PI / 2);
+    const laserUnitV = new THREE.CylinderGeometry(0.24, 0.24, 1.0, 8, 1, true);
+    laserUnitV.rotateX(Math.PI / 2);
     const contactFlareGeo = new THREE.PlaneGeometry(1.4, 1.4);
     contactFlareGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 6; i++) {
@@ -899,12 +901,16 @@ export class Vfx3D {
     this._flamesPool = [];
     const flameGeo = new THREE.PlaneGeometry(0.95, 1.85);
     flameGeo.rotateX(-Math.PI / 2);
+    const flameGeoV = new THREE.PlaneGeometry(0.95, 1.85);
+    flameGeoV.rotateX(-Math.PI / 2);
+    flameGeoV.rotateZ(Math.PI / 2);
     for (let i = 0; i < 60; i++) {
       const mat = new THREE.MeshBasicMaterial({
         map: this.flameTex, color: 0xfef08a, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
-      const m = new THREE.Mesh(flameGeo, mat);
+      const m = new THREE.Group();
+      m.add(new THREE.Mesh(flameGeo, mat), new THREE.Mesh(flameGeoV, mat));
       m.visible = false;
       this.group.add(m);
       this._flamesPool.push({
@@ -1378,6 +1384,8 @@ export class Vfx3D {
     const eMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const eRing = new THREE.Mesh(new THREE.RingGeometry(2.5, 4.6, 32), eMat);
     eRing.rotation.x = -Math.PI / 2; emp.add(eRing);
+    const eDome = new THREE.Mesh(new THREE.SphereGeometry(3.5, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.22, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    emp.add(eDome);
     emp.visible = false;
     this.group.add(emp);
 
@@ -1389,13 +1397,14 @@ export class Vfx3D {
     this.group.add(beamGrp);
 
     const railgun = new THREE.Group();
-    const rgCoreGeo = new THREE.PlaneGeometry(1.05, 58);
-    rgCoreGeo.rotateX(-Math.PI / 2);
+    // v5.7.1: True 3D Volumetric Railgun Beam Cylinders
+    const rgCoreGeo = new THREE.CylinderGeometry(0.46, 0.46, 58, 12, 1, true);
+    rgCoreGeo.rotateX(Math.PI / 2);
     const rgCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
     const rgCore = new THREE.Mesh(rgCoreGeo, rgCoreMat);
     rgCore.position.set(0, 1.25, -30);
-    const rgOuterGeo = new THREE.PlaneGeometry(2.55, 58);
-    rgOuterGeo.rotateX(-Math.PI / 2);
+    const rgOuterGeo = new THREE.CylinderGeometry(1.18, 1.18, 58, 14, 1, true);
+    rgOuterGeo.rotateX(Math.PI / 2);
     const rgOuterMat = new THREE.MeshBasicMaterial({ map: this.laserFlowTex, color: 0xf43f5e, transparent: true, opacity: 0.86, side: THREE.DoubleSide, depthWrite: false });
     const rgOuter = new THREE.Mesh(rgOuterGeo, rgOuterMat);
     rgOuter.position.set(0, 1.20, -30);
@@ -1412,7 +1421,9 @@ export class Vfx3D {
     npFront.position.set(0, 0.42, -13.5);
     const npCore = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 26).rotateX(-Math.PI / 2), npCoreMat);
     npCore.position.set(0, 0.56, -12.5);
-    napalm.add(npFront, npCore);
+    const npArch = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 10.4, 12, 1, true, 0, Math.PI), npCoreMat);
+    npArch.rotation.z = Math.PI / 2; npArch.position.set(0, 0.55, -10.5);
+    napalm.add(npFront, npCore, npArch);
     napalm.visible = false;
     this.group.add(napalm);
 
@@ -1431,7 +1442,12 @@ export class Vfx3D {
     if (this._flashLight) { this._flashLight.intensity = 0; this._flashLight.visible = false; }
     if (this._telegraphPool) for (const tl of this._telegraphPool) { tl.active = false; tl.mesh.visible = false; }
     this.updateChargeGathering(false, 0, 0, 0, 0, 0x38bdf8, 0);
-    for (const p of this.projectiles) { p.active = false; p.mesh.visible = false; }
+    for (const p of this.projectiles) {
+      if (p.active && p.glbHolder && p.glbHolder.visible) {
+        if (p._glbKey === 'proj_plasma_saw' || p._glbKey === 'oc_frost_vortex') p.glbHolder.rotation.y += dt * 10.5;
+        else if (p._glbKey === 'eproj_plasma_orb') { p.glbHolder.rotation.y += dt * 5.2; p.glbHolder.rotation.x += dt * 3.8; }
+        else p.glbHolder.rotation.z += dt * 7.5;
+      } p.active = false; p.mesh.visible = false; }
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
     if (this._groundGlowPool) for (const g of this._groundGlowPool) { g.active = false; g.mesh.visible = false; }
     for (const fl of this._flamesPool) { fl.active = false; fl.mesh.visible = false; }
@@ -1771,6 +1787,24 @@ export class Vfx3D {
     slot.mesh.scale.set(sc, sc, sc);
     slot.mesh.position.set(x, y + 0.15, z);
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
+        // v5.7.1: Real 3D .glb Projectile Mesh (razor-sharp in Tactical, Chase & Action FPV!)
+    const fGlbKey = resolveFriendlyProjGlbKey(spriteKey, kind);
+    const fGlbTint = evoTintHex || colorHex || null;
+    const fBaseS = (kind === 'side' ? 1.12 : (kind === 'drone' ? 0.88 : 1.05)) * Math.max(0.68, Math.min(1.65, scale));
+    if (mountPooledProjGlb(slot, fGlbKey, fGlbTint, [fBaseS, fBaseS, fBaseS * Math.max(0.85, Math.min(1.5, stretchZ))])) {
+      slot.spriteMesh.visible = false;
+      if (slot.coreMesh) slot.coreMesh.visible = false;
+      if (slot.cryoGroup) slot.cryoGroup.visible = false;
+      if (slot.needleGroup) slot.needleGroup.visible = false;
+      if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
+      slot.mesh.scale.set(1, 1, 1);
+    }
+        // v5.7.1: Real 3D .glb Colossal Overcharge Warhead!
+    const ocGlbKey = resolveOverchargeGlbKey(overchargeKey);
+    if (mountPooledProjGlb(slot, ocGlbKey, critical ? 0xfacc15 : colorHex, [1.22, 1.22, 1.28])) {
+      slot.spriteMesh.visible = false;
+      if (slot.coreMesh) slot.coreMesh.visible = false;
+    }
     slot.mesh.visible = true;
     return slot;
   }
@@ -1894,6 +1928,15 @@ export class Vfx3D {
       const fz = (isLaser || isRift || isMlrs) ? scale * 1.85 : scale * 0.78;
       const fx = (isLaser || isRift || isMlrs) ? scale * 0.62 : scale * 0.78;
       slot.mesh.scale.set(fx, scale * 0.78, fz);
+    }
+        // v5.7.1: High-Contrast 3D .glb Enemy & Boss Projectiles (unmistakable in FPV!)
+    const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
+    const eScale = Math.max(0.85, Math.min(1.65, scale)) * 1.18;
+    if (mountPooledProjGlb(slot, eGlbKey, haloCol, [eScale, eScale, eScale])) {
+      slot.spriteMesh.visible = false;
+      if (slot.orbFallback) slot.orbFallback.visible = false;
+      if (slot.darkRimMesh) slot.darkRimMesh.visible = false;
+      slot.mesh.scale.set(1, 1, 1);
     }
     slot.mesh.visible = true;
     return slot;
