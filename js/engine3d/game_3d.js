@@ -975,7 +975,9 @@ export class Game3D {
       try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(0)); this.weather?.setBiome(resolveBiomeEnvKey(0)); } catch {}
       try { this._syncHeadlightBeamsForChapter(0); } catch {}
       this._setupPlayerFromState(demoState);
-      this.maxHp = Math.max(this.maxHp, 3600); this.hp = this.maxHp; this._maxAllowedHp = this.maxHp;
+      this.maxHp = Math.max(this.maxHp, 3600);
+    /* v575_skill_balance */
+    if (!this.isPrologue) { this.maxHp = Math.max(80, Math.round(this.maxHp * 0.78)); this.hp = this.maxHp; } this.hp = this.maxHp; this._maxAllowedHp = this.maxHp;
       try { this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1); } catch {}
 
       this.meters = 0; this.targetMeters = 2200;
@@ -1010,6 +1012,15 @@ export class Game3D {
   }
 
   async startStage(stageNum, playerState, runId = '', difficulty = 'normal') {
+    /* v575_prologue_freeze_fix */
+    this.paused = false;
+    this.finisherTimer = 0;
+    if (this.cmdTransform) { this.cmdTransform.active = false; this.cmdTransform.timer = 0; }
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+    this._miniBossSpawned = false;
+    if (this._rafId) { try { cancelAnimationFrame(this._rafId); } catch (_) {} this._rafId = 0; }
+
     this.isPrologue = false;
     this.skillNormalized = false;
     this.runMode = 'campaign';

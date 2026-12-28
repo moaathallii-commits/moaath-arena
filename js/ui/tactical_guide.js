@@ -161,7 +161,7 @@ class TacticalGuideUI {
         cursor: pointer; backdrop-filter: blur(6px);
       }
       #btn-cam-view-mode {
-        position: fixed; left: 10px; top: 132px; z-index: 75;
+        position: fixed; left: 10px; top: 185px; z-index: 75;
         display: none; align-items: center; gap: 4px;
         padding: 6px 10px; border-radius: 999px;
         background: rgba(15,23,42,0.82); border: 1.5px solid rgba(56,189,248,0.65);
@@ -178,7 +178,7 @@ class TacticalGuideUI {
         box-shadow: 0 0 12px rgba(56,189,248,0.55);
       }
             #prologue-coach-pill {
-        position: fixed; left: 50%; top: 76px; transform: translateX(-50%); z-index: 82;
+        position: fixed; left: 50%; top: 118px; transform: translateX(-50%); z-index: 82;
         display: none; max-width: 88vw; padding: 8px 14px; border-radius: 14px;
         background: linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.92));
         border: 1.5px solid #facc15; color: #fef9c3;
@@ -412,3 +412,14 @@ class TacticalGuideUI {
 }
 
 export const tacticalGuideUI = new TacticalGuideUI();
+
+/* v575_hud_safe */
+(function(){
+  if (typeof document === 'undefined') return;
+  const st = document.createElement('style');
+  st.textContent = `
+    #prologue-coach-pill { top: 118px !important; max-width: 90vw !important; white-space: normal !important; font-size: 11.5px !important; line-height: 1.35 !important; padding: 6px 12px !important; }
+    #btn-cam-view-mode { top: 185px !important; }
+  `;
+  document.head?.appendChild(st);
+})();

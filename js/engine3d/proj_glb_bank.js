@@ -147,3 +147,47 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   slot._glbKey = glbKey;
   return true;
 }
+
+
+const ULT_GLB_MAP = Object.freeze({
+  orbital_missiles: 'ult_01_orbital_missile',
+  emp_dome:         'ult_02_emp_generator',
+  railgun_beam:     'ult_03_railgun_lance',
+  napalm_wave:      'ult_04_napalm_warhead',
+  chain_lightning:  'ult_05_tesla_coil_orb',
+  time_dilation:    'ult_06_chrono_ring',
+  supernova_hole:   'ult_07_supernova_core',
+});
+
+export function resolveUltimateGlbKey(ultId = '') {
+  const k = ULT_GLB_MAP[String(ultId || '').trim()] || 'ult_01_orbital_missile';
+  _ensureLoaded(k);
+  return k;
+}
+
+export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale = 3.2, tintHex = 0xfacc15) {
+  const key = resolveUltimateGlbKey(ultId);
+  const tpl = _templates.get(key);
+  if (!tpl || !scene) return null;
+  const inst = tpl.clone(true);
+  const hasTex = Boolean(tpl.userData.hasBakedTex);
+  inst.traverse((ch) => {
+    if (ch.isMesh && ch.material) {
+      const m = ch.material.clone();
+      if (!hasTex) {
+        m.metalness = 0.78;
+        m.roughness = 0.2;
+        m.color.setHex(tintHex).lerp(new THREE.Color(0xffffff), 0.25);
+      }
+      if (m.emissive) {
+        m.emissive.setHex(tintHex);
+        m.emissiveIntensity = hasTex ? 0.45 : 0.65;
+      }
+      ch.material = m;
+    }
+  });
+  inst.position.set(x, y, z);
+  inst.scale.setScalar(scale);
+  scene.add(inst);
+  return inst;
+}

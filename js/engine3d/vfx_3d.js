@@ -11,7 +11,7 @@
  *  - Preserves 10 HD Overcharge Warheads (.webp) & 6 High-Contrast Enemy/Boss Projectiles (.webp)!
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
-import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb } from './proj_glb_bank.js';
+import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, spawnUltimateGlbMesh } from './proj_glb_bank.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   oc_myth_01_neon_twin: 'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
@@ -1601,6 +1601,7 @@ export class Vfx3D {
 
     if (slot.cryoGroup) slot.cryoGroup.visible = false;
     if (slot.needleGroup) slot.needleGroup.visible = false;
+        slot.mesh.scale.set(1, 1, 1);
     if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
 
     const is3DBallistic = spriteKey === 'ballistic_tracer_3d' || spriteKey === 'ballistic_ap_3d';
@@ -2046,6 +2047,17 @@ export class Vfx3D {
   }
 
   spawnUltimateEffect3D(type, x, z, colorHex = 0xfacc15, duration = 2.0) {
+    /* v575_ult_glb */
+    try {
+      const _uId = typeof effectType === 'string' ? effectType : (arguments[0] || 'orbital_missiles');
+      const _uCol = typeof colorHex === 'number' ? colorHex : 0xfacc15;
+      const _uMesh = spawnUltimateGlbMesh(this.scene, _uId, 0, 2.8, -5.5, 3.4, _uCol);
+      if (_uMesh) {
+        this._activeUltGlbs = this._activeUltGlbs || [];
+        this._activeUltGlbs.push({ mesh: _uMesh, life: 0, maxLife: 2.2, vz: -16 });
+      }
+    } catch (_) {}
+
     this.ultEffects.hole.visible = false;
     this.ultEffects.emp.visible = false;
     this.ultEffects.beamGrp.visible = false;
@@ -2058,6 +2070,20 @@ export class Vfx3D {
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
+    if (this._activeUltGlbs && this._activeUltGlbs.length) {
+      for (let i = this._activeUltGlbs.length - 1; i >= 0; i--) {
+        const u = this._activeUltGlbs[i];
+        u.life += dt;
+        u.mesh.position.z += u.vz * dt;
+        u.mesh.rotation.z += dt * 2.8;
+        u.mesh.rotation.y += dt * 1.4;
+        if (u.life >= u.maxLife) {
+          this.scene?.remove(u.mesh);
+          this._activeUltGlbs.splice(i, 1);
+        }
+      }
+    }
+
     if (this._telegraphPool) {
       for (const tl of this._telegraphPool) {
         if (!tl.active) continue;
