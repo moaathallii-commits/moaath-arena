@@ -46,6 +46,24 @@ class StoryUI {
     return document.getElementById('modal-story-briefing');
   }
 
+  hasSeenOpeningHook() {
+    try { return localStorage.getItem('ie_opening_story_seen_v1') === '1'; } catch { return false; }
+  }
+
+  openOpeningHook(onDone = null, force = false) {
+    if (!force && this.hasSeenOpeningHook()) {
+      if (typeof onDone === 'function') onDone();
+      return false;
+    }
+    try { localStorage.setItem('ie_opening_story_seen_v1', '1'); } catch {}
+    this.viewMode = 'opening';
+    this.onDeployCallback = typeof onDone === 'function' ? onDone : null;
+    const modal = document.getElementById('modal-story');
+    if (modal) modal.classList.remove('hidden');
+    this.render();
+    return true;
+  }
+
   openChapterBriefing(chapterNum, onDeploy = null) {
     const modal = this._getModal();
     if (!modal) {
@@ -191,19 +209,76 @@ class StoryUI {
       return;
     }
 
+        if (this.viewMode === 'opening') {
+      modal.classList.add('story-fs-mode');
+      const hasDeploy = typeof this.onDeployCallback === 'function';
+      const openArtLocal = 'assets/story/story_opening_intro.webp';
+      const openArtCdn = 'https://moaathallii-commits.github.io/moaath-arena/assets/story/story_opening_intro.webp';
+      const openFb = ACT_PORTRAIT_ASSETS[1] || openArtLocal;
+      audio.speakStoryNarration?.('opening');
+      body.innerHTML = `
+        <div class="story-fs-scene" style="background:linear-gradient(180deg,#08101f,#111827)">
+          <img class="story-fs-art" src="${openArtLocal}" alt=""
+               onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='${openArtCdn}';}else if(!this.dataset.f2){this.dataset.f2='1';this.src='${openFb}';}else{this.style.display='none';}" />
+          <div class="story-fs-top-bar">
+            <span class="story-fs-act-chip" style="border-color:#38bdf8;color:#38bdf8">
+              🎬 ${isAr ? 'بداية الملحمة • التطور اللانهائي' : 'THE SAGA BEGINS • INFINITE EVOLUTION'}
+            </span>
+            <button class="story-fs-skip" id="btn-story-open-skip">
+              ${isAr ? 'تخطي ⏭' : 'Skip ⏭'}
+            </button>
+          </div>
+          <div class="story-fs-overlay">
+            <div class="story-fs-ch-tag" style="color:#facc15">
+              🎙️ ${isAr ? 'سقوط الطرق — شرارة التحرير' : 'HIGHWAYS FALLEN — SPARK OF LIBERATION'}
+            </div>
+            <p class="story-brief-txt" style="font-size:14px;line-height:1.65">
+              ${isAr
+                ? 'اجتاح «فيلق الصدع الحديدي» طرق العالم وأغلق المدن بحصاره الفولاذي. لم يبقَ أمام البشرية سوى مشروع التطور اللانهائي... أمسك المقود، معركة التحرير تبدأ الآن!'
+                : 'The Iron Rift Legion seized the highways of Earth and locked the cities under steel siege. Only Project Infinite Evolution remains. Grab the wheel — liberation begins now!'}
+            </p>
+            <div class="story-actions-row" style="margin-top:10px">
+              <button class="btn-3d btn-3d-gold" id="btn-story-open-go">
+                ${hasDeploy ? (isAr ? '▶ أمسك المقود — ابدأ المعركة!' : '▶ Grab the Wheel — Launch!') : `✓ ${t('close')}`}
+              </button>
+              <button class="btn-3d btn-3d-cyan" id="btn-story-open-replay" style="flex:0 0 auto;padding:0 14px">
+                🔊
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('btn-story-open-go')?.addEventListener('click', () => {
+        audio.playClick();
+        this.close(hasDeploy);
+      });
+      document.getElementById('btn-story-open-skip')?.addEventListener('click', () => {
+        audio.playClick();
+        this.close(hasDeploy);
+      });
+      document.getElementById('btn-story-open-replay')?.addEventListener('click', () => {
+        audio.playClick();
+        audio.speakStoryNarration?.('opening');
+      });
+      return;
+    }
+
     if (this.viewMode === 'briefing') {
       modal.classList.add('story-fs-mode');
       const cmd = IE_REGISTRY.getCommanderSafe(lore.speaker);
-      if (cmd) audio.speakCommander?.(cmd, 'start');
+      audio.speakStoryNarration?.(lore.chapter);
       const chCfg = this.currentChapter <= playableCount ? IE_REGISTRY.getChapterSafe(this.currentChapter) : null;
       const bossCfg = chCfg ? IE_REGISTRY.getBossSafe(chCfg.bossId) : null;
-      const artSrc = ACT_PORTRAIT_ASSETS[arc.num] || ACT_PORTRAIT_ASSETS[1];
+      const chPad = String(Math.max(1, Math.min(25, Number(lore.chapter) || 1))).padStart(2, '0');
+      const artSrc = `assets/story/ch_${chPad}.webp`;
+      const artCdnSrc = `https://moaathallii-commits.github.io/moaath-arena/assets/story/ch_${chPad}.webp`;
+      const artFallbackArc = ACT_PORTRAIT_ASSETS[arc.num] || ACT_PORTRAIT_ASSETS[1];
       const fbGrad = ACT_FALLBACK_GRADIENTS[arc.num] || ACT_FALLBACK_GRADIENTS[1];
       const hasDeploy = typeof this.onDeployCallback === 'function';
 
       body.innerHTML = `
         <div class="story-fs-scene" style="background:${fbGrad}">
-          <img class="story-fs-art" src="${artSrc}" alt="" onerror="this.style.display='none'" />
+          <img class="story-fs-art" src="${artSrc}" alt="" onerror="if(!this.dataset.f1){this.dataset.f1='1';this.src='${artCdnSrc}';}else if(!this.dataset.f2){this.dataset.f2='1';this.src='${artFallbackArc}';}else{this.style.display='none';}" />
           <div class="story-fs-top-bar">
             <span class="story-fs-act-chip" style="border-color:${arc.color};color:${arc.color}">
               ${isAr ? arc.titleAr : arc.titleEn}
@@ -232,6 +307,7 @@ class StoryUI {
               <button class="btn-3d btn-3d-gold" id="btn-story-fs-go">
                 ${hasDeploy ? (isAr ? '▶ انطلق للمهمة' : '▶ Deploy Now') : `✓ ${t('close')}`}
               </button>
+              <button class="btn-3d btn-3d-dark" id="btn-story-fs-voice" title="Replay" style="flex:0 0 auto;min-width:44px;padding:0 10px">🔊</button>
               <button class="btn-3d btn-3d-cyan" id="btn-story-fs-saga">
                 🗺️ ${isAr ? 'خريطة 25 فصلاً' : '25-Ch Saga'}
               </button>
@@ -248,6 +324,7 @@ class StoryUI {
         audio.playClick();
         this.close(hasDeploy);
       });
+      document.getElementById('btn-story-fs-voice')?.addEventListener('click', () => { audio.playClick(); audio.speakStoryNarration?.(lore.chapter); });
       document.getElementById('btn-story-fs-saga')?.addEventListener('click', () => {
         audio.playClick();
         this.viewMode = 'saga';

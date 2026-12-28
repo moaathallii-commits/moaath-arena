@@ -1170,6 +1170,37 @@ class AudioEngine {
     });
   }
 
+  async speakStoryNarration(key = 'opening') {
+    if (!this.sfxEnabled || this.appInBackground) return false;
+    this.stopVoice();
+    const rel = key === 'opening'
+      ? 'story_opening_intro.mp3'
+      : `story_ch_${String(Math.max(1, Math.min(25, Number(key) || 1))).padStart(2, '0')}.mp3`;
+    const localUrl = `assets/audio/voices/ar/${rel}`;
+    const cdnUrl = `https://moaathallii-commits.github.io/moaath-arena/assets/audio/voices/ar/${rel}`;
+    try {
+      let buf = await this._fetchVoiceBuffer(localUrl);
+      if (!buf) buf = await this._fetchVoiceBuffer(cdnUrl);
+      if (!buf || !this.ctx || this.appInBackground) return false;
+      this._stopVoiceNode(true);
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const g = this.ctx.createGain();
+      g.gain.value = 1.0;
+      src.connect(g);
+      g.connect(this.voiceGain || this.sfxGain || this.ctx.destination);
+      this._activeVoiceSrc = src;
+      src.onended = () => { if (this._activeVoiceSrc === src) this._activeVoiceSrc = null; };
+      src.start(0);
+      return true;
+    } catch {
+      try {
+        this._playVoiceFile(rel, { priority: true, lockMs: 0, delayMs: 40, volume: 1.0, queueable: false });
+        return true;
+      } catch { return false; }
+    }
+  }
+
   speakBoss(bossId = '', phase = 'intro') {
     if (!this.radioEnabled || !this.sfxEnabled || this.appInBackground) return;
     const ph = (phase === 'enrage' || phase === 'turret' || phase === 'defeat') ? phase : 'intro';

@@ -180,7 +180,7 @@ export class AppUI {
       audio.playClick();
       this._renderSettingsModal();
     });
-    document.getElementById('btn-set-prologue')?.addEventListener('click', () => {
+    document.getElementById('btn-set-prologue')?.addEventListener('click', () => { try { localStorage.removeItem('ie_opening_story_seen_v1'); } catch {}
       this.openSettingsModal(false);
       this.launchPrologue();
     });
@@ -786,6 +786,12 @@ export class AppUI {
   }
 
   async launchPrologue() {
+    /* v561_opening_hook_guard */ if (!this._skipOpeningOnce && typeof storyUI?.openOpeningHook === 'function' && !storyUI.hasSeenOpeningHook()) {
+      storyUI.openOpeningHook(() => { this._skipOpeningOnce = true; this.launchPrologue(); }, false);
+      return;
+    }
+    this._skipOpeningOnce = false;
+
     if (typeof this.game.startPrologue !== 'function') return;
     audio.unlock();
     this.garageUI.leave();
