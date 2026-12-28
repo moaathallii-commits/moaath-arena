@@ -389,13 +389,17 @@ class StoryUI {
         const isPlayable = c.chapter <= playableCount;
         const isDone = isPlayable && unlockedStage > c.chapter * STAGES_PER_CHAPTER;
         const isCur = isPlayable && c.chapter === unlockedCh;
+        const isUnlocked = isPlayable && c.chapter <= unlockedCh;
         const status = !isPlayable
           ? (isAr ? 'قريباً' : 'Soon')
           : (isDone ? '✓' : (isCur ? (isAr ? 'الآن' : 'NOW') : '🔒'));
+        const rowLabel = isUnlocked
+          ? (isAr ? c.sectorAr.replace(/^القطاع \d+ — /, '') : c.sectorEn.replace(/^Sector \d+ — /, ''))
+          : (isAr ? `قطاع سري — أنهِ الفصل ${c.chapter - 1}` : `Classified — Clear Ch ${c.chapter - 1}`);
         return `
-          <button class="saga-ch-row ${isPlayable ? 'playable' : 'soon'} ${isCur ? 'cur' : ''} ${isDone ? 'done' : ''}" data-pick-lore="${c.chapter}">
+          <button class="saga-ch-row ${isUnlocked ? 'playable' : 'soon locked'} ${isCur ? 'cur' : ''} ${isDone ? 'done' : ''}" data-pick-lore="${c.chapter}" data-locked="${isUnlocked ? '0' : '1'}" style="${isUnlocked ? '' : 'opacity:0.55;filter:grayscale(0.65)'}">
             <span class="sch-num" dir="ltr">${c.chapter}</span>
-            <span class="sch-name">${isAr ? c.sectorAr.replace(/^القطاع \d+ — /, '') : c.sectorEn.replace(/^Sector \d+ — /, '')}</span>
+            <span class="sch-name">${rowLabel}</span>
             <span class="sch-st">${status}</span>
           </button>
         `;
@@ -412,11 +416,17 @@ class StoryUI {
       <div class="saga-roadmap-scroll">
         ${arcsHtml}
         <div class="saga-climax-card">
-          <div class="gold" style="font-weight:900;font-size:12.5px">🌌 ${isAr ? BOOK_TWO_TEASER.titleAr : BOOK_TWO_TEASER.titleEn}</div>
-          <p class="climax-threat">${isAr ? BOOK_TWO_TEASER.emperorThreatAr : BOOK_TWO_TEASER.emperorThreatEn}</p>
-          <p class="climax-reply">${isAr ? BOOK_TWO_TEASER.omegaReplyAr : BOOK_TWO_TEASER.omegaReplyEn}</p>
-          <div class="climax-badge">\ud83d\udc51 ${isAr ? BOOK_TWO_TEASER.rewardTitleAr : BOOK_TWO_TEASER.rewardTitleEn}</div>
-        ${unlockedStage > 175 ? `<button class="btn-3d btn-3d-gold" style="width:100%;margin-top:8px" id="btn-story-replay-finale">\ud83c\udfac ${isAr ? '\u0625\u0639\u0627\u062f\u0629 \u0645\u0634\u0647\u062f \u0647\u0631\u0648\u0628 \u0627\u0644\u0646\u0648\u0627\u0629 (\u0627\u0644\u0641\u0635\u0644 25)' : 'Replay Ch 25 Core Escape Finale'}</button>` : ''}
+          ${unlockedCh >= 25 ? `
+            <div class="gold" style="font-weight:900;font-size:12.5px">🌌 ${isAr ? BOOK_TWO_TEASER.titleAr : BOOK_TWO_TEASER.titleEn}</div>
+            <p class="climax-threat">${isAr ? BOOK_TWO_TEASER.emperorThreatAr : BOOK_TWO_TEASER.emperorThreatEn}</p>
+            <p class="climax-reply">${isAr ? BOOK_TWO_TEASER.omegaReplyAr : BOOK_TWO_TEASER.omegaReplyEn}</p>
+            <div class="climax-badge">👑 ${isAr ? BOOK_TWO_TEASER.rewardTitleAr : BOOK_TWO_TEASER.rewardTitleEn}</div>
+            ${unlockedStage > 175 ? `<button class="btn-3d btn-3d-gold" style="width:100%;margin-top:8px" id="btn-story-replay-finale">⚡ ${isAr ? 'إعادة مشاهدة الذروة' : 'Replay Finale'}</button>` : ''}
+          ` : `
+            <div class="gold" style="font-weight:900;font-size:12.5px">🔒 ${isAr ? 'ملف الذروة السري — الفصل 25' : 'Classified Finale — Chapter 25'}</div>
+            <p style="font-size:11.5px;color:#94a3b8;margin:6px 0 0">${isAr ? 'تُكشف أسرار عرش الصدع الأبدي والكتاب الثاني تلقائياً عند إنهاء الفصول السابقة.' : 'Secrets of the Eternal Rift Throne unlock upon completing prior chapters.'}</p>
+          `}
+        </div>
       </div>
     </div>
     `;
@@ -435,16 +445,43 @@ class StoryUI {
       this.render();
     });
 
+    const showStoryLockMsg = (msg) => {
+      try { audio.playError?.(); } catch {}
+      let tEl = document.getElementById('story-lock-toast');
+      if (!tEl) {
+        tEl = document.createElement('div');
+        tEl.id = 'story-lock-toast';
+        tEl.style.cssText = 'position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:99999;background:rgba(15,23,42,0.96);border:1px solid #f59e0b;color:#fde68a;padding:10px 16px;border-radius:12px;font-size:12.5px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,0.55);text-align:center;max-width:86vw;';
+        document.body.appendChild(tEl);
+      }
+      tEl.textContent = msg;
+      tEl.style.display = 'block';
+      clearTimeout(this._lockToastTmr);
+      this._lockToastTmr = setTimeout(() => { if (tEl) tEl.style.display = 'none'; }, 2400);
+    };
+
     body.querySelectorAll('[data-play-arc]').forEach((b) => {
       b.addEventListener('click', () => {
-        this.openArcCinematic(Number(b.dataset.playArc) || 1, null);
+        const arcNum = Number(b.dataset.playArc) || 1;
+        const aCfg = SAGA_ARCS.find((x) => x.num === arcNum);
+        if (aCfg && unlockedCh < aCfg.range[0]) {
+          showStoryLockMsg(isAr ? `🔒 أنهِ الفصل ${aCfg.range[0] - 1} أولاً لفتح مشهد هذا المحور!` : `🔒 Clear Chapter ${aCfg.range[0] - 1} first to unlock this arc!`);
+          return;
+        }
+        this.currentChapter = aCfg ? aCfg.range[0] : 1;
+        this.openArcCinematic(arcNum, null);
       });
     });
 
     body.querySelectorAll('[data-pick-lore]').forEach((b) => {
       b.addEventListener('click', () => {
+        const chPick = Number(b.dataset.pickLore) || 1;
+        if (b.dataset.locked === '1' || chPick > unlockedCh) {
+          showStoryLockMsg(isAr ? `🔒 القصة سرية — أنهِ الفصل ${Math.max(1, chPick - 1)} لفتح الفصل ${chPick}!` : `🔒 Classified — Complete Chapter ${Math.max(1, chPick - 1)} first!`);
+          return;
+        }
         audio.playClick();
-        this.currentChapter = Number(b.dataset.pickLore) || 1;
+        this.currentChapter = chPick;
         this.viewMode = 'briefing';
         this.render();
       });

@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 563;
+const MIN_VERSION_CODE = 570;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.6.3';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.7.0';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -227,7 +227,13 @@ const CORE_GLB_KEEP = new Set([
   'assets/models/env_kits/env_desert_mesa.glb',
   'assets/models/env_kits/env_desert_silo.glb',
   'assets/models/env_kits/env_desert_radar.glb',
-  'assets/models/env_kits/env_desert_bunker.glb'
+  'assets/models/env_kits/env_desert_bunker.glb',
+  // v5.7.0: Prologue showcase gear & boss preloaded 100% offline
+  'assets/models/bosses/boss_03_laser_crawler.glb',
+  'assets/models/cars/car_leg_06.glb',
+  'assets/models/drones/drn_leg_06.glb',
+  'assets/models/weapons/wpn_pri_leg_06.glb',
+  'assets/models/weapons/wpn_side_leg_06.glb'
 ]);
 const CORE_ROADS_KEEP = new Set([
   'assets/roads/road_01_desert.webp',
@@ -363,7 +369,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-story26-offline-v563',`,
+  `  engine: 'three-3d-story-lock-cam3-v570',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

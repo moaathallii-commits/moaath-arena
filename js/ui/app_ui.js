@@ -1,3 +1,4 @@
+import { tacticalGuideUI } from './tactical_guide.js';
 /**
  * Infinite Evolution — AAA Shell Controller (v1.2.0 Radical UI Overhaul)
  *  - Clean 3-Element Top Bar: Avatar Pill | 3D Coin Capsule (+ Shop) | Settings Gear
@@ -224,6 +225,8 @@ export class AppUI {
   }
 
   switchTab(tab) {
+    tacticalGuideUI.init(this.game);
+
     if (this.activeTab === 'garage' && tab !== 'garage') this.garageUI.leave();
     if (this.activeTab === 'home' && tab !== 'home') this._destroyHangar();
     this.activeTab = tab;
@@ -663,6 +666,7 @@ export class AppUI {
     this.hud.resetForStage(1, false, 'endless');
     
     this.hud.handlers.onReplayMode = () => this.launchEndless();
+    tacticalGuideUI.init(this.game);
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {
@@ -711,6 +715,7 @@ export class AppUI {
     this.hud.resetForStage(1, false, 'endless');
     this.hud.show();
     this.hud.handlers.onReplayMode = () => this.launchSkillLeague();
+    tacticalGuideUI.init(this.game);
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {
@@ -760,6 +765,7 @@ export class AppUI {
     this.hud.resetForStage(rbCfg.tier, false, 'raid');
     
     this.hud.handlers.onReplayMode = () => this.launchRaidBoss(raidBossId);
+    tacticalGuideUI.init(this.game);
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {
@@ -787,6 +793,7 @@ export class AppUI {
 
   async launchPrologue() {
     /* v561_opening_hook_guard */ if (!this._skipOpeningOnce && typeof storyUI?.openOpeningHook === 'function' && !storyUI.hasSeenOpeningHook()) {
+      this.game?.preloadPrologueShowcase?.();
       storyUI.openOpeningHook(() => { this._skipOpeningOnce = true; this.launchPrologue(); }, false);
       return;
     }
@@ -803,6 +810,7 @@ export class AppUI {
     this.hud.resetForStage(0, true);
     this.hud.show();
 
+    tacticalGuideUI.init(this.game);
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onPrologueEnd = () => {
       const hadDone = Boolean(api.player?.prologueDone);
@@ -1032,6 +1040,7 @@ export class AppUI {
     this.game.clearFrame();
     this.hud.resetForStage(stageNum);
 
+    tacticalGuideUI.init(this.game);
     this.game.onHudTick = (snap) => this.hud.update(snap);
     this.game.onOfferRevive = (rid) => this.hud.showReviveOffer(rid);
     this.game.onRunEnd = (runRes) => {

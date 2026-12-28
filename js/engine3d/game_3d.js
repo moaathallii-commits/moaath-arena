@@ -807,6 +807,94 @@ export class Game3D {
    * 25-Second AAA Prologue Hook (Decision 39):
    * Player drives Legendary Car #06 + Legendary Weapons + Drone + Commander Omega!
    */
+  getCameraMode() {
+    if (this._camMode == null) {
+      try { this._camMode = Math.max(0, Math.min(2, Number(localStorage.getItem('ie_cam_mode_v1') || 0))); }
+      catch { this._camMode = 0; }
+    }
+    return this._camMode;
+  }
+
+  setCameraMode(mode) {
+    const m = ((Number(mode) || 0) % 3 + 3) % 3;
+    this._camMode = m;
+    try { localStorage.setItem('ie_cam_mode_v1', String(m)); } catch {}
+    try { window.dispatchEvent(new CustomEvent('ie:cam-mode-changed', { detail: { mode: m } })); } catch {}
+    return m;
+  }
+
+  cycleCameraMode() {
+    return this.setCameraMode((this.getCameraMode() + 1) % 3);
+  }
+
+  _applyCameraView(bCam, shakeX, shakeY, shakeZ) {
+    const mode = this.getCameraMode();
+    const px = Number.isFinite(this.px) ? this.px : 0;
+    const pz = Number.isFinite(this.pz) ? this.pz : 8.5;
+    let tx, ty, tz, lx, ly, lz, targetFov, targetFar;
+    if (mode === 1) {
+      // Low-Tilt Chase (مطاردة مائلة)
+      tx = px * 0.72;
+      ty = 9.4 + bCam * 1.4;
+      tz = pz + 11.4 + bCam * 1.8;
+      lx = px * 0.45;
+      ly = 1.45;
+      lz = pz - 22.0 - bCam * 1.6;
+      targetFov = 56;
+      targetFar = 290;
+    } else if (mode === 2) {
+      // Action Hood FPV (شخص أول قتالي فوق مقدمة المركبة)
+      tx = px * 0.96;
+      ty = 3.25;
+      tz = pz + 2.3;
+      lx = px * 0.84;
+      ly = 1.65;
+      lz = pz - 36.0;
+      targetFov = 68;
+      targetFar = 340;
+    } else {
+      // Classic Tactical (تكتيكي افتراضي)
+      tx = this._camBaseX;
+      ty = 18.2 + bCam * 2.6;
+      tz = 22.8 + bCam * 3.6;
+      lx = this._camBaseX * 0.72;
+      ly = 0.4;
+      lz = -7.5 - bCam * 1.8;
+      targetFov = 47;
+      targetFar = 220;
+    }
+
+    if (!this._camCur) {
+      this._camCur = { x: tx, y: ty, z: tz, lx, ly, lz, fov: targetFov };
+    }
+    const alpha = 0.14;
+    const c = this._camCur;
+    c.x += (tx - c.x) * alpha;
+    c.y += (ty - c.y) * alpha;
+    c.z += (tz - c.z) * alpha;
+    c.lx += (lx - c.lx) * alpha;
+    c.ly += (ly - c.ly) * alpha;
+    c.lz += (lz - c.lz) * alpha;
+    c.fov += (targetFov - c.fov) * alpha;
+
+    const shakeScale = mode === 2 ? 0.45 : (mode === 1 ? 0.72 : 1.0);
+    this.camera.position.set(c.x + shakeX * shakeScale, c.y + shakeY * shakeScale, c.z + shakeZ * shakeScale);
+    this.camera.lookAt(c.lx, c.ly, c.lz);
+    if (Math.abs(this.camera.fov - c.fov) > 0.08 || Math.abs(this.camera.far - targetFar) > 5) {
+      this.camera.fov = c.fov;
+      this.camera.far = targetFar;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  preloadPrologueShowcase() {
+    const urls = ["assets/models/bosses/boss_03_laser_crawler.glb", "assets/models/cars/car_leg_06.glb", "assets/models/drones/drn_leg_06.glb", "assets/models/weapons/wpn_pri_leg_06.glb", "assets/models/weapons/wpn_side_leg_06.glb"];
+    for (const u of urls) {
+      try { this.models?.load?.(u)?.catch?.(() => {}); } catch {}
+      try { fetch(u).catch(() => {}); } catch {}
+    }
+  }
+
   async startPrologue() {
     // v5.5.1 P0 Fix: Mark prologue active BEFORE any await so Skip button works instantly!
     this.isPrologue = true;
@@ -3249,8 +3337,7 @@ export class Game3D {
     const wantBossCam = (this.boss?.active && !this.isPrologue) ? 1 : 0;
     this._bossCamBlend = (this._bossCamBlend || 0) + (wantBossCam - (this._bossCamBlend || 0)) * Math.min(1, 2.2 * dt);
     const bCam = this._bossCamBlend;
-    this.camera.position.set(this._camBaseX + shakeX, 18.2 + bCam * 2.6 + shakeY, 22.8 + bCam * 3.6 + shakeZ);
-    this.camera.lookAt(this._camBaseX * 0.72, 0.4, -7.5 - bCam * 1.8);
+    this._applyCameraView(bCam, shakeX, shakeY, shakeZ);
     this.camera.rotation.z = 0;
 
     // v3.6.0 (#360): Metallic guardrail scrape sparks when rubbing barriers
