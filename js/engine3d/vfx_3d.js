@@ -1734,7 +1734,7 @@ export class Vfx3D {
   }
 
   spawnOverchargeBlast({
-    x, y, z, vx = 0, vz = -36, damage, colorHex = 0x38bdf8, chargeRatio = 1.0,
+    x, y, z, vx = 0, vz = -25, damage, colorHex = 0x38bdf8, chargeRatio = 1.0,
     overchargeKey = 'oc_01_ballistic', subSpriteKey = 'p3d_01_ballistic_gold',
     critical = false, scaleMult = 1.0, homing = false, ricochet = false, maxXBound = 4.7,
     expandRate = 0, burn = false, acid = false, slow = 0, chain = 0, splash = 0, split = 0,
@@ -1785,7 +1785,7 @@ export class Vfx3D {
     const sc = (0.46 + Math.pow(crClamped, 1.15) * 1.18) * (critical ? 1.18 : 1.0) * scaleMult;
     slot.baseScale = sc;
     slot.mesh.scale.set(sc, sc, sc);
-    slot.mesh.position.set(x, y + 0.15, z);
+    slot.mesh.position.set(x, y + 0.45, z);
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
         // v5.7.1: Real 3D .glb Projectile Mesh (razor-sharp in Tactical, Chase & Action FPV!)
     const fGlbKey = resolveFriendlyProjGlbKey(spriteKey, kind);
@@ -1801,7 +1801,7 @@ export class Vfx3D {
     }
         // v5.7.1: Real 3D .glb Colossal Overcharge Warhead!
     const ocGlbKey = resolveOverchargeGlbKey(overchargeKey);
-    if (mountPooledProjGlb(slot, ocGlbKey, critical ? 0xfacc15 : colorHex, [1.22, 1.22, 1.28])) {
+    if (mountPooledProjGlb(slot, ocGlbKey, critical ? 0xfacc15 : colorHex, [2.15, 2.15, 2.35])) {
       slot.spriteMesh.visible = false;
       if (slot.coreMesh) slot.coreMesh.visible = false;
     }

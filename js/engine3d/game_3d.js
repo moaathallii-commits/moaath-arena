@@ -2414,7 +2414,7 @@ export class Game3D {
       }
     }
     // v4.8.4: 22% Left / 22% Right / 56% Core for longer Phase 2 & 3 Laser/Enrage showdown
-    if (this.isPrologue) maxHp = Math.round(maxHp * 15);
+    if (this.isPrologue) maxHp = Math.round(maxHp * 75);
     const tHp = Math.round(maxHp * 0.22);
     const cHp = Math.max(200, maxHp - tHp * 2);
 

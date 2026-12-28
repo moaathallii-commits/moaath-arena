@@ -329,8 +329,8 @@ class TacticalGuideUI {
     } else if (bossOn) {
       step = 4;
       msg = isAr
-        ? '☠️ زعيم الاستعراض (صحة ×15)! دمّر البرجين الجانبيين (L / R) أولاً لكشف النواة — درعك محمي بالاستعراض!'
-        : '☠️ Showcase Boss (15x HP)! Break Left & Right turrets first to expose the Core!';
+        ? '☠️ زعيم الاستعراض (صحة ×75)! دمّر البرجين الجانبيين (L / R) أولاً لكشف النواة — درعك محمي بالاستعراض!'
+        : '☠️ Showcase Boss (75x HP)! Break Left & Right turrets first to expose the Core!';
     } else if (el < 8) {
       step = 1;
       msg = isAr
