@@ -423,3 +423,15 @@ export const tacticalGuideUI = new TacticalGuideUI();
   `;
   document.head?.appendChild(st);
 })();
+
+/* v580_hide_guide_in_garage */
+(function(){
+  if (typeof document === 'undefined') return;
+  const st = document.createElement('style');
+  st.textContent = `
+    body.in-garage #btn-tactical-guide,
+    body[data-screen="garage"] #btn-tactical-guide,
+    .garage-open #btn-tactical-guide { display: none !important; }
+  `;
+  document.head?.appendChild(st);
+})();

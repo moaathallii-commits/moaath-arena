@@ -977,7 +977,7 @@ export class Game3D {
       this._setupPlayerFromState(demoState);
       this.maxHp = Math.max(this.maxHp, 3600);
     /* v575_skill_balance */
-    if (!this.isPrologue) { this.maxHp = Math.max(80, Math.round(this.maxHp * 0.78)); this.hp = this.maxHp; } this.hp = this.maxHp; this._maxAllowedHp = this.maxHp;
+    if (!this.isPrologue) { this.maxHp = Math.max(80, Math.round(this.maxHp * 0.78)); this.hp = this.maxHp; } /* v580_hp_clamp */ this.hp = this.maxHp; this._maxAllowedHp = this.maxHp;
       try { this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1); } catch {}
 
       this.meters = 0; this.targetMeters = 2200;

@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '5.7.5',
-  versionCode: 575,
+  versionName: '5.8.0',
+  versionCode: 580,
   flavor: 'direct',
-  cacheTag: 'ie-v5.7.5-m2-b575',
-  engine: 'three-3d-v575-m2',
-  builtAt: '2026-12-28T19:19:13.000Z'
+  cacheTag: 'ie-v5.8.0-m3-lite-b580',
+  engine: 'three-3d-v580-m3-lite',
+  builtAt: '2026-12-28T22:27:59.000Z'
 });

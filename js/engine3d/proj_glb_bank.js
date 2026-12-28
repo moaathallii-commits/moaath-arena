@@ -62,7 +62,7 @@ export function preloadProjectileGlbs() {
     'oc_leg_06_immortal', 'oc_myth_01_neon_twin', 'oc_myth_05_magma_dragon',
     'proj_01_chrono_lance', 'proj_09_cruise_missile', 'proj_10_railgun_slug',
     'eproj_01_crimson_bolt', 'eproj_02_heli_rocket', 'eproj_03_heavy_shell', 'eproj_04_plasma_orb',
-    'ult_01_orbital_missile', 'ult_02_emp_generator', 'ult_03_railgun_lance', 'ult_07_supernova_core'
+    'ult_01_orbital_missile', 'ult_02_emp_generator', 'ult_03_railgun_lance', 'ult_04_napalm_warhead', 'ult_05_tesla_coil_orb', 'ult_06_chrono_ring', 'ult_07_supernova_core'
   ];
   for (const k of priority) _ensureLoaded(k);
 }

@@ -1788,24 +1788,13 @@ export class Vfx3D {
     slot.mesh.scale.set(sc, sc, sc);
     slot.mesh.position.set(x, y + 0.45, z);
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
-        // v5.7.1: Real 3D .glb Projectile Mesh (razor-sharp in Tactical, Chase & Action FPV!)
-    const fGlbKey = resolveFriendlyProjGlbKey(spriteKey, kind);
-    const fGlbTint = evoTintHex || colorHex || null;
-    const fBaseS = (kind === 'side' ? 1.12 : (kind === 'drone' ? 0.88 : 1.05)) * Math.max(0.68, Math.min(1.65, scale));
-    if (mountPooledProjGlb(slot, fGlbKey, fGlbTint, [fBaseS, fBaseS, fBaseS * Math.max(0.85, Math.min(1.5, stretchZ))])) {
-      slot.spriteMesh.visible = false;
-      if (slot.coreMesh) slot.coreMesh.visible = false;
-      if (slot.cryoGroup) slot.cryoGroup.visible = false;
-      if (slot.needleGroup) slot.needleGroup.visible = false;
-      if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
-      slot.mesh.scale.set(1, 1, 1);
-    }
         // v5.7.1: Real 3D .glb Colossal Overcharge Warhead!
     const ocGlbKey = resolveOverchargeGlbKey(overchargeKey);
     if (mountPooledProjGlb(slot, ocGlbKey, critical ? 0xfacc15 : colorHex, [2.15, 2.15, 2.35])) {
       slot.spriteMesh.visible = false;
       if (slot.coreMesh) slot.coreMesh.visible = false;
-    }
+        slot.mesh.scale.set(1, 1, 1);
+      }
     slot.mesh.visible = true;
     return slot;
   }
@@ -2047,14 +2036,23 @@ export class Vfx3D {
   }
 
   spawnUltimateEffect3D(type, x, z, colorHex = 0xfacc15, duration = 2.0) {
-    /* v575_ult_glb */
+    /* v580_ult_7_distinct */
     try {
-      const _uId = typeof effectType === 'string' ? effectType : (arguments[0] || 'orbital_missiles');
+      const _uId = String(type || 'orbital_missiles');
       const _uCol = typeof colorHex === 'number' ? colorHex : 0xfacc15;
-      const _uMesh = spawnUltimateGlbMesh(this.scene, _uId, 0, 2.8, -5.5, 3.4, _uCol);
+      const _cfg = {
+        orbital_missiles: { y: 8.5, z: -8,  s: 2.8, vz: -22, vy: -4.5, rx: 0.4, ry: 0.2, rz: 4.5 },
+        emp_dome:         { y: 1.6, z: z||-6, s: 3.6, vz: 0,  vy: 0,    rx: 0,   ry: 3.5, rz: 0, pulse: true },
+        railgun_beam:     { y: 2.2, z: -4,  s: 3.2, vz: -42, vy: 0,    rx: 0,   ry: 0,   rz: 8.0 },
+        napalm_wave:      { y: 1.5, z: -5,  s: 3.4, vz: -18, vy: 0.3,  rx: 2.2, ry: 1.8, rz: 1.2 },
+        chain_lightning:  { y: 3.2, z: -10, s: 3.5, vz: -10, vy: 0,    rx: 3.0, ry: 4.5, rz: 3.0, pulse: true },
+        time_dilation:    { y: 2.6, z: -9,  s: 4.0, vz: -4,  vy: 0,    rx: 0,   ry: 2.0, rz: -3.2, pulse: true },
+        supernova_hole:   { y: 2.8, z: -13, s: 4.4, vz: -2,  vy: 0,    rx: 1.2, ry: 5.0, rz: 2.5, pulse: true },
+      }[_uId] || { y: 2.8, z: -6, s: 3.4, vz: -18, vy: 0, rx: 0, ry: 1.8, rz: 2.8 };
+      const _uMesh = spawnUltimateGlbMesh(this.scene, _uId, x || 0, _cfg.y, _cfg.z, _cfg.s, _uCol);
       if (_uMesh) {
         this._activeUltGlbs = this._activeUltGlbs || [];
-        this._activeUltGlbs.push({ mesh: _uMesh, life: 0, maxLife: 2.2, vz: -16 });
+        this._activeUltGlbs.push({ mesh: _uMesh, life: 0, maxLife: Math.max(1.8, duration || 2.2), ..._cfg });
       }
     } catch (_) {}
 
@@ -2074,9 +2072,12 @@ export class Vfx3D {
       for (let i = this._activeUltGlbs.length - 1; i >= 0; i--) {
         const u = this._activeUltGlbs[i];
         u.life += dt;
-        u.mesh.position.z += u.vz * dt;
-        u.mesh.rotation.z += dt * 2.8;
-        u.mesh.rotation.y += dt * 1.4;
+        u.mesh.position.z += (u.vz || -16) * dt;
+        u.mesh.position.y += (u.vy || 0) * dt;
+        u.mesh.rotation.x += (u.rx || 0) * dt;
+        u.mesh.rotation.y += (u.ry || 1.4) * dt;
+        u.mesh.rotation.z += (u.rz || 2.8) * dt;
+        if (u.pulse) { const ps = (u.s || 3.4) * (1 + Math.sin(u.life * 9) * 0.16); u.mesh.scale.setScalar(ps); }
         if (u.life >= u.maxLife) {
           this.scene?.remove(u.mesh);
           this._activeUltGlbs.splice(i, 1);
