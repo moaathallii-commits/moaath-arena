@@ -15,11 +15,11 @@ import { audio } from '../engine/audio_synth.js';
 import { getArcCinematic, hasSeenArcCinematic, markArcCinematicSeen } from '../config/story_cinematics.js';
 
 const ACT_PORTRAIT_ASSETS = Object.freeze({
-  1: 'assets/story/story_act_01_portrait.webp',
-  2: 'assets/story/story_act_02_portrait.webp',
-  3: 'assets/story/story_act_03_portrait.webp',
-  4: 'assets/story/story_act_04_portrait.webp',
-  5: 'assets/story/story_act_05_portrait.webp',
+  1: 'assets/story/ch_01.webp',
+  2: 'assets/story/ch_06.webp',
+  3: 'assets/story/ch_11.webp',
+  4: 'assets/story/ch_15.webp',
+  5: 'assets/story/ch_21.webp',
   finale: 'assets/story/story_finale_escape_portrait.webp'
 });
 
@@ -149,6 +149,7 @@ class StoryUI {
 
     // 1. FULL-SCREEN 9:16 PORTRAIT BRIEFING CUTSCENE
     if (this.viewMode === 'cinematic') {
+      /* v562_cin_narrator */ if (this.slideIdx === 0 && this.currentChapter) audio.speakStoryNarration?.(this.currentChapter);
       if (this._slideTmr) { clearTimeout(this._slideTmr); this._slideTmr = null; }
       modal.classList.add('story-fs-mode');
       const cin = getArcCinematic(this.activeArcNum);
@@ -177,7 +178,7 @@ class StoryUI {
               <img class="story-cmd-av" src="${cmd?.avatar || 'assets/commanders/avatars/av_cmd_01.webp'}" alt="" />
               <div class="story-cmd-meta">
                 <strong>${cmd ? localizeName(cmd) : ''}</strong>
-                <small class="cyan">\ud83c\udf99\ufe0f ${isAr ? '\u0628\u062b \u0635\u0648\u062a\u064a \u0645\u0628\u0627\u0634\u0631' : 'Live Voice Comms'}</small>
+                <small class="cyan">\ud83c\udf99\ufe0f ${isAr ? '\u0633\u0631\u062f \u0627\u0644\u0645\u0639\u0644\u0651\u0642' : 'Live Voice Comms'}</small>
               </div>
             </div>
             <p class="story-brief-txt cin-txt">${isAr ? slide.textAr : slide.textEn}</p>
@@ -327,6 +328,7 @@ class StoryUI {
       document.getElementById('btn-story-fs-voice')?.addEventListener('click', () => { audio.playClick(); audio.speakStoryNarration?.(lore.chapter); });
       document.getElementById('btn-story-fs-saga')?.addEventListener('click', () => {
         audio.playClick();
+        audio.stopStoryVoice?.();
         this.viewMode = 'saga';
         this.render();
       });

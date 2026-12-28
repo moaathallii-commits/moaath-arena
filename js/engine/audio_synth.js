@@ -993,11 +993,15 @@ class AudioEngine {
   // OFFLINE GEMINI 2.5 TTS VOICE BANK (STRICT ANTI-OVERLAP + PRIORITY LOCK)
   // ============================================================================
   stopVoice() {
+    this.stopStoryVoice();
+
     this._voiceReqSeq += 1;
     this._stopVoiceNode(true);
   }
 
   _stopVoiceNode(clearQueue = true) {
+    this.stopStoryVoice();
+
     if (this.voiceDelayTimer) { clearTimeout(this.voiceDelayTimer); this.voiceDelayTimer = null; }
     if (clearQueue) this._queuedVoice = null;
     this._voiceActiveUntil = 0;
@@ -1170,34 +1174,56 @@ class AudioEngine {
     });
   }
 
+  stopStoryVoice() {
+    this._storyVoSeq = (this._storyVoSeq || 0) + 1;
+    if (this._storyVoiceSrc) {
+      try { this._storyVoiceSrc.onended = null; } catch {}
+      try { this._storyVoiceSrc.stop(0); } catch {}
+      try { this._storyVoiceSrc.disconnect(); } catch {}
+      this._storyVoiceSrc = null;
+    }
+    if (this._storyVoiceGain) {
+      try { this._storyVoiceGain.disconnect(); } catch {}
+      this._storyVoiceGain = null;
+    }
+  }
+
   async speakStoryNarration(key = 'opening') {
     if (!this.sfxEnabled || this.appInBackground) return false;
-    this.stopVoice();
+    this.stopStoryVoice();
+    this._stopVoiceNode(true);
+    const mySeq = (this._storyVoSeq = (this._storyVoSeq || 0) + 1);
     const rel = key === 'opening'
       ? 'story_opening_intro.mp3'
       : `story_ch_${String(Math.max(1, Math.min(25, Number(key) || 1))).padStart(2, '0')}.mp3`;
     const localUrl = `assets/audio/voices/ar/${rel}`;
-    const cdnUrl = `https://moaathallii-commits.github.io/moaath-arena/assets/audio/voices/ar/${rel}`;
     try {
-      let buf = await this._fetchVoiceBuffer(localUrl);
-      if (!buf) buf = await this._fetchVoiceBuffer(cdnUrl);
-      if (!buf || !this.ctx || this.appInBackground) return false;
-      this._stopVoiceNode(true);
+      if (this.ctx && this.ctx.state === 'suspended') {
+        try { await this.ctx.resume(); } catch {}
+      }
+      if (mySeq !== this._storyVoSeq || this.appInBackground) return false;
+      const buf = await this._fetchVoiceBuffer(localUrl);
+      if (!buf || !this.ctx || mySeq !== this._storyVoSeq || this.appInBackground) return false;
+      this.stopStoryVoice();
+      this._storyVoSeq = mySeq;
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       const g = this.ctx.createGain();
       g.gain.value = 1.0;
       src.connect(g);
       g.connect(this.voiceGain || this.sfxGain || this.ctx.destination);
-      this._activeVoiceSrc = src;
-      src.onended = () => { if (this._activeVoiceSrc === src) this._activeVoiceSrc = null; };
+      this._storyVoiceSrc = src;
+      this._storyVoiceGain = g;
+      src.onended = () => {
+        if (this._storyVoiceSrc === src) {
+          this._storyVoiceSrc = null;
+          this._storyVoiceGain = null;
+        }
+      };
       src.start(0);
       return true;
     } catch {
-      try {
-        this._playVoiceFile(rel, { priority: true, lockMs: 0, delayMs: 40, volume: 1.0, queueable: false });
-        return true;
-      } catch { return false; }
+      return false;
     }
   }
 

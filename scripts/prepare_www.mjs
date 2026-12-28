@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 561;
+const MIN_VERSION_CODE = 562;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.6.1';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.6.2';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -276,7 +276,10 @@ function walkAssetsForLite(dir, baseDir) {
     } else if (relPosix.startsWith('assets/roads/') && relPosix.endsWith('.webp')) {
       if (!CORE_ROADS_KEEP.has(relPosix)) { externalize = true; priority = 1; }
     } else if (relPosix.startsWith('assets/story/') && relPosix.endsWith('.webp')) {
-      if (!CORE_STORY_KEEP.has(relPosix)) { externalize = true; priority = 2; }
+      // v5.6.2: Keep ALL 26 compact story artworks 100% offline inside APK (~1.39 MB total)!
+      const baseStory = relPosix.slice('assets/story/'.length);
+      const isStory26 = baseStory === 'story_opening_intro.webp' || (baseStory.startsWith('ch_') && baseStory.endsWith('.webp') && baseStory.length === 10);
+      if (!isStory26) { externalize = true; priority = 2; }
     } else if (relPosix.startsWith('assets/audio/voices/') && relPosix.endsWith('.mp3')) {
       const isAnnouncer = relPosix.includes('/ann_') || relPosix.includes('/radio_') || relPosix.includes('/boss_intro_') || relPosix.includes('/boss_enrage_') || relPosix.includes('/boss_turret_') || relPosix.includes('/boss_defeat_') || relPosix.includes('/story_opening_') || relPosix.includes('/story_ch_');
       if (!isAnnouncer) {
@@ -360,7 +363,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-story26-aaa-v561',`,
+  `  engine: 'three-3d-story26-offline-v562',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

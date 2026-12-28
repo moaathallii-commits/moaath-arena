@@ -7,7 +7,7 @@ const ARC_SEEN_KEY = 'ie_seen_arc_cinematics_v1';
 export const ARC_CINEMATICS_5 = Object.freeze({
   1: {
     arcNum: 1, triggerChapter: 1, color: '#f59e0b',
-    art: 'assets/story/story_act_01_portrait.webp',
+    art: 'assets/story/ch_01.webp',
     commanderId: 'cmd_01_tariq',
     titleAr: '\u0627\u0644\u0645\u062d\u0648\u0631 1: \u0634\u0631\u0627\u0631\u0629 \u0627\u0644\u062a\u062d\u0631\u064a\u0631',
     titleEn: 'Act I: Spark of Liberation',
@@ -37,7 +37,7 @@ export const ARC_CINEMATICS_5 = Object.freeze({
   },
   2: {
     arcNum: 2, triggerChapter: 6, color: '#38bdf8',
-    art: 'assets/story/story_act_02_portrait.webp',
+    art: 'assets/story/ch_06.webp',
     commanderId: 'cmd_03_saqr',
     titleAr: '\u0627\u0644\u0645\u062d\u0648\u0631 2: \u0643\u0633\u0631 \u0627\u0644\u062d\u0635\u0627\u0631 \u0627\u0644\u0639\u0633\u0643\u0631\u064a',
     titleEn: 'Act II: Breaking the Military Siege',
@@ -67,7 +67,7 @@ export const ARC_CINEMATICS_5 = Object.freeze({
   },
   3: {
     arcNum: 3, triggerChapter: 11, color: '#c084fc',
-    art: 'assets/story/story_act_03_portrait.webp',
+    art: 'assets/story/ch_11.webp',
     commanderId: 'cmd_06_kronos',
     titleAr: '\u0627\u0644\u0645\u062d\u0648\u0631 3: \u0627\u062e\u062a\u0631\u0627\u0642 \u0627\u0644\u0645\u062f\u0627\u0631',
     titleEn: 'Act III: The Orbital Breach',
@@ -97,7 +97,7 @@ export const ARC_CINEMATICS_5 = Object.freeze({
   },
   4: {
     arcNum: 4, triggerChapter: 15, color: '#f43f5e',
-    art: 'assets/story/story_act_04_portrait.webp',
+    art: 'assets/story/ch_15.webp',
     commanderId: 'cmd_05_valkyrie',
     titleAr: '\u0627\u0644\u0645\u062d\u0648\u0631 4: \u0642\u0637\u0627\u0639\u0627\u062a \u0627\u0644\u0635\u062f\u0639 \u0627\u0644\u0639\u0645\u064a\u0642',
     titleEn: 'Act IV: Beyond Orbit -- Deep Rift',
@@ -127,7 +127,7 @@ export const ARC_CINEMATICS_5 = Object.freeze({
   },
   5: {
     arcNum: 5, triggerChapter: 21, color: '#facc15',
-    art: 'assets/story/story_act_05_portrait.webp',
+    art: 'assets/story/ch_21.webp',
     commanderId: 'cmd_07_omega',
     titleAr: '\u0627\u0644\u0645\u062d\u0648\u0631 5: \u0639\u0631\u0634 \u0627\u0644\u0635\u062f\u0639 \u0627\u0644\u0623\u0628\u062f\u064a',
     titleEn: 'Act V: Throne of the Eternal Rift',
