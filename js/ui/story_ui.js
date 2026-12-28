@@ -55,12 +55,16 @@ class StoryUI {
       if (typeof onDone === 'function') onDone();
       return false;
     }
+    const modal = this._getModal();
+    if (!modal) {
+      if (typeof onDone === 'function') onDone();
+      return false;
+    }
     try { localStorage.setItem('ie_opening_story_seen_v1', '1'); } catch {}
     this.viewMode = 'opening';
     this.onDeployCallback = typeof onDone === 'function' ? onDone : null;
-    const modal = document.getElementById('modal-story');
-    if (modal) modal.classList.remove('hidden');
     this.render();
+    modal.classList.remove('hidden');
     return true;
   }
 
@@ -149,7 +153,7 @@ class StoryUI {
 
     // 1. FULL-SCREEN 9:16 PORTRAIT BRIEFING CUTSCENE
     if (this.viewMode === 'cinematic') {
-      /* v562_cin_narrator */ if (this.slideIdx === 0 && this.currentChapter) audio.speakStoryNarration?.(this.currentChapter);
+      /* v563_cin_narrator */ if (this.slideIdx === 0) { const arcStartCh = [1, 1, 6, 11, 15, 21][this.activeArcNum || 1] || 1; audio.speakStoryNarration?.(this.currentChapter || arcStartCh); }
       if (this._slideTmr) { clearTimeout(this._slideTmr); this._slideTmr = null; }
       modal.classList.add('story-fs-mode');
       const cin = getArcCinematic(this.activeArcNum);
@@ -206,7 +210,7 @@ class StoryUI {
         if (this.viewMode === 'cinematic' && !modal.classList.contains('hidden')) {
           if (!isLast) { this.slideIdx += 1; this.render(); }
         }
-      }, 2900);
+      }, 4500);
       return;
     }
 

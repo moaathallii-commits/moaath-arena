@@ -410,6 +410,10 @@ export class HudUI {
    * 3-Star AAA Victory Spectacle with slamming golden stars & rolling coin counter!
    */
   showResult(runRes, serverRes, isRefresh = false) {
+    /* v563_clear_tut_on_result */ try {
+      document.querySelectorAll('.tut-toast,.combat-tut,.hud-tut,.tutorial-toast,#hud-tut-banner,#tut-banner,#hud-tutorial').forEach((el) => { el.classList.add('hidden'); el.style.display = 'none'; });
+    } catch {}
+
     queueMicrotask(() => {
       try {
         const _rm = document.getElementById('modal-result');
