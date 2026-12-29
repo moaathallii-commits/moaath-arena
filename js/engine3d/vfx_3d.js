@@ -1545,7 +1545,7 @@ export class Vfx3D {
     expandRate = 0, ricochet = false, maxXBound = 4.7,
     critChance = 0.08, burn = false, acid = false, slow = 0, chain = 0,
     splash = 0, split = 0, pull = false, knockback = false, armorBreak = 1.0,
-    isShard = false
+    isShard = false, evoMajor: _v586FbMj = 0, evoSub: _v586FbSb = 0
   }) {
     const pool = kind === 'side' ? this._missilesPool : this._boltsPool;
     const slot = pool.find((p) => !p.active);
@@ -1651,7 +1651,7 @@ export class Vfx3D {
     const _kindMult = kind === 'drone' ? 0.78 : (kind === 'side' ? 1.04 : 1.0);
     const _fBaseS = (_fSpec.cs || 0.92) * _kindMult * Math.max(0.82, Math.min(1.25, scale || 1.0));
     const _fStrZ = Math.max(0.96, Math.min(1.22, stretchZ || 1.0));
-    applyProjGlbVisual(slot, _fKey, _fSpec.col || colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false);
+    applyProjGlbVisual(slot, _fKey, _fSpec.col || colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false, { evoMajor: _v586FbMj, evoSub: _v586FbSb });
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     // v3.9.7: Preserve new 15 AAA sprites cleanly without legacy weaponCore override!
@@ -1745,7 +1745,7 @@ export class Vfx3D {
     overchargeKey = 'oc_01_ballistic', subSpriteKey = 'p3d_01_ballistic_gold',
     critical = false, scaleMult = 1.0, homing = false, ricochet = false, maxXBound = 4.7,
     expandRate = 0, burn = false, acid = false, slow = 0, chain = 0, splash = 0, split = 0,
-    pull = false, knockback = false, eatBullets = false, flameTrail = false, isHangar = false
+    pull = false, knockback = false, eatBullets = false, flameTrail = false, isHangar = false, evoMajor: _v586OcMj = 0, evoSub: _v586OcSb = 0
   }) {
     const slot = this._overchargePool.find((p) => !p.active) || this._overchargePool[0];
     slot.active = true;
@@ -1805,7 +1805,7 @@ export class Vfx3D {
     const _crFactor = isHangar ? 1.0 : (0.86 + 0.14 * crClamped);
     const _sm = isHangar ? Math.max(0.88, Math.min(1.12, scaleMult || 1.0)) : Math.max(0.85, Math.min(1.18, scaleMult || 1.0));
     const ocS = Math.max(0.85, Math.min(1.92, _baseM * _crFactor * _sm));
-    applyProjGlbVisual(slot, ocGlbKey, _ocSpec.col || colorHex || null, [ocS, ocS, ocS], false);
+    applyProjGlbVisual(slot, ocGlbKey, _ocSpec.col || colorHex || null, [ocS, ocS, ocS], false, { evoMajor: _v586OcMj, evoSub: _v586OcSb });
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     return slot;
@@ -2086,8 +2086,9 @@ export class Vfx3D {
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
-    /* v584_exact85_rifling_motion */
+    /* v586_evo_pulsing_rifling_motion */
     if (this.projectiles) {
+      const _dim = this._clutterMult || 1.0;
       for (let i = 0; i < this.projectiles.length; i++) {
         const p = this.projectiles[i];
         if (!p.active || !p._usingGlb || !p.glbHolder || !p.glbHolder.visible) continue;
@@ -2095,7 +2096,6 @@ export class Vfx3D {
         const sp = p._glbSpin || 0;
         if (m === 'rifling') {
           if (p.vx || p.vz) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
-          // True bullet rifling spin strictly around local longitudinal axis (-Z)
           p.glbHolder.rotation.z += (sp || 9.0) * dt;
         } else if (m === 'spin_y') {
           p.glbHolder.rotation.y += (sp || 9.5) * dt;
@@ -2109,6 +2109,17 @@ export class Vfx3D {
         } else {
           if (p.vx || p.vz) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
           p.glbHolder.rotation.z = 0;
+        }
+        // Live 5-Level Contrasting Elemental Pulsing Glow
+        const emMats = p._glbEmMats;
+        if (emMats && emMats.length) {
+          const wave = 0.5 + 0.5 * Math.sin((p.age || 0) * (p._glbPulseSpd || 5.2) + (p._glbPulsePhase || 0));
+          const pMin = p._glbPulseMin ?? 0.14;
+          const pMax = p._glbPulseMax ?? 0.42;
+          const emInt = (pMin + (pMax - pMin) * wave) * (p.friendly ? _dim : 1.0);
+          for (let mi = 0; mi < emMats.length; mi++) {
+            emMats[mi].emissiveIntensity = emInt;
+          }
         }
         if (p.expandRate > 0 && p._glbBaseScale) {
           const ex = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
@@ -2126,7 +2137,8 @@ export class Vfx3D {
         if (u.rx) u.mesh.rotation.x += u.rx * dt;
         if (u.ry) u.mesh.rotation.y += u.ry * dt;
         if (u.rz) u.mesh.rotation.z += u.rz * dt;
-        if (u.pulse) { const ps = (u.s || 3.4) * (1 + Math.sin(u.life * 9) * 0.16); u.mesh.scale.setScalar(ps); }
+        if (u.pulse) { const ps = (u.s || 3.4) * (1 + Math.sin(u.life * 9) * 0.14); u.mesh.scale.setScalar(ps); }
+        const _uMats = u.mesh.userData?.emMats; if (_uMats) { const _uw = 0.25 + 0.42 * (0.5 + 0.5 * Math.sin(u.life * 7.5)); for (let _mi = 0; _mi < _uMats.length; _mi++) _uMats[_mi].emissiveIntensity = _uw; }
         if (u.life >= u.maxLife) {
           this.scene?.remove(u.mesh);
           this._activeUltGlbs.splice(i, 1);

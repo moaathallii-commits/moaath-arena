@@ -1,10 +1,22 @@
-// Infinite Evolution v5.8.5 - True sRGB->Linear PBR & Volume-Calibrated 85-Projectile Bank
+// Infinite Evolution v5.8.6 - Element-Aware 5-Level Pulsing Evolution + Audited 85-Projectile Bank
 import { THREE } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { PROJ_EXACT_SPECS } from './proj_specs_85.js';
 
 const AVAILABLE_GLBS = new Set(Object.keys(PROJ_EXACT_SPECS));
 const DEG2RAD = Math.PI / 180;
+
+// 7 Elemental Palettes x 5 High-Contrast Pulsing Glow Colors (indexed via (sub + major*2) % 5)
+// Guarantees EVERY consecutive 5-level evolution visibly shifts glow color while honoring element!
+export const ELEMENT_EVO_PALETTES = Object.freeze({
+  fire:      [0xdc2626, 0xfacc15, 0x06b6d4, 0xf97316, 0xe879f9], // Crimson -> Solar Gold -> Blue Flame -> Magma -> Phoenix Plasma
+  cryo:      [0x0369a1, 0x2dd4bf, 0xa855f7, 0xbae6fd, 0x3b82f6], // Deep Ice -> Frost Teal -> Aurora Violet -> Crystal Silver -> Glacial Cobalt
+  acid:      [0x16a34a, 0xeab308, 0xa855f7, 0x14b8a6, 0x84cc16], // Dark Acid -> Sulfur Yellow -> Toxic Violet -> Bio Teal -> Nuclear Lime
+  volt:      [0x2563eb, 0xfacc15, 0x06b6d4, 0xa855f7, 0x7dd3fc], // Electric Blue -> Spark Gold -> Shock Cyan -> Tesla Violet -> Arc Crystal
+  void:      [0x7c3aed, 0xe11d48, 0x06b6d4, 0xf59e0b, 0xd946ef], // Void Violet -> Rift Crimson -> Astral Cyan -> Eclipse Gold -> Nebula Magenta
+  plasma:    [0xe11d48, 0x06b6d4, 0xf97316, 0xd946ef, 0xfacc15], // Laser Crimson -> Plasma Cyan -> Thermal Orange -> Neon Magenta -> Solar Beam
+  ballistic: [0xd97706, 0x0ea5e9, 0xef4444, 0xa855f7, 0xfacc15], // Brass Gold -> Tactical Blue -> Incendiary Red -> Titanium Violet -> Omega Gold
+});
 
 const P3D_ALIAS = Object.freeze({
   p3d_01_ballistic_gold:  'proj_01_chrono_lance',
@@ -47,7 +59,18 @@ export function getProjSpec(key) {
   return PROJ_EXACT_SPECS[key] || PROJ_EXACT_SPECS.proj_01_chrono_lance;
 }
 
-// Pure sRGB <-> HSL & exact sRGB->Linear conversion (immune to Three.js ColorManagement drift!)
+function _srgbToLin(c) {
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+function _hexToLinRgb(hex) {
+  return [
+    _srgbToLin(((hex >> 16) & 255) / 255),
+    _srgbToLin(((hex >> 8) & 255) / 255),
+    _srgbToLin((hex & 255) / 255),
+  ];
+}
+
 function _hexToSrgbHsl(hex) {
   const r = ((hex >> 16) & 255) / 255;
   const g = ((hex >> 8) & 255) / 255;
@@ -64,10 +87,6 @@ function _hexToSrgbHsl(hex) {
     h /= 6;
   }
   return { h, s, l };
-}
-
-function _srgbToLin(c) {
-  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 }
 
 function _hslSrgbToLinRgb(h, s, l) {
@@ -98,7 +117,45 @@ function _lerpRgb(a, b, t, out) {
   out[2] = a[2] + (b[2] - a[2]) * t;
 }
 
-// Rich, deep, high-contrast procedural vertex coloring in TRUE Linear space
+// Compute exact 5-level visual evolution parameters (contrasting elemental pulse + disciplined scale/spin)
+export function resolveEvoVisualProfile(glbKey, evoMajor = 0, evoSub = 0, isEnemy = false) {
+  const spec = getProjSpec(glbKey);
+  const el = spec.el || 'ballistic';
+  const pal = ELEMENT_EVO_PALETTES[el] || ELEMENT_EVO_PALETTES.ballistic;
+
+  if (isEnemy) {
+    return {
+      glowHex: spec.col || pal[0],
+      minInt: spec.magma ? 0.24 : 0.20,
+      maxInt: spec.magma ? 0.56 : 0.44,
+      pulseSpeed: 5.5,
+      scaleMult: 1.0,
+      spinMult: 1.0,
+      metalness: spec.magma ? 0.18 : 0.25,
+      roughness: spec.magma ? 0.50 : 0.38,
+    };
+  }
+
+  const mj = Math.max(0, Math.min(4, Math.floor(Number(evoMajor) || 0)));
+  const sb = Math.max(0, Math.min(4, Math.floor(Number(evoSub) || 0)));
+  // Shift index by (sub + major * 2) % 5 so consecutive 5-level tiers ALWAYS contrast!
+  const palIdx = (sb + mj * 2) % pal.length;
+  const glowHex = pal[palIdx];
+  const isTex = Boolean(spec.tex);
+  const texAtten = isTex ? 0.68 : 1.0;
+
+  return {
+    glowHex,
+    minInt: (0.10 + mj * 0.040 + sb * 0.008) * texAtten,
+    maxInt: (0.34 + mj * 0.095 + sb * 0.018) * texAtten,
+    pulseSpeed: 4.6 + mj * 0.95 + sb * 0.22,
+    scaleMult: 1.0 + mj * 0.038 + sb * 0.007, // Disciplined max ~1.18x at Lv.125
+    spinMult: 1.0 + mj * 0.075 + sb * 0.015,  // Up to +36% rifling spin at Lv.125
+    metalness: spec.magma ? 0.20 : Math.min(0.46, 0.26 + mj * 0.045 + sb * 0.008),
+    roughness: spec.magma ? 0.48 : Math.max(0.24, 0.42 - mj * 0.038 - sb * 0.006),
+  };
+}
+
 function _bakeProceduralVertexGradient(root, baseHex, isEnemy, spec) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
@@ -115,20 +172,16 @@ function _bakeProceduralVertexGradient(root, baseHex, isEnemy, spec) {
   const isSphere  = spec?.m === 'sphere';
   const isMagma   = Boolean(spec?.magma);
 
-  // Rich sRGB palette converted cleanly to Linear (never burns to white!)
   const cDark = isMagma
-    ? _hslSrgbToLinRgb(0.03, 0.72, 0.11)  // Charred dark volcanic crust
+    ? _hslSrgbToLinRgb(0.03, 0.72, 0.11)
     : _hslSrgbToLinRgb(hsl.h, Math.min(1, Math.max(0.68, hsl.s)), 0.13);
   const cMid = isMagma
-    ? _hslSrgbToLinRgb(0.05, 0.96, 0.44)  // Deep fiery orange-red
+    ? _hslSrgbToLinRgb(0.05, 0.96, 0.44)
     : _hslSrgbToLinRgb(hsl.h, Math.min(1, Math.max(0.88, hsl.s)), isEnemy ? 0.44 : 0.40);
   const cHot = isMagma
-    ? _hslSrgbToLinRgb(0.11, 1.00, 0.58)  // Molten gold-amber fissure core
-    : _hslSrgbToLinRgb((hsl.h + 0.035) % 1, Math.min(1, Math.max(0.92, hsl.s)), isEnemy ? 0.58 : 0.55);
-  const cBand = _hslSrgbToLinRgb((hsl.h + 0.06) % 1, Math.min(1, Math.max(0.88, hsl.s)), 0.64);
-
-  const emRgb = _hslSrgbToLinRgb(hsl.h, Math.min(1, Math.max(0.90, hsl.s)), isEnemy ? 0.42 : 0.36);
-  const emColor = new THREE.Color().setRGB(emRgb[0], emRgb[1], emRgb[2]);
+    ? _hslSrgbToLinRgb(0.11, 1.00, 0.58)
+    : _hslSrgbToLinRgb((hsl.h + 0.035) % 1, Math.min(1, Math.max(0.92, hsl.s)), isEnemy ? 0.58 : 0.54);
+  const cBand = _hslSrgbToLinRgb((hsl.h + 0.06) % 1, Math.min(1, Math.max(0.88, hsl.s)), 0.62);
 
   const tmp = [0, 0, 0];
   const v = new THREE.Vector3();
@@ -140,7 +193,6 @@ function _bakeProceduralVertexGradient(root, baseHex, isEnemy, spec) {
     const pos = geo.attributes.position;
     const cols = new Float32Array(pos.count * 3);
 
-    // Precompute radial min/max for spheres/magma so deep cracks glow and outer crust is dark!
     let rMin = Infinity, rMax = 0;
     if (isSphere || isMagma) {
       const step = Math.max(1, Math.floor(pos.count / 320));
@@ -159,7 +211,6 @@ function _bakeProceduralVertexGradient(root, baseHex, isEnemy, spec) {
       if (isMagma || isSphere) {
         const rNorm = THREE.MathUtils.clamp((v.distanceTo(ctr) - rMin) / rSpan, 0, 1);
         const crackWave = 0.5 + 0.5 * Math.sin(v.x * 11.0 + v.y * 9.0) * Math.cos(v.z * 11.0 - v.y * 7.0);
-        // Deep crevices (low rNorm) glow hot; outer ridges (high rNorm) stay dark rocky/metallic!
         const heat = THREE.MathUtils.clamp((1.0 - rNorm) * 0.72 + crackWave * 0.34, 0, 1);
         if (heat < 0.45) _lerpRgb(cDark, cMid, heat / 0.45, tmp);
         else _lerpRgb(cMid, cHot, (heat - 0.45) / 0.55, tmp);
@@ -188,10 +239,10 @@ function _bakeProceduralVertexGradient(root, baseHex, isEnemy, spec) {
       color: 0xffffff,
       vertexColors: true,
       metalness: isMagma ? 0.18 : (isEnemy ? 0.25 : 0.30),
-      roughness: isMagma ? 0.52 : 0.40,
+      roughness: isMagma ? 0.50 : 0.40,
       envMapIntensity: 0.42,
-      emissive: emColor.clone(),
-      emissiveIntensity: isMagma ? 0.34 : (isEnemy ? 0.28 : 0.16),
+      emissive: new THREE.Color(0x000000),
+      emissiveIntensity: 0.20,
       side: THREE.DoubleSide,
     });
   });
@@ -340,7 +391,7 @@ export function resolveUltimateGlbKey(ultId = '') {
   return k;
 }
 
-export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null, isEnemy = false) {
+export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null, isEnemy = false, evoOpts = null) {
   _ensureLoaded(glbKey);
   const tpl = _templates.get(glbKey);
   if (!tpl) {
@@ -349,6 +400,8 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
     return false;
   }
   const spec = getProjSpec(glbKey);
+  const evoProf = resolveEvoVisualProfile(glbKey, evoOpts?.evoMajor || 0, evoOpts?.evoSub || 0, isEnemy);
+
   if (!slot.glbHolder) {
     slot.glbHolder = new THREE.Group();
     slot.glbCache = Object.create(null);
@@ -357,24 +410,30 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
 
   const useTex = Boolean(tpl.userData.hasBakedTex);
   const effColor = spec.col || (typeof tintHex === 'number' && tintHex > 0 ? tintHex : (isEnemy ? 0xe11d48 : 0x0ea5e9));
-  const cacheKey = useTex ? glbKey : `${glbKey}_${effColor.toString(16)}`;
+  // One cached geometry per glbKey per slot (zero memory bloat across all 25 evolution tiers!)
+  const cacheKey = glbKey;
 
   let inst = slot.glbCache[cacheKey];
   if (!inst) {
     inst = tpl.clone(true);
+    const emMats = [];
     if (useTex) {
       inst.traverse((ch) => {
         if (ch.isMesh && ch.material) {
           const m = ch.material.clone();
           m.side = THREE.DoubleSide;
-          if ('envMapIntensity' in m) m.envMapIntensity = 0.65;
-          if (m.emissive) m.emissiveIntensity = Math.max(0.22, m.emissiveIntensity || 0.22);
+          if ('envMapIntensity' in m) m.envMapIntensity = 0.62;
           ch.material = m;
+          if (m.emissive) emMats.push(m);
         }
       });
     } else {
       _bakeProceduralVertexGradient(inst, effColor, isEnemy, spec);
+      inst.traverse((ch) => {
+        if (ch.isMesh && ch.material && ch.material.emissive) emMats.push(ch.material);
+      });
     }
+    inst.userData.emMats = emMats;
     slot.glbCache[cacheKey] = inst;
     slot.glbHolder.add(inst);
   }
@@ -383,9 +442,25 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
     slot.glbCache[k].visible = (k === cacheKey);
   }
 
-  const sx = scaleVec ? scaleVec[0] : spec.cs;
-  const sy = scaleVec ? scaleVec[1] : spec.cs;
-  const sz = scaleVec ? scaleVec[2] : spec.cs;
+  // Apply live 5-level contrasting elemental glow color & sheen directly to cached materials
+  const emMats = inst.userData.emMats || [];
+  const linGlow = _hexToLinRgb(evoProf.glowHex);
+  for (let i = 0; i < emMats.length; i++) {
+    const m = emMats[i];
+    if (m.emissive) {
+      m.emissive.setRGB(linGlow[0], linGlow[1], linGlow[2]);
+      m.emissiveIntensity = (evoProf.minInt + evoProf.maxInt) * 0.5;
+    }
+    if (!useTex) {
+      if ('metalness' in m) m.metalness = evoProf.metalness;
+      if ('roughness' in m) m.roughness = evoProf.roughness;
+    }
+  }
+
+  const evoSc = evoProf.scaleMult || 1.0;
+  const sx = (scaleVec ? scaleVec[0] : spec.cs) * evoSc;
+  const sy = (scaleVec ? scaleVec[1] : spec.cs) * evoSc;
+  const sz = (scaleVec ? scaleVec[2] : spec.cs) * evoSc;
   slot.glbHolder.scale.set(sx, sy, sz);
   slot._glbBaseScale = [sx, sy, sz];
   slot.glbHolder.rotation.set(0, 0, 0);
@@ -394,13 +469,18 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
 
   slot._glbKey = glbKey;
   slot._glbMotion = spec.m || 'fixed';
-  slot._glbSpin = spec.sp || 0;
+  slot._glbSpin = (spec.sp || 0) * (evoProf.spinMult || 1.0);
+  slot._glbEmMats = emMats;
+  slot._glbPulseMin = evoProf.minInt;
+  slot._glbPulseMax = evoProf.maxInt;
+  slot._glbPulseSpd = evoProf.pulseSpeed;
+  slot._glbPulsePhase = Math.random() * Math.PI * 2;
   slot._usingGlb = true;
   return true;
 }
 
-export function applyProjGlbVisual(slot, glbKey, tintHex = null, scaleVec = null, isEnemy = false) {
-  const ok = mountPooledProjGlb(slot, glbKey, tintHex, scaleVec, isEnemy);
+export function applyProjGlbVisual(slot, glbKey, tintHex = null, scaleVec = null, isEnemy = false, evoOpts = null) {
+  const ok = mountPooledProjGlb(slot, glbKey, tintHex, scaleVec, isEnemy, evoOpts);
   if (ok) {
     if (slot.spriteMesh) slot.spriteMesh.visible = false;
     if (slot.coreMesh) slot.coreMesh.visible = false;
@@ -425,17 +505,29 @@ export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale
   const spec = getProjSpec(key);
   const inst = tpl.clone(true);
   const effColor = spec.col || tintHex || 0xf59e0b;
+  const emMats = [];
   if (tpl.userData.hasBakedTex) {
     inst.traverse((ch) => {
       if (ch.isMesh && ch.material) {
         const m = ch.material.clone();
         m.side = THREE.DoubleSide;
         ch.material = m;
+        if (m.emissive) emMats.push(m);
       }
     });
   } else {
     _bakeProceduralVertexGradient(inst, effColor, false, spec);
+    inst.traverse((ch) => {
+      if (ch.isMesh && ch.material && ch.material.emissive) emMats.push(ch.material);
+    });
   }
+  const evoProf = resolveEvoVisualProfile(key, 3, 2, false);
+  const linGlow = _hexToLinRgb(evoProf.glowHex);
+  for (const m of emMats) {
+    m.emissive.setRGB(linGlow[0], linGlow[1], linGlow[2]);
+    m.emissiveIntensity = 0.45;
+  }
+  inst.userData.emMats = emMats;
   inst.position.set(x, y, z);
   inst.scale.setScalar(scale || spec.cs || 2.6);
   scene.add(inst);

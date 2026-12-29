@@ -1422,7 +1422,7 @@ export class Game3D {
         if (!p.active || p.friendly) continue;
         if (Math.hypot(p.x - this.px, p.z - this.pz) < 3.4) {
           p.active = false; p.mesh.visible = false;
-          this.vfx.spawnFriendlyBolt({
+          this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.droneLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.droneLv || 1).subTier,
             x: p.x, y: p.y, z: p.z, vx: (p.x - this.px) * 4, vz: -70,
             damage: Math.max(40, tr.perTickDmg * 0.8), colorHex: 0x38bdf8, kind: 'drone',
             spriteKey: 'p3d_05_volt_arc', scale: 1.05
@@ -1609,7 +1609,7 @@ export class Game3D {
     if (priProfOc.chain > 0) inheritedOc.chain = Math.max(2, priProfOc.chain);
     if (priProfOc.knockback) inheritedOc.knockback = true;
     if (priProfOc.pull) inheritedOc.pull = true;
-    const spawnMain = (opts = {}) => this.vfx.spawnOverchargeBlast({
+    const spawnMain = (opts = {}) => this.vfx.spawnOverchargeBlast({ evoMajor: getEvolutionTier(this.loadout?.carLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.carLv || 1).subTier,
       x: this.px, y: turretY, z: wz, vz: -36,
       damage: blastDmg, colorHex: colHex, chargeRatio: ratio,
       overchargeKey: ocKey, subSpriteKey: subSpr, critical: isCritical,
@@ -1731,7 +1731,7 @@ export class Game3D {
     } else if (pat === 'swarm6') {
       for (let i = 0; i < 6; i++) {
         const sideSign = i % 2 === 0 ? -1 : 1;
-        this.vfx.spawnFriendlyBolt({
+        this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.sideLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.sideLv || 1).subTier,
           x: this.px + sideSign * (0.9 + Math.floor(i / 2) * 0.45), y: turretY, z: wz - Math.floor(i / 2) * 0.5,
           vx: sideSign * (6 + i * 1.4), vz: -22, targetVz: -40, launchBoost: true,
           damage: Math.round(blastDmg * 0.38), colorHex: colHex, kind: 'side',
@@ -1776,7 +1776,7 @@ export class Game3D {
       this.nitro = Math.min(this.maxNitro, this.nitro + 28);
       spawnMain({ vz: -36, splash: 4.8, scaleMult: 1.15 });
       for (const s of [-1, 1]) {
-        this.vfx.spawnFriendlyBolt({
+        this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier,
           x: this.px + s * 1.4, y: turretY, z: wz, vx: s * 8, vz: -38,
           damage: Math.round(blastDmg * 0.52), colorHex: 0xfacc15, kind: 'primary',
           homing: true, scale: 1.15, spriteKey: 'p3d_10_omega_celestial', pierce: 3
@@ -4166,7 +4166,7 @@ export class Game3D {
             const countPerWing = Math.min(3, Math.max(sProf.salvo4 ? 2 : 1, sEvo.sidePerWing));
             for (let k = 0; k < countPerWing; k++) {
               const outVx = sProf.ricochet ? sideSign * 11.5 : sideSign * (2.6 + k * 3.8);
-              this.vfx.spawnFriendlyBolt({
+              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.sideLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.sideLv || 1).subTier,
                 x: wx, y: wy, z: wz - k * 0.35,
                 vx: outVx,
                 vz: sProf.cad === 'rapid' ? -42 : -18,
@@ -4291,7 +4291,7 @@ export class Game3D {
             baseAimVx = Math.max(-22, Math.min(22, ((lockTgt.x - wx) / dzT) * 44));
           }
           for (const dAng of dSpreads) {
-            this.vfx.spawnFriendlyBolt({
+            this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.droneLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.droneLv || 1).subTier,
               x: wx, y: wy, z: wz, vx: baseAimVx + Math.sin(dAng) * 18, vz: -Math.cos(dAng) * (dRole === 'sniper' ? 50 : 40),
               damage: dPerDmg, colorHex: dEvo.projTintHex || colHex, kind: 'drone', homing: true, pierce: dProf.pierce + dEvo.pierceBonus, scale: 0.94 * Math.min(1.28, dEvo.scaleMult), spriteKey: dProf.spr, evoTintHex: dEvo.projTintHex, evoRank: dEvo.evoRank,
               expandRate: dProf.expand ? 1.5 : 0,
@@ -5933,7 +5933,7 @@ export class Game3D {
         if (Math.abs(p.x - this.px) < 0.58 && Math.abs(p.z - this.pz) < 0.88) {
           p.active = false; p.mesh.visible = false;
           if (this.armorProfile?.kind === 'magnetic_reflect' && Math.random() < (this.armorProfile.refChance || 0.25)) {
-            this.vfx.spawnFriendlyBolt({
+            this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.droneLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.droneLv || 1).subTier,
               x: p.x, y: 1.0, z: p.z - 0.6, vx: -p.vx * 0.6, vz: -58,
               damage: Math.max(45, p.damage * 2.4), colorHex: 0x38bdf8, kind: 'drone',
               spriteKey: 'p3d_05_volt_arc', scale: 1.05, homing: true

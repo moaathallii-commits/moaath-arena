@@ -424,7 +424,7 @@ export class Hangar3D {
           const pat = ocP.pat;
           this.vfx.spawnMuzzleFlash(swayX, ty, wz, colH, 1.9);
 
-          const fireDemo = (opts = {}) => this.vfx.spawnOverchargeBlast({
+          const fireDemo = (opts = {}) => this.vfx.spawnOverchargeBlast({ evoMajor: getEvolutionTier(this.loadout?.carLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.carLv || 1).subTier,
             x: swayX, y: ty, z: wz, vz: -12.5, damage: 120, colorHex: colH,
             chargeRatio: 1.0, overchargeKey: ocP.ocKey, subSpriteKey: ocP.subSpr,
             critical: false, isHangar: true, maxXBound: 3.6, ...opts
@@ -457,7 +457,7 @@ export class Hangar3D {
             const cnt = pat === 'swarm6' ? 6 : 5;
             for (let i = 0; i < cnt; i++) {
               const ang = (i - (cnt - 1) * 0.5) * 0.18;
-              this.vfx.spawnFriendlyBolt({ x: swayX + ang * 1.6, y: ty, z: wz - i * 0.3, vx: Math.sin(ang) * 11, vz: -13, damage: 55, colorHex: colH, kind: 'side', scale: 1.05, spriteKey: ocP.subSpr });
+              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.sideLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.sideLv || 1).subTier, x: swayX + ang * 1.6, y: ty, z: wz - i * 0.3, vx: Math.sin(ang) * 11, vz: -13, damage: 55, colorHex: colH, kind: 'side', scale: 1.05, spriteKey: ocP.subSpr });
             }
             fireDemo({ scaleMult: 0.82 });
           } else if (pat === 'titan_lightning' || pat === 'thunder_storm3') {
@@ -468,7 +468,7 @@ export class Hangar3D {
           } else if (pat === 'myth_nebula_emperor') {
             fireDemo({ vz: -15.5, expandRate: 1.95, scaleMult: 1.46 });
             for (const s of [-1, 1]) {
-              this.vfx.spawnFriendlyBolt({ x: swayX + s * 1.15, y: ty + 0.15, z: wz, vx: s * 2.4, vz: -14.8, damage: 110, colorHex: 0xfacc15, kind: 'primary', scale: 1.24, spriteKey: 'proj_myth_quantum_orb' });
+              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 1.15, y: ty + 0.15, z: wz, vx: s * 2.4, vz: -14.8, damage: 110, colorHex: 0xfacc15, kind: 'primary', scale: 1.24, spriteKey: 'proj_myth_quantum_orb' });
             }
           } else if (pat === 'myth_magma_dragon') {
             for (const ox of [-1.05, 0, 1.05]) fireDemo({ x: swayX + ox, vx: ox * 1.9, vz: -14.5, scaleMult: 1.08, flameTrail: true });
@@ -480,7 +480,7 @@ export class Hangar3D {
           } else if (pat === 'myth_titan_core') {
             fireDemo({ vz: -15.5, expandRate: 1.85, scaleMult: 1.42 });
             for (const s of [-1, 1]) {
-              this.vfx.spawnFriendlyBolt({ x: swayX + s * 0.85, y: ty + 0.25, z: wz, vx: s * 1.4, vz: -14.5, damage: 95, colorHex: 0xfacc15, kind: 'primary', scale: 1.22, spriteKey: 'proj_myth_quantum_orb' });
+              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 0.85, y: ty + 0.25, z: wz, vx: s * 1.4, vz: -14.5, damage: 95, colorHex: 0xfacc15, kind: 'primary', scale: 1.22, spriteKey: 'proj_myth_quantum_orb' });
             }
           } else if (pat === 'myth_neon_twin') {
             fireDemo({ x: swayX - 0.95, vx: 2.8, vz: -14.5, scaleMult: 1.15 });
@@ -491,9 +491,9 @@ export class Hangar3D {
           } else if (pat === 'immortal_apex') {
             fireDemo({ scaleMult: 1.05 });
             for (const s of [-1, 1]) {
-              this.vfx.spawnFriendlyBolt({ x: swayX + s * 1.1, y: ty, z: wz, vx: s * 3.2, vz: -14, damage: 75, colorHex: 0xfacc15, kind: 'primary', scale: 1.05, spriteKey: 'p3d_10_omega_celestial' });
+              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 1.1, y: ty, z: wz, vx: s * 3.2, vz: -14, damage: 75, colorHex: 0xfacc15, kind: 'primary', scale: 1.05, spriteKey: 'p3d_10_omega_celestial' });
             }
-            this.vfx.spawnFriendlyBolt({ x: swayX, y: ty, z: wz - 0.3, vx: 0, vz: -12, damage: 65, colorHex: 0x38bdf8, kind: 'primary', scale: 1.15, spriteKey: 'p3d_08_sonic_wave', expandRate: 1.9 });
+            this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX, y: ty, z: wz - 0.3, vx: 0, vz: -12, damage: 65, colorHex: 0x38bdf8, kind: 'primary', scale: 1.15, spriteKey: 'p3d_08_sonic_wave', expandRate: 1.9 });
           } else if (pat === 'double_wave' || pat === 'wide_wave' || pat === 'quake_nitro') {
             fireDemo({ expandRate: 1.75, scaleMult: 0.96 });
             if (pat === 'double_wave') fireDemo({ z: wz - 1.6, expandRate: 1.75, scaleMult: 0.96 });
@@ -751,7 +751,7 @@ export class Hangar3D {
               const sEvo = sStats.evo || getEvolutionTier(this.loadout.sideLv);
               const cnt = Math.min(3, Math.max(sProf.salvo4 ? 2 : 1, sEvo.sidePerWing));
               for (let k = 0; k < cnt; k++) {
-                this.vfx.spawnFriendlyBolt({
+                this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.sideLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.sideLv || 1).subTier,
                   x: wx, y: wy, z: wz - k * 0.3,
                   vx: sProf.ricochet ? sideSign * 6.2 : sideSign * (0.28 + k * 0.45),
                 homing: Boolean(sProf.homing),
@@ -788,7 +788,7 @@ export class Hangar3D {
             this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.78);
             const dEvo = dStats.evo || getEvolutionTier(this.loadout.droneLv);
             for (const dAng of dEvo.droneSpreads) {
-              this.vfx.spawnFriendlyBolt({
+              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.droneLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.droneLv || 1).subTier,
                 x: wx, y: wy, z: wz, vx: Math.sin(dAng) * 7.5, vz: -Math.cos(dAng) * 14.5,
                 damage: Math.max(5, Math.round(dStats.perShotDmg / Math.pow(dEvo.droneSpreads.length, 0.78))),
                 colorHex: dEvo.projTintHex || colHex, kind: 'drone', scale: (drone.tier === 'leg' ? 1.24 : (drone.tier === 'vip' ? 1.08 : 0.96)) * Math.min(1.30, dEvo.scaleMult), homing: drone.tier === 'leg' || drone.isSiege, spriteKey: dProf.spr, evoTintHex: dEvo.projTintHex, evoRank: dEvo.evoRank,
