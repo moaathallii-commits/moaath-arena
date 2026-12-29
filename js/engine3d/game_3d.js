@@ -8,6 +8,7 @@
  *  - 25-Second AAA Prologue Showcase driving Legendary Omega Car + Black Hole Ultimate
  *  - Capacitor Haptics Integration + Crisp Projected 2D Floating Text Overlay
  */
+import { preloadSpecificGlbKeys } from './proj_glb_bank.js';
 import { THREE, getGfxPreset, applyStudioEnvMap, applyBiomeEnvMap, resolveBiomeEnvKey, setMaxAnisotropy, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { PostFxPipeline } from './post_fx.js';
 import { modelLoader } from './model_loader.js';
@@ -792,7 +793,10 @@ export class Game3D {
     if (this.skillNormalized) { this.maxHp = 1250; this.loadout.cardBuffs = { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 }; }
     this.hp = this.maxHp;
     this.openingShield = Math.round(this.maxHp * (commander?.passive?.openingShieldPct || 0));
-    this._maxAllowedHp = this.maxHp;
+    if (!this.isPrologue && !this.skillNormalized) { this.maxHp = Math.max(80, Math.round(this.maxHp * 0.78)); }
+    this.hp = Math.min(this.hp, this.maxHp);
+    this.hp = this.maxHp;
+    this._maxAllowedHp = this.maxHp; /* v581_hp_balance_clamp */
     this._maxAllowedOpeningShield = this.openingShield;
     this.maxNitro = Math.round((car?.stats?.nitroCap || 100) * cb.nitroMult);
     this.nitro = Math.round(this.maxNitro * 0.5);
@@ -970,14 +974,15 @@ export class Game3D {
         commanders: { cmd_07_omega: { strikeLevel: 20, tree: { offense: 2, duration_range: 2, tactics: 0 } } }
       };
 
-      try { this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); } catch {}
+      try { this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
       try { applyBiomeEnvMap(this.renderer, this.scene, 0); } catch {}
       try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(0)); this.weather?.setBiome(resolveBiomeEnvKey(0)); } catch {}
       try { this._syncHeadlightBeamsForChapter(0); } catch {}
       this._setupPlayerFromState(demoState);
       this.maxHp = Math.max(this.maxHp, 3600);
     /* v575_skill_balance */
-    if (!this.isPrologue) { this.maxHp = Math.max(80, Math.round(this.maxHp * 0.78)); this.hp = this.maxHp; } /* v580_hp_clamp */ this.hp = this.maxHp; this._maxAllowedHp = this.maxHp;
+    /* moved to _setupPlayerFromState */ this.hp = this.maxHp; this._maxAllowedHp = this.maxHp;
       try { this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1); } catch {}
 
       this.meters = 0; this.targetMeters = 2200;
@@ -1043,11 +1048,13 @@ export class Game3D {
     this._clearEntities();
     this.resize();
 
-    try { this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); } catch {}
+    try { this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
     try { applyBiomeEnvMap(this.renderer, this.scene, chapterNum); } catch {}
     try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum)); } catch {} this.weather?.setBiome(resolveBiomeEnvKey(chapterNum));
     this._syncHeadlightBeamsForChapter(chapterNum);
     this._setupPlayerFromState(playerState);
+    try { preloadSpecificGlbKeys([this.loadout?.commander?.id, this.loadout?.car?.overchargeKey, this.loadout?.primary?.projSprite, this.loadout?.side?.projSprite, this.loadout?.drone?.projSprite]); } catch (_) {}
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
 
     this.meters = 0;
@@ -1086,6 +1093,17 @@ export class Game3D {
   }
 
   async startEndless(playerState, runId = '', skillMode = false) {
+    /* v581_freeze_fix */
+    this.paused = false;
+    this.finisherTimer = 0;
+    if (this.cmdTransform) { this.cmdTransform.active = false; this.cmdTransform.timer = 0; }
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+    this._miniBossSpawned = false;
+    this.bossSpawned = false;
+    this.bossDefeated = false;
+    if (this._rafId) { try { cancelAnimationFrame(this._rafId); } catch (_) {} this._rafId = 0; }
+
     this.isPrologue = false;
     this.skillNormalized = Boolean(skillMode);
     this.runMode = 'endless'; this.difficulty = 'normal'; this.diffCfg = getDifficultyConfig('normal'); this._lastWaveId = '';
@@ -1106,12 +1124,14 @@ export class Game3D {
     this._clearEntities();
     this.resize();
 
-    try { this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); } catch {}
+    try { this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
     if (this.rimLight) this.rimLight.intensity = Math.max(1.85, this.rimLight.intensity || 0);
     try { applyBiomeEnvMap(this.renderer, this.scene, 1); } catch {}
     try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(1)); } catch {} this.weather?.setBiome(resolveBiomeEnvKey(1));
     this._syncHeadlightBeamsForChapter(1);
     this._setupPlayerFromState(playerState);
+    try { preloadSpecificGlbKeys([this.loadout?.commander?.id, this.loadout?.car?.overchargeKey, this.loadout?.primary?.projSprite, this.loadout?.side?.projSprite, this.loadout?.drone?.projSprite]); } catch (_) {}
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
 
     this.meters = 0;
@@ -1144,6 +1164,17 @@ export class Game3D {
   }
 
   async startSkillLeague(playerState, runId = '') {
+    /* v581_freeze_fix */
+    this.paused = false;
+    this.finisherTimer = 0;
+    if (this.cmdTransform) { this.cmdTransform.active = false; this.cmdTransform.timer = 0; }
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+    this._miniBossSpawned = false;
+    this.bossSpawned = false;
+    this.bossDefeated = false;
+    if (this._rafId) { try { cancelAnimationFrame(this._rafId); } catch (_) {} this._rafId = 0; }
+
     await this.startEndless(playerState, runId, true);
     this.runMode = 'skill_league';
     const isAr = (localStorage.getItem('ie_lang') || 'ar') !== 'en';
@@ -1151,6 +1182,17 @@ export class Game3D {
   }
 
   async startRaidBoss(raidBossId, playerState, runId = '') {
+    /* v581_freeze_fix */
+    this.paused = false;
+    this.finisherTimer = 0;
+    if (this.cmdTransform) { this.cmdTransform.active = false; this.cmdTransform.timer = 0; }
+    this.liftChargeActive = false;
+    this.liftChargeTime = 0;
+    this._miniBossSpawned = false;
+    this.bossSpawned = false;
+    this.bossDefeated = false;
+    if (this._rafId) { try { cancelAnimationFrame(this._rafId); } catch (_) {} this._rafId = 0; }
+
     const rbCfg = RAID_BOSS_MAP.get(raidBossId) || RAID_BOSS_MAP.get('raid_boss_01_ignis');
     this.isPrologue = false;
     this.skillNormalized = false;
@@ -1170,10 +1212,12 @@ export class Game3D {
     this.resize();
 
     this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2);
     applyBiomeEnvMap(this.renderer, this.scene, arenaCh);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(arenaCh)); this.weather?.setBiome(resolveBiomeEnvKey(arenaCh));
     this._syncHeadlightBeamsForChapter(arenaCh);
     this._setupPlayerFromState(playerState);
+    try { preloadSpecificGlbKeys([this.loadout?.commander?.id, this.loadout?.car?.overchargeKey, this.loadout?.primary?.projSprite, this.loadout?.side?.projSprite, this.loadout?.drone?.projSprite]); } catch (_) {}
     this._syncHeadlightBeamsForChapter(this.chapterCfg?.chapter || 1);
 
     this.meters = 0;
@@ -1308,6 +1352,15 @@ export class Game3D {
     // Cancel any lift-charge cleanly when activating Ultimate Transformation
     this.liftChargeActive = false;
     this.liftChargeTime = 0;
+    /* v581_ult_3d_call */
+    try {
+      const _uId = cmd?.ult?.type || cmd?.ult?.id || cmd?.ultType || cmd?.ultimate?.type || cmd?.id || 'orbital_missiles';
+      const _uColStr = cmd?.color || cmd?.ult?.color || '#facc15';
+      const _uCol = typeof _uColStr === 'number' ? _uColStr : parseInt(String(_uColStr).replace('#', ''), 16) || 0xfacc15;
+      const _px = (this.player?.position?.x ?? this.playerX ?? 0);
+      const _pz = (this.player?.position?.z ?? this.playerZ ?? -4);
+      this.vfx?.spawnUltimateEffect3D?.(_uId, _px, _pz, _uCol, 2.4);
+    } catch (_) {}
 
     audio.playUltimate(cmd.ultimateType);
     audio.speakCommander(cmd);
@@ -3416,6 +3469,7 @@ export class Game3D {
       const bIdx = this._biomeSwapTarget || this.endlessBiomeIdx || 1;
       if (bStep === 1) {
         this.road.applyChapterTheme(bIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2);
         this._syncHeadlightBeamsForChapter(bIdx); /* v540_recap_endless */ this._captureBaseAtmosphere?.();
       } else if (bStep === 2) {
         this.postFx?.setBiomeTint(resolveBiomeEnvKey(bIdx));

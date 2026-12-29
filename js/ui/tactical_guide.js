@@ -435,3 +435,38 @@ export const tacticalGuideUI = new TacticalGuideUI();
   `;
   document.head?.appendChild(st);
 })();
+
+/* v581_tab_observer */
+(function(){
+  if (typeof document === 'undefined') return;
+  const st = document.createElement('style');
+  st.textContent = `
+    body.ie-hide-guide #btn-tactical-guide,
+    body:has(#tab-garage:not(.hidden)) #btn-tactical-guide,
+    body:has(#tab-commander:not(.hidden)) #btn-tactical-guide,
+    body:has(#tab-shop:not(.hidden)) #btn-tactical-guide,
+    body:has(#tab-referral:not(.hidden)) #btn-tactical-guide,
+    body:has(#tab-home.hidden) #btn-tactical-guide { display: none !important; }
+  `;
+  document.head?.appendChild(st);
+  const syncGuideVis = () => {
+    const home = document.getElementById('tab-home');
+    const otherOpen = ['tab-garage', 'tab-commander', 'tab-shop', 'tab-referral']
+      .some((id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
+    const hide = otherOpen || (home && home.classList.contains('hidden'));
+    document.body?.classList.toggle('ie-hide-guide', Boolean(hide));
+    const btn = document.getElementById('btn-tactical-guide');
+    if (btn) btn.style.display = hide ? 'none' : '';
+  };
+  const mo = new MutationObserver(syncGuideVis);
+  const attach = () => {
+    ['tab-home', 'tab-garage', 'tab-commander', 'tab-shop', 'tab-referral'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] });
+    });
+    syncGuideVis();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach);
+  else attach();
+  setInterval(syncGuideVis, 600);
+})();

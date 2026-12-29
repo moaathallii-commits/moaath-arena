@@ -1443,11 +1443,7 @@ export class Vfx3D {
     if (this._telegraphPool) for (const tl of this._telegraphPool) { tl.active = false; tl.mesh.visible = false; }
     this.updateChargeGathering(false, 0, 0, 0, 0, 0x38bdf8, 0);
     for (const p of this.projectiles) {
-      if (p.active && p.glbHolder && p.glbHolder.visible) {
-        if (p._glbKey === 'proj_plasma_saw' || p._glbKey === 'oc_frost_vortex') p.glbHolder.rotation.y += dt * 10.5;
-        else if (p._glbKey === 'eproj_plasma_orb') { p.glbHolder.rotation.y += dt * 5.2; p.glbHolder.rotation.x += dt * 3.8; }
-        else p.glbHolder.rotation.z += dt * 7.5;
-      } p.active = false; p.mesh.visible = false; }
+        if (p.glbHolder) p.glbHolder.visible = false; p.active = false; p.mesh.visible = false; }
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
     if (this._groundGlowPool) for (const g of this._groundGlowPool) { g.active = false; g.mesh.visible = false; }
     for (const fl of this._flamesPool) { fl.active = false; fl.mesh.visible = false; }
@@ -1790,11 +1786,29 @@ export class Vfx3D {
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
         // v5.7.1: Real 3D .glb Colossal Overcharge Warhead!
     const ocGlbKey = resolveOverchargeGlbKey(overchargeKey);
-    if (mountPooledProjGlb(slot, ocGlbKey, critical ? 0xfacc15 : colorHex, [2.15, 2.15, 2.35])) {
-      slot.spriteMesh.visible = false;
-      if (slot.coreMesh) slot.coreMesh.visible = false;
+    if (mountPooledProjGlb(slot, ocGlbKey, critical ? 0xfacc15 : colorHex, [2.35, 2.35, 2.65], false)) {
+        if (slot.spriteMesh) slot.spriteMesh.visible = false;
+        if (slot.coreMesh) slot.coreMesh.visible = false;
+        if (slot.haloMesh) slot.haloMesh.visible = false;
+        if (slot.ringMesh) slot.ringMesh.visible = false;
+        if (slot.glowMesh) slot.glowMesh.visible = false;
         slot.mesh.scale.set(1, 1, 1);
       }
+    /* v581_friendly_glb */
+    const _fKey = resolveFriendlyProjGlbKey(spriteKey, kind);
+    const _fBaseS = (kind === 'side' ? 1.32 : (kind === 'drone' ? 0.96 : 1.18)) * Math.max(0.72, Math.min(1.85, scale || 1.0));
+    const _fStrZ = Math.max(0.9, Math.min(1.55, stretchZ || 1.0));
+    if (mountPooledProjGlb(slot, _fKey, (colorHex || null), [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false)) {
+      if (slot.spriteMesh) slot.spriteMesh.visible = false;
+      if (slot.coreMesh) slot.coreMesh.visible = false;
+      if (slot.cryoGroup) slot.cryoGroup.visible = false;
+      if (slot.needleGroup) slot.needleGroup.visible = false;
+      if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
+      slot.mesh.scale.set(1, 1, 1);
+    } else if (slot.glbHolder) {
+      slot.glbHolder.visible = false;
+    }
+
     slot.mesh.visible = true;
     return slot;
   }
@@ -1922,7 +1936,7 @@ export class Vfx3D {
         // v5.7.1: High-Contrast 3D .glb Enemy & Boss Projectiles (unmistakable in FPV!)
     const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
     const eScale = Math.max(0.85, Math.min(1.65, scale)) * 1.18;
-    if (mountPooledProjGlb(slot, eGlbKey, haloCol, [eScale, eScale, eScale])) {
+    if (mountPooledProjGlb(slot, eGlbKey, haloCol || colorHex || 0xf43f5e, [eScale * 1.25, eScale * 1.25, eScale * 1.25], true)) {
       slot.spriteMesh.visible = false;
       if (slot.orbFallback) slot.orbFallback.visible = false;
       if (slot.darkRimMesh) slot.darkRimMesh.visible = false;
@@ -2068,6 +2082,21 @@ export class Vfx3D {
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
+    /* v581_spin_glbs */
+    const _spinPool = (arr) => {
+      if (!arr) return;
+      for (let i = 0; i < arr.length; i++) {
+        const p = arr[i];
+        if (!p.active || !p.glbHolder || !p.glbHolder.visible) continue;
+        if (p._glbKey === 'proj_03_plasma_saw' || p._glbKey === 'proj_05_void_vortex') p.glbHolder.rotation.y += dt * 10.5;
+        else if (p._glbKey === 'eproj_04_plasma_orb' || p._glbKey === 'eproj_09_magma_orb') { p.glbHolder.rotation.y += dt * 5.2; p.glbHolder.rotation.x += dt * 3.8; }
+        else p.glbHolder.rotation.z += dt * 6.5;
+      }
+    };
+    _spinPool(this._friendlyPool || this.friendlyPool || this.bolts);
+    _spinPool(this._overchargePool);
+    _spinPool(this._enemyPool || this.enemyOrbs);
+
     if (this._activeUltGlbs && this._activeUltGlbs.length) {
       for (let i = this._activeUltGlbs.length - 1; i >= 0; i--) {
         const u = this._activeUltGlbs[i];

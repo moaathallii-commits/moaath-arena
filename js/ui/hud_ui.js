@@ -246,7 +246,10 @@ export class HudUI {
 
   update(snap) {
     if (!snap) return;
-    const hpPct = Math.max(0, Math.min(100, (snap.hp / Math.max(1, snap.maxHp)) * 100));
+    /* v581_clamp_hud_hp */
+    const _safeMaxHp = Math.max(1, Math.round(snap.maxHp || 1));
+    const _safeHp = Math.max(0, Math.min(_safeMaxHp, Math.round(snap.hp || 0)));
+    const hpPct = Math.max(0, Math.min(100, (_safeHp / _safeMaxHp) * 100));
     if (this.elHpFill) {
       this.elHpFill.style.width = `${hpPct.toFixed(1)}%`;
       this.elHpFill.classList.toggle('danger', Boolean(snap.lowHp));
@@ -255,8 +258,8 @@ export class HudUI {
       const clampedHp = Math.min(snap.maxHp, Math.max(0, Math.ceil(snap.hp)));
       const shVal = Math.ceil(Number(snap.openingShield || 0));
       this.elHpText.innerHTML = shVal > 0
-        ? (`${clampedHp}/${snap.maxHp} <span class="hud-shield-chip" dir="ltr">\ud83d\udee1 +${shVal}</span>`)
-        : `${clampedHp}/${snap.maxHp}`;
+        ? (`${_safeHp}/${_safeMaxHp} <span class="hud-shield-chip" dir="ltr">\ud83d\udee1 +${shVal}</span>`)
+        : `${_safeHp}/${_safeMaxHp}`;
     }
     this.elLowHp?.classList.toggle('hidden', !snap.lowHp);
     this.elHud?.classList.toggle('victory-celeb-mode', Boolean(snap.victoryCelebActive));

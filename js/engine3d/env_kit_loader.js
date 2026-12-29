@@ -901,7 +901,8 @@ export class EnvArchitecture3D {
         if (it.z > rec.maxZ) it.z -= span;
         d.position.set(it.x, it.y, it.z);
         d.rotation.set(it.rx || 0, it.ry || 0, it.rz || 0);
-        const isOverheadSpan = (rec.hideNearZ !== null) || (Math.abs(it.x) < 1.0 && it.y >= 8.5 && (it.sx ?? 1) >= 10);
+        if (this._fpvClear && rec.hideNearZ !== null) { if (rec.mesh) rec.mesh.visible = false; continue; }
+      const isOverheadSpan = (rec.hideNearZ !== null) || (Math.abs(it.x) < 1.0 && it.y >= 8.5 && (it.sx ?? 1) >= 10);
         const cutoffZ = rec.hideNearZ !== null ? rec.hideNearZ : -16;
         if (isOverheadSpan && it.z > cutoffZ) {
           d.scale.set(0.0001, 0.0001, 0.0001);
@@ -912,6 +913,24 @@ export class EnvArchitecture3D {
         rec.mesh.setMatrixAt(i, d.matrix);
       }
       rec.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  setFpvOverheadClear(isFpv) {
+    this._fpvClear = Boolean(isFpv);
+    if (Array.isArray(this.batches)) {
+      for (const rec of this.batches) {
+        if (rec && rec.hideNearZ !== null && rec.mesh) {
+          rec.mesh.visible = !this._fpvClear;
+        }
+      }
+    }
+    if (Array.isArray(this._batches)) {
+      for (const rec of this._batches) {
+        if (rec && rec.hideNearZ !== null && rec.mesh) {
+          rec.mesh.visible = !this._fpvClear;
+        }
+      }
     }
   }
 }

@@ -1,4 +1,4 @@
-// Infinite Evolution v5.7.2 - AAA 85-Model 3D .glb Projectile, Overcharge & Ultimate Bank
+// Infinite Evolution v5.8.1 - Complete 85-Model 3D .glb Bank (Preloaded + 7 Ultimates)
 import { THREE } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 
@@ -17,8 +17,30 @@ const P3D_ALIAS = Object.freeze({
   p3d_10_omega_celestial:'proj_12_immortal_blade',
 });
 
+const ULT_GLB_MAP = Object.freeze({
+  // By ultimate type
+  orbital_missiles: 'ult_01_orbital_missile',
+  emp_dome:         'ult_02_emp_generator',
+  railgun_beam:     'ult_03_railgun_lance',
+  napalm_wave:      'ult_04_napalm_warhead',
+  chain_lightning:  'ult_05_tesla_coil_orb',
+  time_dilation:    'ult_06_chrono_ring',
+  supernova_hole:   'ult_07_supernova_core',
+  // By Commander ID (guaranteed direct match)
+  cmd_01_tariq:     'ult_01_orbital_missile',
+  cmd_02_lina:      'ult_02_emp_generator',
+  cmd_03_saqr:      'ult_03_railgun_lance',
+  cmd_04_rakan:     'ult_04_napalm_warhead',
+  cmd_05_valkyrie:  'ult_05_tesla_coil_orb',
+  cmd_06_kronos:    'ult_06_chrono_ring',
+  cmd_07_omega:     'ult_07_supernova_core',
+});
+
 const _templates = new Map();
 const _loading = new Set();
+const _warned = new Set();
+let _preloadStarted = false;
+let _loadedCount = 0;
 
 function _normalizeTemplate(rawScene) {
   const root = new THREE.Group();
@@ -33,10 +55,14 @@ function _normalizeTemplate(rawScene) {
   const normScale = 1.0 / maxDim;
   clone.position.set(-center.x * normScale, -center.y * normScale, -center.z * normScale);
   clone.scale.setScalar(normScale);
-  // Mark whether this model already has baked PBR color textures
   let hasTex = false;
   clone.traverse((ch) => {
-    if (ch.isMesh && ch.material && ch.material.map) hasTex = true;
+    if (ch.isMesh && ch.material) {
+      const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+      for (const m of mats) {
+        if (m && m.map) hasTex = true;
+      }
+    }
   });
   root.userData.hasBakedTex = hasTex;
   root.add(clone);
@@ -49,22 +75,63 @@ function _ensureLoaded(key) {
   const url = `assets/models/projectiles/${key}.glb`;
   Promise.resolve(modelLoader._loadRaw?.(url))
     .then((scene) => {
-      if (scene) _templates.set(key, _normalizeTemplate(scene));
+      if (scene) {
+        _templates.set(key, _normalizeTemplate(scene));
+        _loadedCount += 1;
+        if (_loadedCount === 20 || _loadedCount === AVAILABLE_GLBS.size) {
+          console.info(`[ProjGlbBank] Ready: ${_loadedCount}/${AVAILABLE_GLBS.size}`);
+        }
+      } else if (!_warned.has(key)) {
+        _warned.add(key);
+        console.warn(`[ProjGlbBank] Null scene for ${url}`);
+      }
     })
-    .catch(() => {})
+    .catch((err) => {
+      if (!_warned.has(key)) {
+        _warned.add(key);
+        console.warn(`[ProjGlbBank] Failed ${url}:`, err?.message || err);
+      }
+    })
     .finally(() => _loading.delete(key));
 }
 
+export function preloadSpecificGlbKeys(keys = []) {
+  for (const raw of keys) {
+    if (!raw) continue;
+    const k = String(raw).trim();
+    if (AVAILABLE_GLBS.has(k)) _ensureLoaded(k);
+    else if (P3D_ALIAS[k]) _ensureLoaded(P3D_ALIAS[k]);
+    else if (ULT_GLB_MAP[k]) _ensureLoaded(ULT_GLB_MAP[k]);
+  }
+}
+
 export function preloadProjectileGlbs() {
-  // Preload core prologue, starter & enemy models immediately; others load on-demand
+  if (_preloadStarted) return;
+  _preloadStarted = true;
+  // Batch 1: Immediately load all 7 Ultimates, all 10 Enemy Projectiles, & core starter/overcharge models
   const priority = [
-    'oc_01_ballistic', 'oc_02_incendiary', 'oc_03_cryo', 'oc_10_cosmic_omega',
-    'oc_leg_06_immortal', 'oc_myth_01_neon_twin', 'oc_myth_05_magma_dragon',
-    'proj_01_chrono_lance', 'proj_09_cruise_missile', 'proj_10_railgun_slug',
+    'ult_01_orbital_missile', 'ult_02_emp_generator', 'ult_03_railgun_lance',
+    'ult_04_napalm_warhead', 'ult_05_tesla_coil_orb', 'ult_06_chrono_ring', 'ult_07_supernova_core',
     'eproj_01_crimson_bolt', 'eproj_02_heli_rocket', 'eproj_03_heavy_shell', 'eproj_04_plasma_orb',
-    'ult_01_orbital_missile', 'ult_02_emp_generator', 'ult_03_railgun_lance', 'ult_04_napalm_warhead', 'ult_05_tesla_coil_orb', 'ult_06_chrono_ring', 'ult_07_supernova_core'
+    'eproj_05_laser_needle', 'eproj_06_cryo_spike', 'eproj_07_mlrs_salvo', 'eproj_08_acid_glob',
+    'eproj_09_magma_orb', 'eproj_10_rift_bolt',
+    'proj_01_chrono_lance', 'proj_02_cryo_comet', 'proj_03_plasma_saw', 'proj_04_phoenix_lance',
+    'proj_09_cruise_missile', 'proj_10_railgun_slug', 'proj_11_dark_crescent', 'proj_12_immortal_blade',
+    'oc_01_ballistic', 'oc_02_incendiary', 'oc_03_cryo', 'oc_04_volt', 'oc_05_laser',
+    'oc_06_plasma', 'oc_10_cosmic_omega', 'oc_leg_06_immortal', 'oc_myth_01_neon_twin', 'oc_myth_05_magma_dragon'
   ];
   for (const k of priority) _ensureLoaded(k);
+
+  // Batch 2+: Gently preload all remaining ~20KB shape .glb models so EVERY weapon works on first shot
+  const rest = Array.from(AVAILABLE_GLBS).filter((k) => !priority.includes(k));
+  const chunkSize = 8;
+  for (let i = 0; i < rest.length; i += chunkSize) {
+    const chunk = rest.slice(i, i + chunkSize);
+    const delayMs = 350 + Math.floor(i / chunkSize) * 180;
+    setTimeout(() => {
+      for (const k of chunk) _ensureLoaded(k);
+    }, delayMs);
+  }
 }
 
 export function resolveFriendlyProjGlbKey(spriteKey = '', kind = 'primary') {
@@ -72,6 +139,7 @@ export function resolveFriendlyProjGlbKey(spriteKey = '', kind = 'primary') {
   if (AVAILABLE_GLBS.has(raw)) { _ensureLoaded(raw); return raw; }
   if (P3D_ALIAS[raw] && AVAILABLE_GLBS.has(P3D_ALIAS[raw])) { _ensureLoaded(P3D_ALIAS[raw]); return P3D_ALIAS[raw]; }
   if (kind === 'side' && AVAILABLE_GLBS.has('proj_09_cruise_missile')) { _ensureLoaded('proj_09_cruise_missile'); return 'proj_09_cruise_missile'; }
+  if (kind === 'drone' && AVAILABLE_GLBS.has('proj_06_chain_lightning')) { _ensureLoaded('proj_06_chain_lightning'); return 'proj_06_chain_lightning'; }
   _ensureLoaded('proj_01_chrono_lance');
   return 'proj_01_chrono_lance';
 }
@@ -90,7 +158,14 @@ export function resolveEnemyProjGlbKey(spriteKey = '') {
   return 'eproj_01_crimson_bolt';
 }
 
-export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null) {
+export function resolveUltimateGlbKey(ultId = '') {
+  const raw = String(ultId || '').trim();
+  const k = ULT_GLB_MAP[raw] || (AVAILABLE_GLBS.has(raw) ? raw : 'ult_01_orbital_missile');
+  _ensureLoaded(k);
+  return k;
+}
+
+export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null, isEnemy = false) {
   _ensureLoaded(glbKey);
   const tpl = _templates.get(glbKey);
   if (!tpl) {
@@ -109,12 +184,12 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
     inst.traverse((ch) => {
       if (ch.isMesh && ch.material) {
         const m = ch.material.clone();
+        m.side = THREE.DoubleSide;
         if (!hasTex) {
-          // High-contrast metallic PBR + vivid emissive glow for untextured 3D shapes
-          m.metalness = 0.72;
-          m.roughness = 0.24;
+          m.metalness = isEnemy ? 0.45 : 0.72;
+          m.roughness = isEnemy ? 0.28 : 0.22;
         } else if (m.emissive) {
-          m.emissiveIntensity = Math.max(0.35, m.emissiveIntensity || 0.35);
+          m.emissiveIntensity = Math.max(isEnemy ? 0.6 : 0.42, m.emissiveIntensity || 0.42);
         }
         ch.material = m;
       }
@@ -129,10 +204,10 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   if (tintHex != null && !inst.userData.hasBakedTex) {
     inst.traverse((ch) => {
       if (ch.isMesh && ch.material) {
-        ch.material.color.setHex(tintHex).lerp(new THREE.Color(0xffffff), 0.22);
+        ch.material.color.setHex(tintHex).lerp(new THREE.Color(0xffffff), isEnemy ? 0.35 : 0.22);
         if (ch.material.emissive) {
           ch.material.emissive.setHex(tintHex);
-          ch.material.emissiveIntensity = 0.42;
+          ch.material.emissiveIntensity = isEnemy ? 0.85 : 0.58;
         }
       }
     });
@@ -148,40 +223,27 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   return true;
 }
 
-
-const ULT_GLB_MAP = Object.freeze({
-  orbital_missiles: 'ult_01_orbital_missile',
-  emp_dome:         'ult_02_emp_generator',
-  railgun_beam:     'ult_03_railgun_lance',
-  napalm_wave:      'ult_04_napalm_warhead',
-  chain_lightning:  'ult_05_tesla_coil_orb',
-  time_dilation:    'ult_06_chrono_ring',
-  supernova_hole:   'ult_07_supernova_core',
-});
-
-export function resolveUltimateGlbKey(ultId = '') {
-  const k = ULT_GLB_MAP[String(ultId || '').trim()] || 'ult_01_orbital_missile';
-  _ensureLoaded(k);
-  return k;
-}
-
-export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale = 3.2, tintHex = 0xfacc15) {
+export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale = 4.2, tintHex = 0xfacc15) {
   const key = resolveUltimateGlbKey(ultId);
   const tpl = _templates.get(key);
-  if (!tpl || !scene) return null;
+  if (!tpl || !scene) {
+    console.warn(`[ProjGlbBank] Ultimate GLB not cached yet: ${key} (from ${ultId})`);
+    return null;
+  }
   const inst = tpl.clone(true);
   const hasTex = Boolean(tpl.userData.hasBakedTex);
   inst.traverse((ch) => {
     if (ch.isMesh && ch.material) {
       const m = ch.material.clone();
+      m.side = THREE.DoubleSide;
       if (!hasTex) {
-        m.metalness = 0.78;
+        m.metalness = 0.72;
         m.roughness = 0.2;
-        m.color.setHex(tintHex).lerp(new THREE.Color(0xffffff), 0.25);
+        m.color.setHex(tintHex).lerp(new THREE.Color(0xffffff), 0.28);
       }
       if (m.emissive) {
         m.emissive.setHex(tintHex);
-        m.emissiveIntensity = hasTex ? 0.45 : 0.65;
+        m.emissiveIntensity = hasTex ? 0.55 : 0.85;
       }
       ch.material = m;
     }

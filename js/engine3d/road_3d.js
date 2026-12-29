@@ -1250,4 +1250,24 @@ export class Road3D {
       if (t.life <= 0 || t.mesh.position.z > 24) { t.active = false; t.mesh.visible = false; }
     }
   }
+
+  setFpvOverheadClear(isFpv) {
+    this._fpvClear = Boolean(isFpv);
+    try { this.envArch?.setFpvOverheadClear?.(this._fpvClear); } catch (_) {}
+    const scan = (grp) => {
+      if (!grp || !grp.traverse) return;
+      grp.traverse((ch) => {
+        if (!ch.isMesh) return;
+        const n = (ch.name || '').toLowerCase();
+        if (n.includes('arch') || n.includes('gantry') || n.includes('overhead') || ch.geometry?.type === 'TorusGeometry') {
+          if (ch.position.y >= 1.5 || ch.geometry?.type === 'TorusGeometry') {
+            ch.visible = !this._fpvClear;
+          }
+        }
+      });
+    };
+    if (Array.isArray(this.rows)) this.rows.forEach(scan);
+    if (Array.isArray(this.gantries)) this.gantries.forEach((g) => scan(g?.mesh || g?.group || g));
+    if (Array.isArray(this.sceneryRows)) this.sceneryRows.forEach(scan);
+  }
 }
