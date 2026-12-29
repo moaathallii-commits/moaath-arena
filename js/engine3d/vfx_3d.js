@@ -11,7 +11,7 @@
  *  - Preserves 10 HD Overcharge Warheads (.webp) & 6 High-Contrast Enemy/Boss Projectiles (.webp)!
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
-import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, spawnUltimateGlbMesh } from './proj_glb_bank.js';
+import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, applyProjGlbVisual, spawnUltimateGlbMesh } from './proj_glb_bank.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   oc_myth_01_neon_twin: 'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
@@ -1643,6 +1643,13 @@ export class Vfx3D {
     }
 
     if (launchBoost) this.spawnSmoke(x, y, z + 0.35, false, 0.52);
+    
+    /* v582_clean_friendly_glb */
+    const _fKey = resolveFriendlyProjGlbKey(spriteKey, kind);
+    const _fBaseS = (kind === 'side' ? 1.45 : (kind === 'drone' ? 1.08 : 1.28)) * Math.max(0.75, Math.min(1.9, scale || 1.0));
+    const _fStrZ = Math.max(0.92, Math.min(1.55, stretchZ || 1.0));
+    applyProjGlbVisual(slot, _fKey, colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false);
+    slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     // v3.9.7: Preserve new 15 AAA sprites cleanly without legacy weaponCore override!
     const arg0 = arguments[0] || {};
@@ -1784,31 +1791,14 @@ export class Vfx3D {
     slot.mesh.scale.set(sc, sc, sc);
     slot.mesh.position.set(x, y + 0.45, z);
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
-        // v5.7.1: Real 3D .glb Colossal Overcharge Warhead!
-    const ocGlbKey = resolveOverchargeGlbKey(overchargeKey);
-    if (mountPooledProjGlb(slot, ocGlbKey, critical ? 0xfacc15 : colorHex, [2.35, 2.35, 2.65], false)) {
-        if (slot.spriteMesh) slot.spriteMesh.visible = false;
-        if (slot.coreMesh) slot.coreMesh.visible = false;
-        if (slot.haloMesh) slot.haloMesh.visible = false;
-        if (slot.ringMesh) slot.ringMesh.visible = false;
-        if (slot.glowMesh) slot.glowMesh.visible = false;
-        slot.mesh.scale.set(1, 1, 1);
-      }
-    /* v581_friendly_glb */
-    const _fKey = resolveFriendlyProjGlbKey(spriteKey, kind);
-    const _fBaseS = (kind === 'side' ? 1.32 : (kind === 'drone' ? 0.96 : 1.18)) * Math.max(0.72, Math.min(1.85, scale || 1.0));
-    const _fStrZ = Math.max(0.9, Math.min(1.55, stretchZ || 1.0));
-    if (mountPooledProjGlb(slot, _fKey, (colorHex || null), [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false)) {
-      if (slot.spriteMesh) slot.spriteMesh.visible = false;
-      if (slot.coreMesh) slot.coreMesh.visible = false;
-      if (slot.cryoGroup) slot.cryoGroup.visible = false;
-      if (slot.needleGroup) slot.needleGroup.visible = false;
-      if (slot.missile3DGroup) slot.missile3DGroup.visible = false;
-      slot.mesh.scale.set(1, 1, 1);
-    } else if (slot.glbHolder) {
-      slot.glbHolder.visible = false;
-    }
 
+
+
+    
+    /* v582_clean_overcharge_glb */
+    const ocGlbKey = resolveOverchargeGlbKey(overchargeKey);
+    const ocS = Math.max(1.85, Math.min(3.5, 2.35 * (sc || 1.0)));
+    applyProjGlbVisual(slot, ocGlbKey, critical ? 0xfacc15 : colorHex, [ocS, ocS, ocS * 1.18], false);
     slot.mesh.visible = true;
     return slot;
   }
@@ -1933,15 +1923,13 @@ export class Vfx3D {
       const fx = (isLaser || isRift || isMlrs) ? scale * 0.62 : scale * 0.78;
       slot.mesh.scale.set(fx, scale * 0.78, fz);
     }
-        // v5.7.1: High-Contrast 3D .glb Enemy & Boss Projectiles (unmistakable in FPV!)
+
+    
+    /* v582_clean_enemy_glb */
     const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
-    const eScale = Math.max(0.85, Math.min(1.65, scale)) * 1.18;
-    if (mountPooledProjGlb(slot, eGlbKey, haloCol || colorHex || 0xf43f5e, [eScale * 1.25, eScale * 1.25, eScale * 1.25], true)) {
-      slot.spriteMesh.visible = false;
-      if (slot.orbFallback) slot.orbFallback.visible = false;
-      if (slot.darkRimMesh) slot.darkRimMesh.visible = false;
-      slot.mesh.scale.set(1, 1, 1);
-    }
+    const eS = Math.max(1.15, Math.min(2.2, scale || 1.0)) * 1.45;
+    applyProjGlbVisual(slot, eGlbKey, tintHex || colorHex || 0xf43f5e, [eS, eS, eS], true);
+    slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
     slot.mesh.visible = true;
     return slot;
   }
@@ -2082,20 +2070,26 @@ export class Vfx3D {
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
-    /* v581_spin_glbs */
-    const _spinPool = (arr) => {
-      if (!arr) return;
-      for (let i = 0; i < arr.length; i++) {
-        const p = arr[i];
-        if (!p.active || !p.glbHolder || !p.glbHolder.visible) continue;
-        if (p._glbKey === 'proj_03_plasma_saw' || p._glbKey === 'proj_05_void_vortex') p.glbHolder.rotation.y += dt * 10.5;
-        else if (p._glbKey === 'eproj_04_plasma_orb' || p._glbKey === 'eproj_09_magma_orb') { p.glbHolder.rotation.y += dt * 5.2; p.glbHolder.rotation.x += dt * 3.8; }
-        else p.glbHolder.rotation.z += dt * 6.5;
+    /* v582_spin_glbs */
+    if (this.projectiles) {
+      for (let i = 0; i < this.projectiles.length; i++) {
+        const p = this.projectiles[i];
+        if (!p.active || !p._usingGlb || !p.glbHolder || !p.glbHolder.visible) continue;
+        // Keep directional projectiles strictly aligned with flight vector (vx, vz)
+        if (!p._glbIsRadial && (p.vx || p.vz)) {
+          p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
+          p.glbHolder.rotation.z += dt * 4.5; // Sleek axial roll only
+        } else {
+          p.glbHolder.rotation.y += dt * 6.5;
+          if (p._glbKey && p._glbKey.includes('orb')) p.glbHolder.rotation.x += dt * 3.5;
+        }
+        // If expandRate is active on an overcharge .glb, expand glbHolder cleanly
+        if (p.expandRate > 0 && p._glbBaseScale) {
+          const ex = 1 + Math.min(1.1, (p.age || 0) * p.expandRate * 0.45);
+          p.glbHolder.scale.set(p._glbBaseScale[0] * ex, p._glbBaseScale[1] * ex, p._glbBaseScale[2] * ex);
+        }
       }
-    };
-    _spinPool(this._friendlyPool || this.friendlyPool || this.bolts);
-    _spinPool(this._overchargePool);
-    _spinPool(this._enemyPool || this.enemyOrbs);
+    }
 
     if (this._activeUltGlbs && this._activeUltGlbs.length) {
       for (let i = this._activeUltGlbs.length - 1; i >= 0; i--) {

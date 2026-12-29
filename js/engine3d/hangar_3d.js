@@ -5,6 +5,7 @@
  *  - Exact Garage Live-Fire Camera showing the ENTIRE car + exhausts + 3 holographic targets
  *  - Clean GPU material disposal on every car switch + WebGL context-loss guard
  */
+import { preloadSpecificGlbKeys, preloadProjectileGlbs } from './proj_glb_bank.js';
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { buildPlayerRig3D, animateDrone3D } from './vehicle_3d_factory.js';
@@ -266,6 +267,7 @@ export class Hangar3D {
   }
 
   updateLoadout(playerState, previewOverrides = null, focusSlot = null) {
+    try { preloadProjectileGlbs(); const _oc = getCarOverchargeProfile(loadout?.car || this.loadout?.car); if (_oc) preloadSpecificGlbKeys([_oc.ocKey, _oc.subSpr]); } catch (_) {}
     const cleanOv = { ...(previewOverrides || {}) };
     delete cleanOv.__levelOverrides;
     const eqNext = { ...(playerState?.equipped || {}), ...cleanOv };
@@ -415,6 +417,7 @@ export class Hangar3D {
         if (this.overchargeDemoCd <= 0) {
           this.overchargeDemoCd = 2.65;
           const ocP = getCarOverchargeProfile(this.loadout.car);
+        preloadSpecificGlbKeys([ocP.ocKey, ocP.subSpr]);
           const colH = parseInt(ocP.col.replace('#', ''), 16);
           const ty = this.rig.turretGroup ? this.rig.turretGroup.position.y + 0.24 : 1.35;
           const wz = 1.4 + this.rig.turretBaseZ - 1.25;
