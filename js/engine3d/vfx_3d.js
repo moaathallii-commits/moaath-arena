@@ -1798,12 +1798,13 @@ export class Vfx3D {
 
 
     
-    /* v584_exact85_overcharge_glb */
+    /* v585_calibrated_overcharge_glb */
     const ocGlbKey = resolveOverchargeGlbKey(overchargeKey);
     const _ocSpec = getProjSpec(ocGlbKey);
-    const _baseM = isHangar ? (_ocSpec.hs || 1.15) : (_ocSpec.cs || 1.45);
-    const _crFactor = isHangar ? 1.0 : (0.82 + 0.18 * crClamped);
-    const ocS = Math.max(0.95, Math.min(1.80, _baseM * _crFactor * Math.max(0.82, Math.min(1.18, scaleMult || 1.0))));
+    const _baseM = isHangar ? (_ocSpec.hs || 1.32) : (_ocSpec.cs || 1.55);
+    const _crFactor = isHangar ? 1.0 : (0.86 + 0.14 * crClamped);
+    const _sm = isHangar ? Math.max(0.88, Math.min(1.12, scaleMult || 1.0)) : Math.max(0.85, Math.min(1.18, scaleMult || 1.0));
+    const ocS = Math.max(0.85, Math.min(1.92, _baseM * _crFactor * _sm));
     applyProjGlbVisual(slot, ocGlbKey, _ocSpec.col || colorHex || null, [ocS, ocS, ocS], false);
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
@@ -1932,11 +1933,13 @@ export class Vfx3D {
     }
 
     
-    /* v584_exact85_enemy_glb */
+    /* v585_calibrated_enemy_glb */
     const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
     const _eSpec = getProjSpec(eGlbKey);
-    const eS = (_eSpec.cs || 1.20) * Math.max(0.88, Math.min(1.32, scale || 1.0));
-    applyProjGlbVisual(slot, eGlbKey, _eSpec.col || tintHex || colorHex || 0xf43f5e, [eS, eS, eS], true);
+    const _isOrb = _eSpec.m === 'sphere';
+    const _eMult = _isOrb ? Math.max(0.88, Math.min(1.14, scale || 1.0)) : Math.max(0.88, Math.min(1.22, scale || 1.0));
+    const eS = Math.min(_isOrb ? 0.82 : 1.32, (_eSpec.cs || 1.08) * _eMult);
+    applyProjGlbVisual(slot, eGlbKey, _eSpec.col || tintHex || colorHex || 0xe11d48, [eS, eS, eS], true);
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
     slot.mesh.visible = true;
     return slot;
@@ -2056,12 +2059,12 @@ export class Vfx3D {
       const _eff = _ultMap[_uId] || _uId;
       const _cfg = {
         orbital_missiles: { y: 11.5, z: -6,      s: 2.8, vz: -18, vy: -8.5, rx: 0,   ry: 0,   rz: 4.8,  pitch: -0.58 },
-        emp_dome:         { y: 1.8,  z: z || -6, s: 3.0, vz: 0,   vy: 0,    rx: 0,   ry: 3.2, rz: 0,    pulse: true },
+        emp_dome:         { y: 1.8,  z: z || -6, s: 2.4, vz: 0,   vy: 0,    rx: 0,   ry: 3.2, rz: 0,    pulse: true },
         railgun_beam:     { y: 2.0,  z: -4,      s: 2.8, vz: -38, vy: 0,    rx: 0,   ry: 0,   rz: 10.5 },
         napalm_wave:      { y: 1.7,  z: -5,      s: 2.8, vz: -16, vy: 0,    rx: 0,   ry: 0,   rz: 4.6 },
-        chain_lightning:  { y: 3.0,  z: -10,     s: 2.9, vz: -9,  vy: 0,    rx: 2.2, ry: 3.6, rz: 0,    pulse: true },
-        time_dilation:    { y: 2.6,  z: -9,      s: 3.2, vz: -3,  vy: 0,    rx: 0,   ry: 2.6, rz: 0,    pulse: true },
-        supernova_hole:   { y: 2.8,  z: -13,     s: 3.4, vz: -2,  vy: 0,    rx: 1.8, ry: 3.8, rz: 0,    pulse: true },
+        chain_lightning:  { y: 3.0,  z: -10,     s: 2.3, vz: -9,  vy: 0,    rx: 2.2, ry: 3.6, rz: 0,    pulse: true },
+        time_dilation:    { y: 2.6,  z: -9,      s: 2.55, vz: -3,  vy: 0,    rx: 0,   ry: 2.6, rz: 0,    pulse: true },
+        supernova_hole:   { y: 2.8,  z: -13,     s: 2.5, vz: -2,  vy: 0,    rx: 1.8, ry: 3.8, rz: 0,    pulse: true },
       }[_eff] || { y: 2.6, z: -6, s: 2.8, vz: -16, vy: 0, rx: 0, ry: 0, rz: 5.0 };
       const _uMesh = spawnUltimateGlbMesh(this.scene, _eff, x || 0, _cfg.y, _cfg.z, _cfg.s, null);
       if (_uMesh) {

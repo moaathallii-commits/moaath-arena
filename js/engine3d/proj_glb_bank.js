@@ -1,6 +1,4 @@
-// Infinite Evolution v5.8.4 - Audited 85-Projectile 3D Bank
-// Strictly applies PROJ_EXACT_SPECS (exact [rx,ry,rz], Euler order, Combat/Hangar
-// scales, motion class, rifling speed, curated elemental PBR & helical highlights).
+// Infinite Evolution v5.8.5 - True sRGB->Linear PBR & Volume-Calibrated 85-Projectile Bank
 import { THREE } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { PROJ_EXACT_SPECS } from './proj_specs_85.js';
@@ -49,8 +47,59 @@ export function getProjSpec(key) {
   return PROJ_EXACT_SPECS[key] || PROJ_EXACT_SPECS.proj_01_chrono_lance;
 }
 
-// Bake vivid 3-stop procedural metallic/energy gradient + optional helical rifling bands
-function _bakeProceduralVertexGradient(root, baseHex, isEnemy, isRifling) {
+// Pure sRGB <-> HSL & exact sRGB->Linear conversion (immune to Three.js ColorManagement drift!)
+function _hexToSrgbHsl(hex) {
+  const r = ((hex >> 16) & 255) / 255;
+  const g = ((hex >> 8) & 255) / 255;
+  const b = (hex & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (mx + mn) * 0.5;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    if (mx === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (mx === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h /= 6;
+  }
+  return { h, s, l };
+}
+
+function _srgbToLin(c) {
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+function _hslSrgbToLinRgb(h, s, l) {
+  const hue2rgb = (p, q, t) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  let r, g, b;
+  if (s === 0) {
+    r = g = b = l;
+  } else {
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1 / 3);
+    g = hue2rgb(p, q, h);
+    b = hue2rgb(p, q, h - 1 / 3);
+  }
+  return [_srgbToLin(r), _srgbToLin(g), _srgbToLin(b)];
+}
+
+function _lerpRgb(a, b, t, out) {
+  out[0] = a[0] + (b[0] - a[0]) * t;
+  out[1] = a[1] + (b[1] - a[1]) * t;
+  out[2] = a[2] + (b[2] - a[2]) * t;
+}
+
+// Rich, deep, high-contrast procedural vertex coloring in TRUE Linear space
+function _bakeProceduralVertexGradient(root, baseHex, isEnemy, spec) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const sz = new THREE.Vector3();
@@ -59,17 +108,29 @@ function _bakeProceduralVertexGradient(root, baseHex, isEnemy, isRifling) {
   box.getCenter(ctr);
   const zSpan = Math.max(0.01, sz.z);
   const ySpan = Math.max(0.01, sz.y);
+  const maxR  = Math.max(0.05, Math.hypot(sz.x, sz.y, sz.z) * 0.5);
 
-  const cBase = new THREE.Color(baseHex);
-  const hsl = { h: 0, s: 0, l: 0 };
-  cBase.getHSL(hsl);
+  const hsl = _hexToSrgbHsl(baseHex);
+  const isRifling = spec?.m === 'rifling';
+  const isSphere  = spec?.m === 'sphere';
+  const isMagma   = Boolean(spec?.magma);
 
-  const cDark = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 0.78), isEnemy ? 0.14 : 0.11);
-  const cMid  = new THREE.Color().setHSL(hsl.h, Math.min(1, Math.max(0.82, hsl.s)), isEnemy ? 0.50 : 0.46);
-  const cHot  = new THREE.Color().setHSL((hsl.h + 0.04) % 1, Math.min(1, Math.max(0.90, hsl.s)), isEnemy ? 0.80 : 0.76);
-  const cRim  = new THREE.Color(0xffffff).lerp(cHot, 0.32);
+  // Rich sRGB palette converted cleanly to Linear (never burns to white!)
+  const cDark = isMagma
+    ? _hslSrgbToLinRgb(0.03, 0.72, 0.11)  // Charred dark volcanic crust
+    : _hslSrgbToLinRgb(hsl.h, Math.min(1, Math.max(0.68, hsl.s)), 0.13);
+  const cMid = isMagma
+    ? _hslSrgbToLinRgb(0.05, 0.96, 0.44)  // Deep fiery orange-red
+    : _hslSrgbToLinRgb(hsl.h, Math.min(1, Math.max(0.88, hsl.s)), isEnemy ? 0.44 : 0.40);
+  const cHot = isMagma
+    ? _hslSrgbToLinRgb(0.11, 1.00, 0.58)  // Molten gold-amber fissure core
+    : _hslSrgbToLinRgb((hsl.h + 0.035) % 1, Math.min(1, Math.max(0.92, hsl.s)), isEnemy ? 0.58 : 0.55);
+  const cBand = _hslSrgbToLinRgb((hsl.h + 0.06) % 1, Math.min(1, Math.max(0.88, hsl.s)), 0.64);
 
-  const tmp = new THREE.Color();
+  const emRgb = _hslSrgbToLinRgb(hsl.h, Math.min(1, Math.max(0.90, hsl.s)), isEnemy ? 0.42 : 0.36);
+  const emColor = new THREE.Color().setRGB(emRgb[0], emRgb[1], emRgb[2]);
+
+  const tmp = [0, 0, 0];
   const v = new THREE.Vector3();
 
   root.traverse((ch) => {
@@ -78,34 +139,59 @@ function _bakeProceduralVertexGradient(root, baseHex, isEnemy, isRifling) {
     const geo = ch.geometry.clone();
     const pos = geo.attributes.position;
     const cols = new Float32Array(pos.count * 3);
+
+    // Precompute radial min/max for spheres/magma so deep cracks glow and outer crust is dark!
+    let rMin = Infinity, rMax = 0;
+    if (isSphere || isMagma) {
+      const step = Math.max(1, Math.floor(pos.count / 320));
+      for (let i = 0; i < pos.count; i += step) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+        const r = v.distanceTo(ctr);
+        if (r < rMin) rMin = r;
+        if (r > rMax) rMax = r;
+      }
+      if (!isFinite(rMin) || rMax - rMin < 0.02) { rMin = 0; rMax = maxR; }
+    }
+    const rSpan = Math.max(0.02, rMax - rMin);
+
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
-      const tZ = THREE.MathUtils.clamp((box.max.z - v.z) / zSpan, 0, 1);
-      const tY = THREE.MathUtils.clamp((v.y - box.min.y) / ySpan, 0, 1);
-      let t = THREE.MathUtils.clamp(tZ * 0.68 + tY * 0.32, 0, 1);
-      if (t < 0.48) tmp.copy(cDark).lerp(cMid, t / 0.48);
-      else tmp.copy(cMid).lerp(cHot, (t - 0.48) / 0.52);
+      if (isMagma || isSphere) {
+        const rNorm = THREE.MathUtils.clamp((v.distanceTo(ctr) - rMin) / rSpan, 0, 1);
+        const crackWave = 0.5 + 0.5 * Math.sin(v.x * 11.0 + v.y * 9.0) * Math.cos(v.z * 11.0 - v.y * 7.0);
+        // Deep crevices (low rNorm) glow hot; outer ridges (high rNorm) stay dark rocky/metallic!
+        const heat = THREE.MathUtils.clamp((1.0 - rNorm) * 0.72 + crackWave * 0.34, 0, 1);
+        if (heat < 0.45) _lerpRgb(cDark, cMid, heat / 0.45, tmp);
+        else _lerpRgb(cMid, cHot, (heat - 0.45) / 0.55, tmp);
+      } else {
+        const tZ = THREE.MathUtils.clamp((box.max.z - v.z) / zSpan, 0, 1);
+        const tY = THREE.MathUtils.clamp((v.y - box.min.y) / ySpan, 0, 1);
+        const t = THREE.MathUtils.clamp(tZ * 0.66 + tY * 0.34, 0, 1);
+        if (t < 0.50) _lerpRgb(cDark, cMid, t / 0.50, tmp);
+        else _lerpRgb(cMid, cHot, (t - 0.50) / 0.50, tmp);
 
-      // Two opposing helical specular stripes on rifling projectiles so bullet spin reads clearly!
-      if (isRifling) {
-        const ang = Math.atan2(v.y - ctr.y, v.x - ctr.x);
-        const stripe = Math.pow(Math.abs(Math.sin(ang * 2.0 + tZ * 3.4)), 7.0);
-        if (stripe > 0.08) tmp.lerp(cRim, stripe * 0.58);
+        if (isRifling) {
+          const ang = Math.atan2(v.y - ctr.y, v.x - ctr.x);
+          const stripe = Math.pow(Math.abs(Math.sin(ang * 2.0 + tZ * 3.4)), 6.0);
+          if (stripe > 0.10) _lerpRgb(tmp, cBand, stripe * 0.42, tmp);
+        }
       }
-      cols[i * 3]     = tmp.r;
-      cols[i * 3 + 1] = tmp.g;
-      cols[i * 3 + 2] = tmp.b;
+      cols[i * 3]     = tmp[0];
+      cols[i * 3 + 1] = tmp[1];
+      cols[i * 3 + 2] = tmp[2];
     }
+
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     if (!geo.attributes.normal) geo.computeVertexNormals();
     ch.geometry = geo;
     ch.material = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      metalness: isEnemy ? 0.36 : 0.66,
-      roughness: isEnemy ? 0.26 : 0.22,
-      emissive: cMid.clone(),
-      emissiveIntensity: isEnemy ? 0.50 : 0.32,
+      metalness: isMagma ? 0.18 : (isEnemy ? 0.25 : 0.30),
+      roughness: isMagma ? 0.52 : 0.40,
+      envMapIntensity: 0.42,
+      emissive: emColor.clone(),
+      emissiveIntensity: isMagma ? 0.34 : (isEnemy ? 0.28 : 0.16),
       side: THREE.DoubleSide,
     });
   });
@@ -124,7 +210,6 @@ function _normalizeTemplate(rawScene, key) {
   clone.position.set(-c0.x, -c0.y, -c0.z);
   pivot.add(clone);
 
-  // Apply EXACT individually audited orientation (zero auto-guessing!)
   const euler = new THREE.Euler(
     (spec.rx || 0) * DEG2RAD,
     (spec.ry || 0) * DEG2RAD,
@@ -143,7 +228,6 @@ function _normalizeTemplate(rawScene, key) {
   const maxDim = Math.max(0.001, sz1.x, sz1.y, sz1.z);
   const baseScale = 1.0 / maxDim;
 
-  // Apply controlled thickness compensation ONLY for the 14 audited paper-thin models
   const minTh = spec.th || 0;
   const nx = sz1.x * baseScale;
   const ny = sz1.y * baseScale;
@@ -213,7 +297,7 @@ export function preloadProjectileGlbs() {
     'proj_01_chrono_lance', 'proj_02_cryo_comet', 'proj_03_plasma_saw', 'proj_04_phoenix_lance',
     'proj_06_chain_lightning', 'proj_09_cruise_missile', 'proj_10_railgun_slug', 'proj_12_immortal_blade',
     'oc_01_ballistic', 'oc_02_incendiary', 'oc_03_cryo', 'oc_04_volt', 'oc_05_laser',
-    'oc_06_plasma', 'oc_std_02_falcon', 'oc_myth_01_neon_twin', 'oc_myth_03_frost_storm', 'oc_myth_05_magma_dragon'
+    'oc_06_plasma', 'oc_std_02_falcon', 'oc_leg_03_omega_x', 'oc_myth_01_neon_twin', 'oc_myth_03_frost_storm', 'oc_myth_05_magma_dragon'
   ];
   for (const k of priority) _ensureLoaded(k);
 
@@ -271,9 +355,8 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
     slot.mesh.add(slot.glbHolder);
   }
 
-  // Always prefer exact curated spec color (never washed out by white/yellow overrides)
   const useTex = Boolean(tpl.userData.hasBakedTex);
-  const effColor = spec.col || (typeof tintHex === 'number' && tintHex > 0 ? tintHex : (isEnemy ? 0xf43f5e : 0x38bdf8));
+  const effColor = spec.col || (typeof tintHex === 'number' && tintHex > 0 ? tintHex : (isEnemy ? 0xe11d48 : 0x0ea5e9));
   const cacheKey = useTex ? glbKey : `${glbKey}_${effColor.toString(16)}`;
 
   let inst = slot.glbCache[cacheKey];
@@ -284,12 +367,13 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
         if (ch.isMesh && ch.material) {
           const m = ch.material.clone();
           m.side = THREE.DoubleSide;
-          if (m.emissive) m.emissiveIntensity = Math.max(0.28, m.emissiveIntensity || 0.28);
+          if ('envMapIntensity' in m) m.envMapIntensity = 0.65;
+          if (m.emissive) m.emissiveIntensity = Math.max(0.22, m.emissiveIntensity || 0.22);
           ch.material = m;
         }
       });
     } else {
-      _bakeProceduralVertexGradient(inst, effColor, isEnemy, spec.m === 'rifling');
+      _bakeProceduralVertexGradient(inst, effColor, isEnemy, spec);
     }
     slot.glbCache[cacheKey] = inst;
     slot.glbHolder.add(inst);
@@ -340,7 +424,7 @@ export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale
   if (!tpl || !scene) return null;
   const spec = getProjSpec(key);
   const inst = tpl.clone(true);
-  const effColor = spec.col || tintHex || 0xfacc15;
+  const effColor = spec.col || tintHex || 0xf59e0b;
   if (tpl.userData.hasBakedTex) {
     inst.traverse((ch) => {
       if (ch.isMesh && ch.material) {
@@ -350,10 +434,10 @@ export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale
       }
     });
   } else {
-    _bakeProceduralVertexGradient(inst, effColor, false, spec.m === 'rifling');
+    _bakeProceduralVertexGradient(inst, effColor, false, spec);
   }
   inst.position.set(x, y, z);
-  inst.scale.setScalar(scale || spec.cs || 2.9);
+  inst.scale.setScalar(scale || spec.cs || 2.6);
   scene.add(inst);
   return inst;
 }
