@@ -11,7 +11,7 @@
  *  - Preserves 10 HD Overcharge Warheads (.webp) & 6 High-Contrast Enemy/Boss Projectiles (.webp)!
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
-import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, applyProjGlbVisual, spawnUltimateGlbMesh } from './proj_glb_bank.js';
+import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, applyProjGlbVisual, spawnUltimateGlbMesh, getProjSpec } from './proj_glb_bank.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   oc_myth_01_neon_twin: 'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
@@ -1645,11 +1645,13 @@ export class Vfx3D {
 
     if (launchBoost) this.spawnSmoke(x, y, z + 0.35, false, 0.52);
     
-    /* v583_balanced_friendly_glb */
+    /* v584_exact85_friendly_glb */
     const _fKey = resolveFriendlyProjGlbKey(spriteKey, kind);
-    const _fBaseS = (kind === 'side' ? 1.12 : (kind === 'drone' ? 0.76 : 0.90)) * Math.max(0.75, Math.min(1.35, scale || 1.0));
-    const _fStrZ = Math.max(0.95, Math.min(1.30, stretchZ || 1.0));
-    applyProjGlbVisual(slot, _fKey, colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false);
+    const _fSpec = getProjSpec(_fKey);
+    const _kindMult = kind === 'drone' ? 0.78 : (kind === 'side' ? 1.04 : 1.0);
+    const _fBaseS = (_fSpec.cs || 0.92) * _kindMult * Math.max(0.82, Math.min(1.25, scale || 1.0));
+    const _fStrZ = Math.max(0.96, Math.min(1.22, stretchZ || 1.0));
+    applyProjGlbVisual(slot, _fKey, _fSpec.col || colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false);
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     // v3.9.7: Preserve new 15 AAA sprites cleanly without legacy weaponCore override!
@@ -1743,7 +1745,7 @@ export class Vfx3D {
     overchargeKey = 'oc_01_ballistic', subSpriteKey = 'p3d_01_ballistic_gold',
     critical = false, scaleMult = 1.0, homing = false, ricochet = false, maxXBound = 4.7,
     expandRate = 0, burn = false, acid = false, slow = 0, chain = 0, splash = 0, split = 0,
-    pull = false, knockback = false, eatBullets = false, flameTrail = false
+    pull = false, knockback = false, eatBullets = false, flameTrail = false, isHangar = false
   }) {
     const slot = this._overchargePool.find((p) => !p.active) || this._overchargePool[0];
     slot.active = true;
@@ -1796,11 +1798,14 @@ export class Vfx3D {
 
 
     
-    /* v583_balanced_overcharge_glb */
+    /* v584_exact85_overcharge_glb */
     const ocGlbKey = resolveOverchargeGlbKey(overchargeKey);
-    const _rawScale = Math.max(0.70, Math.min(1.30, (scaleMult || 1.0) * (0.72 + 0.28 * crClamped)));
-    const ocS = Math.max(1.10, Math.min(1.85, 1.48 * _rawScale));
-    applyProjGlbVisual(slot, ocGlbKey, colorHex || null, [ocS, ocS, ocS * 1.12], false);
+    const _ocSpec = getProjSpec(ocGlbKey);
+    const _baseM = isHangar ? (_ocSpec.hs || 1.15) : (_ocSpec.cs || 1.45);
+    const _crFactor = isHangar ? 1.0 : (0.82 + 0.18 * crClamped);
+    const ocS = Math.max(0.95, Math.min(1.80, _baseM * _crFactor * Math.max(0.82, Math.min(1.18, scaleMult || 1.0))));
+    applyProjGlbVisual(slot, ocGlbKey, _ocSpec.col || colorHex || null, [ocS, ocS, ocS], false);
+    slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     return slot;
   }
@@ -1927,10 +1932,11 @@ export class Vfx3D {
     }
 
     
-    /* v583_balanced_enemy_glb */
+    /* v584_exact85_enemy_glb */
     const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
-    const eS = Math.max(0.95, Math.min(1.55, (scale || 1.0) * 1.18));
-    applyProjGlbVisual(slot, eGlbKey, tintHex || colorHex || 0xf43f5e, [eS, eS, eS], true);
+    const _eSpec = getProjSpec(eGlbKey);
+    const eS = (_eSpec.cs || 1.20) * Math.max(0.88, Math.min(1.32, scale || 1.0));
+    applyProjGlbVisual(slot, eGlbKey, _eSpec.col || tintHex || colorHex || 0xf43f5e, [eS, eS, eS], true);
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
     slot.mesh.visible = true;
     return slot;
@@ -2040,27 +2046,26 @@ export class Vfx3D {
   }
 
   spawnUltimateEffect3D(type, x, z, colorHex = 0xfacc15, duration = 2.0) {
-    /* v583_ult_7_oriented */
+    /* v584_exact85_ult_7 */
     try {
       const _uId = String(type || 'orbital_missiles');
-      const _uCol = typeof colorHex === 'number' ? colorHex : null;
       const _ultMap = {
         cmd_01_tariq: 'orbital_missiles', cmd_02_lina: 'emp_dome', cmd_03_saqr: 'railgun_beam',
         cmd_04_rakan: 'napalm_wave', cmd_05_valkyrie: 'chain_lightning', cmd_06_kronos: 'time_dilation', cmd_07_omega: 'supernova_hole',
       };
       const _eff = _ultMap[_uId] || _uId;
       const _cfg = {
-        orbital_missiles: { y: 11.5, z: -6,    s: 2.6, vz: -18, vy: -8.5, rx: 0,   ry: 0,   rz: 0,    pitch: -0.58 },
-        emp_dome:         { y: 1.8,  z: z||-6, s: 3.2, vz: 0,   vy: 0,    rx: 0,   ry: 2.8, rz: 0,    pulse: true },
-        railgun_beam:     { y: 2.0,  z: -4,    s: 2.8, vz: -38, vy: 0,    rx: 0,   ry: 0,   rz: 0 },
-        napalm_wave:      { y: 1.6,  z: -5,    s: 2.9, vz: -16, vy: 0,    rx: 0,   ry: 0,   rz: 0 },
-        chain_lightning:  { y: 3.0,  z: -10,   s: 3.0, vz: -9,  vy: 0,    rx: 1.5, ry: 3.5, rz: 0,    pulse: true },
-        time_dilation:    { y: 2.6,  z: -9,    s: 3.4, vz: -3,  vy: 0,    rx: 0,   ry: 2.2, rz: 0,    pulse: true },
-        supernova_hole:   { y: 2.8,  z: -13,   s: 3.6, vz: -2,  vy: 0,    rx: 0.8, ry: 3.8, rz: 0,    pulse: true },
-      }[_eff] || { y: 2.6, z: -6, s: 2.8, vz: -16, vy: 0, rx: 0, ry: 1.2, rz: 0 };
-      const _uMesh = spawnUltimateGlbMesh(this.scene, _eff, x || 0, _cfg.y, _cfg.z, _cfg.s, _uCol);
+        orbital_missiles: { y: 11.5, z: -6,      s: 2.8, vz: -18, vy: -8.5, rx: 0,   ry: 0,   rz: 4.8,  pitch: -0.58 },
+        emp_dome:         { y: 1.8,  z: z || -6, s: 3.0, vz: 0,   vy: 0,    rx: 0,   ry: 3.2, rz: 0,    pulse: true },
+        railgun_beam:     { y: 2.0,  z: -4,      s: 2.8, vz: -38, vy: 0,    rx: 0,   ry: 0,   rz: 10.5 },
+        napalm_wave:      { y: 1.7,  z: -5,      s: 2.8, vz: -16, vy: 0,    rx: 0,   ry: 0,   rz: 4.6 },
+        chain_lightning:  { y: 3.0,  z: -10,     s: 2.9, vz: -9,  vy: 0,    rx: 2.2, ry: 3.6, rz: 0,    pulse: true },
+        time_dilation:    { y: 2.6,  z: -9,      s: 3.2, vz: -3,  vy: 0,    rx: 0,   ry: 2.6, rz: 0,    pulse: true },
+        supernova_hole:   { y: 2.8,  z: -13,     s: 3.4, vz: -2,  vy: 0,    rx: 1.8, ry: 3.8, rz: 0,    pulse: true },
+      }[_eff] || { y: 2.6, z: -6, s: 2.8, vz: -16, vy: 0, rx: 0, ry: 0, rz: 5.0 };
+      const _uMesh = spawnUltimateGlbMesh(this.scene, _eff, x || 0, _cfg.y, _cfg.z, _cfg.s, null);
       if (_uMesh) {
-        if (_cfg.pitch) _uMesh.rotation.x = _cfg.pitch; // Tariq missile dives nose-down toward enemies!
+        if (_cfg.pitch) _uMesh.rotation.x = _cfg.pitch; // Tariq missile dives nose-down with rifling roll!
         this._activeUltGlbs = this._activeUltGlbs || [];
         this._activeUltGlbs.push({ mesh: _uMesh, life: 0, maxLife: Math.max(1.7, duration || 2.1), ..._cfg });
       }
@@ -2078,32 +2083,32 @@ export class Vfx3D {
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
-    /* v583_smart_class_motion */
+    /* v584_exact85_rifling_motion */
     if (this.projectiles) {
       for (let i = 0; i < this.projectiles.length; i++) {
         const p = this.projectiles[i];
         if (!p.active || !p._usingGlb || !p.glbHolder || !p.glbHolder.visible) continue;
-        const cls = p._glbClass || 'dart_missile';
-        if (cls === 'radial_spin') {
-          p.glbHolder.rotation.y += dt * 7.2;
-        } else if (cls === 'sphere_tumble') {
-          p.glbHolder.rotation.y += dt * 4.5;
-          p.glbHolder.rotation.x += dt * 2.8;
-        } else if (cls === 'wide_forward') {
+        const m = p._glbMotion || 'fixed';
+        const sp = p._glbSpin || 0;
+        if (m === 'rifling') {
           if (p.vx || p.vz) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
-          // Upright, aerodynamic glide — NO barrel-roll drill spin!
-          p.glbHolder.rotation.z = Math.sin((p.age || 0) * 6.5) * 0.08;
+          // True bullet rifling spin strictly around local longitudinal axis (-Z)
+          p.glbHolder.rotation.z += (sp || 9.0) * dt;
+        } else if (m === 'spin_y') {
+          p.glbHolder.rotation.y += (sp || 9.5) * dt;
+        } else if (m === 'sphere') {
+          const w = sp || 4.8;
+          p.glbHolder.rotation.y += w * dt;
+          p.glbHolder.rotation.x += w * 0.62 * dt;
+        } else if (m === 'glide') {
+          if (p.vx || p.vz) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
+          p.glbHolder.rotation.z = Math.sin((p.age || 0) * 6.0) * 0.07;
         } else {
-          // dart_missile: keep nose locked onto flight vector (vx, vz), NO ugly tumbling
           if (p.vx || p.vz) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
-          if (p._glbKey && /(lance|bolt|needle|spike|comet)/.test(p._glbKey)) {
-            p.glbHolder.rotation.z += dt * 2.2;
-          } else {
-            p.glbHolder.rotation.z = 0;
-          }
+          p.glbHolder.rotation.z = 0;
         }
         if (p.expandRate > 0 && p._glbBaseScale) {
-          const ex = 1 + Math.min(0.65, (p.age || 0) * p.expandRate * 0.35);
+          const ex = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
           p.glbHolder.scale.set(p._glbBaseScale[0] * ex, p._glbBaseScale[1] * ex, p._glbBaseScale[2] * ex);
         }
       }

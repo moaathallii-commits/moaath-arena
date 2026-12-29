@@ -1,25 +1,24 @@
-// Infinite Evolution v5.8.3 - AAA 3D Projectile Bank
-// Features:
-//  - Procedural Vertex-Gradient PBR coloring for all 73 shape-only .glb models
-//  - 4-Class Motion & Axis Taxonomy (wide_forward / radial_spin / sphere_tumble / dart_missile)
-//  - Automatic pointy-nose tip detection so missiles/lances always point Forward (-Z)
-//  - True elemental color palette (never washes out to chalky white or forced yellow)
+// Infinite Evolution v5.8.4 - Audited 85-Projectile 3D Bank
+// Strictly applies PROJ_EXACT_SPECS (exact [rx,ry,rz], Euler order, Combat/Hangar
+// scales, motion class, rifling speed, curated elemental PBR & helical highlights).
 import { THREE } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
+import { PROJ_EXACT_SPECS } from './proj_specs_85.js';
 
-const AVAILABLE_GLBS = new Set(["eproj_01_crimson_bolt", "eproj_02_heli_rocket", "eproj_03_heavy_shell", "eproj_04_plasma_orb", "eproj_05_laser_needle", "eproj_06_cryo_spike", "eproj_07_mlrs_salvo", "eproj_08_acid_glob", "eproj_09_magma_orb", "eproj_10_rift_bolt", "oc_01_ballistic", "oc_02_incendiary", "oc_03_cryo", "oc_04_volt", "oc_05_laser", "oc_06_plasma", "oc_07_bio_acid", "oc_08_sonic", "oc_09_void", "oc_10_cosmic_omega", "oc_leg_01_phoenix", "oc_leg_02_galaxy", "oc_leg_03_omega_x", "oc_leg_04_titan", "oc_leg_05_blackhole", "oc_leg_06_immortal", "oc_mech_01_volt_emp", "oc_mech_03_void_nova", "oc_myth_01_neon_twin", "oc_myth_02_titan_core", "oc_myth_03_frost_storm", "oc_myth_04_plasma_phantom", "oc_myth_05_magma_dragon", "oc_myth_06_nebula_emperor", "oc_std_02_falcon", "oc_std_07_emp_shield", "oc_std_09_cluster", "oc_std_10_wolf_claws", "oc_std_12_locomotive", "oc_std_13_tri_thunder", "oc_std_15_dune_mortar", "oc_vip_01_phantom", "oc_vip_02_supernova", "oc_vip_03_neon_emperor", "oc_vip_04_valkyrie", "oc_vip_05_dragon", "oc_vip_06_gold_claws", "oc_vip_07_blizzard", "oc_vip_08_twin_emp", "oc_vip_09_royal_predator", "oc_vip_10_sonic_throne", "proj_01_chrono_lance", "proj_02_cryo_comet", "proj_03_plasma_saw", "proj_04_phoenix_lance", "proj_05_void_vortex", "proj_06_chain_lightning", "proj_07_sonic_wave", "proj_08_bio_acid", "proj_09_cruise_missile", "proj_10_railgun_slug", "proj_11_dark_crescent", "proj_12_immortal_blade", "proj_13_cryo_storm", "proj_14_cluster_fire", "proj_15_quantum_pulse", "proj_myth_bio_plasma", "proj_myth_cryo_lance", "proj_myth_frost_missile", "proj_myth_magma_slug", "proj_myth_neon_slicer", "proj_myth_phoenix_blade", "proj_myth_quantum_orb", "proj_myth_solar_saw", "proj_myth_twin_arc", "proj_myth_void_gravity", "proj_myth_volt_cluster", "proj_myth_volt_rail", "ult_01_orbital_missile", "ult_02_emp_generator", "ult_03_railgun_lance", "ult_04_napalm_warhead", "ult_05_tesla_coil_orb", "ult_06_chrono_ring", "ult_07_supernova_core"]);
+const AVAILABLE_GLBS = new Set(Object.keys(PROJ_EXACT_SPECS));
+const DEG2RAD = Math.PI / 180;
 
 const P3D_ALIAS = Object.freeze({
-  p3d_01_ballistic_gold: 'proj_01_chrono_lance',
-  p3d_02_sniper_rail:    'proj_10_railgun_slug',
-  p3d_03_fire_phoenix:   'proj_04_phoenix_lance',
-  p3d_04_cryo_crystal:   'proj_02_cryo_comet',
-  p3d_05_volt_arc:       'proj_06_chain_lightning',
-  p3d_06_acid_venom:     'proj_08_bio_acid',
-  p3d_07_plasma_star:    'proj_03_plasma_saw',
-  p3d_08_sonic_wave:     'proj_07_sonic_wave',
-  p3d_09_void_crescent:  'proj_11_dark_crescent',
-  p3d_10_omega_celestial:'proj_12_immortal_blade',
+  p3d_01_ballistic_gold:  'proj_01_chrono_lance',
+  p3d_02_sniper_rail:     'proj_10_railgun_slug',
+  p3d_03_fire_phoenix:    'proj_04_phoenix_lance',
+  p3d_04_cryo_crystal:    'proj_02_cryo_comet',
+  p3d_05_volt_arc:        'proj_06_chain_lightning',
+  p3d_06_acid_venom:      'proj_08_bio_acid',
+  p3d_07_plasma_star:     'proj_03_plasma_saw',
+  p3d_08_sonic_wave:      'proj_07_sonic_wave',
+  p3d_09_void_crescent:   'proj_11_dark_crescent',
+  p3d_10_omega_celestial: 'proj_12_immortal_blade',
 });
 
 const ULT_GLB_MAP = Object.freeze({
@@ -39,34 +38,6 @@ const ULT_GLB_MAP = Object.freeze({
   cmd_07_omega:     'ult_07_supernova_core',
 });
 
-// Smart elemental color fallback by model key
-function _defaultElementColor(key, isEnemy = false) {
-  const k = String(key || '').toLowerCase();
-  if (/(cryo|frost|ice|blizzard|glacier|arctic|freeze)/.test(k)) return 0x38bdf8;
-  if (/(fire|flame|magma|phoenix|napalm|incendiary|dragon|lava|solar|inferno|burn)/.test(k)) return 0xf97316;
-  if (/(volt|lightning|tesla|emp|thunder|spark|shock|storm|pulse)/.test(k)) return 0x60a5fa;
-  if (/(acid|bio|venom|toxic|poison|emerald|viper)/.test(k)) return 0x22c55e;
-  if (/(void|dark|rift|phantom|shadow|nebula|eclipse|galaxy|black|cosmic|omega)/.test(k)) return 0xa855f7;
-  if (/(plasma|laser|crimson|rail|ruby|neon|blood|sniper)/.test(k)) return 0xf43f5e;
-  if (/(sonic|chrono|gold|falcon|claw|desert|sand|ballistic|immortal|royal|throne|titan|valkyrie)/.test(k)) return 0xf59e0b;
-  return isEnemy ? 0xf43f5e : 0x38bdf8;
-}
-
-// Classify motion & orientation behavior strictly by geometry archetype
-function _classifyModel(key) {
-  const k = String(key || '').toLowerCase();
-  if (/(saw|vortex|ring|disc|star|chrono|emp_generator|generator|coil|nova|hole|supernova|dome|frost_storm)/.test(k)) {
-    return 'radial_spin';
-  }
-  if (/(orb|glob|ball|meteor|magma_orb|plasma_orb|acid_glob|core)/.test(k) && !k.includes('titan_core')) {
-    return 'sphere_tumble';
-  }
-  if (/(wing|phoenix|falcon|dragon|wave|crescent|claw|twin|slash|blade|sword|axe|fan|scythe|sonic|hydra|throne|desert|sandstorm|bridge|emperor|phantom|immortal|nebula|galaxy|omega|titan|valkyrie|mech)/.test(k)) {
-    return 'wide_forward';
-  }
-  return 'dart_missile';
-}
-
 const _templates = new Map();
 const _loading = new Set();
 const _warned = new Set();
@@ -74,49 +45,18 @@ let _preloadStarted = false;
 const _stats = { total: AVAILABLE_GLBS.size, loaded: 0, failed: 0 };
 if (typeof window !== 'undefined') window.__IE_PROJ_GLB_STATS = _stats;
 
-// Detect if the narrow/pointy nose tip of a dart/missile sits at +Z instead of -Z
-function _shouldFlipTipToNegZ(pivot) {
-  let rNeg = 0, cNeg = 0, rPos = 0, cPos = 0;
-  let zMin = Infinity, zMax = -Infinity;
-  const v = new THREE.Vector3();
-  pivot.updateMatrixWorld(true);
-  pivot.traverse((ch) => {
-    if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
-    const pos = ch.geometry.attributes.position;
-    const step = Math.max(1, Math.floor(pos.count / 240));
-    for (let i = 0; i < pos.count; i += step) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
-      if (v.z < zMin) zMin = v.z;
-      if (v.z > zMax) zMax = v.z;
-    }
-  });
-  const span = zMax - zMin;
-  if (!isFinite(span) || span < 0.05) return false;
-  const loCut = zMin + span * 0.22;
-  const hiCut = zMax - span * 0.22;
-  pivot.traverse((ch) => {
-    if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
-    const pos = ch.geometry.attributes.position;
-    const step = Math.max(1, Math.floor(pos.count / 240));
-    for (let i = 0; i < pos.count; i += step) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
-      const rad = Math.hypot(v.x, v.y);
-      if (v.z <= loCut) { rNeg += rad; cNeg++; }
-      else if (v.z >= hiCut) { rPos += rad; cPos++; }
-    }
-  });
-  if (cNeg < 3 || cPos < 3) return false;
-  const avgNeg = rNeg / cNeg;
-  const avgPos = rPos / cPos;
-  // If +Z end is noticeably pointier (smaller radius) than -Z end, flip 180° so nose points -Z!
-  return avgPos < avgNeg * 0.82;
+export function getProjSpec(key) {
+  return PROJ_EXACT_SPECS[key] || PROJ_EXACT_SPECS.proj_01_chrono_lance;
 }
 
-// Bake clean procedural 3-stop shading gradient into vertex colors for untextured meshes
-function _bakeProceduralVertexGradient(root, baseHex, isEnemy) {
+// Bake vivid 3-stop procedural metallic/energy gradient + optional helical rifling bands
+function _bakeProceduralVertexGradient(root, baseHex, isEnemy, isRifling) {
+  root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const sz = new THREE.Vector3();
+  const ctr = new THREE.Vector3();
   box.getSize(sz);
+  box.getCenter(ctr);
   const zSpan = Math.max(0.01, sz.z);
   const ySpan = Math.max(0.01, sz.y);
 
@@ -124,87 +64,76 @@ function _bakeProceduralVertexGradient(root, baseHex, isEnemy) {
   const hsl = { h: 0, s: 0, l: 0 };
   cBase.getHSL(hsl);
 
-  // Dark metallic core/tail, rich saturated mid-body, glowing hot accent nose/ridges
-  const cDark = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 0.72), isEnemy ? 0.14 : 0.12);
-  const cMid  = new THREE.Color().setHSL(hsl.h, Math.min(1, Math.max(0.75, hsl.s)), isEnemy ? 0.50 : 0.46);
-  const cHot  = new THREE.Color().setHSL((hsl.h + 0.04) % 1, Math.min(1, Math.max(0.85, hsl.s)), isEnemy ? 0.78 : 0.74);
+  const cDark = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 0.78), isEnemy ? 0.14 : 0.11);
+  const cMid  = new THREE.Color().setHSL(hsl.h, Math.min(1, Math.max(0.82, hsl.s)), isEnemy ? 0.50 : 0.46);
+  const cHot  = new THREE.Color().setHSL((hsl.h + 0.04) % 1, Math.min(1, Math.max(0.90, hsl.s)), isEnemy ? 0.80 : 0.76);
+  const cRim  = new THREE.Color(0xffffff).lerp(cHot, 0.32);
+
   const tmp = new THREE.Color();
   const v = new THREE.Vector3();
 
-  root.updateMatrixWorld(true);
   root.traverse((ch) => {
     if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
     if (ch.userData.hasBakedTex) return;
-    // Clone geometry once per cached slot instance so each tint is crisp & independent
     const geo = ch.geometry.clone();
     const pos = geo.attributes.position;
     const cols = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
-      // tZ = 1 at front nose (-Z), 0 at tail (+Z)
       const tZ = THREE.MathUtils.clamp((box.max.z - v.z) / zSpan, 0, 1);
-      // tY = 1 at top ridge, 0 at belly
       const tY = THREE.MathUtils.clamp((v.y - box.min.y) / ySpan, 0, 1);
-      const t = THREE.MathUtils.clamp(tZ * 0.68 + tY * 0.32, 0, 1);
-      if (t < 0.48) {
-        tmp.copy(cDark).lerp(cMid, t / 0.48);
-      } else {
-        tmp.copy(cMid).lerp(cHot, (t - 0.48) / 0.52);
+      let t = THREE.MathUtils.clamp(tZ * 0.68 + tY * 0.32, 0, 1);
+      if (t < 0.48) tmp.copy(cDark).lerp(cMid, t / 0.48);
+      else tmp.copy(cMid).lerp(cHot, (t - 0.48) / 0.52);
+
+      // Two opposing helical specular stripes on rifling projectiles so bullet spin reads clearly!
+      if (isRifling) {
+        const ang = Math.atan2(v.y - ctr.y, v.x - ctr.x);
+        const stripe = Math.pow(Math.abs(Math.sin(ang * 2.0 + tZ * 3.4)), 7.0);
+        if (stripe > 0.08) tmp.lerp(cRim, stripe * 0.58);
       }
-      cols[i * 3] = tmp.r;
+      cols[i * 3]     = tmp.r;
       cols[i * 3 + 1] = tmp.g;
       cols[i * 3 + 2] = tmp.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     if (!geo.attributes.normal) geo.computeVertexNormals();
     ch.geometry = geo;
-    const mat = new THREE.MeshStandardMaterial({
+    ch.material = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      metalness: isEnemy ? 0.35 : 0.64,
-      roughness: isEnemy ? 0.28 : 0.24,
+      metalness: isEnemy ? 0.36 : 0.66,
+      roughness: isEnemy ? 0.26 : 0.22,
       emissive: cMid.clone(),
-      emissiveIntensity: isEnemy ? 0.48 : 0.30,
+      emissiveIntensity: isEnemy ? 0.50 : 0.32,
       side: THREE.DoubleSide,
     });
-    ch.material = mat;
   });
 }
 
 function _normalizeTemplate(rawScene, key) {
+  const spec = getProjSpec(key);
   const root = new THREE.Group();
   const pivot = new THREE.Group();
   const clone = rawScene.clone(true);
   clone.updateMatrixWorld(true);
 
   const box0 = new THREE.Box3().setFromObject(clone);
-  const sz0 = new THREE.Vector3();
   const c0 = new THREE.Vector3();
-  box0.getSize(sz0);
   box0.getCenter(c0);
-
   clone.position.set(-c0.x, -c0.y, -c0.z);
   pivot.add(clone);
 
-  const mClass = _classifyModel(key);
-  if (mClass === 'dart_missile') {
-    // Only darts/missiles/lances align their longest axis onto Forward (-Z)
-    if (sz0.y > sz0.x * 1.18 && sz0.y > sz0.z * 1.18) {
-      pivot.rotation.x = -Math.PI / 2;
-    } else if (sz0.x > sz0.z * 1.18 && sz0.x >= sz0.y) {
-      pivot.rotation.y = Math.PI / 2;
-    }
-    if (_shouldFlipTipToNegZ(pivot)) {
-      pivot.rotation.y += Math.PI;
-    }
-  } else if (mClass === 'wide_forward') {
-    // Wide wings/phoenix/crescents/waves MUST stay wide across X (NEVER rotate 90° around Y!)
-    if (sz0.y > Math.max(sz0.x, sz0.z) * 1.32) {
-      pivot.rotation.x = -Math.PI / 2;
-    }
-  }
-
+  // Apply EXACT individually audited orientation (zero auto-guessing!)
+  const euler = new THREE.Euler(
+    (spec.rx || 0) * DEG2RAD,
+    (spec.ry || 0) * DEG2RAD,
+    (spec.rz || 0) * DEG2RAD,
+    spec.ord || 'ZYX'
+  );
+  pivot.quaternion.setFromEuler(euler);
   pivot.updateMatrixWorld(true);
+
   const box1 = new THREE.Box3().setFromObject(pivot);
   const sz1 = new THREE.Vector3();
   const c1 = new THREE.Vector3();
@@ -214,13 +143,14 @@ function _normalizeTemplate(rawScene, key) {
   const maxDim = Math.max(0.001, sz1.x, sz1.y, sz1.z);
   const baseScale = 1.0 / maxDim;
 
-  // Gentle anti-flatness boost only on razor-thin axes (<0.14)
+  // Apply controlled thickness compensation ONLY for the 14 audited paper-thin models
+  const minTh = spec.th || 0;
   const nx = sz1.x * baseScale;
   const ny = sz1.y * baseScale;
   const nz = sz1.z * baseScale;
-  const sx = nx < 0.14 ? baseScale * (0.20 / Math.max(0.04, nx)) : baseScale;
-  const sy = ny < 0.14 ? baseScale * (0.20 / Math.max(0.04, ny)) : baseScale;
-  const sz = nz < 0.14 ? baseScale * (0.20 / Math.max(0.04, nz)) : baseScale;
+  const sx = (minTh > 0 && nx < minTh) ? baseScale * (minTh / Math.max(0.03, nx)) : baseScale;
+  const sy = (minTh > 0 && ny < minTh) ? baseScale * (minTh / Math.max(0.03, ny)) : baseScale;
+  const sz = (minTh > 0 && nz < minTh) ? baseScale * (minTh / Math.max(0.03, nz)) : baseScale;
 
   pivot.scale.set(sx, sy, sz);
   pivot.position.set(-c1.x * sx, -c1.y * sy, -c1.z * sz);
@@ -235,8 +165,8 @@ function _normalizeTemplate(rawScene, key) {
     }
   });
 
-  root.userData.hasBakedTex = hasTex;
-  root.userData.mClass = mClass;
+  root.userData.hasBakedTex = hasTex && Boolean(spec.tex);
+  root.userData.spec = spec;
   root.add(pivot);
   return root;
 }
@@ -283,8 +213,7 @@ export function preloadProjectileGlbs() {
     'proj_01_chrono_lance', 'proj_02_cryo_comet', 'proj_03_plasma_saw', 'proj_04_phoenix_lance',
     'proj_06_chain_lightning', 'proj_09_cruise_missile', 'proj_10_railgun_slug', 'proj_12_immortal_blade',
     'oc_01_ballistic', 'oc_02_incendiary', 'oc_03_cryo', 'oc_04_volt', 'oc_05_laser',
-    'oc_06_plasma', 'oc_std_01_desert', 'oc_std_02_falcon', 'oc_std_03_sandstorm', 'oc_std_04_bridge',
-    'oc_myth_01_neon_twin', 'oc_myth_05_magma_dragon'
+    'oc_06_plasma', 'oc_std_02_falcon', 'oc_myth_01_neon_twin', 'oc_myth_03_frost_storm', 'oc_myth_05_magma_dragon'
   ];
   for (const k of priority) _ensureLoaded(k);
 
@@ -292,7 +221,7 @@ export function preloadProjectileGlbs() {
   const chunkSize = 10;
   for (let i = 0; i < rest.length; i += chunkSize) {
     const chunk = rest.slice(i, i + chunkSize);
-    setTimeout(() => { for (const k of chunk) _ensureLoaded(k); }, 160 + Math.floor(i / chunkSize) * 130);
+    setTimeout(() => { for (const k of chunk) _ensureLoaded(k); }, 150 + Math.floor(i / chunkSize) * 120);
   }
 }
 
@@ -335,36 +264,33 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
     slot._usingGlb = false;
     return false;
   }
+  const spec = getProjSpec(glbKey);
   if (!slot.glbHolder) {
     slot.glbHolder = new THREE.Group();
     slot.glbCache = Object.create(null);
     slot.mesh.add(slot.glbHolder);
   }
-  const effColor = (typeof tintHex === 'number' && tintHex > 0 && tintHex !== 0xffffff)
-    ? tintHex
-    : _defaultElementColor(glbKey, isEnemy);
-  const cacheKey = tpl.userData.hasBakedTex ? glbKey : `${glbKey}_${effColor.toString(16)}`;
+
+  // Always prefer exact curated spec color (never washed out by white/yellow overrides)
+  const useTex = Boolean(tpl.userData.hasBakedTex);
+  const effColor = spec.col || (typeof tintHex === 'number' && tintHex > 0 ? tintHex : (isEnemy ? 0xf43f5e : 0x38bdf8));
+  const cacheKey = useTex ? glbKey : `${glbKey}_${effColor.toString(16)}`;
 
   let inst = slot.glbCache[cacheKey];
   if (!inst) {
     inst = tpl.clone(true);
-    const hasTex = Boolean(tpl.userData.hasBakedTex);
-    if (hasTex) {
+    if (useTex) {
       inst.traverse((ch) => {
         if (ch.isMesh && ch.material) {
           const m = ch.material.clone();
           m.side = THREE.DoubleSide;
-          if (m.emissive) {
-            m.emissiveIntensity = Math.max(isEnemy ? 0.45 : 0.25, m.emissiveIntensity || 0.25);
-          }
+          if (m.emissive) m.emissiveIntensity = Math.max(0.28, m.emissiveIntensity || 0.28);
           ch.material = m;
         }
       });
     } else {
-      _bakeProceduralVertexGradient(inst, effColor, isEnemy);
+      _bakeProceduralVertexGradient(inst, effColor, isEnemy, spec.m === 'rifling');
     }
-    inst.userData.hasBakedTex = hasTex;
-    inst.userData.mClass = tpl.userData.mClass;
     slot.glbCache[cacheKey] = inst;
     slot.glbHolder.add(inst);
   }
@@ -373,15 +299,18 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
     slot.glbCache[k].visible = (k === cacheKey);
   }
 
-  const sx = scaleVec ? scaleVec[0] : 1;
-  const sy = scaleVec ? scaleVec[1] : 1;
-  const sz = scaleVec ? scaleVec[2] : 1;
+  const sx = scaleVec ? scaleVec[0] : spec.cs;
+  const sy = scaleVec ? scaleVec[1] : spec.cs;
+  const sz = scaleVec ? scaleVec[2] : spec.cs;
   slot.glbHolder.scale.set(sx, sy, sz);
   slot._glbBaseScale = [sx, sy, sz];
   slot.glbHolder.rotation.set(0, 0, 0);
+  slot.glbHolder.position.set(0, 0, 0);
   slot.glbHolder.visible = true;
+
   slot._glbKey = glbKey;
-  slot._glbClass = inst.userData.mClass || 'dart_missile';
+  slot._glbMotion = spec.m || 'fixed';
+  slot._glbSpin = spec.sp || 0;
   slot._usingGlb = true;
   return true;
 }
@@ -405,14 +334,13 @@ export function applyProjGlbVisual(slot, glbKey, tintHex = null, scaleVec = null
   return false;
 }
 
-export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale = 3.2, tintHex = null) {
+export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale = null, tintHex = null) {
   const key = resolveUltimateGlbKey(ultId);
   const tpl = _templates.get(key);
   if (!tpl || !scene) return null;
+  const spec = getProjSpec(key);
   const inst = tpl.clone(true);
-  const effColor = (typeof tintHex === 'number' && tintHex > 0 && tintHex !== 0xffffff)
-    ? tintHex
-    : _defaultElementColor(key, false);
+  const effColor = spec.col || tintHex || 0xfacc15;
   if (tpl.userData.hasBakedTex) {
     inst.traverse((ch) => {
       if (ch.isMesh && ch.material) {
@@ -422,10 +350,10 @@ export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale
       }
     });
   } else {
-    _bakeProceduralVertexGradient(inst, effColor, false);
+    _bakeProceduralVertexGradient(inst, effColor, false, spec.m === 'rifling');
   }
   inst.position.set(x, y, z);
-  inst.scale.setScalar(scale);
+  inst.scale.setScalar(scale || spec.cs || 2.9);
   scene.add(inst);
   return inst;
 }

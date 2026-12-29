@@ -427,7 +427,7 @@ export class Hangar3D {
           const fireDemo = (opts = {}) => this.vfx.spawnOverchargeBlast({
             x: swayX, y: ty, z: wz, vz: -12.5, damage: 120, colorHex: colH,
             chargeRatio: 1.0, overchargeKey: ocP.ocKey, subSpriteKey: ocP.subSpr,
-            critical: false, maxXBound: 3.6, scaleMult: 0.84, ...opts
+            critical: false, isHangar: true, maxXBound: 3.6, ...opts
           });
 
           if (pat === 'fan3' || pat === 'blizzard_freeze' || pat === 'phoenix_trio' || pat === 'galaxy_barrage') {
