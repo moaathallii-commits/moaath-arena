@@ -470,3 +470,17 @@ export const tacticalGuideUI = new TacticalGuideUI();
   else attach();
   setInterval(syncGuideVis, 600);
 })();
+
+/* v583_garage_btn_fit */
+(function(){
+  if (typeof document === 'undefined') return;
+  const st = document.createElement('style');
+  st.textContent = `
+    #tab-garage button, .hangar-controls button, .garage-preview-btn {
+      width: auto !important;
+      max-width: none !important;
+      text-overflow: clip !important;
+    }
+  `;
+  document.head?.appendChild(st);
+})();

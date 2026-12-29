@@ -1,6 +1,9 @@
-// Infinite Evolution v5.8.2 - Clean-Slate 3D Projectile Bank
-// Auto-aligns elongated Y/X meshes to Forward (-Z), boosts ultra-thin axes,
-// preloads all 85 .glb assets, and cleanly replaces legacy 2D sprites/capsules.
+// Infinite Evolution v5.8.3 - AAA 3D Projectile Bank
+// Features:
+//  - Procedural Vertex-Gradient PBR coloring for all 73 shape-only .glb models
+//  - 4-Class Motion & Axis Taxonomy (wide_forward / radial_spin / sphere_tumble / dart_missile)
+//  - Automatic pointy-nose tip detection so missiles/lances always point Forward (-Z)
+//  - True elemental color palette (never washes out to chalky white or forced yellow)
 import { THREE } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 
@@ -36,10 +39,32 @@ const ULT_GLB_MAP = Object.freeze({
   cmd_07_omega:     'ult_07_supernova_core',
 });
 
-// Radial/spherical/dome models that should stay upright (not pitched onto -Z)
-function _isRadialOrUpright(key) {
-  if (key.startsWith('ult_') && !key.includes('missile') && !key.includes('lance') && !key.includes('warhead')) return true;
-  return /(orb|glob|saw|vortex|ring|core|dome|nova|hole|frost_storm|emp|generator|throne|coil)/i.test(key);
+// Smart elemental color fallback by model key
+function _defaultElementColor(key, isEnemy = false) {
+  const k = String(key || '').toLowerCase();
+  if (/(cryo|frost|ice|blizzard|glacier|arctic|freeze)/.test(k)) return 0x38bdf8;
+  if (/(fire|flame|magma|phoenix|napalm|incendiary|dragon|lava|solar|inferno|burn)/.test(k)) return 0xf97316;
+  if (/(volt|lightning|tesla|emp|thunder|spark|shock|storm|pulse)/.test(k)) return 0x60a5fa;
+  if (/(acid|bio|venom|toxic|poison|emerald|viper)/.test(k)) return 0x22c55e;
+  if (/(void|dark|rift|phantom|shadow|nebula|eclipse|galaxy|black|cosmic|omega)/.test(k)) return 0xa855f7;
+  if (/(plasma|laser|crimson|rail|ruby|neon|blood|sniper)/.test(k)) return 0xf43f5e;
+  if (/(sonic|chrono|gold|falcon|claw|desert|sand|ballistic|immortal|royal|throne|titan|valkyrie)/.test(k)) return 0xf59e0b;
+  return isEnemy ? 0xf43f5e : 0x38bdf8;
+}
+
+// Classify motion & orientation behavior strictly by geometry archetype
+function _classifyModel(key) {
+  const k = String(key || '').toLowerCase();
+  if (/(saw|vortex|ring|disc|star|chrono|emp_generator|generator|coil|nova|hole|supernova|dome|frost_storm)/.test(k)) {
+    return 'radial_spin';
+  }
+  if (/(orb|glob|ball|meteor|magma_orb|plasma_orb|acid_glob|core)/.test(k) && !k.includes('titan_core')) {
+    return 'sphere_tumble';
+  }
+  if (/(wing|phoenix|falcon|dragon|wave|crescent|claw|twin|slash|blade|sword|axe|fan|scythe|sonic|hydra|throne|desert|sandstorm|bridge|emperor|phantom|immortal|nebula|galaxy|omega|titan|valkyrie|mech)/.test(k)) {
+    return 'wide_forward';
+  }
+  return 'dart_missile';
 }
 
 const _templates = new Map();
@@ -48,6 +73,103 @@ const _warned = new Set();
 let _preloadStarted = false;
 const _stats = { total: AVAILABLE_GLBS.size, loaded: 0, failed: 0 };
 if (typeof window !== 'undefined') window.__IE_PROJ_GLB_STATS = _stats;
+
+// Detect if the narrow/pointy nose tip of a dart/missile sits at +Z instead of -Z
+function _shouldFlipTipToNegZ(pivot) {
+  let rNeg = 0, cNeg = 0, rPos = 0, cPos = 0;
+  let zMin = Infinity, zMax = -Infinity;
+  const v = new THREE.Vector3();
+  pivot.updateMatrixWorld(true);
+  pivot.traverse((ch) => {
+    if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+    const pos = ch.geometry.attributes.position;
+    const step = Math.max(1, Math.floor(pos.count / 240));
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+      if (v.z < zMin) zMin = v.z;
+      if (v.z > zMax) zMax = v.z;
+    }
+  });
+  const span = zMax - zMin;
+  if (!isFinite(span) || span < 0.05) return false;
+  const loCut = zMin + span * 0.22;
+  const hiCut = zMax - span * 0.22;
+  pivot.traverse((ch) => {
+    if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+    const pos = ch.geometry.attributes.position;
+    const step = Math.max(1, Math.floor(pos.count / 240));
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+      const rad = Math.hypot(v.x, v.y);
+      if (v.z <= loCut) { rNeg += rad; cNeg++; }
+      else if (v.z >= hiCut) { rPos += rad; cPos++; }
+    }
+  });
+  if (cNeg < 3 || cPos < 3) return false;
+  const avgNeg = rNeg / cNeg;
+  const avgPos = rPos / cPos;
+  // If +Z end is noticeably pointier (smaller radius) than -Z end, flip 180° so nose points -Z!
+  return avgPos < avgNeg * 0.82;
+}
+
+// Bake clean procedural 3-stop shading gradient into vertex colors for untextured meshes
+function _bakeProceduralVertexGradient(root, baseHex, isEnemy) {
+  const box = new THREE.Box3().setFromObject(root);
+  const sz = new THREE.Vector3();
+  box.getSize(sz);
+  const zSpan = Math.max(0.01, sz.z);
+  const ySpan = Math.max(0.01, sz.y);
+
+  const cBase = new THREE.Color(baseHex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  cBase.getHSL(hsl);
+
+  // Dark metallic core/tail, rich saturated mid-body, glowing hot accent nose/ridges
+  const cDark = new THREE.Color().setHSL(hsl.h, Math.min(1, hsl.s * 0.72), isEnemy ? 0.14 : 0.12);
+  const cMid  = new THREE.Color().setHSL(hsl.h, Math.min(1, Math.max(0.75, hsl.s)), isEnemy ? 0.50 : 0.46);
+  const cHot  = new THREE.Color().setHSL((hsl.h + 0.04) % 1, Math.min(1, Math.max(0.85, hsl.s)), isEnemy ? 0.78 : 0.74);
+  const tmp = new THREE.Color();
+  const v = new THREE.Vector3();
+
+  root.updateMatrixWorld(true);
+  root.traverse((ch) => {
+    if (!ch.isMesh || !ch.geometry?.attributes?.position) return;
+    if (ch.userData.hasBakedTex) return;
+    // Clone geometry once per cached slot instance so each tint is crisp & independent
+    const geo = ch.geometry.clone();
+    const pos = geo.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(ch.matrixWorld);
+      // tZ = 1 at front nose (-Z), 0 at tail (+Z)
+      const tZ = THREE.MathUtils.clamp((box.max.z - v.z) / zSpan, 0, 1);
+      // tY = 1 at top ridge, 0 at belly
+      const tY = THREE.MathUtils.clamp((v.y - box.min.y) / ySpan, 0, 1);
+      const t = THREE.MathUtils.clamp(tZ * 0.68 + tY * 0.32, 0, 1);
+      if (t < 0.48) {
+        tmp.copy(cDark).lerp(cMid, t / 0.48);
+      } else {
+        tmp.copy(cMid).lerp(cHot, (t - 0.48) / 0.52);
+      }
+      cols[i * 3] = tmp.r;
+      cols[i * 3 + 1] = tmp.g;
+      cols[i * 3 + 2] = tmp.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    ch.geometry = geo;
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      metalness: isEnemy ? 0.35 : 0.64,
+      roughness: isEnemy ? 0.28 : 0.24,
+      emissive: cMid.clone(),
+      emissiveIntensity: isEnemy ? 0.48 : 0.30,
+      side: THREE.DoubleSide,
+    });
+    ch.material = mat;
+  });
+}
 
 function _normalizeTemplate(rawScene, key) {
   const root = new THREE.Group();
@@ -61,19 +183,24 @@ function _normalizeTemplate(rawScene, key) {
   box0.getSize(sz0);
   box0.getCenter(c0);
 
-  // Center at origin before axis alignment
   clone.position.set(-c0.x, -c0.y, -c0.z);
   pivot.add(clone);
 
-  // Auto-align directional projectiles so longest axis points Forward (-Z)
-  const radial = _isRadialOrUpright(key);
-  if (!radial) {
+  const mClass = _classifyModel(key);
+  if (mClass === 'dart_missile') {
+    // Only darts/missiles/lances align their longest axis onto Forward (-Z)
     if (sz0.y > sz0.x * 1.18 && sz0.y > sz0.z * 1.18) {
-      // Generated pointing +Y -> pitch -90 deg around X so tip points -Z (Forward)
       pivot.rotation.x = -Math.PI / 2;
     } else if (sz0.x > sz0.z * 1.18 && sz0.x >= sz0.y) {
-      // Generated pointing +X -> yaw +90 deg around Y so length runs along -Z
       pivot.rotation.y = Math.PI / 2;
+    }
+    if (_shouldFlipTipToNegZ(pivot)) {
+      pivot.rotation.y += Math.PI;
+    }
+  } else if (mClass === 'wide_forward') {
+    // Wide wings/phoenix/crescents/waves MUST stay wide across X (NEVER rotate 90° around Y!)
+    if (sz0.y > Math.max(sz0.x, sz0.z) * 1.32) {
+      pivot.rotation.x = -Math.PI / 2;
     }
   }
 
@@ -87,13 +214,13 @@ function _normalizeTemplate(rawScene, key) {
   const maxDim = Math.max(0.001, sz1.x, sz1.y, sz1.z);
   const baseScale = 1.0 / maxDim;
 
-  // Volumetric anti-flatness: prevent razor-thin 0.04-0.08 axes from vanishing in FPV/Chase
+  // Gentle anti-flatness boost only on razor-thin axes (<0.14)
   const nx = sz1.x * baseScale;
   const ny = sz1.y * baseScale;
   const nz = sz1.z * baseScale;
-  const sx = nx < 0.20 ? baseScale * (0.28 / Math.max(0.04, nx)) : baseScale;
-  const sy = ny < 0.20 ? baseScale * (0.28 / Math.max(0.04, ny)) : baseScale;
-  const sz = nz < 0.20 ? baseScale * (0.28 / Math.max(0.04, nz)) : baseScale;
+  const sx = nx < 0.14 ? baseScale * (0.20 / Math.max(0.04, nx)) : baseScale;
+  const sy = ny < 0.14 ? baseScale * (0.20 / Math.max(0.04, ny)) : baseScale;
+  const sz = nz < 0.14 ? baseScale * (0.20 / Math.max(0.04, nz)) : baseScale;
 
   pivot.scale.set(sx, sy, sz);
   pivot.position.set(-c1.x * sx, -c1.y * sy, -c1.z * sz);
@@ -103,13 +230,13 @@ function _normalizeTemplate(rawScene, key) {
     if (ch.isMesh && ch.material) {
       const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
       for (const m of mats) {
-        if (m && m.map) hasTex = true;
+        if (m && m.map) { hasTex = true; ch.userData.hasBakedTex = true; }
       }
     }
   });
 
   root.userData.hasBakedTex = hasTex;
-  root.userData.isRadial = radial;
+  root.userData.mClass = mClass;
   root.add(pivot);
   return root;
 }
@@ -125,7 +252,6 @@ function _ensureLoaded(key) {
         _stats.loaded += 1;
       } else {
         _stats.failed += 1;
-        if (!_warned.has(key)) { _warned.add(key); console.warn(`[ProjGlbBank] Empty scene: ${url}`); }
       }
     })
     .catch((err) => {
@@ -166,7 +292,7 @@ export function preloadProjectileGlbs() {
   const chunkSize = 10;
   for (let i = 0; i < rest.length; i += chunkSize) {
     const chunk = rest.slice(i, i + chunkSize);
-    setTimeout(() => { for (const k of chunk) _ensureLoaded(k); }, 180 + Math.floor(i / chunkSize) * 140);
+    setTimeout(() => { for (const k of chunk) _ensureLoaded(k); }, 160 + Math.floor(i / chunkSize) * 130);
   }
 }
 
@@ -214,42 +340,39 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
     slot.glbCache = Object.create(null);
     slot.mesh.add(slot.glbHolder);
   }
-  let inst = slot.glbCache[glbKey];
+  const effColor = (typeof tintHex === 'number' && tintHex > 0 && tintHex !== 0xffffff)
+    ? tintHex
+    : _defaultElementColor(glbKey, isEnemy);
+  const cacheKey = tpl.userData.hasBakedTex ? glbKey : `${glbKey}_${effColor.toString(16)}`;
+
+  let inst = slot.glbCache[cacheKey];
   if (!inst) {
     inst = tpl.clone(true);
     const hasTex = Boolean(tpl.userData.hasBakedTex);
-    inst.traverse((ch) => {
-      if (ch.isMesh && ch.material) {
-        const m = ch.material.clone();
-        m.side = THREE.DoubleSide;
-        if (!hasTex) {
-          m.metalness = isEnemy ? 0.38 : 0.68;
-          m.roughness = isEnemy ? 0.25 : 0.22;
-        } else if (m.emissive) {
-          m.emissiveIntensity = Math.max(isEnemy ? 0.68 : 0.48, m.emissiveIntensity || 0.48);
+    if (hasTex) {
+      inst.traverse((ch) => {
+        if (ch.isMesh && ch.material) {
+          const m = ch.material.clone();
+          m.side = THREE.DoubleSide;
+          if (m.emissive) {
+            m.emissiveIntensity = Math.max(isEnemy ? 0.45 : 0.25, m.emissiveIntensity || 0.25);
+          }
+          ch.material = m;
         }
-        ch.material = m;
-      }
-    });
+      });
+    } else {
+      _bakeProceduralVertexGradient(inst, effColor, isEnemy);
+    }
     inst.userData.hasBakedTex = hasTex;
-    inst.userData.isRadial = Boolean(tpl.userData.isRadial);
-    slot.glbCache[glbKey] = inst;
+    inst.userData.mClass = tpl.userData.mClass;
+    slot.glbCache[cacheKey] = inst;
     slot.glbHolder.add(inst);
   }
+
   for (const k of Object.keys(slot.glbCache)) {
-    slot.glbCache[k].visible = (k === glbKey);
+    slot.glbCache[k].visible = (k === cacheKey);
   }
-  if (tintHex != null && !inst.userData.hasBakedTex) {
-    inst.traverse((ch) => {
-      if (ch.isMesh && ch.material) {
-        ch.material.color.setHex(tintHex).lerp(new THREE.Color(0xffffff), isEnemy ? 0.38 : 0.24);
-        if (ch.material.emissive) {
-          ch.material.emissive.setHex(tintHex);
-          ch.material.emissiveIntensity = isEnemy ? 0.92 : 0.65;
-        }
-      }
-    });
-  }
+
   const sx = scaleVec ? scaleVec[0] : 1;
   const sy = scaleVec ? scaleVec[1] : 1;
   const sz = scaleVec ? scaleVec[2] : 1;
@@ -258,12 +381,11 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   slot.glbHolder.rotation.set(0, 0, 0);
   slot.glbHolder.visible = true;
   slot._glbKey = glbKey;
-  slot._glbIsRadial = Boolean(inst.userData.isRadial);
+  slot._glbClass = inst.userData.mClass || 'dart_missile';
   slot._usingGlb = true;
   return true;
 }
 
-// Unified clean visual switch: hides ALL legacy 2D sprites/capsules when 3D .glb is mounted
 export function applyProjGlbVisual(slot, glbKey, tintHex = null, scaleVec = null, isEnemy = false) {
   const ok = mountPooledProjGlb(slot, glbKey, tintHex, scaleVec, isEnemy);
   if (ok) {
@@ -283,31 +405,25 @@ export function applyProjGlbVisual(slot, glbKey, tintHex = null, scaleVec = null
   return false;
 }
 
-export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale = 4.6, tintHex = 0xfacc15) {
+export function spawnUltimateGlbMesh(scene, ultId, x = 0, y = 2.6, z = -6, scale = 3.2, tintHex = null) {
   const key = resolveUltimateGlbKey(ultId);
   const tpl = _templates.get(key);
-  if (!tpl || !scene) {
-    console.warn(`[ProjGlbBank] Ultimate GLB not cached yet: ${key} (from ${ultId})`);
-    return null;
-  }
+  if (!tpl || !scene) return null;
   const inst = tpl.clone(true);
-  const hasTex = Boolean(tpl.userData.hasBakedTex);
-  inst.traverse((ch) => {
-    if (ch.isMesh && ch.material) {
-      const m = ch.material.clone();
-      m.side = THREE.DoubleSide;
-      if (!hasTex) {
-        m.metalness = 0.72;
-        m.roughness = 0.2;
-        m.color.setHex(tintHex).lerp(new THREE.Color(0xffffff), 0.28);
+  const effColor = (typeof tintHex === 'number' && tintHex > 0 && tintHex !== 0xffffff)
+    ? tintHex
+    : _defaultElementColor(key, false);
+  if (tpl.userData.hasBakedTex) {
+    inst.traverse((ch) => {
+      if (ch.isMesh && ch.material) {
+        const m = ch.material.clone();
+        m.side = THREE.DoubleSide;
+        ch.material = m;
       }
-      if (m.emissive) {
-        m.emissive.setHex(tintHex);
-        m.emissiveIntensity = hasTex ? 0.6 : 0.9;
-      }
-      ch.material = m;
-    }
-  });
+    });
+  } else {
+    _bakeProceduralVertexGradient(inst, effColor, false);
+  }
   inst.position.set(x, y, z);
   inst.scale.setScalar(scale);
   scene.add(inst);
