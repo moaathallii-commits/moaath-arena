@@ -4111,7 +4111,7 @@ export class Game3D {
                 pierce: Math.max(pat.pierce || 1, prof.pierce || 1) + pEvo.pierceBonus + (this.chipBuffs?.extraPierce || 0),
                 scale: cStats.projScale,
                 spriteKey: _cmSpr || (shotSpr),
-              evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
+              evoTintHex: pEvo.projTintHex, evoRank: pEvo.evoRank, evoRank: pEvo.evoRank, evoMajor: pEvo.majorStage, evoSub: pEvo.subTier,
                 homing: prof.homing,
                 waveAmp: prof.helix ? 0.38 : 0,
                 waveFreq: 13, waveSign: sIdx % 2 === 0 ? 1 : -1,

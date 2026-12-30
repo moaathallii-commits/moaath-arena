@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 586;
+const MIN_VERSION_CODE = 589;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.8.6';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.8.9';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -369,7 +369,7 @@ const metaLines = [
   `  versionCode: ${Number(VERSION_CODE)},`,
   `  flavor: ${JSON.stringify(BUILD_FLAVOR)},`,
   `  cacheTag: ${JSON.stringify(CACHE_TAG)},`,
-  `  engine: 'three-3d-v586-evo-pulse',`,
+  `  engine: 'three-3d-v589-evo30-aura',`,
   `  builtAt: ${JSON.stringify(new Date().toISOString())}`,
   '});',
   ''

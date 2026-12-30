@@ -309,24 +309,51 @@ export class Hangar3D {
       this.ocBeamCol = 0xfacc15;
       if (!this.contextLost) this.renderer.render(this.scene, this.camera);
     };
-    const needPreload = [
+    const _preGlbList = [];
+    try {
+      const _cItem = IE_REGISTRY.getItemSafe(eqNext.car, 'car') || this.loadout?.car;
+      if (_cItem) { const _ocX = getCarOverchargeProfile(_cItem); if (_ocX?.ocKey) _preGlbList.push(_ocX.ocKey); }
+      for (const _sk of ['primary', 'side', 'drone']) {
+        const _it = eqNext[_sk] ? IE_REGISTRY.getItemSafe(eqNext[_sk], _sk) : null;
+        if (_it) { const _pt = resolveWeaponPattern(_it); if (_pt?.spr) _preGlbList.push(_pt.spr); }
+      }
+      if (_preGlbList.length) preloadSpecificGlbKeys(_preGlbList);
+    } catch (_) {}
+
+    const needModelPreload = [
       ['cars', eqNext.car], ['weapons', eqNext.primary], ['weapons', eqNext.side], ['drones', eqNext.drone]
     ].some(([cat, id]) => {
       if (!id) return false;
       const u = modelLoader.getModelUrl(cat, id);
       return Boolean(u && !modelLoader.rawCache.has(u));
     });
-    if (!needPreload) {
+    const needProjPreload = _preGlbList.some((k) => !isProjGlbReady(k));
+
+    if (!needModelPreload && !needProjPreload) {
       this._preloadingSwap = false;
       this._setSwapLoadingPill(false);
       applyNow();
     } else {
       this._preloadingSwap = true;
       this._setSwapLoadingPill(true);
+      // Clear old projectiles & lasers IMMEDIATELY so old weapon NEVER keeps shooting during swap!
+      try { this.vfx.reset(); this.vfx.beginLaserFrame(); } catch (_) {}
+      const waitProjReady = new Promise((resolve) => {
+        if (!needProjPreload) { resolve(); return; }
+        let tries = 0;
+        const iv = setInterval(() => {
+          tries += 1;
+          if (_preGlbList.every((k) => isProjGlbReady(k)) || tries >= 26) {
+            clearInterval(iv);
+            resolve();
+          }
+        }, 60);
+      });
       Promise.race([
-        modelLoader.preloadLoadout(eqNext),
-        new Promise((r) => setTimeout(r, 3400))
+        Promise.all([needModelPreload ? modelLoader.preloadLoadout(eqNext) : Promise.resolve(), waitProjReady]),
+        new Promise((r) => setTimeout(r, 2800))
       ]).finally(() => {
+        if (this._loadoutSwapToken !== reqToken) return;
         this._preloadingSwap = false;
         this._setSwapLoadingPill(false);
         applyNow();
@@ -456,7 +483,7 @@ export class Hangar3D {
           const pat = ocP.pat;
           this.vfx.spawnMuzzleFlash(swayX, ty, wz, colH, 1.9);
 
-          const fireDemo = (opts = {}) => this.vfx.spawnOverchargeBlast({ evoMajor: getEvolutionTier(this.loadout?.carLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.carLv || 1).subTier,
+          const fireDemo = (opts = {}) => this.vfx.spawnOverchargeBlast({ evoRank: getEvolutionTier(this.loadout?.carLv || 1).evoRank, evoMajor: getEvolutionTier(this.loadout?.carLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.carLv || 1).subTier,
             x: swayX, y: ty, z: wz, vz: -12.5, damage: 120, colorHex: colH,
             chargeRatio: 1.0, overchargeKey: ocP.ocKey, subSpriteKey: ocP.subSpr,
             critical: false, isHangar: true, maxXBound: 3.6, ...opts
@@ -489,7 +516,7 @@ export class Hangar3D {
             const cnt = pat === 'swarm6' ? 6 : 5;
             for (let i = 0; i < cnt; i++) {
               const ang = (i - (cnt - 1) * 0.5) * 0.18;
-              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.sideLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.sideLv || 1).subTier, x: swayX + ang * 1.6, y: ty, z: wz - i * 0.3, vx: Math.sin(ang) * 11, vz: -13, damage: 55, colorHex: colH, kind: 'side', scale: 1.05, spriteKey: ocP.subSpr });
+              this.vfx.spawnFriendlyBolt({ evoRank: getEvolutionTier(this.loadout?.sideLv || 1).evoRank, evoMajor: getEvolutionTier(this.loadout?.sideLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.sideLv || 1).subTier, x: swayX + ang * 1.6, y: ty, z: wz - i * 0.3, vx: Math.sin(ang) * 11, vz: -13, damage: 55, colorHex: colH, kind: 'side', scale: 1.05, spriteKey: ocP.subSpr });
             }
             fireDemo({ scaleMult: 0.82 });
           } else if (pat === 'titan_lightning' || pat === 'thunder_storm3') {
@@ -500,7 +527,7 @@ export class Hangar3D {
           } else if (pat === 'myth_nebula_emperor') {
             fireDemo({ vz: -15.5, expandRate: 1.95, scaleMult: 1.46 });
             for (const s of [-1, 1]) {
-              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 1.15, y: ty + 0.15, z: wz, vx: s * 2.4, vz: -14.8, damage: 110, colorHex: 0xfacc15, kind: 'primary', scale: 1.24, spriteKey: 'proj_myth_quantum_orb' });
+              this.vfx.spawnFriendlyBolt({ evoRank: getEvolutionTier(this.loadout?.primaryLv || 1).evoRank, evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 1.15, y: ty + 0.15, z: wz, vx: s * 2.4, vz: -14.8, damage: 110, colorHex: 0xfacc15, kind: 'primary', scale: 1.24, spriteKey: 'proj_myth_quantum_orb' });
             }
           } else if (pat === 'myth_magma_dragon') {
             for (const ox of [-1.05, 0, 1.05]) fireDemo({ x: swayX + ox, vx: ox * 1.9, vz: -14.5, scaleMult: 1.08, flameTrail: true });
@@ -512,7 +539,7 @@ export class Hangar3D {
           } else if (pat === 'myth_titan_core') {
             fireDemo({ vz: -15.5, expandRate: 1.85, scaleMult: 1.42 });
             for (const s of [-1, 1]) {
-              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 0.85, y: ty + 0.25, z: wz, vx: s * 1.4, vz: -14.5, damage: 95, colorHex: 0xfacc15, kind: 'primary', scale: 1.22, spriteKey: 'proj_myth_quantum_orb' });
+              this.vfx.spawnFriendlyBolt({ evoRank: getEvolutionTier(this.loadout?.primaryLv || 1).evoRank, evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 0.85, y: ty + 0.25, z: wz, vx: s * 1.4, vz: -14.5, damage: 95, colorHex: 0xfacc15, kind: 'primary', scale: 1.22, spriteKey: 'proj_myth_quantum_orb' });
             }
           } else if (pat === 'myth_neon_twin') {
             fireDemo({ x: swayX - 0.95, vx: 2.8, vz: -14.5, scaleMult: 1.15 });
@@ -523,9 +550,9 @@ export class Hangar3D {
           } else if (pat === 'immortal_apex') {
             fireDemo({ scaleMult: 1.05 });
             for (const s of [-1, 1]) {
-              this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 1.1, y: ty, z: wz, vx: s * 3.2, vz: -14, damage: 75, colorHex: 0xfacc15, kind: 'primary', scale: 1.05, spriteKey: 'p3d_10_omega_celestial' });
+              this.vfx.spawnFriendlyBolt({ evoRank: getEvolutionTier(this.loadout?.primaryLv || 1).evoRank, evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX + s * 1.1, y: ty, z: wz, vx: s * 3.2, vz: -14, damage: 75, colorHex: 0xfacc15, kind: 'primary', scale: 1.05, spriteKey: 'p3d_10_omega_celestial' });
             }
-            this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX, y: ty, z: wz - 0.3, vx: 0, vz: -12, damage: 65, colorHex: 0x38bdf8, kind: 'primary', scale: 1.15, spriteKey: 'p3d_08_sonic_wave', expandRate: 1.9 });
+            this.vfx.spawnFriendlyBolt({ evoRank: getEvolutionTier(this.loadout?.primaryLv || 1).evoRank, evoMajor: getEvolutionTier(this.loadout?.primaryLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.primaryLv || 1).subTier, x: swayX, y: ty, z: wz - 0.3, vx: 0, vz: -12, damage: 65, colorHex: 0x38bdf8, kind: 'primary', scale: 1.15, spriteKey: 'p3d_08_sonic_wave', expandRate: 1.9 });
           } else if (pat === 'double_wave' || pat === 'wide_wave' || pat === 'quake_nitro') {
             fireDemo({ expandRate: 1.75, scaleMult: 0.96 });
             if (pat === 'double_wave') fireDemo({ z: wz - 1.6, expandRate: 1.75, scaleMult: 0.96 });
@@ -642,7 +669,8 @@ export class Hangar3D {
         }
       };
 
-      const pri = this.loadout?.primary;
+      if (this._preloadingSwap) return;
+    const pri = this.loadout?.primary;
       if (pri && allowPri) {
         const pStats = getWeaponCombatStats(pri, this.loadout.primaryLv);
         const prof = pStats.profile;
@@ -783,7 +811,7 @@ export class Hangar3D {
               const sEvo = sStats.evo || getEvolutionTier(this.loadout.sideLv);
               const cnt = Math.min(3, Math.max(sProf.salvo4 ? 2 : 1, sEvo.sidePerWing));
               for (let k = 0; k < cnt; k++) {
-                this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.sideLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.sideLv || 1).subTier,
+                this.vfx.spawnFriendlyBolt({ evoRank: getEvolutionTier(this.loadout?.sideLv || 1).evoRank, evoMajor: getEvolutionTier(this.loadout?.sideLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.sideLv || 1).subTier,
                   x: wx, y: wy, z: wz - k * 0.3,
                   vx: sProf.ricochet ? sideSign * 6.2 : sideSign * (0.28 + k * 0.45),
                 homing: Boolean(sProf.homing),

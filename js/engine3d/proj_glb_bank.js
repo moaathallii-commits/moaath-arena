@@ -8,14 +8,16 @@ const DEG2RAD = Math.PI / 180;
 
 // 7 Elemental Palettes x 5 High-Contrast Pulsing Glow Colors (indexed via (sub + major*2) % 5)
 // Guarantees EVERY consecutive 5-level evolution visibly shifts glow color while honoring element!
+// v5.8.9 - 30-Stage Infinite Evolution Anti-Adjacency Palettes (10 High-Contrast Hues x 3 Geometric Eras = 30 Stages + Infinite)
+// Strict Anti-Adjacency: NO consecutive stages share a similar hue (e.g., never yellow -> orange or blue -> cyan)
 export const ELEMENT_EVO_PALETTES = Object.freeze({
-  fire:      [0xdc2626, 0xfacc15, 0x06b6d4, 0xf97316, 0xe879f9], // Crimson -> Solar Gold -> Blue Flame -> Magma -> Phoenix Plasma
-  cryo:      [0x0369a1, 0x2dd4bf, 0xa855f7, 0xbae6fd, 0x3b82f6], // Deep Ice -> Frost Teal -> Aurora Violet -> Crystal Silver -> Glacial Cobalt
-  acid:      [0x16a34a, 0xeab308, 0xa855f7, 0x14b8a6, 0x84cc16], // Dark Acid -> Sulfur Yellow -> Toxic Violet -> Bio Teal -> Nuclear Lime
-  volt:      [0x2563eb, 0xfacc15, 0x06b6d4, 0xa855f7, 0x7dd3fc], // Electric Blue -> Spark Gold -> Shock Cyan -> Tesla Violet -> Arc Crystal
-  void:      [0x7c3aed, 0xe11d48, 0x06b6d4, 0xf59e0b, 0xd946ef], // Void Violet -> Rift Crimson -> Astral Cyan -> Eclipse Gold -> Nebula Magenta
-  plasma:    [0xe11d48, 0x06b6d4, 0xf97316, 0xd946ef, 0xfacc15], // Laser Crimson -> Plasma Cyan -> Thermal Orange -> Neon Magenta -> Solar Beam
-  ballistic: [0xd97706, 0x0ea5e9, 0xef4444, 0xa855f7, 0xfacc15], // Brass Gold -> Tactical Blue -> Incendiary Red -> Titanium Violet -> Omega Gold
+  fire:      [0xfacc15, 0x2563eb, 0xef4444, 0xf8fafc, 0x9333ea, 0x10b981, 0xf97316, 0x06b6d4, 0xec4899, 0xff2a55], // Gold->BlueFlame->Crimson->WhiteHot->MagmaViolet->SulfurGreen->VolcanicOrange->StarCyan->Magenta->BlackFlame
+  cryo:      [0xf0f9ff, 0x1d4ed8, 0xa855f7, 0x22d3ee, 0xf43f5e, 0x34d399, 0x3b82f6, 0xfde047, 0xe879f9, 0x7dd3fc], // WhiteFrost->Sapphire->AuroraPurple->GlacialCyan->ArcticCrimson->MintIce->Cobalt->PaleGold->Orchid->BlackIce
+  acid:      [0x4ade80, 0x9333ea, 0xfacc15, 0x06b6d4, 0xf43f5e, 0x059669, 0xecfccb, 0x2563eb, 0xd946ef, 0xa3e635], // NeonGreen->VenomPurple->SulfurYellow->BioCyan->MutagenRed->Emerald->RadioWhite->CobaltToxin->Fuchsia->BlackVenom
+  volt:      [0x38bdf8, 0xfacc15, 0x4f46e5, 0xe879f9, 0xffffff, 0xef4444, 0x22c55e, 0x1d4ed8, 0xf59e0b, 0x7dd3fc], // ArcCyan->VoltGold->StormIndigo->PlasmaMagenta->SurgeWhite->OverdriveRed->IonGreen->DeepCobalt->AmberArc->DarkThunder
+  plasma:    [0xf43f5e, 0x06b6d4, 0xfacc15, 0x7c3aed, 0x10b981, 0xffffff, 0xf97316, 0x2563eb, 0xec4899, 0xf0abfc], // LaserRose->IonCyan->SolarGold->RoyalViolet->Emerald->WhiteNova->ThermalOrange->DeepBlue->NeonPink->BlackSingularity
+  void:      [0x8b5cf6, 0xfacc15, 0x06b6d4, 0xe11d48, 0xf8fafc, 0x4338ca, 0x22c55e, 0xec4899, 0xf59e0b, 0xc084fc], // AbyssViolet->AstralGold->RiftCyan->BloodEclipse->PhantomWhite->Indigo->ToxicRift->NebulaPink->SolarAmber->EventHorizon
+  ballistic: [0xf59e0b, 0x0ea5e9, 0xef4444, 0xf1f5f9, 0x9333ea, 0x10b981, 0xec4899, 0x1d4ed8, 0xfde047, 0xfbbf24], // BrassGold->TacticalBlue->IncendiaryRed->TitaniumWhite->RailViolet->Emerald->TracerPink->CobaltSteel->SolarYellow->BlackTungsten
 });
 
 const P3D_ALIAS = Object.freeze({
@@ -118,50 +120,67 @@ function _lerpRgb(a, b, t, out) {
 }
 
 // Compute exact 5-level visual evolution parameters (contrasting elemental pulse + disciplined scale/spin)
-export function resolveEvoVisualProfile(glbKey, evoMajor = 0, evoSub = 0, isEnemy = false) {
+export function resolveEvoVisualProfile(glbKey, evoMajor = 0, evoSub = 0, isEnemy = false, evoRank = null) {
   const spec = getProjSpec(glbKey);
   const el = spec.el || 'ballistic';
   const pal = ELEMENT_EVO_PALETTES[el] || ELEMENT_EVO_PALETTES.ballistic;
 
   if (isEnemy) {
     return {
-      glowHex: spec.col || pal[0],
-      secHex: spec.col || pal[0],
-      tierIdx: 0,
-      mj: 0,
-      sb: 0,
-      minInt: spec.magma ? 0.24 : 0.20,
-      maxInt: spec.magma ? 0.56 : 0.44,
-      pulseSpeed: 5.5,
+      el,
+      glowHex: spec.col || 0xff1e56,
+      secHex: 0xfff3b0,
+      rank: 0,
+      era: 0,
+      darkCore: false,
+      isInfiniteMax: false,
+      minInt: 0.42,
+      maxInt: 0.85,
+      pulseSpeed: 8.5,
       scaleMult: 1.0,
       spinMult: 1.0,
-      metalness: spec.magma ? 0.18 : 0.25,
-      roughness: spec.magma ? 0.50 : 0.38,
+      metalness: 0.22,
+      roughness: 0.34,
     };
   }
 
-  const mj = Math.max(0, Math.min(4, Math.floor(Number(evoMajor) || 0)));
-  const sb = Math.max(0, Math.min(4, Math.floor(Number(evoSub) || 0)));
-  const tierIdx = mj * 5 + sb; // 0 (Lv.1-4) .. 24 (Lv.125), steps cleanly every 5 levels
-  const palIdx = (sb + mj * 2) % pal.length;
-  const glowHex = pal[palIdx];
-  const secHex = pal[(palIdx + 2) % pal.length];
+  let rank = 0;
+  if (typeof evoRank === 'number' && Number.isFinite(evoRank) && evoRank > 0) {
+    rank = Math.floor(evoRank);
+  } else {
+    const mj = Math.max(0, Math.floor(Number(evoMajor) || 0));
+    const sb = Math.max(0, Math.floor(Number(evoSub) || 0));
+    rank = mj === 0 ? 0 : (mj < 4 ? mj : 5 + sb);
+  }
+
+  const capped = Math.min(30, Math.max(0, rank));
+  const era = capped === 0 ? 0 : (capped <= 10 ? 1 : (capped <= 20 ? 2 : 3));
+  const stepInEra = capped === 0 ? 0 : ((capped - 1) % 10); // 0..9
+  const palIdx = capped === 0 ? 0 : ((stepInEra + (era - 1) * 3) % pal.length);
+  const secIdx = (palIdx + 4) % pal.length; // Always ~140-180 deg contrast on palette
+  const glowHex = capped === 0 ? (spec.col || pal[0]) : pal[palIdx];
+  const secHex = capped === 0 ? 0xffffff : pal[secIdx];
+  const isInfiniteMax = rank >= 30;
+  // Dark Core / Black Flame activates on every 10th peak stage (10, 20) AND all Era 3 stages (21..30+)
+  const darkCore = (capped > 0 && capped % 10 === 0) || era >= 3;
   const isTex = Boolean(spec.tex);
-  const texAtten = isTex ? 0.86 : 1.0;
+  const texAtten = isTex ? 0.90 : 1.0;
 
   return {
+    el,
     glowHex,
     secHex,
-    tierIdx,
-    mj,
-    sb,
-    minInt: (0.12 + tierIdx * 0.012) * texAtten,
-    maxInt: (0.38 + tierIdx * 0.026) * texAtten,
-    pulseSpeed: 4.5 + tierIdx * 0.24,
-    scaleMult: 1.0 + tierIdx * 0.018, // Monotonic +1.8% per 5 levels (~1.43x at Lv.125)
-    spinMult: 1.0 + tierIdx * 0.025,
-    metalness: spec.magma ? 0.20 : Math.min(0.52, 0.26 + tierIdx * 0.010),
-    roughness: spec.magma ? 0.48 : Math.max(0.20, 0.42 - tierIdx * 0.009),
+    rank: capped,
+    era,
+    darkCore,
+    isInfiniteMax,
+    minInt: (0.16 + capped * 0.014) * texAtten,
+    maxInt: (0.44 + capped * 0.026) * texAtten,
+    pulseSpeed: 5.0 + capped * 0.22,
+    scaleMult: 1.0 + capped * 0.014, // Smooth monotonic growth up to 1.42x at EVO 30
+    spinMult: 1.0 + capped * 0.022,
+    metalness: spec.magma ? 0.20 : Math.min(0.50, 0.24 + capped * 0.008),
+    roughness: spec.magma ? 0.46 : Math.max(0.20, 0.40 - capped * 0.006),
   };
 }
 
@@ -352,88 +371,365 @@ export function isProjGlbReady(rawKey) {
   return Boolean(resolved && _templates.has(resolved));
 }
 
-let _evoRingGeo1 = null;
-let _evoRingGeo2 = null;
-let _evoShardGeo = null;
+const SHOCKWAVE_KEYS = new Set(['proj_07_sonic_wave', 'oc_08_sonic', 'oc_vip_10_sonic_throne']);
+const EL_STYLE_ID = Object.freeze({ fire: 0.0, cryo: 1.0, acid: 2.0, volt: 3.0, plasma: 4.0, void: 5.0, ballistic: 6.0 });
 
-function _ensureEvoRigGeos() {
-  if (!_evoRingGeo1) _evoRingGeo1 = new THREE.TorusGeometry(0.62, 0.038, 8, 28);
-  if (!_evoRingGeo2) _evoRingGeo2 = new THREE.TorusGeometry(0.78, 0.028, 8, 28);
-  if (!_evoShardGeo) _evoShardGeo = new THREE.OctahedronGeometry(0.115, 0);
+// Shared O(1) animation clock for ALL AAA GLSL projectile envelopes & shockwaves
+const _sharedTimeUniform = { value: 0.0 };
+export function tickProjGlbShaders(dt) {
+  _sharedTimeUniform.value = (_sharedTimeUniform.value + Math.min(0.05, Math.max(0, dt || 0))) % 1000.0;
 }
 
-function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz) {
-  const tierIdx = evoProf?.tierIdx || 0;
-  const mj = evoProf?.mj || 0;
-  const sb = evoProf?.sb || 0;
-  if (isEnemy || tierIdx <= 0) {
-    if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
-    return;
+const _ENVELOPE_VERT = `
+varying vec2 vUv;
+varying vec3 vNormalV;
+varying vec3 vViewPos;
+void main() {
+  vUv = uv;
+  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+  vViewPos = -mvPos.xyz;
+  vNormalV = normalize(normalMatrix * normal);
+  gl_Position = projectionMatrix * mvPos;
+}`;
+
+const _ENVELOPE_FRAG = `
+uniform float uTime;
+uniform float uStyle;
+uniform float uIntensity;
+uniform float uPhase;
+uniform float uIsDark;
+uniform vec3 uColorA;
+uniform vec3 uColorB;
+varying vec2 vUv;
+varying vec3 vNormalV;
+varying vec3 vViewPos;
+
+void main() {
+  float t = uTime * (uStyle == 3.0 ? 11.5 : (uStyle == 0.0 ? 8.5 : 6.2)) + uPhase;
+  float a = vUv.x * 6.2831853;
+  float v = vUv.y; // 1.0 = nose (-Z), 0.0 = trailing tip (+Z)
+
+  float n1 = sin(a * 4.0 + v * 11.0 + t * 1.4);
+  float n2 = cos(a * 7.0 - v * 16.0 + t * 2.1);
+  float n3 = sin(a * 11.0 + v * 22.0 + t * 3.0);
+  float pattern = 0.5 + 0.30 * n1 + 0.14 * n2 + 0.06 * n3;
+
+  if (uStyle > 2.5 && uStyle < 3.5) {
+    // Volt: sharp crackling lightning veins
+    float arc = abs(sin(a * 3.0 + v * 14.0 + t * 2.4 + n2 * 1.8));
+    pattern = pow(1.0 - arc, 4.0) * 1.65 + 0.25;
+  } else if (uStyle > 0.5 && uStyle < 1.5) {
+    // Cryo: crystalline faceted frost shimmer
+    float facet = abs(cos(a * 6.0 + v * 8.0 + t * 0.7)) * abs(sin(a * 3.0 - v * 12.0 + t * 0.9));
+    pattern = 0.38 + facet * 1.15;
+  } else if (uStyle > 1.5 && uStyle < 2.5) {
+    // Acid: bubbling caustic droplets
+    float bub = smoothstep(0.35, 0.92, 0.5 + 0.5 * sin(a * 5.0 + t) * cos(v * 15.0 + t * 1.6));
+    pattern = 0.35 + bub * 1.1;
   }
-  _ensureEvoRigGeos();
+
+  vec3 V = normalize(vViewPos);
+  float ndv = abs(dot(normalize(vNormalV), V));
+  float fresnel = pow(1.0 - ndv, 1.55);
+
+  float tailFade = smoothstep(0.0, 0.32, v);
+  float noseCap = smoothstep(1.0, 0.80, v);
+  float envelope = tailFade * (0.42 + 0.58 * noseCap);
+
+  if (uIsDark > 0.5) {
+    // Black Flame / Obsidian Core (NormalBlending): pitch-black turbulent core + razor bright elemental edge
+    float edgeGlow = smoothstep(0.42, 0.92, fresnel + pattern * 0.28);
+    vec3 col = mix(vec3(0.015, 0.012, 0.025), mix(uColorA, uColorB, edgeGlow), edgeGlow * 0.95);
+    float alpha = clamp(envelope * (0.76 + 0.24 * pattern) * uIntensity, 0.0, 0.95);
+    gl_FragColor = vec4(col, alpha);
+  } else {
+    // Additive Elemental Flame / Ice / Acid / Volt Sheath
+    vec3 col = mix(uColorA, uColorB, clamp(fresnel * 0.72 + (1.0 - v) * 0.45, 0.0, 1.0));
+    col += vec3(0.95, 0.98, 1.0) * pow(fresnel, 3.2) * 0.55 * smoothstep(0.35, 0.95, v);
+    float alpha = clamp(envelope * (0.28 + 0.72 * fresnel + 0.45 * pattern) * uIntensity, 0.0, 1.0);
+    gl_FragColor = vec4(col * (0.95 + 0.55 * pattern), alpha);
+  }
+}`;
+
+const _SHOCK_FRAG = `
+uniform float uTime;
+uniform float uIntensity;
+uniform float uIsDark;
+uniform vec3 uColorA;
+uniform vec3 uColorB;
+varying vec2 vUv;
+varying vec3 vNormalV;
+varying vec3 vViewPos;
+
+void main() {
+  float t = uTime * 9.0;
+  float tipFade = sin(vUv.x * 3.14159265);
+  tipFade = pow(clamp(tipFade, 0.0, 1.0), 0.55);
+  float band = 0.55 + 0.45 * sin(vUv.y * 12.566 - t + sin(vUv.x * 18.84) * 0.8);
+  vec3 V = normalize(vViewPos);
+  float fresnel = pow(1.0 - abs(dot(normalize(vNormalV), V)), 1.35);
+
+  if (uIsDark > 0.5) {
+    vec3 col = mix(vec3(0.02, 0.015, 0.04), mix(uColorA, uColorB, fresnel), smoothstep(0.35, 0.88, fresnel));
+    gl_FragColor = vec4(col, tipFade * 0.92);
+  } else {
+    vec3 col = mix(uColorA, uColorB, fresnel * 0.65) + vec3(1.0) * pow(tipFade, 2.0) * 0.42;
+    float alpha = clamp(tipFade * (0.45 + 0.55 * band + 0.40 * fresnel) * uIntensity, 0.0, 1.0);
+    gl_FragColor = vec4(col * (1.05 + 0.35 * band), alpha);
+  }
+}`;
+
+let _envInnerGeo = null;
+let _envOuterGeo = null;
+let _envCollarGeo = null;
+let _enemyBeaconGeo = null;
+let _enemyCoreGeo = null;
+let _shockArcGeo1 = null;
+let _shockArcGeo2 = null;
+
+function _ensureAaaGeos() {
+  if (!_envInnerGeo) {
+    const ptsIn = [
+      new THREE.Vector2(0.02, -1.55),
+      new THREE.Vector2(0.18, -0.95),
+      new THREE.Vector2(0.38, -0.30),
+      new THREE.Vector2(0.48,  0.18),
+      new THREE.Vector2(0.39,  0.48),
+      new THREE.Vector2(0.16,  0.66),
+      new THREE.Vector2(0.01,  0.74),
+    ];
+    _envInnerGeo = new THREE.LatheGeometry(ptsIn, 14);
+    _envInnerGeo.rotateX(-Math.PI / 2);
+
+    const ptsOut = [
+      new THREE.Vector2(0.03, -2.05),
+      new THREE.Vector2(0.28, -1.18),
+      new THREE.Vector2(0.54, -0.35),
+      new THREE.Vector2(0.64,  0.22),
+      new THREE.Vector2(0.50,  0.56),
+      new THREE.Vector2(0.20,  0.75),
+      new THREE.Vector2(0.01,  0.84),
+    ];
+    _envOuterGeo = new THREE.LatheGeometry(ptsOut, 14);
+    _envOuterGeo.rotateX(-Math.PI / 2);
+
+    // Forward aerodynamic Mach Shock Collar for Era 3 (EVO 21-30+)
+    _envCollarGeo = new THREE.CylinderGeometry(0.24, 0.76, 0.78, 16, 1, true);
+    _envCollarGeo.rotateX(-Math.PI / 2);
+    _envCollarGeo.translate(0, 0, 0.05);
+
+    // High-contrast dodge-first enemy beacon
+    _enemyBeaconGeo = new THREE.SphereGeometry(0.64, 12, 10);
+    _enemyCoreGeo = new THREE.SphereGeometry(0.28, 10, 8);
+
+    // Procedural AAA 3D Energy Shockwave Crescents (swept forward -Z)
+    const arc1 = Math.PI * 0.86;
+    _shockArcGeo1 = new THREE.TorusGeometry(0.95, 0.145, 10, 26, arc1);
+    _shockArcGeo1.rotateZ(Math.PI * 0.5 - arc1 * 0.5);
+    _shockArcGeo1.translate(0, -0.42, 0);
+    _shockArcGeo1.rotateX(-Math.PI / 2);
+    _shockArcGeo1.scale(1.22, 0.44, 1.0);
+
+    const arc2 = Math.PI * 0.74;
+    _shockArcGeo2 = new THREE.TorusGeometry(1.18, 0.095, 8, 22, arc2);
+    _shockArcGeo2.rotateZ(Math.PI * 0.5 - arc2 * 0.5);
+    _shockArcGeo2.translate(0, -0.78, 0);
+    _shockArcGeo2.rotateX(-Math.PI / 2);
+    _shockArcGeo2.scale(1.26, 0.36, 1.0);
+  }
+}
+
+function _makeEnvMat(isDark) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: _sharedTimeUniform,
+      uStyle: { value: 0.0 },
+      uIntensity: { value: 0.8 },
+      uPhase: { value: Math.random() * 6.28 },
+      uIsDark: { value: isDark ? 1.0 : 0.0 },
+      uColorA: { value: new THREE.Color(0x38bdf8) },
+      uColorB: { value: new THREE.Color(0xffffff) },
+    },
+    vertexShader: _ENVELOPE_VERT,
+    fragmentShader: _ENVELOPE_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: isDark ? THREE.NormalBlending : THREE.AdditiveBlending,
+  });
+}
+
+function _makeShockMat(isDark) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: _sharedTimeUniform,
+      uIntensity: { value: 1.0 },
+      uIsDark: { value: isDark ? 1.0 : 0.0 },
+      uColorA: { value: new THREE.Color(0x38bdf8) },
+      uColorB: { value: new THREE.Color(0xffffff) },
+    },
+    vertexShader: _ENVELOPE_VERT,
+    fragmentShader: _SHOCK_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: isDark ? THREE.NormalBlending : THREE.AdditiveBlending,
+  });
+}
+
+function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
+  _ensureAaaGeos();
   let rig = slot._glbEvoRig;
   if (!rig) {
     rig = new THREE.Group();
-    const mat1 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const ring1 = new THREE.Mesh(_evoRingGeo1, mat1);
-    rig.add(ring1);
+    const matAdd1 = _makeEnvMat(false);
+    const matAdd2 = _makeEnvMat(false);
+    const matDark = _makeEnvMat(true);
+    const matCollar = _makeEnvMat(false);
 
-    const mat2 = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const ring2 = new THREE.Mesh(_evoRingGeo2, mat2);
-    ring2.rotation.y = Math.PI * 0.5;
-    ring2.visible = false;
-    rig.add(ring2);
+    const innerAdd = new THREE.Mesh(_envInnerGeo, matAdd1);
+    const innerDark = new THREE.Mesh(_envInnerGeo, matDark);
+    const outerAdd = new THREE.Mesh(_envOuterGeo, matAdd2);
+    const collarMesh = new THREE.Mesh(_envCollarGeo, matCollar);
 
-    const orbitGrp = new THREE.Group();
-    const shards = [];
-    for (let i = 0; i < 4; i++) {
-      const sm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
-      const sh = new THREE.Mesh(_evoShardGeo, sm);
-      sh.visible = false;
-      orbitGrp.add(sh);
-      shards.push(sh);
-    }
-    orbitGrp.visible = false;
-    rig.add(orbitGrp);
+    const enemyShellMat = _makeEnvMat(false);
+    const enemyShell = new THREE.Mesh(_enemyBeaconGeo, enemyShellMat);
+    const enemyCoreMat = new THREE.MeshBasicMaterial({ color: 0xfffde7, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
+    const enemyCore = new THREE.Mesh(_enemyCoreGeo, enemyCoreMat);
+    enemyCore.position.set(0, 0.06, -0.22);
 
-    rig.userData = { ring1, mat1, ring2, mat2, orbitGrp, shards, tierIdx: 0, baseAvgS: 1 };
+    const shockMat1 = _makeShockMat(false);
+    const shockMat2 = _makeShockMat(false);
+    const shockDarkMat = _makeShockMat(true);
+    const shock1 = new THREE.Mesh(_shockArcGeo1, shockMat1);
+    const shock2 = new THREE.Mesh(_shockArcGeo2, shockMat2);
+    const shockDark = new THREE.Mesh(_shockArcGeo1, shockDarkMat);
+    shockDark.scale.setScalar(0.84);
+
+    rig.add(innerAdd, innerDark, outerAdd, collarMesh, enemyShell, enemyCore, shock1, shock2, shockDark);
+    rig.userData = {
+      innerAdd, matAdd1, innerDark, matDark, outerAdd, matAdd2, collarMesh, matCollar,
+      enemyShell, enemyShellMat, enemyCore, enemyCoreMat,
+      shock1, shockMat1, shock2, shockMat2, shockDark, shockDarkMat,
+      isEnemy: false, isShock: false, rank: 0, baseAvgS: 1,
+    };
     slot._glbEvoRig = rig;
     slot.mesh.add(rig);
   }
 
   const ud = rig.userData;
-  const avgS = Math.max(0.55, (sx + sy + sz) / 3);
-  ud.tierIdx = tierIdx;
+  const avgS = Math.max(0.68, (sx + sy + sz) / 3);
+  const isShock = !isEnemy && SHOCKWAVE_KEYS.has(glbKey);
+  ud.isEnemy = Boolean(isEnemy);
+  ud.isShock = isShock;
+  ud.rank = evoProf?.rank || 0;
   ud.baseAvgS = avgS;
 
-  // Ring 1: visible from Lv.5 (tierIdx >= 1), shifts color every 5 levels
-  ud.mat1.color.setHex(evoProf.glowHex || 0x38bdf8);
-  ud.mat1.opacity = Math.min(0.90, 0.46 + tierIdx * 0.020);
-  ud.ring1.scale.setScalar(0.86 + sb * 0.055 + mj * 0.035);
-  ud.ring1.visible = true;
+  // Hide all sub-parts first, then enable exact active set
+  ud.innerAdd.visible = false;
+  ud.innerDark.visible = false;
+  ud.outerAdd.visible = false;
+  ud.collarMesh.visible = false;
+  ud.enemyShell.visible = false;
+  ud.enemyCore.visible = false;
+  ud.shock1.visible = false;
+  ud.shock2.visible = false;
+  ud.shockDark.visible = false;
 
-  // Ring 2: counter-rotating gyro ring from Lv.25 (mj >= 1)
-  ud.ring2.visible = mj >= 1;
-  if (mj >= 1) {
-    ud.mat2.color.setHex(evoProf.secHex || 0xfacc15);
-    ud.mat2.opacity = Math.min(0.82, 0.40 + mj * 0.10);
-    ud.ring2.scale.setScalar(0.92 + mj * 0.06);
+  if (isEnemy) {
+    // Dodge-First High-Contrast Enemy Beacon (blinding white-yellow front core + neon magenta-crimson aura + trajectory wake)
+    ud.enemyShell.visible = true;
+    ud.enemyCore.visible = true;
+    ud.innerAdd.visible = true;
+    ud.enemyShellMat.uniforms.uStyle.value = 4.0;
+    ud.enemyShellMat.uniforms.uColorA.value.setHex(0xff1744);
+    ud.enemyShellMat.uniforms.uColorB.value.setHex(0xff00c8);
+    ud.enemyShellMat.uniforms.uIntensity.value = 1.05;
+    ud.matAdd1.uniforms.uStyle.value = 0.0;
+    ud.matAdd1.uniforms.uColorA.value.setHex(0xff1744);
+    ud.matAdd1.uniforms.uColorB.value.setHex(0xffea00);
+    ud.matAdd1.uniforms.uIntensity.value = 0.88;
+    ud.innerAdd.scale.set(0.85, 0.85, 1.15);
+    rig.scale.setScalar(avgS * 1.08);
+    rig.visible = true;
+    return;
   }
 
-  // Orbiting energy crystals: 2 at Lv.50 (mj=2), 3 at Lv.75 (mj=3), 4 at Lv.100+ (mj=4)
-  const shardCount = mj >= 4 ? 4 : (mj === 3 ? 3 : (mj === 2 ? 2 : 0));
-  ud.orbitGrp.visible = shardCount > 0;
-  for (let i = 0; i < ud.shards.length; i++) {
-    const sh = ud.shards[i];
-    if (i < shardCount) {
-      const ang = (i / shardCount) * Math.PI * 2;
-      const rad = 0.86 + mj * 0.04;
-      sh.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, 0);
-      sh.scale.setScalar(0.85 + mj * 0.10);
-      sh.material.color.setHex(mj >= 4 && i % 2 === 0 ? 0xfef08a : (i % 2 === 0 ? evoProf.glowHex : evoProf.secHex));
-      sh.visible = true;
-    } else {
-      sh.visible = false;
+  const rank = evoProf?.rank || 0;
+  const era = evoProf?.era || 0;
+  const darkCore = Boolean(evoProf?.darkCore);
+  const styleId = EL_STYLE_ID[evoProf?.el || 'ballistic'] ?? 0.0;
+  const colA = evoProf?.glowHex || 0x38bdf8;
+  const colB = evoProf?.isInfiniteMax ? 0xfef08a : (evoProf?.secHex || 0xffffff);
+
+  if (isShock) {
+    // Procedural AAA 3D Energy Shockwave (dual swept Fresnel crescents + Era 3 dark-core wave)
+    ud.shock1.visible = true;
+    ud.shock2.visible = true;
+    ud.shockMat1.uniforms.uColorA.value.setHex(colA);
+    ud.shockMat1.uniforms.uColorB.value.setHex(0xffffff);
+    ud.shockMat1.uniforms.uIntensity.value = 0.95 + Math.min(0.45, rank * 0.015);
+
+    ud.shockMat2.uniforms.uColorA.value.setHex(colB);
+    ud.shockMat2.uniforms.uColorB.value.setHex(colA);
+    ud.shockMat2.uniforms.uIntensity.value = 0.72 + Math.min(0.45, rank * 0.015);
+    ud.shock2.scale.setScalar(0.95 + era * 0.14);
+
+    if (darkCore) {
+      ud.shockDark.visible = true;
+      ud.shockDarkMat.uniforms.uColorA.value.setHex(colA);
+      ud.shockDarkMat.uniforms.uColorB.value.setHex(colB);
+    }
+    rig.scale.setScalar(avgS * (1.22 + rank * 0.010));
+    rig.visible = true;
+    return;
+  }
+
+  // Friendly Projectile: Animated Elemental Energy Envelope across 30 Stages!
+  const tailLen = 0.88 + rank * 0.036; // Grows visibly longer with every 5-level rank
+  const sheathW = 0.96 + era * 0.10;
+
+  if (darkCore) {
+    // Era 3 / Peak 10, 20, 21..30+: Pitch-Black Flame/Ice/Acid/Volt Core + Blazing High-Contrast Outer Sheath!
+    ud.innerDark.visible = true;
+    ud.matDark.uniforms.uStyle.value = styleId;
+    ud.matDark.uniforms.uColorA.value.setHex(colA);
+    ud.matDark.uniforms.uColorB.value.setHex(colB);
+    ud.matDark.uniforms.uIntensity.value = 0.95;
+    ud.innerDark.scale.set(sheathW * 0.96, sheathW * 0.96, tailLen * 0.96);
+
+    ud.outerAdd.visible = true;
+    ud.matAdd2.uniforms.uStyle.value = styleId;
+    ud.matAdd2.uniforms.uColorA.value.setHex(colA);
+    ud.matAdd2.uniforms.uColorB.value.setHex(colB);
+    ud.matAdd2.uniforms.uIntensity.value = 0.96;
+    ud.outerAdd.scale.set(sheathW * 1.12, sheathW * 1.12, tailLen * 1.10);
+
+    // Forward Mach Shock Collar in Era 3 (EVO 21..30+)
+    if (era >= 3) {
+      ud.collarMesh.visible = true;
+      ud.matCollar.uniforms.uStyle.value = styleId;
+      ud.matCollar.uniforms.uColorA.value.setHex(colB);
+      ud.matCollar.uniforms.uColorB.value.setHex(0xffffff);
+      ud.matCollar.uniforms.uIntensity.value = evoProf?.isInfiniteMax ? 1.15 : 0.88;
+      ud.collarMesh.scale.setScalar(0.95 + (rank - 20) * 0.028);
+    }
+  } else {
+    // EVO 0: crisp combat-readability sheen | Era 1 (1-9): vivid flame/frost/acid/volt sheath | Era 2 (11-19): dual tempest mantle
+    ud.innerAdd.visible = true;
+    ud.matAdd1.uniforms.uStyle.value = styleId;
+    ud.matAdd1.uniforms.uColorA.value.setHex(colA);
+    ud.matAdd1.uniforms.uColorB.value.setHex(rank === 0 ? 0xffffff : colB);
+    ud.matAdd1.uniforms.uIntensity.value = rank === 0 ? 0.52 : (0.76 + (rank % 10) * 0.032);
+    ud.innerAdd.scale.set(sheathW, sheathW, tailLen);
+
+    if (era >= 2) {
+      ud.outerAdd.visible = true;
+      ud.matAdd2.uniforms.uStyle.value = styleId;
+      ud.matAdd2.uniforms.uColorA.value.setHex(colB);
+      ud.matAdd2.uniforms.uColorB.value.setHex(colA);
+      ud.matAdd2.uniforms.uIntensity.value = 0.72 + ((rank - 10) * 0.032);
+      ud.outerAdd.scale.set(sheathW * 1.10, sheathW * 1.10, tailLen * 1.08);
     }
   }
 
@@ -498,6 +794,23 @@ export function resolveUltimateGlbKey(ultId = '') {
 }
 
 export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null, isEnemy = false, evoOpts = null) {
+  if (!isEnemy && SHOCKWAVE_KEYS.has(glbKey)) {
+    const specSw = getProjSpec(glbKey);
+    const evoSw = resolveEvoVisualProfile(glbKey, evoOpts?.evoMajor || 0, evoOpts?.evoSub || 0, false, evoOpts?.evoRank ?? null);
+    const scSw = evoSw.scaleMult || 1.0;
+    const sx = (scaleVec ? scaleVec[0] : specSw.cs) * scSw;
+    const sy = (scaleVec ? scaleVec[1] : specSw.cs) * scSw;
+    const sz = (scaleVec ? scaleVec[2] : specSw.cs) * scSw;
+    if (slot.glbHolder) slot.glbHolder.visible = false;
+    _syncSlotEvoRig(slot, evoSw, false, sx, sy, sz, glbKey);
+    slot._glbKey = glbKey;
+    slot._glbMotion = 'fixed';
+    slot._glbSpin = 0;
+    slot._glbEmMats = null;
+    slot._glbBaseScale = [sx, sy, sz];
+    slot._usingGlb = true;
+    return true;
+  }
   _ensureLoaded(glbKey);
   const tpl = _templates.get(glbKey);
   if (!tpl) {
@@ -507,7 +820,7 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
     return false;
   }
   const spec = getProjSpec(glbKey);
-  const evoProf = resolveEvoVisualProfile(glbKey, evoOpts?.evoMajor || 0, evoOpts?.evoSub || 0, isEnemy);
+  const evoProf = resolveEvoVisualProfile(glbKey, evoOpts?.evoMajor || 0, evoOpts?.evoSub || 0, isEnemy, evoOpts?.evoRank ?? null);
 
   if (!slot.glbHolder) {
     slot.glbHolder = new THREE.Group();
@@ -529,7 +842,7 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
         if (ch.isMesh && ch.material) {
           const m = ch.material.clone();
           m.side = THREE.DoubleSide;
-          if ('envMapIntensity' in m) m.envMapIntensity = 0.62;
+          if ('envMapIntensity' in m) m.envMapIntensity = 1.05;
           ch.material = m;
           if (m.emissive) emMats.push(m);
         }
@@ -573,7 +886,7 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   slot.glbHolder.rotation.set(0, 0, 0);
   slot.glbHolder.position.set(0, 0, 0);
   slot.glbHolder.visible = true;
-  _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz);
+  _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey);
 
   slot._glbKey = glbKey;
   slot._glbMotion = spec.m || 'fixed';

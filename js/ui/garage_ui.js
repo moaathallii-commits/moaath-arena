@@ -192,7 +192,7 @@ export class GarageUI {
         if (activeWpn) {
           const lv = p.owned?.[activeWpn.id]?.level || 1;
           const pat = resolveWeaponPattern(activeWpn, lv);
-          patEl.innerHTML = isAr ? ('\u26a1 \u0627\u0644\u0645\u0631\u062a\u0628\u0629 <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/25</span>') : ('\u26a1 Tier <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/25</span>');
+          patEl.innerHTML = isAr ? ('\u26a1 \u0627\u0644\u0645\u0631\u062a\u0628\u0629 <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/30</span>') : ('\u26a1 Tier <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/30</span>');
           patEl.classList.remove('hidden');
         }
       }
@@ -263,8 +263,8 @@ export class GarageUI {
     const willEvolveNext = Boolean(owned && curEvo.isPreBreakthrough);
     const evoPct = Math.round(Math.min(1, Math.max(0, curEvo.progressRatio)) * 100);
     const remAr = curEvo.levelsLeft === 1 ? '\u0645\u062a\u0628\u0642\u064a \u0645\u0633\u062a\u0648\u0649 \u0648\u0627\u062d\u062f!' : (curEvo.levelsLeft === 2 ? '\u0645\u062a\u0628\u0642\u064a \u0645\u0633\u062a\u0648\u064a\u0627\u0646' : ('\u0645\u062a\u0628\u0642\u064a ' + curEvo.levelsLeft + ' \u0645\u0633\u062a\u0648\u064a\u0627\u062a'));
-    const evoStepHtml = curEvo.evoRank >= 25
-      ? (isAr ? '\u0623\u0642\u0635\u0649 \u062a\u0637\u0648\u0631 \u0634\u0643\u0644\u064a (<span dir="ltr">25/25</span>)' : 'MAX EVOLUTION (<span dir="ltr">25/25</span>)')
+    const evoStepHtml = curEvo.evoRank >= 30
+      ? (isAr ? '\u0623\u0642\u0635\u0649 \u062a\u0637\u0648\u0631 \u0634\u0643\u0644\u064a (<span dir="ltr">30/30</span>)' : 'MAX EVOLUTION (<span dir="ltr">30/30</span>)')
       : (isAr
         ? ('\u26a1 \u0627\u0644\u062a\u0637\u0648\u0631 \u0627\u0644\u0642\u0627\u062f\u0645 \u0639\u0646\u062f <span dir="ltr">Lv.' + curEvo.nextEvoLv + '</span> (' + remAr + ')')
         : ('\u26a1 Next Visual Evo at <span dir="ltr">Lv.' + curEvo.nextEvoLv + '</span> (' + curEvo.levelsLeft + ' left)'));
@@ -351,7 +351,7 @@ export class GarageUI {
         <div class="dsi-left">
           ${owned ? `
             <div class="evo-prog-track slim-evo-track"><div class="evo-prog-fill" style="width:${evoPct}%;background:${curEvo.auraHex}"></div></div>
-            <span class="dsi-txt">${curEvo.evoRank >= 25 ? 'MAX 25/25' : ('\u26a1 Lv.' + curEvo.nextEvoLv + ' (' + lv + '/' + curEvo.nextEvoLv + ')')}</span>
+            <span class="dsi-txt">${curEvo.evoRank >= 30 ? 'MAX 30/30' : ('\u26a1 Lv.' + curEvo.nextEvoLv + ' (' + lv + '/' + curEvo.nextEvoLv + ')')}</span>
           ` : `<span class="dsi-txt">${shortPerk ? ('\u2726 ' + shortPerk) : ''}</span>`}
         </div>
         <button type="button" class="btn-dock-details ${this.dockExpanded ? 'open' : ''}" id="btn-dock-toggle-details">

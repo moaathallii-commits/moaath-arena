@@ -11,7 +11,7 @@
  *  - Preserves 10 HD Overcharge Warheads (.webp) & 6 High-Contrast Enemy/Boss Projectiles (.webp)!
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
-import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, applyProjGlbVisual, spawnUltimateGlbMesh, getProjSpec } from './proj_glb_bank.js';
+import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, applyProjGlbVisual, tickProjGlbShaders, spawnUltimateGlbMesh, getProjSpec } from './proj_glb_bank.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   oc_myth_01_neon_twin: 'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
@@ -1648,10 +1648,10 @@ export class Vfx3D {
     /* v584_exact85_friendly_glb */
     const _fKey = resolveFriendlyProjGlbKey(spriteKey, kind);
     const _fSpec = getProjSpec(_fKey);
-    const _kindMult = kind === 'drone' ? 0.78 : (kind === 'side' ? 1.04 : 1.0);
-    const _fBaseS = (_fSpec.cs || 0.92) * _kindMult * Math.max(0.82, Math.min(1.25, scale || 1.0));
-    const _fStrZ = Math.max(0.96, Math.min(1.22, stretchZ || 1.0));
-    applyProjGlbVisual(slot, _fKey, _fSpec.col || colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false, { evoMajor: _v586FbMj, evoSub: _v586FbSb });
+    const _kindMult = kind === 'drone' ? 1.02 : (kind === 'side' ? 1.20 : 1.18);
+    const _fBaseS = (_fSpec.cs || 0.96) * _kindMult * Math.max(0.92, Math.min(1.38, scale || 1.0)) * 1.12;
+    const _fStrZ = Math.max(1.0, Math.min(1.28, stretchZ || 1.0));
+    applyProjGlbVisual(slot, _fKey, _fSpec.col || colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false, { evoMajor: _v586FbMj, evoSub: _v586FbSb, evoRank: Number((arguments[0] || {}).evoRank || 0) });
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     // v3.9.7: Preserve new 15 AAA sprites cleanly without legacy weaponCore override!
@@ -1661,7 +1661,7 @@ export class Vfx3D {
     if (kind === 'side') slot.mesh.scale.multiplyScalar(0.98); else if (kind === 'drone') slot.mesh.scale.multiplyScalar(scale >= 1.05 ? 1.12 : 0.96);
     if (slot.evoAuraRing && slot.evoAuraMat) {
       const evoRankNow = Number(arg0.evoRank || evoMajor || 0);
-      const showAura = kind === 'primary' && evoRankNow >= 1;
+      const showAura = !slot._usingGlb && kind === 'primary' && evoRankNow >= 1;
       slot.evoAuraRing.visible = showAura;
       if (showAura) {
         slot.evoAuraMat.color.setHex(evoTintHex || colorHex || 0x38bdf8);
@@ -1804,8 +1804,8 @@ export class Vfx3D {
     const _baseM = isHangar ? (_ocSpec.hs || 1.32) : (_ocSpec.cs || 1.55);
     const _crFactor = isHangar ? 1.0 : (0.86 + 0.14 * crClamped);
     const _sm = isHangar ? Math.max(0.88, Math.min(1.12, scaleMult || 1.0)) : Math.max(0.85, Math.min(1.18, scaleMult || 1.0));
-    const ocS = Math.max(0.85, Math.min(1.92, _baseM * _crFactor * _sm));
-    applyProjGlbVisual(slot, ocGlbKey, _ocSpec.col || colorHex || null, [ocS, ocS, ocS], false, { evoMajor: _v586OcMj, evoSub: _v586OcSb });
+    const ocS = Math.max(1.04, Math.min(2.15, _baseM * _crFactor * _sm * 1.10));
+    applyProjGlbVisual(slot, ocGlbKey, _ocSpec.col || colorHex || null, [ocS, ocS, ocS], false, { evoMajor: _v586OcMj, evoSub: _v586OcSb, evoRank: Number((arguments[0] || {}).evoRank || 0) });
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     return slot;
@@ -1938,7 +1938,7 @@ export class Vfx3D {
     const _eSpec = getProjSpec(eGlbKey);
     const _isOrb = _eSpec.m === 'sphere';
     const _eMult = _isOrb ? Math.max(0.88, Math.min(1.14, scale || 1.0)) : Math.max(0.88, Math.min(1.22, scale || 1.0));
-    const eS = Math.min(_isOrb ? 0.82 : 1.32, (_eSpec.cs || 1.08) * _eMult);
+    const eS = Math.max(_isOrb ? 0.96 : 1.14, Math.min(_isOrb ? 1.24 : 1.52, (_eSpec.cs || 1.12) * _eMult * 1.20));
     applyProjGlbVisual(slot, eGlbKey, _eSpec.col || tintHex || colorHex || 0xe11d48, [eS, eS, eS], true);
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
     slot.mesh.visible = true;
@@ -2088,12 +2088,15 @@ export class Vfx3D {
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
     /* v586_evo_pulsing_rifling_motion */
     if (this.projectiles) {
-      const _dim = this._clutterMult || 1.0;
+      tickProjGlbShaders(dt);
+      const _dim = Math.max(0.84, this._clutterMult || 1.0);
       for (let i = 0; i < this.projectiles.length; i++) {
         const p = this.projectiles[i];
-        if (!p.active || !p._usingGlb || !p.glbHolder || !p.glbHolder.visible) continue;
+        if (!p.active || !p._usingGlb) continue;
+        const _hasMesh = Boolean(p.glbHolder && p.glbHolder.visible);
         const m = p._glbMotion || 'fixed';
         const sp = p._glbSpin || 0;
+        if (_hasMesh) {
         if (m === 'rifling') {
           if (p.vx || p.vz) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
           p.glbHolder.rotation.z += (sp || 9.0) * dt;
@@ -2110,6 +2113,9 @@ export class Vfx3D {
           if (p.vx || p.vz) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
           p.glbHolder.rotation.z = 0;
         }
+        } else if (p.vx || p.vz) {
+          p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
+        }
         // Live 5-Level Contrasting Elemental Pulsing Glow
         const emMats = p._glbEmMats;
         if (emMats && emMats.length) {
@@ -2121,27 +2127,27 @@ export class Vfx3D {
             emMats[mi].emissiveIntensity = emInt;
           }
         }
-        if (p.expandRate > 0 && p._glbBaseScale) {
+        if (_hasMesh && p.expandRate > 0 && p._glbBaseScale) {
           const ex = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
           p.glbHolder.scale.set(p._glbBaseScale[0] * ex, p._glbBaseScale[1] * ex, p._glbBaseScale[2] * ex);
         }
         if (p._glbEvoRig && p._glbEvoRig.visible) {
           const er = p._glbEvoRig;
           const ud = er.userData;
-          const esp = 2.6 + (ud.tierIdx || 1) * 0.18;
-          ud.ring1.rotation.z += esp * dt;
-          ud.ring1.rotation.x = 0.55 + Math.sin((p.age || 0) * 5.0) * 0.25;
-          if (ud.ring2.visible) {
-            ud.ring2.rotation.y -= esp * 1.25 * dt;
-            ud.ring2.rotation.x += esp * 0.65 * dt;
-          }
-          if (ud.orbitGrp.visible) {
-            ud.orbitGrp.rotation.z += esp * 1.45 * dt;
-            ud.orbitGrp.rotation.y += esp * 0.85 * dt;
-          }
-          if (p.expandRate > 0 && ud.baseAvgS) {
-            const ex2 = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
-            er.scale.setScalar(ud.baseAvgS * ex2);
+          if (ud.isEnemy) {
+            const ep = 1.0 + 0.14 * Math.sin((p.age || 0) * 14.0);
+            ud.enemyCore.scale.setScalar(ep);
+          } else if (ud.isShock) {
+            const swEx = 1.0 + Math.min(0.85, (p.age || 0) * Math.max(1.15, p.expandRate || 1.35) * 0.48);
+            er.scale.set(ud.baseAvgS * swEx * 1.24, ud.baseAvgS, ud.baseAvgS * (1.0 + (swEx - 1.0) * 0.45));
+          } else {
+            if (ud.collarMesh && ud.collarMesh.visible) {
+              ud.collarMesh.rotation.z += (3.8 + (ud.rank || 20) * 0.12) * dt;
+            }
+            if (p.expandRate > 0 && ud.baseAvgS) {
+              const ex2 = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
+              er.scale.setScalar(ud.baseAvgS * ex2);
+            }
           }
         }
       }

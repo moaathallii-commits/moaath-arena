@@ -548,15 +548,16 @@ const PRESTIGE_AURA_COLORS = Object.freeze([
 
 export function getEvolutionTier(level = 1) {
   const lv = Math.max(1, Math.floor(Number(level) || 1));
-  const evoRank = Math.min(25, Math.floor(lv / 5));
+  const rawEvoRank = Math.floor(lv / 5);
+  const evoRank = Math.min(30, rawEvoRank);
   // v3.9.8: Unlock 3D physical stages IMMEDIATELY every 5 levels (Lv.5=S1, Lv.10=S2, Lv.15=S3, Lv.20+=S4!)
   const majorStage = Math.min(4, evoRank);
   const subTier = evoRank === 0 ? 0 : Math.min(4, (evoRank - 1) % 5);
   const prevEvoLv = evoRank === 0 ? 1 : evoRank * 5;
-  const nextEvoLv = evoRank >= 25 ? 125 : (evoRank + 1) * 5;
+  const nextEvoLv = evoRank >= 30 ? 150 : (evoRank + 1) * 5;
   const levelsLeft = Math.max(0, nextEvoLv - lv);
-  const progressRatio = evoRank >= 25 ? 1 : Math.max(0, Math.min(1, (lv - prevEvoLv) / Math.max(1, nextEvoLv - prevEvoLv)));
-  const isPreBreakthrough = lv < 125 && (lv % 5 === 4);
+  const progressRatio = evoRank >= 30 ? 1 : Math.max(0, Math.min(1, (lv - prevEvoLv) / Math.max(1, nextEvoLv - prevEvoLv)));
+  const isPreBreakthrough = lv < 150 && (lv % 5 === 4);
 
   // Distinct high-contrast color cycle every 5 levels (Lv.5 Cyan -> Lv.10 Emerald -> Lv.15 Violet -> Lv.20 Gold -> Lv.25 Crimson -> Cosmic Cycle!)
   const evoPalette = [
@@ -581,11 +582,11 @@ export function getEvolutionTier(level = 1) {
     : Number(Math.min(1.85, 1.60 + (evoRank - 5) * 0.014).toFixed(3));
 
   const compModes = ['core', 'core_evo1', 'core_evo2', 'core_evo3', 'sovereign_core'];
-  const label = evoRank === 0 ? 'EVO 0' : ('EVO ' + evoRank + '/25');
+  const label = evoRank === 0 ? 'EVO 0' : (evoRank >= 30 ? '∞ EVO 30/30' : ('EVO ' + evoRank + '/30'));
   const shortLabel = evoRank === 0 ? 'E0' : ('E' + evoRank);
-  const nextLabel = evoRank >= 25 ? 'MAX 25/25' : ('EVO ' + (evoRank + 1) + '/25');
+  const nextLabel = evoRank >= 30 ? '∞ MAX 30/30' : ('EVO ' + (evoRank + 1) + '/30');
   return {
-    evoRank, majorStage, subTier, compressionMode: compModes[majorStage], stage: evoRank + 1,
+    evoRank, rawEvoRank, majorStage, subTier, compressionMode: compModes[majorStage], stage: evoRank + 1,
     prestigeRank: evoRank >= 5 ? (evoRank - 4) : 0,
     label, shortLabel, nextLabel, prevEvoLv, nextEvoLv, levelsLeft, isPreBreakthrough, progressRatio,
     // Strictly ZERO multi-lane bullet spam (clean single evolving super-stream!)
