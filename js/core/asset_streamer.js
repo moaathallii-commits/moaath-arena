@@ -3,8 +3,8 @@
  */
 import { bus } from './event_bus.js';
 
-export const REMOTE_ASSETS_CACHE = 'ie-remote-assets-v8';
-const HASH_STORE_KEY = 'ie_remote_asset_hashes_v8';
+export const REMOTE_ASSETS_CACHE = 'ie-remote-assets-v9';
+const HASH_STORE_KEY = 'ie_remote_asset_hashes_v9';
 const MODE_STORE_KEY = 'ie_bg_asset_mode_v1';
 
 class AssetStreamer {

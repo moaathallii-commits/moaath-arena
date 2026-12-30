@@ -178,7 +178,7 @@ export function resolveEvoVisualProfile(glbKey, evoMajor = 0, evoSub = 0, isEnem
   // Dark Core / Black Flame activates on every 10th peak stage (10, 20) AND all Era 3 stages (21..30+)
   const darkCore = (capped > 0 && capped % 10 === 0) || era >= 3;
   const isTex = Boolean(spec.tex);
-  const texAtten = isTex ? 0.90 : 1.0;
+  const texAtten = isTex ? 0.28 : 1.0; // v5.9.2: preserves crisp 85 painted GLB textures
 
   return {
     el,
@@ -188,8 +188,8 @@ export function resolveEvoVisualProfile(glbKey, evoMajor = 0, evoSub = 0, isEnem
     era,
     darkCore,
     isInfiniteMax,
-    minInt: (0.16 + capped * 0.014) * texAtten,
-    maxInt: (0.44 + capped * 0.026) * texAtten,
+    minInt: (0.12 + capped * 0.010) * texAtten,
+    maxInt: (0.34 + capped * 0.018) * texAtten,
     pulseSpeed: 5.0 + capped * 0.22,
     scaleMult: 1.0 + capped * 0.014, // Smooth monotonic growth up to 1.42x at EVO 30
     spinMult: 1.0 + capped * 0.022,
@@ -407,91 +407,69 @@ void main() {
 }`;
 
 const _ENVELOPE_FRAG = `
-uniform float uTime;
-uniform float uStyle;
-uniform float uIntensity;
-uniform float uPhase;
-uniform float uIsDark;
-uniform vec3 uColorA;
-uniform vec3 uColorB;
-varying vec2 vUv;
-varying vec3 vNormalV;
-varying vec3 vViewPos;
+  uniform sampler2D uTex;
+  uniform float uTime;
+  uniform float uStyle;
+  uniform float uIntensity;
+  uniform float uPhase;
+  uniform float uIsDark;
+  uniform float uRimOnly;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  varying vec2 vUv;
+  varying vec3 vNormalV;
+  varying vec3 vViewPos;
 
-void main() {
-  float t = uTime * (uStyle == 3.0 ? 11.5 : (uStyle == 0.0 ? 8.5 : 6.2)) + uPhase;
-  float a = vUv.x * 6.2831853;
-  float v = vUv.y; // 1.0 = nose (-Z), 0.0 = trailing tip (+Z)
+  void main() {
+    float spd = (uStyle > 2.5 && uStyle < 3.5) ? 3.2 : ((uStyle < 0.5) ? 2.3 : 1.7);
+    float scrollV = fract(vUv.y * 1.15 - uTime * spd + uPhase * 0.15);
+    float swayU = sin(vUv.y * 7.5 - uTime * (spd * 2.1) + uPhase) * 0.042;
+    vec3 s1 = texture2D(uTex, vec2(clamp(vUv.x + swayU, 0.01, 0.99), scrollV)).rgb;
+    vec3 s2 = texture2D(uTex, vec2(clamp(1.0 - vUv.x - swayU * 0.65, 0.01, 0.99), fract(vUv.y * 1.6 - uTime * (spd * 1.45) + uPhase * 0.37))).rgb;
+    float texMask = clamp(max(s1.r, max(s1.g, s1.b)) * 0.78 + max(s2.r, max(s2.g, s2.b)) * 0.42, 0.0, 1.0);
+    float sharp = smoothstep(0.16, 0.68, texMask);
+    float longitudinal = smoothstep(0.0, 0.24, vUv.y) * smoothstep(1.0, 0.76, vUv.y);
+    float ndv = abs(dot(normalize(vNormalV), normalize(vViewPos)));
+    float rim = smoothstep(0.20, 0.88, pow(1.0 - ndv, 2.25));
+    float viewMask = (uRimOnly > 0.5) ? rim : smoothstep(0.04, 0.38, sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265));
+    float alphaMask = sharp * longitudinal * viewMask;
+    if (alphaMask < 0.025) discard;
 
-  float n1 = sin(a * 4.0 + v * 11.0 + t * 1.4);
-  float n2 = cos(a * 7.0 - v * 16.0 + t * 2.1);
-  float n3 = sin(a * 11.0 + v * 22.0 + t * 3.0);
-  float pattern = 0.5 + 0.30 * n1 + 0.14 * n2 + 0.06 * n3;
-
-  if (uStyle > 2.5 && uStyle < 3.5) {
-    // Volt: sharp crackling lightning veins
-    float arc = abs(sin(a * 3.0 + v * 14.0 + t * 2.4 + n2 * 1.8));
-    pattern = pow(1.0 - arc, 4.0) * 1.65 + 0.25;
-  } else if (uStyle > 0.5 && uStyle < 1.5) {
-    // Cryo: crystalline faceted frost shimmer
-    float facet = abs(cos(a * 6.0 + v * 8.0 + t * 0.7)) * abs(sin(a * 3.0 - v * 12.0 + t * 0.9));
-    pattern = 0.38 + facet * 1.15;
-  } else if (uStyle > 1.5 && uStyle < 2.5) {
-    // Acid: bubbling caustic droplets
-    float bub = smoothstep(0.35, 0.92, 0.5 + 0.5 * sin(a * 5.0 + t) * cos(v * 15.0 + t * 1.6));
-    pattern = 0.35 + bub * 1.1;
-  }
-
-  vec3 V = normalize(vViewPos);
-  float ndv = abs(dot(normalize(vNormalV), V));
-  float fresnel = pow(1.0 - ndv, 1.55);
-
-  float tailFade = smoothstep(0.0, 0.32, v);
-  float noseCap = smoothstep(1.0, 0.80, v);
-  float envelope = tailFade * (0.42 + 0.58 * noseCap);
-
-  if (uIsDark > 0.5) {
-    // Black Flame / Obsidian Core (NormalBlending): pitch-black turbulent core + razor bright elemental edge
-    float edgeGlow = smoothstep(0.42, 0.92, fresnel + pattern * 0.28);
-    vec3 col = mix(vec3(0.015, 0.012, 0.025), mix(uColorA, uColorB, edgeGlow), edgeGlow * 0.95);
-    float alpha = clamp(envelope * (0.76 + 0.24 * pattern) * uIntensity, 0.0, 0.95);
-    gl_FragColor = vec4(col, alpha);
-  } else {
-    // Additive Elemental Flame / Ice / Acid / Volt Sheath
-    vec3 col = mix(uColorA, uColorB, clamp(fresnel * 0.72 + (1.0 - v) * 0.45, 0.0, 1.0));
-    col += vec3(0.95, 0.98, 1.0) * pow(fresnel, 3.2) * 0.55 * smoothstep(0.35, 0.95, v);
-    float alpha = clamp(envelope * (0.28 + 0.72 * fresnel + 0.45 * pattern) * uIntensity, 0.0, 1.0);
-    gl_FragColor = vec4(col * (0.95 + 0.55 * pattern), alpha);
-  }
-}`;
+    if (uIsDark > 0.5) {
+      float rimEdge = smoothstep(0.16, 0.46, texMask) * (1.0 - smoothstep(0.46, 0.82, texMask));
+      vec3 col = mix(vec3(0.015, 0.012, 0.025), mix(uColorA, uColorB, clamp(vUv.y, 0.0, 1.0)), clamp(rimEdge * 2.35, 0.0, 1.0));
+      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity * 0.92, 0.0, 0.94));
+    } else {
+      float hotCore = smoothstep(0.72, 0.98, texMask) * smoothstep(0.35, 0.92, vUv.y);
+      vec3 col = mix(uColorB, uColorA, clamp(vUv.y * 0.68 + max(s1.r, max(s1.g, s1.b)) * 0.38, 0.0, 1.0))
+        + mix(uColorA, vec3(1.0, 0.98, 0.90), 0.45) * hotCore * 0.30;
+      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity, 0.0, 0.82));
+    }
+  }`;
 
 const _SHOCK_FRAG = `
-uniform float uTime;
-uniform float uIntensity;
-uniform float uIsDark;
-uniform vec3 uColorA;
-uniform vec3 uColorB;
-varying vec2 vUv;
-varying vec3 vNormalV;
-varying vec3 vViewPos;
+  uniform sampler2D uTex;
+  uniform float uTime;
+  uniform float uIntensity;
+  uniform float uIsDark;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  varying vec2 vUv;
 
-void main() {
-  float t = uTime * 9.0;
-  float tipFade = sin(vUv.x * 3.14159265);
-  tipFade = pow(clamp(tipFade, 0.0, 1.0), 0.55);
-  float band = 0.55 + 0.45 * sin(vUv.y * 12.566 - t + sin(vUv.x * 18.84) * 0.8);
-  vec3 V = normalize(vViewPos);
-  float fresnel = pow(1.0 - abs(dot(normalize(vNormalV), V)), 1.35);
-
-  if (uIsDark > 0.5) {
-    vec3 col = mix(vec3(0.02, 0.015, 0.04), mix(uColorA, uColorB, fresnel), smoothstep(0.35, 0.88, fresnel));
-    gl_FragColor = vec4(col, tipFade * 0.92);
-  } else {
-    vec3 col = mix(uColorA, uColorB, fresnel * 0.65) + vec3(1.0) * pow(tipFade, 2.0) * 0.42;
-    float alpha = clamp(tipFade * (0.45 + 0.55 * band + 0.40 * fresnel) * uIntensity, 0.0, 1.0);
-    gl_FragColor = vec4(col * (1.05 + 0.35 * band), alpha);
-  }
-}`;
+  void main() {
+    float pulse = 0.88 + 0.12 * sin(uTime * 11.0 + vUv.x * 8.0);
+    vec3 s = texture2D(uTex, vUv).rgb;
+    float lum = max(s.r, max(s.g, s.b));
+    float sharp = smoothstep(0.12, 0.62, lum);
+    if (sharp < 0.025) discard;
+    if (uIsDark > 0.5) {
+      float edge = smoothstep(0.12, 0.38, lum) * (1.0 - smoothstep(0.42, 0.78, lum));
+      gl_FragColor = vec4(mix(vec3(0.02, 0.015, 0.04), mix(uColorA, uColorB, vUv.y), clamp(edge * 2.4, 0.0, 1.0)), clamp(sharp * 0.92, 0.0, 0.94));
+    } else {
+      vec3 col = mix(uColorB, uColorA, clamp(lum * 1.15, 0.0, 1.0)) + vec3(1.0) * smoothstep(0.74, 0.98, lum) * 0.32;
+      gl_FragColor = vec4(col * pulse, clamp(sharp * uIntensity, 0.0, 0.92));
+    }
+  }`;
 
 let _envInnerGeo = null;
 let _envOuterGeo = null;
@@ -536,31 +514,27 @@ function _ensureAaaGeos() {
     _enemyBeaconGeo = new THREE.SphereGeometry(0.64, 12, 10);
     _enemyCoreGeo = new THREE.SphereGeometry(0.28, 10, 8);
 
-    // Procedural AAA 3D Energy Shockwave Crescents (swept forward -Z)
-    const arc1 = Math.PI * 0.86;
-    _shockArcGeo1 = new THREE.TorusGeometry(0.95, 0.145, 10, 26, arc1);
-    _shockArcGeo1.rotateZ(Math.PI * 0.5 - arc1 * 0.5);
-    _shockArcGeo1.translate(0, -0.42, 0);
+    // v5.9.2: Painted AAA Energy Crescent Slash Planes (vfx_sonic_crescent.webp, forward -Z)
+    _shockArcGeo1 = new THREE.PlaneGeometry(2.55, 2.15);
     _shockArcGeo1.rotateX(-Math.PI / 2);
-    _shockArcGeo1.scale(1.22, 0.44, 1.0);
+    _shockArcGeo1.translate(0, 0.06, -0.25);
 
-    const arc2 = Math.PI * 0.74;
-    _shockArcGeo2 = new THREE.TorusGeometry(1.18, 0.095, 8, 22, arc2);
-    _shockArcGeo2.rotateZ(Math.PI * 0.5 - arc2 * 0.5);
-    _shockArcGeo2.translate(0, -0.78, 0);
+    _shockArcGeo2 = new THREE.PlaneGeometry(2.95, 2.35);
     _shockArcGeo2.rotateX(-Math.PI / 2);
-    _shockArcGeo2.scale(1.26, 0.36, 1.0);
+    _shockArcGeo2.translate(0, 0.18, -0.48);
   }
 }
 
 function _makeEnvMat(isDark) {
   return new THREE.ShaderMaterial({
     uniforms: {
+      uTex: { value: getVfxTex('vfx_flame_streak.webp', true) },
       uTime: _sharedTimeUniform,
       uStyle: { value: 0.0 },
-      uIntensity: { value: 0.8 },
+      uIntensity: { value: 0.72 },
       uPhase: { value: Math.random() * 6.28 },
       uIsDark: { value: isDark ? 1.0 : 0.0 },
+      uRimOnly: { value: 1.0 },
       uColorA: { value: new THREE.Color(0x38bdf8) },
       uColorB: { value: new THREE.Color(0xffffff) },
     },
@@ -576,6 +550,7 @@ function _makeEnvMat(isDark) {
 function _makeShockMat(isDark) {
   return new THREE.ShaderMaterial({
     uniforms: {
+      uTex: { value: getVfxTex('vfx_sonic_crescent.webp', false) },
       uTime: _sharedTimeUniform,
       uIntensity: { value: 1.0 },
       uIsDark: { value: isDark ? 1.0 : 0.0 },
@@ -658,14 +633,18 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     ud.enemyShell.visible = true;
     ud.enemyCore.visible = true;
     ud.innerAdd.visible = true;
+    ud.enemyShellMat.uniforms.uTex.value = getVfxTex('vfx_plasma_flow.webp', true);
+    ud.enemyShellMat.uniforms.uRimOnly.value = 1.0;
     ud.enemyShellMat.uniforms.uStyle.value = 4.0;
     ud.enemyShellMat.uniforms.uColorA.value.setHex(0xff1744);
     ud.enemyShellMat.uniforms.uColorB.value.setHex(0xff00c8);
-    ud.enemyShellMat.uniforms.uIntensity.value = 1.05;
+    ud.enemyShellMat.uniforms.uIntensity.value = 1.12;
+    ud.matAdd1.uniforms.uTex.value = getVfxTex('vfx_flame_streak.webp', true);
+    ud.matAdd1.uniforms.uRimOnly.value = 1.0;
     ud.matAdd1.uniforms.uStyle.value = 0.0;
     ud.matAdd1.uniforms.uColorA.value.setHex(0xff1744);
     ud.matAdd1.uniforms.uColorB.value.setHex(0xffea00);
-    ud.matAdd1.uniforms.uIntensity.value = 0.88;
+    ud.matAdd1.uniforms.uIntensity.value = 0.84;
     ud.innerAdd.scale.set(0.85, 0.85, 1.15);
     rig.scale.setScalar(avgS * 1.08);
     rig.visible = true;
@@ -685,9 +664,10 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   else if (el === 'plasma') texUse = getVfxTex('vfx_plasma_flow.webp', true);
   else if (el === 'sonic' || isShock) texUse = getVfxTex('vfx_sonic_crescent.webp', false);
 
-  if (ud.matAdd1 && ud.matAdd1.uniforms.uTex) ud.matAdd1.uniforms.uTex.value = texUse;
-  if (ud.matAdd2 && ud.matAdd2.uniforms.uTex) ud.matAdd2.uniforms.uTex.value = texUse;
-  if (ud.matDark && ud.matDark.uniforms.uTex) ud.matDark.uniforms.uTex.value = texUse;
+  if (ud.matAdd1 && ud.matAdd1.uniforms.uTex) { ud.matAdd1.uniforms.uTex.value = texUse; ud.matAdd1.uniforms.uRimOnly.value = 1.0; }
+  if (ud.matAdd2 && ud.matAdd2.uniforms.uTex) { ud.matAdd2.uniforms.uTex.value = texUse; ud.matAdd2.uniforms.uRimOnly.value = 1.0; }
+  if (ud.matDark && ud.matDark.uniforms.uTex) { ud.matDark.uniforms.uTex.value = texUse; ud.matDark.uniforms.uRimOnly.value = 1.0; }
+  if (ud.matCollar && ud.matCollar.uniforms.uTex) { ud.matCollar.uniforms.uTex.value = texUse; ud.matCollar.uniforms.uRimOnly.value = 0.0; }
 
   const colA = evoProf?.glowHex || 0x38bdf8;
   const colB = evoProf?.isInfiniteMax ? 0xfef08a : (evoProf?.secHex || 0xffffff);
@@ -750,7 +730,7 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     ud.matAdd1.uniforms.uStyle.value = styleId;
     ud.matAdd1.uniforms.uColorA.value.setHex(colA);
     ud.matAdd1.uniforms.uColorB.value.setHex(rank === 0 ? 0xffffff : colB);
-    ud.matAdd1.uniforms.uIntensity.value = rank === 0 ? 0.52 : (0.76 + (rank % 10) * 0.032);
+    ud.matAdd1.uniforms.uIntensity.value = rank === 0 ? 0.44 : (0.64 + (rank % 10) * 0.028);
     ud.innerAdd.scale.set(sheathW, sheathW, tailLen);
 
     if (era >= 2) {

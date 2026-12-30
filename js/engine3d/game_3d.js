@@ -2866,8 +2866,8 @@ export class Game3D {
   }
 
   _startVictoryCelebration() {
-    if (this.victoryCelebTimer > 0 || this.isPrologue) return;
-    this.victoryCelebTimer = 3.0;
+    if (this.victoryCelebTimer > 0) return;
+    this.victoryCelebTimer = this.isPrologue ? 2.8 : 3.0;
     this.victoryCelebFxCd = 0.06;
     this._victoryAnnounced = true;
     this.invulnTimer = 0;
@@ -2900,7 +2900,8 @@ export class Game3D {
 
   _updateVictoryCelebration(dt) {
     this.victoryCelebTimer = Math.max(0, this.victoryCelebTimer - dt);
-    const elapsed = (3) - this.victoryCelebTimer;
+    const celebTotal = this.isPrologue ? 2.8 : 3.0;
+    const elapsed = Math.max(0, celebTotal - this.victoryCelebTimer);
     const roadSpd = 46;
     this.road.update(dt, roadSpd, true);
     audio.updateEngine(true, 1.0);
@@ -3087,10 +3088,9 @@ export class Game3D {
           }
         }
         this._update(rawDt * 0.24, true);
-        if (this.finisherTimer <= 0) {
-          if (this.isPrologue) { this._finishRun(true); return; }
-          this._startVictoryCelebration();
-        }
+      if (this.finisherTimer <= 0) {
+        this._startVictoryCelebration();
+      }
       } else if (this.victoryCelebTimer > 0) {
         this._updateVictoryCelebration(rawDt);
         if (this.victoryCelebTimer <= 0) { this._finishRun(true); return; }
@@ -3153,7 +3153,7 @@ export class Game3D {
         this.prologueBossElapsed += dt;
         if (this.prologueBossElapsed > 22.0) this.triggerUltimate();
       }
-      if (this.prologueTimer <= 0) { this._finishRun(true); return; }
+      if (this.prologueTimer <= 0 && this.finisherTimer <= 0 && this.victoryCelebTimer <= 0) { this._finishRun(true); return; }
     }
 
     // 3. Player Steering, Banking & Nitro Surge
@@ -5316,11 +5316,18 @@ export class Game3D {
       warnPlane.renderOrder = 22;
       grp.add(warnPlane);
 
+      if (!this._bossLaserTex) {
+        this._bossLaserTex = new THREE.TextureLoader().load('assets/vfx/vfx_plasma_flow.webp');
+        this._bossLaserTex.colorSpace = THREE.SRGBColorSpace;
+        this._bossLaserTex.wrapS = THREE.RepeatWrapping;
+        this._bossLaserTex.wrapT = THREE.RepeatWrapping;
+        this._bossLaserTex.repeat.set(1, 5.0);
+      }
       const outerMat = new THREE.MeshBasicMaterial({
-        color: 0xf97316, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, depthWrite: false
+        map: this._bossLaserTex, color: 0xf97316, transparent: true, opacity: 0,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
       });
-      const outerGeo = new THREE.CylinderGeometry(0.46, 0.56, len, 10, 1, true);
+      const outerGeo = new THREE.CylinderGeometry(0.28, 0.36, len, 12, 1, true);
       outerGeo.rotateX(Math.PI / 2);
       const outerMesh = new THREE.Mesh(outerGeo, outerMat);
       outerMesh.position.set(0, 1.05, len * 0.5);
@@ -5331,7 +5338,7 @@ export class Game3D {
         color: 0xffffff, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      const coreGeo = new THREE.CylinderGeometry(0.18, 0.22, len, 8, 1, true);
+      const coreGeo = new THREE.CylinderGeometry(0.09, 0.12, len, 8, 1, true);
       coreGeo.rotateX(Math.PI / 2);
       const coreMesh = new THREE.Mesh(coreGeo, coreMat);
       coreMesh.position.set(0, 1.05, len * 0.5);
@@ -5459,13 +5466,14 @@ export class Game3D {
           bm.group.visible = true;
           bm.group.position.set(ln.x, 0, bossZ);
           bm.warnMat.opacity = 0;
+          if (i === 0 && this._bossLaserTex) this._bossLaserTex.offset.y = (this._bossLaserTex.offset.y - eDt * 4.2) % 1;
           bm.outerMat.color.setHex(outerHex);
-          bm.outerMat.opacity = 0.62 + Math.sin(tMs * 0.045 + i) * 0.16;
-          bm.coreMat.opacity = 0.96;
+          bm.outerMat.opacity = 0.52 + Math.sin(tMs * 0.045 + i) * 0.12;
+          bm.coreMat.opacity = 0.88;
           bm.outerMesh.scale.set(shimmer, 1, 1);
-          bm.coreMesh.scale.set(0.88 + Math.sin(tMs * 0.08 + i) * 0.14, 1, 1);
+          bm.coreMesh.scale.set(0.85 + Math.sin(tMs * 0.08 + i) * 0.12, 1, 1);
           bm.flareMat.color.setHex(outerHex);
-          bm.flareMat.opacity = 0.92;
+          bm.flareMat.opacity = 0.78;
           bm.flareMesh.scale.setScalar(1.05 + Math.sin(tMs * 0.07) * 0.22);
           if (Math.random() < 0.45) {
             this.vfx.spawnSparks(ln.x, 0.42, this.pz - Math.random() * 14, outerHex, 1);

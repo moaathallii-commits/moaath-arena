@@ -198,31 +198,7 @@ function getEnergyStreakTexture() {
 let _laserFlowTex = null;
 function getLaserFlowTexture() {
   if (_laserFlowTex) return _laserFlowTex;
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 256;
-  const ctx = c.getContext('2d');
-  // Rich outer contrast sheath + pulsing plasma chevrons that scroll along the beam!
-  const gX = ctx.createLinearGradient(0, 0, 64, 0);
-  gX.addColorStop(0.00, 'rgba(0,0,0,0)');
-  gX.addColorStop(0.14, 'rgba(40,40,40,0.65)');
-  gX.addColorStop(0.30, 'rgba(220,220,220,0.92)');
-  gX.addColorStop(0.50, 'rgba(255,255,255,1.0)');
-  gX.addColorStop(0.70, 'rgba(220,220,220,0.92)');
-  gX.addColorStop(0.86, 'rgba(40,40,40,0.65)');
-  gX.addColorStop(1.00, 'rgba(0,0,0,0)');
-  ctx.fillStyle = gX;
-  ctx.fillRect(0, 0, 64, 256);
-
-  // Flowing energy bands & bright surge rings
-  for (let y = 0; y < 256; y += 32) {
-    const gr = ctx.createLinearGradient(0, y, 0, y + 26);
-    gr.addColorStop(0.0, 'rgba(255,255,255,0)');
-    gr.addColorStop(0.45, 'rgba(255,255,255,0.95)');
-    gr.addColorStop(1.0, 'rgba(255,255,255,0)');
-    ctx.fillStyle = gr;
-    ctx.fillRect(14, y, 36, 26);
-  }
-  _laserFlowTex = new THREE.CanvasTexture(c);
+  _laserFlowTex = _spriteTexLoader.load('assets/vfx/vfx_plasma_flow.webp');
   _laserFlowTex.colorSpace = THREE.SRGBColorSpace;
   _laserFlowTex.wrapS = THREE.ClampToEdgeWrapping;
   _laserFlowTex.wrapT = THREE.RepeatWrapping;
@@ -233,21 +209,7 @@ function getLaserFlowTexture() {
 let _muzzleConeTex = null;
 function getMuzzleConeTexture() {
   if (_muzzleConeTex) return _muzzleConeTex;
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(32, 92, 4, 32, 64, 62);
-  g.addColorStop(0.00, 'rgba(255,255,255,1)');
-  g.addColorStop(0.32, 'rgba(255,255,255,0.85)');
-  g.addColorStop(0.70, 'rgba(255,255,255,0.22)');
-  g.addColorStop(1.00, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(32, 4); ctx.lineTo(44, 52); ctx.lineTo(58, 74); ctx.lineTo(42, 94);
-  ctx.lineTo(32, 122); ctx.lineTo(22, 94); ctx.lineTo(6, 74); ctx.lineTo(20, 52);
-  ctx.closePath();
-  ctx.fill();
-  _muzzleConeTex = new THREE.CanvasTexture(c);
+  _muzzleConeTex = _spriteTexLoader.load('assets/vfx/vfx_muzzle_flash.webp');
   _muzzleConeTex.colorSpace = THREE.SRGBColorSpace;
   return _muzzleConeTex;
 }
@@ -255,29 +217,17 @@ function getMuzzleConeTexture() {
 let _flamePuffTex = null;
 function getFlamePuffTexture() {
   if (_flamePuffTex) return _flamePuffTex;
-  // v3.9.10: Sharp directional flame tongue (white-gold core -> fiery orange -> crimson tip)
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 64, 128);
-  const g = ctx.createRadialGradient(32, 74, 4, 32, 64, 52);
-  g.addColorStop(0.00, 'rgba(255,255,245,1)');
-  g.addColorStop(0.26, 'rgba(255,235,130,0.96)');
-  g.addColorStop(0.56, 'rgba(249,115,22,0.78)');
-  g.addColorStop(0.84, 'rgba(220,38,38,0.28)');
-  g.addColorStop(1.00, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(32, 6);
-  ctx.quadraticCurveTo(56, 46, 50, 86);
-  ctx.quadraticCurveTo(44, 114, 32, 122);
-  ctx.quadraticCurveTo(20, 114, 14, 86);
-  ctx.quadraticCurveTo(8, 46, 32, 6);
-  ctx.closePath();
-  ctx.fill();
-  _flamePuffTex = new THREE.CanvasTexture(c);
+  _flamePuffTex = _spriteTexLoader.load('assets/vfx/vfx_flame_streak.webp');
   _flamePuffTex.colorSpace = THREE.SRGBColorSpace;
   return _flamePuffTex;
+}
+
+let _shockRingTex = null;
+function getShockRingTexture() {
+  if (_shockRingTex) return _shockRingTex;
+  _shockRingTex = _spriteTexLoader.load('assets/vfx/vfx_shock_ring.webp');
+  _shockRingTex.colorSpace = THREE.SRGBColorSpace;
+  return _shockRingTex;
 }
 
 function getWeaponCoreMaterial(weaponId) {
@@ -954,16 +904,17 @@ export class Vfx3D {
       this._casingsPool.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, vrx: 0, vrz: 0, life: 0, bounced: false });
     }
 
-    // 3G. Pre-allocated Sleek Impact Ring Pool (32 slots — thin crisp ring, zero giant white blobs!)
+    // 3G. Pre-allocated AAA Painted Shock Ring Pool (32 slots — vfx_shock_ring.webp)
     this._impactRings = [];
-    const impRingGeo = new THREE.RingGeometry(0.38, 0.50, 18);
-    impRingGeo.rotateX(-Math.PI / 3.0);
-    const impDotGeo = new THREE.SphereGeometry(0.14, 6, 6);
+    const impRingGeo = new THREE.PlaneGeometry(1.42, 1.42);
+    impRingGeo.rotateX(-Math.PI / 2.8);
+    const impDotGeo = new THREE.SphereGeometry(0.12, 6, 6);
+    const impRingTex = getShockRingTexture();
     for (let i = 0; i < 32; i++) {
       const grp = new THREE.Group();
       const rMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0,
-        side: THREE.DoubleSide, depthWrite: false
+        map: impRingTex, color: 0xffffff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const rMesh = new THREE.Mesh(impRingGeo, rMat);
       const dMat = new THREE.MeshBasicMaterial({
@@ -1476,7 +1427,8 @@ export class Vfx3D {
     for (const lb of this._playerLasers) lb.usedThisFrame = false;
   }
 
-  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.62, hitTarget = false }) {
+  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.82, hitTarget = false }) {
+    width = Math.max(0.76, width * 1.24);
     const lb = this._playerLasers[slotIdx % this._playerLasers.length];
     if (!lb) return;
     lb.usedThisFrame = true;
