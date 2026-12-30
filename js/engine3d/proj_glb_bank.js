@@ -14,7 +14,7 @@ const DEG2RAD = Math.PI / 180;
 let _vfxTexCache = new Map();
 function getVfxTex(name, wrap = false) {
   if (_vfxTexCache.has(name)) return _vfxTexCache.get(name);
-  const tex = new THREE.TextureLoader().load('assets/vfx/' + name);
+  const tex = new THREE.TextureLoader().load('assets/vfx/' + name, undefined, undefined, () => {});
   tex.colorSpace = THREE.SRGBColorSpace;
   if (wrap) {
     tex.wrapS = THREE.RepeatWrapping;
@@ -769,12 +769,7 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
 }
 
 export function preloadProjectileGlbs() {
-  // Preload enemy and boss projectile models early
-  for (let i = 1; i <= 10; i++) {
-    const k = 'eproj_' + String(i).padStart(2, '0');
-    const u = AVAILABLE_GLBS.get(k);
-    if (u) { _templates.set(k, null); }
-  }
+  // Safe enemy/boss projectile preload is handled via AVAILABLE_GLBS Set below.
 
   if (_preloadStarted) return;
   _preloadStarted = true;
