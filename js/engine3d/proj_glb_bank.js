@@ -436,15 +436,16 @@ const _ENVELOPE_FRAG = `
     if (alphaMask < 0.02) discard;
 
     if (uIsDark > 0.5) {
-      float rimEdge = smoothstep(0.14, 0.48, texMask) * (1.0 - smoothstep(0.50, 0.86, texMask));
+      // v5.9.4: True Pitch-Black Flame Core + Crisp Neon Edge (zero white bloom blowout!)
+      float rimEdge = smoothstep(0.16, 0.46, texMask) * (1.0 - smoothstep(0.46, 0.80, texMask));
       vec3 edgeCol = mix(uColorA, uColorB, clamp(vUv.y, 0.0, 1.0));
-      vec3 col = mix(vec3(0.02, 0.01, 0.04), edgeCol * 1.48, clamp(rimEdge * 2.95, 0.0, 1.0));
-      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity * 0.96, 0.0, 0.96));
+      vec3 col = mix(vec3(0.012, 0.008, 0.024), edgeCol * 1.04, clamp(rimEdge * 2.45, 0.0, 1.0));
+      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity * 0.90, 0.0, 0.90));
     } else {
-      float hotCore = smoothstep(0.58, 0.94, texMask) * smoothstep(0.76, 0.08, vUv.y);
-      vec3 col = mix(uColorA, uColorB, clamp(vUv.y * 0.72 + (1.0 - max(s1.r, max(s1.g, s1.b))) * 0.28, 0.0, 1.0)) * 1.28
-        + mix(uColorA, vec3(1.0, 0.98, 0.92), 0.55) * hotCore * 0.50;
-      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity * 1.15, 0.0, 0.94));
+      float hotCore = smoothstep(0.66, 0.96, texMask) * smoothstep(0.72, 0.10, vUv.y);
+      vec3 col = mix(uColorA, uColorB, clamp(vUv.y * 0.72 + (1.0 - max(s1.r, max(s1.g, s1.b))) * 0.28, 0.0, 1.0)) * 0.90
+        + mix(uColorA, vec3(1.0, 0.98, 0.92), 0.40) * hotCore * 0.22;
+      gl_FragColor = vec4(clamp(col, 0.0, 0.94), clamp(alphaMask * uIntensity * 0.86, 0.0, 0.78));
     }
   }`;
 
@@ -464,12 +465,12 @@ const _SHOCK_FRAG = `
     float sharp = smoothstep(0.12, 0.62, lum);
     if (sharp < 0.025) discard;
     if (uIsDark > 0.5) {
-      float edge = smoothstep(0.10, 0.42, lum) * (1.0 - smoothstep(0.48, 0.86, lum));
-      vec3 rimCol = mix(uColorA, uColorB, vUv.y) * 1.55;
-      gl_FragColor = vec4(mix(vec3(0.03, 0.01, 0.06), rimCol, clamp(edge * 3.1, 0.0, 1.0)), clamp(sharp * 0.96, 0.0, 0.96));
+      float edge = smoothstep(0.12, 0.40, lum) * (1.0 - smoothstep(0.44, 0.82, lum));
+      vec3 rimCol = mix(uColorA, uColorB, vUv.y) * 1.08;
+      gl_FragColor = vec4(mix(vec3(0.015, 0.008, 0.03), rimCol, clamp(edge * 2.55, 0.0, 1.0)), clamp(sharp * 0.92, 0.0, 0.92));
     } else {
-      vec3 col = mix(uColorB, uColorA, clamp(lum * 1.15, 0.0, 1.0)) * 1.32 + vec3(1.0) * smoothstep(0.66, 0.96, lum) * 0.48;
-      gl_FragColor = vec4(col * pulse, clamp(sharp * uIntensity * 1.15, 0.0, 0.96));
+      vec3 col = mix(uColorB, uColorA, clamp(lum * 1.12, 0.0, 1.0)) * 0.96 + vec3(1.0) * smoothstep(0.72, 0.98, lum) * 0.24;
+      gl_FragColor = vec4(clamp(col * pulse, 0.0, 0.96), clamp(sharp * uIntensity * 0.90, 0.0, 0.86));
     }
   }`;
 
@@ -527,14 +528,14 @@ function _ensureAaaGeos() {
     _enemyBeaconGeo = new THREE.SphereGeometry(0.46, 12, 10);
     _enemyCoreGeo = new THREE.SphereGeometry(0.13, 8, 8);
 
-    // v5.9.3: Calibrated Symmetrical Forward-Pointing Energy Crescent Blades (vfx_sonic_crescent.webp)
-    _shockArcGeo1 = new THREE.PlaneGeometry(2.85, 2.05);
-    _shockArcGeo1.rotateX(-Math.PI / 2);
-    _shockArcGeo1.translate(0, 0.08, -0.25);
+    // v5.9.4: Oblique-tilted Symmetrical Forward-Pointing Energy Crescent Blades (crisp in Hangar & Chase!)
+    _shockArcGeo1 = new THREE.PlaneGeometry(2.90, 2.10);
+    _shockArcGeo1.rotateX(-Math.PI / 2 + 0.16);
+    _shockArcGeo1.translate(0, 0.14, -0.25);
 
-    _shockArcGeo2 = new THREE.PlaneGeometry(3.35, 2.35);
-    _shockArcGeo2.rotateX(-Math.PI / 2);
-    _shockArcGeo2.translate(0, 0.22, -0.50);
+    _shockArcGeo2 = new THREE.PlaneGeometry(3.40, 2.40);
+    _shockArcGeo2.rotateX(-Math.PI / 2 + 0.16);
+    _shockArcGeo2.translate(0, 0.26, -0.52);
   }
 }
 
@@ -710,39 +711,39 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     return;
   }
 
-  // v5.9.3: Dramatic 30-Stage AAA Elemental Wake (EVO 0 clean -> Era 1 blazing -> Era 2 dual tempest + collar -> Era 3 Black Flame!)
+  // v5.9.4: Crisp 30-Stage AAA Elemental Wake (Bloom-Safe at Lv.150 — ZERO white screen glare!)
   const isVoidDark = (el === 'void' || glbKey.includes('dark_crescent'));
-  const tailLen = rank === 0 ? 0.72 : (0.98 + rank * 0.044);
-  const sheathW = rank === 0 ? 0.78 : (1.02 + era * 0.16 + (rank % 10) * 0.022);
+  const tailLen = rank === 0 ? 0.68 : Math.min(1.75, 0.90 + rank * 0.030);
+  const sheathW = rank === 0 ? 0.72 : Math.min(1.16, 0.88 + era * 0.09 + (rank % 10) * 0.012);
 
   if (darkCore) {
-    // Era 3 / Peak 10, 20, 21..30+: Pitch-Black Obsidian Flame Core + Blazing Elemental Outer Fins + Mach Collar!
+    // Era 3 / Peak 10, 20, 21..30+: Pitch-Black Obsidian Flame Core + Controlled Neon Outer Fins + Mach Collar!
     ud.innerDark.visible = true;
     ud.matDark.uniforms.uStyle.value = styleId;
     ud.matDark.uniforms.uColorA.value.setHex(colA);
     ud.matDark.uniforms.uColorB.value.setHex(colB);
-    ud.matDark.uniforms.uIntensity.value = 1.05;
-    ud.innerDark.scale.set(sheathW * 1.02, sheathW * 1.02, tailLen * 1.02);
+    ud.matDark.uniforms.uIntensity.value = 0.94;
+    ud.innerDark.scale.set(sheathW * 0.98, sheathW * 0.98, tailLen * 0.98);
 
     ud.outerAdd.visible = true;
     ud.matAdd2.uniforms.uStyle.value = styleId;
     ud.matAdd2.uniforms.uColorA.value.setHex(colA);
     ud.matAdd2.uniforms.uColorB.value.setHex(colB);
-    ud.matAdd2.uniforms.uIntensity.value = 1.12;
-    ud.outerAdd.scale.set(sheathW * 1.24, sheathW * 1.24, tailLen * 1.16);
+    ud.matAdd2.uniforms.uIntensity.value = 0.66;
+    ud.outerAdd.scale.set(sheathW * 1.16, sheathW * 1.16, tailLen * 1.10);
 
     ud.collarMesh.visible = true;
     ud.matCollar.uniforms.uStyle.value = styleId;
     ud.matCollar.uniforms.uColorA.value.setHex(colB);
     ud.matCollar.uniforms.uColorB.value.setHex(0xffffff);
-    ud.matCollar.uniforms.uIntensity.value = evoProf?.isInfiniteMax ? 1.28 : (era >= 3 ? 1.02 : 0.84);
-    ud.collarMesh.scale.setScalar(0.95 + Math.max(0, rank - 10) * 0.024);
+    ud.matCollar.uniforms.uIntensity.value = evoProf?.isInfiniteMax ? 0.76 : (era >= 3 ? 0.64 : 0.56);
+    ud.collarMesh.scale.setScalar(Math.min(1.18, 0.88 + Math.max(0, rank - 10) * 0.015));
   } else {
     ud.innerAdd.visible = true;
     ud.matAdd1.uniforms.uStyle.value = styleId;
     ud.matAdd1.uniforms.uColorA.value.setHex(isVoidDark ? 0xd946ef : colA);
     ud.matAdd1.uniforms.uColorB.value.setHex(rank === 0 ? (isVoidDark ? 0x38bdf8 : 0xffffff) : colB);
-    ud.matAdd1.uniforms.uIntensity.value = rank === 0 ? (isVoidDark ? 0.92 : 0.56) : (0.86 + (rank % 10) * 0.035);
+    ud.matAdd1.uniforms.uIntensity.value = rank === 0 ? (isVoidDark ? 0.78 : 0.46) : (0.64 + (rank % 10) * 0.020);
     ud.innerAdd.scale.set(sheathW, sheathW, tailLen);
 
     if (era >= 2) {
@@ -750,15 +751,15 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
       ud.matAdd2.uniforms.uStyle.value = styleId;
       ud.matAdd2.uniforms.uColorA.value.setHex(colB);
       ud.matAdd2.uniforms.uColorB.value.setHex(colA);
-      ud.matAdd2.uniforms.uIntensity.value = 0.92 + ((rank - 10) * 0.032);
-      ud.outerAdd.scale.set(sheathW * 1.18, sheathW * 1.18, tailLen * 1.12);
+      ud.matAdd2.uniforms.uIntensity.value = 0.62 + ((rank - 10) * 0.018);
+      ud.outerAdd.scale.set(sheathW * 1.12, sheathW * 1.12, tailLen * 1.08);
 
       ud.collarMesh.visible = true;
       ud.matCollar.uniforms.uStyle.value = styleId;
       ud.matCollar.uniforms.uColorA.value.setHex(colA);
       ud.matCollar.uniforms.uColorB.value.setHex(colB);
-      ud.matCollar.uniforms.uIntensity.value = 0.72;
-      ud.collarMesh.scale.setScalar(0.88 + (rank - 10) * 0.018);
+      ud.matCollar.uniforms.uIntensity.value = 0.54;
+      ud.collarMesh.scale.setScalar(Math.min(1.06, 0.84 + (rank - 10) * 0.014));
     }
   }
 

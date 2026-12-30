@@ -150,72 +150,88 @@ export class GarageUI {
     const isAr = getLang() !== 'en';
     const arrowChar = isAr ? '◀' : '→';
 
-    // Update Showroom badges
-    const badgeEl = document.getElementById('garage-preview-badge');
-    const patEl = document.getElementById('garage-pattern-pill');
-    if (badgeEl) {
-      if (this.previewNextEvo && sel) {
-        const nxtL = getEvolutionTier(p.owned?.[sel.id]?.level || 1).nextEvoLv;
-        badgeEl.textContent = isAr
-          ? ('\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 \u0627\u0644\u0637\u0648\u0631 \u0627\u0644\u0642\u0627\u062f\u0645 (Lv.' + nxtL + ')')
-          : ('\ud83d\udc41 NEXT EVO PREVIEW (Lv.' + nxtL + ')');
-        badgeEl.classList.add('locked-prev');
-      } else if (sel && !p.owned?.[sel.id]) {
-        badgeEl.textContent = `${t('previewLockedTag')}: ${localizeName(sel)}`;
-        badgeEl.classList.add('locked-prev');
-      } else if (p.activeTestDrive?.itemId) {
-        const td = IE_REGISTRY.items.get(p.activeTestDrive.itemId);
-        badgeEl.textContent = `⚡ ${t('testDriveActiveTag')}: ${localizeName(td)}`;
-        badgeEl.classList.add('locked-prev');
-      } else {
-        badgeEl.textContent = t('livePreview');
-        badgeEl.classList.remove('locked-prev');
-      }
-    }
-
-    if (patEl) {
-      if (sel && sel.slot === 'car') {
-        const ocP = getCarOverchargeProfile(sel);
-        patEl.innerHTML = `⚡ ${isAr ? ocP.nameAr : ocP.nameEn}`;
-        patEl.classList.remove('hidden');
-      } else if (sel && sel.slot === 'drone') {
-        const pct = Math.round((sel.stats?.interceptChance || 0.25) * 100);
-        patEl.innerHTML = `${t('droneSupportTag')} • <span dir="ltr">${pct}%</span>`;
-        patEl.classList.remove('hidden');
-      } else if (sel && sel.slot === 'armor') {
-        const resPct = Math.round((sel.stats?.hazardResist || 0.05) * 100);
-        patEl.innerHTML = `\ud83d\udee1 ${isAr ? '\u0645\u0642\u0627\u0648\u0645\u0629 \u0627\u0644\u0636\u0631\u0631' : 'Damage Resist'} <span dir="ltr">${resPct}%</span>`;
-        patEl.classList.remove('hidden');
-      } else {
-        const activeWpn = (sel && (sel.slot === 'primary' || sel.slot === 'side'))
-          ? sel
-          : IE_REGISTRY.items.get(p.equipped?.primary || 'wpn_pri_std_01');
-        if (activeWpn) {
-          const lv = p.owned?.[activeWpn.id]?.level || 1;
-          const pat = resolveWeaponPattern(activeWpn, lv);
-          patEl.innerHTML = isAr ? ('\u26a1 \u0627\u0644\u0645\u0631\u062a\u0628\u0629 <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/30</span>') : ('\u26a1 Tier <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/30</span>');
-          patEl.classList.remove('hidden');
+      // Update Showroom badges (v5.9.4: 100% synced Lv.150 / EVO 30/30 preview!)
+      const badgeEl = document.getElementById('garage-preview-badge');
+      const patEl = document.getElementById('garage-pattern-pill');
+      const getPrevLv = (item) => {
+        if (!item) return 1;
+        const isOwn = Boolean(p.owned?.[item.id]);
+        const cLv = p.owned?.[item.id]?.level || 1;
+        if (!this.previewNextEvo) return cLv;
+        return isOwn ? Math.max(cLv + 1, getEvolutionTier(cLv).nextEvoLv) : 150;
+      };
+      if (badgeEl) {
+        if (this.previewNextEvo && sel) {
+          const prevLv = getPrevLv(sel);
+          const prevRank = getEvolutionTier(prevLv).evoRank;
+          badgeEl.textContent = isAr
+            ? ('\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 \u0627\u0644\u062a\u0637\u0648\u0631 (Lv.' + prevLv + ' \u2022 EVO ' + prevRank + '/30)')
+            : ('\ud83d\udc41 EVO PREVIEW (Lv.' + prevLv + ' \u2022 EVO ' + prevRank + '/30)');
+          badgeEl.classList.add('locked-prev');
+        } else if (sel && !p.owned?.[sel.id]) {
+          badgeEl.textContent = `${t('previewLockedTag')}: ${localizeName(sel)}`;
+          badgeEl.classList.add('locked-prev');
+        } else if (p.activeTestDrive?.itemId) {
+          const td = IE_REGISTRY.items.get(p.activeTestDrive.itemId);
+          badgeEl.textContent = `⚡ ${t('testDriveActiveTag')}: ${localizeName(td)}`;
+          badgeEl.classList.add('locked-prev');
+        } else {
+          badgeEl.textContent = t('livePreview');
+          badgeEl.classList.remove('locked-prev');
         }
       }
-    }
 
-    const dpsEl = document.getElementById('garage-dps-pill');
-    if (dpsEl && sel) {
-      if (sel.slot === 'primary' || sel.slot === 'side' || sel.slot === 'drone') {
-        const curLv = p.owned?.[sel.id]?.level || 1;
-      const showLv = this.previewNextEvo ? Math.max(curLv + 1, getEvolutionTier(curLv).nextEvoLv) : curLv;
-      const cs = getWeaponCombatStats(sel, showLv);
-      const nxt = (!this.previewNextEvo && p.owned?.[sel.id]) ? getWeaponCombatStats(sel, curLv + 1) : null;
-      const isBeam = cs.profile?.mode === 'laser';
-      const rateTag = isBeam ? (isAr ? '\u0634\u0639\u0627\u0639' : 'Beam') : (cs.fireRate + '/s');
-      dpsEl.innerHTML = this.previewNextEvo
-        ? `Lv.${showLv} DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${rateTag}`
-        : (nxt
-          ? `DPS: <strong>${fmtNum(cs.dps)}</strong> <span class="up-next">\u2192 ${fmtNum(nxt.dps)}</span> \u2022 ${rateTag}`
-          : `DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${rateTag}`);
-        dpsEl.classList.remove('hidden');
-      } else {
-        dpsEl.classList.add('hidden');
+      if (patEl) {
+        if (sel && sel.slot === 'car') {
+          const ocP = getCarOverchargeProfile(sel);
+          const cRank = getEvolutionTier(getPrevLv(sel)).evoRank;
+          patEl.innerHTML = this.previewNextEvo
+            ? `⚡ ${isAr ? ocP.nameAr : ocP.nameEn} • <span dir="ltr">EVO ${cRank}/30</span>`
+            : `⚡ ${isAr ? ocP.nameAr : ocP.nameEn}`;
+          patEl.classList.remove('hidden');
+        } else if (sel && sel.slot === 'drone') {
+          const pct = Math.round((sel.stats?.interceptChance || 0.25) * 100);
+          const dRank = getEvolutionTier(getPrevLv(sel)).evoRank;
+          patEl.innerHTML = this.previewNextEvo
+            ? (isAr ? `\u26a1 \u0627\u0644\u0645\u0631\u062a\u0628\u0629 <span dir="ltr">${dRank}/30</span> \u2022 <span dir="ltr">${pct}%</span>` : `\u26a1 EVO <span dir="ltr">${dRank}/30</span> \u2022 <span dir="ltr">${pct}%</span>`)
+            : `${t('droneSupportTag')} • <span dir="ltr">${pct}%</span>`;
+          patEl.classList.remove('hidden');
+        } else if (sel && sel.slot === 'armor') {
+          const resPct = Math.round((sel.stats?.hazardResist || 0.05) * 100);
+          patEl.innerHTML = `\ud83d\udee1 ${isAr ? '\u0645\u0642\u0627\u0648\u0645\u0629 \u0627\u0644\u0636\u0631\u0631' : 'Damage Resist'} <span dir="ltr">${resPct}%</span>`;
+          patEl.classList.remove('hidden');
+        } else {
+          const activeWpn = (sel && (sel.slot === 'primary' || sel.slot === 'side'))
+            ? sel
+            : IE_REGISTRY.items.get(p.equipped?.primary || 'wpn_pri_std_01');
+          if (activeWpn) {
+            const lv = getPrevLv(activeWpn);
+            const pat = resolveWeaponPattern(activeWpn, lv);
+            patEl.innerHTML = isAr
+              ? ('\u26a1 \u0627\u0644\u0645\u0631\u062a\u0628\u0629 <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/30</span>')
+              : ('\u26a1 EVO <span dir="ltr">' + getEvolutionTier(lv).evoRank + '/30</span>');
+            patEl.classList.remove('hidden');
+          }
+        }
+      }
+
+      const dpsEl = document.getElementById('garage-dps-pill');
+      if (dpsEl && sel) {
+        if (sel.slot === 'primary' || sel.slot === 'side' || sel.slot === 'drone') {
+          const curLv = p.owned?.[sel.id]?.level || 1;
+          const showLv = getPrevLv(sel);
+          const cs = getWeaponCombatStats(sel, showLv);
+          const nxt = (!this.previewNextEvo && p.owned?.[sel.id]) ? getWeaponCombatStats(sel, curLv + 1) : null;
+          const isBeam = cs.profile?.mode === 'laser';
+          const rateTag = isBeam ? (isAr ? '\u0634\u0639\u0627\u0639' : 'Beam') : (cs.fireRate + '/s');
+          dpsEl.innerHTML = this.previewNextEvo
+            ? `Lv.${showLv} DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${rateTag}`
+            : (nxt
+              ? `DPS: <strong>${fmtNum(cs.dps)}</strong> <span class="up-next">\u2192 ${fmtNum(nxt.dps)}</span> \u2022 ${rateTag}`
+              : `DPS: <strong>${fmtNum(cs.dps)}</strong> \u2022 ${rateTag}`);
+          dpsEl.classList.remove('hidden');
+        } else {
+          dpsEl.classList.add('hidden');
       }
     }
 

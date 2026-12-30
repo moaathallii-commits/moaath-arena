@@ -268,7 +268,7 @@ export class Hangar3D {
         if (!pill) {
           pill = document.createElement('div');
           pill.id = 'v552-glb-loading';
-          pill.style.cssText = 'position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.65);color:#bae6fd;font-size:11px;font-weight:800;pointer-events:none;white-space:nowrap;';
+          pill.style.cssText = 'position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.65);color:#e0f2fe;font-size:11px;font-weight:800;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.45);';
           host.style.position = host.style.position || 'relative';
           host.appendChild(pill);
         }
@@ -359,7 +359,7 @@ export class Hangar3D {
       });
       Promise.race([
         Promise.all([needModelPreload ? modelLoader.preloadLoadout(eqNext) : Promise.resolve(), waitProjReady]),
-        new Promise((r) => setTimeout(r, 2800))
+        new Promise((r) => setTimeout(r, 6000))
       ]).finally(() => {
         if (this._loadoutSwapToken !== reqToken) return;
         this._preloadingSwap = false;
@@ -1021,7 +1021,8 @@ export class Hangar3D {
         ctx.globalAlpha = Math.min(1, (d.life / d.maxLife) * 2.0);
         ctx.font = `900 ${d.size}px Cairo, system-ui, sans-serif`;
         ctx.direction = 'ltr';
-        const txt = d.textOverride || `${d.pre}${d.val.toLocaleString('en-US')}`;
+          const fmtVal = d.val >= 1e6 ? (d.val / 1e6).toFixed(2) + 'M' : (d.val >= 1e4 ? (d.val / 1e3).toFixed(1) + 'K' : d.val.toLocaleString('en-US'));
+          const txt = d.textOverride || `${d.pre}${fmtVal}`;
         ctx.strokeStyle = 'rgba(4, 7, 16, 0.92)';
         ctx.lineWidth = 3;
         ctx.strokeText(txt, sx, sy);

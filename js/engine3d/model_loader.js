@@ -388,33 +388,66 @@ class ModelLoader3D {
     const isPlayerFacing = category === 'cars' || category === 'drones' || category === 'weapons' || category === 'supports';
     const siegeIdNow = String(specs.modelId || '');
     // v4.5.6: Exact dead-straight forward (-Z) yaw for all 15 Siege GLBs (verified via 3D math & video QA)
-    const SIEGE_YAW_MAP = {
-      wpn_pri_siege_01:      -Math.PI * 0.99,
-      wpn_pri_siege_02:      -Math.PI * 1.00,
-      wpn_pri_siege_vip_01:  -Math.PI * 0.99,
-      wpn_pri_siege_vip_02:  -Math.PI * 0.99,
-      wpn_pri_siege_leg_01:  -Math.PI * 0.94,
-      wpn_side_siege_01:     -Math.PI * 0.99,
-      wpn_side_siege_02:     -Math.PI * 0.99,
-      wpn_side_siege_vip_01: -Math.PI * 0.94,
-      wpn_side_siege_vip_02: -Math.PI * 0.99,
-      wpn_side_siege_leg_01: -Math.PI * 0.78,
-      drn_siege_01:          -Math.PI * 0.99,
-      drn_siege_02:          -Math.PI * 0.99,
-      drn_siege_vip_01:      -Math.PI * 0.99,
-      drn_siege_vip_02:      -Math.PI * 0.99,
-      drn_siege_leg_01:      -Math.PI * 0.78
-    };
-    const DRONE_YAW_MAP = {
-
-    };
-    // v4.7.1: Pitch, scale & hover-height polish for prominent Legendary Drones
-    const DRONE_TUNE_MAP = {
-      drn_leg_02: { pitchX: 0.34, scaleMult: 0.80, yOff: 0.24 },
-      drn_leg_03: { pitchX: 0.00, scaleMult: 0.84, yOff: 0.22 },
-      drn_leg_06: { pitchX: 0.22, scaleMult: 0.85, yOff: 0.22 }
-    };
-    const drnTune = category === 'drones' ? DRONE_TUNE_MAP[siegeIdNow] : null;
+      const SIEGE_YAW_MAP = {
+        wpn_pri_siege_01: -Math.PI * 0.99,
+        wpn_pri_siege_02: -Math.PI * 1.00,
+        wpn_pri_siege_vip_01: -Math.PI * 0.99,
+        wpn_pri_siege_vip_02: -Math.PI * 0.99,
+        wpn_pri_siege_leg_01: -Math.PI * 0.94,
+        wpn_side_siege_01: -Math.PI * 0.99,
+        wpn_side_siege_02: -Math.PI * 0.99,
+        wpn_side_siege_vip_01: -Math.PI * 0.94,
+        wpn_side_siege_vip_02: -Math.PI * 0.99,
+        wpn_side_siege_leg_01: -Math.PI * 0.78,
+        drn_siege_01: -Math.PI * 0.99,
+        drn_siege_02: Math.PI * 0.25,       // v5.9.4: Isometric -> straight forward (-Z)
+        drn_siege_vip_01: Math.PI * 0.25,   // v5.9.4: Isometric -> straight forward (-Z)
+        drn_siege_vip_02: -Math.PI * 0.99,  // Symmetric black-hole core
+        drn_siege_leg_01: Math.PI * 0.25    // v5.9.4: Isometric -> straight forward (-Z)
+      };
+      // v5.9.4: Frame-by-frame audited forward (-Z) yaw for ALL directional & winged drones!
+      const DRONE_YAW_MAP = {
+        // STD isometric directional drones (raw +X/-Z -> +45 deg aligns nose dead-straight -Z)
+        drn_std_04: Math.PI * 0.25,
+        drn_std_07: Math.PI * 0.25,
+        drn_std_09: Math.PI * 0.25,
+        drn_std_10: Math.PI * 0.25,
+        drn_std_11: Math.PI * 0.25,
+        drn_std_12: Math.PI * 0.25,
+        drn_std_13: Math.PI * 0.25,
+        drn_std_14: Math.PI * 0.25,
+        drn_std_15: Math.PI * 0.25,
+        // VIP isometric fighter drones (all 10)
+        drn_vip_01: Math.PI * 0.25,
+        drn_vip_02: Math.PI * 0.25,
+        drn_vip_03: Math.PI * 0.25,
+        drn_vip_04: Math.PI * 0.25,
+        drn_vip_05: Math.PI * 0.25,
+        drn_vip_06: Math.PI * 0.25,
+        drn_vip_07: Math.PI * 0.25,
+        drn_vip_08: Math.PI * 0.25,
+        drn_vip_09: Math.PI * 0.25,
+        drn_vip_10: Math.PI * 0.25,
+        // Legendary drones (isometric = +pi/4, frontal winged = 0, symmetric orb = default pi)
+        drn_leg_01: Math.PI * 0.25,  // Sky Dragon
+        drn_leg_02: 0,               // Supernova Core (winged frontal -> face forward -Z)
+        drn_leg_03: Math.PI * 0.25,  // Omega Guardian
+        drn_leg_04: 0,               // Thunder Angel (winged frontal -> face forward -Z)
+        drn_leg_06: Math.PI * 0.25,  // Immortal Drone
+        // Mythic Sovereign drones
+        drn_myth_01: Math.PI * 0.25, // Twin Volt Drone
+        drn_myth_02: Math.PI * 0.25, // Frost Guardian Drone
+        drn_myth_03: Math.PI * 0.25, // Nebula Laser Drone (aligns nose with forward laser!)
+        drn_myth_04: 0,              // Twin Phoenix Drone (winged frontal -> face forward -Z)
+        drn_myth_05: Math.PI * 0.25  // Omega Sovereign Drone
+      };
+      // v5.9.4: Level flight pitch & hover polish for Legendary Drones
+      const DRONE_TUNE_MAP = {
+        drn_leg_02: { pitchX: 0.08, scaleMult: 0.88, yOff: 0.20 },
+        drn_leg_03: { pitchX: 0.00, scaleMult: 0.88, yOff: 0.20 },
+        drn_leg_06: { pitchX: 0.10, scaleMult: 0.88, yOff: 0.20 }
+      };
+      const drnTune = category === 'drones' ? DRONE_TUNE_MAP[siegeIdNow] : null;
     if (drnTune) {
       if (drnTune.pitchX) orientGroup.rotation.x += drnTune.pitchX;
       if (drnTune.scaleMult) orientGroup.scale.multiplyScalar(drnTune.scaleMult);

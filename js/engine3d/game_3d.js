@@ -1354,7 +1354,7 @@ export class Game3D {
     this.liftChargeTime = 0;
     /* v581_ult_3d_call */
     try {
-      const _uId = cmd?.ult?.type || cmd?.ult?.id || cmd?.ultType || cmd?.ultimate?.type || cmd?.id || 'orbital_missiles';
+      const _uId = cmd?.ultimateType || cmd?.ult?.type || cmd?.ult?.id || cmd?.ultType || cmd?.ultimate?.type || cmd?.id || 'orbital_missiles';
       const _uColStr = cmd?.color || cmd?.ult?.color || '#facc15';
       const _uCol = typeof _uColStr === 'number' ? _uColStr : parseInt(String(_uColStr).replace('#', ''), 16) || 0xfacc15;
       const _px = (this.player?.position?.x ?? this.playerX ?? 0);
@@ -3078,18 +3078,28 @@ export class Game3D {
             bd.rig.setHitFlash?.(Math.floor(this.finisherTimer * 18) % 2 === 0);
           }
           if (bd.burstCd <= 0 && this.finisherTimer > 0.35) {
-            bd.burstCd = 0.20;
-            const ox = (Math.random() - 0.5) * 5.2;
-            const oz = (Math.random() - 0.5) * 2.4;
-            this.vfx.spawnExplosion(bd.x + ox, 1.4 + Math.random() * 1.4, bd.z + oz, Math.random() < 0.5 ? 0xfacc15 : 0xf97316, true);
+            bd.burstCd = 0.13;
+            const ox = (Math.random() - 0.5) * 5.6;
+            const oz = (Math.random() - 0.5) * 2.8;
+            const colB = Math.random() < 0.5 ? 0xfacc15 : 0xf97316;
+            this.vfx.spawnExplosion(bd.x + ox, 1.3 + Math.random() * 1.6, bd.z + oz, colB, true);
+            this.vfx.spawnImpactRing(bd.x + ox, 1.2, bd.z + oz, colB, 2.2);
+            this.vfx.spawnSparks(bd.x + ox, 1.6, bd.z + oz, 0xfef08a, 10);
+            this.shakeMs = Math.max(this.shakeMs || 0, 160);
             audio.playExplosion(true);
             haptics.medium();
           }
           if (this.finisherTimer <= 0.38 && !bd.cleaned) {
             bd.cleaned = true;
-            this.vfx.spawnExplosion(bd.x, 2.2, bd.z, 0xfef08a, true);
-            this.vfx.spawnExplosion(bd.x - 2.4, 1.5, bd.z + 0.8, 0xf97316, true);
-            this.vfx.spawnExplosion(bd.x + 2.4, 1.5, bd.z + 0.8, 0xef4444, true);
+            this.vfx.spawnExplosion(bd.x, 2.4, bd.z, 0xfef08a, true);
+            this.vfx.spawnExplosion(bd.x - 2.6, 1.6, bd.z + 0.9, 0xf97316, true);
+            this.vfx.spawnExplosion(bd.x + 2.6, 1.6, bd.z + 0.9, 0xef4444, true);
+            this.vfx.spawnExplosion(bd.x - 1.5, 2.8, bd.z - 1.2, 0xfacc15, true);
+            this.vfx.spawnExplosion(bd.x + 1.5, 2.8, bd.z - 1.2, 0xf97316, true);
+            this.vfx.spawnImpactRing(bd.x, 1.4, bd.z, 0xfef08a, 4.8);
+            this.vfx.spawnSparks(bd.x, 2.0, bd.z, 0xfacc15, 22);
+            this.shakeMs = 420;
+            haptics.heavy();
             disposeDisposable(bd.rig.root);
             this.entityGroup.remove(bd.rig.root);
             this._bossDying = null;

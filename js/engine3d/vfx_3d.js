@@ -553,6 +553,11 @@ export class Vfx3D {
     preloadEnemyProjectileSprites();
     preloadProjectileGlbs();
 
+    this._camMode = 0;
+    try {
+      this._camMode = Number(localStorage.getItem('ie_cam_mode_v1') || 0);
+      window.addEventListener('ie:cam-mode-changed', (ev) => { this._camMode = Number(ev?.detail?.mode ?? 0); });
+    } catch (_) {}
     this.glowTex = getSoftGlowTexture();
     this.streakTex = getEnergyStreakTexture();
     this.laserFlowTex = new THREE.TextureLoader().load('assets/vfx/vfx_plasma_flow.webp');
@@ -1146,35 +1151,42 @@ export class Vfx3D {
       }
       return;
     }
+    const isFpv = this._camMode === 2;
+    const fpvSc = isFpv ? 0.34 : 1.0;
+    const fpvOp = isFpv ? 0.34 : 1.0;
+    const zUse = isFpv ? (wz - 1.45) : wz;
+    const yUse = isFpv ? Math.max(0.45, wy - 0.18) : wy;
     const cr = Math.max(0.05, Math.min(1.0, chargeRatio));
     const col = cr >= 0.94 ? 0xfef08a : (cr >= 0.55 ? 0xfacc15 : colorHex);
-    const activeCount = Math.min(this._chargeOrbsPool.length, 8 + Math.round(cr * 16));
+    const activeCount = Math.min(this._chargeOrbsPool.length, isFpv ? (4 + Math.round(cr * 6)) : (8 + Math.round(cr * 16)));
 
     if (this._chargeVortexRing && this._chargeVortexMat) {
       const shrink = 1.95 - ((performance.now() * 0.0024 * (1 + cr)) % 1.55);
-      this._chargeVortexRing.visible = true;
-      this._chargeVortexRing.position.set(wx, wy, wz);
-      this._chargeVortexRing.scale.setScalar(Math.max(0.28, shrink * (0.85 + cr * 0.45)));
-      this._chargeVortexRing.rotation.y += (5.5 + cr * 9.0) * dt;
-      this._chargeVortexMat.color.setHex(col);
-      this._chargeVortexMat.opacity = Math.min(0.85, (0.28 + cr * 0.52) * Math.min(1, shrink));
+      this._chargeVortexRing.visible = !isFpv;
+      if (!isFpv) {
+        this._chargeVortexRing.position.set(wx, yUse, zUse);
+        this._chargeVortexRing.scale.setScalar(Math.max(0.28, shrink * (0.85 + cr * 0.45)));
+        this._chargeVortexRing.rotation.y += (5.5 + cr * 9.0) * dt;
+        this._chargeVortexMat.color.setHex(col);
+        this._chargeVortexMat.opacity = Math.min(0.82, (0.28 + cr * 0.50) * Math.min(1, shrink));
+      }
     }
 
     for (let i = 0; i < this._chargeOrbsPool.length; i++) {
       const p = this._chargeOrbsPool[i];
       if (i >= activeCount) { p.mesh.visible = false; continue; }
       p.phase = (p.phase + dt * p.speed * (0.85 + cr * 1.45)) % 1.0;
-      const dist = (1.0 - p.phase) * (2.6 + cr * 2.1);
+      const dist = (1.0 - p.phase) * (2.6 + cr * 2.1) * (isFpv ? 0.65 : 1.0);
       const swirlAng = p.angle + p.phase * (3.2 + cr * 3.8);
       const px = wx + Math.cos(swirlAng) * dist;
-      const py = wy + p.yOff * (1.0 - p.phase) + Math.sin(swirlAng * 1.5) * 0.22 * (1.0 - p.phase);
-      const pz = wz + Math.sin(swirlAng) * dist;
+      const py = yUse + p.yOff * (1.0 - p.phase) * fpvSc + Math.sin(swirlAng * 1.5) * 0.22 * (1.0 - p.phase) * fpvSc;
+      const pz = zUse + Math.sin(swirlAng) * dist;
       p.mesh.position.set(px, Math.max(0.2, py), pz);
-      const sc = (0.45 + cr * 0.95) * (0.45 + Math.sin(p.phase * Math.PI) * 0.85);
+      const sc = (0.45 + cr * 0.95) * (0.45 + Math.sin(p.phase * Math.PI) * 0.85) * fpvSc;
       p.mesh.scale.set(sc, sc, sc * (1.4 + cr * 1.2));
-      p.mesh.rotation.y = Math.atan2(wx - px, wz - pz);
+      p.mesh.rotation.y = Math.atan2(wx - px, zUse - pz);
       p.mat.color.setHex(i % 4 === 0 ? 0xffffff : col);
-      p.mat.opacity = Math.min(0.95, Math.sin(p.phase * Math.PI) * (0.55 + cr * 0.45));
+      p.mat.opacity = Math.min(0.92, Math.sin(p.phase * Math.PI) * (0.55 + cr * 0.45)) * fpvOp;
       p.mesh.visible = true;
     }
   }
@@ -2054,19 +2066,24 @@ export class Vfx3D {
       }[_eff] || { y: 2.6, z: -6, s: 2.8, vz: -16, vy: 0, rx: 0, ry: 0, rz: 5.0 };
       this._activeUltGlbs = this._activeUltGlbs || [];
       if (_eff === 'orbital_missiles') {
+        // v5.9.4: 5x Staggered Diving Orbital Warheads + 3 Impact Shockwave Rings (ZERO primitive yellow pillar!)
         const salvo = [
-          { dx: 0, dz: 0, dy: 0, s: 2.9 },
-          { dx: -2.4, dz: -2.6, dy: 2.2, s: 2.45 },
-          { dx: 2.4, dz: -2.6, dy: 2.2, s: 2.45 },
+          { dx: 0.0,  dz:  0.0, dy: 0.0, s: 2.95 },
+          { dx: -2.6, dz: -2.2, dy: 2.0, s: 2.50 },
+          { dx:  2.6, dz: -2.2, dy: 2.0, s: 2.50 },
+          { dx: -1.4, dz: -5.0, dy: 4.2, s: 2.35 },
+          { dx:  1.4, dz: -5.0, dy: 4.2, s: 2.35 },
         ];
         for (const sv of salvo) {
           const m = spawnUltimateGlbMesh(this.scene, _eff, (x || 0) + sv.dx, _cfg.y + sv.dy, _cfg.z + sv.dz, sv.s, null);
           if (m) {
             m.rotation.x = _cfg.pitch || -0.58;
-            this._activeUltGlbs.push({ mesh: m, life: 0, maxLife: Math.max(1.8, duration || 2.2), ..._cfg });
+            this._activeUltGlbs.push({ mesh: m, life: 0, maxLife: Math.max(1.9, duration || 2.3), ..._cfg });
           }
         }
-        this.spawnImpactRing(x || 0, 0.35, -14, 0xfacc15, 3.6);
+        this.spawnImpactRing(x || 0, 0.35, -12, 0xfacc15, 3.4);
+        this.spawnImpactRing((x || 0) - 2.4, 0.35, -16, 0xf97316, 2.8);
+        this.spawnImpactRing((x || 0) + 2.4, 0.35, -16, 0xf97316, 2.8);
       } else {
         const _uMesh = spawnUltimateGlbMesh(this.scene, _eff, x || 0, _cfg.y, _cfg.z, _cfg.s, null);
         if (_uMesh) {
@@ -2076,15 +2093,29 @@ export class Vfx3D {
       }
     } catch (_) {}
 
+    const effType = ({
+      cmd_01_tariq: 'orbital_missiles', cmd_02_lina: 'emp_dome', cmd_02_aegis: 'emp_dome',
+      cmd_03_saqr: 'railgun_beam', cmd_04_rakan: 'napalm_wave', cmd_05_valkyrie: 'chain_lightning',
+      cmd_06_kronos: 'time_dilation', cmd_07_omega: 'supernova_hole',
+    })[String(type || '')] || String(type || '');
+
     this.ultEffects.hole.visible = false;
     this.ultEffects.emp.visible = false;
     this.ultEffects.beamGrp.visible = false;
-    let node = this.ultEffects.beamGrp;
-    if (type === 'supernova_hole') { node = this.ultEffects.hole; node.position.set(0, 2.2, -14); }
-    else if (type === 'emp_dome') { node = this.ultEffects.emp; node.position.set(x, 0.22, z); }
-    else { this.ultEffects.beamMat.color.setHex(colorHex); node.position.set(0, 0, -14); }
-    node.visible = true;
-    this.activeUlt = { node, type, life: duration, maxLife: duration };
+    let node = null;
+    if (effType === 'supernova_hole') { node = this.ultEffects.hole; node.position.set(0, 2.2, -14); }
+    else if (effType === 'emp_dome') { node = this.ultEffects.emp; node.position.set(x, 0.22, z); }
+    else if (effType !== 'orbital_missiles' && effType !== 'railgun_beam' && effType !== 'napalm_wave') {
+      node = this.ultEffects.beamGrp;
+      this.ultEffects.beamMat.color.setHex(colorHex);
+      node.position.set(0, 0, -14);
+    }
+    if (node) {
+      node.visible = true;
+      this.activeUlt = { node, type: effType, life: duration, maxLife: duration };
+    } else {
+      this.activeUlt = null;
+    }
   }
 
   update(dt, enemies, boss, timeSlowFactor = 1.0, worldSpeed = 28) {
