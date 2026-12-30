@@ -569,6 +569,25 @@ export class Road3D {
       this.group.add(g);
       this.gantries.push(g);
     }
+    // v5.9.5: Hide low overhead gantries/crossbeams cleanly in FPV (camMode === 2)
+    this._applyFpvOverheadVisibility = (mode) => {
+      const hideOverhead = Number(mode) === 2;
+      if (this.gantries) for (const gx of this.gantries) gx.visible = !hideOverhead;
+      if (this.group) {
+        this.group.traverse((obj) => {
+          if (!obj.isMesh || !obj.geometry) return;
+          if (obj === this.roadMesh || obj === this.flankMesh) return;
+          const gp = obj.geometry.parameters;
+          if (gp && gp.width >= 6.5 && gp.height <= 3.5 && obj.position.y >= 3.2 && Math.abs(obj.position.x) < 2.2) {
+            obj.visible = !hideOverhead;
+          }
+        });
+      }
+    };
+    try {
+      this._applyFpvOverheadVisibility(Number(localStorage.getItem('ie_cam_mode_v1') || 0));
+      window.addEventListener('ie:cam-mode-changed', (ev) => this._applyFpvOverheadVisibility(ev?.detail?.mode ?? 0));
+    } catch (_) {}
   }
 
   _buildViaductStructure() {

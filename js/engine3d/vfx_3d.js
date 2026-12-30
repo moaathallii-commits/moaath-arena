@@ -11,7 +11,7 @@
  *  - Preserves 10 HD Overcharge Warheads (.webp) & 6 High-Contrast Enemy/Boss Projectiles (.webp)!
  */
 import { THREE, getSoftGlowTexture } from './three_bridge.js';
-import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, applyProjGlbVisual, tickProjGlbShaders, spawnUltimateGlbMesh, getProjSpec } from './proj_glb_bank.js';
+import { preloadProjectileGlbs, resolveFriendlyProjGlbKey, resolveOverchargeGlbKey, resolveEnemyProjGlbKey, mountPooledProjGlb, applyProjGlbVisual, tickProjGlbShaders, spawnUltimateGlbMesh, getProjSpec, resolveBeamFlameEvo } from './proj_glb_bank.js';
 
 const AAA_PROJ_SPRITE_PATHS = Object.freeze({
   oc_myth_01_neon_twin: 'assets/vfx/mythic/oc_myth_01_neon_twin.webp',
@@ -874,18 +874,36 @@ export class Vfx3D {
     const flameGeoV = new THREE.PlaneGeometry(1.24, 2.35);
     flameGeoV.rotateX(-Math.PI / 2);
     flameGeoV.rotateZ(Math.PI / 2);
+    const flameDarkGeo = new THREE.PlaneGeometry(0.86, 1.85);
+    flameDarkGeo.rotateX(-Math.PI / 2);
+    const flameDarkGeoV = new THREE.PlaneGeometry(0.86, 1.85);
+    flameDarkGeoV.rotateX(-Math.PI / 2);
+    flameDarkGeoV.rotateZ(Math.PI / 2);
     for (let i = 0; i < 60; i++) {
       const mat = new THREE.MeshBasicMaterial({
         map: this.flameTex, color: 0xfef08a, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
+      const darkMat = new THREE.MeshBasicMaterial({
+        map: this.flameTex, color: 0x090412, transparent: true, opacity: 0,
+        blending: THREE.NormalBlending, side: THREE.DoubleSide, depthWrite: false
+      });
+      const outerGrp = new THREE.Group();
+      outerGrp.add(new THREE.Mesh(flameGeo, mat), new THREE.Mesh(flameGeoV, mat));
+      const darkGrp = new THREE.Group();
+      const d1 = new THREE.Mesh(flameDarkGeo, darkMat);
+      const d2 = new THREE.Mesh(flameDarkGeoV, darkMat);
+      d1.renderOrder = 16; d2.renderOrder = 16;
+      darkGrp.add(d1, d2);
+      darkGrp.visible = false;
       const m = new THREE.Group();
-      m.add(new THREE.Mesh(flameGeo, mat), new THREE.Mesh(flameGeoV, mat));
+      m.add(outerGrp, darkGrp);
       m.visible = false;
       this.group.add(m);
       this._flamesPool.push({
-        mesh: m, mat, active: false,
+        mesh: m, mat, darkMat, darkGrp, active: false,
         x: 0, y: 0, z: 0, vx: 0, vz: 0,
+        evoRank: 0, era: 0, darkCore: false, colA: 0xf97316, colB: 0xfef08a,
         life: 0, maxLife: 0.55, startScale: 0.65, endScale: 2.6,
         damage: 0, hitIds: new Set()
       });
@@ -1462,40 +1480,61 @@ export class Vfx3D {
     for (const lb of this._playerLasers) lb.usedThisFrame = false;
   }
 
-  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.68, hitTarget = false }) {
+  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.68, hitTarget = false, evoRank = 0, element = 'laser' }) {
     const safeX = Number.isFinite(x) ? x : 0;
     const safeY = Number.isFinite(y) ? y : 1.0;
     const safeZ = Number.isFinite(z) ? z : 0.4;
     const safeEndZ = Number.isFinite(endZ) ? endZ : -14.0;
     const safeW = Number.isFinite(width) ? width : 0.68;
-    width = Math.max(0.46, Math.min(1.28, safeW * 1.04));
+    const evo = resolveBeamFlameEvo(element, colorHex, evoRank);
+    width = Math.max(0.46, Math.min(1.42, safeW * evo.widthMult));
     const lb = this._playerLasers[slotIdx % this._playerLasers.length];
     if (!lb) return;
     lb.usedThisFrame = true;
     const len = Math.max(0.8, safeZ - safeEndZ);
     const midZ = (safeZ + safeEndZ) * 0.5;
-    const pulse = 0.90 + Math.sin(performance.now() * 0.048 + slotIdx * 1.9) * 0.14;
+    const pulse = 0.90 + Math.sin(performance.now() * (0.048 + evo.rank * 0.0012) + slotIdx * 1.9) * (0.14 + evo.era * 0.025);
 
-    lb.sheathMat.color.setHex(colorHex);
-    if (lb.innerMat) lb.innerMat.color.setHex(colorHex);
-    lb.hitMat.color.setHex(colorHex);
-    lb.originMat.color.setHex(colorHex);
-    if (lb.coreMat) lb.coreMat.color.setHex(0xffffff);
+    if (evo.darkCore) {
+      // Era 3 (EVO 21-30) & Peaks 10/20: BLACK-CORE SINGULARITY LASER!
+      lb.sheathMat.color.setHex(evo.colB);
+      lb.sheathMat.opacity = 0.92;
+      if (lb.innerMat) { lb.innerMat.color.setHex(evo.colA); lb.innerMat.opacity = 0.86; }
+      if (lb.coreMat) { lb.coreMat.color.setHex(0x06020d); lb.coreMat.opacity = 0.98; }
+      lb.originMat.color.setHex(evo.colA);
+      lb.hitMat.color.setHex(evo.colB);
+    } else if (evo.era >= 2) {
+      // Era 2 (EVO 11-19): Dual-Tone Tempest Laser (contrasting outer/inner plasma!)
+      lb.sheathMat.color.setHex(evo.colB);
+      lb.sheathMat.opacity = 0.92;
+      if (lb.innerMat) { lb.innerMat.color.setHex(evo.colA); lb.innerMat.opacity = 0.80; }
+      if (lb.coreMat) { lb.coreMat.color.setHex(0xffffff); lb.coreMat.opacity = 0.98; }
+      lb.originMat.color.setHex(evo.colA);
+      lb.hitMat.color.setHex(evo.colB);
+    } else {
+      // EVO 0 (native) & Era 1 (EVO 1-9 Anti-Adjacency hue shifts)
+      lb.sheathMat.color.setHex(evo.colA);
+      lb.sheathMat.opacity = 0.90;
+      if (lb.innerMat) { lb.innerMat.color.setHex(evo.colA); lb.innerMat.opacity = 0.74; }
+      if (lb.coreMat) { lb.coreMat.color.setHex(0xffffff); lb.coreMat.opacity = 0.98; }
+      lb.originMat.color.setHex(evo.colA);
+      lb.hitMat.color.setHex(evo.colA);
+    }
 
     lb.beamGrp.position.set(safeX, safeY, midZ);
     lb.beamGrp.scale.set(width * pulse, width * pulse, len);
 
     lb.originFlare.position.set(safeX, safeY, safeZ - 0.12);
-    lb.originFlare.scale.setScalar(width * 1.25 * pulse);
+    lb.originFlare.scale.setScalar(width * (1.20 + evo.era * 0.12) * pulse);
 
     lb.hitFlare.visible = hitTarget;
     lb.hitCore.visible = hitTarget;
     if (hitTarget) {
       lb.hitFlare.position.set(safeX, safeY, safeEndZ + 0.12);
-      lb.hitFlare.scale.setScalar(width * 1.85 * pulse);
-      lb.hitFlare.rotation.y += 0.28;
+      lb.hitFlare.scale.setScalar(width * (1.75 + evo.era * 0.18) * pulse);
+      lb.hitFlare.rotation.y += 0.28 + evo.era * 0.08;
       lb.hitCore.position.set(safeX, safeY, safeEndZ + 0.12);
-      lb.hitCore.scale.setScalar(0.85 * pulse);
+      lb.hitCore.scale.setScalar((0.82 + evo.era * 0.10) * pulse);
     }
     lb.root.visible = true;
   }
@@ -1509,23 +1548,33 @@ export class Vfx3D {
   /**
    * Spawns a Live Volumetric Flamethrower Puff (yellow -> orange -> red -> dark smoke!)
    */
-  spawnFlamePuff({ x, y, z, vx = 0, vz = -24, damage = 14, maxLife = 0.58, endScale = 2.45 }) {
+  spawnFlamePuff({ x, y, z, vx = 0, vz = -24, damage = 14, maxLife = 0.58, endScale = 2.45, evoRank = 0, colorHex = 0xf97316 }) {
     const slot = this._flamesPool.find((f) => !f.active);
     if (!slot) return null;
+    const evo = resolveBeamFlameEvo('fire', colorHex, evoRank);
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
-    slot.vx = vx + (Math.random() - 0.5) * 2.2;
+    slot.vx = vx + (Math.random() - 0.5) * 1.9;
     slot.vz = vz;
     slot.life = maxLife;
     slot.maxLife = maxLife;
-    slot.startScale = 0.96;
-    slot.endScale = endScale;
+    slot.evoRank = evo.rank;
+    slot.era = evo.era;
+    slot.darkCore = evo.darkCore;
+    slot.colA = evo.colA;
+    slot.colB = evo.colB;
+    slot.startScale = 0.88 * Math.min(1.18, evo.scaleMult);
+    slot.endScale = Math.min(3.5, endScale * Math.min(1.22, evo.scaleMult));
     slot.damage = damage;
     slot.hitIds.clear();
-    slot.mat.color.setHex(0xfef08a);
-    slot.mat.opacity = 0.95;
+    slot.mat.color.setHex(evo.rank === 0 ? 0xfff7ed : evo.colA);
+    slot.mat.opacity = 0.78;
+    if (slot.darkGrp && slot.darkMat) {
+      slot.darkGrp.visible = evo.darkCore;
+      slot.darkMat.opacity = evo.darkCore ? 0.90 : 0;
+    }
     slot.mesh.position.set(x, y, z);
-    slot.mesh.rotation.set(0, Math.atan2(-slot.vx, -slot.vz) + (Math.random() - 0.5) * 0.22, 0);
+    slot.mesh.rotation.set(0, Math.atan2(-slot.vx, -slot.vz) + (Math.random() - 0.5) * 0.20, 0);
     slot.mesh.scale.setScalar(slot.startScale);
     slot.mesh.visible = true;
     return slot;
@@ -2437,22 +2486,36 @@ export class Vfx3D {
       }
     }
 
-    // Update Live Volumetric Flamethrower Puffs!
+    // Update Live Volumetric Flamethrower Puffs (v5.9.5: 30-Stage Elemental + Black-Flame Core, bloom-safe!)
     for (const fl of this._flamesPool) {
       if (!fl.active) continue;
       fl.life -= dt;
       const t = 1 - Math.max(0, fl.life / fl.maxLife);
       fl.x += fl.vx * dt;
       fl.z += fl.vz * dt;
-      fl.mesh.position.set(fl.x, fl.y + t * 0.25, fl.z);
-      fl.mesh.rotation.y += Math.sin(fl.life * 22) * 0.6 * dt;
+      fl.mesh.position.set(fl.x, fl.y + t * 0.22, fl.z);
+      fl.mesh.rotation.y += Math.sin(fl.life * 22) * 0.55 * dt;
       const sc = fl.startScale + (fl.endScale - fl.startScale) * t;
       fl.mesh.scale.setScalar(sc);
-      if (t < 0.26) fl.mat.color.setHex(0xfff7ed);
-      else if (t < 0.58) fl.mat.color.setHex(0xfb923c);
-      else if (t < 0.84) fl.mat.color.setHex(0xef4444);
-      else fl.mat.color.setHex(0x991b1b);
-      fl.mat.opacity = Math.max(0, (1 - t * 0.88) * 0.98);
+      if (fl.evoRank > 0) {
+        if (fl.darkCore) {
+          fl.mat.color.setHex(t < 0.48 ? fl.colA : fl.colB);
+          fl.mat.opacity = Math.max(0, (1 - t * 0.90) * 0.72);
+          if (fl.darkMat) fl.darkMat.opacity = Math.max(0, (1 - t * 0.95) * 0.92);
+        } else if (fl.era >= 2) {
+          fl.mat.color.setHex(t < 0.45 ? fl.colA : fl.colB);
+          fl.mat.opacity = Math.max(0, (1 - t * 0.90) * 0.74);
+        } else {
+          fl.mat.color.setHex(t < 0.22 ? 0xffffff : fl.colA);
+          fl.mat.opacity = Math.max(0, (1 - t * 0.90) * 0.76);
+        }
+      } else {
+        if (t < 0.26) fl.mat.color.setHex(0xfff7ed);
+        else if (t < 0.58) fl.mat.color.setHex(0xfb923c);
+        else if (t < 0.84) fl.mat.color.setHex(0xef4444);
+        else fl.mat.color.setHex(0x991b1b);
+        fl.mat.opacity = Math.max(0, (1 - t * 0.88) * 0.80);
+      }
       if (fl.life <= 0) { fl.active = false; fl.mesh.visible = false; }
     }
 

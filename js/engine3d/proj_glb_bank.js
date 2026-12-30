@@ -385,7 +385,36 @@ export function isProjGlbReady(rawKey) {
   return Boolean(resolved && _templates.has(resolved));
 }
 
-const SHOCKWAVE_KEYS = new Set(['proj_07_sonic_wave', 'oc_08_sonic', 'oc_vip_10_sonic_throne']);
+const SHOCKWAVE_KEYS = new Set([
+  'proj_07_sonic_wave', 'p3d_08_sonic_wave',
+  'oc_08_sonic', 'oc_std_07_emp_shield', 'oc_std_12_locomotive', 'oc_vip_10_sonic_throne'
+]);
+
+/**
+ * v5.9.5: Unified 30-Stage Anti-Adjacency Visual Evolution for Continuous Lasers & Live Flamethrowers!
+ * Era 0 (Lv.1-4): Native weapon color
+ * Era 1 (EVO 1-9): 10-hue Anti-Adjacency cycle + growth
+ * Era 2 (EVO 11-19): Dual-Tone Tempest (colA inner + contrasting colB outer)
+ * Era 3 (EVO 21-30) & Peaks 10/20: Pitch-Black Core + Vivid Neon Rim!
+ */
+export function resolveBeamFlameEvo(el = 'plasma', baseColHex = 0xf43f5e, evoRank = 0) {
+  const rank = Math.min(30, Math.max(0, Math.floor(Number(evoRank) || 0)));
+  const normEl = (el === 'incendiary' || el === 'flame') ? 'fire'
+    : (el === 'bio_acid' ? 'acid' : (el === 'laser' ? 'plasma' : (ELEMENT_EVO_PALETTES[el] ? el : 'plasma')));
+  const pal = ELEMENT_EVO_PALETTES[normEl] || ELEMENT_EVO_PALETTES.plasma;
+  const era = rank === 0 ? 0 : (rank <= 10 ? 1 : (rank <= 20 ? 2 : 3));
+  const palIdx = rank === 0 ? 0 : ((((rank - 1) % 10) + (era - 1) * 3) % pal.length);
+  const secIdx = (palIdx + 4) % pal.length;
+  const darkCore = (rank > 0 && rank % 10 === 0) || era >= 3;
+  const colA = rank === 0 ? (baseColHex || pal[0]) : pal[palIdx];
+  const colB = rank === 0 ? 0xffffff : pal[secIdx];
+  return {
+    rank, era, darkCore, isInfiniteMax: rank >= 30,
+    colA, colB,
+    widthMult: 1.0 + Math.min(0.48, rank * 0.016),
+    scaleMult: 1.0 + Math.min(0.42, rank * 0.014)
+  };
+}
 const EL_STYLE_ID = Object.freeze({ fire: 0.0, cryo: 1.0, acid: 2.0, volt: 3.0, plasma: 4.0, void: 5.0, ballistic: 6.0 });
 
 // Shared O(1) animation clock for ALL AAA GLSL projectile envelopes & shockwaves
@@ -624,7 +653,7 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   }
 
   const ud = rig.userData;
-  const avgS = Math.max(0.68, (sx + sy + sz) / 3);
+  const avgS = Math.max(0.68, Math.min(1.48, (sx + sy + sz) / 3)); // v5.9.5: prevents Lv.150 Mythic glare blowout
   const isShock = !isEnemy && SHOCKWAVE_KEYS.has(glbKey);
   ud.isEnemy = Boolean(isEnemy);
   ud.isShock = isShock;

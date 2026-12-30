@@ -400,48 +400,47 @@ class ModelLoader3D {
         wpn_side_siege_vip_02: -Math.PI * 0.99,
         wpn_side_siege_leg_01: -Math.PI * 0.78,
         drn_siege_01: -Math.PI * 0.99,
-        drn_siege_02: Math.PI * 0.25,       // v5.9.4: Isometric -> straight forward (-Z)
-        drn_siege_vip_01: Math.PI * 0.25,   // v5.9.4: Isometric -> straight forward (-Z)
+        drn_siege_02: Math.PI * 0.45,       // v5.9.5: Exact +81 deg -> dead-straight forward (-Z)
+        drn_siege_vip_01: Math.PI * 0.45,   // v5.9.5: Exact +81 deg -> dead-straight forward (-Z)
         drn_siege_vip_02: -Math.PI * 0.99,  // Symmetric black-hole core
-        drn_siege_leg_01: Math.PI * 0.25    // v5.9.4: Isometric -> straight forward (-Z)
+        drn_siege_leg_01: Math.PI * 0.45    // v5.9.5: Exact +81 deg -> dead-straight forward (-Z)
       };
-      // v5.9.4: Frame-by-frame audited forward (-Z) yaw for ALL directional & winged drones!
+      // v5.9.5: Mathematically verified dead-straight (-Z) yaw for ALL 41 drones!
       const DRONE_YAW_MAP = {
-        // STD isometric directional drones (raw +X/-Z -> +45 deg aligns nose dead-straight -Z)
-        drn_std_04: Math.PI * 0.25,
-        drn_std_07: Math.PI * 0.25,
-        drn_std_09: Math.PI * 0.25,
-        drn_std_10: Math.PI * 0.25,
-        drn_std_11: Math.PI * 0.25,
-        drn_std_12: Math.PI * 0.25,
-        drn_std_13: Math.PI * 0.25,
-        drn_std_14: Math.PI * 0.25,
-        drn_std_15: Math.PI * 0.25,
+        // STD isometric directional drones (+81 deg aligns nose dead-straight -Z)
+        drn_std_04: Math.PI * 0.45,
+        drn_std_07: Math.PI * 0.45,
+        drn_std_09: Math.PI * 0.45,
+        drn_std_10: Math.PI * 0.45,
+        drn_std_11: Math.PI * 0.45,
+        drn_std_12: Math.PI * 0.45,
+        drn_std_13: Math.PI * 0.45,
+        drn_std_14: Math.PI * 0.45,
+        drn_std_15: Math.PI * 0.45,
         // VIP isometric fighter drones (all 10)
-        drn_vip_01: Math.PI * 0.25,
-        drn_vip_02: Math.PI * 0.25,
-        drn_vip_03: Math.PI * 0.25,
-        drn_vip_04: Math.PI * 0.25,
-        drn_vip_05: Math.PI * 0.25,
-        drn_vip_06: Math.PI * 0.25,
-        drn_vip_07: Math.PI * 0.25,
-        drn_vip_08: Math.PI * 0.25,
-        drn_vip_09: Math.PI * 0.25,
-        drn_vip_10: Math.PI * 0.25,
-        // Legendary drones (isometric = +pi/4, frontal winged = 0, symmetric orb = default pi)
-        drn_leg_01: Math.PI * 0.25,  // Sky Dragon
-        drn_leg_02: 0,               // Supernova Core (winged frontal -> face forward -Z)
-        drn_leg_03: Math.PI * 0.25,  // Omega Guardian
-        drn_leg_04: 0,               // Thunder Angel (winged frontal -> face forward -Z)
-        drn_leg_06: Math.PI * 0.25,  // Immortal Drone
+        drn_vip_01: Math.PI * 0.45,
+        drn_vip_02: Math.PI * 0.45,
+        drn_vip_03: Math.PI * 0.45,
+        drn_vip_04: Math.PI * 0.45,
+        drn_vip_05: Math.PI * 0.45,
+        drn_vip_06: Math.PI * 0.45,
+        drn_vip_07: Math.PI * 0.45,
+        drn_vip_08: Math.PI * 0.45,
+        drn_vip_09: Math.PI * 0.45,
+        drn_vip_10: Math.PI * 0.45,
+        // Legendary drones (isometric = +81 deg, frontal winged = 0 verified)
+        drn_leg_01: Math.PI * 0.45,  // Sky Dragon
+        drn_leg_02: 0,               // Supernova Core (winged frontal -> -Z)
+        drn_leg_03: Math.PI * 0.45,  // Omega Guardian
+        drn_leg_04: 0,               // Thunder Angel (winged frontal -> -Z)
+        drn_leg_06: Math.PI * 0.45,  // Immortal Drone
         // Mythic Sovereign drones
-        drn_myth_01: Math.PI * 0.25, // Twin Volt Drone
-        drn_myth_02: Math.PI * 0.25, // Frost Guardian Drone
-        drn_myth_03: Math.PI * 0.25, // Nebula Laser Drone (aligns nose with forward laser!)
-        drn_myth_04: 0,              // Twin Phoenix Drone (winged frontal -> face forward -Z)
-        drn_myth_05: Math.PI * 0.25  // Omega Sovereign Drone
+        drn_myth_01: Math.PI * 0.45, // Twin Volt Drone
+        drn_myth_02: Math.PI * 0.45, // Frost Guardian Drone
+        drn_myth_03: Math.PI * 0.45, // Nebula Laser Drone (aligns nose with forward laser!)
+        drn_myth_04: 0,              // Twin Phoenix Drone (winged frontal -> -Z verified!)
+        drn_myth_05: Math.PI * 0.45  // Omega Sovereign Drone
       };
-      // v5.9.4: Level flight pitch & hover polish for Legendary Drones
       const DRONE_TUNE_MAP = {
         drn_leg_02: { pitchX: 0.08, scaleMult: 0.88, yOff: 0.20 },
         drn_leg_03: { pitchX: 0.00, scaleMult: 0.88, yOff: 0.20 },

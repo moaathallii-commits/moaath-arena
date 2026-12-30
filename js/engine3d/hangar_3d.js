@@ -268,7 +268,7 @@ export class Hangar3D {
         if (!pill) {
           pill = document.createElement('div');
           pill.id = 'v552-glb-loading';
-          pill.style.cssText = 'position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.65);color:#e0f2fe;font-size:11px;font-weight:800;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.45);';
+          pill.style.cssText = 'position:absolute;bottom:42px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.65);color:#e0f2fe;font-size:11px;font-weight:800;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.45);';
           host.style.position = host.style.position || 'relative';
           host.appendChild(pill);
         }
@@ -385,12 +385,13 @@ export class Hangar3D {
     const col = kind === 'mega' ? '#38bdf8' : (kind === 'crit' ? '#facc15' : (kind === 'burn' ? '#fb923c' : (kind === 'acid' ? '#4ade80' : (kind === 'volt' ? '#22d3ee' : '#f8fafc'))));
     const sz = kind === 'mega' ? 17 : (kind === 'crit' ? 14 : 11.5);
     const pre = kind === 'mega' ? '💥' : (kind === 'crit' ? '⚡' : '');
-    this.damageNums.push({
-      x: x + (Math.random() - 0.5) * 1.18,
-      y: y + 0.5, z,
-      vy: 1.9, val, color: col, size: sz, pre,
+      const staggerIdx = this.damageNums.length % 3;
+      this.damageNums.push({
+        x: x + (staggerIdx - 1) * 0.68 + (Math.random() - 0.5) * 0.35,
+        y: y + 0.48 + staggerIdx * 0.36, z,
+        vy: 2.15, val, color: col, size: sz, pre,
         kind, ts: now,
-        life: 0.60, maxLife: 0.60
+        life: 0.58, maxLife: 0.58
       });
   }
 
@@ -651,7 +652,7 @@ export class Hangar3D {
       if (this.laserTickCd <= 0) { this.laserTickCd = 0.14; dealLaserTick = true; }
       let nextLaserSlot = 0;
 
-      const castHangarLaser = (wx, wy, wz, colorHex, width, tickDmg) => {
+      const castHangarLaser = (wx, wy, wz, colorHex, width, tickDmg, evoRank = 0, element = 'laser') => {
         let hitZ = -10.5;
         let hitTg = null;
         for (const tg of this.holoTargets) {
@@ -661,7 +662,9 @@ export class Hangar3D {
             hitTg = tg;
           }
         }
-        this.vfx.setContinuousLaser(nextLaserSlot++, { x: wx, y: wy, z: wz, endZ: hitZ, colorHex, width, hitTarget: Boolean(hitTg) });
+        this.vfx.setContinuousLaser(nextLaserSlot++, {
+          x: wx, y: wy, z: wz, endZ: hitZ, colorHex, width, hitTarget: Boolean(hitTg), evoRank, element
+        });
         if (hitTg && dealLaserTick) {
           hitTg.hp -= 16;
           hitTg.hitFlash = 0.055;
@@ -677,7 +680,8 @@ export class Hangar3D {
         }
       };
 
-      if (this._preloadingSwap) return;
+      // v5.9.5: NEVER return early from _loop() during swap (keeps canvas rendering & flushes overlay cleanly!)
+      if (!this._preloadingSwap) {
     const pri = this.loadout?.primary;
       if (pri && allowPri) {
         const pStats = getWeaponCombatStats(pri, this.loadout.primaryLv);
@@ -698,29 +702,33 @@ export class Hangar3D {
 
         const pEvo = pStats.evo || getEvolutionTier(this.loadout.primaryLv);
         if (activeMode === 'laser') {
-          const beamOffs = pEvo.laserStreams >= 3 ? [-0.50, 0, 0.50] : (pEvo.laserStreams === 2 ? [-0.30, 0.30] : [0]);
+          const priRank = pEvo.evoRank || 0;
+          const beamOffs = priRank >= 20 ? [-0.46, 0, 0.46] : (priRank >= 10 ? [-0.28, 0.28] : [0]);
           const isVoidLaser = pri.id === 'wpn_pri_leg_04';
-          const bw = (isVoidLaser ? 0.96 : (pri.tier === 'leg' ? 0.72 : (pri.tier === 'vip' ? 0.62 : 0.48))) * (1 + Math.min(4, pEvo.stage - 1) * 0.08);
+          const bw = (isVoidLaser ? 0.88 : (pri.tier === 'leg' ? 0.70 : (pri.tier === 'vip' ? 0.62 : 0.54))) * (1 + Math.min(0.35, priRank * 0.012));
           const tickD = Math.max(4, Math.round((pStats.dps * 0.14) / beamOffs.length));
-          // Always preserve signature laser hue (Emerald #10b981, Black Hole #9333ea, Crimson #f43f5e)!
-          for (const ox of beamOffs) {
-            castHangarLaser(swayX + ox, turretY + 0.04, 1.4 + this.rig.turretBaseZ - 1.25, colHex, bw, tickD);
-          }
-      } else if (activeMode === 'flame') {
-        this.priCd -= dt;
-        if (this.priCd <= 0) {
-          this.priCd = 1 / 20.0;
-          const jets = prof.wideFlame ? [-0.48, 0, 0.48] : [-0.22, 0, 0.22];
-          const puffD = Math.max(4, Math.round(pStats.dps / 20.0 / Math.pow(jets.length, 0.85)));
           const tz = Number.isFinite(this.rig.turretBaseZ) ? this.rig.turretBaseZ : 0;
-          for (const ox of jets) {
-            this.vfx.spawnFlamePuff({
-              x: swayX + ox, y: turretY + 0.18, z: 1.4 + tz - 1.05,
-              vx: ox * 1.9, vz: -14.8, damage: puffD,
-              maxLife: 0.82, endScale: prof.wideFlame ? 3.6 : 3.05
-            });
+          const laserEl = isVoidLaser ? 'void' : 'plasma';
+          for (const ox of beamOffs) {
+            castHangarLaser(swayX + ox, turretY + 0.08, 1.4 + tz - 1.25, colHex, bw, tickD, priRank, laserEl);
           }
-        }
+        } else if (activeMode === 'flame') {
+          this.priCd -= dt;
+          if (this.priCd <= 0) {
+            this.priCd = 1 / 20.0;
+            const priRank = pEvo.evoRank || 0;
+            const jets = (prof.wideFlame || priRank >= 15) ? [-0.46, 0, 0.46] : [-0.20, 0, 0.20];
+            const puffD = Math.max(4, Math.round(pStats.dps / 20.0 / Math.pow(jets.length, 0.85)));
+            const tz = Number.isFinite(this.rig.turretBaseZ) ? this.rig.turretBaseZ : 0;
+            for (const ox of jets) {
+              this.vfx.spawnFlamePuff({
+                x: swayX + ox, y: turretY + 0.18, z: 1.4 + tz - 1.05,
+                vx: ox * 1.9, vz: -15.2, damage: puffD,
+                maxLife: 0.84, endScale: prof.wideFlame ? 3.2 : 2.85,
+                evoRank: priRank, colorHex: colHex
+              });
+            }
+          }
         } else {
           this.priCd -= dt;
           if (this.priCd <= 0) {
@@ -767,9 +775,9 @@ export class Hangar3D {
             const mythSpreads = (pri?.tier === 'mythic' && mythRank >= 1)
               ? (mythRank >= 4 ? [-0.20, 0, 0.20] : (mythRank >= 2 ? [-0.11, 0.11] : [-0.07, 0.07]))
               : spreads;
-            const mythScaleUse = pri?.tier === 'mythic'
-              ? Math.min(2.15, 1.32 * (pEvo.scaleMult || 1) * (1 + Math.min(10, mythRank) * 0.032))
-              : (isPhoenixPri ? 1.52 : (pri?.isSiege ? Math.min(1.68, pStats.projScale * 1.12) : Math.min(1.36, pStats.projScale * 0.96)));
+        const mythScaleUse = pri?.tier === 'mythic'
+          ? Math.min(1.38, 1.08 * (1 + Math.min(30, mythRank) * 0.009))
+          : (isPhoenixPri ? 1.38 : (pri?.isSiege ? Math.min(1.48, pStats.projScale * 1.06) : Math.min(1.30, pStats.projScale * 0.96)));
             mythSpreads.forEach((ang, sIdx) => {
                 this.vfx.spawnFriendlyBolt({
                   x: wx + (pri?.tier === 'mythic' && mythRank >= 1 ? ang * 1.8 : 0), y: wy, z: wz, vx: Math.sin(ang) * 7.5, vz: -spd,
@@ -792,21 +800,28 @@ export class Hangar3D {
         const sStats = getWeaponCombatStats(side, this.loadout.sideLv);
         const sProf = sStats.profile;
         const colHex = parseInt(sProf.col.replace('#', ''), 16);
-      if (sProf.mode === 'laser') {
-        const sEvoL = sStats.evo || getEvolutionTier(this.loadout.sideLv);
-        const sColL = colHex;
-        const sBw = 0.62 * (1 + Math.min(6, sEvoL.evoRank || 0) * 0.08);
-        const tickD = Math.max(4, Math.round((sStats.dps * 0.14) / 2));
-        for (const pt of this.rig.sideLocalPts) {
-          castHangarLaser(swayX + pt.x, pt.y + 0.28, 1.4 + pt.z, sColL, sBw, tickD);
-        }
+        if (sProf.mode === 'laser') {
+          const sEvoL = sStats.evo || getEvolutionTier(this.loadout.sideLv);
+          const sRank = sEvoL.evoRank || 0;
+          const sBw = 0.62 * (1 + Math.min(0.36, sRank * 0.012));
+          const tickD = Math.max(4, Math.round((sStats.dps * 0.14) / 2));
+          for (const pt of this.rig.sideLocalPts) {
+            castHangarLaser(swayX + pt.x, pt.y + 0.28, 1.4 + pt.z, colHex, sBw, tickD, sRank, sProf.fam || 'plasma');
+          }
         } else if (sProf.mode === 'flame') {
           this.sideCd -= dt;
           if (this.sideCd <= 0) {
-            this.sideCd = 1 / 14.0;
-            const puffD = Math.max(4, Math.round(sStats.dps / 28));
+            this.sideCd = 1 / 20.0;
+            const sEvoF = sStats.evo || getEvolutionTier(this.loadout.sideLv);
+            const sRankF = sEvoF.evoRank || 0;
+            const puffD = Math.max(4, Math.round(sStats.dps / 36));
             for (const pt of this.rig.sideLocalPts) {
-              this.vfx.spawnFlamePuff({ x: swayX + pt.x, y: pt.y, z: 1.4 + pt.z - 0.3, vz: -13.5, damage: puffD, maxLife: 0.76, endScale: 2.45 });
+              this.vfx.spawnFlamePuff({
+                x: swayX + pt.x, y: pt.y + 0.14, z: 1.4 + pt.z - 0.35,
+                vx: (pt.x > 0 ? 0.55 : -0.55), vz: -14.8,
+                damage: puffD, maxLife: 0.82, endScale: 2.95,
+                evoRank: sRankF, colorHex: colHex
+              });
             }
           }
         } else {
@@ -845,11 +860,11 @@ export class Hangar3D {
         const colHex = parseInt(dProf.col.replace('#', ''), 16);
         const dp = this.rig.droneGroup.position;
         const wx = swayX + dp.x, wy = dp.y, wz = 1.4 + dp.z - 0.55;
-      if (dProf.mode === 'laser') {
-        const dEvoL = dStats.evo || getEvolutionTier(this.loadout.droneLv);
-        const dColL = colHex;
-        const dBw = 0.56 * (1 + Math.min(6, dEvoL.evoRank || 0) * 0.09);
-        castHangarLaser(wx, wy, wz, dColL, dBw, Math.max(4, Math.round(dStats.dps * 0.14)));
+        if (dProf.mode === 'laser') {
+          const dEvoL = dStats.evo || getEvolutionTier(this.loadout.droneLv);
+          const dRank = dEvoL.evoRank || 0;
+          const dBw = 0.56 * (1 + Math.min(0.36, dRank * 0.012));
+          castHangarLaser(wx, wy, wz, colHex, dBw, Math.max(4, Math.round(dStats.dps * 0.14)), dRank, dProf.fam || 'plasma');
         } else {
           this.droneCd -= dt;
           if (this.droneCd <= 0) {
@@ -873,8 +888,10 @@ export class Hangar3D {
       if (this.ocBeamTimer > 0) {
         this.ocBeamTimer -= dt;
         const ty = this.rig.turretGroup ? this.rig.turretGroup.position.y + 0.24 : 1.35;
-        castHangarLaser(swayX, ty, 1.4 + this.rig.turretBaseZ - 1.0, this.ocBeamCol, 1.25, 145);
+        const carRank = getEvolutionTier(this.loadout?.carLv || 1).evoRank;
+        castHangarLaser(swayX, ty, 1.4 + (this.rig.turretBaseZ || 0) - 1.0, this.ocBeamCol, 1.25, 145, carRank, 'plasma');
       }
+      } // End !this._preloadingSwap guard
 
       this.vfx.endLaserFrame();
 

@@ -3782,6 +3782,12 @@ export class Game3D {
         dy = 2.22 + Math.sin(tNow * 2.5) * 0.24;
         dz = Math.sin(tNow * 1.25) * 0.72 - 0.35;
       }
+      // v5.9.5: In FPV (camMode === 2), perch drone cleanly on upper-right wing so center crosshair stays 100% clear!
+      if (this.getCameraMode() === 2) {
+        dx = 2.48 + Math.sin(tNow * 1.4) * 0.16;
+        dy = 2.62 + Math.sin(tNow * 2.1) * 0.12;
+        dz = -1.15;
+      }
       this.playerRig.droneGroup.position.set(dx, dy, dz);
       if (this.playerRig.droneRig) animateDrone3D(this.playerRig.droneRig, dt, tNow);
     }
@@ -3928,11 +3934,13 @@ export class Game3D {
       hitEnemy.x += (wx - hitEnemy.x) * Math.min(1, 3.2 * dt);
     }
 
-    this.vfx.setContinuousLaser(slotIdx, {
-      x: wx, y: wy, z: wz, endZ: hitZ, colorHex,
-      width: width * (0.95 + (rampMult - 1) * 0.45),
-      hitTarget: hitAny
-    });
+      this.vfx.setContinuousLaser(slotIdx, {
+        x: wx, y: wy, z: wz, endZ: hitZ, colorHex,
+        width: width * (0.95 + (rampMult - 1) * 0.45),
+        hitTarget: hitAny,
+        evoRank: Number(prof?.evoRank || 0),
+        element: prof?.laserEl || prof?.fam || 'plasma'
+      });
 
     if (hitAny && dealTick) {
       const bossArmorMult = (this.loadout?.commander?.passive?.bossArmorDmgMult || 1.0) * (prof.armorBreak || 1.0);
@@ -4025,12 +4033,14 @@ export class Game3D {
       const pEvo = cStats.evo || getEvolutionTier(this.loadout.primaryLv);
       if (activeMode === 'laser') {
         const totalDps = cStats.dps * cmdDmgMult * rateMult;
-        const beamOffsets = pEvo.laserStreams >= 3 ? [-0.55, 0, 0.55] : (pEvo.laserStreams === 2 ? [-0.34, 0.34] : [0]);
+        const priRankL = pEvo.evoRank || 0;
+        const beamOffsets = priRankL >= 20 ? [-0.52, 0, 0.52] : (priRankL >= 10 ? [-0.32, 0.32] : [0]);
         const perDps = totalDps / beamOffsets.length;
-        const baseW = pri.tier === 'leg' ? 0.78 : (pri.tier === 'vip' ? 0.64 : 0.52);
-        const beamW = baseW * (1 + Math.min(4, pEvo.stage - 1) * 0.09);
+        const baseW = pri.tier === 'leg' ? 0.78 : (pri.tier === 'vip' ? 0.64 : 0.54);
+        const beamW = baseW * (1 + Math.min(0.36, priRankL * 0.012));
+        const priLaserEl = pri.id === 'wpn_pri_leg_04' ? 'void' : 'plasma';
         for (const ox of beamOffsets) {
-          this._castContinuousLaser(nextLaserSlot++, this.px + ox, turretY + 0.04, this.pz + this.playerRig.turretBaseZ - 1.25, (pEvo.projTintHex || colHex), beamW, perDps, dt, dealLaserTick, prof);
+          this._castContinuousLaser(nextLaserSlot++, this.px + ox, turretY + 0.04, this.pz + this.playerRig.turretBaseZ - 1.25, colHex, beamW, perDps, dt, dealLaserTick, { ...prof, evoRank: priRankL, laserEl: priLaserEl });
         }
         if (this.playerRig.muzzleLight) {
           this.playerRig.muzzleLight.color.setHex(colHex);
@@ -4046,13 +4056,15 @@ export class Game3D {
           const puffDmg = (cStats.dps * cmdDmgMult) / 9.5;
           const jetCnt = Math.max(prof.wideFlame ? 2 : 1, pEvo.flameJets);
           const jets = jetCnt >= 3 ? [-0.58, 0, 0.58] : (jetCnt === 2 ? [-0.42, 0.42] : [0]);
+          const priRankF = pEvo.evoRank || 0;
           for (const ox of jets) {
             this.vfx.spawnFlamePuff({
               x: this.px + ox, y: turretY + 0.15, z: this.pz + this.playerRig.turretBaseZ - 1.2,
               vx: ox * 4.8, vz: -24,
               damage: puffDmg / Math.pow(jets.length, 0.85),
-              maxLife: (prof.wideFlame ? 0.68 : 0.56) + (pEvo.stage - 1) * 0.03,
-              endScale: (prof.wideFlame ? 3.0 : 2.3) * Math.min(1.32, pEvo.scaleMult)
+              maxLife: (prof.wideFlame ? 0.74 : 0.62) + Math.min(0.24, priRankF * 0.008),
+              endScale: (prof.wideFlame ? 3.1 : 2.55) * Math.min(1.28, pEvo.scaleMult || 1),
+              evoRank: priRankF, colorHex: colHex
             });
           }
           audio.playShot(12, 'incendiary', 'stream', 0, '', 'flame');
@@ -4153,26 +4165,32 @@ export class Game3D {
       const sProf = sStats.profile;
       const colHex = parseInt(sProf.col.replace('#', ''), 16);
 
-      if (sProf.mode === 'laser') {
-        const sEvoL = sStats.evo || getEvolutionTier(this.loadout.sideLv);
-        const sColL = sEvoL.projTintHex || colHex;
-        const sBeamW = 0.44 * (1 + Math.min(5, sEvoL.evoRank || 0) * 0.08);
-        const perDps = (sStats.dps * rateMult) / this.playerRig.sideLocalPts.length;
-        for (const pt of this.playerRig.sideLocalPts) {
-          this._castContinuousLaser(nextLaserSlot++, this.px + pt.x, pt.y, this.pz + pt.z, sColL, sBeamW, perDps, dt, dealLaserTick, { ...sProf, _srcKind: 'side' });
-        }
-      } else if (sProf.mode === 'flame') {
-        this.sideCd -= dt;
-        if (this.sideCd <= 0) {
-          this.sideCd = 1 / (5.2 * rateMult);
-          const pDmg = (sStats.dps) / 15;
+        if (sProf.mode === 'laser') {
+          const sEvoL = sStats.evo || getEvolutionTier(this.loadout.sideLv);
+          const sRankL = sEvoL.evoRank || 0;
+          const sBeamW = 0.48 * (1 + Math.min(0.36, sRankL * 0.012));
+          const perDps = (sStats.dps * rateMult) / this.playerRig.sideLocalPts.length;
           for (const pt of this.playerRig.sideLocalPts) {
-            this.vfx.spawnFlamePuff({ x: this.px + pt.x, y: pt.y, z: this.pz + pt.z - 0.5, vz: -22, damage: pDmg, maxLife: 0.50, endScale: 2.0 });
+            this._castContinuousLaser(nextLaserSlot++, this.px + pt.x, pt.y + 0.22, this.pz + pt.z, colHex, sBeamW, perDps, dt, dealLaserTick, { ...sProf, evoRank: sRankL, laserEl: sProf.fam || 'plasma' });
           }
-        }
-      } else {
-        this.sideCd -= dt;
-        if (this.sideCd <= 0) {
+        } else if (sProf.mode === 'flame') {
+          this.sideCd -= dt;
+          if (this.sideCd <= 0) {
+            this.sideCd = 1 / (8.5 * rateMult);
+            const sEvoF = sStats.evo || getEvolutionTier(this.loadout.sideLv);
+            const sRankF = sEvoF.evoRank || 0;
+            const pDmg = (sStats.dps) / 22;
+            for (const pt of this.playerRig.sideLocalPts) {
+              this.vfx.spawnFlamePuff({
+                x: this.px + pt.x, y: pt.y + 0.12, z: this.pz + pt.z - 0.5,
+                vz: -23, damage: pDmg, maxLife: 0.62, endScale: 2.55,
+                evoRank: sRankF, colorHex: colHex
+              });
+            }
+          }
+        } else {
+          this.sideCd -= dt;
+          if (this.sideCd <= 0) {
           this.sideCd = side?.isSiege ? (sStats.siegeCooldown || side.siegeCooldown || 4.8) : (1 / Math.max(0.7, sStats.fireRate * rateMult));
           /* v520_side_recoil_kick */ (this._sideKickZ = Math.min(0.32, (this._sideKickZ || 0) + 0.16), audio.playSideShot(this.loadout?.side?.id, getWeaponProfile(this.loadout?.side)?.fam || this.loadout?.side?.vfxFamily || ''));
           this.playerRig.sideLocalPts.forEach((pt, idx) => {
