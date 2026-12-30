@@ -2125,6 +2125,25 @@ export class Vfx3D {
           const ex = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
           p.glbHolder.scale.set(p._glbBaseScale[0] * ex, p._glbBaseScale[1] * ex, p._glbBaseScale[2] * ex);
         }
+        if (p._glbEvoRig && p._glbEvoRig.visible) {
+          const er = p._glbEvoRig;
+          const ud = er.userData;
+          const esp = 2.6 + (ud.tierIdx || 1) * 0.18;
+          ud.ring1.rotation.z += esp * dt;
+          ud.ring1.rotation.x = 0.55 + Math.sin((p.age || 0) * 5.0) * 0.25;
+          if (ud.ring2.visible) {
+            ud.ring2.rotation.y -= esp * 1.25 * dt;
+            ud.ring2.rotation.x += esp * 0.65 * dt;
+          }
+          if (ud.orbitGrp.visible) {
+            ud.orbitGrp.rotation.z += esp * 1.45 * dt;
+            ud.orbitGrp.rotation.y += esp * 0.85 * dt;
+          }
+          if (p.expandRate > 0 && ud.baseAvgS) {
+            const ex2 = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
+            er.scale.setScalar(ud.baseAvgS * ex2);
+          }
+        }
       }
     }
 

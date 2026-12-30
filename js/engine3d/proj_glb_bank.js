@@ -126,6 +126,10 @@ export function resolveEvoVisualProfile(glbKey, evoMajor = 0, evoSub = 0, isEnem
   if (isEnemy) {
     return {
       glowHex: spec.col || pal[0],
+      secHex: spec.col || pal[0],
+      tierIdx: 0,
+      mj: 0,
+      sb: 0,
       minInt: spec.magma ? 0.24 : 0.20,
       maxInt: spec.magma ? 0.56 : 0.44,
       pulseSpeed: 5.5,
@@ -138,21 +142,26 @@ export function resolveEvoVisualProfile(glbKey, evoMajor = 0, evoSub = 0, isEnem
 
   const mj = Math.max(0, Math.min(4, Math.floor(Number(evoMajor) || 0)));
   const sb = Math.max(0, Math.min(4, Math.floor(Number(evoSub) || 0)));
-  // Shift index by (sub + major * 2) % 5 so consecutive 5-level tiers ALWAYS contrast!
+  const tierIdx = mj * 5 + sb; // 0 (Lv.1-4) .. 24 (Lv.125), steps cleanly every 5 levels
   const palIdx = (sb + mj * 2) % pal.length;
   const glowHex = pal[palIdx];
+  const secHex = pal[(palIdx + 2) % pal.length];
   const isTex = Boolean(spec.tex);
-  const texAtten = isTex ? 0.68 : 1.0;
+  const texAtten = isTex ? 0.86 : 1.0;
 
   return {
     glowHex,
-    minInt: (0.10 + mj * 0.040 + sb * 0.008) * texAtten,
-    maxInt: (0.34 + mj * 0.095 + sb * 0.018) * texAtten,
-    pulseSpeed: 4.6 + mj * 0.95 + sb * 0.22,
-    scaleMult: 1.0 + mj * 0.038 + sb * 0.007, // Disciplined max ~1.18x at Lv.125
-    spinMult: 1.0 + mj * 0.075 + sb * 0.015,  // Up to +36% rifling spin at Lv.125
-    metalness: spec.magma ? 0.20 : Math.min(0.46, 0.26 + mj * 0.045 + sb * 0.008),
-    roughness: spec.magma ? 0.48 : Math.max(0.24, 0.42 - mj * 0.038 - sb * 0.006),
+    secHex,
+    tierIdx,
+    mj,
+    sb,
+    minInt: (0.12 + tierIdx * 0.012) * texAtten,
+    maxInt: (0.38 + tierIdx * 0.026) * texAtten,
+    pulseSpeed: 4.5 + tierIdx * 0.24,
+    scaleMult: 1.0 + tierIdx * 0.018, // Monotonic +1.8% per 5 levels (~1.43x at Lv.125)
+    spinMult: 1.0 + tierIdx * 0.025,
+    metalness: spec.magma ? 0.20 : Math.min(0.52, 0.26 + tierIdx * 0.010),
+    roughness: spec.magma ? 0.48 : Math.max(0.20, 0.42 - tierIdx * 0.009),
   };
 }
 
@@ -336,6 +345,103 @@ export function preloadSpecificGlbKeys(keys = []) {
   }
 }
 
+export function isProjGlbReady(rawKey) {
+  if (!rawKey) return false;
+  const k = String(rawKey).trim();
+  const resolved = AVAILABLE_GLBS.has(k) ? k : (P3D_ALIAS[k] || ULT_GLB_MAP[k] || null);
+  return Boolean(resolved && _templates.has(resolved));
+}
+
+let _evoRingGeo1 = null;
+let _evoRingGeo2 = null;
+let _evoShardGeo = null;
+
+function _ensureEvoRigGeos() {
+  if (!_evoRingGeo1) _evoRingGeo1 = new THREE.TorusGeometry(0.62, 0.038, 8, 28);
+  if (!_evoRingGeo2) _evoRingGeo2 = new THREE.TorusGeometry(0.78, 0.028, 8, 28);
+  if (!_evoShardGeo) _evoShardGeo = new THREE.OctahedronGeometry(0.115, 0);
+}
+
+function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz) {
+  const tierIdx = evoProf?.tierIdx || 0;
+  const mj = evoProf?.mj || 0;
+  const sb = evoProf?.sb || 0;
+  if (isEnemy || tierIdx <= 0) {
+    if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
+    return;
+  }
+  _ensureEvoRigGeos();
+  let rig = slot._glbEvoRig;
+  if (!rig) {
+    rig = new THREE.Group();
+    const mat1 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const ring1 = new THREE.Mesh(_evoRingGeo1, mat1);
+    rig.add(ring1);
+
+    const mat2 = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const ring2 = new THREE.Mesh(_evoRingGeo2, mat2);
+    ring2.rotation.y = Math.PI * 0.5;
+    ring2.visible = false;
+    rig.add(ring2);
+
+    const orbitGrp = new THREE.Group();
+    const shards = [];
+    for (let i = 0; i < 4; i++) {
+      const sm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+      const sh = new THREE.Mesh(_evoShardGeo, sm);
+      sh.visible = false;
+      orbitGrp.add(sh);
+      shards.push(sh);
+    }
+    orbitGrp.visible = false;
+    rig.add(orbitGrp);
+
+    rig.userData = { ring1, mat1, ring2, mat2, orbitGrp, shards, tierIdx: 0, baseAvgS: 1 };
+    slot._glbEvoRig = rig;
+    slot.mesh.add(rig);
+  }
+
+  const ud = rig.userData;
+  const avgS = Math.max(0.55, (sx + sy + sz) / 3);
+  ud.tierIdx = tierIdx;
+  ud.baseAvgS = avgS;
+
+  // Ring 1: visible from Lv.5 (tierIdx >= 1), shifts color every 5 levels
+  ud.mat1.color.setHex(evoProf.glowHex || 0x38bdf8);
+  ud.mat1.opacity = Math.min(0.90, 0.46 + tierIdx * 0.020);
+  ud.ring1.scale.setScalar(0.86 + sb * 0.055 + mj * 0.035);
+  ud.ring1.visible = true;
+
+  // Ring 2: counter-rotating gyro ring from Lv.25 (mj >= 1)
+  ud.ring2.visible = mj >= 1;
+  if (mj >= 1) {
+    ud.mat2.color.setHex(evoProf.secHex || 0xfacc15);
+    ud.mat2.opacity = Math.min(0.82, 0.40 + mj * 0.10);
+    ud.ring2.scale.setScalar(0.92 + mj * 0.06);
+  }
+
+  // Orbiting energy crystals: 2 at Lv.50 (mj=2), 3 at Lv.75 (mj=3), 4 at Lv.100+ (mj=4)
+  const shardCount = mj >= 4 ? 4 : (mj === 3 ? 3 : (mj === 2 ? 2 : 0));
+  ud.orbitGrp.visible = shardCount > 0;
+  for (let i = 0; i < ud.shards.length; i++) {
+    const sh = ud.shards[i];
+    if (i < shardCount) {
+      const ang = (i / shardCount) * Math.PI * 2;
+      const rad = 0.86 + mj * 0.04;
+      sh.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, 0);
+      sh.scale.setScalar(0.85 + mj * 0.10);
+      sh.material.color.setHex(mj >= 4 && i % 2 === 0 ? 0xfef08a : (i % 2 === 0 ? evoProf.glowHex : evoProf.secHex));
+      sh.visible = true;
+    } else {
+      sh.visible = false;
+    }
+  }
+
+  rig.scale.setScalar(avgS);
+  rig.rotation.set(0, 0, 0);
+  rig.visible = true;
+}
+
 export function preloadProjectileGlbs() {
   if (_preloadStarted) return;
   _preloadStarted = true;
@@ -396,6 +502,7 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   const tpl = _templates.get(glbKey);
   if (!tpl) {
     if (slot.glbHolder) slot.glbHolder.visible = false;
+    if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
     slot._usingGlb = false;
     return false;
   }
@@ -466,6 +573,7 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   slot.glbHolder.rotation.set(0, 0, 0);
   slot.glbHolder.position.set(0, 0, 0);
   slot.glbHolder.visible = true;
+  _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz);
 
   slot._glbKey = glbKey;
   slot._glbMotion = spec.m || 'fixed';

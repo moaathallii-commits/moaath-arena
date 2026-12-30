@@ -5,7 +5,7 @@
  *  - Exact Garage Live-Fire Camera showing the ENTIRE car + exhausts + 3 holographic targets
  *  - Clean GPU material disposal on every car switch + WebGL context-loss guard
  */
-import { preloadSpecificGlbKeys, preloadProjectileGlbs } from './proj_glb_bank.js';
+import { preloadSpecificGlbKeys, preloadProjectileGlbs, isProjGlbReady } from './proj_glb_bank.js';
 import { THREE, getGfxPreset, applyStudioEnvMap, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { modelLoader } from './model_loader.js';
 import { buildPlayerRig3D, animateDrone3D } from './vehicle_3d_factory.js';
@@ -180,6 +180,7 @@ export class Hangar3D {
   _rebuildCar(playerState, previewOverrides = null, focusSlot = null) {
     if (focusSlot) this.focusSlot = focusSlot;
     this.overchargeDemoCd = 0.45;
+    this._ocWaitTimer = 0;
     this.priCd = 0.22;
     this.sideCd = 0.28;
     this.droneCd = 0.28;
@@ -230,7 +231,18 @@ export class Hangar3D {
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
     applyStudioEnvMap(this.renderer, this.scene);
     if (this.spotLight) this.spotLight.intensity = 3.0;
-    if (car) preloadOverchargeSprite(getCarOverchargeProfile(car).ocKey);
+    if (car) {
+      const _ocR = getCarOverchargeProfile(car);
+      preloadOverchargeSprite(_ocR.ocKey);
+      preloadSpecificGlbKeys([_ocR.ocKey, _ocR.subSpr]);
+    }
+    try {
+      const _wKeys = [];
+      if (primary) { const _pp = resolveWeaponPattern(primary); if (_pp?.spr) _wKeys.push(_pp.spr); }
+      if (side) { const _sp = resolveWeaponPattern(side); if (_sp?.spr) _wKeys.push(_sp.spr); }
+      if (drone) { const _dp = resolveWeaponPattern(drone); if (_dp?.spr) _wKeys.push(_dp.spr); }
+      if (_wKeys.length) preloadSpecificGlbKeys(_wKeys);
+    } catch (_) {}
   }
 
   async start(playerState, previewOverrides = null, focusSlot = null) {
@@ -267,10 +279,24 @@ export class Hangar3D {
   }
 
   updateLoadout(playerState, previewOverrides = null, focusSlot = null) {
-    try { preloadProjectileGlbs(); const _oc = getCarOverchargeProfile(loadout?.car || this.loadout?.car); if (_oc) preloadSpecificGlbKeys([_oc.ocKey, _oc.subSpr]); } catch (_) {}
     const cleanOv = { ...(previewOverrides || {}) };
     delete cleanOv.__levelOverrides;
     const eqNext = { ...(playerState?.equipped || {}), ...cleanOv };
+    try {
+      preloadProjectileGlbs();
+      const _nextCar = IE_REGISTRY.getItemSafe(eqNext.car, 'car') || this.loadout?.car;
+      const _oc = _nextCar ? getCarOverchargeProfile(_nextCar) : null;
+      const _preKeys = [];
+      if (_oc) {
+        if (_oc.ocKey) _preKeys.push(_oc.ocKey);
+        if (_oc.subSpr) _preKeys.push(_oc.subSpr);
+      }
+      for (const _sk of ['primary', 'side', 'drone']) {
+        const _it = eqNext[_sk] ? IE_REGISTRY.getItemSafe(eqNext[_sk], _sk) : null;
+        if (_it) { const _pt = resolveWeaponPattern(_it); if (_pt?.spr) _preKeys.push(_pt.spr); }
+      }
+      if (_preKeys.length) preloadSpecificGlbKeys(_preKeys);
+    } catch (_) {}
     const reqToken = (this._loadoutSwapToken = (this._loadoutSwapToken || 0) + 1);
     const applyNow = () => {
       if (this._loadoutSwapToken !== reqToken || !this.active) return;
@@ -414,7 +440,13 @@ export class Hangar3D {
       // Live 31-Car Unique Overcharge Signature Showcase when browsing Cars tab!
       if (focus === 'car' && this.loadout?.car && !this._preloadingSwap) {
         this.overchargeDemoCd -= dt;
+        const _ocChk = this.overchargeDemoCd <= 0 ? getCarOverchargeProfile(this.loadout.car) : null;
+        if (_ocChk && _ocChk.ocKey && !isProjGlbReady(_ocChk.ocKey) && (this._ocWaitTimer = (this._ocWaitTimer || 0) + Math.max(dt, 0.04)) < 2.4) {
+          preloadSpecificGlbKeys([_ocChk.ocKey, _ocChk.subSpr]);
+          this.overchargeDemoCd = 0.06;
+        }
         if (this.overchargeDemoCd <= 0) {
+          this._ocWaitTimer = 0;
           this.overchargeDemoCd = 2.65;
           const ocP = getCarOverchargeProfile(this.loadout.car);
         preloadSpecificGlbKeys([ocP.ocKey, ocP.subSpr]);
