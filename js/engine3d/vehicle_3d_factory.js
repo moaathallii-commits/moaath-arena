@@ -410,9 +410,32 @@ export function buildDroneRig3D(drone, droneLv = 1) {
     }
   }
 
-  // Automatic .glb model swap if assets/models/drones/<id>.glb exists!
-  const drnTargetSz = tier === 'leg' ? 1.88 : (tier === 'vip' ? 1.68 : 1.52);
+  // v5.9.3: Calibrated Drone Sizes + Disposable Sovereign Orbit Ring (Omega) + Thunder Angel Volt Halo!
+  const dNameAr = String(drone?.nameAr || '');
+  let drnTargetSz = tier === 'mythic' ? 1.44 : (tier === 'leg' ? 1.38 : (tier === 'vip' ? 1.30 : 1.24));
+  if (drone?.id === 'drn_leg_04' || dNameAr.includes('ملاك الصواعق')) drnTargetSz = 1.12;
+  else if (dNameAr.includes('الحمم الثقيلة')) drnTargetSz = 1.18;
+  else if (dNameAr.includes('تنين السماء')) drnTargetSz = 1.28;
   modelLoader.attachIfAvailable('drones', drone?.id, group, fallback, { targetSize: drnTargetSz, baseY: 0, rotY: Math.PI });
+  if (drone?.id === 'drn_myth_05' || dNameAr.includes('أوميغا السيادي')) {
+    const omGeo = new THREE.TorusGeometry(0.92, 0.045, 8, 28);
+    omGeo.userData.disposable = true;
+    const omMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+    omMat.userData.disposable = true;
+    const omRing = new THREE.Mesh(omGeo, omMat);
+    omRing.rotation.x = Math.PI / 2.3;
+    omRing.onBeforeRender = () => { omRing.rotation.z = performance.now() * 0.0032; };
+    group.add(omRing);
+  } else if (drone?.id === 'drn_leg_04' || dNameAr.includes('ملاك الصواعق')) {
+    const vGeo = new THREE.TorusGeometry(0.76, 0.036, 8, 24);
+    vGeo.userData.disposable = true;
+    const vMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.86, blending: THREE.AdditiveBlending, depthWrite: false });
+    vMat.userData.disposable = true;
+    const voltHalo = new THREE.Mesh(vGeo, vMat);
+    voltHalo.rotation.x = Math.PI / 2;
+    voltHalo.onBeforeRender = () => { voltHalo.rotation.z = -performance.now() * 0.0045; };
+    group.add(voltHalo);
+  }
   // Physical Drone 3D Evolution (EVO II+ Glowing Halo Ring, EVO III+ Twin Micro-Wings!)
   if (dEvo.stage >= 2) {
     const evoRingMat = new THREE.MeshBasicMaterial({
@@ -935,7 +958,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       metalness: 0.80, roughness: 0.24, envMapIntensity: 1.3
     });
     sideMat.userData.disposable = true;
-    const sPodX = fenderX + 0.14;
+    const sPodX = fenderX + 0.24; // v5.9.3: Clean outward fender clearance (zero wheel clipping!)
     for (const s of [-1, 1]) {
       const podMount = new THREE.Group();
       podMount.position.set(s * (isHoverMech ? 1.18 : sPodX), isHoverMech ? 1.48 : 0.34, isHoverMech ? 0.14 : (side.id === 'wpn_side_siege_01' ? -0.32 : -0.14)); if (isHoverMech) podMount.scale.setScalar(0.64);
@@ -974,38 +997,41 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
       podMount.add(podFallback);
       sideGroup.add(podMount);
       const isSiegeSide = Boolean(side.isSiege);
-      const sideBoost = (side.id === 'wpn_side_vip_08' || side.id === 'wpn_side_leg_05') ? 1.15 : 1.0;
       const isMythSidePod = sideTier === 'mythic';
-      const sideTargetSz = (isSiegeSide
-        ? (sideTier === 'leg' ? 1.52 : (sideTier === 'vip' ? 1.42 : 1.34))
-        : (isMythSidePod ? 1.48 : (sideTier === 'leg' ? 1.68 : (sideTier === 'vip' ? 1.56 : 1.44)))) * sideBoost;
+      const slimSideIds = new Set(['wpn_side_leg_04', 'wpn_side_leg_05', 'wpn_side_vip_10', 'wpn_side_myth_05']);
+      let sideTargetSz = isSiegeSide
+        ? (sideTier === 'leg' ? 1.32 : (sideTier === 'vip' ? 1.26 : 1.20))
+        : (isMythSidePod ? 1.28 : (sideTier === 'leg' ? 1.36 : (sideTier === 'vip' ? 1.30 : 1.24)));
+      if (slimSideIds.has(side.id)) sideTargetSz = 1.16;
       const isUnifiedMythWings = side?.id === 'wpn_side_myth_01' || side?.id === 'wpn_side_myth_02';
       if (isUnifiedMythWings) {
         if (podFallback) podFallback.visible = false;
       } else {
         modelLoader.attachIfAvailable('weapons', side.id, podMount, podFallback, {
           targetSize: sideTargetSz,
-          baseY: -0.34,
+          baseY: -0.26,
           rotY: Math.PI,
           mirrorX: s > 0
         });
       }
-      const localPt = new THREE.Vector3(s * sPodX, 0.36, -0.68);
+      const localPt = new THREE.Vector3(s * sPodX, 0.42, -0.68);
       sideLocalPts.push(localPt);
       sideMounts.push({ mount: podMount, sign: s, localPt });
     }
     chassis.add(sideGroup);
-  if (side?.id === 'wpn_side_myth_01' || side?.id === 'wpn_side_myth_02') {
-    const wingCenterMount = new THREE.Group();
-    const isMechCar = (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_'));
-    wingCenterMount.position.set(0, isMechCar ? 0.78 : 0.34, isMechCar ? 0.45 : 0.16);
-    sideGroup.add(wingCenterMount);
-    modelLoader.attachIfAvailable('weapons', side.id, wingCenterMount, null, {
-      targetSize: side.id === 'wpn_side_myth_02' ? 2.55 : 2.38,
-      baseY: -0.18,
-      rotY: Math.PI
-    });
-  }
+    if (side?.id === 'wpn_side_myth_01' || side?.id === 'wpn_side_myth_02') {
+      const wingCenterMount = new THREE.Group();
+      const isMechCar = (car?.subType === 'mech' || car?.id === 'car_myth_02' || String(car?.id || '').startsWith('mech_myth_'));
+      const isPhoenixWing = side.id === 'wpn_side_myth_02';
+      wingCenterMount.position.set(0, isMechCar ? 0.88 : (isPhoenixWing ? 0.68 : 0.46), isMechCar ? 0.45 : (isPhoenixWing ? 0.34 : 0.22));
+      if (isPhoenixWing) wingCenterMount.rotation.x = -0.32;
+      sideGroup.add(wingCenterMount);
+      modelLoader.attachIfAvailable('weapons', side.id, wingCenterMount, null, {
+        targetSize: isPhoenixWing ? 2.15 : 2.28,
+        baseY: -0.10,
+        rotY: Math.PI
+      });
+    }
   }
 
   // Automatic .glb Car Model Hot-Swap + Custom Cosmetic Paint Tint (preserves UV texture detail!)
@@ -1057,11 +1083,14 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   plateMesh.position.set(0, 0.42, rearZ + 0.16);
   chassis.add(plateMesh);
 
-  // Automatic .glb Primary Weapon Turret Hot-Swap (rotY = Math.PI aims barrel forward to -Z!)
-  const priTargetSz = priTier === 'mythic' ? 1.98 : (primary?.id === 'wpn_pri_leg_06' ? 1.94 : ((primary?.id === 'wpn_pri_siege_vip_01' || primary?.id === 'wpn_pri_siege_vip_02') ? 1.50 : (priTier === 'leg' ? 1.82 : (priTier === 'vip' ? 1.66 : 1.52))));
+  // v5.9.3: Calibrated Primary Turret Proportions (clean roof fit for Mortar, Thermal Storm & Starlight VIP!)
+  const pNameAr = String(primary?.nameAr || '');
+  let priTargetSz = priTier === 'mythic' ? 1.72 : (primary?.id === 'wpn_pri_leg_06' ? 1.68 : (priTier === 'leg' ? 1.58 : (priTier === 'vip' ? 1.46 : 1.38)));
+  if (primary?.isSiege || pNameAr.includes('الهاون') || pNameAr.includes('العاصفة الحرارية')) priTargetSz = 1.28;
+  else if (pNameAr.includes('طيف النجوم')) priTargetSz = 1.30;
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
     targetSize: priTargetSz,
-    baseY: 0.02,
+    baseY: -0.02,
     rotY: Math.PI,
     onAttached: ({ size, scale }) => {
       const yBarrel = Math.max(0.28, size.y * scale * 0.56);

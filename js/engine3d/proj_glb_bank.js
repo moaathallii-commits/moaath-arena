@@ -427,23 +427,24 @@ const _ENVELOPE_FRAG = `
     vec3 s1 = texture2D(uTex, vec2(clamp(vUv.x + swayU, 0.01, 0.99), scrollV)).rgb;
     vec3 s2 = texture2D(uTex, vec2(clamp(1.0 - vUv.x - swayU * 0.65, 0.01, 0.99), fract(vUv.y * 1.6 - uTime * (spd * 1.45) + uPhase * 0.37))).rgb;
     float texMask = clamp(max(s1.r, max(s1.g, s1.b)) * 0.78 + max(s2.r, max(s2.g, s2.b)) * 0.42, 0.0, 1.0);
-    float sharp = smoothstep(0.16, 0.68, texMask);
-    float longitudinal = smoothstep(0.0, 0.24, vUv.y) * smoothstep(1.0, 0.76, vUv.y);
+    float sharp = smoothstep(0.14, 0.64, texMask);
+    float longitudinal = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
     float ndv = abs(dot(normalize(vNormalV), normalize(vViewPos)));
     float rim = smoothstep(0.20, 0.88, pow(1.0 - ndv, 2.25));
-    float viewMask = (uRimOnly > 0.5) ? rim : smoothstep(0.04, 0.38, sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265));
+    float viewMask = (uRimOnly > 0.5) ? rim : smoothstep(0.03, 0.34, sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265));
     float alphaMask = sharp * longitudinal * viewMask;
-    if (alphaMask < 0.025) discard;
+    if (alphaMask < 0.02) discard;
 
     if (uIsDark > 0.5) {
-      float rimEdge = smoothstep(0.16, 0.46, texMask) * (1.0 - smoothstep(0.46, 0.82, texMask));
-      vec3 col = mix(vec3(0.015, 0.012, 0.025), mix(uColorA, uColorB, clamp(vUv.y, 0.0, 1.0)), clamp(rimEdge * 2.35, 0.0, 1.0));
-      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity * 0.92, 0.0, 0.94));
+      float rimEdge = smoothstep(0.14, 0.48, texMask) * (1.0 - smoothstep(0.50, 0.86, texMask));
+      vec3 edgeCol = mix(uColorA, uColorB, clamp(vUv.y, 0.0, 1.0));
+      vec3 col = mix(vec3(0.02, 0.01, 0.04), edgeCol * 1.48, clamp(rimEdge * 2.95, 0.0, 1.0));
+      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity * 0.96, 0.0, 0.96));
     } else {
-      float hotCore = smoothstep(0.72, 0.98, texMask) * smoothstep(0.35, 0.92, vUv.y);
-      vec3 col = mix(uColorB, uColorA, clamp(vUv.y * 0.68 + max(s1.r, max(s1.g, s1.b)) * 0.38, 0.0, 1.0))
-        + mix(uColorA, vec3(1.0, 0.98, 0.90), 0.45) * hotCore * 0.30;
-      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity, 0.0, 0.82));
+      float hotCore = smoothstep(0.58, 0.94, texMask) * smoothstep(0.76, 0.08, vUv.y);
+      vec3 col = mix(uColorA, uColorB, clamp(vUv.y * 0.72 + (1.0 - max(s1.r, max(s1.g, s1.b))) * 0.28, 0.0, 1.0)) * 1.28
+        + mix(uColorA, vec3(1.0, 0.98, 0.92), 0.55) * hotCore * 0.50;
+      gl_FragColor = vec4(col, clamp(alphaMask * uIntensity * 1.15, 0.0, 0.94));
     }
   }`;
 
@@ -463,11 +464,12 @@ const _SHOCK_FRAG = `
     float sharp = smoothstep(0.12, 0.62, lum);
     if (sharp < 0.025) discard;
     if (uIsDark > 0.5) {
-      float edge = smoothstep(0.12, 0.38, lum) * (1.0 - smoothstep(0.42, 0.78, lum));
-      gl_FragColor = vec4(mix(vec3(0.02, 0.015, 0.04), mix(uColorA, uColorB, vUv.y), clamp(edge * 2.4, 0.0, 1.0)), clamp(sharp * 0.92, 0.0, 0.94));
+      float edge = smoothstep(0.10, 0.42, lum) * (1.0 - smoothstep(0.48, 0.86, lum));
+      vec3 rimCol = mix(uColorA, uColorB, vUv.y) * 1.55;
+      gl_FragColor = vec4(mix(vec3(0.03, 0.01, 0.06), rimCol, clamp(edge * 3.1, 0.0, 1.0)), clamp(sharp * 0.96, 0.0, 0.96));
     } else {
-      vec3 col = mix(uColorB, uColorA, clamp(lum * 1.15, 0.0, 1.0)) + vec3(1.0) * smoothstep(0.74, 0.98, lum) * 0.32;
-      gl_FragColor = vec4(col * pulse, clamp(sharp * uIntensity, 0.0, 0.92));
+      vec3 col = mix(uColorB, uColorA, clamp(lum * 1.15, 0.0, 1.0)) * 1.32 + vec3(1.0) * smoothstep(0.66, 0.96, lum) * 0.48;
+      gl_FragColor = vec4(col * pulse, clamp(sharp * uIntensity * 1.15, 0.0, 0.96));
     }
   }`;
 
@@ -479,49 +481,60 @@ let _enemyCoreGeo = null;
 let _shockArcGeo1 = null;
 let _shockArcGeo2 = null;
 
+function _buildStarFinsGeo(width, zFront, zBack) {
+  // 3 longitudinal planes at 0 / 60 / 120 deg around Z axis:
+  // v=0 at zFront (-Z nose attach = bright flame base), v=1 at zBack (+Z tail = jagged tips flowing backward!)
+  const pos = [];
+  const norm = [];
+  const uv = [];
+  const idx = [];
+  const halfW = width * 0.5;
+  const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
+  for (let k = 0; k < angles.length; k++) {
+    const c = Math.cos(angles[k]), s = Math.sin(angles[k]);
+    const nx = -s, ny = c;
+    const base = k * 4;
+    pos.push(
+      -halfW * c, -halfW * s, zBack,
+       halfW * c,  halfW * s, zBack,
+       halfW * c,  halfW * s, zFront,
+      -halfW * c, -halfW * s, zFront
+    );
+    for (let j = 0; j < 4; j++) norm.push(nx, ny, 0);
+    uv.push(0, 1,  1, 1,  1, 0,  0, 0);
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
 function _ensureAaaGeos() {
   if (!_envInnerGeo) {
-    const ptsIn = [
-      new THREE.Vector2(0.02, -1.55),
-      new THREE.Vector2(0.18, -0.95),
-      new THREE.Vector2(0.38, -0.30),
-      new THREE.Vector2(0.48,  0.18),
-      new THREE.Vector2(0.39,  0.48),
-      new THREE.Vector2(0.16,  0.66),
-      new THREE.Vector2(0.01,  0.74),
-    ];
-    _envInnerGeo = new THREE.LatheGeometry(ptsIn, 14);
-    _envInnerGeo.rotateX(-Math.PI / 2);
+    // v5.9.3: 3-Plane Crossed Elemental Wake Fins (trails cleanly behind the 3D painted GLB!)
+    _envInnerGeo = _buildStarFinsGeo(1.08, -0.32, 2.05);
+    _envOuterGeo = _buildStarFinsGeo(1.52, -0.45, 2.65);
 
-    const ptsOut = [
-      new THREE.Vector2(0.03, -2.05),
-      new THREE.Vector2(0.28, -1.18),
-      new THREE.Vector2(0.54, -0.35),
-      new THREE.Vector2(0.64,  0.22),
-      new THREE.Vector2(0.50,  0.56),
-      new THREE.Vector2(0.20,  0.75),
-      new THREE.Vector2(0.01,  0.84),
-    ];
-    _envOuterGeo = new THREE.LatheGeometry(ptsOut, 14);
-    _envOuterGeo.rotateX(-Math.PI / 2);
-
-    // Forward aerodynamic Mach Shock Collar for Era 3 (EVO 21-30+)
-    _envCollarGeo = new THREE.CylinderGeometry(0.24, 0.76, 0.78, 16, 1, true);
+    // Forward aerodynamic Mach Shock Collar for Era 2-3 (EVO 11-30+)
+    _envCollarGeo = new THREE.CylinderGeometry(0.28, 0.92, 0.92, 16, 1, true);
     _envCollarGeo.rotateX(-Math.PI / 2);
-    _envCollarGeo.translate(0, 0, 0.05);
+    _envCollarGeo.translate(0, 0, 0.12);
 
-    // High-contrast dodge-first enemy beacon
-    _enemyBeaconGeo = new THREE.SphereGeometry(0.64, 12, 10);
-    _enemyCoreGeo = new THREE.SphereGeometry(0.28, 10, 8);
+    // v5.9.3: Sleek Dodge-First Enemy Halo (reveals 3D eproj_*.glb without blinding white blobs!)
+    _enemyBeaconGeo = new THREE.SphereGeometry(0.46, 12, 10);
+    _enemyCoreGeo = new THREE.SphereGeometry(0.13, 8, 8);
 
-    // v5.9.2: Painted AAA Energy Crescent Slash Planes (vfx_sonic_crescent.webp, forward -Z)
-    _shockArcGeo1 = new THREE.PlaneGeometry(2.55, 2.15);
+    // v5.9.3: Calibrated Symmetrical Forward-Pointing Energy Crescent Blades (vfx_sonic_crescent.webp)
+    _shockArcGeo1 = new THREE.PlaneGeometry(2.85, 2.05);
     _shockArcGeo1.rotateX(-Math.PI / 2);
-    _shockArcGeo1.translate(0, 0.06, -0.25);
+    _shockArcGeo1.translate(0, 0.08, -0.25);
 
-    _shockArcGeo2 = new THREE.PlaneGeometry(2.95, 2.35);
+    _shockArcGeo2 = new THREE.PlaneGeometry(3.35, 2.35);
     _shockArcGeo2.rotateX(-Math.PI / 2);
-    _shockArcGeo2.translate(0, 0.18, -0.48);
+    _shockArcGeo2.translate(0, 0.22, -0.50);
   }
 }
 
@@ -638,15 +651,16 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     ud.enemyShellMat.uniforms.uStyle.value = 4.0;
     ud.enemyShellMat.uniforms.uColorA.value.setHex(0xff1744);
     ud.enemyShellMat.uniforms.uColorB.value.setHex(0xff00c8);
-    ud.enemyShellMat.uniforms.uIntensity.value = 1.12;
+    ud.enemyShellMat.uniforms.uIntensity.value = 0.92;
+    ud.enemyCoreMat.opacity = 0.68;
     ud.matAdd1.uniforms.uTex.value = getVfxTex('vfx_flame_streak.webp', true);
-    ud.matAdd1.uniforms.uRimOnly.value = 1.0;
+    ud.matAdd1.uniforms.uRimOnly.value = 0.0;
     ud.matAdd1.uniforms.uStyle.value = 0.0;
     ud.matAdd1.uniforms.uColorA.value.setHex(0xff1744);
     ud.matAdd1.uniforms.uColorB.value.setHex(0xffea00);
-    ud.matAdd1.uniforms.uIntensity.value = 0.84;
-    ud.innerAdd.scale.set(0.85, 0.85, 1.15);
-    rig.scale.setScalar(avgS * 1.08);
+    ud.matAdd1.uniforms.uIntensity.value = 0.68;
+    ud.innerAdd.scale.set(0.66, 0.66, 0.85);
+    rig.scale.setScalar(avgS * 0.96);
     rig.visible = true;
     return;
   }
@@ -664,9 +678,10 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   else if (el === 'plasma') texUse = getVfxTex('vfx_plasma_flow.webp', true);
   else if (el === 'sonic' || isShock) texUse = getVfxTex('vfx_sonic_crescent.webp', false);
 
-  if (ud.matAdd1 && ud.matAdd1.uniforms.uTex) { ud.matAdd1.uniforms.uTex.value = texUse; ud.matAdd1.uniforms.uRimOnly.value = 1.0; }
-  if (ud.matAdd2 && ud.matAdd2.uniforms.uTex) { ud.matAdd2.uniforms.uTex.value = texUse; ud.matAdd2.uniforms.uRimOnly.value = 1.0; }
-  if (ud.matDark && ud.matDark.uniforms.uTex) { ud.matDark.uniforms.uTex.value = texUse; ud.matDark.uniforms.uRimOnly.value = 1.0; }
+  // v5.9.3: Crossed Star Fins use uRimOnly=0.0 so painted fire/frost/acid/volt/plasma tongues blaze across EVERY stage!
+  if (ud.matAdd1 && ud.matAdd1.uniforms.uTex) { ud.matAdd1.uniforms.uTex.value = texUse; ud.matAdd1.uniforms.uRimOnly.value = 0.0; }
+  if (ud.matAdd2 && ud.matAdd2.uniforms.uTex) { ud.matAdd2.uniforms.uTex.value = texUse; ud.matAdd2.uniforms.uRimOnly.value = 0.0; }
+  if (ud.matDark && ud.matDark.uniforms.uTex) { ud.matDark.uniforms.uTex.value = texUse; ud.matDark.uniforms.uRimOnly.value = 0.0; }
   if (ud.matCollar && ud.matCollar.uniforms.uTex) { ud.matCollar.uniforms.uTex.value = texUse; ud.matCollar.uniforms.uRimOnly.value = 0.0; }
 
   const colA = evoProf?.glowHex || 0x38bdf8;
@@ -695,42 +710,39 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     return;
   }
 
-  // Friendly Projectile: Animated Elemental Energy Envelope across 30 Stages!
-  const tailLen = 0.88 + rank * 0.036; // Grows visibly longer with every 5-level rank
-  const sheathW = 0.96 + era * 0.10;
+  // v5.9.3: Dramatic 30-Stage AAA Elemental Wake (EVO 0 clean -> Era 1 blazing -> Era 2 dual tempest + collar -> Era 3 Black Flame!)
+  const isVoidDark = (el === 'void' || glbKey.includes('dark_crescent'));
+  const tailLen = rank === 0 ? 0.72 : (0.98 + rank * 0.044);
+  const sheathW = rank === 0 ? 0.78 : (1.02 + era * 0.16 + (rank % 10) * 0.022);
 
   if (darkCore) {
-    // Era 3 / Peak 10, 20, 21..30+: Pitch-Black Flame/Ice/Acid/Volt Core + Blazing High-Contrast Outer Sheath!
+    // Era 3 / Peak 10, 20, 21..30+: Pitch-Black Obsidian Flame Core + Blazing Elemental Outer Fins + Mach Collar!
     ud.innerDark.visible = true;
     ud.matDark.uniforms.uStyle.value = styleId;
     ud.matDark.uniforms.uColorA.value.setHex(colA);
     ud.matDark.uniforms.uColorB.value.setHex(colB);
-    ud.matDark.uniforms.uIntensity.value = 0.95;
-    ud.innerDark.scale.set(sheathW * 0.96, sheathW * 0.96, tailLen * 0.96);
+    ud.matDark.uniforms.uIntensity.value = 1.05;
+    ud.innerDark.scale.set(sheathW * 1.02, sheathW * 1.02, tailLen * 1.02);
 
     ud.outerAdd.visible = true;
     ud.matAdd2.uniforms.uStyle.value = styleId;
     ud.matAdd2.uniforms.uColorA.value.setHex(colA);
     ud.matAdd2.uniforms.uColorB.value.setHex(colB);
-    ud.matAdd2.uniforms.uIntensity.value = 0.96;
-    ud.outerAdd.scale.set(sheathW * 1.12, sheathW * 1.12, tailLen * 1.10);
+    ud.matAdd2.uniforms.uIntensity.value = 1.12;
+    ud.outerAdd.scale.set(sheathW * 1.24, sheathW * 1.24, tailLen * 1.16);
 
-    // Forward Mach Shock Collar in Era 3 (EVO 21..30+)
-    if (era >= 3) {
-      ud.collarMesh.visible = true;
-      ud.matCollar.uniforms.uStyle.value = styleId;
-      ud.matCollar.uniforms.uColorA.value.setHex(colB);
-      ud.matCollar.uniforms.uColorB.value.setHex(0xffffff);
-      ud.matCollar.uniforms.uIntensity.value = evoProf?.isInfiniteMax ? 1.15 : 0.88;
-      ud.collarMesh.scale.setScalar(0.95 + (rank - 20) * 0.028);
-    }
+    ud.collarMesh.visible = true;
+    ud.matCollar.uniforms.uStyle.value = styleId;
+    ud.matCollar.uniforms.uColorA.value.setHex(colB);
+    ud.matCollar.uniforms.uColorB.value.setHex(0xffffff);
+    ud.matCollar.uniforms.uIntensity.value = evoProf?.isInfiniteMax ? 1.28 : (era >= 3 ? 1.02 : 0.84);
+    ud.collarMesh.scale.setScalar(0.95 + Math.max(0, rank - 10) * 0.024);
   } else {
-    // EVO 0: crisp combat-readability sheen | Era 1 (1-9): vivid flame/frost/acid/volt sheath | Era 2 (11-19): dual tempest mantle
     ud.innerAdd.visible = true;
     ud.matAdd1.uniforms.uStyle.value = styleId;
-    ud.matAdd1.uniforms.uColorA.value.setHex(colA);
-    ud.matAdd1.uniforms.uColorB.value.setHex(rank === 0 ? 0xffffff : colB);
-    ud.matAdd1.uniforms.uIntensity.value = rank === 0 ? 0.44 : (0.64 + (rank % 10) * 0.028);
+    ud.matAdd1.uniforms.uColorA.value.setHex(isVoidDark ? 0xd946ef : colA);
+    ud.matAdd1.uniforms.uColorB.value.setHex(rank === 0 ? (isVoidDark ? 0x38bdf8 : 0xffffff) : colB);
+    ud.matAdd1.uniforms.uIntensity.value = rank === 0 ? (isVoidDark ? 0.92 : 0.56) : (0.86 + (rank % 10) * 0.035);
     ud.innerAdd.scale.set(sheathW, sheathW, tailLen);
 
     if (era >= 2) {
@@ -738,8 +750,15 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
       ud.matAdd2.uniforms.uStyle.value = styleId;
       ud.matAdd2.uniforms.uColorA.value.setHex(colB);
       ud.matAdd2.uniforms.uColorB.value.setHex(colA);
-      ud.matAdd2.uniforms.uIntensity.value = 0.72 + ((rank - 10) * 0.032);
-      ud.outerAdd.scale.set(sheathW * 1.10, sheathW * 1.10, tailLen * 1.08);
+      ud.matAdd2.uniforms.uIntensity.value = 0.92 + ((rank - 10) * 0.032);
+      ud.outerAdd.scale.set(sheathW * 1.18, sheathW * 1.18, tailLen * 1.12);
+
+      ud.collarMesh.visible = true;
+      ud.matCollar.uniforms.uStyle.value = styleId;
+      ud.matCollar.uniforms.uColorA.value.setHex(colA);
+      ud.matCollar.uniforms.uColorB.value.setHex(colB);
+      ud.matCollar.uniforms.uIntensity.value = 0.72;
+      ud.collarMesh.scale.setScalar(0.88 + (rank - 10) * 0.018);
     }
   }
 

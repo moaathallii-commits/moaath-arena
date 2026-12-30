@@ -112,13 +112,14 @@ export class GarageUI {
     if (!this.selectedItemId) return null;
     const it = IE_REGISTRY.items.get(this.selectedItemId);
     if (!it) return null;
-    const ov = { [it.slot]: it.id };
-    if (this.previewNextEvo) {
-      const curLv = api.player?.owned?.[it.id]?.level || 1;
-      const nxtLv = getEvolutionTier(curLv).nextEvoLv;
-      ov.__levelOverrides = { [it.id]: Math.max(curLv + 1, nxtLv) };
-    }
-    return ov;
+      const ov = { [it.slot]: it.id };
+      if (this.previewNextEvo) {
+        const isOwnedIt = Boolean(api.player?.owned?.[it.id]);
+        const curLv = api.player?.owned?.[it.id]?.level || 1;
+        const nxtLv = isOwnedIt ? Math.max(curLv + 1, getEvolutionTier(curLv).nextEvoLv) : 150;
+        ov.__levelOverrides = { [it.id]: nxtLv };
+      }
+      return ov;
   }
 
   _ensureShell() {
@@ -268,7 +269,7 @@ export class GarageUI {
       : (isAr
         ? ('\u26a1 \u0627\u0644\u062a\u0637\u0648\u0631 \u0627\u0644\u0642\u0627\u062f\u0645 \u0639\u0646\u062f <span dir="ltr">Lv.' + curEvo.nextEvoLv + '</span> (' + remAr + ')')
         : ('\u26a1 Next Visual Evo at <span dir="ltr">Lv.' + curEvo.nextEvoLv + '</span> (' + curEvo.levelsLeft + ' left)'));
-    const evoNextPerksHtml = (owned && curEvo.evoRank < 25) ? (() => {
+      const evoNextPerksHtml = (owned && curEvo.evoRank < 30) ? (() => {
       const nxtEvo = getEvolutionTier(curEvo.nextEvoLv);
       const ratePct = Math.round(((nxtEvo.rateBonus / Math.max(0.1, curEvo.rateBonus)) - 1) * 100);
       const isWpn = sel.slot === 'primary' || sel.slot === 'side' || sel.slot === 'drone';
@@ -289,13 +290,14 @@ export class GarageUI {
       return '<div class="evo-next-perks" style="border-color:' + nxtEvo.auraHex + '66"><span class="enp-dot" style="background:' + nxtEvo.auraHex + '"></span><span>' + txt + '</span></div>';
     })() : '';
 
-    const evoFab = document.getElementById('garage-evo-fab');
-    if (evoFab) {
-      if (owned && curEvo.evoRank < 25) {
-        evoFab.textContent = this.previewNextEvo
-          ? (isAr ? '\u2713 \u0627\u0644\u062d\u0627\u0644\u064a' : '\u2713 Current')
-          : (isAr ? ('\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 Lv.' + curEvo.nextEvoLv) : ('\ud83d\udc41 Lv.' + curEvo.nextEvoLv));
-        evoFab.classList.toggle('active', this.previewNextEvo);
+      const evoFab = document.getElementById('garage-evo-fab');
+      if (evoFab) {
+        if (curEvo.evoRank < 30) {
+          const targetPrevLv = owned ? curEvo.nextEvoLv : 150;
+          evoFab.textContent = this.previewNextEvo
+            ? (isAr ? '\u2713 \u0627\u0644\u062d\u0627\u0644\u064a' : '\u2713 Current')
+            : (isAr ? ('\ud83d\udc41 \u0645\u0639\u0627\u064a\u0646\u0629 Lv.' + targetPrevLv) : ('\ud83d\udc41 Lv.' + targetPrevLv));
+          evoFab.classList.toggle('active', this.previewNextEvo);
         evoFab.classList.remove('hidden');
         evoFab.onclick = () => {
           audio.playClick();

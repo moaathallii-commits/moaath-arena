@@ -2798,9 +2798,17 @@ export class Game3D {
       for (const em of this.vfx._enemyMortars) { em.active = false; em.shell.visible = false; em.reticle.visible = false; }
     }
     const bx = this.boss.x, bz = this.boss.z;
+    const bossRigRef = this.boss.rig;
     this.boss.active = false;
-    this._deferDispose(this.boss.rig.root);
-    this.entityGroup.remove(this.boss.rig.root);
+    this._clearAaaBossLasers?.();
+    const isEndlessBoss = (this.runMode === 'endless' || this.runMode === 'skill_league');
+    if (isEndlessBoss) {
+      this._deferDispose(bossRigRef.root);
+      this.entityGroup.remove(bossRigRef.root);
+    } else {
+      // v5.9.3: Keep boss hull alive for 2.15s Slow-Mo Chain Explosion Finale (_bossDying)!
+      this._bossDying = { rig: bossRigRef, x: bx, z: bz, burstCd: 0.04, cleaned: false };
+    }
     this.bossDefeated = true;
       audio.speakBoss?.(this.boss?.cfg?.id || this.bossId || '', 'defeat');
     this.vfx.spawnExplosion(bx, 1.6, bz, 0xf59e0b, true);
@@ -2846,8 +2854,8 @@ export class Game3D {
       this.shakeMs = 360;
       return;
     }
-    this.shakeMs = 460;
-    this.finisherTimer = 0.78; // Bullet-Time 0.26x Boss Finisher!
+    this.shakeMs = 680;
+    this.finisherTimer = 2.15; // v5.9.3: Full 2.15s AAA Slow-Mo Chain Explosion Boss Finisher!
   }
 
   _handlePlayerDeath() {

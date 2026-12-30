@@ -179,11 +179,13 @@ export class Hangar3D {
 
   _rebuildCar(playerState, previewOverrides = null, focusSlot = null) {
     if (focusSlot) this.focusSlot = focusSlot;
-    this.overchargeDemoCd = 0.45;
+    this.overchargeDemoCd = 0.28;
     this._ocWaitTimer = 0;
-    this.priCd = 0.22;
-    this.sideCd = 0.28;
-    this.droneCd = 0.28;
+    this.priCd = 0.08;
+    this.sideCd = 0.10;
+    this.droneCd = 0.10;
+    this.damageNums = [];
+    try { this.vfx?.reset(); this.vfx?.beginLaserFrame(); this.vfx?.endLaserFrame(); } catch (_) {}
     const lvOv = previewOverrides?.__levelOverrides || {};
     const cleanOv = { ...(previewOverrides || {}) };
     delete cleanOv.__levelOverrides;
@@ -219,8 +221,8 @@ export class Hangar3D {
       if (this.rig.droneGroup) {
         if (this.focusSlot === 'drone') {
           this.rig.droneGroup.visible = true;
-          this.rig.droneGroup.position.set(1.22, 1.28, 0.35);
-          this.rig.droneGroup.scale.setScalar(1.35);
+          this.rig.droneGroup.position.set(1.28, 1.32, 0.25);
+          this.rig.droneGroup.scale.setScalar(1.08);
         } else {
           this.rig.droneGroup.position.set(1.55, 1.68, -0.15);
           this.rig.droneGroup.scale.setScalar(1.0);
@@ -315,7 +317,12 @@ export class Hangar3D {
       if (_cItem) { const _ocX = getCarOverchargeProfile(_cItem); if (_ocX?.ocKey) _preGlbList.push(_ocX.ocKey); }
       for (const _sk of ['primary', 'side', 'drone']) {
         const _it = eqNext[_sk] ? IE_REGISTRY.getItemSafe(eqNext[_sk], _sk) : null;
-        if (_it) { const _pt = resolveWeaponPattern(_it); if (_pt?.spr) _preGlbList.push(_pt.spr); }
+        if (_it) {
+          const _pt = resolveWeaponPattern(_it);
+          if (_pt?.spr) _preGlbList.push(_pt.spr);
+          const _wp = getWeaponCombatStats(_it, 1)?.profile;
+          if (_wp?.spr && !_preGlbList.includes(_wp.spr)) _preGlbList.push(_wp.spr);
+        }
       }
       if (_preGlbList.length) preloadSpecificGlbKeys(_preGlbList);
     } catch (_) {}
@@ -336,8 +343,9 @@ export class Hangar3D {
     } else {
       this._preloadingSwap = true;
       this._setSwapLoadingPill(true);
-      // Clear old projectiles & lasers IMMEDIATELY so old weapon NEVER keeps shooting during swap!
-      try { this.vfx.reset(); this.vfx.beginLaserFrame(); } catch (_) {}
+      // Clear old projectiles, lasers & floating damage numbers IMMEDIATELY on swap!
+      this.damageNums = [];
+      try { this.vfx.reset(); this.vfx.beginLaserFrame(); this.vfx.endLaserFrame(); } catch (_) {}
       const waitProjReady = new Promise((resolve) => {
         if (!needProjPreload) { resolve(); return; }
         let tries = 0;
@@ -698,20 +706,21 @@ export class Hangar3D {
           for (const ox of beamOffs) {
             castHangarLaser(swayX + ox, turretY + 0.04, 1.4 + this.rig.turretBaseZ - 1.25, colHex, bw, tickD);
           }
-        } else if (activeMode === 'flame') {
-          this.priCd -= dt;
-          if (this.priCd <= 0) {
-            this.priCd = 1 / 16.0;
-            const jets = prof.wideFlame ? [-0.46, 0, 0.46] : [-0.20, 0.20];
-            const puffD = Math.max(4, Math.round(pStats.dps / 16.0 / Math.pow(jets.length, 0.85)));
-            for (const ox of jets) {
-              this.vfx.spawnFlamePuff({
-                x: swayX + ox, y: turretY + 0.16, z: 1.4 + this.rig.turretBaseZ - 1.1,
-                vx: ox * 2.2, vz: -14.0, damage: puffD,
-                maxLife: 0.78, endScale: prof.wideFlame ? 3.2 : 2.55
-              });
-            }
+      } else if (activeMode === 'flame') {
+        this.priCd -= dt;
+        if (this.priCd <= 0) {
+          this.priCd = 1 / 20.0;
+          const jets = prof.wideFlame ? [-0.48, 0, 0.48] : [-0.22, 0, 0.22];
+          const puffD = Math.max(4, Math.round(pStats.dps / 20.0 / Math.pow(jets.length, 0.85)));
+          const tz = Number.isFinite(this.rig.turretBaseZ) ? this.rig.turretBaseZ : 0;
+          for (const ox of jets) {
+            this.vfx.spawnFlamePuff({
+              x: swayX + ox, y: turretY + 0.18, z: 1.4 + tz - 1.05,
+              vx: ox * 1.9, vz: -14.8, damage: puffD,
+              maxLife: 0.82, endScale: prof.wideFlame ? 3.6 : 3.05
+            });
           }
+        }
         } else {
           this.priCd -= dt;
           if (this.priCd <= 0) {
@@ -783,14 +792,14 @@ export class Hangar3D {
         const sStats = getWeaponCombatStats(side, this.loadout.sideLv);
         const sProf = sStats.profile;
         const colHex = parseInt(sProf.col.replace('#', ''), 16);
-        if (sProf.mode === 'laser') {
-          const sEvoL = sStats.evo || getEvolutionTier(this.loadout.sideLv);
-          const sColL = colHex;
-          const sBw = 0.40 * (1 + Math.min(5, sEvoL.evoRank || 0) * 0.08);
-          const tickD = Math.max(4, Math.round((sStats.dps * 0.14) / 2));
-          for (const pt of this.rig.sideLocalPts) {
-            castHangarLaser(swayX + pt.x, pt.y, 1.4 + pt.z, sColL, sBw, tickD);
-          }
+      if (sProf.mode === 'laser') {
+        const sEvoL = sStats.evo || getEvolutionTier(this.loadout.sideLv);
+        const sColL = colHex;
+        const sBw = 0.62 * (1 + Math.min(6, sEvoL.evoRank || 0) * 0.08);
+        const tickD = Math.max(4, Math.round((sStats.dps * 0.14) / 2));
+        for (const pt of this.rig.sideLocalPts) {
+          castHangarLaser(swayX + pt.x, pt.y + 0.28, 1.4 + pt.z, sColL, sBw, tickD);
+        }
         } else if (sProf.mode === 'flame') {
           this.sideCd -= dt;
           if (this.sideCd <= 0) {
@@ -836,11 +845,11 @@ export class Hangar3D {
         const colHex = parseInt(dProf.col.replace('#', ''), 16);
         const dp = this.rig.droneGroup.position;
         const wx = swayX + dp.x, wy = dp.y, wz = 1.4 + dp.z - 0.55;
-        if (dProf.mode === 'laser') {
-          const dEvoL = dStats.evo || getEvolutionTier(this.loadout.droneLv);
-          const dColL = colHex;
-          const dBw = 0.36 * (1 + Math.min(5, dEvoL.evoRank || 0) * 0.09);
-          castHangarLaser(wx, wy, wz, dColL, dBw, Math.max(4, Math.round(dStats.dps * 0.14)));
+      if (dProf.mode === 'laser') {
+        const dEvoL = dStats.evo || getEvolutionTier(this.loadout.droneLv);
+        const dColL = colHex;
+        const dBw = 0.56 * (1 + Math.min(6, dEvoL.evoRank || 0) * 0.09);
+        castHangarLaser(wx, wy, wz, dColL, dBw, Math.max(4, Math.round(dStats.dps * 0.14)));
         } else {
           this.droneCd -= dt;
           if (this.droneCd <= 0) {

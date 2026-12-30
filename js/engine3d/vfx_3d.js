@@ -803,60 +803,70 @@ export class Vfx3D {
 
     // 3C. Pre-allocated REAL Scrolling-UV Continuous 3D Laser Beams (6 slots — High Contrast!)
     this._playerLasers = [];
-    // v5.7.1: True 3D Volumetric Coaxial Laser Cylinders (crisp in Chase & FPV!)
-    const laserUnitH = new THREE.CylinderGeometry(0.42, 0.42, 1.0, 10, 1, true);
-    laserUnitH.rotateX(Math.PI / 2);
-    const laserUnitV = new THREE.CylinderGeometry(0.24, 0.24, 1.0, 8, 1, true);
-    laserUnitV.rotateX(Math.PI / 2);
-    const contactFlareGeo = new THREE.PlaneGeometry(1.4, 1.4);
+    // v5.9.3: True 3-Layer Coaxial Round 3D Laser Beams (Crisp in Hangar, Chase & FPV!)
+    const laserOuterGeo = new THREE.CylinderGeometry(0.26, 0.26, 1.0, 12, 1, true);
+    laserOuterGeo.rotateX(Math.PI / 2);
+    const laserInnerGeo = new THREE.CylinderGeometry(0.15, 0.15, 1.0, 10, 1, true);
+    laserInnerGeo.rotateX(Math.PI / 2);
+    const laserCoreGeo = new THREE.CylinderGeometry(0.075, 0.075, 1.0, 8, 1, true);
+    laserCoreGeo.rotateX(Math.PI / 2);
+    const contactFlareGeo = new THREE.PlaneGeometry(1.45, 1.45);
     contactFlareGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 6; i++) {
       const root = new THREE.Group();
       const beamGrp = new THREE.Group();
-      // Dark-edged saturated flowing sheath (NormalBlending so color stays deep & vivid on bright roads!)
+      // Layer 1: Scrolling painted plasma outer jacket (Additive glow)
       const sheathMat = new THREE.MeshBasicMaterial({
-        map: this.laserFlowTex, color: 0xf43f5e, transparent: true, opacity: 0.96,
+        map: this.laserFlowTex, color: 0xf43f5e, transparent: true, opacity: 0.94,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
-      const coreMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0.96,
+      // Layer 2: Deep saturated inner energy jacket (NormalBlending -> vivid on bright Hangar & Desert!)
+      const innerMat = new THREE.MeshBasicMaterial({
+        color: 0xf43f5e, transparent: true, opacity: 0.76,
         side: THREE.DoubleSide, depthWrite: false
       });
-      const sheathH = new THREE.Mesh(laserUnitH, sheathMat);
-      const sheathV = new THREE.Mesh(laserUnitV, sheathMat);
-      const coreH = new THREE.Mesh(laserUnitH, coreMat);
-      const coreV = new THREE.Mesh(laserUnitV, coreMat);
-      coreH.scale.set(0.18, 1, 1);
-      coreV.scale.set(1, 0.18, 1);
-      beamGrp.add(sheathH, sheathV, coreH, coreV);
+      // Layer 3: Blazing round white-hot core
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.98,
+        side: THREE.DoubleSide, depthWrite: false
+      });
+      const outerCyl = new THREE.Mesh(laserOuterGeo, sheathMat);
+      const innerCyl = new THREE.Mesh(laserInnerGeo, innerMat);
+      const coreCyl = new THREE.Mesh(laserCoreGeo, coreMat);
+      outerCyl.frustumCulled = false; innerCyl.frustumCulled = false; coreCyl.frustumCulled = false;
+      outerCyl.renderOrder = 18; innerCyl.renderOrder = 19; coreCyl.renderOrder = 20;
+      beamGrp.add(outerCyl, innerCyl, coreCyl);
 
       const originMat = new THREE.MeshBasicMaterial({
-        map: this.glowTex, color: 0xffffff, transparent: true, opacity: 0.90,
+        map: this.muzzleTex || this.glowTex, color: 0xffffff, transparent: true, opacity: 0.94,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const originFlare = new THREE.Mesh(contactFlareGeo, originMat);
+      originFlare.renderOrder = 21;
 
       const hitMat = new THREE.MeshBasicMaterial({
-        map: this.glowTex, color: 0xf43f5e, transparent: true, opacity: 0.92,
+        map: getShockRingTexture(), color: 0xf43f5e, transparent: true, opacity: 0.95,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const hitFlare = new THREE.Mesh(contactFlareGeo, hitMat);
-      const hitCore = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), whiteMat);
+      hitFlare.renderOrder = 21;
+      const hitCore = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), whiteMat);
+      hitCore.renderOrder = 22;
 
       root.add(beamGrp, originFlare, hitFlare, hitCore);
       root.visible = false;
       this.group.add(root);
       this._playerLasers.push({
-        root, beamGrp, sheathMat, coreMat, originFlare, originMat, hitFlare, hitMat, hitCore,
+        root, beamGrp, sheathMat, innerMat, coreMat, originFlare, originMat, hitFlare, hitMat, hitCore,
         usedThisFrame: false
       });
     }
 
-    // 3D. Pre-allocated Live Volumetric Flamethrower Pool (60 slots — expanding yellow->orange->red->smoke!)
+    // 3D. Pre-allocated Live Volumetric Flamethrower Pool (60 slots — Roaring AAA Painted Flame Tongues!)
     this._flamesPool = [];
-    const flameGeo = new THREE.PlaneGeometry(0.95, 1.85);
+    const flameGeo = new THREE.PlaneGeometry(1.24, 2.35);
     flameGeo.rotateX(-Math.PI / 2);
-    const flameGeoV = new THREE.PlaneGeometry(0.95, 1.85);
+    const flameGeoV = new THREE.PlaneGeometry(1.24, 2.35);
     flameGeoV.rotateX(-Math.PI / 2);
     flameGeoV.rotateZ(Math.PI / 2);
     for (let i = 0; i < 60; i++) {
@@ -1347,9 +1357,22 @@ export class Vfx3D {
     this.group.add(emp);
 
     const beamGrp = new THREE.Group();
-    const bMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.62, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 24, 14, 1, true), bMat);
+    const bMat = new THREE.MeshBasicMaterial({
+      map: this.laserFlowTex, color: 0xfacc15, transparent: true, opacity: 0.82,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.55, 24, 16, 1, true), bMat);
     bCyl.position.y = 12; beamGrp.add(bCyl);
+    const bCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.52, 24, 12, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    bCore.position.y = 12; beamGrp.add(bCore);
+    const bRing = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.8, 6.8),
+      new THREE.MeshBasicMaterial({ map: getShockRingTexture(), color: 0xf97316, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    bRing.rotation.x = -Math.PI / 2; bRing.position.y = 0.22; beamGrp.add(bRing);
     beamGrp.visible = false;
     this.group.add(beamGrp);
 
@@ -1427,33 +1450,39 @@ export class Vfx3D {
     for (const lb of this._playerLasers) lb.usedThisFrame = false;
   }
 
-  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.82, hitTarget = false }) {
-    width = Math.max(0.76, width * 1.24);
+  setContinuousLaser(slotIdx, { x, y, z, endZ, colorHex = 0xf43f5e, width = 0.68, hitTarget = false }) {
+    const safeX = Number.isFinite(x) ? x : 0;
+    const safeY = Number.isFinite(y) ? y : 1.0;
+    const safeZ = Number.isFinite(z) ? z : 0.4;
+    const safeEndZ = Number.isFinite(endZ) ? endZ : -14.0;
+    const safeW = Number.isFinite(width) ? width : 0.68;
+    width = Math.max(0.46, Math.min(1.28, safeW * 1.04));
     const lb = this._playerLasers[slotIdx % this._playerLasers.length];
     if (!lb) return;
     lb.usedThisFrame = true;
-    const len = Math.max(0.8, z - endZ);
-    const midZ = (z + endZ) * 0.5;
-    const pulse = 0.88 + Math.sin(performance.now() * 0.045 + slotIdx * 1.9) * 0.16;
+    const len = Math.max(0.8, safeZ - safeEndZ);
+    const midZ = (safeZ + safeEndZ) * 0.5;
+    const pulse = 0.90 + Math.sin(performance.now() * 0.048 + slotIdx * 1.9) * 0.14;
 
     lb.sheathMat.color.setHex(colorHex);
+    if (lb.innerMat) lb.innerMat.color.setHex(colorHex);
     lb.hitMat.color.setHex(colorHex);
     lb.originMat.color.setHex(colorHex);
-    if (lb.coreMat) lb.coreMat.color.setHex(colorHex).lerp(new THREE.Color(0xffffff), 0.58);
+    if (lb.coreMat) lb.coreMat.color.setHex(0xffffff);
 
-    lb.beamGrp.position.set(x, y, midZ);
+    lb.beamGrp.position.set(safeX, safeY, midZ);
     lb.beamGrp.scale.set(width * pulse, width * pulse, len);
 
-    lb.originFlare.position.set(x, y, z - 0.12);
+    lb.originFlare.position.set(safeX, safeY, safeZ - 0.12);
     lb.originFlare.scale.setScalar(width * 1.25 * pulse);
 
     lb.hitFlare.visible = hitTarget;
     lb.hitCore.visible = hitTarget;
     if (hitTarget) {
-      lb.hitFlare.position.set(x, y, endZ + 0.12);
-      lb.hitFlare.scale.setScalar(width * 1.95 * pulse);
+      lb.hitFlare.position.set(safeX, safeY, safeEndZ + 0.12);
+      lb.hitFlare.scale.setScalar(width * 1.85 * pulse);
       lb.hitFlare.rotation.y += 0.28;
-      lb.hitCore.position.set(x, y, endZ + 0.12);
+      lb.hitCore.position.set(safeX, safeY, safeEndZ + 0.12);
       lb.hitCore.scale.setScalar(0.85 * pulse);
     }
     lb.root.visible = true;
@@ -2023,11 +2052,27 @@ export class Vfx3D {
         time_dilation:    { y: 2.6,  z: -9,      s: 2.55, vz: -3,  vy: 0,    rx: 0,   ry: 2.6, rz: 0,    pulse: true },
         supernova_hole:   { y: 2.8,  z: -13,     s: 2.5, vz: -2,  vy: 0,    rx: 1.8, ry: 3.8, rz: 0,    pulse: true },
       }[_eff] || { y: 2.6, z: -6, s: 2.8, vz: -16, vy: 0, rx: 0, ry: 0, rz: 5.0 };
-      const _uMesh = spawnUltimateGlbMesh(this.scene, _eff, x || 0, _cfg.y, _cfg.z, _cfg.s, null);
-      if (_uMesh) {
-        if (_cfg.pitch) _uMesh.rotation.x = _cfg.pitch; // Tariq missile dives nose-down with rifling roll!
-        this._activeUltGlbs = this._activeUltGlbs || [];
-        this._activeUltGlbs.push({ mesh: _uMesh, life: 0, maxLife: Math.max(1.7, duration || 2.1), ..._cfg });
+      this._activeUltGlbs = this._activeUltGlbs || [];
+      if (_eff === 'orbital_missiles') {
+        const salvo = [
+          { dx: 0, dz: 0, dy: 0, s: 2.9 },
+          { dx: -2.4, dz: -2.6, dy: 2.2, s: 2.45 },
+          { dx: 2.4, dz: -2.6, dy: 2.2, s: 2.45 },
+        ];
+        for (const sv of salvo) {
+          const m = spawnUltimateGlbMesh(this.scene, _eff, (x || 0) + sv.dx, _cfg.y + sv.dy, _cfg.z + sv.dz, sv.s, null);
+          if (m) {
+            m.rotation.x = _cfg.pitch || -0.58;
+            this._activeUltGlbs.push({ mesh: m, life: 0, maxLife: Math.max(1.8, duration || 2.2), ..._cfg });
+          }
+        }
+        this.spawnImpactRing(x || 0, 0.35, -14, 0xfacc15, 3.6);
+      } else {
+        const _uMesh = spawnUltimateGlbMesh(this.scene, _eff, x || 0, _cfg.y, _cfg.z, _cfg.s, null);
+        if (_uMesh) {
+          if (_cfg.pitch) _uMesh.rotation.x = _cfg.pitch;
+          this._activeUltGlbs.push({ mesh: _uMesh, life: 0, maxLife: Math.max(1.7, duration || 2.1), ..._cfg });
+        }
       }
     } catch (_) {}
 
@@ -2372,11 +2417,11 @@ export class Vfx3D {
       fl.mesh.rotation.y += Math.sin(fl.life * 22) * 0.6 * dt;
       const sc = fl.startScale + (fl.endScale - fl.startScale) * t;
       fl.mesh.scale.setScalar(sc);
-      if (t < 0.28) fl.mat.color.setHex(0xfef08a);
-      else if (t < 0.62) fl.mat.color.setHex(0xf97316);
-      else if (t < 0.84) fl.mat.color.setHex(0xdc2626);
-      else fl.mat.color.setHex(0x334155);
-      fl.mat.opacity = Math.max(0, (1 - t) * 0.92);
+      if (t < 0.26) fl.mat.color.setHex(0xfff7ed);
+      else if (t < 0.58) fl.mat.color.setHex(0xfb923c);
+      else if (t < 0.84) fl.mat.color.setHex(0xef4444);
+      else fl.mat.color.setHex(0x991b1b);
+      fl.mat.opacity = Math.max(0, (1 - t * 0.88) * 0.98);
       if (fl.life <= 0) { fl.active = false; fl.mesh.visible = false; }
     }
 
