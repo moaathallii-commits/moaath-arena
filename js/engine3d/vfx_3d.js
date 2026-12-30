@@ -605,9 +605,14 @@ export class Vfx3D {
 
     this.glowTex = getSoftGlowTexture();
     this.streakTex = getEnergyStreakTexture();
-    this.laserFlowTex = getLaserFlowTexture();
+    this.laserFlowTex = new THREE.TextureLoader().load('assets/vfx/vfx_plasma_flow.webp');
+    this.laserFlowTex.colorSpace = THREE.SRGBColorSpace;
+    this.laserFlowTex.wrapS = THREE.RepeatWrapping;
+    this.laserFlowTex.wrapT = THREE.RepeatWrapping;
+    this.laserFlowTex.repeat.set(1, 3.2);
     this.muzzleTex = getMuzzleConeTexture();
-    this.flameTex = getFlamePuffTexture();
+    this.flameTex = new THREE.TextureLoader().load('assets/vfx/vfx_flame_streak.webp');
+    this.flameTex.colorSpace = THREE.SRGBColorSpace;
     this.matCache = new Map();
 
     // Shared Geometries (Allocated ONCE!)

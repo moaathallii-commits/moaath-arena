@@ -10,6 +10,20 @@ const DEG2RAD = Math.PI / 180;
 // Guarantees EVERY consecutive 5-level evolution visibly shifts glow color while honoring element!
 // v5.8.9 - 30-Stage Infinite Evolution Anti-Adjacency Palettes (10 High-Contrast Hues x 3 Geometric Eras = 30 Stages + Infinite)
 // Strict Anti-Adjacency: NO consecutive stages share a similar hue (e.g., never yellow -> orange or blue -> cyan)
+
+let _vfxTexCache = new Map();
+function getVfxTex(name, wrap = false) {
+  if (_vfxTexCache.has(name)) return _vfxTexCache.get(name);
+  const tex = new THREE.TextureLoader().load('assets/vfx/' + name);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  if (wrap) {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+  }
+  _vfxTexCache.set(name, tex);
+  return tex;
+}
+
 export const ELEMENT_EVO_PALETTES = Object.freeze({
   fire:      [0xfacc15, 0x2563eb, 0xef4444, 0xf8fafc, 0x9333ea, 0x10b981, 0xf97316, 0x06b6d4, 0xec4899, 0xff2a55], // Gold->BlueFlame->Crimson->WhiteHot->MagmaViolet->SulfurGreen->VolcanicOrange->StarCyan->Magenta->BlackFlame
   cryo:      [0xf0f9ff, 0x1d4ed8, 0xa855f7, 0x22d3ee, 0xf43f5e, 0x34d399, 0x3b82f6, 0xfde047, 0xe879f9, 0x7dd3fc], // WhiteFrost->Sapphire->AuroraPurple->GlacialCyan->ArcticCrimson->MintIce->Cobalt->PaleGold->Orchid->BlackIce
@@ -583,8 +597,11 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   if (!rig) {
     rig = new THREE.Group();
     const matAdd1 = _makeEnvMat(false);
+    matAdd1.uniforms.uTex = { value: getVfxTex('vfx_flame_streak.webp', true) };
     const matAdd2 = _makeEnvMat(false);
+    matAdd2.uniforms.uTex = { value: getVfxTex('vfx_flame_streak.webp', true) };
     const matDark = _makeEnvMat(true);
+    matDark.uniforms.uTex = { value: getVfxTex('vfx_flame_streak.webp', true) };
     const matCollar = _makeEnvMat(false);
 
     const innerAdd = new THREE.Mesh(_envInnerGeo, matAdd1);
@@ -659,6 +676,19 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   const era = evoProf?.era || 0;
   const darkCore = Boolean(evoProf?.darkCore);
   const styleId = EL_STYLE_ID[evoProf?.el || 'ballistic'] ?? 0.0;
+  
+  const el = evoProf?.el || 'ballistic';
+  let texUse = getVfxTex('vfx_flame_streak.webp', true);
+  if (el === 'cryo') texUse = getVfxTex('vfx_frost_aura.webp', true);
+  else if (el === 'acid') texUse = getVfxTex('vfx_acid_splash.webp', true);
+  else if (el === 'volt') texUse = getVfxTex('vfx_volt_arc.webp', true);
+  else if (el === 'plasma') texUse = getVfxTex('vfx_plasma_flow.webp', true);
+  else if (el === 'sonic' || isShock) texUse = getVfxTex('vfx_sonic_crescent.webp', false);
+
+  if (ud.matAdd1 && ud.matAdd1.uniforms.uTex) ud.matAdd1.uniforms.uTex.value = texUse;
+  if (ud.matAdd2 && ud.matAdd2.uniforms.uTex) ud.matAdd2.uniforms.uTex.value = texUse;
+  if (ud.matDark && ud.matDark.uniforms.uTex) ud.matDark.uniforms.uTex.value = texUse;
+
   const colA = evoProf?.glowHex || 0x38bdf8;
   const colB = evoProf?.isInfiniteMax ? 0xfef08a : (evoProf?.secHex || 0xffffff);
 
@@ -739,6 +769,13 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
 }
 
 export function preloadProjectileGlbs() {
+  // Preload enemy and boss projectile models early
+  for (let i = 1; i <= 10; i++) {
+    const k = 'eproj_' + String(i).padStart(2, '0');
+    const u = AVAILABLE_GLBS.get(k);
+    if (u) { _templates.set(k, null); }
+  }
+
   if (_preloadStarted) return;
   _preloadStarted = true;
   const priority = [
