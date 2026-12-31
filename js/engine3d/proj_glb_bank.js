@@ -14,8 +14,10 @@ const DEG2RAD = Math.PI / 180;
 let _vfxTexCache = new Map();
 function getVfxTex(name, wrap = false) {
   if (_vfxTexCache.has(name)) return _vfxTexCache.get(name);
-  const tex = new THREE.TextureLoader().load('assets/vfx/' + name, undefined, undefined, () => {});
+  const url = String(name).startsWith('assets/') ? name : ('assets/vfx/' + name);
+  const tex = new THREE.TextureLoader().load(url, undefined, undefined, () => {});
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   if (wrap) {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -23,6 +25,31 @@ function getVfxTex(name, wrap = false) {
   _vfxTexCache.set(name, tex);
   return tex;
 }
+
+// v5.9.6: HYBRID AAA PROJECTILE ENGINE — Crisp Original 2D WEBP + Multi-Layer Volumetric GLSL Shader
+const HYBRID_2D_SPECS = Object.freeze({
+  proj_03_plasma_saw: { path: 'assets/sprites/projectiles/proj_03_plasma_saw.webp', mode: 'disc', w: 1.82, h: 1.82, spin: 12.5, wake: false, lumKey: false },
+  proj_05_void_vortex: { path: 'assets/sprites/projectiles/proj_05_void_vortex.webp', mode: 'disc', w: 1.85, h: 1.85, spin: 9.5, wake: false, lumKey: false },
+  proj_11_dark_crescent: { path: 'assets/sprites/projectiles/proj_11_dark_crescent.webp', mode: 'disc', w: 1.92, h: 1.92, spin: 11.0, wake: false, lumKey: false },
+  proj_myth_solar_saw: { path: 'assets/vfx/mythic/proj_myth_solar_saw.webp', mode: 'disc', w: 1.98, h: 1.98, spin: 13.5, wake: false, lumKey: false },
+  proj_myth_quantum_orb: { path: 'assets/vfx/mythic/proj_myth_quantum_orb.webp', mode: 'disc', w: 1.82, h: 1.82, spin: 9.0, wake: false, lumKey: false },
+  proj_myth_void_gravity: { path: 'assets/vfx/mythic/proj_myth_void_gravity.webp', mode: 'disc', w: 1.88, h: 1.88, spin: 8.5, wake: false, lumKey: false },
+  proj_02_cryo_comet: { path: 'assets/sprites/projectiles/proj_02_cryo_comet.webp', mode: 'blade', w: 1.38, h: 2.22, spin: 0.0, wake: true, lumKey: false },
+  proj_04_phoenix_lance: { path: 'assets/sprites/projectiles/proj_04_phoenix_lance.webp', mode: 'blade', w: 1.56, h: 2.38, spin: 0.0, wake: true, lumKey: false },
+  proj_06_chain_lightning: { path: 'assets/sprites/projectiles/proj_06_chain_lightning.webp', mode: 'blade', w: 1.35, h: 2.32, spin: 0.0, wake: true, lumKey: false },
+  proj_08_bio_acid: { path: 'assets/sprites/projectiles/proj_08_bio_acid.webp', mode: 'blade', w: 1.36, h: 2.08, spin: 0.0, wake: true, lumKey: false },
+  proj_12_immortal_blade: { path: 'assets/sprites/projectiles/proj_12_immortal_blade.webp', mode: 'blade', w: 1.56, h: 2.35, spin: 0.0, wake: true, lumKey: false },
+  proj_13_cryo_storm: { path: 'assets/sprites/projectiles/proj_13_cryo_storm.webp', mode: 'blade', w: 1.52, h: 2.32, spin: 0.0, wake: true, lumKey: false },
+  proj_15_quantum_pulse: { path: 'assets/sprites/projectiles/proj_15_quantum_pulse.webp', mode: 'blade', w: 1.48, h: 2.18, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_bio_plasma: { path: 'assets/vfx/mythic/proj_myth_bio_plasma.webp', mode: 'blade', w: 1.46, h: 2.24, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_cryo_lance: { path: 'assets/vfx/mythic/proj_myth_cryo_lance.webp', mode: 'blade', w: 1.42, h: 2.32, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_magma_slug: { path: 'assets/vfx/mythic/proj_myth_magma_slug.webp', mode: 'blade', w: 1.42, h: 2.28, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_volt_rail: { path: 'assets/vfx/mythic/proj_myth_volt_rail.webp', mode: 'blade', w: 1.38, h: 2.38, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_twin_arc: { path: 'assets/vfx/mythic/proj_myth_twin_arc.webp', mode: 'blade', w: 1.48, h: 2.26, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_neon_slicer: { path: 'assets/vfx/mythic/proj_myth_neon_slicer.webp', mode: 'blade', w: 1.58, h: 2.28, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_phoenix_blade: { path: 'assets/vfx/mythic/proj_myth_phoenix_blade.webp', mode: 'blade', w: 1.66, h: 2.38, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_volt_cluster: { path: 'assets/vfx/mythic/proj_myth_volt_cluster.webp', mode: 'blade', w: 1.44, h: 2.18, spin: 0.0, wake: true, lumKey: false },
+});
 
 export const ELEMENT_EVO_PALETTES = Object.freeze({
   fire:      [0xfacc15, 0x2563eb, 0xef4444, 0xf8fafc, 0x9333ea, 0x10b981, 0xf97316, 0x06b6d4, 0xec4899, 0xff2a55], // Gold->BlueFlame->Crimson->WhiteHot->MagmaViolet->SulfurGreen->VolcanicOrange->StarCyan->Magenta->BlackFlame
@@ -379,10 +406,13 @@ export function preloadSpecificGlbKeys(keys = []) {
 }
 
 export function isProjGlbReady(rawKey) {
-  if (!rawKey) return false;
+  if (!rawKey) return true;
   const k = String(rawKey).trim();
   const resolved = AVAILABLE_GLBS.has(k) ? k : (P3D_ALIAS[k] || ULT_GLB_MAP[k] || null);
-  return Boolean(resolved && _templates.has(resolved));
+  // v5.9.6: Hybrid 2D/GLSL keys, Shockwaves, and non-GLB keys (lasers/flames/aliases) are INSTANTLY ready!
+  if (!resolved) return true;
+  if (SHOCKWAVE_KEYS.has(k) || SHOCKWAVE_KEYS.has(resolved) || Boolean(HYBRID_2D_SPECS[resolved])) return true;
+  return _templates.has(resolved);
 }
 
 const SHOCKWAVE_KEYS = new Set([
@@ -510,6 +540,94 @@ let _enemyBeaconGeo = null;
 let _enemyCoreGeo = null;
 let _shockArcGeo1 = null;
 let _shockArcGeo2 = null;
+let _hybridDiscGeo = null;
+let _hybridBladeGeo = null;
+let _hybridHaloGeo = null;
+
+const _HYBRID_SPRITE_FRAG = `
+  uniform sampler2D uTex;
+  uniform float uTime;
+  uniform float uIntensity;
+  uniform float uEvoBlend;
+  uniform float uIsDark;
+  uniform float uLumKey;
+  uniform vec3 uColorA;
+  uniform vec3 uColorB;
+  varying vec2 vUv;
+
+  void main() {
+    vec4 tex = texture2D(uTex, vUv);
+    float lum = max(tex.r, max(tex.g, tex.b));
+    // Respect genuine WebP alpha when present; only apply black-backdrop luminance key if opaque!
+    float bgMask = (uLumKey > 0.5) ? smoothstep(0.07, 0.22, lum) : 1.0;
+    float alpha = tex.a * bgMask;
+    if (alpha < 0.04) discard;
+
+    float pulse = 0.92 + 0.08 * sin(uTime * 11.0 + vUv.y * 6.0);
+    if (uIsDark > 0.5) {
+      float rimEdge = smoothstep(0.14, 0.44, lum) * (1.0 - smoothstep(0.56, 0.90, lum));
+      float hotDetail = smoothstep(0.76, 0.98, lum);
+      vec3 neonEdge = mix(uColorA, uColorB, clamp(vUv.y * 0.7 + lum * 0.3, 0.0, 1.0));
+      vec3 coreCol = mix(vec3(0.018, 0.010, 0.035), neonEdge * 1.15, clamp(rimEdge * 2.45 + hotDetail * 0.55, 0.0, 1.0));
+      gl_FragColor = vec4(clamp(coreCol * pulse, 0.0, 0.98), clamp(alpha * 0.96, 0.0, 0.96));
+    } else {
+      vec3 evoTint = mix(uColorB, uColorA, clamp(lum * 1.15, 0.0, 1.0));
+      vec3 baseCol = mix(tex.rgb * 1.12, tex.rgb * 0.48 + evoTint * (0.55 + lum * 0.42), uEvoBlend);
+      baseCol += vec3(1.0, 0.98, 0.94) * smoothstep(0.82, 0.99, lum) * 0.22;
+      gl_FragColor = vec4(clamp(baseCol * pulse * uIntensity, 0.0, 0.98), clamp(alpha * 0.96, 0.0, 0.96));
+    }
+  }`;
+
+function _buildCrossedBladeGeo() {
+  // 2 perpendicular longitudinal planes (horizontal + oblique vertical) -> volumetric from top, garage & FPV!
+  const pos = [];
+  const uv = [];
+  const idx = [];
+  const tilt = 0.20;
+  const ct = Math.cos(tilt), st = Math.sin(tilt);
+  pos.push(
+    -0.5, -0.5 * st,  0.5 * ct,
+     0.5, -0.5 * st,  0.5 * ct,
+     0.5,  0.5 * st, -0.5 * ct,
+    -0.5,  0.5 * st, -0.5 * ct
+  );
+  uv.push(0, 0,  1, 0,  1, 1,  0, 1);
+  idx.push(0, 1, 2, 0, 2, 3);
+  pos.push(
+    0, -0.36,  0.5,
+    0,  0.36,  0.5,
+    0,  0.36, -0.5,
+    0, -0.36, -0.5
+  );
+  uv.push(0, 0,  1, 0,  1, 1,  0, 1);
+  idx.push(4, 5, 6, 4, 6, 7);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+function _makeHybridMat(isDark = false) {
+  return new THREE.ShaderMaterial({
+    vertexShader: _SHOCK_VERT,
+    fragmentShader: _HYBRID_SPRITE_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.NormalBlending,
+    uniforms: {
+      uTex: { value: getVfxTex('vfx_plasma_flow.webp', false) },
+      uTime: _sharedTimeUniform,
+      uIntensity: { value: 1.0 },
+      uEvoBlend: { value: 0.0 },
+      uIsDark: { value: isDark ? 1.0 : 0.0 },
+      uLumKey: { value: 0.0 },
+      uColorA: { value: new THREE.Color(0x38bdf8) },
+      uColorB: { value: new THREE.Color(0xffffff) },
+    }
+  });
+}
 
 function _buildStarFinsGeo(width, zFront, zBack) {
   // 3 longitudinal planes at 0 / 60 / 120 deg around Z axis:
@@ -565,6 +683,11 @@ function _ensureAaaGeos() {
     _shockArcGeo2 = new THREE.PlaneGeometry(3.40, 2.40);
     _shockArcGeo2.rotateX(-Math.PI / 2 + 0.16);
     _shockArcGeo2.translate(0, 0.26, -0.52);
+
+    // v5.9.6: Hybrid AAA 2D WEBP + Volumetric GLSL Geometries
+    _hybridDiscGeo = new THREE.PlaneGeometry(1.0, 1.0);
+    _hybridBladeGeo = _buildCrossedBladeGeo();
+    _hybridHaloGeo = new THREE.PlaneGeometry(1.32, 1.32);
   }
 }
 
@@ -641,12 +764,33 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     const shockDark = new THREE.Mesh(_shockArcGeo1, shockDarkMat);
     shockDark.scale.setScalar(0.84);
 
-    rig.add(innerAdd, innerDark, outerAdd, collarMesh, enemyShell, enemyCore, shock1, shock2, shockDark);
+    // v5.9.6: Hybrid AAA 2D WEBP + GLSL Sub-Rig (Spinning Disc + Crossed Blade + Aura Halo)
+    const hybridPivot = new THREE.Group();
+    const hybridMat = _makeHybridMat(false);
+    const hybridDisc = new THREE.Mesh(_hybridDiscGeo, hybridMat);
+    hybridDisc.renderOrder = 14;
+    const hybridBlade = new THREE.Mesh(_hybridBladeGeo, hybridMat);
+    hybridBlade.renderOrder = 14;
+    const hybridHaloMat = new THREE.MeshBasicMaterial({
+      map: getVfxTex('vfx_shock_ring.webp', false),
+      color: 0x38bdf8, transparent: true, opacity: 0.72,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
+    });
+    const hybridHalo = new THREE.Mesh(_hybridHaloGeo, hybridHaloMat);
+    hybridHalo.position.z = -0.04;
+    hybridHalo.renderOrder = 13;
+    hybridPivot.add(hybridDisc, hybridHalo);
+    hybridPivot.rotation.x = -Math.PI / 2 + 0.24;
+    hybridPivot.visible = false;
+    hybridBlade.visible = false;
+
+    rig.add(innerAdd, innerDark, outerAdd, collarMesh, enemyShell, enemyCore, shock1, shock2, shockDark, hybridPivot, hybridBlade);
     rig.userData = {
       innerAdd, matAdd1, innerDark, matDark, outerAdd, matAdd2, collarMesh, matCollar,
       enemyShell, enemyShellMat, enemyCore, enemyCoreMat,
       shock1, shockMat1, shock2, shockMat2, shockDark, shockDarkMat,
-      isEnemy: false, isShock: false, rank: 0, baseAvgS: 1,
+      hybridPivot, hybridDisc, hybridBlade, hybridMat, hybridHalo, hybridHaloMat,
+      isEnemy: false, isShock: false, isHybrid: false, hybridSpin: 0, rank: 0, baseAvgS: 1,
     };
     slot._glbEvoRig = rig;
     slot.mesh.add(rig);
@@ -670,6 +814,10 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   ud.shock1.visible = false;
   ud.shock2.visible = false;
   ud.shockDark.visible = false;
+  if (ud.hybridPivot) ud.hybridPivot.visible = false;
+  if (ud.hybridBlade) ud.hybridBlade.visible = false;
+  ud.isHybrid = false;
+  ud.hybridSpin = 0;
 
   if (isEnemy) {
     // Dodge-First High-Contrast Enemy Beacon (blinding white-yellow front core + neon magenta-crimson aura + trajectory wake)
@@ -738,6 +886,39 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     rig.scale.setScalar(avgS * (1.22 + rank * 0.010));
     rig.visible = true;
     return;
+  }
+
+  // v5.9.6: HYBRID AAA 2D WEBP + GLSL RENDERING PATH for Energy Saws, Blades, Orbs, Lightning, Cryo & Acid!
+  const hySpec = !isEnemy ? HYBRID_2D_SPECS[glbKey] : null;
+  if (hySpec && ud.hybridMat) {
+    ud.isHybrid = true;
+    ud.hybridSpin = hySpec.spin || 0;
+    const hTex = getVfxTex(hySpec.path, false);
+    ud.hybridMat.uniforms.uTex.value = hTex;
+    ud.hybridMat.uniforms.uColorA.value.setHex(colA);
+    ud.hybridMat.uniforms.uColorB.value.setHex(colB);
+    ud.hybridMat.uniforms.uIsDark.value = darkCore ? 1.0 : 0.0;
+    ud.hybridMat.uniforms.uLumKey.value = hySpec.lumKey ? 1.0 : 0.0;
+    ud.hybridMat.uniforms.uEvoBlend.value = rank === 0 ? 0.0 : (era === 1 ? 0.56 : 0.74);
+    ud.hybridMat.uniforms.uIntensity.value = rank === 0 ? 1.04 : 1.08;
+
+    const evoGrow = 1.0 + Math.min(0.28, rank * 0.009);
+    if (hySpec.mode === 'disc') {
+      ud.hybridPivot.visible = true;
+      ud.hybridDisc.scale.set(hySpec.w * evoGrow, hySpec.h * evoGrow, 1);
+      ud.hybridHalo.visible = rank > 0 || glbKey.includes('vortex') || glbKey.includes('orb') || glbKey.includes('gravity');
+      ud.hybridHalo.scale.set(hySpec.w * evoGrow * 1.18, hySpec.h * evoGrow * 1.18, 1);
+      ud.hybridHaloMat.color.setHex(darkCore ? colB : colA);
+      ud.hybridHaloMat.opacity = darkCore ? 0.76 : (rank === 0 ? 0.42 : 0.64);
+      // Spinning discs look RAZOR SHARP without longitudinal rocket fins piercing them!
+      rig.scale.setScalar(avgS * 1.02);
+      rig.visible = true;
+      return;
+    } else {
+      ud.hybridBlade.visible = true;
+      ud.hybridBlade.scale.set(hySpec.w * evoGrow, hySpec.w * evoGrow, hySpec.h * evoGrow);
+      // Fall through below to attach sleek trailing elemental wake fins behind the razor blade!
+    }
   }
 
   // v5.9.4: Crisp 30-Stage AAA Elemental Wake (Bloom-Safe at Lv.150 — ZERO white screen glare!)
@@ -855,18 +1036,20 @@ export function resolveUltimateGlbKey(ultId = '') {
 }
 
 export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null, isEnemy = false, evoOpts = null) {
-  if (!isEnemy && SHOCKWAVE_KEYS.has(glbKey)) {
-    const specSw = getProjSpec(glbKey);
-    const evoSw = resolveEvoVisualProfile(glbKey, evoOpts?.evoMajor || 0, evoOpts?.evoSub || 0, false, evoOpts?.evoRank ?? null);
-    const scSw = evoSw.scaleMult || 1.0;
-    const sx = (scaleVec ? scaleVec[0] : specSw.cs) * scSw;
-    const sy = (scaleVec ? scaleVec[1] : specSw.cs) * scSw;
-    const sz = (scaleVec ? scaleVec[2] : specSw.cs) * scSw;
+  // v5.9.6: Route Sonic Shockwaves & 21 Hybrid Energy/Blade/Saw/Orb keys directly to Crisp 2D WEBP + GLSL!
+  if (!isEnemy && (SHOCKWAVE_KEYS.has(glbKey) || Boolean(HYBRID_2D_SPECS[glbKey]))) {
+    const specHy = getProjSpec(glbKey);
+    const evoHy = resolveEvoVisualProfile(glbKey, evoOpts?.evoMajor || 0, evoOpts?.evoSub || 0, false, evoOpts?.evoRank ?? null);
+    const scHy = Math.min(1.36, evoHy.scaleMult || 1.0);
+    const sx = (scaleVec ? scaleVec[0] : specHy.cs) * scHy;
+    const sy = (scaleVec ? scaleVec[1] : specHy.cs) * scHy;
+    const sz = (scaleVec ? scaleVec[2] : specHy.cs) * scHy;
     if (slot.glbHolder) slot.glbHolder.visible = false;
-    _syncSlotEvoRig(slot, evoSw, false, sx, sy, sz, glbKey);
+    _syncSlotEvoRig(slot, evoHy, false, sx, sy, sz, glbKey);
+    const hySpec = HYBRID_2D_SPECS[glbKey];
     slot._glbKey = glbKey;
-    slot._glbMotion = 'fixed';
-    slot._glbSpin = 0;
+    slot._glbMotion = hySpec?.mode === 'disc' ? 'hybrid_disc' : 'fixed';
+    slot._glbSpin = hySpec?.spin || 0;
     slot._glbEmMats = null;
     slot._glbBaseScale = [sx, sy, sz];
     slot._usingGlb = true;

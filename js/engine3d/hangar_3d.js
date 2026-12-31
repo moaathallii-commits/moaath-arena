@@ -336,14 +336,15 @@ export class Hangar3D {
     });
     const needProjPreload = _preGlbList.some((k) => !isProjGlbReady(k));
 
-    if (!needModelPreload && !needProjPreload) {
+    if (!needModelPreload) {
+      // v5.9.6: Car & weapon 3D models are ALREADY cached — swap INSTANTLY without freezing or hiding!
       this._preloadingSwap = false;
       this._setSwapLoadingPill(false);
       applyNow();
     } else {
+      // Keep current car 100% visible & alive while fetching new 3D model in background (non-blinking swap!)
       this._preloadingSwap = true;
       this._setSwapLoadingPill(true);
-      // Clear old projectiles, lasers & floating damage numbers IMMEDIATELY on swap!
       this.damageNums = [];
       try { this.vfx.reset(); this.vfx.beginLaserFrame(); this.vfx.endLaserFrame(); } catch (_) {}
       const waitProjReady = new Promise((resolve) => {
@@ -351,15 +352,15 @@ export class Hangar3D {
         let tries = 0;
         const iv = setInterval(() => {
           tries += 1;
-          if (_preGlbList.every((k) => isProjGlbReady(k)) || tries >= 26) {
+          if (_preGlbList.every((k) => isProjGlbReady(k)) || tries >= 18) {
             clearInterval(iv);
             resolve();
           }
-        }, 60);
+        }, 55);
       });
       Promise.race([
-        Promise.all([needModelPreload ? modelLoader.preloadLoadout(eqNext) : Promise.resolve(), waitProjReady]),
-        new Promise((r) => setTimeout(r, 6000))
+        Promise.all([modelLoader.preloadLoadout(eqNext), waitProjReady]),
+        new Promise((r) => setTimeout(r, 5800))
       ]).finally(() => {
         if (this._loadoutSwapToken !== reqToken) return;
         this._preloadingSwap = false;
@@ -375,7 +376,7 @@ export class Hangar3D {
     const now = performance.now();
     for (let i = this.damageNums.length - 1; i >= Math.max(0, this.damageNums.length - 5); i--) {
       const prev = this.damageNums[i];
-      if (!prev.textOverride && (now - (prev.ts || 0)) < 175 && Math.abs(prev.x - x) < 1.55) {
+        if (!prev.textOverride && (now - (prev.ts || 0)) < 290 && Math.abs(prev.x - x) < 1.75) {
         prev.val += val;
         prev.life = Math.max(prev.life, prev.maxLife * 0.85);
         return;
@@ -465,8 +466,12 @@ export class Hangar3D {
       const swayAmp = (focusNow === 'drone' || focusNow === 'armor') ? 0.65 : (focusNow === 'side' ? 1.25 : 1.75);
       const swayX = Math.sin(this.phase * 1.35) * swayAmp;
       const prevX = this.carHolder.position.x;
-      this.carHolder.position.x = swayX;
-      this.rig.chassis.rotation.z = -(swayX - prevX) * 2.2;
+      this.carHolder.position.x = Number.isFinite(swayX) ? swayX : 0;
+      if (this.rig.chassis) {
+        this.rig.chassis.visible = true;
+        const rotZ = -(swayX - prevX) * 2.2;
+        this.rig.chassis.rotation.z = Number.isFinite(rotZ) ? Math.max(-0.35, Math.min(0.35, rotZ)) : 0;
+      }
 
       const focus = this.focusSlot || 'primary';
       const allowPri = focus === 'primary';
@@ -724,7 +729,7 @@ export class Hangar3D {
               this.vfx.spawnFlamePuff({
                 x: swayX + ox, y: turretY + 0.18, z: 1.4 + tz - 1.05,
                 vx: ox * 1.9, vz: -15.2, damage: puffD,
-                maxLife: 0.84, endScale: prof.wideFlame ? 3.2 : 2.85,
+                maxLife: prof.wideFlame ? 1.02 : 0.96, endScale: prof.wideFlame ? 3.4 : 3.0,
                 evoRank: priRank, colorHex: colHex
               });
             }
@@ -776,8 +781,8 @@ export class Hangar3D {
               ? (mythRank >= 4 ? [-0.20, 0, 0.20] : (mythRank >= 2 ? [-0.11, 0.11] : [-0.07, 0.07]))
               : spreads;
         const mythScaleUse = pri?.tier === 'mythic'
-          ? Math.min(1.38, 1.08 * (1 + Math.min(30, mythRank) * 0.009))
-          : (isPhoenixPri ? 1.38 : (pri?.isSiege ? Math.min(1.48, pStats.projScale * 1.06) : Math.min(1.30, pStats.projScale * 0.96)));
+          ? Math.min(1.24, 1.02 * (1 + Math.min(30, mythRank) * 0.0065))
+          : (isPhoenixPri ? 1.30 : (pri?.isSiege ? Math.min(1.44, pStats.projScale * 1.04) : Math.min(1.26, pStats.projScale * 0.96)));
             mythSpreads.forEach((ang, sIdx) => {
                 this.vfx.spawnFriendlyBolt({
                   x: wx + (pri?.tier === 'mythic' && mythRank >= 1 ? ang * 1.8 : 0), y: wy, z: wz, vx: Math.sin(ang) * 7.5, vz: -spd,
@@ -819,7 +824,7 @@ export class Hangar3D {
               this.vfx.spawnFlamePuff({
                 x: swayX + pt.x, y: pt.y + 0.14, z: 1.4 + pt.z - 0.35,
                 vx: (pt.x > 0 ? 0.55 : -0.55), vz: -14.8,
-                damage: puffD, maxLife: 0.82, endScale: 2.95,
+                damage: puffD, maxLife: 1.02, endScale: 3.15,
                 evoRank: sRankF, colorHex: colHex
               });
             }

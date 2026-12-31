@@ -2178,8 +2178,18 @@ export class Vfx3D {
         const _hasMesh = Boolean(p.glbHolder && p.glbHolder.visible);
         const m = p._glbMotion || 'fixed';
         const sp = p._glbSpin || 0;
+        // v5.9.6: Animate Hybrid 2D WEBP + GLSL Spinning Discs & Counter-Rotating Halo Rings!
+        if (p._glbEvoRig && p._glbEvoRig.visible && p._glbEvoRig.userData?.isHybrid) {
+          const hud = p._glbEvoRig.userData;
+          if (hud.hybridSpin && hud.hybridDisc) {
+            hud.hybridDisc.rotation.z -= hud.hybridSpin * dt;
+            if (hud.hybridHalo && hud.hybridHalo.visible) hud.hybridHalo.rotation.z += hud.hybridSpin * 0.55 * dt;
+          } else if (p.vx || p.vz) {
+            p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
+          }
+        }
         if (_hasMesh) {
-        if (m === 'rifling') {
+          if (m === 'rifling') {
           if (p.vx || p.vz) p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
           p.glbHolder.rotation.z += (sp || 9.0) * dt;
         } else if (m === 'spin_y') {

@@ -93,6 +93,20 @@ export class GarageUI {
       tile.classList.toggle('is-selected', tile.dataset.selectId === itemId);
     });
     this.renderDock();
+    // v5.9.6: Smart Prefetch next 3 cards silently in background for 0ms Crossout-style browsing!
+    try {
+      const list = IE_REGISTRY.getItemsBySlot(this.slot, this.tierFilter) || [];
+      const curIdx = list.findIndex((x) => x.id === itemId);
+      const cat = this.slot === 'car' ? 'cars' : (this.slot === 'drone' ? 'drones' : ((this.slot === 'primary' || this.slot === 'side') ? 'weapons' : null));
+      if (cat && curIdx >= 0) {
+        import('../engine3d/model_loader.js').then(({ modelLoader }) => {
+          for (const off of [1, 2, 3, -1]) {
+            const nb = list[curIdx + off];
+            if (nb?.id) modelLoader.preload(cat, nb.id).catch?.(() => {});
+          }
+        }).catch?.(() => {});
+      }
+    } catch (_) {}
     if (this.previewRenderer) {
       this.previewRenderer.updateLoadout(api.player, this._getPreviewOverride(), this.slot);
         if (['primary','side','drone'].includes(this.slot) && (performance.now() - (this._lastSfxPrevAt || 0) > 480)) { this._lastSfxPrevAt = performance.now(); const _sel = IE_REGISTRY.items.get(this.selectedId); if (_sel) audio.previewWeaponAudio?.(_sel.id, _sel.vfxFamily || 'ballistic', this.slot); }

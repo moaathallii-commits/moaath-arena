@@ -1088,6 +1088,7 @@ export function buildPlayerRig3D(loadout, enablePointLights = true) {
   let priTargetSz = priTier === 'mythic' ? 1.72 : (primary?.id === 'wpn_pri_leg_06' ? 1.68 : (priTier === 'leg' ? 1.58 : (priTier === 'vip' ? 1.46 : 1.38)));
   if (primary?.isSiege || pNameAr.includes('الهاون') || pNameAr.includes('العاصفة الحرارية')) priTargetSz = 1.28;
   else if (pNameAr.includes('طيف النجوم')) priTargetSz = 1.30;
+  else if (primary?.id === 'wpn_pri_std_08' || pNameAr.includes('نابض بلازما')) priTargetSz = 1.14;
   modelLoader.attachIfAvailable('weapons', primary?.id, turretGroup, turretFallback, {
     targetSize: priTargetSz,
     baseY: -0.02,
