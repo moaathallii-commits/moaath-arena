@@ -449,7 +449,18 @@ const EL_STYLE_ID = Object.freeze({ fire: 0.0, cryo: 1.0, acid: 2.0, volt: 3.0, 
 
 // Shared O(1) animation clock for ALL AAA GLSL projectile envelopes & shockwaves
 const _sharedTimeUniform = { value: 0.0 };
+let _hybridTexWarmed = false;
 export function tickProjGlbShaders(dt) {
+  if (!_hybridTexWarmed) {
+    _hybridTexWarmed = true;
+    try {
+      getVfxTex('vfx_sonic_crescent.webp', false);
+      getVfxTex('vfx_shock_ring.webp', false);
+      for (const k of Object.keys(HYBRID_2D_SPECS)) {
+        if (HYBRID_2D_SPECS[k]?.path) getVfxTex(HYBRID_2D_SPECS[k].path, false);
+      }
+    } catch (_) {}
+  }
   _sharedTimeUniform.value = (_sharedTimeUniform.value + Math.min(0.05, Math.max(0, dt || 0))) % 1000.0;
 }
 
@@ -544,6 +555,13 @@ let _hybridDiscGeo = null;
 let _hybridBladeGeo = null;
 let _hybridHaloGeo = null;
 
+const _HYBRID_VERT = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }`;
+
 const _HYBRID_SPRITE_FRAG = `
   uniform sampler2D uTex;
   uniform float uTime;
@@ -566,15 +584,15 @@ const _HYBRID_SPRITE_FRAG = `
     float pulse = 0.92 + 0.08 * sin(uTime * 11.0 + vUv.y * 6.0);
     if (uIsDark > 0.5) {
       float rimEdge = smoothstep(0.14, 0.44, lum) * (1.0 - smoothstep(0.56, 0.90, lum));
-      float hotDetail = smoothstep(0.76, 0.98, lum);
+      float hotDetail = smoothstep(0.74, 0.98, lum);
       vec3 neonEdge = mix(uColorA, uColorB, clamp(vUv.y * 0.7 + lum * 0.3, 0.0, 1.0));
-      vec3 coreCol = mix(vec3(0.018, 0.010, 0.035), neonEdge * 1.15, clamp(rimEdge * 2.45 + hotDetail * 0.55, 0.0, 1.0));
-      gl_FragColor = vec4(clamp(coreCol * pulse, 0.0, 0.98), clamp(alpha * 0.96, 0.0, 0.96));
+      vec3 coreCol = mix(vec3(0.018, 0.010, 0.035), neonEdge * 1.22, clamp(rimEdge * 2.55 + hotDetail * 0.62, 0.0, 1.0));
+      gl_FragColor = vec4(clamp(coreCol * pulse, 0.0, 1.0), clamp(alpha * 0.98, 0.0, 0.98));
     } else {
       vec3 evoTint = mix(uColorB, uColorA, clamp(lum * 1.15, 0.0, 1.0));
-      vec3 baseCol = mix(tex.rgb * 1.12, tex.rgb * 0.48 + evoTint * (0.55 + lum * 0.42), uEvoBlend);
-      baseCol += vec3(1.0, 0.98, 0.94) * smoothstep(0.82, 0.99, lum) * 0.22;
-      gl_FragColor = vec4(clamp(baseCol * pulse * uIntensity, 0.0, 0.98), clamp(alpha * 0.96, 0.0, 0.96));
+      vec3 baseCol = mix(tex.rgb * 1.18, tex.rgb * 0.52 + evoTint * (0.56 + lum * 0.42), uEvoBlend);
+      baseCol += vec3(1.0, 0.98, 0.94) * smoothstep(0.80, 0.99, lum) * 0.24;
+      gl_FragColor = vec4(clamp(baseCol * pulse * uIntensity, 0.0, 1.0), clamp(alpha * 0.98, 0.0, 0.98));
     }
   }`;
 
@@ -605,12 +623,13 @@ function _buildCrossedBladeGeo() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
+  g.computeVertexNormals();
   return g;
 }
 
 function _makeHybridMat(isDark = false) {
   return new THREE.ShaderMaterial({
-    vertexShader: _SHOCK_VERT,
+    vertexShader: _HYBRID_VERT,
     fragmentShader: _HYBRID_SPRITE_FRAG,
     transparent: true,
     depthWrite: false,
@@ -902,21 +921,21 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     ud.hybridMat.uniforms.uEvoBlend.value = rank === 0 ? 0.0 : (era === 1 ? 0.56 : 0.74);
     ud.hybridMat.uniforms.uIntensity.value = rank === 0 ? 1.04 : 1.08;
 
-    const evoGrow = 1.0 + Math.min(0.28, rank * 0.009);
+    const evoGrow = 1.0 + Math.min(0.32, rank * 0.010);
     if (hySpec.mode === 'disc') {
       ud.hybridPivot.visible = true;
-      ud.hybridDisc.scale.set(hySpec.w * evoGrow, hySpec.h * evoGrow, 1);
-      ud.hybridHalo.visible = rank > 0 || glbKey.includes('vortex') || glbKey.includes('orb') || glbKey.includes('gravity');
-      ud.hybridHalo.scale.set(hySpec.w * evoGrow * 1.18, hySpec.h * evoGrow * 1.18, 1);
+      ud.hybridDisc.scale.set(hySpec.w * evoGrow * 1.12, hySpec.h * evoGrow * 1.12, 1);
+      ud.hybridHalo.visible = true;
+      ud.hybridHalo.scale.set(hySpec.w * evoGrow * 1.30, hySpec.h * evoGrow * 1.30, 1);
       ud.hybridHaloMat.color.setHex(darkCore ? colB : colA);
-      ud.hybridHaloMat.opacity = darkCore ? 0.76 : (rank === 0 ? 0.42 : 0.64);
+      ud.hybridHaloMat.opacity = darkCore ? 0.78 : (rank === 0 ? 0.48 : 0.68);
       // Spinning discs look RAZOR SHARP without longitudinal rocket fins piercing them!
-      rig.scale.setScalar(avgS * 1.02);
+      rig.scale.setScalar(Math.max(0.92, avgS * 1.08));
       rig.visible = true;
       return;
     } else {
       ud.hybridBlade.visible = true;
-      ud.hybridBlade.scale.set(hySpec.w * evoGrow, hySpec.w * evoGrow, hySpec.h * evoGrow);
+      ud.hybridBlade.scale.set(hySpec.w * evoGrow * 1.12, hySpec.w * evoGrow * 1.12, hySpec.h * evoGrow * 1.12);
       // Fall through below to attach sleek trailing elemental wake fins behind the razor blade!
     }
   }

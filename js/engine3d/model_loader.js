@@ -514,11 +514,14 @@ class ModelLoader3D {
       wrapper.rotation.y += MYTHIC_ROT_DELTA[specs.modelId];
     }
 
-    if (fallbackGroup) fallbackGroup.visible = false;
-
-    const fittedWidth = size.x * scale;
-    const fittedHeight = size.y * scaleY;
-    const fittedDepth = size.z * scale;
+      const fittedWidth = size.x * scale;
+      const fittedHeight = size.y * scaleY;
+      const fittedDepth = size.z * scale;
+      let hasRenderableMesh = false;
+      clone.traverse((ch) => { if (ch.isMesh && ch.geometry) hasRenderableMesh = true; });
+      if (fallbackGroup) {
+        fallbackGroup.visible = !(hasRenderableMesh && fittedWidth > 0.05 && fittedHeight > 0.05 && fittedDepth > 0.05);
+      }
 
     // v3.1.0 (#310): Grounded Contact AO Shadow eliminates floating look even when real-time shadows are off
     const wantsContact = (category === 'cars' || category === 'enemies' || category === 'bosses' || category === 'raid_bosses')

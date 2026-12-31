@@ -231,7 +231,9 @@ export class Hangar3D {
     }
 
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
-    applyStudioEnvMap(this.renderer, this.scene);
+    this.carHolder.visible = true;
+    // v5.9.7: EnvMap is already bound once in constructor; re-running PMREM on every swap blanks PBR car meshes on Adreno GPUs!
+    if (!this.scene.environment) applyStudioEnvMap(this.renderer, this.scene);
     if (this.spotLight) this.spotLight.intensity = 3.0;
     if (car) {
       const _ocR = getCarOverchargeProfile(car);
@@ -466,9 +468,17 @@ export class Hangar3D {
       const swayAmp = (focusNow === 'drone' || focusNow === 'armor') ? 0.65 : (focusNow === 'side' ? 1.25 : 1.75);
       const swayX = Math.sin(this.phase * 1.35) * swayAmp;
       const prevX = this.carHolder.position.x;
-      this.carHolder.position.x = Number.isFinite(swayX) ? swayX : 0;
+      this.carHolder.visible = true;
+      this.carHolder.position.set(Number.isFinite(swayX) ? swayX : 0, 0, this.fireEnabled ? 1.4 : 0);
+      this.carHolder.scale.set(1, 1, 1);
+      if (this.rig.root) {
+        this.rig.root.visible = true;
+        this.rig.root.position.set(0, 0, 0);
+        this.rig.root.scale.set(1, 1, 1);
+      }
       if (this.rig.chassis) {
         this.rig.chassis.visible = true;
+        this.rig.chassis.position.set(0, 0, 0);
         const rotZ = -(swayX - prevX) * 2.2;
         this.rig.chassis.rotation.z = Number.isFinite(rotZ) ? Math.max(-0.35, Math.min(0.35, rotZ)) : 0;
       }
@@ -685,8 +695,9 @@ export class Hangar3D {
         }
       };
 
-      // v5.9.5: NEVER return early from _loop() during swap (keeps canvas rendering & flushes overlay cleanly!)
+      // v5.9.7: Wrap Hangar firing block in try/catch so NO projectile error can ever skip renderer.render()!
       if (!this._preloadingSwap) {
+        try {
     const pri = this.loadout?.primary;
       if (pri && allowPri) {
         const pStats = getWeaponCombatStats(pri, this.loadout.primaryLv);
@@ -896,6 +907,9 @@ export class Hangar3D {
         const carRank = getEvolutionTier(this.loadout?.carLv || 1).evoRank;
         castHangarLaser(swayX, ty, 1.4 + (this.rig.turretBaseZ || 0) - 1.0, this.ocBeamCol, 1.25, 145, carRank, 'plasma');
       }
+        } catch (fireErr) {
+          console.warn('[Hangar3D] Fire preview error:', fireErr?.message || fireErr);
+        }
       } // End !this._preloadingSwap guard
 
       this.vfx.endLaserFrame();

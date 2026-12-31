@@ -1453,7 +1453,10 @@ export class Vfx3D {
     if (this._telegraphPool) for (const tl of this._telegraphPool) { tl.active = false; tl.mesh.visible = false; }
     this.updateChargeGathering(false, 0, 0, 0, 0, 0x38bdf8, 0);
     for (const p of this.projectiles) {
-        if (p.glbHolder) p.glbHolder.visible = false; p.active = false; p.mesh.visible = false; }
+      if (p.glbHolder) p.glbHolder.visible = false;
+      if (p._glbEvoRig) p._glbEvoRig.visible = false;
+      p.active = false; p.mesh.visible = false;
+    }
     for (const f of this.flashes) { f.active = false; f.mesh.visible = false; }
     if (this._groundGlowPool) for (const g of this._groundGlowPool) { g.active = false; g.mesh.visible = false; }
     for (const fl of this._flamesPool) { fl.active = false; fl.mesh.visible = false; }
@@ -1695,10 +1698,13 @@ export class Vfx3D {
     /* v584_exact85_friendly_glb */
     const _fKey = resolveFriendlyProjGlbKey(spriteKey, kind);
     const _fSpec = getProjSpec(_fKey);
-    const _kindMult = kind === 'drone' ? 1.02 : (kind === 'side' ? 1.20 : 1.18);
-    const _fBaseS = (_fSpec.cs || 0.96) * _kindMult * Math.max(0.92, Math.min(1.38, scale || 1.0)) * 1.12;
-    const _fStrZ = Math.max(1.0, Math.min(1.28, stretchZ || 1.0));
-    applyProjGlbVisual(slot, _fKey, _fSpec.col || colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false, { evoMajor: _v586FbMj, evoSub: _v586FbSb, evoRank: Number((arguments[0] || {}).evoRank || 0) });
+    // v5.9.7: Bold AAA projectile sizing (zero microscopic bullets/rockets!)
+    const _kindMult = kind === 'drone' ? 1.18 : (kind === 'side' ? 1.32 : 1.28);
+    const _fBaseS = Math.max(1.18, (_fSpec.cs || 1.02) * _kindMult * Math.max(0.96, Math.min(1.42, scale || 1.0)) * 1.16);
+    const _fStrZ = Math.max(1.0, Math.min(1.32, stretchZ || 1.0));
+    try {
+      applyProjGlbVisual(slot, _fKey, _fSpec.col || colorHex || null, [_fBaseS, _fBaseS, _fBaseS * _fStrZ], false, { evoMajor: _v586FbMj, evoSub: _v586FbSb, evoRank: Number((arguments[0] || {}).evoRank || 0) });
+    } catch (_glbErr) { console.warn("[Vfx3D] applyProjGlbVisual guard:", _glbErr?.message || _glbErr); }
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     // v3.9.7: Preserve new 15 AAA sprites cleanly without legacy weaponCore override!
@@ -1851,8 +1857,10 @@ export class Vfx3D {
     const _baseM = isHangar ? (_ocSpec.hs || 1.32) : (_ocSpec.cs || 1.55);
     const _crFactor = isHangar ? 1.0 : (0.86 + 0.14 * crClamped);
     const _sm = isHangar ? Math.max(0.88, Math.min(1.12, scaleMult || 1.0)) : Math.max(0.85, Math.min(1.18, scaleMult || 1.0));
-    const ocS = Math.max(1.04, Math.min(2.15, _baseM * _crFactor * _sm * 1.10));
-    applyProjGlbVisual(slot, ocGlbKey, _ocSpec.col || colorHex || null, [ocS, ocS, ocS], false, { evoMajor: _v586OcMj, evoSub: _v586OcSb, evoRank: Number((arguments[0] || {}).evoRank || 0) });
+    const ocS = Math.max(1.32, Math.min(2.25, _baseM * _crFactor * _sm * 1.18));
+    try {
+      applyProjGlbVisual(slot, ocGlbKey, _ocSpec.col || colorHex || null, [ocS, ocS, ocS], false, { evoMajor: _v586OcMj, evoSub: _v586OcSb, evoRank: Number((arguments[0] || {}).evoRank || 0) });
+    } catch (_glbErr) { console.warn("[Vfx3D] applyProjGlbVisual guard:", _glbErr?.message || _glbErr); }
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || -1)), 0);
     slot.mesh.visible = true;
     return slot;
@@ -2232,6 +2240,9 @@ export class Vfx3D {
           } else if (ud.isShock) {
             const swEx = 1.0 + Math.min(0.85, (p.age || 0) * Math.max(1.15, p.expandRate || 1.35) * 0.48);
             er.scale.set(ud.baseAvgS * swEx * 1.24, ud.baseAvgS, ud.baseAvgS * (1.0 + (swEx - 1.0) * 0.45));
+          } else if (ud.isHybrid && ud.hybridSpin) {
+            const dPulse = 1.0 + 0.05 * Math.sin((p.age || 0) * 14.0);
+            er.scale.setScalar(Math.max(0.92, (ud.baseAvgS || 1.0) * 1.08) * dPulse);
           } else {
             if (ud.collarMesh && ud.collarMesh.visible) {
               ud.collarMesh.rotation.z += (3.8 + (ud.rank || 20) * 0.12) * dt;
