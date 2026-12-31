@@ -7,7 +7,7 @@ import { fusionLabUI } from './fusion_lab_ui.js';
  */
 import { t, localizeName, localizeTier, getLang } from '../config/i18n.js';
 import { IE_REGISTRY } from '../config/registry.js';
-import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier, computeActiveSynergies } from '../config/catalog.js';
+import { calcUpgradeCost, getPrimaryDisplayStat, scoreItemPower, getOverchargeSpecs, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier, getBookMaxLevel, getCurrencySpecForBook, computeActiveSynergies } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
 import { BUILD_META } from '../config/build_meta.js';
 import { api } from '../net/api_client.js';
@@ -255,8 +255,14 @@ export class GarageUI {
     const isEquipped = p.equipped?.[sel.slot] === sel.id;
     const isTestDriving = p.activeTestDrive?.itemId === sel.id;
     const lv = owned ? owned.level : 1;
+    const curBook = Math.max(1, Math.min(5, Math.floor(Number(p.currentBook || 1))));
+    const bookMaxLv = getBookMaxLevel(curBook);
+    const isBookLocked = Boolean(owned && lv >= bookMaxLv && lv < 150);
+    const nextBookNum = Math.min(5, curBook + 1);
+    const curCurr = getCurrencySpecForBook(curBook);
+    const nextCurr = getCurrencySpecForBook(nextBookNum);
     const upCost = owned ? calcUpgradeCost(sel.tier, lv) : 0;
-    const canAffordUp = owned && p.coins >= upCost;
+    const canAffordUp = owned && !isBookLocked && p.coins >= upCost;
     const canSalvage = owned && lv > 1 && (owned.spentCoins || 0) > 0;
 
     const eqId = p.equipped?.[sel.slot];
@@ -401,10 +407,17 @@ export class GarageUI {
       ` : ''}
       <div class="dock-actions-row compact-actions">
         ${owned ? `
-          <button class="btn-3d ${willEvolveNext ? 'btn-3d-evo-gold' : 'btn-3d-gold'} ${canAffordUp ? 'pulse-glow' : ''}" data-dock-act="upgrade" data-id="${sel.id}">
-            <span>${willEvolveNext ? `\u26a1 ${t('evoUpgradeBtn')} <span dir="ltr">${nextLvEvo.label}</span>` : t('upgrade')}</span>
-            <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(upCost)}</span>
-          </button>
+          ${isBookLocked ? `
+            <button class="btn-3d btn-3d-purple" data-dock-act="upgrade" data-id="${sel.id}" style="border-color:${nextCurr.color};background:linear-gradient(135deg,#0f172a,#1e293b);">
+              <span>🔒 ${isAr ? `الكتاب ${nextBookNum}` : `Book ${nextBookNum}`}</span>
+              <span class="btn-price-chip" dir="ltr" style="color:${nextCurr.color}"><img src="${nextCurr.icon}" alt="" />${isAr ? 'بلازما' : 'C' + nextBookNum}</span>
+            </button>
+          ` : `
+            <button class="btn-3d ${willEvolveNext ? 'btn-3d-evo-gold' : 'btn-3d-gold'} ${canAffordUp ? 'pulse-glow' : ''}" data-dock-act="upgrade" data-id="${sel.id}">
+              <span>${willEvolveNext ? `\u26a1 ${t('evoUpgradeBtn')} <span dir="ltr">${nextLvEvo.label}</span>` : t('upgrade')}</span>
+              <span class="btn-price-chip" dir="ltr"><img src="${curCurr.icon}" alt="" />${fmtNum(upCost)}</span>
+            </button>
+          `}
           <button class="btn-3d btn-3d-cyan" data-dock-act="equip" data-id="${sel.id}" ${isEquipped ? 'disabled' : ''}>
             ${isEquipped ? '\u2713 ' + t('equipped') : t('equip')}
           </button>
@@ -417,7 +430,7 @@ export class GarageUI {
           ` : `
           <button class="btn-3d btn-3d-cyan" data-dock-act="buy" data-id="${sel.id}">
             <span>${t('buy')}</span>
-            <span class="btn-price-chip" dir="ltr"><img src="assets/pickups/pk_coin.webp" alt="" />${fmtNum(sel.coinPrice)}</span>
+            <span class="btn-price-chip" dir="ltr"><img src="${curCurr.icon}" alt="" />${fmtNum(sel.coinPrice)}</span>
           </button>
           `}
           ${(sel.tier === 'vip' || sel.tier === 'leg') ? `
@@ -499,7 +512,10 @@ export class GarageUI {
           const errMap = {
             INSUFFICIENT_COINS: t('notEnoughCoins'),
             ITEM_NOT_OWNED: isAr ? '\u062c\u0627\u0631\u064a \u0645\u0632\u0627\u0645\u0646\u0629 \u0627\u0644\u0643\u0631\u0627\u062c \u2014 \u0623\u0639\u062f \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629 \u0628\u0639\u062f \u062b\u0627\u0646\u064a\u0629!' : 'Syncing garage -- please retry in a second!',
-            MAX_LEVEL: isAr ? '\u0648\u0635\u0644\u062a \u0644\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649!' : 'Already at max level!'
+            MAX_LEVEL: isAr ? '\u0648\u0635\u0644\u062a \u0644\u0644\u062d\u062f \u0627\u0644\u0623\u0642\u0635\u0649!' : 'Already at max level!',
+            BOOK_CURRENCY_LOCKED: isAr
+              ? `🔒 وصلت لحد الكتاب ${curBook} (Lv.${bookMaxLv}) — التطوير فوق Lv.${bookMaxLv} يتطلب ${nextCurr.nameAr} في الكتاب ${nextBookNum}!`
+              : `🔒 Book ${curBook} cap reached (Lv.${bookMaxLv}) — Lv.${bookMaxLv + 1}+ requires ${nextCurr.nameEn} in Book ${nextBookNum}!`
           };
           showToast(errMap[err.message] || err.message, false);
         } finally {

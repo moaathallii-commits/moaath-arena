@@ -380,8 +380,10 @@ class ApiClient {
       const owned = p.owned[itemId];
       const item = IE_REGISTRY.items.get(itemId);
       if (!owned || !item) throw new Error('ITEM_NOT_OWNED');
-      const cost = calcUpgradeCost(item.tier, owned.level);
-      if (p.coins < cost) throw new Error('INSUFFICIENT_COINS');
+        const curBook = Math.max(1, Math.min(5, Math.floor(Number(p.currentBook || 1))));
+        if (owned.level >= curBook * 30) throw new Error('BOOK_CURRENCY_LOCKED');
+        const cost = calcUpgradeCost(item.tier, owned.level);
+        if (p.coins < cost) throw new Error('INSUFFICIENT_COINS');
       p.coins -= cost;
       owned.level += 1;
       owned.spentCoins = (owned.spentCoins || 0) + cost;

@@ -3,8 +3,9 @@
  */
 import { bus } from './event_bus.js';
 
-export const REMOTE_ASSETS_CACHE = 'ie-remote-assets-v15';
-const HASH_STORE_KEY = 'ie_remote_asset_hashes_v15';
+// v5.9.9: PERMANENT SHA1-validated cache name — NEVER re-downloads 112 MB across app updates!
+export const REMOTE_ASSETS_CACHE = 'ie-remote-assets-core';
+const HASH_STORE_KEY = 'ie_remote_asset_hashes_core';
 const MODE_STORE_KEY = 'ie_bg_asset_mode_v1';
 
 class AssetStreamer {
@@ -77,6 +78,7 @@ class AssetStreamer {
       for (const f of files) {
         if (f && f.path) this.fileMap.set(f.path, f);
       }
+      await this._migrateAndPurgeLegacyCaches();
       await this._recountCached();
       this._emit();
       if (this.mode === 'auto' && !this.pausedByUser && !this.pausedForRun && this.doneFiles < this.totalFiles) {
@@ -84,6 +86,80 @@ class AssetStreamer {
       }
     } catch {}
     return this.getStatus();
+  }
+
+  /**
+   * v5.9.9: Zero-download migration from latest ie-remote-assets-v* into permanent
+   * 'ie-remote-assets-core', followed by immediate deletion of ALL old duplicate caches (frees ~1.15 GB!)
+   */
+  async _migrateAndPurgeLegacyCaches() {
+    if (!('caches' in window)) return;
+    try {
+      const keys = await caches.keys();
+      const legacyRemote = keys
+        .filter((k) => k.startsWith('ie-remote-assets-v') && k !== REMOTE_ASSETS_CACHE)
+        .sort((a, b) => {
+          const na = parseInt(a.replace(/\D+/g, ''), 10) || 0;
+          const nb = parseInt(b.replace(/\D+/g, ''), 10) || 0;
+          return nb - na;
+        });
+
+      if (legacyRemote.length) {
+        const coreCache = await caches.open(REMOTE_ASSETS_CACHE);
+        for (const oldKey of legacyRemote) {
+          const verNum = oldKey.replace('ie-remote-assets-v', '');
+          const oldHashKey = `ie_remote_asset_hashes_v${verNum}`;
+          try {
+            const oldHashes = JSON.parse(localStorage.getItem(oldHashKey) || '{}') || {};
+            const oldCache = await caches.open(oldKey);
+            for (const [rel, meta] of this.fileMap.entries()) {
+              if (this.hashes[rel] === meta.hash) continue;
+              const localUrl = new URL(rel, location.href).href;
+              const existing = await coreCache.match(localUrl);
+              if (existing) {
+                if (oldHashes[rel] === meta.hash) this.hashes[rel] = meta.hash;
+                continue;
+              }
+              const hit = await oldCache.match(localUrl);
+              if (hit) {
+                await coreCache.put(localUrl, hit.clone());
+                this.hashes[rel] = oldHashes[rel] || meta.hash;
+              }
+            }
+          } catch (_) {}
+        }
+        this._saveHashes();
+
+        for (const oldKey of legacyRemote) {
+          try { await caches.delete(oldKey); } catch (_) {}
+        }
+        try {
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const lk = localStorage.key(i);
+            if (lk && lk.startsWith('ie_remote_asset_hashes_v') && lk !== HASH_STORE_KEY) {
+              localStorage.removeItem(lk);
+            }
+          }
+        } catch (_) {}
+      }
+
+      for (const k of keys) {
+        if (k.startsWith('ie-v') && !k.includes('v5.9.9')) {
+          try { await caches.delete(k); } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
+  /**
+   * 5-Book Architecture Hook: Deletes a finished Book's asset cache permanently upon advancing to Book N+1
+   * so total on-device storage stays ~165-190 MB even with 5x content (125 chapters)!
+   */
+  async purgeBookAssets(bookNum) {
+    if (!('caches' in window)) return;
+    const b = Math.floor(Number(bookNum) || 0);
+    if (b < 1 || b > 5) return;
+    try { await caches.delete(`ie-book-${b}-assets`); } catch (_) {}
   }
 
   async _recountCached() {

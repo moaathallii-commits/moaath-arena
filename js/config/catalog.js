@@ -29,6 +29,43 @@ export function getOverchargeSpecs(level = 1) {
   };
 }
 
+// ============================================================================
+// v5.9.9: 5-BOOK / 5-CURRENCY ARBITRAGE-FREE ECONOMY ENGINE (1 / 2 / 5 / 10 / 20 SYP)
+// Levels 1-30 = Book 1 (Gold Rift C1) | 31-60 = Book 2 (Plasma C2) | 61-90 = Book 3 (Nebula C3)
+// 91-120 = Book 4 (Solar C4) | 121-150 = Book 5 (Eternal C5)
+// ============================================================================
+export const ACTIVE_PUBLISHED_BOOK = 1;
+export const LEVELS_PER_BOOK = 30;
+export const BOOK_CURRENCIES = Object.freeze([
+  Object.freeze({ book: 1, id: 'c1_gold',    sypValue: 1,  maxLv: 30,  color: '#facc15', nameAr: 'عملة الصدع الذهبية',     nameEn: 'Gold Rift Coin',  icon: 'assets/ui/currencies/curr_b1_gold.webp' }),
+  Object.freeze({ book: 2, id: 'c2_plasma',  sypValue: 2,  maxLv: 60,  color: '#38bdf8', nameAr: 'عملة البلازما الزرقاء',  nameEn: 'Plasma Coin',     icon: 'assets/ui/currencies/curr_b2_plasma.webp' }),
+  Object.freeze({ book: 3, id: 'c3_nebula',  sypValue: 5,  maxLv: 90,  color: '#a855f7', nameAr: 'عملة السديم البنفسجية',  nameEn: 'Nebula Coin',     icon: 'assets/ui/currencies/curr_b3_nebula.webp' }),
+  Object.freeze({ book: 4, id: 'c4_solar',   sypValue: 10, maxLv: 120, color: '#ef4444', nameAr: 'عملة الشمس القرمزية',    nameEn: 'Solar Coin',      icon: 'assets/ui/currencies/curr_b4_solar.webp' }),
+  Object.freeze({ book: 5, id: 'c5_eternal', sypValue: 20, maxLv: 150, color: '#c084fc', nameAr: 'عملة الأبدية السوداء',   nameEn: 'Eternal Coin',    icon: 'assets/ui/currencies/curr_b5_eternal.webp' })
+]);
+
+export function getBookMaxLevel(bookNum = 1) {
+  const b = Math.max(1, Math.min(5, Math.floor(Number(bookNum) || 1)));
+  return b * LEVELS_PER_BOOK;
+}
+
+export function getRequiredBookForLevel(targetLevel = 1) {
+  const lv = Math.max(1, Math.floor(Number(targetLevel) || 1));
+  return Math.max(1, Math.min(5, Math.ceil(lv / LEVELS_PER_BOOK)));
+}
+
+export function getCurrencySpecForBook(bookNum = 1) {
+  const b = Math.max(1, Math.min(5, Math.floor(Number(bookNum) || 1)));
+  return BOOK_CURRENCIES[b - 1];
+}
+
+export function convertBookCurrency(amount, fromBook = 1, toBook = 2) {
+  const a = Math.max(0, Number(amount) || 0);
+  const f = getCurrencySpecForBook(fromBook).sypValue;
+  const t = getCurrencySpecForBook(toBook).sypValue;
+  return Math.floor((a * f) / t);
+}
+
 export const TIER_MAX_UPGRADE_COST = Object.freeze({ std: 400, vip: 750, leg: 1200, mythic: 1500 });
 
 export function calcUpgradeCost(tier, currentLevel) {

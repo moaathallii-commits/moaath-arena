@@ -2199,7 +2199,8 @@ export class Game3D {
         ? (1.08 + (this.meters / 2500) * 0.42)
         : (this.runMode === 'raid'
           ? (1.15 + Math.max(0, (RAID_BOSS_MAP.get(this.raidBossId)?.tier || 1) - 1) * 0.42)
-          : (1 + Math.min(chNum - 1, 13) * 0.34 + Math.max(0, chNum - 14) * 0.16 + (sub - 1) * 0.05)));
+        // v5.9.9: Harsh tactical 2-6 hits-to-die scaling across Book 1 (Ch 1..25) & scalable to 5 Books!
+        : (1.65 + (chNum - 1) * 1.05 + Math.pow(Math.max(0, chNum - 1), 1.35) * 0.085 + (sub - 1) * 0.14)));
     const diffDmgM = this.runMode === 'campaign' ? (this.diffCfg?.dmgMult || 1.0) : 1.0;
     const scaledDmg = Math.round(spec.dmg * dmgScale * diffDmgM * (eliteDef ? (eliteDef.dmgMult || 1.35) : 1.0));
 
@@ -2454,7 +2455,10 @@ export class Game3D {
     const isEndlessMode = this.runMode === 'endless' || this.runMode === 'skill_league';
     // v4.8.2 P0: Adaptive Endless Boss HP (true 50-65s battles at ANY loadout!) + 60-75s Campaign Bosses
     const chN = Math.max(1, Number(this.chapterCfg?.chapter || 1));
-    const campBossScale = 3.20 + (chN - 1) * 0.08;
+    // v5.9.9: Calibrated 60-90s epic Campaign Boss battles at Lv.1-30 Book 1 progression!
+    const campBossScale = chN <= 6
+      ? (8.50 + (chN - 1) * 0.85)
+      : Math.max(2.35, 12.75 * Math.pow(0.914, chN - 6));
     let maxHp = 8500;
     if (!this.isPrologue) {
       if (isEndlessMode) {
@@ -2498,7 +2502,8 @@ export class Game3D {
       leftTurret: { hp: tHp, maxHp: tHp, alive: true, xOff: -2.25, zOff: 1.25, smokeCd: 0 },
       rightTurret: { hp: tHp, maxHp: tHp, alive: true, xOff: 2.25, zOff: 1.25, smokeCd: 0 },
       core: { hp: cHp, maxHp: cHp, shieldActive: true },
-      enrageTimer: (cfg.enrageSec || 55) + 25, enraged: false,
+      // v5.9.9: 120s enrage timer so 60-90s Boss battles never auto-wipe mid-showdown!
+      enrageTimer: Math.max(115, (cfg.enrageSec || 65) + 55), enraged: false,
       fireTimer: 1.4, phase: 0,
       laserState: 'idle', laserTimer: 3.0, laserTargetX: 0, laserSweepDir: 1, laserDmgCd: 0,
       escortTimer: 7.5, shieldHintCd: 0, hitFlashTimer: 0, hitFlashCd: 0, telegraphFired: false
@@ -4867,7 +4872,8 @@ export class Game3D {
         ? (1.20 + Math.max(0, (RAID_BOSS_MAP.get(b.cfg?.id)?.tier || 1) - 1) * 0.42)
         : (this.runMode === 'endless'
           ? (1.15 + this.endlessBossKills * 0.45)
-          : (1 + Math.min((this.chapterCfg?.chapter || 1) - 1, 13) * 0.34 + Math.max(0, (this.chapterCfg?.chapter || 1) - 14) * 0.16))));
+        // v5.9.9: Boss heavy hits kill in 2-3 hits, regular bolts in 3-4 hits!
+        : (2.10 + Math.max(0, (this.chapterCfg?.chapter || 1) - 1) * 1.35 + Math.pow(Math.max(0, (this.chapterCfg?.chapter || 1) - 1), 1.35) * 0.105))));
 
     if (b.specialBannerTimer > 0) b.specialBannerTimer = Math.max(0, b.specialBannerTimer - dt);
 

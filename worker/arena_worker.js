@@ -870,8 +870,13 @@ async function handleRequest(request, env) {
       const { items } = resolveCatalog(liveCfg);
       const item = items[id] || player.custom_vault?.[id];
       const tier = item?.tier || 'std';
-      const curLv = Math.max(1, Math.floor(Number(owned.level || 1)));
-      const cost = calcUpgradeCost(tier, curLv);
+    const curLv = Math.max(1, Math.floor(Number(owned.level || 1)));
+    const curBook = Math.max(1, Math.min(5, Math.floor(Number(player.currentBook || 1))));
+    const bookMaxLv = curBook * 30;
+    if (curLv >= bookMaxLv) {
+      return jsonRes({ ok: false, error: 'BOOK_CURRENCY_LOCKED', requiredBook: Math.min(5, curBook + 1), maxLevel: bookMaxLv }, 400);
+    }
+    const cost = calcUpgradeCost(tier, curLv);
       if (player.coins < cost) return jsonRes({ ok: false, error: 'INSUFFICIENT_COINS', cost, have: player.coins }, 400);
 
       const nextCoins = player.coins - cost;

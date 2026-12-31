@@ -64,6 +64,43 @@ export const TIER_BASE_UPGRADE_COST = Object.freeze({
  * Quadratic Upgrade Cost Formula (GDD v3.2 FINAL):
  * UpgradeCost(L -> L+1) = round(C_base * (1 + 0.24*(L-1) + 0.014*(L-1)^2))
  */
+// ============================================================================
+// v5.9.9: 5-BOOK / 5-CURRENCY ARBITRAGE-FREE ECONOMY ENGINE (1 / 2 / 5 / 10 / 20 SYP)
+// Levels 1-30 = Book 1 (Gold Rift C1) | 31-60 = Book 2 (Plasma C2) | 61-90 = Book 3 (Nebula C3)
+// 91-120 = Book 4 (Solar C4) | 121-150 = Book 5 (Eternal C5)
+// ============================================================================
+export const ACTIVE_PUBLISHED_BOOK = 1;
+export const LEVELS_PER_BOOK = 30;
+export const BOOK_CURRENCIES = Object.freeze([
+  Object.freeze({ book: 1, id: 'c1_gold',    sypValue: 1,  maxLv: 30,  color: '#facc15', nameAr: 'عملة الصدع الذهبية',     nameEn: 'Gold Rift Coin',  icon: 'assets/ui/currencies/curr_b1_gold.webp' }),
+  Object.freeze({ book: 2, id: 'c2_plasma',  sypValue: 2,  maxLv: 60,  color: '#38bdf8', nameAr: 'عملة البلازما الزرقاء',  nameEn: 'Plasma Coin',     icon: 'assets/ui/currencies/curr_b2_plasma.webp' }),
+  Object.freeze({ book: 3, id: 'c3_nebula',  sypValue: 5,  maxLv: 90,  color: '#a855f7', nameAr: 'عملة السديم البنفسجية',  nameEn: 'Nebula Coin',     icon: 'assets/ui/currencies/curr_b3_nebula.webp' }),
+  Object.freeze({ book: 4, id: 'c4_solar',   sypValue: 10, maxLv: 120, color: '#ef4444', nameAr: 'عملة الشمس القرمزية',    nameEn: 'Solar Coin',      icon: 'assets/ui/currencies/curr_b4_solar.webp' }),
+  Object.freeze({ book: 5, id: 'c5_eternal', sypValue: 20, maxLv: 150, color: '#c084fc', nameAr: 'عملة الأبدية السوداء',   nameEn: 'Eternal Coin',    icon: 'assets/ui/currencies/curr_b5_eternal.webp' })
+]);
+
+export function getBookMaxLevel(bookNum = 1) {
+  const b = Math.max(1, Math.min(5, Math.floor(Number(bookNum) || 1)));
+  return b * LEVELS_PER_BOOK;
+}
+
+export function getRequiredBookForLevel(targetLevel = 1) {
+  const lv = Math.max(1, Math.floor(Number(targetLevel) || 1));
+  return Math.max(1, Math.min(5, Math.ceil(lv / LEVELS_PER_BOOK)));
+}
+
+export function getCurrencySpecForBook(bookNum = 1) {
+  const b = Math.max(1, Math.min(5, Math.floor(Number(bookNum) || 1)));
+  return BOOK_CURRENCIES[b - 1];
+}
+
+export function convertBookCurrency(amount, fromBook = 1, toBook = 2) {
+  const a = Math.max(0, Number(amount) || 0);
+  const f = getCurrencySpecForBook(fromBook).sypValue;
+  const t = getCurrencySpecForBook(toBook).sypValue;
+  return Math.floor((a * f) / t);
+}
+
 export const TIER_MAX_UPGRADE_COST = Object.freeze({ std: 400, vip: 750, leg: 1200, mythic: 1500 });
 
 export function calcUpgradeCost(tier, currentLevel) {
@@ -502,36 +539,36 @@ for (const _sk of Object.keys(SIEGE_ITEMS_SERVER_MAP)) {
 
 // v4.9.0 Sovereign (Mythic) Server Items merged into FULL_ITEMS
 export const MYTHIC_ITEMS_SERVER_MAP = Object.freeze({
-  car_myth_01:      { id: 'car_myth_01',      slot: 'car',     tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 521, speed: 1.52, nitroCap: 155 } },
-  car_myth_03:      { id: 'car_myth_03',      slot: 'car',     tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 680, speed: 1.56, nitroCap: 162 } },
-  car_myth_04:      { id: 'car_myth_04',      slot: 'car',     tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 840, speed: 1.62, nitroCap: 168 } },
-  car_myth_05:      { id: 'car_myth_05',      slot: 'car',     tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 991, speed: 1.66, nitroCap: 175 } },
-  car_myth_06:      { id: 'car_myth_06',      slot: 'car',     tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1176, speed: 1.74, nitroCap: 188 } },
-  mech_myth_01:     { id: 'mech_myth_01',     slot: 'car',     tier: 'mythic', index: 11, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 599, speed: 1.36, nitroCap: 155 } },
-  mech_myth_02:     { id: 'mech_myth_02',     slot: 'car',     tier: 'mythic', index: 12, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 782, speed: 1.38, nitroCap: 162 } },
-  mech_myth_03:     { id: 'mech_myth_03',     slot: 'car',     tier: 'mythic', index: 13, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 966, speed: 1.42, nitroCap: 170 } },
-  mech_myth_04:     { id: 'mech_myth_04',     slot: 'car',     tier: 'mythic', index: 14, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1140, speed: 1.45, nitroCap: 178 } },
-  car_myth_02:      { id: 'car_myth_02',      slot: 'car',     tier: 'mythic', index: 15, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1352, speed: 1.50, nitroCap: 185 } },
-  wpn_pri_myth_01:  { id: 'wpn_pri_myth_01',  slot: 'primary', tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 105, fireRate: 5.4 } },
-  wpn_pri_myth_03:  { id: 'wpn_pri_myth_03',  slot: 'primary', tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 140, fireRate: 5.2 } },
-  wpn_pri_myth_04:  { id: 'wpn_pri_myth_04',  slot: 'primary', tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 175, fireRate: 5.5 } },
-  wpn_pri_myth_05:  { id: 'wpn_pri_myth_05',  slot: 'primary', tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 206, fireRate: 5.1 } },
-  wpn_pri_myth_02:  { id: 'wpn_pri_myth_02',  slot: 'primary', tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 245, fireRate: 5.0 } },
-  drn_myth_01:      { id: 'drn_myth_01',      slot: 'drone',   tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 72,  fireRate: 3.4, interceptChance: 0.78 } },
-  drn_myth_02:      { id: 'drn_myth_02',      slot: 'drone',   tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 96, fireRate: 3.5, interceptChance: 0.82 } },
-  drn_myth_03:      { id: 'drn_myth_03',      slot: 'drone',   tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 121, fireRate: 3.6, interceptChance: 0.86 } },
-  drn_myth_04:      { id: 'drn_myth_04',      slot: 'drone',   tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 143, fireRate: 3.7, interceptChance: 0.90 } },
-  drn_myth_05:      { id: 'drn_myth_05',      slot: 'drone',   tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 169, fireRate: 3.9, interceptChance: 0.95 } },
-  arm_myth_01:      { id: 'arm_myth_01',      slot: 'armor',   tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 521, regenPerSec: 0, hazardResist: 0.22 } },
-  arm_myth_02:      { id: 'arm_myth_02',      slot: 'armor',   tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 690, regenPerSec: 0, hazardResist: 0.26 } },
-  arm_myth_03:      { id: 'arm_myth_03',      slot: 'armor',   tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 860, regenPerSec: 0, hazardResist: 0.30 } },
-  arm_myth_04:      { id: 'arm_myth_04',      slot: 'armor',   tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 1015, regenPerSec: 0, hazardResist: 0.35 } },
-  arm_myth_05:      { id: 'arm_myth_05',      slot: 'armor',   tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 1204, regenPerSec: 0, hazardResist: 0.42 } },
-  wpn_side_myth_03: { id: 'wpn_side_myth_03', slot: 'side',    tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 81, fireRate: 3.3, homing: false } },
-  wpn_side_myth_04: { id: 'wpn_side_myth_04', slot: 'side',    tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 108, fireRate: 3.0, homing: true } },
-  wpn_side_myth_01: { id: 'wpn_side_myth_01', slot: 'side',    tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 136, fireRate: 2.9, homing: true } },
-  wpn_side_myth_05: { id: 'wpn_side_myth_05', slot: 'side',    tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 160, fireRate: 2.8, homing: true } },
-  wpn_side_myth_02: { id: 'wpn_side_myth_02', slot: 'side',    tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 190, fireRate: 3.2, homing: true } }
+  car_myth_01:      { id: 'car_myth_01',      slot: 'car',     tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 960, speed: 2.06, nitroCap: 165 } },
+  car_myth_03:      { id: 'car_myth_03',      slot: 'car',     tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1070, speed: 2.1, nitroCap: 172 } },
+  car_myth_04:      { id: 'car_myth_04',      slot: 'car',     tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1185, speed: 2.14, nitroCap: 178 } },
+  car_myth_05:      { id: 'car_myth_05',      slot: 'car',     tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1300, speed: 2.18, nitroCap: 185 } },
+  car_myth_06:      { id: 'car_myth_06',      slot: 'car',     tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1420, speed: 2.22, nitroCap: 195 } },
+  mech_myth_01:     { id: 'mech_myth_01',     slot: 'car',     tier: 'mythic', index: 11, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1090, speed: 1.72, nitroCap: 165 } },
+  mech_myth_02:     { id: 'mech_myth_02',     slot: 'car',     tier: 'mythic', index: 12, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1220, speed: 1.76, nitroCap: 172 } },
+  mech_myth_03:     { id: 'mech_myth_03',     slot: 'car',     tier: 'mythic', index: 13, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1350, speed: 1.8, nitroCap: 180 } },
+  mech_myth_04:     { id: 'mech_myth_04',     slot: 'car',     tier: 'mythic', index: 14, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1485, speed: 1.84, nitroCap: 188 } },
+  car_myth_02:      { id: 'car_myth_02',      slot: 'car',     tier: 'mythic', index: 15, coinPrice: 0, allowCoins: false, allowDirect: false, stats: { baseHp: 1620, speed: 1.88, nitroCap: 198 } },
+  wpn_pri_myth_01:  { id: 'wpn_pri_myth_01',  slot: 'primary', tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 380, fireRate: 5.4 } },
+  wpn_pri_myth_03:  { id: 'wpn_pri_myth_03',  slot: 'primary', tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 435, fireRate: 5.2 } },
+  wpn_pri_myth_04:  { id: 'wpn_pri_myth_04',  slot: 'primary', tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 451, fireRate: 5.5 } },
+  wpn_pri_myth_05:  { id: 'wpn_pri_myth_05',  slot: 'primary', tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 531, fireRate: 5.1 } },
+  wpn_pri_myth_02:  { id: 'wpn_pri_myth_02',  slot: 'primary', tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 590, fireRate: 5.0 } },
+  drn_myth_01:      { id: 'drn_myth_01',      slot: 'drone',   tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 265,  fireRate: 3.4, interceptChance: 0.78 } },
+  drn_myth_02:      { id: 'drn_myth_02',      slot: 'drone',   tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 283, fireRate: 3.5, interceptChance: 0.82 } },
+  drn_myth_03:      { id: 'drn_myth_03',      slot: 'drone',   tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 301, fireRate: 3.6, interceptChance: 0.86 } },
+  drn_myth_04:      { id: 'drn_myth_04',      slot: 'drone',   tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 319, fireRate: 3.7, interceptChance: 0.90 } },
+  drn_myth_05:      { id: 'drn_myth_05',      slot: 'drone',   tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 328, fireRate: 3.9, interceptChance: 0.95 } },
+  arm_myth_01:      { id: 'arm_myth_01',      slot: 'armor',   tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 980, regenPerSec: 0, hazardResist: 0.58 } },
+  arm_myth_02:      { id: 'arm_myth_02',      slot: 'armor',   tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 1095, regenPerSec: 0, hazardResist: 0.61 } },
+  arm_myth_03:      { id: 'arm_myth_03',      slot: 'armor',   tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 1210, regenPerSec: 0, hazardResist: 0.64 } },
+  arm_myth_04:      { id: 'arm_myth_04',      slot: 'armor',   tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 1330, regenPerSec: 0, hazardResist: 0.67 } },
+  arm_myth_05:      { id: 'arm_myth_05',      slot: 'armor',   tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { maxHp: 1450, regenPerSec: 0, hazardResist: 0.7 } },
+  wpn_side_myth_03: { id: 'wpn_side_myth_03', slot: 'side',    tier: 'mythic', index: 1,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 285, fireRate: 3.3, homing: false } },
+  wpn_side_myth_04: { id: 'wpn_side_myth_04', slot: 'side',    tier: 'mythic', index: 2,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 335, fireRate: 3.1, homing: true } },
+  wpn_side_myth_01: { id: 'wpn_side_myth_01', slot: 'side',    tier: 'mythic', index: 3,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 380, fireRate: 3.0, homing: true } },
+  wpn_side_myth_05: { id: 'wpn_side_myth_05', slot: 'side',    tier: 'mythic', index: 4,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 402, fireRate: 3.1, homing: true } },
+  wpn_side_myth_02: { id: 'wpn_side_myth_02', slot: 'side',    tier: 'mythic', index: 5,  coinPrice: 0, allowCoins: false, allowDirect: false, stats: { damage: 422, fireRate: 3.2, homing: true } }
 });
 for (const _mk of Object.keys(MYTHIC_ITEMS_SERVER_MAP)) {
   FULL_ITEMS[_mk] = { ...MYTHIC_ITEMS_SERVER_MAP[_mk] };
