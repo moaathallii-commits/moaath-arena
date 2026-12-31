@@ -880,25 +880,26 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   ud.hybridSpin = 0;
 
   if (isEnemy) {
-    // Dodge-First High-Contrast Enemy Beacon (blinding white-yellow front core + neon magenta-crimson aura + trajectory wake)
+    // v6.0.0: Sleek Dodge-First Electric Magenta-Crimson Rim that reveals real 3D eproj_*.glb shapes over Desert & Lava!
     ud.enemyShell.visible = true;
     ud.enemyCore.visible = true;
     ud.innerAdd.visible = true;
     ud.enemyShellMat.uniforms.uTex.value = getVfxTex('vfx_plasma_flow.webp', true);
     ud.enemyShellMat.uniforms.uRimOnly.value = 1.0;
     ud.enemyShellMat.uniforms.uStyle.value = 4.0;
-    ud.enemyShellMat.uniforms.uColorA.value.setHex(0xff1744);
-    ud.enemyShellMat.uniforms.uColorB.value.setHex(0xff00c8);
-    ud.enemyShellMat.uniforms.uIntensity.value = 0.92;
-    ud.enemyCoreMat.opacity = 0.68;
+    ud.enemyShellMat.uniforms.uColorA.value.setHex(0xff007a);
+    ud.enemyShellMat.uniforms.uColorB.value.setHex(0xe879f9);
+    ud.enemyShellMat.uniforms.uIntensity.value = 0.56;
+    ud.enemyShell.scale.setScalar(0.78);
+    ud.enemyCoreMat.opacity = 0.50;
     ud.matAdd1.uniforms.uTex.value = getVfxTex('vfx_flame_streak.webp', true);
     ud.matAdd1.uniforms.uRimOnly.value = 0.0;
     ud.matAdd1.uniforms.uStyle.value = 0.0;
-    ud.matAdd1.uniforms.uColorA.value.setHex(0xff1744);
-    ud.matAdd1.uniforms.uColorB.value.setHex(0xffea00);
-    ud.matAdd1.uniforms.uIntensity.value = 0.68;
-    ud.innerAdd.scale.set(0.66, 0.66, 0.85);
-    rig.scale.setScalar(avgS * 0.96);
+    ud.matAdd1.uniforms.uColorA.value.setHex(0xff007a);
+    ud.matAdd1.uniforms.uColorB.value.setHex(0xfde047);
+    ud.matAdd1.uniforms.uIntensity.value = 0.48;
+    ud.innerAdd.scale.set(0.46, 0.46, 0.70);
+    rig.scale.setScalar(avgS * 0.92);
     rig.visible = true;
     return;
   }

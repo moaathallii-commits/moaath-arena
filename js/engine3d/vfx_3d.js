@@ -817,6 +817,9 @@ export class Vfx3D {
     laserCoreGeo.rotateX(Math.PI / 2);
     const contactFlareGeo = new THREE.PlaneGeometry(1.45, 1.45);
     contactFlareGeo.rotateX(-Math.PI / 2);
+    // v6.0.0: Sleek compact muzzle origin core (0.58m) so FPV laser never spawns a floating giant star!
+    const originFlareGeo = new THREE.PlaneGeometry(0.58, 0.58);
+    originFlareGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 6; i++) {
       const root = new THREE.Group();
       const beamGrp = new THREE.Group();
@@ -846,7 +849,7 @@ export class Vfx3D {
         map: this.muzzleTex || this.glowTex, color: 0xffffff, transparent: true, opacity: 0.94,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
-      const originFlare = new THREE.Mesh(contactFlareGeo, originMat);
+      const originFlare = new THREE.Mesh(originFlareGeo, originMat);
       originFlare.renderOrder = 21;
 
       const hitMat = new THREE.MeshBasicMaterial({
@@ -1339,7 +1342,34 @@ export class Vfx3D {
     slot.damage = damage;
     slot.colorHex = colorHex;
     slot.onImpact = onImpact;
-    slot.sMat.color.setHex(colorHex);
+    // v6.0.0: Upgrade flat orange mortar sphere into high-contrast molten fireball (white core + dark outline + halo!)
+    if (!slot._v600MortarFx && slot.shell) {
+      slot._v600MortarFx = true;
+      try {
+        if (!this._mortarFlameTex) {
+          this._mortarFlameTex = new THREE.TextureLoader().load('assets/vfx/vfx_flame_streak.webp', undefined, undefined, () => {});
+          this._mortarFlameTex.colorSpace = THREE.SRGBColorSpace;
+        }
+        if (slot.sMat) {
+          slot.sMat.map = this._mortarFlameTex;
+          slot.sMat.needsUpdate = true;
+        }
+        const coreM = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0xfffde7, transparent: true, opacity: 0.95 })
+        );
+        const rimM = new THREE.Mesh(
+          new THREE.SphereGeometry(0.54, 12, 10),
+          new THREE.MeshBasicMaterial({ color: 0x1a0414, transparent: true, opacity: 0.72, side: THREE.BackSide })
+        );
+        const haloM = new THREE.Mesh(
+          new THREE.SphereGeometry(0.68, 12, 10),
+          new THREE.MeshBasicMaterial({ color: 0xff007a, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        slot.shell.add(coreM, rimM, haloM);
+      } catch (_) {}
+    }
+    slot.sMat.color.setHex(colorHex === 0xf97316 ? 0xff4d00 : colorHex);
     slot.shell.position.set(sx, 2.0, sz);
     slot.shell.visible = true;
     slot.reticle.position.set(tx, 0.08, tz);

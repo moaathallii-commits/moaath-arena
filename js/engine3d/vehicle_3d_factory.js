@@ -1870,10 +1870,10 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
   if (enemyGlbId) {
     const isBigVeh = typeKey === 'truck' || typeKey === 'loot_truck' || typeKey === 'mlrs_truck' || typeKey === 'mortar_truck' || typeKey === 'fuel_truck' || typeKey === 'shield_carrier';
     const enemyTargetSize = isBigVeh ? 4.4 : (typeKey === 'heli' ? 3.5 : (typeKey === 'bike' || typeKey === 'suicide_drone' ? 2.2 : (typeKey === 'mine' ? 1.55 : 3.25)));
-    modelLoader.attachIfAvailable('enemies', enemyGlbId, bodyGroup, fallback, {
-      targetSize: enemyTargetSize,
-      baseY: 0,
-      rotY: 0,
+      modelLoader.attachIfAvailable('enemies', enemyGlbId, bodyGroup, fallback, {
+        targetSize: typeKey === 'sniper' ? 3.9 : enemyTargetSize,
+        baseY: 0,
+        rotY: 0,
       onAttached: ({ clone }) => {
         clone.traverse((ch) => {
           if (ch.isMesh && ch.material) {

@@ -168,6 +168,7 @@ class ModelLoader3D {
       suicide_drone: 'enemy_suicide_drone',
       mortar_truck: 'enemy_mortar_truck',
       heli: 'enemy_heli_',
+      sniper: 'enemy_sniper_',
       mine: 'mine_',
       ally_rescue: 'enemy_rescue_amb',
       civilian: 'civ_'
@@ -400,42 +401,42 @@ class ModelLoader3D {
         wpn_side_siege_vip_02: -Math.PI * 0.99,
         wpn_side_siege_leg_01: -Math.PI * 0.78,
         drn_siege_01: -Math.PI * 0.99,
-        drn_siege_02: Math.PI * 0.40,       // v5.9.9: Calibrated +72 deg midpoint -> straight -Z!
-        drn_siege_vip_01: Math.PI * 0.40,   // v5.9.9: Calibrated +72 deg midpoint -> straight -Z!
+        drn_siege_02: Math.PI * 0.28,       // v6.0.0: Verified +50 deg -> dead-straight -Z!
+        drn_siege_vip_01: Math.PI * 0.28,   // v6.0.0: Verified +50 deg -> dead-straight -Z!
         drn_siege_vip_02: -Math.PI * 0.99,  // Symmetric black-hole core
-        drn_siege_leg_01: Math.PI * 0.40    // v5.9.9: Calibrated +72 deg midpoint -> straight -Z!
+        drn_siege_leg_01: Math.PI * 0.28    // v6.0.0: Verified +50 deg -> dead-straight -Z!
       };
-      // v5.9.9: Verified per-drone dead-straight (-Z) yaw calibration
+      // v6.0.0: Video-audited exact dead-straight (-Z) yaw for every drone!
       const DRONE_YAW_MAP = {
-        drn_std_04: Math.PI * 0.40,
-        drn_std_07: Math.PI * 0.40,
-        drn_std_09: Math.PI * 0.40,
-        drn_std_10: Math.PI * 0.40,
-        drn_std_11: Math.PI * 0.40,
-        drn_std_12: Math.PI * 0.40,
-        drn_std_13: Math.PI * 0.18,
-        drn_std_14: Math.PI * 0.40,
-        drn_std_15: Math.PI * 0.40,
-        drn_vip_01: Math.PI * 0.40,
-        drn_vip_02: Math.PI * 0.40,
-        drn_vip_03: Math.PI * 0.40,
-        drn_vip_04: Math.PI * 0.40,
-        drn_vip_05: Math.PI * 0.40,
-        drn_vip_06: Math.PI * 0.40,
-        drn_vip_07: Math.PI * 0.40,
-        drn_vip_08: Math.PI * 0.40,
-        drn_vip_09: Math.PI * 0.40,
-        drn_vip_10: Math.PI * 0.40,
-        drn_leg_01: Math.PI * 0.40,  // Sky Dragon
-        drn_leg_02: Math.PI,         // v5.9.9: Supernova Core rotated exact 180 deg -> forward (-Z)!
-        drn_leg_03: 0,               // Omega Guardian
-        drn_leg_04: 0,               // Thunder Angel
-        drn_leg_06: Math.PI * 0.40,  // Immortal Drone
-        drn_myth_01: Math.PI * 0.40, // Twin Volt Drone
-        drn_myth_02: Math.PI * 0.62, // v5.9.9: Frost Guardian Drone (+50 deg CCW -> straight -Z!)
-        drn_myth_03: Math.PI * 0.40, // Nebula Laser Drone
-        drn_myth_04: 0,              // Twin Phoenix Drone
-        drn_myth_05: Math.PI * 0.84  // v5.9.9: Sovereign Omega Drone (+90 deg CCW -> straight -Z!)
+        drn_std_04: Math.PI * 0.28,
+        drn_std_07: Math.PI * 0.28,
+        drn_std_09: Math.PI * 0.28,
+        drn_std_10: Math.PI * 0.28,
+        drn_std_11: Math.PI * 0.28,
+        drn_std_12: Math.PI * 0.28,
+        drn_std_13: Math.PI * 0.25,  // v6.0.0: Armored Drone 13 straight -Z
+        drn_std_14: Math.PI * 0.28,
+        drn_std_15: Math.PI * 0.28,
+        drn_vip_01: Math.PI * 0.28,
+        drn_vip_02: Math.PI * 0.28,
+        drn_vip_03: Math.PI * 0.28,
+        drn_vip_04: Math.PI * 0.28,
+        drn_vip_05: Math.PI * 0.28,
+        drn_vip_06: Math.PI * 0.28,
+        drn_vip_07: Math.PI * 0.28,
+        drn_vip_08: Math.PI * 0.28,
+        drn_vip_09: Math.PI * 0.28,
+        drn_vip_10: Math.PI * 0.28,
+        drn_leg_01: Math.PI * 0.28,
+        drn_leg_02: Math.PI,         // Supernova Core (100% verified!)
+        drn_leg_03: 0,
+        drn_leg_04: 0,               // Thunder Angel (100% verified!)
+        drn_leg_06: Math.PI * 0.28,
+        drn_myth_01: Math.PI * 0.28,
+        drn_myth_02: Math.PI * 0.28, // v6.0.0: Frost Guardian Drone (+50 deg!)
+        drn_myth_03: Math.PI * 0.28,
+        drn_myth_04: 0,              // Twin Phoenix Drone (100% verified!)
+        drn_myth_05: Math.PI         // v6.0.0: Sovereign Omega Drone (exact 180 deg!)
       };
       const DRONE_TUNE_MAP = {
         drn_leg_02: { pitchX: 0.36, scaleMult: 1.45, yOff: 0.24 }, // v5.9.8: Bold Supernova Core presence!

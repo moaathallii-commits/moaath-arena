@@ -719,8 +719,9 @@ async function handleRequest(request, env) {
       const recipeId = String(body.recipeId || '');
       const sacrificeIds = Array.from(new Set(Array.isArray(body.sacrificeIds) ? body.sacrificeIds.map(String) : []));
       const _mkSrvRec = (outputId, slot, grade, costCoins, shardsRequired) => {
-        const reqs = grade === 'T1' ? [{ slot, minTier: 'std', minLevel: 50 }, { slot, minTier: 'std', minLevel: 50 }]
-          : grade === 'T2' ? [{ slot, minTier: 'vip', minLevel: 40 }, { slot, minTier: 'std', minLevel: 50 }]
+      // v6.0.0: Synced with Client Book 1 Lv.30 cap (T1/T2 forgeable in Book 1, T3-T5 in Book 2!)
+      const reqs = grade === 'T1' ? [{ slot, minTier: 'std', minLevel: 30 }, { slot, minTier: 'std', minLevel: 30 }]
+        : grade === 'T2' ? [{ slot, minTier: 'vip', minLevel: 25 }, { slot, minTier: 'std', minLevel: 30 }]
           : grade === 'T3' ? [{ slot, minTier: 'vip', minLevel: 45 }, { slot, minTier: 'vip', minLevel: 45 }]
           : grade === 'T4' ? [{ slot, minTier: 'leg', minLevel: 40 }, { slot, minTier: 'vip', minLevel: 50 }]
           : [{ slot, minTier: 'leg', minLevel: 50 }, { slot, minTier: 'leg', minLevel: 50 }];

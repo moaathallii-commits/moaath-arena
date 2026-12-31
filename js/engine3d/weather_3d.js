@@ -13,14 +13,14 @@
 import { THREE } from './three_bridge.js';
 
 const BIOME_WEATHER = Object.freeze({
-  desert:   { mode: 'sand',     col1: 0xfde68a, col2: 0xd97706, vx: 11.5, vy: -2.2, vz: 22, len: 1.55, thick: 0.045, op: 0.42, count: 62 },
-  ocean:    { mode: 'rain',     col1: 0xe0f2fe, col2: 0x38bdf8, vx: -2.4, vy: -26.0, vz: 18, len: 1.90, thick: 0.036, op: 0.48, count: 72 },
-  neon:     { mode: 'rain',     col1: 0x22d3ee, col2: 0xe879f9, vx: -1.8, vy: -28.0, vz: 20, len: 2.10, thick: 0.040, op: 0.56, count: 78 },
-  volcanic: { mode: 'embers',   col1: 0xfef08a, col2: 0xf97316, vx: 2.4,  vy: 3.8,   vz: 15, len: 0.44, thick: 0.140, op: 0.82, count: 66 },
-  arctic:   { mode: 'snow',     col1: 0xffffff, col2: 0xbae6fd, vx: 3.6,  vy: -7.5,  vz: 16, len: 0.36, thick: 0.150, op: 0.78, count: 74 },
-  jungle:   { mode: 'storm',    col1: 0xd1fae5, col2: 0x38bdf8, vx: -3.5, vy: -30.0, vz: 21, len: 2.25, thick: 0.042, op: 0.52, count: 84, lightning: true },
-  reactor:  { mode: 'spores',   col1: 0x4ade80, col2: 0x22d3ee, vx: 1.4,  vy: 1.6,   vz: 13, len: 0.34, thick: 0.130, op: 0.72, count: 58 },
-  space:    { mode: 'starwarp', col1: 0xfef08a, col2: 0xc084fc, vx: 0.0,  vy: 0.0,   vz: 48, len: 3.10, thick: 0.048, op: 0.68, count: 76 }
+  desert:   { mode: 'sand',     col1: 0xfde68a, col2: 0xd97706, vx: 11.5, vy: -2.2, vz: 22, len: 1.35, thick: 0.036, op: 0.28, count: 44 },
+  ocean:    { mode: 'rain',     col1: 0xe0f2fe, col2: 0x38bdf8, vx: -2.4, vy: -26.0, vz: 18, len: 1.85, thick: 0.034, op: 0.40, count: 64 },
+  neon:     { mode: 'rain',     col1: 0x22d3ee, col2: 0xe879f9, vx: -1.8, vy: -28.0, vz: 20, len: 1.95, thick: 0.036, op: 0.44, count: 66 },
+  volcanic: { mode: 'embers',   col1: 0xfef08a, col2: 0xf97316, vx: 1.6,  vy: 3.4,  vz: 14, len: 0.24, thick: 0.180, op: 0.42, count: 38 },
+  arctic:   { mode: 'snow',     col1: 0xffffff, col2: 0xbae6fd, vx: 2.4,  vy: -6.5, vz: 15, len: 0.24, thick: 0.160, op: 0.52, count: 52 },
+  jungle:   { mode: 'storm',    col1: 0xd1fae5, col2: 0x38bdf8, vx: -3.5, vy: -30.0, vz: 21, len: 2.15, thick: 0.038, op: 0.44, count: 72, lightning: true },
+  reactor:  { mode: 'spores',   col1: 0x4ade80, col2: 0x22d3ee, vx: 1.1,  vy: 1.5,  vz: 12, len: 0.24, thick: 0.150, op: 0.48, count: 42 },
+  space:    { mode: 'starwarp', col1: 0xfef08a, col2: 0xc084fc, vx: 0.0,  vy: 0.0,  vz: 48, len: 3.00, thick: 0.044, op: 0.62, count: 72 }
 });
 
 const MAX_PARTICLES = 90;
@@ -47,12 +47,27 @@ export class Weather3D {
     const sharedGeo = new THREE.PlaneGeometry(1, 1);
     sharedGeo.rotateX(-Math.PI / 2);
 
+    // v6.0.0: Soft circular radial mote CanvasTexture -> ZERO ugly flying squares/rectangles in Ignis or Desert!
+    let softTex = null;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grd.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      grd.addColorStop(0.45, 'rgba(255,255,255,0.65)');
+      grd.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 64, 64);
+      softTex = new THREE.CanvasTexture(c);
+    } catch (_) {}
+
     this.mat1 = new THREE.MeshBasicMaterial({
-      color: 0xfde68a, transparent: true, opacity: 0.42,
+      map: softTex, color: 0xfde68a, transparent: true, opacity: 0.34,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
     });
     this.mat2 = new THREE.MeshBasicMaterial({
-      color: 0xd97706, transparent: true, opacity: 0.42,
+      map: softTex, color: 0xd97706, transparent: true, opacity: 0.34,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
     });
 
@@ -188,7 +203,17 @@ export class Weather3D {
       if (slot.x < px - 14) slot.x = px + 13.5;
       else if (slot.x > px + 14) slot.x = px - 13.5;
 
-      slot.mesh.position.set(slot.x, slot.y, slot.z);
+      // v6.0.0: Keep the 4 road combat lanes & FPV windshield 100% clear of obstructing embers/spores/snow/sand!
+      const isMote = p.mode === 'embers' || p.mode === 'spores' || p.mode === 'snow';
+      let drawX = slot.x;
+      let drawY = slot.y;
+      if (isMote && Math.abs(drawX) < 6.4 && drawY < 6.6) {
+        drawX = (drawX >= 0 ? 1 : -1) * (6.6 + (Math.abs(drawX) % 4.5));
+      } else if (p.mode === 'sand' && slot.z > pz - 6 && Math.abs(drawX - px) < 3.6 && drawY < 3.2) {
+        drawY = 3.4 + (i % 5) * 0.6;
+      }
+
+      slot.mesh.position.set(drawX, drawY, slot.z);
       if (p.mode === 'starwarp' || p.mode === 'rain' || p.mode === 'storm' || p.mode === 'sand') {
         slot.mesh.scale.set(p.thick, 1, p.len * stretchZ);
       }

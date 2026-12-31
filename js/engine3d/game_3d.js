@@ -26,7 +26,7 @@ import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
-import { resolveEnemyVariant, resolveEnemyProjectileByBiome } from '../config/enemy_evolution.js';
+import { resolveEnemyVariant, resolveEnemyProjectileByBiome , applyChapterEnemyVisualEvo, attachSniperRigFx, updateSniperChargeVisuals } from '../config/enemy_evolution.js';
 import { ENDLESS_CONFIG, RAID_BOSS_MAP } from '../config/endgame_e2.js';
 import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier, computeActiveSynergies, getArmorProfile, resolveDroneRole } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
@@ -48,8 +48,9 @@ const ENEMY_SPECS = {
   shield_carrier: { hp: 210, speed: 10.5, dmg: 22, coins: 8, rx: 1.15, rz: 1.85, fires: false, armored: true, shieldAura: true },
   suicide_drone:  { hp: 46,  speed: 14.5, dmg: 26, coins: 5, rx: 0.82, rz: 1.05, fires: false, airborne: false, suicide: true },
   mortar_truck: { hp: 185, speed: 10.0, dmg: 24, coins: 7, rx: 1.18, rz: 2.05, fires: true, fireRate: 2.85, armored: true, mortar: true },
-    mlrs_truck:   { hp: 195, speed: 9.8,  dmg: 22, coins: 9, rx: 1.18, rz: 2.10, fires: true, fireRate: 2.95, armored: true, mlrs: true },
-  ally_rescue: { hp: 9999, speed: 7.2, dmg: 0, coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
+  mlrs_truck:     { hp: 195, speed: 9.8,  dmg: 22, coins: 9,  rx: 1.18, rz: 2.10, fires: true,  fireRate: 2.95, armored: true, mlrs: true },
+  sniper:         { hp: 92,  speed: 13.0, dmg: 52, coins: 12, rx: 1.12, rz: 1.85, fires: true,  fireRate: 4.10, armored: true, sniper: true },
+  ally_rescue:    { hp: 9999, speed: 7.2, dmg: 0,  coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
 
@@ -2176,6 +2177,8 @@ export class Game3D {
         }
       : baseVar;
     const rig = buildEnemyRig3D(actualType, variantCfg);
+    const chEvoSpec = applyChapterEnemyVisualEvo(rig, chNum, actualType, THREE);
+    if (actualType === 'sniper') attachSniperRigFx(rig, variantCfg, THREE);
     rig.root.position.set(x, 0, zOffset);
     this.entityGroup.add(rig.root);
 
@@ -2218,6 +2221,16 @@ export class Game3D {
       fuelTanker: Boolean(spec.fuelTanker),
       shieldAura: Boolean(spec.shieldAura), suicide: Boolean(spec.suicide),
       mortar: Boolean(spec.mortar), mlrs: Boolean(spec.mlrs),
+      sniper: Boolean(spec.sniper),
+      sniperCharge: 0,
+      sniperChargeDur: variantCfg?.chargeSec || 4.05,
+      sniperCool: 0.55,
+      sniperAnchorZ: -42.5 - Math.random() * 3.5,
+      sniperLockX: x,
+      sniperLocked: false,
+      sniperLockCuePlayed: false,
+      sniperShotSpeed: variantCfg?.shotSpeed || 126,
+      moveStyle: chEvoSpec?.moveStyle || 'straight',
       mineEffect: variantCfg?.effect || null,
       hover: Boolean(variantCfg?.hover),
       suicideState: spec.suicide ? 'approach' : '', suicideTimer: 0.65,
@@ -2295,6 +2308,15 @@ export class Game3D {
     if (this.difficulty === 'nightmare' && this.runMode === 'campaign' && (this.waveCount % 2 === 1)) {
       const flankLane = flip ? 0 : 3;
       this._spawnEnemy(chNow >= 2 ? 'suicide_drone' : 'bike', flankLane, -90);
+    }
+    // v6.0.0: Tactical Long-Range Sniper spawn (max 1 active at once so player always has clean dodge skill play!)
+    const activeSnipers = this.enemies.reduce((acc, en) => acc + (en.active && en.sniper ? 1 : 0), 0);
+    const sniperDue = this.waveCount >= 2 && (this.waveCount % 3 === 2 || (chNow >= 6 && this.waveCount % 2 === 0));
+    if (!this.boss?.active && activeSnipers === 0 && sniperDue) {
+      const sLane = flip ? 3 : 0;
+      const altLane = flip ? 1 : 2;
+      if (this._isLaneClear(LANE_CENTERS_3D[sLane], -74, 7.0)) this._spawnEnemy('sniper', sLane, -74);
+      else if (this._isLaneClear(LANE_CENTERS_3D[altLane], -74, 7.0)) this._spawnEnemy('sniper', altLane, -74);
     }
   }
 
@@ -2567,6 +2589,23 @@ export class Game3D {
   }
 
   _killEnemy(e, launchWreck = false) {
+    // v6.0.0: Sniper Overload Kill Bonus (destroy while charged >= 72% -> AoE shock blast + bonus coins!)
+    if (e && e.sniper && !e._overloadDone && (e.sniperCharge || 0) >= 0.72) {
+      e._overloadDone = true;
+      const ovDmg = Math.max(40, Math.round((e.maxHp || 100) * 0.65));
+      this.vfx.spawnExplosion(e.x, 1.5, e.z, true, 0xff007a);
+      this.vfx.spawnSparks(e.x, 1.5, e.z, 0xfef08a, 10);
+      this.coinsEarned = (this.coinsEarned || 0) + 12;
+      const isArOv = typeof document !== 'undefined' && document.documentElement.lang !== 'en';
+      this._addFloat3D(e.x, 3.3, Math.max(-34, e.z + 6), isArOv ? '⚡ تفجير الشحن +12' : '⚡ OVERLOAD +12', '#facc15', false);
+      for (const o of this.enemies) {
+        if (!o.active || o === e || o.civilian || o.rescue) continue;
+        if (Math.hypot(o.x - e.x, o.z - e.z) < 6.8) {
+          o.hp -= ovDmg;
+          this._addDamageNumber(o.x, o.airborne ? 3.0 : 1.4, o.z, ovDmg, 'volt');
+        }
+      }
+    }
     if (!e.active) return;
     e.active = false;
     disposeDisposable(e.rig.root);
@@ -4048,7 +4087,7 @@ export class Game3D {
         const beamW = baseW * (1 + Math.min(0.36, priRankL * 0.012));
         const priLaserEl = pri.id === 'wpn_pri_leg_04' ? 'void' : 'plasma';
         for (const ox of beamOffsets) {
-          this._castContinuousLaser(nextLaserSlot++, this.px + ox, turretY + 0.04, this.pz + this.playerRig.turretBaseZ - 1.25, colHex, beamW, perDps, dt, dealLaserTick, { ...prof, evoRank: priRankL, laserEl: priLaserEl });
+          this._castContinuousLaser(nextLaserSlot++, this.px + ox - Math.sin(this.bankAngle || 0) * Math.max(0.35, turretY - 0.35), turretY + 0.02, this.pz + (this.playerRig.turretBaseZ || 0) + (this._turretKickZ || 0) - 0.52, colHex, beamW, perDps, dt, dealLaserTick, { ...prof, evoRank: priRankL, laserEl: priLaserEl });
         }
         if (this.playerRig.muzzleLight) {
           this.playerRig.muzzleLight.color.setHex(colHex);
@@ -4179,7 +4218,7 @@ export class Game3D {
           const sBeamW = 0.48 * (1 + Math.min(0.36, sRankL * 0.012));
           const perDps = (sStats.dps * rateMult) / this.playerRig.sideLocalPts.length;
           for (const pt of this.playerRig.sideLocalPts) {
-            this._castContinuousLaser(nextLaserSlot++, this.px + pt.x, pt.y + 0.22, this.pz + pt.z, colHex, sBeamW, perDps, dt, dealLaserTick, { ...sProf, evoRank: sRankL, laserEl: sProf.fam || 'plasma' });
+            this._castContinuousLaser(nextLaserSlot++, this.px + pt.x - Math.sin(this.bankAngle || 0) * 0.24, pt.y + 0.06 + Math.sin(this.bankAngle || 0) * pt.x, this.pz + pt.z + 0.26 + (this._sideKickZ || 0), colHex, sBeamW, perDps, dt, dealLaserTick, { ...sProf, evoRank: sRankL, laserEl: sProf.fam || 'plasma' });
           }
         } else if (sProf.mode === 'flame') {
           this.sideCd -= dt;
@@ -4319,7 +4358,7 @@ export class Game3D {
         const dEvoL = dStats.evo || getEvolutionTier(this.loadout.droneLv);
         const dColL = dEvoL.projTintHex || colHex;
         const dBeamW = 0.38 * (1 + Math.min(5, dEvoL.evoRank || 0) * 0.09);
-        this._castContinuousLaser(nextLaserSlot++, wx, wy, wz, dColL, dBeamW, dStats.dps, dt, dealLaserTick, { ...dProf, _srcKind: 'drone' });
+        this._castContinuousLaser(nextLaserSlot++, wx, wy - 0.05, wz + 0.36, dColL, dBeamW, dStats.dps, dt, dealLaserTick, { ...dProf, _srcKind: 'drone' });
       } else {
         this.droneCd -= dt;
         if (this.droneCd <= 0) {
@@ -4372,7 +4411,72 @@ export class Game3D {
       if (e.rig.root.userData.eliteRing1) e.rig.root.userData.eliteRing1.rotation.z += 2.2 * dt;
       if (e.rig.root.userData.eliteCrown) e.rig.root.userData.eliteCrown.rotation.y -= 3.2 * dt;
 
-      if (e.suicide) {
+      if (e.sniper) {
+        // v6.0.0: Long-Range Tactical Sniper — ALWAYS holds maximum safe sniping distance (z = -42..-46)!
+        const desiredZ = Math.min(-40.5, e.sniperAnchorZ - (this.nitroActive ? 3.5 : 0));
+        if (e.z < desiredZ - 0.6) {
+          e.z += Math.max(18, e.speed * 1.65) * (e.slowFactor || 1.0) * eDt;
+        } else {
+          // Smoothly hold horizon anchor or retreat back if player closes distance
+          e.z += (desiredZ - e.z) * Math.min(1, 3.6 * eDt);
+        }
+        if (e.hover && e.rig.bodyGroup) {
+          e.swayPhase += eDt * 3.1;
+          e.rig.bodyGroup.position.y = 0.34 + Math.sin(e.swayPhase) * 0.14;
+        }
+        // Only start charging once anchored inside visible horizon range
+        if (e.z >= desiredZ - 4.0) {
+          if (e.sniperCool > 0) {
+            e.sniperCool -= eDt;
+            e.sniperCharge = 0;
+            e.sniperLocked = false;
+            e.sniperLockCuePlayed = false;
+          } else {
+            e.sniperCharge = Math.min(1.0, e.sniperCharge + eDt / Math.max(2.2, e.sniperChargeDur || 4.0));
+            if (e.sniperCharge < 0.78) {
+              // Phase 1 (0% -> 78%): Track player lane slowly while gathering charge
+              e.sniperLocked = false;
+              const dxTrack = this.px - e.x;
+              e.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, e.x + Math.sign(dxTrack) * Math.min(Math.abs(dxTrack), 2.35 * eDt)));
+              e.sniperLockX = e.x;
+              if (e.rig.bodyGroup) e.rig.bodyGroup.rotation.z = -Math.sign(dxTrack) * Math.min(0.10, Math.abs(dxTrack) * 0.04);
+            } else {
+              // Phase 2 (78% -> 100%): LOCK LANE! Stop moving laterally so player gets pure 0.90s skill dodge!
+              if (!e.sniperLocked) {
+                e.sniperLocked = true;
+                e.sniperLockX = e.x;
+                if (!e.sniperLockCuePlayed) {
+                  e.sniperLockCuePlayed = true;
+                  audio.playGuardrailScrape?.();
+                }
+              }
+              if (e.rig.bodyGroup) e.rig.bodyGroup.rotation.z *= 0.85;
+            }
+            // Phase 3 (100%): FIRE HYPER-VELOCITY HIGH-DAMAGE SNIPER SHOT!
+            if (e.sniperCharge >= 1.0) {
+              const sCol = e.variantCfg?.accentHex || 0xff007a;
+              const sKey = e.variantCfg?.projKey || 'eproj_05_laser_needle';
+              const sSpd = e.sniperShotSpeed || 126;
+              this.vfx.spawnEnemyOrb({
+                x: e.sniperLockX, y: 1.38, z: e.z + 2.2,
+                vx: 0, vz: sSpd,
+                damage: e.dmg, colorHex: sCol, tintHex: 0xff007a,
+                spriteKey: sKey, scale: 1.34
+              });
+              // Secondary visual shock-tracer right behind main hyper-bolt for unmistakable speed streak!
+              this.vfx.spawnMuzzleFlash(e.sniperLockX, 1.42, e.z + 2.3, sCol, 1.45);
+              this.vfx.spawnSparks(e.sniperLockX, 1.42, e.z + 2.3, 0xfef08a, 6);
+              audio.playExplosion?.(false);
+              e.z -= 2.6; // Heavy sniper recoil kickback!
+              e.sniperCharge = 0;
+              e.sniperLocked = false;
+              e.sniperLockCuePlayed = false;
+              e.sniperCool = 2.35;
+            }
+          }
+        }
+        updateSniperChargeVisuals(e.rig, e.sniperCharge, e.sniperLocked, e.sniperCool > 0, e.variantCfg?.accentHex || 0xf43f5e);
+      } else if (e.suicide) {
         if (e.suicideState === 'approach') {
           e.z += e.speed * (e.slowFactor || 1.0) * eDt;
           e.x += (this.px - e.x) * Math.min(1, 2.8 * eDt);
@@ -4406,10 +4510,27 @@ export class Game3D {
       }
 
       if (e.typeKey === 'bike') {
-        e.swayPhase += eDt * 2.8;
-        const nx = e.x + Math.sin(e.swayPhase) * 2.2 * eDt;
+        const swayRate = e.moveStyle === 'cyber_zigzag' ? 3.5 : (e.moveStyle === 'rift_sway' ? 3.1 : 2.8);
+        const swayAmp  = e.moveStyle === 'cyber_zigzag' ? 2.8 : (e.moveStyle === 'rift_sway' ? 2.5 : 2.2);
+        e.swayPhase += eDt * swayRate;
+        const nx = e.x + Math.sin(e.swayPhase) * swayAmp * eDt;
         e.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, nx));
         e.rig.bodyGroup.rotation.z = -Math.sin(e.swayPhase) * 0.22;
+      } else if (!e.sniper && !e.civilian && !e.rescue && !e.airborne && e.typeKey !== 'mine') {
+        // v6.0.0: Distinct 5-Act Tactical Movement Flair (Acts 3..5) without altering HP or DMG!
+        if (e.moveStyle === 'cyber_zigzag' && e.typeKey === 'car' && e.laneDir === 0) {
+          e.swayPhase += eDt * 2.6;
+          e.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, e.x + Math.sin(e.swayPhase) * 1.45 * eDt));
+          e.rig.bodyGroup.rotation.z = -Math.sin(e.swayPhase) * 0.10;
+        } else if (e.moveStyle === 'orbital_dash' && (e.typeKey === 'car' || e.typeKey === 'truck') && e.z > -36 && e.z < -20) {
+          e.z += e.speed * 0.22 * (e.slowFactor || 1.0) * eDt;
+        } else if (e.moveStyle === 'rift_sway' && e.hover && e.rig.bodyGroup) {
+          e.swayPhase += eDt * 2.8;
+          e.rig.bodyGroup.position.y = 0.26 + Math.sin(e.swayPhase) * 0.12;
+          if (e.laneDir === 0) {
+            e.x = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, e.x + Math.sin(e.swayPhase * 0.8) * 1.15 * eDt));
+          }
+        }
       }
 
       // Smart Car Lane-Change AI with Anti-Overlap Check & Blinking Amber Signal!
@@ -4488,8 +4609,8 @@ export class Game3D {
         e.rig.laserBeam.material.opacity = showLaser ? (0.35 + (0.48 - e.fireTimer) * 1.1) : 0;
       }
 
-      // Enemy Firing (Dedicated High-Contrast .webp Sprites per Enemy Class!)
-      if (e.fires && e.z > -48 && e.z < 1) {
+      // Enemy Firing (Dedicated High-Contrast .webp Sprites per Enemy Class — Sniper uses its charged hyper-shot!)
+      if (e.fires && !e.sniper && e.z > -48 && e.z < 1) {
         e.fireTimer -= eDt;
         if (e.fireTimer <= 0) {
           e.fireTimer = e.fireRate;

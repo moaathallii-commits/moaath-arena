@@ -5,10 +5,10 @@ import path from 'node:path';
 const ROOT = process.cwd();
 const WWW = path.join(ROOT, 'www');
 const BUILD_FLAVOR = process.env.BUILD_FLAVOR || 'direct';
-const MIN_VERSION_CODE = 599;
+const MIN_VERSION_CODE = 600;
 const envVc = Number(process.env.VERSION_CODE || 0);
 const VERSION_CODE = String(envVc >= MIN_VERSION_CODE ? envVc : MIN_VERSION_CODE);
-const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '5.9.9';
+const VERSION_NAME = (envVc >= MIN_VERSION_CODE && process.env.VERSION_NAME) ? process.env.VERSION_NAME : '6.0.0';
 const CACHE_TAG = `ie-v${VERSION_NAME}-b${VERSION_CODE}-${Date.now().toString(36)}`;
 
 function copyRecursive(src, dest) {
@@ -222,6 +222,7 @@ const CORE_GLB_KEEP = new Set([
   'assets/models/enemies/enemy_bike_01.glb',
   'assets/models/enemies/enemy_car_01.glb',
   'assets/models/enemies/enemy_truck_01.glb',
+  'assets/models/enemies/enemy_sniper_01_raider.glb',
   'assets/models/enemies/civ_01.glb',
   'assets/models/enemies/mine_steel.glb',
   'assets/models/env_kits/env_desert_mesa.glb',
