@@ -721,7 +721,7 @@ export class Hangar3D {
           const priRank = pEvo.evoRank || 0;
           const beamOffs = priRank >= 20 ? [-0.46, 0, 0.46] : (priRank >= 10 ? [-0.28, 0.28] : [0]);
           const isVoidLaser = pri.id === 'wpn_pri_leg_04';
-          const bw = (isVoidLaser ? 0.88 : (pri.tier === 'leg' ? 0.70 : (pri.tier === 'vip' ? 0.62 : 0.54))) * (1 + Math.min(0.35, priRank * 0.012));
+          const bw = (isVoidLaser ? 0.92 : (pri.tier === 'leg' ? 0.76 : (pri.tier === 'vip' ? 0.70 : 0.68))) * (1 + Math.min(0.35, priRank * 0.012));
           const tickD = Math.max(4, Math.round((pStats.dps * 0.14) / beamOffs.length));
           const tz = Number.isFinite(this.rig.turretBaseZ) ? this.rig.turretBaseZ : 0;
           const laserEl = isVoidLaser ? 'void' : 'plasma';
@@ -886,6 +886,17 @@ export class Hangar3D {
           if (this.droneCd <= 0) {
             this.droneCd = drone.isSiege ? 1.70 : (1 / Math.min(5.6, dStats.fireRate));
             this.vfx.spawnMuzzleFlash(wx, wy, wz, colHex, 0.78);
+            // v5.9.8: Signature EMP Shockwave Ring & Chain Lightning Arcs in Hangar for EMP Hammer & Thunder Angel!
+            if (drone.id === 'drn_siege_vip_01' || drone.id === 'drn_leg_04' || dProf.chain > 0) {
+              this.vfx.spawnImpactRing(wx, wy, wz - 0.5, colHex, drone.id === 'drn_siege_vip_01' ? 2.45 : 1.35);
+              let prevX = wx, prevZ = wz;
+              for (const tg of this.holoTargets) {
+                if (tg.respawn > 0) continue;
+                this.vfx.spawnLightningArc(prevX, prevZ, tg.x, tg.z, colHex, 0.95);
+                prevX = tg.x; prevZ = tg.z;
+                if (drone.id !== 'drn_leg_04' && drone.id !== 'drn_siege_vip_01') break;
+              }
+            }
             const dEvo = dStats.evo || getEvolutionTier(this.loadout.droneLv);
             for (const dAng of dEvo.droneSpreads) {
               this.vfx.spawnFriendlyBolt({ evoMajor: getEvolutionTier(this.loadout?.droneLv || 1).majorStage, evoSub: getEvolutionTier(this.loadout?.droneLv || 1).subTier,

@@ -413,7 +413,7 @@ class ModelLoader3D {
         drn_std_10: Math.PI * 0.34,
         drn_std_11: Math.PI * 0.34,
         drn_std_12: Math.PI * 0.34,
-        drn_std_13: Math.PI * 0.34,
+        drn_std_13: Math.PI * 0.18, // v5.9.8: Calibrated Armored Drone 13 straight -Z
         drn_std_14: Math.PI * 0.34,
         drn_std_15: Math.PI * 0.34,
         drn_vip_01: Math.PI * 0.34,
@@ -428,7 +428,7 @@ class ModelLoader3D {
         drn_vip_10: Math.PI * 0.34,
         drn_leg_01: Math.PI * 0.34,  // Sky Dragon
         drn_leg_02: 0,               // Supernova Core (winged frontal -> -Z verified!)
-        drn_leg_03: Math.PI * 0.34,  // Omega Guardian
+        drn_leg_03: 0, // v5.9.8: Omega Guardian (frontal winged -> -Z!)
         drn_leg_04: 0,               // Thunder Angel (winged frontal -> -Z verified!)
         drn_leg_06: Math.PI * 0.34,  // Immortal Drone
         drn_myth_01: Math.PI * 0.34, // Twin Volt Drone
@@ -438,9 +438,9 @@ class ModelLoader3D {
         drn_myth_05: Math.PI * 0.34  // Omega Sovereign Drone
       };
       const DRONE_TUNE_MAP = {
-        drn_leg_02: { pitchX: 0.08, scaleMult: 0.88, yOff: 0.20 },
-        drn_leg_03: { pitchX: 0.00, scaleMult: 0.88, yOff: 0.20 },
-        drn_leg_06: { pitchX: 0.10, scaleMult: 0.88, yOff: 0.20 }
+        drn_leg_02: { pitchX: 0.36, scaleMult: 1.45, yOff: 0.24 }, // v5.9.8: Bold Supernova Core presence!
+        drn_leg_03: { pitchX: 0.06, scaleMult: 1.15, yOff: 0.20 }, // v5.9.8: Bold Omega Guardian presence!
+        drn_leg_06: { pitchX: 0.10, scaleMult: 0.96, yOff: 0.20 }
       };
       const drnTune = category === 'drones' ? DRONE_TUNE_MAP[siegeIdNow] : null;
     if (drnTune) {
@@ -489,7 +489,7 @@ class ModelLoader3D {
       car_myth_04: 0,
       car_myth_05: 0,
       car_myth_06: 0,
-      car_myth_02: -Math.PI / 2,
+        car_myth_02: 0, // v5.9.8: Align Steel Volt Knight straight forward (-Z)!
       mech_myth_01: -Math.PI / 2,
       mech_myth_02: -Math.PI / 2,
       mech_myth_03: -Math.PI / 2,
@@ -502,8 +502,8 @@ class ModelLoader3D {
       wpn_side_myth_01: Math.PI,
       wpn_side_myth_02: -Math.PI / 2,
       wpn_side_myth_03: Math.PI,
-      wpn_side_myth_04: Math.PI,
-      wpn_side_myth_05: 0,
+        wpn_side_myth_04: 0, // v5.9.8: Homing Frost Launchers forward-facing on side doors!
+        wpn_side_myth_05: 0,
         drn_myth_01: 0, // v5.9.6: Avoid double-rotating drn_myth_01 on top of DRONE_YAW_MAP!
         drn_myth_02: 0,
       drn_myth_03: 0,

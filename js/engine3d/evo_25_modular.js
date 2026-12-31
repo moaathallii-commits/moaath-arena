@@ -45,11 +45,12 @@ function ensureEvoGeos() {
 }
 
 export const PBR_PAINT_TIERS = Object.freeze([
-  { id: 'matte_steel',     metalness: 0.42, roughness: 0.62, emissiveInt: 0.00, envMult: 0.90, tintHex: null },
-  { id: 'polished_ti',     metalness: 0.72, roughness: 0.32, emissiveInt: 0.03, envMult: 1.18, tintHex: null },
-  { id: 'tactical_chrome', metalness: 0.92, roughness: 0.14, emissiveInt: 0.07, envMult: 1.45, tintHex: null },
-  { id: 'radiant_cobalt',  metalness: 0.94, roughness: 0.12, emissiveInt: 0.13, envMult: 1.60, tintHex: 0xfacc15 },
-  { id: 'glowing_omega',   metalness: 0.96, roughness: 0.08, emissiveInt: 0.20, envMult: 1.78, tintHex: null }
+  // v5.9.8: Luxury AAA clearcoat progression WITHOUT washing out painted GLB car colors into blinding white chrome!
+  { id: 'matte_steel',     metalness: 0.32, roughness: 0.54, emissiveInt: 0.00, envMult: 0.96, tintHex: null },
+  { id: 'polished_ti',     metalness: 0.42, roughness: 0.42, emissiveInt: 0.02, envMult: 1.06, tintHex: null },
+  { id: 'tactical_chrome', metalness: 0.50, roughness: 0.34, emissiveInt: 0.03, envMult: 1.12, tintHex: null },
+  { id: 'radiant_cobalt',  metalness: 0.56, roughness: 0.28, emissiveInt: 0.05, envMult: 1.18, tintHex: 0xfacc15 },
+  { id: 'glowing_omega',   metalness: 0.62, roughness: 0.24, emissiveInt: 0.06, envMult: 1.24, tintHex: null }
 ]);
 
 export function applyPbrPaintTier(targetRoot, subTier = 0, accentHex = 0x38bdf8, isGlb = false) {
@@ -73,19 +74,19 @@ export function applyPbrPaintTier(targetRoot, subTier = 0, accentHex = 0x38bdf8,
       }
       if (!m.userData.__origPbr) {
         m.userData.__origPbr = {
-          metalness: Number(m.metalness ?? 0.5),
-          roughness: Number(m.roughness ?? 0.5),
+          metalness: Number(m.metalness ?? 0.45),
+          roughness: Number(m.roughness ?? 0.48),
           envMapIntensity: Number(m.envMapIntensity ?? 1.0)
         };
       }
-      const blend = isGlb ? 0.72 : 1.0;
-      m.metalness = Math.min(0.98, m.userData.__origPbr.metalness * (1 - blend) + p.metalness * blend);
-      m.roughness = Math.max(0.06, m.userData.__origPbr.roughness * (1 - blend) + p.roughness * blend);
-      if ('envMapIntensity' in m) m.envMapIntensity = Math.min(2.1, m.userData.__origPbr.envMapIntensity * p.envMult);
+      const blend = isGlb ? 0.34 : 0.78;
+      m.metalness = Math.min(0.72, m.userData.__origPbr.metalness * (1 - blend) + p.metalness * blend);
+      m.roughness = Math.max(0.22, m.userData.__origPbr.roughness * (1 - blend) + p.roughness * blend);
+      if ('envMapIntensity' in m) m.envMapIntensity = Math.min(1.45, m.userData.__origPbr.envMapIntensity * p.envMult);
       if (m.emissive) {
         if (p.emissiveInt > 0) {
           m.emissive.setHex(emHex);
-          m.emissiveIntensity = isGlb ? p.emissiveInt * 0.85 : p.emissiveInt;
+          m.emissiveIntensity = isGlb ? p.emissiveInt * 0.35 : p.emissiveInt * 0.65;
         } else {
           m.emissiveIntensity = 0;
         }

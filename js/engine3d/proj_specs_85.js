@@ -21,7 +21,7 @@ export const PROJ_EXACT_SPECS = Object.freeze({
   oc_09_void: Object.freeze({ rx: 0, ry: -90, rz: 90, cs: 1.5, hs: 1.28, m: 'glide', sp: 0.0, col: 0x9333ea, el: 'void', ord: 'ZYX', tex: true }),
   oc_10_cosmic_omega: Object.freeze({ rx: 0, ry: -90, rz: 90, cs: 1.54, hs: 1.32, m: 'glide', sp: 0.0, col: 0x9333ea, el: 'void', ord: 'ZYX', tex: true }),
   oc_leg_01_phoenix: Object.freeze({ rx: 0, ry: -90, rz: 0, cs: 1.54, hs: 1.3, m: 'glide', sp: 0.0, col: 0xea580c, el: 'fire', tex: true }),
-  oc_leg_02_galaxy: Object.freeze({ rx: 0, ry: 0, rz: 0, cs: 1.12, hs: 0.96, m: 'spin_y', sp: 6.5, col: 0x7c3aed, el: 'void', tex: true }),
+  oc_leg_02_galaxy: Object.freeze({ rx: 0, ry: 0, rz: 0, cs: 1.65, hs: 1.48, m: 'spin_y', sp: 6.5, col: 0xa855f7, el: 'void', tex: true }),
   oc_leg_03_omega_x: Object.freeze({ rx: 0, ry: -90, rz: 0, cs: 1.52, hs: 1.26, m: 'rifling', sp: 7.5, col: 0x7c3aed, el: 'void', tex: true }),
   oc_leg_04_titan: Object.freeze({ rx: 0, ry: -90, rz: 0, cs: 1.72, hs: 1.48, m: 'rifling', sp: 6.5, col: 0xca8a04, el: 'ballistic', tex: true }),
   oc_leg_05_blackhole: Object.freeze({ rx: 0, ry: 0, rz: 0, cs: 1.06, hs: 0.92, m: 'sphere', sp: 4.2, col: 0x6d28d9, el: 'void', tex: true }),

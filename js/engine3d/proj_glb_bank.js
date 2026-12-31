@@ -41,7 +41,9 @@ const HYBRID_2D_SPECS = Object.freeze({
   proj_12_immortal_blade: { path: 'assets/sprites/projectiles/proj_12_immortal_blade.webp', mode: 'blade', w: 1.56, h: 2.35, spin: 0.0, wake: true, lumKey: false },
   proj_13_cryo_storm: { path: 'assets/sprites/projectiles/proj_13_cryo_storm.webp', mode: 'blade', w: 1.52, h: 2.32, spin: 0.0, wake: true, lumKey: false },
   proj_15_quantum_pulse: { path: 'assets/sprites/projectiles/proj_15_quantum_pulse.webp', mode: 'blade', w: 1.48, h: 2.18, spin: 0.0, wake: true, lumKey: false },
-  proj_myth_bio_plasma: { path: 'assets/vfx/mythic/proj_myth_bio_plasma.webp', mode: 'blade', w: 1.46, h: 2.24, spin: 0.0, wake: true, lumKey: false },
+  proj_10_railgun_slug: { path: 'assets/sprites/projectiles/proj_10_railgun_slug.webp', mode: 'blade', w: 1.32, h: 2.85, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_frost_missile: { path: 'assets/vfx/mythic/proj_myth_frost_missile.webp', mode: 'blade', w: 1.56, h: 2.48, spin: 0.0, wake: true, lumKey: false },
+  proj_myth_bio_plasma: { path: 'assets/vfx/mythic/proj_myth_bio_plasma.webp', mode: 'blade', w: 1.48, h: 2.34, spin: 0.0, wake: true, lumKey: false, rot90: true },
   proj_myth_cryo_lance: { path: 'assets/vfx/mythic/proj_myth_cryo_lance.webp', mode: 'blade', w: 1.42, h: 2.32, spin: 0.0, wake: true, lumKey: false },
   proj_myth_magma_slug: { path: 'assets/vfx/mythic/proj_myth_magma_slug.webp', mode: 'blade', w: 1.42, h: 2.28, spin: 0.0, wake: true, lumKey: false },
   proj_myth_volt_rail: { path: 'assets/vfx/mythic/proj_myth_volt_rail.webp', mode: 'blade', w: 1.38, h: 2.38, spin: 0.0, wake: true, lumKey: false },
@@ -405,6 +407,41 @@ export function preloadSpecificGlbKeys(keys = []) {
   }
 }
 
+const COMBAT_ENEMY_GLB_KEYS = [
+  'eproj_01_crimson_bolt', 'eproj_02_heli_rocket', 'eproj_03_heavy_shell', 'eproj_04_plasma_orb',
+  'eproj_05_laser_needle', 'eproj_06_cryo_spike', 'eproj_07_mlrs_salvo', 'eproj_08_acid_glob',
+  'eproj_09_magma_orb', 'eproj_10_rift_bolt',
+  'ult_01_orbital_missile', 'ult_02_emp_generator', 'ult_03_railgun_lance',
+  'ult_04_napalm_warhead', 'ult_05_tesla_coil_orb', 'ult_06_chrono_ring', 'ult_07_supernova_core'
+];
+
+/**
+ * v5.9.8: Awaitable preloader for ALL 10 enemy projectile GLBs + commander ultimates + active loadout
+ * Runs during stage/raid loading screen so Shot #1 is 100% AAA 3D GLB (ZERO legacy orange spheres!)
+ */
+export function preloadEnemyAndCombatGlbs(extraKeys = [], timeoutMs = 2600) {
+  const allKeys = [...COMBAT_ENEMY_GLB_KEYS, ...(Array.isArray(extraKeys) ? extraKeys : [])];
+  preloadSpecificGlbKeys(allKeys);
+  const resolvedSet = new Set();
+  for (const raw of allKeys) {
+    if (!raw) continue;
+    const k = String(raw).trim();
+    const res = AVAILABLE_GLBS.has(k) ? k : (P3D_ALIAS[k] || ULT_GLB_MAP[k] || null);
+    if (res && !HYBRID_2D_SPECS[res] && !SHOCKWAVE_KEYS.has(res)) resolvedSet.add(res);
+  }
+  const waitList = Array.from(resolvedSet);
+  if (!waitList.length || waitList.every((k) => _templates.has(k))) return Promise.resolve();
+  return new Promise((resolve) => {
+    const start = performance.now();
+    const iv = setInterval(() => {
+      if (waitList.every((k) => _templates.has(k)) || (performance.now() - start) >= timeoutMs) {
+        clearInterval(iv);
+        resolve();
+      }
+    }, 45);
+  });
+}
+
 export function isProjGlbReady(rawKey) {
   if (!rawKey) return true;
   const k = String(rawKey).trim();
@@ -433,7 +470,8 @@ export function resolveBeamFlameEvo(el = 'plasma', baseColHex = 0xf43f5e, evoRan
     : (el === 'bio_acid' ? 'acid' : (el === 'laser' ? 'plasma' : (ELEMENT_EVO_PALETTES[el] ? el : 'plasma')));
   const pal = ELEMENT_EVO_PALETTES[normEl] || ELEMENT_EVO_PALETTES.plasma;
   const era = rank === 0 ? 0 : (rank <= 10 ? 1 : (rank <= 20 ? 2 : 3));
-  const palIdx = rank === 0 ? 0 : ((((rank - 1) % 10) + (era - 1) * 3) % pal.length);
+  // v5.9.8: Offset EVO 1 (rank=1) by +1 so Lv.5 IMMEDIATELY shifts color from Lv.1 native hue (e.g. Laser 07 Red -> Cyan)!
+  const palIdx = rank === 0 ? 0 : (((rank % 10) + (era - 1) * 3) % pal.length);
   const secIdx = (palIdx + 4) % pal.length;
   const darkCore = (rank > 0 && rank % 10 === 0) || era >= 3;
   const colA = rank === 0 ? (baseColHex || pal[0]) : pal[palIdx];
@@ -569,25 +607,27 @@ const _HYBRID_SPRITE_FRAG = `
   uniform float uEvoBlend;
   uniform float uIsDark;
   uniform float uLumKey;
+  uniform float uRot90;
   uniform vec3 uColorA;
   uniform vec3 uColorB;
   varying vec2 vUv;
 
   void main() {
-    vec4 tex = texture2D(uTex, vUv);
+    vec2 sampleUv = (uRot90 > 0.5) ? vec2(vUv.y, 1.0 - vUv.x) : vUv;
+    vec4 tex = texture2D(uTex, sampleUv);
     float lum = max(tex.r, max(tex.g, tex.b));
-    // Respect genuine WebP alpha when present; only apply black-backdrop luminance key if opaque!
     float bgMask = (uLumKey > 0.5) ? smoothstep(0.07, 0.22, lum) : 1.0;
     float alpha = tex.a * bgMask;
     if (alpha < 0.04) discard;
 
     float pulse = 0.92 + 0.08 * sin(uTime * 11.0 + vUv.y * 6.0);
     if (uIsDark > 0.5) {
-      float rimEdge = smoothstep(0.14, 0.44, lum) * (1.0 - smoothstep(0.56, 0.90, lum));
-      float hotDetail = smoothstep(0.74, 0.98, lum);
-      vec3 neonEdge = mix(uColorA, uColorB, clamp(vUv.y * 0.7 + lum * 0.3, 0.0, 1.0));
-      vec3 coreCol = mix(vec3(0.018, 0.010, 0.035), neonEdge * 1.22, clamp(rimEdge * 2.55 + hotDetail * 0.62, 0.0, 1.0));
-      gl_FragColor = vec4(clamp(coreCol * pulse, 0.0, 1.0), clamp(alpha * 0.98, 0.0, 0.98));
+      // v5.9.8: True AAA Black-Core (blazing neon edges + crisp obsidian inner core band — ZERO muddy black blobs!)
+      float obsidianCore = smoothstep(0.38, 0.58, lum) * (1.0 - smoothstep(0.74, 0.92, lum));
+      vec3 neonEdge = mix(uColorA, uColorB, clamp(sampleUv.y * 0.65 + lum * 0.35, 0.0, 1.0)) * 1.28;
+      vec3 hotTip = mix(neonEdge, vec3(1.0, 0.98, 0.95), 0.58) * smoothstep(0.78, 0.98, lum);
+      vec3 col = mix(neonEdge, vec3(0.03, 0.015, 0.06), obsidianCore * 0.84) + hotTip * 0.40;
+      gl_FragColor = vec4(clamp(col * pulse, 0.0, 1.0), clamp(alpha * 0.98, 0.0, 0.98));
     } else {
       vec3 evoTint = mix(uColorB, uColorA, clamp(lum * 1.15, 0.0, 1.0));
       vec3 baseCol = mix(tex.rgb * 1.18, tex.rgb * 0.52 + evoTint * (0.56 + lum * 0.42), uEvoBlend);
@@ -642,6 +682,7 @@ function _makeHybridMat(isDark = false) {
       uEvoBlend: { value: 0.0 },
       uIsDark: { value: isDark ? 1.0 : 0.0 },
       uLumKey: { value: 0.0 },
+      uRot90: { value: 0.0 },
       uColorA: { value: new THREE.Color(0x38bdf8) },
       uColorB: { value: new THREE.Color(0xffffff) },
     }
@@ -918,6 +959,7 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     ud.hybridMat.uniforms.uColorB.value.setHex(colB);
     ud.hybridMat.uniforms.uIsDark.value = darkCore ? 1.0 : 0.0;
     ud.hybridMat.uniforms.uLumKey.value = hySpec.lumKey ? 1.0 : 0.0;
+    if (ud.hybridMat.uniforms.uRot90) ud.hybridMat.uniforms.uRot90.value = hySpec.rot90 ? 1.0 : 0.0;
     ud.hybridMat.uniforms.uEvoBlend.value = rank === 0 ? 0.0 : (era === 1 ? 0.56 : 0.74);
     ud.hybridMat.uniforms.uIntensity.value = rank === 0 ? 1.04 : 1.08;
 
@@ -1078,6 +1120,20 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   const tpl = _templates.get(glbKey);
   if (!tpl) {
     if (slot.glbHolder) slot.glbHolder.visible = false;
+    if (isEnemy) {
+      // v5.9.8: Never fall back to legacy orange sphere! Render sleek AAA Enemy Beacon while GLB streams!
+      const specFb = getProjSpec(glbKey);
+      const sx = scaleVec ? scaleVec[0] : (specFb.cs || 1.15);
+      const sy = scaleVec ? scaleVec[1] : (specFb.cs || 1.15);
+      const sz = scaleVec ? scaleVec[2] : (specFb.cs || 1.15);
+      _syncSlotEvoRig(slot, null, true, sx, sy, sz, glbKey);
+      slot._glbKey = glbKey;
+      slot._glbMotion = 'fixed';
+      slot._glbSpin = 0;
+      slot._glbEmMats = null;
+      slot._usingGlb = true;
+      return true;
+    }
     if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
     slot._usingGlb = false;
     return false;

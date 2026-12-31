@@ -874,9 +874,10 @@ export class Vfx3D {
     const flameGeoV = new THREE.PlaneGeometry(1.24, 2.35);
     flameGeoV.rotateX(-Math.PI / 2);
     flameGeoV.rotateZ(Math.PI / 2);
-    const flameDarkGeo = new THREE.PlaneGeometry(0.86, 1.85);
+    // v5.9.8: Sleek inner obsidian ribbon (0.48 x 1.18) inside blazing outer fire — ZERO opaque black soot cloud!
+    const flameDarkGeo = new THREE.PlaneGeometry(0.48, 1.18);
     flameDarkGeo.rotateX(-Math.PI / 2);
-    const flameDarkGeoV = new THREE.PlaneGeometry(0.86, 1.85);
+    const flameDarkGeoV = new THREE.PlaneGeometry(0.48, 1.18);
     flameDarkGeoV.rotateX(-Math.PI / 2);
     flameDarkGeoV.rotateZ(Math.PI / 2);
     for (let i = 0; i < 60; i++) {
@@ -885,7 +886,7 @@ export class Vfx3D {
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const darkMat = new THREE.MeshBasicMaterial({
-        map: this.flameTex, color: 0x090412, transparent: true, opacity: 0,
+        map: this.flameTex, color: 0x120624, transparent: true, opacity: 0,
         blending: THREE.NormalBlending, side: THREE.DoubleSide, depthWrite: false
       });
       const outerGrp = new THREE.Group();
@@ -893,7 +894,7 @@ export class Vfx3D {
       const darkGrp = new THREE.Group();
       const d1 = new THREE.Mesh(flameDarkGeo, darkMat);
       const d2 = new THREE.Mesh(flameDarkGeoV, darkMat);
-      d1.renderOrder = 16; d2.renderOrder = 16;
+      d1.renderOrder = 14; d2.renderOrder = 14;
       darkGrp.add(d1, d2);
       darkGrp.visible = false;
       const m = new THREE.Group();
@@ -1574,7 +1575,7 @@ export class Vfx3D {
     slot.mat.opacity = 0.78;
     if (slot.darkGrp && slot.darkMat) {
       slot.darkGrp.visible = evo.darkCore;
-      slot.darkMat.opacity = evo.darkCore ? 0.90 : 0;
+      slot.darkMat.opacity = evo.darkCore ? 0.44 : 0;
     }
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(0, Math.atan2(-slot.vx, -slot.vz) + (Math.random() - 0.5) * 0.20, 0);
@@ -1945,56 +1946,25 @@ export class Vfx3D {
     const isMagma = spriteKey === 'eproj_09_magma_orb';
     const isRift = spriteKey === 'eproj_10_rift_bolt';
     const isCryo = spriteKey === 'eproj_06_cryo_spike';
-
-    const effectiveTint = (isMagma || isAcid || isCryo || isMlrs) ? null : (tintHex || ((isOrb || isLaser || isRift) && colorHex ? colorHex : null));
-    const mat = getEnemyProjectileMaterial(spriteKey, effectiveTint);
-    const useSprite = Boolean(mat && mat.userData.ready);
-
+    // v5.9.8: LEGACY ENEMY SPHERES & OLD SPRITES PURGED 100% — Pure AAA 3D GLB + Beacon Pipeline!
     slot.spin = isOrb ? 6.5 : 0;
     slot.mesh.position.set(x, y, z);
     slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
-    slot.spriteMesh.rotation.set(0, 0, 0);
+    if (slot.spriteMesh) slot.spriteMesh.visible = false;
+    if (slot.orbFallback) slot.orbFallback.visible = false;
+    if (slot.haloMesh) slot.haloMesh.visible = false;
+    if (slot.darkRimMesh) slot.darkRimMesh.visible = false;
 
-    const haloCol = effectiveTint || (isCryo ? 0x7df9ff
-      : (isAcid ? 0x4ade80
-      : (isMagma ? 0xf97316
-      : (isMlrs ? 0xfb923c
-      : (isRift ? 0xfacc15
-      : (isLaser ? 0xe879f9 : (colorHex || 0xff2a55)))))));
-    if (slot.haloMesh && slot.haloMat) {
-      slot.haloMat.color.setHex(haloCol);
-      slot.haloMat.opacity = isOrb ? 0.44 : (isCryo ? 0.38 : 0.30);
-      slot.haloMesh.scale.setScalar(isOrb ? 0.72 : 0.90);
-      slot.haloMesh.visible = true;
-    }
-    if (slot.darkRimMesh) {
-      slot.darkRimMesh.visible = !useSprite;
-    }
-    if (useSprite) {
-      slot.spriteMesh.material = mat;
-      slot.spriteMesh.visible = true;
-      slot.orbFallback.visible = false;
-      // v3.9.0: Sleeker, refined plasma orbs & crisp laser needles (no giant bloated circles!)
-      const sx = scale * (isOrb ? 0.72 : (isLaser ? 0.88 : (isCryo || isMlrs ? 0.98 : 0.94)));
-      const sz = scale * (isLaser ? 1.44 : (isRift ? 1.38 : (isMlrs ? 1.38 : (isCryo ? 1.24 : (isOrb ? 0.72 : 1.08)))));
-      slot.mesh.scale.set(sx, scale * (isOrb ? 0.72 : 0.94), sz);
-    } else {
-      slot.spriteMesh.visible = false;
-      slot.orbFallback.visible = true;
-      if (slot.midMat) slot.midMat.color.setHex(haloCol); else slot.midMesh.material = this._getBasicMat(haloCol);
-      const fz = (isLaser || isRift || isMlrs) ? scale * 1.85 : scale * 0.78;
-      const fx = (isLaser || isRift || isMlrs) ? scale * 0.62 : scale * 0.78;
-      slot.mesh.scale.set(fx, scale * 0.78, fz);
-    }
-
-    
-    /* v585_calibrated_enemy_glb */
     const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
     const _eSpec = getProjSpec(eGlbKey);
     const _isOrb = _eSpec.m === 'sphere';
-    const _eMult = _isOrb ? Math.max(0.88, Math.min(1.14, scale || 1.0)) : Math.max(0.88, Math.min(1.22, scale || 1.0));
-    const eS = Math.max(_isOrb ? 0.96 : 1.14, Math.min(_isOrb ? 1.24 : 1.52, (_eSpec.cs || 1.12) * _eMult * 1.20));
-    applyProjGlbVisual(slot, eGlbKey, _eSpec.col || tintHex || colorHex || 0xe11d48, [eS, eS, eS], true);
+    const _eMult = _isOrb ? Math.max(0.92, Math.min(1.18, scale || 1.0)) : Math.max(0.92, Math.min(1.24, scale || 1.0));
+    const eS = Math.max(_isOrb ? 1.04 : 1.18, Math.min(_isOrb ? 1.32 : 1.56, (_eSpec.cs || 1.12) * _eMult * 1.22));
+    try {
+      applyProjGlbVisual(slot, eGlbKey, _eSpec.col || tintHex || colorHex || 0xe11d48, [eS, eS, eS], true);
+    } catch (_eErr) {
+      console.warn('[Vfx3D] enemy applyProjGlbVisual guard:', _eErr?.message || _eErr);
+    }
     slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
     slot.mesh.visible = true;
     return slot;
@@ -2019,8 +1989,19 @@ export class Vfx3D {
     this.spawnAsphaltGlow(x, z - 0.35, colorHex, Math.min(1.5, scale * 0.95), 0.075, 0.24);
     const slot = this.flashes.find((f) => !f.active);
     if (!slot) return;
+    // v5.9.8: Bind crisp soft-edged vfx_muzzle_flash.webp texture -> ZERO giant yellow square blocks in FPV!
+    if (!this._muzzleFlashTex) {
+      this._muzzleFlashTex = new THREE.TextureLoader().load('assets/vfx/vfx_muzzle_flash.webp', undefined, undefined, () => {});
+      this._muzzleFlashTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    if (slot.mat && slot.mat.map !== this._muzzleFlashTex) {
+      slot.mat.map = this._muzzleFlashTex;
+      slot.mat.alphaTest = 0.02;
+      slot.mat.needsUpdate = true;
+    }
+    scale = Math.min(1.25, Number(scale || 1.0));
     slot.active = true;
-    slot.life = 0.048; slot.maxLife = 0.048;
+    slot.life = 0.045; slot.maxLife = 0.045;
     slot.mat.color.setHex(colorHex);
     slot.mat.opacity = 0.85;
     slot.mesh.position.set(x, y, z);
@@ -2521,8 +2502,8 @@ export class Vfx3D {
       if (fl.evoRank > 0) {
         if (fl.darkCore) {
           fl.mat.color.setHex(t < 0.48 ? fl.colA : fl.colB);
-          fl.mat.opacity = Math.max(0, (1 - t * 0.90) * 0.72);
-          if (fl.darkMat) fl.darkMat.opacity = Math.max(0, (1 - t * 0.95) * 0.92);
+          fl.mat.opacity = Math.max(0, (1 - t * 0.86) * 0.84);
+          if (fl.darkMat) fl.darkMat.opacity = Math.max(0, (1 - t * 1.25) * 0.46);
         } else if (fl.era >= 2) {
           fl.mat.color.setHex(t < 0.45 ? fl.colA : fl.colB);
           fl.mat.opacity = Math.max(0, (1 - t * 0.90) * 0.74);

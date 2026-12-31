@@ -8,7 +8,7 @@
  *  - 25-Second AAA Prologue Showcase driving Legendary Omega Car + Black Hole Ultimate
  *  - Capacitor Haptics Integration + Crisp Projected 2D Floating Text Overlay
  */
-import { preloadSpecificGlbKeys } from './proj_glb_bank.js';
+import { preloadSpecificGlbKeys, preloadEnemyAndCombatGlbs } from './proj_glb_bank.js';
 import { THREE, getGfxPreset, applyStudioEnvMap, applyBiomeEnvMap, resolveBiomeEnvKey, setMaxAnisotropy, attachContextGuard, disposeDisposable } from './three_bridge.js';
 import { PostFxPipeline } from './post_fx.js';
 import { modelLoader } from './model_loader.js';
@@ -1044,6 +1044,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
+    try { await preloadEnemyAndCombatGlbs([eqPre.commander]); } catch (_) {}
     /* v552_safe_start */ try { await Promise.race([Promise.all([assets.loadAnchors(), Promise.all([modelLoader.preloadLoadout(eqPre, preBossId), modelLoader.preload('pickups', 'pk_magnet').catch(() => {}), modelLoader.preload('pickups', 'pk_nitro').catch(() => {}), modelLoader.preload('pickups', 'pk_crate').catch(() => {})]), this.road.preloadChapterAssets(chapterNum)]), new Promise((r) => setTimeout(r, 2600))]); } catch (preErr) { console.warn('[Game3D] preload fallback:', preErr); }
     this._clearEntities();
     this.resize();
@@ -1120,6 +1121,7 @@ export class Game3D {
     if (playerState?.activeTestDrive?.itemId && playerState?.activeTestDrive?.slot) {
       eqPre[playerState.activeTestDrive.slot] = playerState.activeTestDrive.itemId;
     }
+    try { await preloadEnemyAndCombatGlbs([eqPre.commander]); } catch (_) {}
     /* v552_safe_start */ try { await Promise.race([Promise.all([assets.loadAnchors(), modelLoader.preloadLoadout(eqPre, null), this.road.preloadChapterAssets(1)]), new Promise((r) => setTimeout(r, 2200))]); } catch (preErr) { console.warn('[Game3D] preload fallback:', preErr); }
     this._clearEntities();
     this.resize();
@@ -1194,6 +1196,7 @@ export class Game3D {
     if (this._rafId) { try { cancelAnimationFrame(this._rafId); } catch (_) {} this._rafId = 0; }
 
     const rbCfg = RAID_BOSS_MAP.get(raidBossId) || RAID_BOSS_MAP.get('raid_boss_01_ignis');
+    try { await preloadEnemyAndCombatGlbs([playerState?.equipped?.commander]); } catch (_) {}
     this.isPrologue = false;
     this.skillNormalized = false;
     this.runMode = 'raid'; this.difficulty = 'normal'; this.diffCfg = getDifficultyConfig('normal'); this._lastWaveId = '';
