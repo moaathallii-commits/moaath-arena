@@ -2328,34 +2328,31 @@ export class Game3D {
     _resolveBossCombatProfile(bCfg) {
     const id = String(bCfg?.id || '');
     const arch = String(bCfg?.archetype || '');
-    // Returns elemental palette (projCol, laserCore, laserOuter), attack pattern & 50% HP Signature Special!
-    if (id === 'boss_01_juggernaut' || id === 'boss_09_scrap_rig' || id === 'boss_21_iron_matriarch' || id === 'raid_boss_07_swarm') {
+    // v6.0.3: Unique signature combat profiles across ALL 25 Campaign + 10 Raid Bosses (NO consecutive repeats!)
+    if (id === 'boss_01_juggernaut') {
       return {
         pattern: 'gatling_stream', elem: 'fire',
         projCol: 0xf97316, laserCore: 0xfef08a, laserOuter: 0xf97316,
         phase2Sprite: 'eproj_03_heavy_shell', laserSprite: 'eproj_05_laser_needle',
-        specKind: 'juggernaut_gatling_wall',
-        specAr: '\ud83d\udd25 \u062c\u062f\u0627\u0631 \u0627\u0644\u0631\u0634\u0627\u0634 \u0627\u0644\u0645\u062f\u0631\u0651\u0639!',
-        specEn: 'ARMORED GATLING WALL!'
+        specKind: 'armored_ram_charge',
+        specAr: '\ud83d\udd25 \u0627\u0644\u0627\u0646\u062f\u0641\u0627\u0639 \u0627\u0644\u0645\u062f\u0631\u0651\u0639 \u0627\u0644\u0633\u0627\u062d\u0642!',
+        specEn: 'ARMORED RAM CHARGE!'
       };
     }
-    if (id === 'boss_02_twin_heli' || id === 'boss_06_heavy_gunship' || id === 'boss_11_sky_mothership') {
+    if (id === 'boss_02_twin_heli') {
       return {
         pattern: 'rocket_salvo', elem: 'solar',
         projCol: 0xfb923c, laserCore: 0xe0f2fe, laserOuter: 0x38bdf8,
         phase2Sprite: 'eproj_02_heli_rocket', laserSprite: 'eproj_05_laser_needle',
         specKind: 'carpet_missile_strike',
-        specAr: '\ud83d\ude80 \u0642\u0635\u0641 \u0635\u0627\u0631\u0648\u062e\u064a \u062c\u0648\u064a \u0634\u0627\u0645\u0644!',
-        specEn: 'AERIAL CARPET MISSILE STRIKE!'
+        specAr: '\ud83d\ude80 \u0642\u0635\u0641 \u0635\u0627\u0631\u0648\u062e\u064a \u062c\u0648\u064a \u0645\u062a\u062f\u0631\u0651\u062c!',
+        specEn: 'SWEEPING CARPET SALVO!'
       };
     }
-    if (id === 'boss_03_laser_crawler' || id === 'boss_10_isotope_carrier' || id === 'boss_20_quantum_prism' || id === 'raid_boss_08_prism') {
-      const isAcidLaser = id === 'boss_10_isotope_carrier';
-      const isPrism = id === 'boss_20_quantum_prism' || id === 'raid_boss_08_prism';
-      const col = isAcidLaser ? 0x4ade80 : (isPrism ? 0xe879f9 : 0xf43f5e);
+    if (id === 'boss_03_laser_crawler') {
       return {
-        pattern: 'long_track_laser', elem: isAcidLaser ? 'acid' : (isPrism ? 'plasma' : 'laser'),
-        projCol: col, laserCore: 0xffffff, laserOuter: col,
+        pattern: 'long_track_laser', elem: 'laser',
+        projCol: 0xf43f5e, laserCore: 0xffffff, laserOuter: 0xf43f5e,
         phase2Sprite: 'eproj_05_laser_needle', laserSprite: 'eproj_05_laser_needle',
         specKind: 'twin_laser_scissors',
         specAr: '\u26a1 \u0645\u0642\u0635 \u0627\u0644\u0644\u064a\u0632\u0631 \u0627\u0644\u0643\u0627\u0633\u062d!',
@@ -2367,9 +2364,109 @@ export class Game3D {
         pattern: 'cryo_spiral', elem: 'cryo',
         projCol: 0x67e8f9, laserCore: 0xe0f7ff, laserOuter: 0x38bdf8,
         phase2Sprite: 'eproj_06_cryo_spike', laserSprite: 'eproj_06_cryo_spike',
-        specKind: 'absolute_zero_blizzard',
-        specAr: '\u2744 \u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0635\u0641\u0631 \u0627\u0644\u0645\u0637\u0644\u0642!',
-        specEn: 'ABSOLUTE ZERO BLIZZARD!'
+        specKind: 'cryo_shatter_blizzard',
+        specAr: '\u2744 \u062c\u062f\u0627\u0631 \u0627\u0644\u062c\u0644\u064a\u062f \u0648\u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0635\u0642\u064a\u0639!',
+        specEn: 'CRYO BARRIER BLIZZARD!'
+      };
+    }
+    if (id === 'boss_05_drill_rig') {
+      return {
+        pattern: 'gatling_stream', elem: 'fire',
+        projCol: 0xf59e0b, laserCore: 0xfef08a, laserOuter: 0xf59e0b,
+        phase2Sprite: 'eproj_03_heavy_shell', laserSprite: 'eproj_03_heavy_shell',
+        specKind: 'drill_rockslide_rush',
+        specAr: '\u26cf \u0627\u0646\u0647\u064a\u0627\u0631 \u0627\u0644\u0646\u0641\u0642 \u0648\u0627\u0646\u062f\u0641\u0627\u0639 \u0627\u0644\u062d\u0641\u0651\u0627\u0631!',
+        specEn: 'ROCKSLIDE & DRILL RUSH!'
+      };
+    }
+    if (id === 'boss_06_heavy_gunship' || id === 'boss_21_iron_matriarch' || id === 'raid_boss_07_swarm') {
+      return {
+        pattern: 'rocket_salvo', elem: 'solar',
+        projCol: 0xf97316, laserCore: 0xfef08a, laserOuter: 0xf97316,
+        phase2Sprite: 'eproj_07_mlrs_salvo', laserSprite: 'eproj_02_heli_rocket',
+        specKind: 'drone_swarm_barrage',
+        specAr: '\ud83d\udef8 \u0647\u062c\u0648\u0645 \u0633\u0631\u0628 \u0627\u0644\u062f\u0631\u0648\u0646\u0632 \u0627\u0644\u0627\u0646\u062a\u062d\u0627\u0631\u064a!',
+        specEn: 'SUICIDE DRONE SWARM SIEGE!'
+      };
+    }
+    if (id === 'boss_07_swamp_mech' || id === 'raid_boss_04_venom') {
+      return {
+        pattern: 'dense_fan', elem: 'acid',
+        projCol: 0x4ade80, laserCore: 0xdcfce7, laserOuter: 0x22c55e,
+        phase2Sprite: 'eproj_08_acid_glob', laserSprite: 'eproj_08_acid_glob',
+        specKind: 'venom_acid_deluge',
+        specAr: '\u2622 \u0637\u0648\u0641\u0627\u0646 \u0627\u0644\u062d\u0645\u0636 \u0648\u0627\u0644\u0623\u0644\u063a\u0627\u0645 \u0627\u0644\u0633\u0627\u0645\u0629!',
+        specEn: 'TOXIC ACID & MINE DELUGE!'
+      };
+    }
+    if (id === 'boss_08_hydro_tank' || id === 'raid_boss_05_sonic') {
+      return {
+        pattern: 'dense_fan', elem: 'sonic',
+        projCol: 0x38bdf8, laserCore: 0xe0f2fe, laserOuter: 0x0ea5e9,
+        phase2Sprite: 'eproj_04_plasma_orb', laserSprite: 'eproj_05_laser_needle',
+        specKind: 'hydro_tidal_sweep',
+        specAr: '\ud83c\udf0a \u0627\u0644\u0645\u0648\u062c\u0629 \u0627\u0644\u0635\u0648\u062a\u064a\u0629 \u0627\u0644\u0645\u062a\u0645\u0648\u0651\u062c\u0629!',
+        specEn: 'SONIC TIDAL WAVE SWEEP!'
+      };
+    }
+    if (id === 'boss_09_scrap_rig') {
+      return {
+        pattern: 'gatling_stream', elem: 'fire',
+        projCol: 0xfb923c, laserCore: 0xfef08a, laserOuter: 0xea580c,
+        phase2Sprite: 'eproj_03_heavy_shell', laserSprite: 'eproj_07_mlrs_salvo',
+        specKind: 'scrap_barrel_storm',
+        specAr: '\ud83d\udca3 \u0639\u0627\u0635\u0641\u0629 \u0627\u0644\u0628\u0631\u0627\u0645\u064a\u0644 \u0627\u0644\u0645\u062a\u0641\u062c\u0631\u0629!',
+        specEn: 'EXPLOSIVE SCRAP BARREL STORM!'
+      };
+    }
+    if (id === 'boss_10_isotope_carrier') {
+      return {
+        pattern: 'long_track_laser', elem: 'acid',
+        projCol: 0x4ade80, laserCore: 0xffffff, laserOuter: 0x22c55e,
+        phase2Sprite: 'eproj_08_acid_glob', laserSprite: 'eproj_05_laser_needle',
+        specKind: 'isotope_radiation_grid',
+        specAr: '\u2622 \u0634\u0628\u0643\u0629 \u0627\u0644\u0625\u0634\u0639\u0627\u0639 \u0627\u0644\u0646\u0648\u0648\u064a!',
+        specEn: 'ISOTOPE RADIATION GRID!'
+      };
+    }
+    if (id === 'boss_11_sky_mothership') {
+      return {
+        pattern: 'rocket_salvo', elem: 'solar',
+        projCol: 0x38bdf8, laserCore: 0xe0f2fe, laserOuter: 0x0ea5e9,
+        phase2Sprite: 'eproj_02_heli_rocket', laserSprite: 'eproj_05_laser_needle',
+        specKind: 'mothership_orbital_strike',
+        specAr: '\ud83d\udef0 \u0627\u0644\u0642\u0635\u0641 \u0627\u0644\u0645\u062f\u0627\u0631\u064a \u0644\u0644\u0633\u0641\u064a\u0646\u0629 \u0627\u0644\u0623\u0645!',
+        specEn: 'MOTHERSHIP ORBITAL STRIKE!'
+      };
+    }
+    if (id === 'boss_12_molten_walker' || id === 'boss_18_solar_colossus') {
+      return {
+        pattern: 'dense_fan', elem: 'fire',
+        projCol: 0xf97316, laserCore: 0xfef08a, laserOuter: 0xf59e0b,
+        phase2Sprite: 'eproj_09_magma_orb', laserSprite: 'eproj_09_magma_orb',
+        specKind: 'solar_flare_nova',
+        specAr: '\u2600 \u0627\u0646\u0641\u062c\u0627\u0631 \u0627\u0644\u062a\u0648\u0647\u0651\u062c \u0627\u0644\u0634\u0645\u0633\u064a!',
+        specEn: 'SOLAR FLARE NOVA!'
+      };
+    }
+    if (id === 'boss_14_meteor_crusher') {
+      return {
+        pattern: 'gatling_stream', elem: 'fire',
+        projCol: 0xfb923c, laserCore: 0xfef08a, laserOuter: 0xf97316,
+        phase2Sprite: 'eproj_09_magma_orb', laserSprite: 'eproj_03_heavy_shell',
+        specKind: 'meteor_bombardment',
+        specAr: '\u2604 \u0648\u0627\u0628\u0644 \u0627\u0644\u0646\u064a\u0627\u0632\u0643 \u0627\u0644\u0633\u0627\u062d\u0642!',
+        specEn: 'METEOR SHOWER BOMBARDMENT!'
+      };
+    }
+    if (id === 'boss_15_gravity_weaver' || id === 'raid_boss_06_singularity') {
+      return {
+        pattern: 'void_vortex', elem: 'void',
+        projCol: 0xa855f7, laserCore: 0xf5d0fe, laserOuter: 0xa855f7,
+        phase2Sprite: 'eproj_10_rift_bolt', laserSprite: 'eproj_10_rift_bolt',
+        specKind: 'singularity_void_storm',
+        specAr: '\ud83c\udf00 \u062f\u0648\u0627\u0645\u0629 \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f!',
+        specEn: 'SINGULARITY GRAVITY VORTEX!'
       };
     }
     if (id === 'boss_16_storm_leviathan' || id === 'raid_boss_03_zeus') {
@@ -2382,27 +2479,57 @@ export class Game3D {
         specEn: 'THUNDERBOLT CAGE STRIKE!'
       };
     }
-    if (id === 'boss_07_swamp_mech' || id === 'raid_boss_04_venom') {
+    if (id === 'boss_17_void_reaper' || id === 'boss_22_rift_phantom') {
       return {
-        pattern: 'dense_fan', elem: 'acid',
-        projCol: 0x4ade80, laserCore: 0xdcfce7, laserOuter: 0x22c55e,
-        phase2Sprite: 'eproj_08_acid_glob', laserSprite: 'eproj_08_acid_glob',
-        specKind: 'venom_acid_deluge',
-        specAr: '\u2622 \u0637\u0648\u0641\u0627\u0646 \u0627\u0644\u062d\u0645\u0636 \u0627\u0644\u0633\u0627\u0645!',
-        specEn: 'TOXIC ACID DELUGE!'
+        pattern: 'void_vortex', elem: 'void',
+        projCol: 0xc084fc, laserCore: 0xffffff, laserOuter: 0xa855f7,
+        phase2Sprite: 'eproj_10_rift_bolt', laserSprite: 'eproj_05_laser_needle',
+        specKind: 'void_blink_ambush',
+        specAr: '\ud83d\udc7b \u0643\u0645\u064a\u0646 \u0627\u0644\u0627\u0646\u062a\u0642\u0627\u0644 \u0627\u0644\u0634\u0628\u062d\u064a!',
+        specEn: 'PHANTOM BLINK AMBUSH!'
       };
     }
-    if (id === 'boss_05_drill_rig' || id === 'boss_08_hydro_tank' || id === 'raid_boss_05_sonic') {
+    if (id === 'boss_19_chrono_behemoth' || id === 'raid_boss_09_chrono') {
       return {
-        pattern: 'dense_fan', elem: 'sonic',
-        projCol: 0x38bdf8, laserCore: 0xe0f2fe, laserOuter: 0x0ea5e9,
-        phase2Sprite: 'eproj_04_plasma_orb', laserSprite: 'eproj_05_laser_needle',
-        specKind: 'seismic_sonic_quake',
-        specAr: '\ud83d\udca5 \u0627\u0644\u0632\u0644\u0632\u0627\u0644 \u0627\u0644\u0635\u0648\u062a\u064a \u0627\u0644\u0643\u0627\u0633\u062d!',
-        specEn: 'SEISMIC SONIC QUAKE!'
+        pattern: 'cryo_spiral', elem: 'void',
+        projCol: 0x38bdf8, laserCore: 0xfef08a, laserOuter: 0x818cf8,
+        phase2Sprite: 'eproj_10_rift_bolt', laserSprite: 'eproj_05_laser_needle',
+        specKind: 'chrono_pulse_barrage',
+        specAr: '\u23f3 \u0646\u0628\u0636 \u0627\u0644\u0632\u0645\u0646 \u0627\u0644\u0645\u062a\u0633\u0627\u0631\u0639!',
+        specEn: 'CHRONO ACCELERATION PULSE!'
       };
     }
-    if (arch === 'molten' || id === 'raid_boss_01_ignis' || id === 'boss_12_molten_walker' || id === 'boss_14_meteor_crusher' || id === 'boss_18_solar_colossus') {
+    if (id === 'boss_20_quantum_prism' || id === 'raid_boss_08_prism') {
+      return {
+        pattern: 'long_track_laser', elem: 'plasma',
+        projCol: 0xe879f9, laserCore: 0xffffff, laserOuter: 0xe879f9,
+        phase2Sprite: 'eproj_05_laser_needle', laserSprite: 'eproj_05_laser_needle',
+        specKind: 'prism_refraction_matrix',
+        specAr: '\ud83d\udc8e \u0645\u0635\u0641\u0648\u0641\u0629 \u0627\u0646\u0643\u0633\u0627\u0631 \u0627\u0644\u0645\u0648\u0634\u0648\u0631!',
+        specEn: 'PRISM REFRACTION MATRIX!'
+      };
+    }
+    if (id === 'boss_23_twin_wardens') {
+      return {
+        pattern: 'rocket_salvo', elem: 'omega',
+        projCol: 0xfacc15, laserCore: 0xffffff, laserOuter: 0x38bdf8,
+        phase2Sprite: 'eproj_10_rift_bolt', laserSprite: 'eproj_05_laser_needle',
+        specKind: 'twin_pincer_overload',
+        specAr: '\u2694 \u0643\u0645\u0651\u0627\u0634\u0629 \u0627\u0644\u062d\u0627\u0631\u0633\u064e\u064a\u0646 \u0627\u0644\u0645\u0632\u062f\u0648\u062c\u0629!',
+        specEn: 'TWIN WARDEN PINCER!'
+      };
+    }
+    if (id === 'boss_24_rift_emperor' || id === 'raid_boss_10_omega') {
+      return {
+        pattern: 'omega_omni', elem: 'omega',
+        projCol: 0xfacc15, laserCore: 0xffffff, laserOuter: 0xc084fc,
+        phase2Sprite: 'eproj_10_rift_bolt', laserSprite: 'eproj_05_laser_needle',
+        specKind: 'emperor_cataclysm',
+        specAr: '\ud83d\udc51 \u0643\u0627\u0631\u062b\u0629 \u0627\u0644\u0635\u062f\u0639 \u0627\u0644\u0633\u064a\u0627\u062f\u064a!',
+        specEn: 'SOVEREIGN RIFT CATACLYSM!'
+      };
+    }
+    if (arch === 'molten' || id === 'raid_boss_01_ignis') {
       return {
         pattern: 'dense_fan', elem: 'fire',
         projCol: 0xf97316, laserCore: 0xfef08a, laserOuter: 0xf97316,
@@ -2412,17 +2539,7 @@ export class Game3D {
         specEn: 'MAGMA INFERNO LANES!'
       };
     }
-    if (/gravity|void|chrono|phantom|singularity/.test(id)) {
-      return {
-        pattern: 'void_vortex', elem: 'void',
-        projCol: 0xa855f7, laserCore: 0xf5d0fe, laserOuter: 0xa855f7,
-        phase2Sprite: 'eproj_10_rift_bolt', laserSprite: 'eproj_10_rift_bolt',
-        specKind: 'singularity_void_storm',
-        specAr: '\ud83c\udf00 \u062f\u0648\u0627\u0645\u0629 \u0627\u0644\u062b\u0642\u0628 \u0627\u0644\u0623\u0633\u0648\u062f!',
-        specEn: 'SINGULARITY VOID STORM!'
-      };
-    }
-    // Omega / Rift Emperor / Twin Wardens / Ultimate Raid Sovereign
+    // boss_13_omega_dreadnought & fallback Sovereign
     return {
       pattern: 'omega_omni', elem: 'omega',
       projCol: 0xfacc15, laserCore: 0xffffff, laserOuter: 0xfacc15,
@@ -5033,54 +5150,117 @@ export class Game3D {
         }
         if (b.specialTimer <= 0) {
           b.specialPhase = 'exec';
-          b.specialTimer = 3.0;
+          b.specialTimer = 3.2;
           b.specialTickCd = 0.04;
           b.spiralAngle = 0;
-          if (cp.specKind === 'thunder_cage' || cp.specKind === 'omega_supernova_protocol') {
+          b._ramState = 'idle';
+          b._ramHitDone = false;
+          if (cp.specKind === 'thunder_cage' || cp.specKind === 'omega_supernova_protocol' || cp.specKind === 'isotope_radiation_grid') {
             for (let ln = 0; ln < 4; ln++) {
               if (ln === b.specialSafeLane) continue;
-              this.vfx.spawnTelegraphLine?.(LANE_CENTERS_3D[ln], b.z + 1.5, this.pz + 6, cp.projCol, 0.85, 0.95);
+              this.vfx.spawnTelegraphLine?.(LANE_CENTERS_3D[ln], b.z + 1.5, this.pz + 6, cp.projCol, 0.85, 0.56);
             }
           }
           audio.playShot(48, 'laser', 'beam', 0, '', 'laser');
           haptics.heavy();
         }
       } else {
+        const sk = cp.specKind;
+        const spDmg = Math.round(25 * bDmgScale);
+
+        // v6.0.3: Smooth 60 FPS per-frame chassis motion for Ram Charge, Drill Rush & Gravity Pull!
+        if (sk === 'armored_ram_charge' || sk === 'drill_rockslide_rush') {
+          if (b._ramState === 'charge') {
+            b.x += ((b._ramTargetX ?? 0) - b.x) * Math.min(1, 7.5 * eDt);
+            b.z = Math.min(-6.2, b.z + (sk === 'drill_rockslide_rush' ? 32.0 : 36.0) * eDt);
+            b.rig.root.position.set(b.x, 0, b.z);
+            if (Math.random() < 0.65) {
+              this.vfx.spawnSparks(b.x - 1.4, 0.45, b.z + 1.8, 0xf97316, 2);
+              this.vfx.spawnSparks(b.x + 1.4, 0.45, b.z + 1.8, 0xf97316, 2);
+            }
+            if (!b._ramHitDone && Math.hypot(this.px - b.x, this.pz - b.z) < 2.75) {
+              b._ramHitDone = true;
+              this._takePlayerDamage(spDmg * 1.25);
+              this._triggerDirectionalShake?.(240, 0, 1.0, 1.5);
+            }
+            if (b.z >= -6.6 || b.specialTimer < 1.35) b._ramState = 'retreat';
+          } else if (b._ramState === 'retreat') {
+            b.z = Math.max(b.targetZ, b.z - 22.0 * eDt);
+            b.x += (0 - b.x) * Math.min(1, 3.0 * eDt);
+            b.rig.root.position.set(b.x, 0, b.z);
+          }
+        } else if (sk === 'singularity_void_storm' || sk === 'emperor_cataclysm') {
+          const pullStr = sk === 'emperor_cataclysm' ? 0.36 : 0.48;
+          const pullDx = (b.x - this.px) * pullStr * dt;
+          this.targetPx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.targetPx + pullDx));
+        }
+
         b.specialTickCd -= eDt;
-        const spDmg = Math.round(26 * bDmgScale);
         if (b.specialTickCd <= 0) {
-          const sk = cp.specKind;
-          if (sk === 'carpet_missile_strike') {
-            // v6.0.1: FAIR RHYTHMIC CARPET SALVO — 0.92s spacing + adjacent shifting safe corridor + AAA dashed warning!
-            b.specialTickCd = 0.92;
+          const nextFairSafe = () => {
             b._specWaveIdx = (b._specWaveIdx || 0) + 1;
-            const prevSafe = b.specialSafeLane ?? 1;
-            const stepDir = (b._specWaveIdx % 2 === 0) ? 1 : -1;
-            const safeL = Math.max(0, Math.min(3, prevSafe + (prevSafe === 0 ? 1 : (prevSafe === 3 ? -1 : stepDir))));
-            b.specialSafeLane = safeL;
+            const prev = b.specialSafeLane ?? 1;
+            const step = (b._specWaveIdx % 2 === 0) ? 1 : -1;
+            const nextL = Math.max(0, Math.min(3, prev + (prev === 0 ? 1 : (prev === 3 ? -1 : step))));
+            b.specialSafeLane = nextL;
+            return nextL;
+          };
+
+          if (sk === 'armored_ram_charge' || sk === 'drill_rockslide_rush') {
+            if (b._ramState === 'idle') {
+              b._ramTargetX = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px));
+              this.vfx.spawnTelegraphLine?.(b._ramTargetX, b.z + 1.8, this.pz + 5, 0xff1e42, 0.75, 0.62);
+              audio.playBossWarning?.();
+              // Drill Rig also drops 2 shootable rock barriers on the outer lanes!
+              if (sk === 'drill_rockslide_rush') {
+                const l0 = this.px < 0 ? 2 : 0;
+                this._spawnEnemy('barrier', l0, b.z + 5);
+                this._spawnEnemy('barrier', l0 + 1, b.z + 5);
+              }
+              b._ramState = 'telegraph';
+              b.specialTickCd = 0.58;
+            } else if (b._ramState === 'telegraph') {
+              b._ramState = 'charge';
+              b.specialTickCd = 0.28;
+            } else if (b._ramState === 'retreat') {
+              b.specialTickCd = 0.24;
+              b.spiralAngle += 0.45;
+              const aimX = Math.sin(b.spiralAngle) * 3.5;
+              const dxG = aimX - b.x, dzG = Math.max(8, this.pz - b.z);
+              const lenG = Math.hypot(dxG, dzG);
+              this.vfx.spawnEnemyOrb({
+                x: b.x + (Math.random() < 0.5 ? -1.4 : 1.4), y: 1.45, z: b.z + 2.5,
+                vx: (dxG / lenG) * 23.0, vz: (dzG / lenG) * 23.0,
+                damage: spDmg * 0.78, colorHex: cp.projCol, tintHex: cp.projCol, spriteKey: 'eproj_03_heavy_shell', scale: 1.02
+              });
+            } else {
+              b.specialTickCd = 0.20;
+            }
+          } else if (sk === 'carpet_missile_strike' || sk === 'mothership_orbital_strike') {
+            b.specialTickCd = 0.90;
+            const safeL = nextFairSafe();
+            if (sk === 'mothership_orbital_strike' && b._specWaveIdx === 1) {
+              this._spawnEnemy('bike', safeL === 0 ? 3 : 0, b.z + 3);
+            }
             for (let ln = 0; ln < 4; ln++) {
               if (ln === safeL) continue;
               const lx = LANE_CENTERS_3D[ln];
-              this.vfx.spawnTelegraphLine?.(lx, b.z + 2.0, this.pz + 4, 0xff6b00, 0.42, 0.46);
+              this.vfx.spawnTelegraphLine?.(lx, b.z + 2.0, this.pz + 4, cp.projCol, 0.42, 0.46);
               this.vfx.spawnEnemyOrb({
                 x: lx, y: 1.75, z: b.z + 2.4, vx: 0, vz: 21.5,
                 damage: spDmg, colorHex: cp.projCol, spriteKey: 'eproj_02_heli_rocket', scale: 1.04
               });
             }
             audio.playExplosion?.(false);
-          } else if (sk === 'magma_inferno_lanes') {
-            // v6.0.1: FAIR ALTERNATING MAGMA LANES — 0.88s cadence + guaranteed adjacent safe corridor + 3D volcanic boulder!
+          } else if (sk === 'magma_inferno_lanes' || sk === 'solar_flare_nova') {
             b.specialTickCd = 0.88;
-            b._specWaveIdx = (b._specWaveIdx || 0) + 1;
-            const prevSafe = b.specialSafeLane ?? 2;
-            const safeL = Math.max(0, Math.min(3, prevSafe + (prevSafe === 0 ? 1 : (prevSafe === 3 ? -1 : ((b._specWaveIdx % 2 === 0) ? 1 : -1)))));
-            b.specialSafeLane = safeL;
+            const safeL = nextFairSafe();
             for (let ln = 0; ln < 4; ln++) {
               if (ln === safeL) continue;
               const lx = LANE_CENTERS_3D[ln];
               this.vfx.spawnEnemyOrb({
                 x: lx, y: 1.5, z: b.z + 2.4, vx: 0, vz: 20.5,
-                damage: spDmg, colorHex: 0x22d3ee, tintHex: 0x22d3ee, spriteKey: 'eproj_09_magma_orb', scale: 1.04
+                damage: spDmg, colorHex: cp.projCol, tintHex: cp.projCol, spriteKey: 'eproj_09_magma_orb', scale: 1.04
               });
             }
             if (b._specWaveIdx % 2 === 1) {
@@ -5091,71 +5271,157 @@ export class Game3D {
               });
             }
           } else if (sk === 'twin_laser_scissors') {
-            b.specialTickCd = 0.24;
+            b.specialTickCd = 0.25;
             b.spiralAngle += 0.34;
             const a1 = -0.34 + Math.sin(b.spiralAngle) * 0.28;
             const a2 = 0.34 - Math.sin(b.spiralAngle) * 0.28;
             for (const ang of [a1, a2]) {
               this.vfx.spawnEnemyOrb({
                 x: b.x + Math.sin(ang) * 2.2, y: 1.5, z: b.z + 2.5,
-                vx: Math.sin(ang) * 19, vz: Math.cos(ang) * 25.5,
+                vx: Math.sin(ang) * 19, vz: Math.cos(ang) * 25.0,
                 damage: spDmg, colorHex: cp.projCol, tintHex: cp.projCol, spriteKey: 'eproj_05_laser_needle', scale: 1.06
               });
             }
-          } else if (sk === 'absolute_zero_blizzard') {
-            b.specialTickCd = 0.26;
-            b.spiralAngle += 0.48;
-            for (const off of [-0.36, 0, 0.36]) {
-              const ang = Math.sin(b.spiralAngle) * 0.26 + off;
+          } else if (sk === 'cryo_shatter_blizzard') {
+            // Interactive: Drops 2 shootable ice barriers + rhythmic cryo spiral!
+            b.specialTickCd = 0.34;
+            b._specWaveIdx = (b._specWaveIdx || 0) + 1;
+            if (b._specWaveIdx === 1) {
+              this._spawnEnemy('barrier', 1, b.z + 6);
+              this._spawnEnemy('barrier', 2, b.z + 6);
+            }
+            b.spiralAngle += 0.50;
+            for (const off of [-0.34, 0, 0.34]) {
+              const ang = Math.sin(b.spiralAngle) * 0.24 + off;
               this.vfx.spawnEnemyOrb({
                 x: b.x, y: 1.55, z: b.z + 2.4,
-                vx: Math.sin(ang) * 18.5, vz: Math.cos(ang) * 21.0,
+                vx: Math.sin(ang) * 18.0, vz: Math.cos(ang) * 20.5,
                 damage: spDmg, colorHex: 0x67e8f9, tintHex: 0x67e8f9, spriteKey: 'eproj_06_cryo_spike', scale: 1.05
               });
             }
-          } else if (sk === 'thunder_cage') {
-            b.specialTickCd = 0.58;
-            const nextSafe = (b.specialSafeLane + Math.floor((3.0 - b.specialTimer) * 1.4)) % 4;
+          } else if (sk === 'drone_swarm_barrage') {
+            // Interactive: Launches flank suicide drones + alternating MLRS rockets!
+            b.specialTickCd = 0.86;
+            const safeL = nextFairSafe();
+            if (b._specWaveIdx <= 2) {
+              this._spawnEnemy('suicide_drone', b._specWaveIdx === 1 ? 0 : 3, b.z + 4);
+            }
             for (let ln = 0; ln < 4; ln++) {
-              if (ln === nextSafe) continue;
-              const lx = LANE_CENTERS_3D[ln];
-              this.vfx.spawnLightningArc(lx, b.z + 1.5, lx, this.pz + 5, 0x22d3ee, 3.1, 0.48);
-              this.vfx.spawnLightningArc(lx, b.z + 1.5, lx, this.pz + 5, 0xffffff, 1.35, 0.44);
-              this.vfx.spawnImpactRing(lx, 0.75, this.pz, 0x67e8f9, 2.5);
-              this.vfx.spawnImpactRing(lx, 0.65, this.pz - 4, 0x22d3ee, 2.2);
-              this.vfx.spawnSparks(lx, 1.4, b.z + 2.4, 0x67e8f9, 5);
+              if (ln === safeL) continue;
               this.vfx.spawnEnemyOrb({
-                x: lx, y: 1.4, z: b.z + 2.4, vx: 0, vz: 25.0,
-                damage: spDmg, colorHex: 0x22d3ee, tintHex: 0x22d3ee, spriteKey: 'eproj_05_laser_needle', scale: 1.16
+                x: LANE_CENTERS_3D[ln], y: 1.7, z: b.z + 2.4, vx: 0, vz: 20.5,
+                damage: spDmg * 0.92, colorHex: cp.projCol, spriteKey: 'eproj_07_mlrs_salvo', scale: 1.04
               });
             }
-            audio.playExplosion(false);
+          } else if (sk === 'scrap_barrel_storm') {
+            // Interactive: Rolls chain-explosive barrels you can detonate + aimed scrap shells!
+            b.specialTickCd = 0.72;
+            const safeL = nextFairSafe();
+            const bLane = (safeL + 2) % 4;
+            this._spawnEnemy('barrel', bLane, b.z + 5);
+            for (const ang of [-0.22, 0.22]) {
+              this.vfx.spawnEnemyOrb({
+                x: b.x, y: 1.5, z: b.z + 2.5,
+                vx: Math.sin(ang) * 19.5, vz: Math.cos(ang) * 21.5,
+                damage: spDmg, colorHex: cp.projCol, spriteKey: 'eproj_03_heavy_shell', scale: 1.05
+              });
+            }
           } else if (sk === 'venom_acid_deluge') {
-            b.specialTickCd = 0.34;
-            const fan = [-0.42, -0.21, 0, 0.21, 0.42];
-            for (const ang of fan) {
+            // Interactive: Drops bio-mine on non-safe lane + toxic crystal fan!
+            b.specialTickCd = 0.52;
+            const safeL = nextFairSafe();
+            if (b._specWaveIdx % 2 === 1) this._spawnEnemy('mine', (safeL + 1) % 4, b.z + 5);
+            for (const ang of [-0.36, -0.14, 0.14, 0.36]) {
               this.vfx.spawnEnemyOrb({
                 x: b.x, y: 1.5, z: b.z + 2.4,
                 vx: Math.sin(ang) * 17.5, vz: Math.cos(ang) * 19.5,
-                damage: spDmg, colorHex: 0x4ade80, tintHex: 0x4ade80, spriteKey: 'eproj_08_acid_glob', scale: 1.02
+                damage: spDmg, colorHex: 0x4ade80, tintHex: 0x4ade80, spriteKey: 'eproj_08_acid_glob', scale: 1.04
               });
             }
-          } else if (sk === 'seismic_sonic_quake') {
-            b.specialTickCd = 0.48;
-            const gap = (b.specialSafeLane + Math.floor(b.specialTimer * 2)) % 4;
+          } else if (sk === 'hydro_tidal_sweep' || sk === 'chrono_pulse_barrage') {
+            // Rhythmic moving safe-pocket wave!
+            b.specialTickCd = sk === 'chrono_pulse_barrage' ? 0.68 : 0.76;
+            const safeL = nextFairSafe();
+            const spdW = sk === 'chrono_pulse_barrage' ? (b._specWaveIdx % 2 === 0 ? 27.5 : 16.5) : 21.5;
             for (let ln = 0; ln < 4; ln++) {
-              if (ln === gap) continue;
+              if (ln === safeL) continue;
               this.vfx.spawnEnemyOrb({
-                x: LANE_CENTERS_3D[ln], y: 1.4, z: b.z + 2.4, vx: 0, vz: 22.0,
-                damage: spDmg, colorHex: 0x38bdf8, tintHex: 0x38bdf8, spriteKey: 'eproj_04_plasma_orb', scale: 1.04
+                x: LANE_CENTERS_3D[ln], y: 1.45, z: b.z + 2.4, vx: 0, vz: spdW,
+                damage: spDmg, colorHex: cp.projCol, tintHex: cp.projCol,
+                spriteKey: sk === 'chrono_pulse_barrage' ? 'eproj_10_rift_bolt' : 'eproj_04_plasma_orb', scale: 1.06
               });
             }
-            this.vfx.spawnImpactRing(b.x, 1.2, b.z + 2.4, 0x38bdf8, 3.2);
+            this.vfx.spawnImpactRing(b.x, 1.2, b.z + 2.4, cp.projCol, 3.0);
+          } else if (sk === 'thunder_cage' || sk === 'isotope_radiation_grid') {
+            b.specialTickCd = 0.78;
+            const safeL = nextFairSafe();
+            for (let ln = 0; ln < 4; ln++) {
+              if (ln === safeL) continue;
+              const lx = LANE_CENTERS_3D[ln];
+              this.vfx.spawnLightningArc(lx, b.z + 1.5, lx, this.pz + 5, cp.projCol, 2.8, 0.44);
+              this.vfx.spawnImpactRing(lx, 0.75, this.pz, cp.projCol, 2.2);
+              this.vfx.spawnEnemyOrb({
+                x: lx, y: 1.4, z: b.z + 2.4, vx: 0, vz: 24.5,
+                damage: spDmg, colorHex: cp.projCol, tintHex: cp.projCol, spriteKey: 'eproj_05_laser_needle', scale: 1.10
+              });
+            }
+            audio.playExplosion(false);
+          } else if (sk === 'meteor_bombardment') {
+            b.specialTickCd = 0.78;
+            const safeL = nextFairSafe();
+            if (b._specWaveIdx === 1) this._spawnEnemy('barrier', (safeL + 2) % 4, b.z + 5);
+            for (let ln = 0; ln < 4; ln++) {
+              if (ln === safeL || (ln === (safeL + 1) % 4 && b._specWaveIdx % 2 === 0)) continue;
+              const mx = LANE_CENTERS_3D[ln];
+              this.vfx.spawnEnemyMortar({
+                sx: b.x, sz: b.z + 1.5, tx: mx, tz: this.pz, damage: spDmg * 1.05, colorHex: 0xf97316, flightSec: 0.92,
+                onImpact: (ix, iz, mD) => { this.road.addScorchMark(ix, iz, 2.6); audio.playExplosion(false); if (Math.hypot(this.px - ix, this.pz - iz) < 2.0) this._takePlayerDamage(mD); }
+              });
+            }
+          } else if (sk === 'void_blink_ambush') {
+            // Interactive: Teleports rapidly left <-> right with portal flash & fires aimed void crossfire!
+            b.specialTickCd = 0.74;
+            b._specWaveIdx = (b._specWaveIdx || 0) + 1;
+            const blinkX = (b._specWaveIdx % 2 === 1) ? -3.1 : 3.1;
+            this.vfx.spawnImpactRing(b.x, 1.8, b.z, 0xc084fc, 3.2);
+            b.x = blinkX;
+            b.rig.root.position.set(b.x, 0, b.z);
+            this.vfx.spawnImpactRing(b.x, 1.8, b.z, 0x38bdf8, 3.2);
+            const aimA = Math.atan2(this.px - b.x, Math.max(8, this.pz - b.z));
+            for (const off of [-0.18, 0, 0.18]) {
+              this.vfx.spawnEnemyOrb({
+                x: b.x, y: 1.55, z: b.z + 2.4,
+                vx: Math.sin(aimA + off) * 23.0, vz: Math.cos(aimA + off) * 23.0,
+                damage: spDmg, colorHex: 0xc084fc, tintHex: 0xc084fc, spriteKey: 'eproj_10_rift_bolt', scale: 1.08
+              });
+            }
+          } else if (sk === 'prism_refraction_matrix') {
+            // Geometric X-refraction laser lances from outer corners with predictable diamond safe center/edges!
+            b.specialTickCd = 0.42;
+            b._specWaveIdx = (b._specWaveIdx || 0) + 1;
+            const crossIn = (b._specWaveIdx % 2 === 1);
+            for (const sgn of [-1, 1]) {
+              const ang = crossIn ? (-sgn * 0.24) : (sgn * 0.16);
+              this.vfx.spawnEnemyOrb({
+                x: sgn * 3.4, y: 1.5, z: b.z + 2.5,
+                vx: Math.sin(ang) * 22.0, vz: Math.cos(ang) * 24.0,
+                damage: spDmg, colorHex: 0xe879f9, tintHex: 0xe879f9, spriteKey: 'eproj_05_laser_needle', scale: 1.08
+              });
+            }
+          } else if (sk === 'twin_pincer_overload') {
+            b.specialTickCd = 0.64;
+            const safeL = nextFairSafe();
+            for (let ln = 0; ln < 4; ln++) {
+              if (ln === safeL) continue;
+              const lx = LANE_CENTERS_3D[ln];
+              this.vfx.spawnEnemyOrb({
+                x: lx, y: 1.6, z: b.z + 2.5, vx: 0, vz: 23.5,
+                damage: spDmg, colorHex: 0xfacc15, tintHex: 0xfacc15, spriteKey: 'eproj_10_rift_bolt', scale: 1.06
+              });
+            }
           } else if (sk === 'singularity_void_storm') {
-            b.specialTickCd = 0.26;
+            b.specialTickCd = 0.30;
             b.spiralAngle += 0.42;
-            const pullDx = (b.x - this.px) * 0.28 * dt;
-            this.targetPx = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.targetPx + pullDx));
             for (const sgn of [-1, 1]) {
               const ang = sgn * (0.16 + Math.abs(Math.sin(b.spiralAngle)) * 0.28);
               this.vfx.spawnEnemyOrb({
@@ -5164,50 +5430,22 @@ export class Game3D {
                 damage: spDmg, colorHex: 0xa855f7, tintHex: 0xa855f7, spriteKey: 'eproj_10_rift_bolt', scale: 1.04
               });
             }
-          } else if (sk === 'juggernaut_gatling_wall') {
-            // v6.0.1: BOSS 1 SIGNATURE — Armored Ram Charge telegraph + high-speed rush + sweeping gatling cover!
-            if (b._ramState !== 'charge' && b._ramState !== 'retreat') {
-              b._ramTargetX = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px));
-              this.vfx.spawnTelegraphLine?.(b._ramTargetX, b.z + 1.8, this.pz + 4, 0xff1e42, 0.85, 0.62);
-              audio.playBossWarning?.();
-              b._ramState = 'charge';
-              b.specialTickCd = 0.34;
-            } else if (b._ramState === 'charge') {
-              b.x += (b._ramTargetX - b.x) * 0.45;
-              b.z = Math.min(-6.5, b.z + 5.2);
-              b.rig.root.position.set(b.x, 0, b.z);
-              this.vfx.spawnSparks(b.x, 1.2, b.z + 2.4, 0xf97316, 6);
-              if (Math.hypot(this.px - b.x, this.pz - b.z) < 2.8) this._takePlayerDamage(spDmg * 1.15);
-              if (b.z >= -7.5 || b.specialTimer < 1.35) b._ramState = 'retreat';
-              b.specialTickCd = 0.14;
-            } else {
-              b.z = Math.max(b.targetZ, b.z - 4.4);
-              b.rig.root.position.set(b.x, 0, b.z);
-              b.specialTickCd = 0.22;
-              b.spiralAngle += 0.42;
-              const aimX = Math.sin(b.spiralAngle) * 3.6;
-              const dxG = aimX - b.x, dzG = Math.max(8, this.pz - b.z);
-              const lenG = Math.hypot(dxG, dzG);
-              this.vfx.spawnEnemyOrb({
-                x: b.x + (Math.random() < 0.5 ? -1.4 : 1.4), y: 1.45, z: b.z + 2.5,
-                vx: (dxG / lenG) * 23.0, vz: (dzG / lenG) * 23.0,
-                damage: spDmg * 0.78, colorHex: 0xf97316, tintHex: 0xf97316, spriteKey: 'eproj_03_heavy_shell', scale: 1.02
-              });
-            }
           } else {
-            // omega_supernova_protocol
-            b.specialTickCd = 0.36;
-            b.spiralAngle += 0.55;
-            const fan = [-0.44, -0.22, 0, 0.22, 0.44];
-            const elCols = [0xfacc15, 0x22d3ee, 0xa855f7, 0xf97316];
-            const colPick = elCols[Math.floor(b.spiralAngle) % elCols.length];
-            for (const ang of fan) {
+            // emperor_cataclysm & omega_supernova_protocol (Multi-mechanic Sovereign climax!)
+            b.specialTickCd = 0.68;
+            const safeL = nextFairSafe();
+            if (sk === 'emperor_cataclysm' && b._specWaveIdx % 2 === 0) {
+              b.x = (b._specWaveIdx % 4 === 0) ? -2.6 : 2.6;
+              b.rig.root.position.set(b.x, 0, b.z);
+              this.vfx.spawnImpactRing(b.x, 1.8, b.z, 0xfacc15, 3.4);
+            }
+            for (let ln = 0; ln < 4; ln++) {
+              if (ln === safeL) continue;
+              const lx = LANE_CENTERS_3D[ln];
+              this.vfx.spawnTelegraphLine?.(lx, b.z + 1.8, this.pz + 5, 0xfacc15, 0.35, 0.44);
               this.vfx.spawnEnemyOrb({
-                x: b.x, y: 1.6, z: b.z + 2.5,
-                vx: Math.sin(ang) * 19.5, vz: Math.cos(ang) * 22.0,
-                damage: spDmg, colorHex: colPick, tintHex: colPick,
-                spriteKey: Math.floor(b.spiralAngle) % 2 === 0 ? 'eproj_10_rift_bolt' : 'eproj_04_plasma_orb',
-                scale: 1.02
+                x: lx, y: 1.6, z: b.z + 2.5, vx: 0, vz: 23.5,
+                damage: spDmg, colorHex: 0xfacc15, tintHex: 0xc084fc, spriteKey: 'eproj_10_rift_bolt', scale: 1.08
               });
             }
           }
@@ -5215,6 +5453,7 @@ export class Game3D {
         if (b.specialTimer <= 0) {
           if (b.z > b.targetZ) { b.z = b.targetZ; b.rig.root.position.set(b.x, 0, b.z); }
           b._ramState = 'idle';
+          b._ramHitDone = false;
           b.specialActive = false;
           b.specialPhase = 'idle';
           b.fireTimer = 1.1;

@@ -1633,7 +1633,8 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
     }
   } else if (typeKey === 'ally_rescue') {
     // v3.9.10: Crisp White & Emerald Armored Rescue Ambulance (lightbar + medical cross!)
-    const ambBodyMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.52, roughness: 0.34, emissive: 0x064e3b, emissiveIntensity: 0.08 });
+    // v6.0.3: Matte cool-silver ambulance chassis (ZERO blinding white sun-glare rectangle!)
+    const ambBodyMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.22, roughness: 0.80, envMapIntensity: 0.24, emissive: 0x064e3b, emissiveIntensity: 0.06 });
     const ambStripeMat = new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.55, roughness: 0.25, emissive: 0x10b981, emissiveIntensity: 0.42 });
     const ambCrossMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
     ambBodyMat.userData.disposable = true;
@@ -1875,10 +1876,23 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
         baseY: 0,
         rotY: 0,
         onAttached: ({ clone }) => {
-          // v6.0.2: Preserve 100% original PBR materials on all enemy GLBs (new 3D models every 5 chapters, visual proj evo every chapter!)
+          // v6.0.3: Preserve 100% pure PBR on enemies, while taming harsh sun glare on white rescue ambulance GLB!
           clone.traverse((ch) => {
             if (ch.isMesh && ch.material) {
               ch.userData._ieEnemyGlbMesh = true;
+              if (typeKey === 'ally_rescue') {
+                const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+                const calmed = mats.map((m) => {
+                  const cm = m.clone();
+                  cm.userData.disposable = true;
+                  if ('roughness' in cm) cm.roughness = Math.max(cm.roughness ?? 0.5, 0.78);
+                  if ('metalness' in cm) cm.metalness = Math.min(cm.metalness ?? 0.3, 0.18);
+                  if ('envMapIntensity' in cm) cm.envMapIntensity = 0.24;
+                  if (cm.color) cm.color.multiplyScalar(0.76);
+                  return cm;
+                });
+                ch.material = Array.isArray(ch.material) ? calmed : calmed[0];
+              }
             }
           });
         }

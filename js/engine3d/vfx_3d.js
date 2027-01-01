@@ -1111,21 +1111,35 @@ export class Vfx3D {
       const boltTail = new THREE.ConeGeometry(0.16, 0.72, 6);
       boltTail.rotateX(-Math.PI / 2);
       const finGeo = new THREE.BoxGeometry(0.56, 0.05, 0.44);
-      const needleGeo = new THREE.CylinderGeometry(0.055, 0.13, 2.05, 6);
-      needleGeo.rotateX(Math.PI / 2);
-      const crystalGeo = new THREE.OctahedronGeometry(0.34, 0);
-      const coreGeo = new THREE.SphereGeometry(0.16, 8, 8);
-      const ringGeo1 = new THREE.TorusGeometry(0.36, 0.048, 6, 18);
-      const ringGeo2 = new THREE.TorusGeometry(0.50, 0.036, 6, 18);
-      const crownGeo = new THREE.TorusGeometry(0.62, 0.042, 6, 20);
-      crownGeo.rotateX(Math.PI / 2);
-      this._sculptedEnemyGeos = { boltHead, boltTail, finGeo, needleGeo, crystalGeo, coreGeo, ringGeo1, ringGeo2, crownGeo };
+      // v6.0.3: Sculpted Plasma Lance (spearhead + dark metallic collar + twin stabilizer fins + white core!)
+      const lanceTip = new THREE.ConeGeometry(0.15, 0.95, 6);
+      lanceTip.rotateX(Math.PI / 2);
+      const lanceShaft = new THREE.CylinderGeometry(0.065, 0.11, 1.45, 6);
+      lanceShaft.rotateX(Math.PI / 2);
+      const lanceCollar = new THREE.CylinderGeometry(0.16, 0.18, 0.24, 8);
+      lanceCollar.rotateX(Math.PI / 2);
+      const lanceFin = new THREE.BoxGeometry(0.46, 0.04, 0.42);
+      const crystalGeo = new THREE.OctahedronGeometry(0.32, 0);
+      const coreGeo = new THREE.SphereGeometry(0.15, 8, 8);
+      // v6.0.3: Sleek Aerodynamic Upgrade Fins & Tight Fuselage Mach Collar (ZERO giant bullseye circles!)
+      const aeroCollar = new THREE.CylinderGeometry(0.20, 0.25, 0.18, 8, 1, true);
+      aeroCollar.rotateX(Math.PI / 2);
+      const aeroBlade = new THREE.BoxGeometry(0.06, 0.06, 1.12);
+      const aeroChevron = new THREE.ConeGeometry(0.24, 0.42, 4, 1, true);
+      aeroChevron.rotateX(Math.PI / 2);
+      this._sculptedEnemyGeos = {
+        boltHead, boltTail, finGeo, lanceTip, lanceShaft, lanceCollar, lanceFin,
+        crystalGeo, coreGeo, aeroCollar, aeroBlade, aeroChevron
+      };
     }
     const G = this._sculptedEnemyGeos;
     const grp = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({
       color: 0x1e293b, emissive: 0xff1e56, emissiveIntensity: 0.92,
-      metalness: 0.72, roughness: 0.22
+      metalness: 0.76, roughness: 0.22
+    });
+    const darkMetalMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a, metalness: 0.88, roughness: 0.26
     });
     const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
     const accentMat = new THREE.MeshBasicMaterial({
@@ -1133,7 +1147,7 @@ export class Vfx3D {
       blending: THREE.AdditiveBlending, depthWrite: false
     });
 
-    // Sub-style A: Diamond Plasma Bolt / Bio-Pod / Rift Spear
+    // Sub-style A: Diamond Plasma Bolt / Rift Spear
     const boltSub = new THREE.Group();
     const bh = new THREE.Mesh(G.boltHead, bodyMat); bh.position.z = 0.48;
     const bt = new THREE.Mesh(G.boltTail, bodyMat); bt.position.z = -0.34;
@@ -1141,16 +1155,18 @@ export class Vfx3D {
     const bc = new THREE.Mesh(G.coreGeo, coreMat); bc.position.z = 0.14;
     boltSub.add(bh, bt, bf, bc);
 
-    // Sub-style B: Razor Laser Needle (Boss 3 / Cyber)
+    // Sub-style B: Sculpted Metallic-Collar Plasma Lance (Boss 1/3/Cyber — replaces plain pink sticks!)
     const needleSub = new THREE.Group();
-    const nm = new THREE.Mesh(G.needleGeo, bodyMat);
-    const nc = new THREE.Mesh(G.needleGeo, coreMat); nc.scale.set(0.45, 0.45, 1.08);
-    needleSub.add(nm, nc);
+    const lt = new THREE.Mesh(G.lanceTip, coreMat); lt.position.z = 0.82;
+    const ls = new THREE.Mesh(G.lanceShaft, bodyMat); ls.position.z = -0.15;
+    const lc = new THREE.Mesh(G.lanceCollar, darkMetalMat); lc.position.z = -0.45;
+    const lf = new THREE.Mesh(G.lanceFin, accentMat); lf.position.z = -0.58;
+    needleSub.add(lt, ls, lc, lf);
 
-    // Sub-style C: Faceted Energy Crystal Orb (replaces pink ping-pong ball!)
+    // Sub-style C: Faceted Energy Crystal Orb (Acid / Plasma)
     const orbSub = new THREE.Group();
     const om = new THREE.Mesh(G.crystalGeo, bodyMat);
-    const oc = new THREE.Mesh(G.coreGeo, coreMat); oc.scale.setScalar(1.15);
+    const oc = new THREE.Mesh(G.coreGeo, coreMat); oc.scale.setScalar(1.12);
     orbSub.add(om, oc);
 
     grp.add(boltSub, needleSub, orbSub);
@@ -1159,20 +1175,24 @@ export class Vfx3D {
     slot.sculptedEnemyGroup = grp;
     slot.sculptedEnemyParts = { boltSub, needleSub, orbSub, bodyMat, accentMat };
 
-    // Per-Chapter Visual Upgrade Aura Group (attached to slot.mesh so BOTH sculpted & 3D GLB rockets evolve Ch 1..25!)
+    // v6.0.3: Streamlined Per-Chapter Visual Evolution (Tight Mach Collar + Twin Energy Blades + Apex Chevron)
     const evoGrp = new THREE.Group();
     const evoMat1 = new THREE.MeshBasicMaterial({
-      color: 0xfde047, transparent: true, opacity: 0.85,
-      blending: THREE.AdditiveBlending, depthWrite: false
+      color: 0xfde047, transparent: true, opacity: 0.78,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
     });
     const evoMat2 = new THREE.MeshBasicMaterial({
-      color: 0xff1e56, transparent: true, opacity: 0.78,
-      blending: THREE.AdditiveBlending, depthWrite: false
+      color: 0xff1e56, transparent: true, opacity: 0.72,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
     });
-    const r1 = new THREE.Mesh(G.ringGeo1, evoMat1);
-    const r2 = new THREE.Mesh(G.ringGeo2, evoMat2);
-    r2.rotation.y = Math.PI / 2;
-    const crown = new THREE.Mesh(G.crownGeo, evoMat1);
+    const r1 = new THREE.Mesh(G.aeroCollar, evoMat1);
+    r1.position.z = -0.22;
+    const r2 = new THREE.Group();
+    const blL = new THREE.Mesh(G.aeroBlade, evoMat2); blL.position.set(-0.34, 0, -0.30); blL.rotation.y = 0.14;
+    const blR = new THREE.Mesh(G.aeroBlade, evoMat2); blR.position.set(0.34, 0, -0.30); blR.rotation.y = -0.14;
+    r2.add(blL, blR);
+    const crown = new THREE.Mesh(G.aeroChevron, evoMat1);
+    crown.position.z = 0.36;
     evoGrp.add(r1, r2, crown);
     evoGrp.visible = false;
     slot.mesh.add(evoGrp);
@@ -2241,13 +2261,13 @@ export class Vfx3D {
 
     // v6.0.2: 5-Tier Per-Chapter Visual Upgrade Rings on Enemy Projectiles (Ch 1->5, 6->10, 11->15, 16->20, 21->25!)
     if (evoGrp && evoP) {
-      evoGrp.visible = subTier >= 2 || spriteKey === 'eproj_04_plasma_orb';
+      evoGrp.visible = subTier >= 2;
       evoP.evoMat1.color.setHex(accentCol);
       evoP.evoMat2.color.setHex(effectiveCol);
-      evoP.r1.visible = subTier >= 2 || spriteKey === 'eproj_04_plasma_orb';
-      evoP.r2.visible = subTier >= 4 || spriteKey === 'eproj_04_plasma_orb';
+      evoP.r1.visible = subTier >= 2;
+      evoP.r2.visible = subTier >= 3;
       evoP.crown.visible = subTier >= 5;
-      evoGrp.scale.setScalar(0.86 + subTier * 0.06);
+      evoGrp.scale.setScalar(0.88 + subTier * 0.045);
     }
 
     slot.mesh.visible = true;
