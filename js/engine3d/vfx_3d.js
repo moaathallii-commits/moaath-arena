@@ -1062,8 +1062,15 @@ export class Vfx3D {
     this._flashLight = this._initFlashLight();
     this._chargeOrbsPool = this._buildChargeGatherPool();
     this._biomeEnemyPalette = { primary: 0xff1e56, accent: 0xfde047, chapter: 1, subTier: 1, act: 1 };
+    this._cameraMode = 0;
+    this._fpvPlayerZ = 8.5;
     this._v604EnemyTexCache = Object.create(null);
     this._preloadV604EnemyTextures();
+  }
+
+  setCameraMode(mode = 0, playerZ = 8.5) {
+    this._cameraMode = Number(mode) || 0;
+    if (typeof playerZ === 'number' && Number.isFinite(playerZ)) this._fpvPlayerZ = playerZ;
   }
 
   _preloadV604EnemyTextures() {
@@ -1096,11 +1103,22 @@ export class Vfx3D {
   _ensureV604TransparentRig(slot) {
     if (slot.v604SpriteGroup) return slot.v604SpriteGroup;
     if (!this._v604PlaneGeo) {
-      const geo = new THREE.PlaneGeometry(1.75, 2.05);
-      geo.rotateX(-Math.PI / 2 + 0.24);
-      this._v604PlaneGeo = geo;
+      // Horizontal plane tilted +14 deg toward camera (crisp in Chase & Tactical)
+      const geoH = new THREE.PlaneGeometry(1.75, 2.05);
+      geoH.rotateX(-Math.PI / 2 + 0.24);
+      this._v604PlaneGeo = geoH;
+      // v6.0.5: Upright intersecting vertical plane along exact same +Z flight axis -> TRUE 3D VOLUME IN FPV!
+      const geoV = new THREE.PlaneGeometry(1.52, 2.05);
+      geoV.rotateX(-Math.PI / 2);
+      geoV.rotateZ(Math.PI / 2);
+      this._v604PlaneGeoV = geoV;
+      // Elongated 3D glowing plasma core crystal in the center -> looks solid even dead-on in FPV!
+      const geoC3d = new THREE.OctahedronGeometry(0.19, 1);
+      geoC3d.scale(0.85, 0.85, 2.15);
+      this._v604Core3dGeo = geoC3d;
     }
     const geo = this._v604PlaneGeo;
+    const geoV = this._v604PlaneGeoV;
     const grp = new THREE.Group();
 
     const darkMat = new THREE.MeshBasicMaterial({
@@ -1152,6 +1170,11 @@ export class Vfx3D {
     mainMesh.position.y = 0.0;
     mainMesh.renderOrder = 16;
 
+    // Upright volumetric fin sharing the exact same texture & biome tint -> 3D solidity from FPV & Chase!
+    const vMainMesh = new THREE.Mesh(geoV, mainMat);
+    vMainMesh.position.y = 0.06;
+    vMainMesh.renderOrder = 16;
+
     const coreMat = new THREE.MeshBasicMaterial({
       map: this._getV604EnemyTex('eproj_fx_01_raider_bolt'),
       color: 0xffffff, transparent: true, opacity: 0.68,
@@ -1161,6 +1184,20 @@ export class Vfx3D {
     coreMesh.position.y = 0.02;
     coreMesh.scale.set(0.76, 1, 0.78);
     coreMesh.renderOrder = 17;
+
+    const vCoreMesh = new THREE.Mesh(geoV, coreMat);
+    vCoreMesh.position.y = 0.06;
+    vCoreMesh.scale.set(0.74, 0.74, 0.78);
+    vCoreMesh.renderOrder = 17;
+
+    // Sculpted 3D white-hot energy crystal nucleus (gives unmistakable 3D silhouette head-on in FPV!)
+    const core3dMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.92,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const core3dMesh = new THREE.Mesh(this._v604Core3dGeo, core3dMat);
+    core3dMesh.position.set(0, 0.06, 0.16);
+    core3dMesh.renderOrder = 18;
 
     const sub5Mat = new THREE.MeshBasicMaterial({
       map: this._getV604EnemyTex('eproj_fx_evo_sub5_crown'),
@@ -1172,13 +1209,14 @@ export class Vfx3D {
     sub5Mesh.scale.set(1.24, 1, 1.24);
     sub5Mesh.renderOrder = 18;
 
-    grp.add(darkMesh, sub2Mesh, sub3Mesh, sub4Mesh, mainMesh, coreMesh, sub5Mesh);
+    grp.add(darkMesh, sub2Mesh, sub3Mesh, sub4Mesh, mainMesh, vMainMesh, coreMesh, vCoreMesh, core3dMesh, sub5Mesh);
     grp.visible = false;
     slot.mesh.add(grp);
     slot.v604SpriteGroup = grp;
     slot.v604Parts = {
       darkMesh, darkMat, sub2Mesh, sub2Mat, sub3Mesh, sub3Mat,
-      sub4Mesh, sub4Mat, mainMesh, mainMat, coreMesh, coreMat, sub5Mesh, sub5Mat
+      sub4Mesh, sub4Mat, mainMesh, mainMat, vMainMesh, coreMesh, coreMat,
+      vCoreMesh, core3dMesh, core3dMat, sub5Mesh, sub5Mat
     };
     return grp;
   }
@@ -2327,6 +2365,9 @@ export class Vfx3D {
       P.darkMesh.visible = true;
       P.mainMesh.visible = false;
       P.coreMesh.visible = false;
+      if (P.vMainMesh) P.vMainMesh.visible = false;
+      if (P.vCoreMesh) P.vCoreMesh.visible = false;
+      if (P.core3dMesh) P.core3dMesh.visible = false;
       P.sub2Mat.color.setHex(primaryCol);
       P.sub3Mat.color.setHex(accentCol);
       P.sub4Mat.color.setHex(primaryCol);
@@ -2376,6 +2417,12 @@ export class Vfx3D {
     P.darkMesh.visible = true;
     P.mainMesh.visible = true;
     P.coreMesh.visible = true;
+    if (P.vMainMesh) P.vMainMesh.visible = true;
+    if (P.vCoreMesh) P.vCoreMesh.visible = true;
+    if (P.core3dMesh) {
+      P.core3dMesh.visible = true;
+      P.core3dMat.color.setHex(isSniperShot ? 0xffffff : accentCol);
+    }
     P.mainMat.color.setHex(primaryCol);
     P.coreMat.color.setHex(0xffffff);
     P.coreMat.opacity = isSniperShot ? 0.88 : (0.62 + subTier * 0.04);
@@ -2463,13 +2510,14 @@ export class Vfx3D {
     this.spawnDebrisBurst?.(x, y, z, colorHex, large ? 7 : 4);
     const slot = this.explosions.find((e) => !e.active) || this.explosions[0];
     slot.active = true;
-    slot.maxScale = large ? 3.45 : 2.25;
-    slot.life = large ? 0.44 : 0.30;
+    // v6.0.5: Tight, punchy AAA flash + crisp shockwave ring (eliminates giant flat translucent orange sphere!)
+    slot.maxScale = large ? 1.85 : 1.28;
+    slot.life = large ? 0.28 : 0.20;
     slot.maxLife = slot.life;
-    slot.fbMat.color.setHex(large ? 0xff8c00 : colorHex);
-    slot.fbMat.opacity = 0.96;
-    slot.ringMat.color.setHex(large ? 0xfef08a : colorHex);
-    slot.ringMat.opacity = 0.94;
+    slot.fbMat.color.setHex(large ? 0xfef08a : colorHex);
+    slot.fbMat.opacity = 0.72;
+    slot.ringMat.color.setHex(large ? 0xfacc15 : colorHex);
+    slot.ringMat.opacity = 0.96;
     slot.ring.position.y = -y + 0.14;
     slot.mesh.position.set(x, y, z);
     slot.mesh.visible = true;
@@ -2649,24 +2697,40 @@ export class Vfx3D {
           if (ud.isEnemy) {
             const ep = 1.0 + 0.14 * Math.sin((p.age || 0) * 14.0);
             ud.enemyCore.scale.setScalar(ep);
-          } else if (ud.isShock) {
-            const swEx = 1.0 + Math.min(0.85, (p.age || 0) * Math.max(1.15, p.expandRate || 1.35) * 0.48);
-            er.scale.set(ud.baseAvgS * swEx * 1.24, ud.baseAvgS, ud.baseAvgS * (1.0 + (swEx - 1.0) * 0.45));
-          } else if (ud.isHybrid && ud.hybridSpin) {
+        } else if (ud.isShock) {
+          // v6.0.5: Aspect-Locked Sonic Expansion — NEVER flattens crescent into a thin horizontal wire!
+          const swEx = 1.0 + Math.min(0.62, (p.age || 0) * Math.max(0.85, p.expandRate || 1.05) * 0.34);
+          er.scale.set(ud.baseAvgS * swEx, ud.baseAvgS * (1.0 + (swEx - 1.0) * 0.52), ud.baseAvgS * swEx * 0.96);
+        } else if (ud.isHybrid && ud.hybridSpin) {
             const dPulse = 1.0 + 0.05 * Math.sin((p.age || 0) * 14.0);
             er.scale.setScalar(Math.max(0.92, (ud.baseAvgS || 1.0) * 1.08) * dPulse);
           } else {
             if (ud.collarMesh && ud.collarMesh.visible) {
               ud.collarMesh.rotation.z += (3.8 + (ud.rank || 20) * 0.12) * dt;
             }
-            if (p.expandRate > 0 && ud.baseAvgS) {
-              const ex2 = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
-              er.scale.setScalar(ud.baseAvgS * ex2);
-            }
+          if (p.expandRate > 0 && ud.baseAvgS) {
+            const ex2 = 1 + Math.min(0.55, (p.age || 0) * p.expandRate * 0.32);
+            er.scale.setScalar(ud.baseAvgS * ex2);
           }
         }
       }
     }
+    // v6.0.5: Runs for ALL projectiles (both _usingGlb=false transparent enemy warheads AND friendly shots!)
+    if (this._cameraMode === 2) {
+      const dzCam = (this._fpvPlayerZ ?? 8.5) - p.z;
+      if (!p.friendly && p.v604SpriteGroup && p.v604SpriteGroup.visible) {
+        p.v604SpriteGroup.position.y = 0.30;
+        p.mesh.visible = dzCam > 1.25;
+      } else if (p.friendly) {
+        p.mesh.visible = dzCam > 2.15;
+      }
+    } else {
+      if (!p.friendly && p.v604SpriteGroup && p.v604SpriteGroup.position.y !== 0) {
+        p.v604SpriteGroup.position.y = 0;
+      }
+      if (p.active && !p.mesh.visible) p.mesh.visible = true;
+    }
+  }
 
     if (this._activeUltGlbs && this._activeUltGlbs.length) {
       for (let i = this._activeUltGlbs.length - 1; i >= 0; i--) {

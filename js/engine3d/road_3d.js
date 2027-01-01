@@ -902,8 +902,11 @@ export class Road3D {
         this.sceneryGroup.add(row); this.sceneryRows.push(row);
       }
     } else if (type === 'tunnel') {
+      // v6.0.5: Open-Crown Twin Curved Armored Tunnel Ribs (dramatic mountain bunker walls + ZERO black bar hiding top HUD/Sniper!)
       const concMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.82, metalness: 0.25 });
-      const archGeo = new THREE.TorusGeometry(9.6, 0.75, 7, 18, Math.PI);
+      const ribGeoR = new THREE.TorusGeometry(10.6, 0.56, 7, 10, Math.PI * 0.34);
+      const ribGeoL = new THREE.TorusGeometry(10.6, 0.56, 7, 10, Math.PI * 0.34);
+      ribGeoL.rotateZ(Math.PI * 0.66);
       const wallGeo = new THREE.BoxGeometry(2.4, 11.5, step + 1.0);
       let idx = 0;
       for (let z = 22; z >= -154; z -= step) {
@@ -919,9 +922,13 @@ export class Road3D {
           row.add(lamp);
         }
         if (idx % 2 === 0) {
-          const arch = new THREE.Mesh(archGeo, concMat);
-          arch.position.set(0, 2.2, 0);
-          row.add(arch);
+          const ribR = new THREE.Mesh(ribGeoR, concMat);
+          ribR.name = 'tunnel_arch_rib_r';
+          ribR.position.set(0, 3.2, 0);
+          const ribL = new THREE.Mesh(ribGeoL, concMat);
+          ribL.name = 'tunnel_arch_rib_l';
+          ribL.position.set(0, 3.2, 0);
+          row.add(ribR, ribL);
         }
         this.sceneryGroup.add(row); this.sceneryRows.push(row);
       }

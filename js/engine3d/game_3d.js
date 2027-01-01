@@ -976,7 +976,7 @@ export class Game3D {
       };
 
       try { this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((0) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
-    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); this.vfx?.setCameraMode?.(this.cameraMode, this.pz); } catch {}
       try { applyBiomeEnvMap(this.renderer, this.scene, 0); } catch {}
       try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(0)); this.weather?.setBiome(resolveBiomeEnvKey(0)); } catch {}
       try { this._syncHeadlightBeamsForChapter(0); } catch {}
@@ -1051,7 +1051,7 @@ export class Game3D {
     this.resize();
 
     try { this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((chapterNum) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
-    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); this.vfx?.setCameraMode?.(this.cameraMode, this.pz); } catch {}
     try { applyBiomeEnvMap(this.renderer, this.scene, chapterNum); } catch {}
     try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum)); } catch {} this.weather?.setBiome(resolveBiomeEnvKey(chapterNum));
     this._syncHeadlightBeamsForChapter(chapterNum);
@@ -1128,7 +1128,7 @@ export class Game3D {
     this.resize();
 
     try { this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((1) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
-    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); this.vfx?.setCameraMode?.(this.cameraMode, this.pz); } catch {}
     if (this.rimLight) this.rimLight.intensity = Math.max(1.85, this.rimLight.intensity || 0);
     try { applyBiomeEnvMap(this.renderer, this.scene, 1); } catch {}
     try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(1)); } catch {} this.weather?.setBiome(resolveBiomeEnvKey(1));
@@ -1217,7 +1217,7 @@ export class Game3D {
     this.resize();
 
     this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((arenaCh) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
-    this.road?.setFpvOverheadClear?.(this.cameraMode === 2);
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); this.vfx?.setCameraMode?.(this.cameraMode, this.pz);
     applyBiomeEnvMap(this.renderer, this.scene, arenaCh);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(arenaCh)); this.weather?.setBiome(resolveBiomeEnvKey(arenaCh));
     this._syncHeadlightBeamsForChapter(arenaCh);
@@ -3655,7 +3655,7 @@ export class Game3D {
       const bIdx = this._biomeSwapTarget || this.endlessBiomeIdx || 1;
       if (bStep === 1) {
         this.road.applyChapterTheme(bIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((bIdx) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
-    this.road?.setFpvOverheadClear?.(this.cameraMode === 2);
+    this.road?.setFpvOverheadClear?.(this.cameraMode === 2); this.vfx?.setCameraMode?.(this.cameraMode, this.pz);
         this._syncHeadlightBeamsForChapter(bIdx); /* v540_recap_endless */ this._captureBaseAtmosphere?.();
       } else if (bStep === 2) {
         this.postFx?.setBiomeTint(resolveBiomeEnvKey(bIdx));

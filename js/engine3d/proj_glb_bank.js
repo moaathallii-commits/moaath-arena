@@ -457,6 +457,72 @@ const SHOCKWAVE_KEYS = new Set([
   'oc_08_sonic', 'oc_std_07_emp_shield', 'oc_std_12_locomotive', 'oc_vip_10_sonic_throne'
 ]);
 
+// v6.0.5: 5-Tier AAA Transparent Sonic Shockwave Textures (Every 5 Levels: Lv.1-5 -> Lv.21-30+!)
+const SONIC_V605_PATHS = [
+  'assets/sprites/sonic_waves_v605/sonic_wave_t1_pulse.webp',
+  'assets/sprites/sonic_waves_v605/sonic_wave_t2_echo.webp',
+  'assets/sprites/sonic_waves_v605/sonic_wave_t3_resonance.webp',
+  'assets/sprites/sonic_waves_v605/sonic_wave_t4_mach.webp',
+  'assets/sprites/sonic_waves_v605/sonic_wave_t5_sovereign.webp'
+];
+const _sonicV605TexCache = new Array(5).fill(null);
+let _sonicV605GeoH = null;
+let _sonicV605GeoV = null;
+function _getSonicV605Tex(tierIdx = 0) {
+  const idx = Math.max(0, Math.min(4, Math.floor(Number(tierIdx) || 0)));
+  if (!_sonicV605TexCache[idx]) {
+    const tex = new THREE.TextureLoader().load(SONIC_V605_PATHS[idx]);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    _sonicV605TexCache[idx] = tex;
+  }
+  return _sonicV605TexCache[idx];
+}
+function _ensureSonicV605Rig(rig, ud) {
+  if (ud.sonicV605Grp) return ud.sonicV605Grp;
+  if (!_sonicV605GeoH) {
+    // Deeply curved wide horizontal crescent (bowing toward -Z = enemies!)
+    _sonicV605GeoH = new THREE.PlaneGeometry(3.35, 2.75);
+    _sonicV605GeoH.rotateX(-Math.PI / 2 + 0.18);
+    _sonicV605GeoH.translate(0, 0.24, -0.35);
+    // Angled volumetric cross-arc so the shockwave looks 3D & solid in FPV too!
+    _sonicV605GeoV = new THREE.PlaneGeometry(3.15, 2.15);
+    _sonicV605GeoV.rotateX(-Math.PI / 2 + 0.72);
+    _sonicV605GeoV.translate(0, 0.56, -0.25);
+  }
+  const grp = new THREE.Group();
+  const mainMat = new THREE.MeshBasicMaterial({
+    map: _getSonicV605Tex(0), color: 0x38bdf8, transparent: true, opacity: 0.96,
+    side: THREE.DoubleSide, depthWrite: false
+  });
+  const coreMat = new THREE.MeshBasicMaterial({
+    map: _getSonicV605Tex(0), color: 0xffffff, transparent: true, opacity: 0.78,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const crossMat = new THREE.MeshBasicMaterial({
+    map: _getSonicV605Tex(0), color: 0x67e8f9, transparent: true, opacity: 0.62,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const echoMat = new THREE.MeshBasicMaterial({
+    map: _getSonicV605Tex(0), color: 0x818cf8, transparent: true, opacity: 0.52,
+    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+  });
+
+  const mainMesh = new THREE.Mesh(_sonicV605GeoH, mainMat); mainMesh.renderOrder = 21;
+  const coreMesh = new THREE.Mesh(_sonicV605GeoH, coreMat); coreMesh.position.y = 0.03; coreMesh.scale.set(0.92, 1, 0.92); coreMesh.renderOrder = 22;
+  const crossMesh = new THREE.Mesh(_sonicV605GeoV, crossMat); crossMesh.renderOrder = 20;
+  const echoMesh = new THREE.Mesh(_sonicV605GeoH, echoMat); echoMesh.position.set(0, 0.10, 0.62); echoMesh.scale.set(0.84, 1, 0.84); echoMesh.renderOrder = 19;
+
+  grp.add(echoMesh, crossMesh, mainMesh, coreMesh);
+  grp.visible = false;
+  rig.add(grp);
+  ud.sonicV605Grp = grp;
+  ud.sonicV605 = { mainMat, coreMat, crossMat, echoMat, mainMesh, coreMesh, crossMesh, echoMesh };
+  return grp;
+}
+
 /**
  * v5.9.5: Unified 30-Stage Anti-Adjacency Visual Evolution for Continuous Lasers & Live Flamethrowers!
  * Era 0 (Lv.1-4): Native weapon color
@@ -871,7 +937,7 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   ud.collarMesh.visible = false;
   ud.enemyShell.visible = false;
   ud.enemyCore.visible = false;
-  ud.shock1.visible = false;
+  ud.shock1.visible = false; if (ud.sonicV605Grp) ud.sonicV605Grp.visible = false;
   ud.shock2.visible = false;
   ud.shockDark.visible = false;
   if (ud.hybridPivot) ud.hybridPivot.visible = false;
@@ -935,24 +1001,37 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   const colB = evoProf?.isInfiniteMax ? 0xfef08a : (evoProf?.secHex || 0xffffff);
 
   if (isShock) {
-    // Procedural AAA 3D Energy Shockwave (dual swept Fresnel crescents + Era 3 dark-core wave)
-    ud.shock1.visible = true;
-    ud.shock2.visible = true;
-    ud.shockMat1.uniforms.uColorA.value.setHex(colA);
-    ud.shockMat1.uniforms.uColorB.value.setHex(0xffffff);
-    ud.shockMat1.uniforms.uIntensity.value = 0.95 + Math.min(0.45, rank * 0.015);
-
-    ud.shockMat2.uniforms.uColorA.value.setHex(colB);
-    ud.shockMat2.uniforms.uColorB.value.setHex(colA);
-    ud.shockMat2.uniforms.uIntensity.value = 0.72 + Math.min(0.45, rank * 0.015);
-    ud.shock2.scale.setScalar(0.95 + era * 0.14);
-
-    if (darkCore) {
-      ud.shockDark.visible = true;
-      ud.shockDarkMat.uniforms.uColorA.value.setHex(colA);
-      ud.shockDarkMat.uniforms.uColorB.value.setHex(colB);
+    // v6.0.5: 5-Tier AAA Volumetric Sonic Shockwave Crescents (Distinct new form EVERY 5 Levels!)
+    // Lv.1-5 (rank 0) -> T1 | Lv.6-10 (rank 1) -> T2 | Lv.11-15 (rank 2) -> T3 | Lv.16-20 (rank 3) -> T4 | Lv.21+ (rank >=4) -> T5
+    const tierIdx = Math.max(0, Math.min(4, Math.floor(Number(rank) || 0)));
+    const sGrp = _ensureSonicV605Rig(rig, ud);
+    const S = ud.sonicV605;
+    const tex = _getSonicV605Tex(tierIdx);
+    if (S.mainMat.map !== tex) {
+      S.mainMat.map = tex; S.mainMat.needsUpdate = true;
+      S.coreMat.map = tex; S.coreMat.needsUpdate = true;
+      S.crossMat.map = tex; S.crossMat.needsUpdate = true;
+      S.echoMat.map = tex; S.echoMat.needsUpdate = true;
     }
-    rig.scale.setScalar(avgS * (1.22 + rank * 0.010));
+    const SONIC_TIER_PALS = [
+      [0x38bdf8, 0xe0f2fe], // T1 Lv.1-5:   Cyan Sonic Pulse
+      [0x06b6d4, 0x67e8f9], // T2 Lv.6-10:  Turquoise Dual Echo
+      [0x6366f1, 0x38bdf8], // T3 Lv.11-15: Indigo-Volt Triple Resonance
+      [0xd946ef, 0xfef08a], // T4 Lv.16-20: Magenta-Gold Supersonic Mach Blade
+      [0xfacc15, 0x22d3ee]  // T5 Lv.21+:   Sovereign Gold-Cyan Cataclysm
+    ];
+    const [palA, palB] = rank >= 5 ? [colA, colB] : SONIC_TIER_PALS[tierIdx];
+    S.mainMat.color.setHex(palA);
+    S.crossMat.color.setHex(palA);
+    S.echoMat.color.setHex(palB);
+    S.coreMat.opacity = 0.72 + tierIdx * 0.05;
+    S.echoMesh.visible = tierIdx >= 2;
+    const evoBoost = 1.0 + tierIdx * 0.075 + Math.min(0.18, Math.max(0, rank - 4) * 0.01);
+    sGrp.visible = true;
+    ud.shock1.visible = false;
+    ud.shock2.visible = false;
+    ud.shockDark.visible = false;
+    rig.scale.setScalar(avgS * 1.12 * evoBoost);
     rig.visible = true;
     return;
   }

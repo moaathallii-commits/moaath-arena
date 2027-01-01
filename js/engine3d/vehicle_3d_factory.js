@@ -2124,19 +2124,43 @@ export function buildBossRig3D(bossCfg) {
     tg.position.set(sx * 2.25, 1.98, 1.25);
 
     const intact = new THREE.Group();
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.74, 1.38), plateMat);
-    box.geometry.userData.disposable = true;
-    intact.add(box);
-    for (const bx of [-0.24, 0.24]) {
+    // Sleek sculpted chamfered octagonal pod fallback (ZERO crude rectangular boxes while .glb streams!)
+    const procTurret = new THREE.Group();
+    const podBase = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.52, 8), plateMat);
+    podBase.geometry.userData.disposable = true;
+    const podMantlet = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.96, 8), armorMat);
+    podMantlet.geometry.userData.disposable = true;
+    podMantlet.rotation.x = Math.PI / 2;
+    podMantlet.position.set(0, 0.08, 0.35);
+    procTurret.add(podBase, podMantlet);
+    for (const bx of [-0.20, 0.20]) {
       const barrel = new THREE.Mesh(SHARED.barrelGeo, SHARED.chromeMat);
-      barrel.scale.set(1.5, 1.5, 1.35);
-      barrel.position.set(bx, 0, 1.15);
-      intact.add(barrel);
+      barrel.scale.set(1.35, 1.35, 1.30);
+      barrel.position.set(bx, 0.08, 1.15);
+      procTurret.add(barrel);
       const tip = new THREE.Mesh(SHARED.mineCore, glowMat);
-      tip.scale.setScalar(0.68);
-      tip.position.set(bx, 0, 1.92);
-      intact.add(tip);
+      tip.scale.setScalar(0.56);
+      tip.position.set(bx, 0.08, 1.88);
+      procTurret.add(tip);
     }
+    intact.add(procTurret);
+
+    // v6.0.5: Hot-swap authentic bundled PBR weapon .glb matched to each Boss archetype (0 KB added!)
+    const bIdStr = String(bossCfg?.id || '');
+    let turretWpnId = 'wpn_pri_std_04';
+    if (bArch === 'aerial' || /heli|gunship|mothership/.test(bIdStr)) turretWpnId = 'wpn_pri_siege_01';
+    else if (bArch === 'molten' || /ignis|molten|meteor|solar/.test(bIdStr)) turretWpnId = 'wpn_pri_siege_leg_01';
+    else if (/laser|prism|isotope/.test(bIdStr)) turretWpnId = 'wpn_pri_leg_04';
+    else if (/cryo|zero/.test(bIdStr)) turretWpnId = 'wpn_pri_std_08';
+    else if (/void|gravity|chrono|phantom|omega|emperor|warden/.test(bIdStr)) turretWpnId = 'wpn_pri_myth_02';
+    else if (/storm|zeus|swamp|venom/.test(bIdStr)) turretWpnId = 'wpn_pri_leg_02';
+
+    modelLoader.attachIfAvailable('weapons', turretWpnId, intact, procTurret, {
+      targetSize: 2.15,
+      baseY: -0.32,
+      rotY: 0,
+      mirrorX: sx > 0
+    });
     tg.add(intact);
 
     const ruin = new THREE.Group();
@@ -2251,8 +2275,8 @@ export function buildBossRig3D(bossCfg) {
         const tz = Math.max(1.05, fittedDepth * 0.30);
         leftTurret.position.set(-tx, ty, tz);
         rightTurret.position.set(tx, ty, tz);
-        leftTurret.scale.setScalar(0.95);
-        rightTurret.scale.setScalar(0.95);
+        leftTurret.scale.setScalar(1.06);
+        rightTurret.scale.setScalar(1.06);
         coreMesh.position.set(0, Math.max(2.25, fittedHeight * 0.84), tz * 0.42);
         coreShieldMesh.position.copy(coreMesh.position);
         coreReticle.position.set(0, Math.max(2.15, fittedHeight * 0.80), tz * 0.42);
