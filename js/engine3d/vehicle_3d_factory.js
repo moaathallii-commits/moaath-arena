@@ -2158,8 +2158,7 @@ export function buildBossRig3D(bossCfg) {
     modelLoader.attachIfAvailable('weapons', turretWpnId, intact, procTurret, {
       targetSize: 2.15,
       baseY: -0.32,
-      rotY: 0,
-      mirrorX: sx > 0
+      rotY: 0
     });
     tg.add(intact);
 

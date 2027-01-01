@@ -2714,22 +2714,26 @@ export class Vfx3D {
           }
         }
       }
-    }
-    // v6.0.5: Runs for ALL projectiles (both _usingGlb=false transparent enemy warheads AND friendly shots!)
-    if (this._cameraMode === 2) {
-      const dzCam = (this._fpvPlayerZ ?? 8.5) - p.z;
-      if (!p.friendly && p.v604SpriteGroup && p.v604SpriteGroup.visible) {
-        p.v604SpriteGroup.position.y = 0.30;
-        p.mesh.visible = dzCam > 1.25;
-      } else if (p.friendly) {
-        p.mesh.visible = dzCam > 2.15;
+    
+      // v6.0.6: Strictly INSIDE projectiles loop (fixes ReferenceError freeze!) — FPV 3D Lift & Near-Windshield Guard
+      if (p && p.active) {
+        if (this._cameraMode === 2) {
+          const dzCam = (this._fpvPlayerZ ?? 8.5) - p.z;
+          if (!p.friendly && p.v604SpriteGroup && p.v604SpriteGroup.visible) {
+            p.v604SpriteGroup.position.y = 0.30;
+            p.mesh.visible = dzCam > 1.25;
+          } else if (p.friendly) {
+            p.mesh.visible = dzCam > 2.15;
+          }
+        } else {
+          if (!p.friendly && p.v604SpriteGroup && p.v604SpriteGroup.position.y !== 0) {
+            p.v604SpriteGroup.position.y = 0;
+          }
+          if (!p.mesh.visible) p.mesh.visible = true;
+        }
       }
-    } else {
-      if (!p.friendly && p.v604SpriteGroup && p.v604SpriteGroup.position.y !== 0) {
-        p.v604SpriteGroup.position.y = 0;
-      }
-      if (p.active && !p.mesh.visible) p.mesh.visible = true;
     }
+
   }
 
     if (this._activeUltGlbs && this._activeUltGlbs.length) {

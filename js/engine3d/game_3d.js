@@ -853,6 +853,7 @@ export class Game3D {
     try { localStorage.setItem('ie_cam_mode_v1', String(m)); } catch {}
     try { window.dispatchEvent(new CustomEvent('ie:cam-mode-changed', { detail: { mode: m } })); } catch {}
     return m;
+      this.vfx?.setCameraMode?.(m, this.pz);
   }
 
   cycleCameraMode() {
