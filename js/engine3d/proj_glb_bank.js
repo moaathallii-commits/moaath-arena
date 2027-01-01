@@ -880,26 +880,34 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
   ud.hybridSpin = 0;
 
   if (isEnemy) {
-    // v6.0.0: Sleek Dodge-First Electric Magenta-Crimson Rim that reveals real 3D eproj_*.glb shapes over Desert & Lava!
-    ud.enemyShell.visible = true;
+    // v6.0.1: Eliminate flat pink ping-pong balls & red rectangular cards!
+    // When the real 3D eproj_*.glb is visible, reveal its sculpted 3D geometry directly with ONLY a sleek
+    // bright core spark & thin rim accent tinted to the current biome's high-contrast palette!
+    const eCol = (typeof slot.colorHex === 'number' && slot.colorHex > 0) ? slot.colorHex : 0xff1e56;
+    const hasGlbNow = Boolean(slot.glbHolder && slot.glbHolder.visible);
+    ud.enemyShell.visible = !hasGlbNow;
     ud.enemyCore.visible = true;
-    ud.innerAdd.visible = true;
-    ud.enemyShellMat.uniforms.uTex.value = getVfxTex('vfx_plasma_flow.webp', true);
-    ud.enemyShellMat.uniforms.uRimOnly.value = 1.0;
-    ud.enemyShellMat.uniforms.uStyle.value = 4.0;
-    ud.enemyShellMat.uniforms.uColorA.value.setHex(0xff007a);
-    ud.enemyShellMat.uniforms.uColorB.value.setHex(0xe879f9);
-    ud.enemyShellMat.uniforms.uIntensity.value = 0.56;
-    ud.enemyShell.scale.setScalar(0.78);
-    ud.enemyCoreMat.opacity = 0.50;
-    ud.matAdd1.uniforms.uTex.value = getVfxTex('vfx_flame_streak.webp', true);
-    ud.matAdd1.uniforms.uRimOnly.value = 0.0;
-    ud.matAdd1.uniforms.uStyle.value = 0.0;
-    ud.matAdd1.uniforms.uColorA.value.setHex(0xff007a);
-    ud.matAdd1.uniforms.uColorB.value.setHex(0xfde047);
-    ud.matAdd1.uniforms.uIntensity.value = 0.48;
-    ud.innerAdd.scale.set(0.46, 0.46, 0.70);
-    rig.scale.setScalar(avgS * 0.92);
+    ud.innerAdd.visible = !hasGlbNow;
+    if (!hasGlbNow) {
+      ud.enemyShellMat.uniforms.uTex.value = getVfxTex('vfx_plasma_flow.webp', true);
+      ud.enemyShellMat.uniforms.uRimOnly.value = 1.0;
+      ud.enemyShellMat.uniforms.uStyle.value = 4.0;
+      ud.enemyShellMat.uniforms.uColorA.value.setHex(eCol);
+      ud.enemyShellMat.uniforms.uColorB.value.setHex(0xfef08a);
+      ud.enemyShellMat.uniforms.uIntensity.value = 0.65;
+      ud.enemyShell.scale.set(0.46, 0.46, 0.88);
+      ud.matAdd1.uniforms.uTex.value = getVfxTex('vfx_flame_streak.webp', true);
+      ud.matAdd1.uniforms.uRimOnly.value = 0.0;
+      ud.matAdd1.uniforms.uStyle.value = 0.0;
+      ud.matAdd1.uniforms.uColorA.value.setHex(eCol);
+      ud.matAdd1.uniforms.uColorB.value.setHex(0xffffff);
+      ud.matAdd1.uniforms.uIntensity.value = 0.55;
+      ud.innerAdd.scale.set(0.28, 0.28, 0.72);
+    }
+    ud.enemyCoreMat.color.setHex(0xfffde7);
+    ud.enemyCoreMat.opacity = hasGlbNow ? 0.55 : 0.90;
+    ud.enemyCore.scale.setScalar(hasGlbNow ? 0.72 : 1.05);
+    rig.scale.setScalar(avgS * 0.88);
     rig.visible = true;
     return;
   }
@@ -1149,7 +1157,10 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
   }
 
   const useTex = Boolean(tpl.userData.hasBakedTex);
-  const effColor = spec.col || (typeof tintHex === 'number' && tintHex > 0 ? tintHex : (isEnemy ? 0xe11d48 : 0x0ea5e9));
+  // v6.0.1: For enemy projectiles, prioritize dynamic biome-contrasting tintHex so each chapter/biome pops cleanly!
+  const effColor = isEnemy
+    ? ((typeof tintHex === 'number' && tintHex > 0) ? tintHex : (spec.col || 0xff1e56))
+    : (spec.col || (typeof tintHex === 'number' && tintHex > 0 ? tintHex : 0x0ea5e9));
   // One cached geometry per glbKey per slot (zero memory bloat across all 25 evolution tiers!)
   const cacheKey = glbKey;
 
@@ -1180,6 +1191,15 @@ export function mountPooledProjGlb(slot, glbKey, tintHex = null, scaleVec = null
 
   for (const k of Object.keys(slot.glbCache)) {
     slot.glbCache[k].visible = (k === cacheKey);
+  }
+  if (isEnemy && inst?.userData?.emMats?.length) {
+    for (let ei = 0; ei < inst.userData.emMats.length; ei++) {
+      const em = inst.userData.emMats[ei];
+      if (em.emissive) {
+        em.emissive.setHex(effColor);
+        em.emissiveIntensity = 0.58;
+      }
+    }
   }
 
   // Apply live 5-level contrasting elemental glow color & sheen directly to cached materials

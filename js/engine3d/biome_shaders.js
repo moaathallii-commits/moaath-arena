@@ -137,21 +137,38 @@ export class BiomeAtmosphere3D {
   }
 
   _initWeatherPool() {
-    const count = 240;
+    // v6.0.1: Soft radial circular CanvasTexture -> ZERO hard white WebGL squares on startup or sky!
+    // Reduced count (240 -> 72) & kept cleanly on the outer roadside flanks so combat lanes stay 100% crisp!
+    const count = 72;
     this.weatherCount = count;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pos[i * 3]     = (Math.random() - 0.5) * 24;
-      pos[i * 3 + 1] = 0.6 + Math.random() * 14;
-      pos[i * 3 + 2] = 12 - Math.random() * 88;
+      const side = (i % 2 === 0 ? -1 : 1);
+      pos[i * 3] = side * (7.2 + Math.random() * 10.5);
+      pos[i * 3 + 1] = 2.4 + Math.random() * 11.5;
+      pos[i * 3 + 2] = 6 - Math.random() * 82;
     }
     this.weatherGeo = new THREE.BufferGeometry();
     this.weatherGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    let softDotTex = null;
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = 64; cv.height = 64;
+      const gx = cv.getContext('2d');
+      const gr = gx.createRadialGradient(32, 32, 2, 32, 32, 28);
+      gr.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+      gr.addColorStop(0.42, 'rgba(255,255,255,0.48)');
+      gr.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      gx.fillStyle = gr;
+      gx.fillRect(0, 0, 64, 64);
+      softDotTex = new THREE.CanvasTexture(cv);
+    } catch (_) {}
     this.weatherMat = new THREE.PointsMaterial({
+      map: softDotTex,
       color: 0xe0f2fe,
-      size: 0.24,
+      size: 0.16,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.34,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
@@ -210,19 +227,19 @@ export class BiomeAtmosphere3D {
   configureBiome(sceneryType, chapterNum = 1, railAccent = 0x38bdf8) {
     const q = getGfxPreset();
     const scale = q?.particleScale ?? 1.0;
-    const activeCount = Math.max(40, Math.min(this.weatherCount, Math.round(this.weatherCount * (q?.id === 'medium' ? 0.35 : scale))));
+    const activeCount = Math.max(18, Math.min(this.weatherCount, Math.round(this.weatherCount * (q?.id === 'medium' ? 0.35 : 0.72 * scale))));
     this.weatherGeo.setDrawRange(0, activeCount);
 
     let mode = 'dust';
     let color = 0xfde68a;
-    let size = 0.22;
-    let opacity = 0.32;
+    let size = 0.14;
+    let opacity = 0.20;
 
     if (sceneryType === 'jungle' || sceneryType === 'neon_city' || sceneryType === 'bridge' || sceneryType === 'dam' || chapterNum === 24) {
       mode = 'rain';
       color = sceneryType === 'neon_city' ? 0x7dd3fc : 0xcffafe;
-      size = 0.24;
-      opacity = 0.56;
+      size = 0.15;
+      opacity = 0.28;
     } else if (sceneryType === 'arctic') {
       mode = 'snow';
       color = 0xf0f9ff;

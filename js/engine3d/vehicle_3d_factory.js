@@ -1874,14 +1874,31 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
         targetSize: typeKey === 'sniper' ? 3.9 : enemyTargetSize,
         baseY: 0,
         rotY: 0,
-      onAttached: ({ clone }) => {
-        clone.traverse((ch) => {
-          if (ch.isMesh && ch.material) {
-            ch.userData._ieEnemyGlbMesh = true;
-          }
-        });
-      }
-    });
+        onAttached: ({ clone }) => {
+          // v6.0.1: Distinct Per-Chapter Armor Trim & Emissive Glow on GLB Enemies (Ch 2..25) — ZERO HP/DMG changes!
+          const chTint = variantCfg?.chArmorTint || null;
+          const chEm = variantCfg?.chEmissive || null;
+          clone.traverse((ch) => {
+            if (ch.isMesh && ch.material) {
+              ch.userData._ieEnemyGlbMesh = true;
+              if (chTint || chEm) {
+                const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+                const nextMats = mats.map((m) => {
+                  const cm = m.clone();
+                  cm.userData.disposable = true;
+                  if (chTint && cm.color) cm.color.lerp(new THREE.Color(chTint), 0.28);
+                  if (chEm && 'emissive' in cm && cm.emissive) {
+                    cm.emissive.setHex(chEm);
+                    cm.emissiveIntensity = Math.max(cm.emissiveIntensity || 0, 0.16);
+                  }
+                  return cm;
+                });
+                ch.material = Array.isArray(ch.material) ? nextMats : nextMats[0];
+              }
+            }
+          });
+        }
+      });
   }
 
   // True Silhouette 50ms Hit-Flash (Zero per-enemy material allocation, zero floating boxes!)
@@ -2174,25 +2191,28 @@ export function buildBossRig3D(bossCfg) {
     targetSize: 8.2,
     baseY: 0,
     rotY: 0,
-    onAttached: ({ clone, fittedWidth, fittedHeight, fittedDepth }) => {
-      root.userData.isGlbBoss = true;
-      const tx = Math.max(2.15, Math.min(3.25, fittedWidth * 0.40));
-      const ty = Math.max(1.65, Math.min(2.85, fittedHeight * 0.62));
-      const tz = Math.max(0.85, fittedDepth * 0.24);
-      leftTurret.position.set(-tx, ty, tz);
-      rightTurret.position.set(tx, ty, tz);
-      coreMesh.position.set(0, Math.max(2.2, fittedHeight * 0.82), tz * 0.42);
-      coreShieldMesh.position.copy(coreMesh.position);
-      coreReticle.position.set(0, Math.max(2.1, fittedHeight * 0.78), tz * 0.42);
+      onAttached: ({ clone, fittedWidth, fittedHeight, fittedDepth }) => {
+        root.userData.isGlbBoss = true;
+        const tx = Math.max(2.28, Math.min(3.35, fittedWidth * 0.43));
+        const ty = Math.max(1.85, Math.min(2.95, fittedHeight * 0.66));
+        const tz = Math.max(1.05, fittedDepth * 0.30);
+        leftTurret.position.set(-tx, ty, tz);
+        rightTurret.position.set(tx, ty, tz);
+        leftTurret.scale.setScalar(0.95);
+        rightTurret.scale.setScalar(0.95);
+        coreMesh.position.set(0, Math.max(2.25, fittedHeight * 0.84), tz * 0.42);
+        coreShieldMesh.position.copy(coreMesh.position);
+        coreReticle.position.set(0, Math.max(2.15, fittedHeight * 0.80), tz * 0.42);
 
-      // Hide clunky procedural cubes & flat blue sphere so the real .glb Boss art shines cleanly!
-      if (leftTurret.userData.intact) leftTurret.userData.intact.visible = false;
-      if (rightTurret.userData.intact) rightTurret.userData.intact.visible = false;
-      coreMesh.visible = false;
-      coreShieldMesh.visible = false;
-      leftReticle.visible = true;
-      rightReticle.visible = true;
-      coreReticle.visible = true;
+        // v6.0.1: KEEP real 3D twin-cannon Boss Turrets VISIBLE on both shoulders so players see them fire & explode!
+        if (leftTurret.userData.intact) leftTurret.userData.intact.visible = true;
+        if (rightTurret.userData.intact) rightTurret.userData.intact.visible = true;
+        coreMesh.visible = false;
+        coreShieldMesh.visible = true;
+        coreShieldMesh.material.opacity = 0.18;
+        leftReticle.visible = true;
+        rightReticle.visible = true;
+        coreReticle.visible = true;
       shadow.scale.set(3.5, 1, 2.2);
 
       // Enable clean emissive hit-flash directly on the real .glb boss materials

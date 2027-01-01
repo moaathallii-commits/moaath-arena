@@ -13,14 +13,14 @@
 import { THREE } from './three_bridge.js';
 
 const BIOME_WEATHER = Object.freeze({
-  desert:   { mode: 'sand',     col1: 0xfde68a, col2: 0xd97706, vx: 11.5, vy: -2.2, vz: 22, len: 1.35, thick: 0.036, op: 0.28, count: 44 },
-  ocean:    { mode: 'rain',     col1: 0xe0f2fe, col2: 0x38bdf8, vx: -2.4, vy: -26.0, vz: 18, len: 1.85, thick: 0.034, op: 0.40, count: 64 },
-  neon:     { mode: 'rain',     col1: 0x22d3ee, col2: 0xe879f9, vx: -1.8, vy: -28.0, vz: 20, len: 1.95, thick: 0.036, op: 0.44, count: 66 },
-  volcanic: { mode: 'embers',   col1: 0xfef08a, col2: 0xf97316, vx: 1.6,  vy: 3.4,  vz: 14, len: 0.24, thick: 0.180, op: 0.42, count: 38 },
-  arctic:   { mode: 'snow',     col1: 0xffffff, col2: 0xbae6fd, vx: 2.4,  vy: -6.5, vz: 15, len: 0.24, thick: 0.160, op: 0.52, count: 52 },
-  jungle:   { mode: 'storm',    col1: 0xd1fae5, col2: 0x38bdf8, vx: -3.5, vy: -30.0, vz: 21, len: 2.15, thick: 0.038, op: 0.44, count: 72, lightning: true },
-  reactor:  { mode: 'spores',   col1: 0x4ade80, col2: 0x22d3ee, vx: 1.1,  vy: 1.5,  vz: 12, len: 0.24, thick: 0.150, op: 0.48, count: 42 },
-  space:    { mode: 'starwarp', col1: 0xfef08a, col2: 0xc084fc, vx: 0.0,  vy: 0.0,  vz: 48, len: 3.00, thick: 0.044, op: 0.62, count: 72 }
+  desert:   { mode: 'sand',     col1: 0xfde68a, col2: 0xd97706, vx: 10.0, vy: -1.8, vz: 20, len: 0.95, thick: 0.026, op: 0.18, count: 22 },
+  ocean:    { mode: 'rain',     col1: 0xe0f2fe, col2: 0x38bdf8, vx: -2.0, vy: -24.0, vz: 18, len: 1.45, thick: 0.026, op: 0.26, count: 32 },
+  neon:     { mode: 'rain',     col1: 0x22d3ee, col2: 0xe879f9, vx: -1.5, vy: -26.0, vz: 20, len: 1.55, thick: 0.026, op: 0.28, count: 32 },
+  volcanic: { mode: 'embers',   col1: 0xfef08a, col2: 0xf97316, vx: 1.4,  vy: 3.0,  vz: 14, len: 0.18, thick: 0.140, op: 0.30, count: 20 },
+  arctic:   { mode: 'snow',     col1: 0xffffff, col2: 0xbae6fd, vx: 2.0,  vy: -5.8, vz: 15, len: 0.18, thick: 0.130, op: 0.34, count: 28 },
+  jungle:   { mode: 'storm',    col1: 0xd1fae5, col2: 0x38bdf8, vx: -3.0, vy: -28.0, vz: 20, len: 1.65, thick: 0.028, op: 0.28, count: 36, lightning: true },
+  reactor:  { mode: 'spores',   col1: 0x4ade80, col2: 0x22d3ee, vx: 1.0,  vy: 1.4,  vz: 12, len: 0.18, thick: 0.120, op: 0.32, count: 22 },
+  space:    { mode: 'starwarp', col1: 0xfef08a, col2: 0xc084fc, vx: 0.0,  vy: 0.0,  vz: 46, len: 2.40, thick: 0.032, op: 0.42, count: 40 }
 });
 
 const MAX_PARTICLES = 90;

@@ -277,26 +277,95 @@ export function applyChapterEnemyVisualEvo(rig, chapterNum = 1, typeKey = 'car',
 // v6.0.0: LONG-RANGE SNIPER 3D VISUAL RIG (Laser Sightline + Barrel Orb + % HUD Sprite)
 // ============================================================================
 let _sniperSharedGeos = null;
+let _sniperDashTex = null;
+let _sniperWarnTex = null;
+
+function _ensureSniperTextures(THREE) {
+  if (!_sniperDashTex) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 256;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 64, 256);
+      for (let k = 0; k < 4; k++) {
+        const y0 = k * 64 + 10;
+        const gr = g.createLinearGradient(0, 0, 64, 0);
+        gr.addColorStop(0.0, 'rgba(255,255,255,0)');
+        gr.addColorStop(0.32, 'rgba(255,255,255,0.75)');
+        gr.addColorStop(0.50, 'rgba(255,255,255,1.0)');
+        gr.addColorStop(0.68, 'rgba(255,255,255,0.75)');
+        gr.addColorStop(1.0, 'rgba(255,255,255,0)');
+        g.fillStyle = gr;
+        g.fillRect(14, y0, 36, 30);
+      }
+      _sniperDashTex = new THREE.CanvasTexture(c);
+      _sniperDashTex.wrapS = THREE.ClampToEdgeWrapping;
+      _sniperDashTex.wrapT = THREE.RepeatWrapping;
+      _sniperDashTex.repeat.set(1, 7.0);
+    } catch (_) {}
+  }
+  if (!_sniperWarnTex) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 128, 128);
+      // Bold AAA Red Warning Triangle + "!"
+      g.beginPath();
+      g.moveTo(64, 12);
+      g.lineTo(116, 108);
+      g.lineTo(12, 108);
+      g.closePath();
+      g.fillStyle = 'rgba(225, 29, 72, 0.92)';
+      g.fill();
+      g.lineWidth = 7;
+      g.strokeStyle = '#fef08a';
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.font = '900 66px system-ui, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('!', 64, 74);
+      _sniperWarnTex = new THREE.CanvasTexture(c);
+    } catch (_) {}
+  }
+}
+
 export function attachSniperRigFx(rig, variantCfg = null, THREE = null) {
   if (!rig?.root || !THREE) return;
+  _ensureSniperTextures(THREE);
   if (!_sniperSharedGeos) {
-    const beamGeo = new THREE.PlaneGeometry(0.18, 56);
+    const beamGeo = new THREE.PlaneGeometry(0.28, 48);
     beamGeo.rotateX(-Math.PI / 2);
-    beamGeo.translate(0, 0, 28); // Extends from barrel toward player (+Z)
-    const orbGeo = new THREE.SphereGeometry(0.32, 12, 10);
-    const haloGeo = new THREE.RingGeometry(0.38, 0.56, 20);
+    beamGeo.translate(0, 0, 24);
+    const orbGeo = new THREE.SphereGeometry(0.26, 12, 10);
+    const haloGeo = new THREE.RingGeometry(0.34, 0.50, 20);
     _sniperSharedGeos = { beamGeo, orbGeo, haloGeo };
   }
 
   const accHex = variantCfg?.accentHex || 0xf43f5e;
   const beamMat = new THREE.MeshBasicMaterial({
-    color: accHex, transparent: true, opacity: 0,
+    map: _sniperDashTex, color: accHex, transparent: true, opacity: 0,
     side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
   });
   beamMat.userData.disposable = true;
   const beamMesh = new THREE.Mesh(_sniperSharedGeos.beamGeo, beamMat);
-  beamMesh.position.set(0, 0.55, 1.9);
+  beamMesh.position.set(0, 0.35, 1.9);
   beamMesh.renderOrder = 16;
+
+  // AAA Pulsing Red "!" Danger Badge projected down the locked corridor
+  let warnBadge = null, warnBadgeMat = null;
+  if (_sniperWarnTex) {
+    warnBadgeMat = new THREE.SpriteMaterial({
+      map: _sniperWarnTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false
+    });
+    warnBadgeMat.userData.disposable = true;
+    warnBadge = new THREE.Sprite(warnBadgeMat);
+    warnBadge.position.set(0, 1.65, 22.0);
+    warnBadge.scale.set(2.0, 2.0, 1);
+    warnBadge.renderOrder = 46;
+    rig.root.add(warnBadge);
+  }
 
   const orbMat = new THREE.MeshBasicMaterial({
     color: 0xfef08a, transparent: true, opacity: 0,
@@ -316,7 +385,6 @@ export function attachSniperRigFx(rig, variantCfg = null, THREE = null) {
   haloMesh.position.set(0, 1.48, 2.12);
   haloMesh.renderOrder = 17;
 
-  // Floating 3D Percentage Charge Bar Sprite (works cleanly in TPS & FPV at z=-45!)
   let sprite = null, canvas = null, ctx = null, tex = null;
   try {
     canvas = document.createElement('canvas');
@@ -330,15 +398,15 @@ export function attachSniperRigFx(rig, variantCfg = null, THREE = null) {
     });
     spMat.userData.disposable = true;
     sprite = new THREE.Sprite(spMat);
-    sprite.position.set(0, 3.85, 0);
-    sprite.scale.set(4.6, 1.5, 1);
+    sprite.position.set(0, 3.75, 0);
+    sprite.scale.set(4.5, 1.45, 1);
     sprite.renderOrder = 48;
     rig.root.add(sprite);
   } catch (_) {}
 
   rig.root.add(beamMesh, orbMesh, haloMesh);
   rig.root.userData.sniperFx = {
-    beamMesh, beamMat, orbMesh, orbMat, haloMesh, haloMat,
+    beamMesh, beamMat, warnBadge, warnBadgeMat, orbMesh, orbMat, haloMesh, haloMat,
     sprite, canvas, ctx, tex, lastDrawPct: -99, lastMode: ''
   };
 }
@@ -349,32 +417,39 @@ export function updateSniperChargeVisuals(rig, chargeRatio = 0, locked = false, 
   const pct = Math.max(0, Math.min(100, Math.round(chargeRatio * 100)));
   const now = performance.now();
 
+  if (_sniperDashTex) _sniperDashTex.offset.y -= 0.09;
   if (cooling || chargeRatio <= 0.01) {
     fx.beamMat.opacity = 0;
     fx.orbMat.opacity = 0;
     fx.haloMat.opacity = 0;
+    if (fx.warnBadgeMat) fx.warnBadgeMat.opacity = 0;
   } else if (locked) {
-    const pulse = 0.55 + Math.abs(Math.sin(now * 0.035)) * 0.45;
-    fx.beamMat.color.setHex(0xff007a);
-    fx.beamMat.opacity = 0.62 + pulse * 0.34;
-    fx.beamMesh.scale.set(2.4 + pulse * 1.4, 1, 1);
+    const pulse = 0.55 + Math.abs(Math.sin(now * 0.036)) * 0.45;
+    fx.beamMat.color.setHex(0xff1e42);
+    fx.beamMat.opacity = 0.72 + pulse * 0.26;
+    fx.beamMesh.scale.set(1.15 + pulse * 0.45, 1, 1);
+    if (fx.warnBadgeMat && fx.warnBadge) {
+      fx.warnBadgeMat.opacity = 0.72 + pulse * 0.28;
+      fx.warnBadge.scale.setScalar(1.85 + pulse * 0.45);
+    }
     fx.orbMat.color.setHex(0xffffff);
     fx.orbMat.opacity = 0.95;
-    fx.orbMesh.scale.setScalar(1.0 + pulse * 0.45);
-    fx.haloMat.color.setHex(0xff007a);
-    fx.haloMat.opacity = 0.88;
-    fx.haloMesh.scale.setScalar(1.25 + pulse * 0.5);
+    fx.orbMesh.scale.setScalar(0.95 + pulse * 0.35);
+    fx.haloMat.color.setHex(0xff1e42);
+    fx.haloMat.opacity = 0.85;
+    fx.haloMesh.scale.setScalar(1.15 + pulse * 0.45);
     fx.haloMesh.rotation.z += 0.22;
   } else {
     fx.beamMat.color.setHex(chargeRatio > 0.5 ? 0xf97316 : accentHex);
-    fx.beamMat.opacity = 0.18 + chargeRatio * 0.36;
-    fx.beamMesh.scale.set(0.75 + chargeRatio * 0.8, 1, 1);
+    fx.beamMat.opacity = 0.26 + chargeRatio * 0.40;
+    fx.beamMesh.scale.set(0.65 + chargeRatio * 0.35, 1, 1);
+    if (fx.warnBadgeMat) fx.warnBadgeMat.opacity = chargeRatio > 0.55 ? (chargeRatio - 0.55) * 1.4 : 0;
     fx.orbMat.color.setHex(chargeRatio > 0.55 ? 0xfef08a : accentHex);
-    fx.orbMat.opacity = 0.35 + chargeRatio * 0.55;
-    fx.orbMesh.scale.setScalar(0.28 + chargeRatio * 0.85);
+    fx.orbMat.opacity = 0.35 + chargeRatio * 0.52;
+    fx.orbMesh.scale.setScalar(0.28 + chargeRatio * 0.75);
     fx.haloMat.color.setHex(accentHex);
-    fx.haloMat.opacity = 0.25 + chargeRatio * 0.48;
-    fx.haloMesh.scale.setScalar(0.55 + chargeRatio * 0.8);
+    fx.haloMat.opacity = 0.25 + chargeRatio * 0.45;
+    fx.haloMesh.scale.setScalar(0.55 + chargeRatio * 0.72);
     fx.haloMesh.rotation.z += 0.10;
   }
 

@@ -26,7 +26,7 @@ import { bus } from '../core/event_bus.js';
 import { haptics } from '../core/haptics.js';
 import { t, localizeName } from '../config/i18n.js';
 import { IE_REGISTRY, STAGES_PER_CHAPTER } from '../config/registry.js';
-import { resolveEnemyVariant, resolveEnemyProjectileByBiome , applyChapterEnemyVisualEvo, attachSniperRigFx, updateSniperChargeVisuals } from '../config/enemy_evolution.js';
+import { resolveEnemyVariant, resolveEnemyProjectileByBiome , applyChapterEnemyVisualEvo, attachSniperRigFx, updateSniperChargeVisuals , CHAPTER_VISUAL_EVO_25 } from '../config/enemy_evolution.js';
 import { ENDLESS_CONFIG, RAID_BOSS_MAP } from '../config/endgame_e2.js';
 import { calcScaledPower, getOverchargeSpecs, getWeaponProfile, getWeaponCombatStats, getCarOverchargeProfile, getEvolutionTier, computeActiveSynergies, getArmorProfile, resolveDroneRole } from '../config/catalog.js';
 import { resolveWeaponPattern } from '../config/vfx_patterns_100.js';
@@ -975,7 +975,7 @@ export class Game3D {
         commanders: { cmd_07_omega: { strikeLevel: 20, tree: { offense: 2, duration_range: 2, tactics: 0 } } }
       };
 
-      try { this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+      try { this.road.applyChapterTheme(0, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((0) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
     this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
       try { applyBiomeEnvMap(this.renderer, this.scene, 0); } catch {}
       try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(0)); this.weather?.setBiome(resolveBiomeEnvKey(0)); } catch {}
@@ -1050,7 +1050,7 @@ export class Game3D {
     this._clearEntities();
     this.resize();
 
-    try { this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    try { this.road.applyChapterTheme(chapterNum, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((chapterNum) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
     this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
     try { applyBiomeEnvMap(this.renderer, this.scene, chapterNum); } catch {}
     try { this.postFx?.setBiomeTint(resolveBiomeEnvKey(chapterNum)); } catch {} this.weather?.setBiome(resolveBiomeEnvKey(chapterNum));
@@ -1127,7 +1127,7 @@ export class Game3D {
     this._clearEntities();
     this.resize();
 
-    try { this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    try { this.road.applyChapterTheme(1, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((1) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
     this.road?.setFpvOverheadClear?.(this.cameraMode === 2); } catch {}
     if (this.rimLight) this.rimLight.intensity = Math.max(1.85, this.rimLight.intensity || 0);
     try { applyBiomeEnvMap(this.renderer, this.scene, 1); } catch {}
@@ -1215,7 +1215,7 @@ export class Game3D {
     this._clearEntities();
     this.resize();
 
-    this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+    this.road.applyChapterTheme(arenaCh, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((arenaCh) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
     this.road?.setFpvOverheadClear?.(this.cameraMode === 2);
     applyBiomeEnvMap(this.renderer, this.scene, arenaCh);
     this.postFx?.setBiomeTint(resolveBiomeEnvKey(arenaCh)); this.weather?.setBiome(resolveBiomeEnvKey(arenaCh));
@@ -1920,10 +1920,10 @@ export class Game3D {
       this._addFloat3D(b.x, 3.95, b.z, t('floatCoreExposed'), '#38bdf8', false);
         audio.playRadioCue?.('turret_down');
         setTimeout(() => { if (this.running && this.boss?.active) audio.speakBoss?.(b.cfg?.id, 'turret'); }, 900);
-      b.laserState = 'idle';
-      b.laserTimer = 1.6;
-      this._spawnEnemy('bike', 0, b.z + 4);
-      this._spawnEnemy('bike', 3, b.z + 4);
+        b.laserState = 'idle';
+        b.laserTimer = 2.6;
+        // v6.0.1: Fair Phase 2 entry — spawn only 1 outer flanker so player reads Phase 2 cleanly!
+        this._spawnEnemy('bike', this.px < 0 ? 3 : 0, b.z + 2);
     }
   }
 
@@ -2176,9 +2176,14 @@ export class Game3D {
           speedMult: eliteDef.speedMult
         }
       : baseVar;
-    const rig = buildEnemyRig3D(actualType, variantCfg);
+    // v6.0.1: Attach distinct Per-Chapter Armor Tint so Ch 1, 2, 3, 4, 5 enemies look visibly upgraded every chapter!
+    const chStyleNow = CHAPTER_VISUAL_EVO_25[Math.max(1, Math.min(25, chNum))] || CHAPTER_VISUAL_EVO_25[1];
+    const enrichedVar = (chNum > 1 && actualType !== 'civilian' && actualType !== 'ally_rescue' && actualType !== 'mine')
+      ? { ...(variantCfg || {}), chArmorTint: chStyleNow.accent, chEmissive: chStyleNow.glow }
+      : variantCfg;
+    const rig = buildEnemyRig3D(actualType, enrichedVar);
     const chEvoSpec = applyChapterEnemyVisualEvo(rig, chNum, actualType, THREE);
-    if (actualType === 'sniper') attachSniperRigFx(rig, variantCfg, THREE);
+    if (actualType === 'sniper') attachSniperRigFx(rig, enrichedVar, THREE);
     rig.root.position.set(x, 0, zOffset);
     this.entityGroup.add(rig.root);
 
@@ -2225,7 +2230,7 @@ export class Game3D {
       sniperCharge: 0,
       sniperChargeDur: variantCfg?.chargeSec || 4.05,
       sniperCool: 0.55,
-      sniperAnchorZ: -42.5 - Math.random() * 3.5,
+      sniperAnchorZ: -35.5 - Math.random() * 3.0,
       sniperLockX: x,
       sniperLocked: false,
       sniperLockCuePlayed: false,
@@ -3533,7 +3538,7 @@ export class Game3D {
       const bStep = this._biomeSwapQueue.shift();
       const bIdx = this._biomeSwapTarget || this.endlessBiomeIdx || 1;
       if (bStep === 1) {
-        this.road.applyChapterTheme(bIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity);
+        this.road.applyChapterTheme(bIdx, { sun: this.sunLight, hemi: this.hemiLight, rim: this.rimLight }, this.quality.propDensity); this.vfx?.setBiomeEnemyPalette?.(this.chapterCfg?.chapter || ((bIdx) + 1), this.road?.activeSceneryType || this.chapterCfg?.sceneryType || '');
     this.road?.setFpvOverheadClear?.(this.cameraMode === 2);
         this._syncHeadlightBeamsForChapter(bIdx); /* v540_recap_endless */ this._captureBaseAtmosphere?.();
       } else if (bStep === 2) {
@@ -4413,7 +4418,7 @@ export class Game3D {
 
       if (e.sniper) {
         // v6.0.0: Long-Range Tactical Sniper — ALWAYS holds maximum safe sniping distance (z = -42..-46)!
-        const desiredZ = Math.min(-40.5, e.sniperAnchorZ - (this.nitroActive ? 3.5 : 0));
+        const desiredZ = Math.min(-34.0, e.sniperAnchorZ - (this.nitroActive ? 3.0 : 0));
         if (e.z < desiredZ - 0.6) {
           e.z += Math.max(18, e.speed * 1.65) * (e.slowFactor || 1.0) * eDt;
         } else {
@@ -4460,8 +4465,8 @@ export class Game3D {
               this.vfx.spawnEnemyOrb({
                 x: e.sniperLockX, y: 1.38, z: e.z + 2.2,
                 vx: 0, vz: sSpd,
-                damage: e.dmg, colorHex: sCol, tintHex: 0xff007a,
-                spriteKey: sKey, scale: 1.34
+                damage: e.dmg, colorHex: sCol, tintHex: sCol,
+                spriteKey: sKey, scale: 1.18, isSniperShot: true
               });
               // Secondary visual shock-tracer right behind main hyper-bolt for unmistakable speed streak!
               this.vfx.spawnMuzzleFlash(e.sniperLockX, 1.42, e.z + 2.3, sCol, 1.45);
@@ -5002,8 +5007,10 @@ export class Game3D {
       b.special50Used = true;
       b.specialActive = true;
       b.specialPhase = 'charge';
-      b.specialTimer = 0.95;
+      b.specialTimer = 1.35;
       b.specialTickCd = 0.10;
+      b._specWaveIdx = 0;
+      b._ramState = 'idle';
       b.specialBannerTimer = 1.55; bus.emit('boss:special_banner');
       b.specialSafeLane = Math.floor(Math.random() * 4);
       // Clear stray bullets briefly so player can read the dramatic 50% HP Special!
@@ -5045,39 +5052,45 @@ export class Game3D {
         if (b.specialTickCd <= 0) {
           const sk = cp.specKind;
           if (sk === 'carpet_missile_strike') {
-            b.specialTickCd = 0.42;
-            const safeL = (b.specialSafeLane + Math.floor(b.specialTimer)) % 4;
+            // v6.0.1: FAIR RHYTHMIC CARPET SALVO — 0.92s spacing + adjacent shifting safe corridor + AAA dashed warning!
+            b.specialTickCd = 0.92;
+            b._specWaveIdx = (b._specWaveIdx || 0) + 1;
+            const prevSafe = b.specialSafeLane ?? 1;
+            const stepDir = (b._specWaveIdx % 2 === 0) ? 1 : -1;
+            const safeL = Math.max(0, Math.min(3, prevSafe + (prevSafe === 0 ? 1 : (prevSafe === 3 ? -1 : stepDir))));
+            b.specialSafeLane = safeL;
+            for (let ln = 0; ln < 4; ln++) {
+              if (ln === safeL) continue;
+              const lx = LANE_CENTERS_3D[ln];
+              this.vfx.spawnTelegraphLine?.(lx, b.z + 2.0, this.pz + 4, 0xff6b00, 0.42, 0.46);
+              this.vfx.spawnEnemyOrb({
+                x: lx, y: 1.75, z: b.z + 2.4, vx: 0, vz: 21.5,
+                damage: spDmg, colorHex: cp.projCol, spriteKey: 'eproj_02_heli_rocket', scale: 1.04
+              });
+            }
+            audio.playExplosion?.(false);
+          } else if (sk === 'magma_inferno_lanes') {
+            // v6.0.1: FAIR ALTERNATING MAGMA LANES — 0.88s cadence + guaranteed adjacent safe corridor + 3D volcanic boulder!
+            b.specialTickCd = 0.88;
+            b._specWaveIdx = (b._specWaveIdx || 0) + 1;
+            const prevSafe = b.specialSafeLane ?? 2;
+            const safeL = Math.max(0, Math.min(3, prevSafe + (prevSafe === 0 ? 1 : (prevSafe === 3 ? -1 : ((b._specWaveIdx % 2 === 0) ? 1 : -1)))));
+            b.specialSafeLane = safeL;
             for (let ln = 0; ln < 4; ln++) {
               if (ln === safeL) continue;
               const lx = LANE_CENTERS_3D[ln];
               this.vfx.spawnEnemyOrb({
-                x: lx, y: 1.8, z: b.z + 2.4, vx: 0, vz: 23.5,
-                damage: spDmg, colorHex: cp.projCol, spriteKey: 'eproj_02_heli_rocket', scale: 1.06
+                x: lx, y: 1.5, z: b.z + 2.4, vx: 0, vz: 20.5,
+                damage: spDmg, colorHex: 0x22d3ee, tintHex: 0x22d3ee, spriteKey: 'eproj_09_magma_orb', scale: 1.04
               });
             }
-            if (Math.random() < 0.55) {
+            if (b._specWaveIdx % 2 === 1) {
               const mx = LANE_CENTERS_3D[(safeL + 2) % 4];
               this.vfx.spawnEnemyMortar({
-                sx: b.x, sz: b.z + 1.5, tx: mx, tz: this.pz, damage: spDmg * 1.15, colorHex: cp.projCol, flightSec: 0.95,
+                sx: b.x, sz: b.z + 1.5, tx: mx, tz: this.pz, damage: spDmg * 1.10, colorHex: 0xf97316, flightSec: 0.98,
                 onImpact: (ix, iz, mD) => { this.road.addScorchMark(ix, iz, 2.5); audio.playExplosion(false); if (Math.hypot(this.px - ix, this.pz - iz) < 2.0) this._takePlayerDamage(mD); }
               });
             }
-          } else if (sk === 'magma_inferno_lanes') {
-            b.specialTickCd = 0.44;
-            const safeL = (b.specialSafeLane + Math.floor(b.specialTimer * 1.2)) % 4;
-            for (let ln = 0; ln < 4; ln++) {
-              if (ln === safeL) continue;
-              const lx = LANE_CENTERS_3D[ln];
-              this.vfx.spawnEnemyOrb({
-                x: b.x + (lx - b.x) * 0.45, y: 1.5, z: b.z + 2.4, vx: (lx - b.x) * 0.55, vz: 21.5,
-                damage: spDmg, colorHex: 0xf97316, tintHex: 0xf97316, spriteKey: 'eproj_09_magma_orb', scale: 1.02
-              });
-            }
-            const mx = LANE_CENTERS_3D[(safeL + 1) % 4];
-            this.vfx.spawnEnemyMortar({
-              sx: b.x, sz: b.z + 1.5, tx: mx, tz: this.pz, damage: spDmg * 1.15, colorHex: 0xf97316, flightSec: 0.92,
-              onImpact: (ix, iz, mD) => { this.road.addScorchMark(ix, iz, 2.8); audio.playExplosion(false); if (Math.hypot(this.px - ix, this.pz - iz) < 2.05) this._takePlayerDamage(mD); }
-            });
           } else if (sk === 'twin_laser_scissors') {
             b.specialTickCd = 0.24;
             b.spiralAngle += 0.34;
@@ -5153,16 +5166,35 @@ export class Game3D {
               });
             }
           } else if (sk === 'juggernaut_gatling_wall') {
-            b.specialTickCd = 0.16;
-            b.spiralAngle += 0.36;
-            const aimX = Math.sin(b.spiralAngle) * 3.8;
-            const dxG = aimX - b.x, dzG = Math.max(8, this.pz - b.z);
-            const lenG = Math.hypot(dxG, dzG);
-            this.vfx.spawnEnemyOrb({
-              x: b.x + (Math.random() < 0.5 ? -1.4 : 1.4), y: 1.45, z: b.z + 2.5,
-              vx: (dxG / lenG) * 25, vz: (dzG / lenG) * 25,
-              damage: Math.round(spDmg * 0.85), colorHex: 0xf97316, tintHex: 0xf97316, spriteKey: 'eproj_03_heavy_shell', scale: 0.96
-            });
+            // v6.0.1: BOSS 1 SIGNATURE — Armored Ram Charge telegraph + high-speed rush + sweeping gatling cover!
+            if (b._ramState !== 'charge' && b._ramState !== 'retreat') {
+              b._ramTargetX = Math.max(PLAYER_MIN_X, Math.min(PLAYER_MAX_X, this.px));
+              this.vfx.spawnTelegraphLine?.(b._ramTargetX, b.z + 1.8, this.pz + 4, 0xff1e42, 0.85, 0.62);
+              audio.playBossWarning?.();
+              b._ramState = 'charge';
+              b.specialTickCd = 0.34;
+            } else if (b._ramState === 'charge') {
+              b.x += (b._ramTargetX - b.x) * 0.45;
+              b.z = Math.min(-6.5, b.z + 5.2);
+              b.rig.root.position.set(b.x, 0, b.z);
+              this.vfx.spawnSparks(b.x, 1.2, b.z + 2.4, 0xf97316, 6);
+              if (Math.hypot(this.px - b.x, this.pz - b.z) < 2.8) this._takePlayerDamage(spDmg * 1.15);
+              if (b.z >= -7.5 || b.specialTimer < 1.35) b._ramState = 'retreat';
+              b.specialTickCd = 0.14;
+            } else {
+              b.z = Math.max(b.targetZ, b.z - 4.4);
+              b.rig.root.position.set(b.x, 0, b.z);
+              b.specialTickCd = 0.22;
+              b.spiralAngle += 0.42;
+              const aimX = Math.sin(b.spiralAngle) * 3.6;
+              const dxG = aimX - b.x, dzG = Math.max(8, this.pz - b.z);
+              const lenG = Math.hypot(dxG, dzG);
+              this.vfx.spawnEnemyOrb({
+                x: b.x + (Math.random() < 0.5 ? -1.4 : 1.4), y: 1.45, z: b.z + 2.5,
+                vx: (dxG / lenG) * 23.0, vz: (dzG / lenG) * 23.0,
+                damage: spDmg * 0.78, colorHex: 0xf97316, tintHex: 0xf97316, spriteKey: 'eproj_03_heavy_shell', scale: 1.02
+              });
+            }
           } else {
             // omega_supernova_protocol
             b.specialTickCd = 0.36;
@@ -5182,6 +5214,8 @@ export class Game3D {
           }
         }
         if (b.specialTimer <= 0) {
+          if (b.z > b.targetZ) { b.z = b.targetZ; b.rig.root.position.set(b.x, 0, b.z); }
+          b._ramState = 'idle';
           b.specialActive = false;
           b.specialPhase = 'idle';
           b.fireTimer = 1.1;
@@ -5206,14 +5240,19 @@ export class Game3D {
         const dmgB = Math.round((b.enraged ? 27 : 20) * bDmgScale);
         const dxP = this.px - b.x, dzP = Math.max(8, this.pz - b.z);
         const lenP = Math.hypot(dxP, dzP);
-        if (cp.pattern === 'rocket_salvo') {
-          const sx = (b.burstShotsLeft % 2 === 0 ? -1.85 : 1.85);
-          this.vfx.spawnEnemyOrb({
-            x: b.x + sx, y: 1.6, z: b.z + 2.6,
-            vx: (dxP / lenP) * 14 + (sx * 0.6), vz: 22.5,
-            damage: dmgB, colorHex: telegraphCol, spriteKey: 'eproj_02_heli_rocket', scale: 1.06
-          });
-        } else {
+            if (cp.pattern === 'rocket_salvo') {
+              // v6.0.1 Anti-Camp: Aim directly from the firing turret toward player's current lane (zero center dead-zone!)
+              const sx = (b.burstShotsLeft % 2 === 0 ? -2.25 : 2.25);
+              const txR = b.x + sx;
+              const dxR = this.px - txR;
+              const lenR = Math.hypot(dxR, dzP);
+              const leadOff = (b.burstShotsLeft % 2 === 0) ? 0 : (this.px < 0 ? 1.15 : -1.15);
+              this.vfx.spawnEnemyOrb({
+                x: txR, y: 1.6, z: b.z + 2.6,
+                vx: ((dxR + leadOff) / lenR) * 23.0, vz: (dzP / lenR) * 23.0,
+                damage: dmgB, colorHex: telegraphCol, spriteKey: 'eproj_02_heli_rocket', scale: 1.06
+              });
+            } else {
           const jitter = (Math.random() - 0.5) * 2.6;
           this.vfx.spawnEnemyOrb({
             x: b.x + (b.burstShotsLeft % 2 === 0 ? -1.2 : 1.2), y: 1.45, z: b.z + 2.6,
@@ -5257,35 +5296,42 @@ export class Game3D {
           b.burstShotsLeft = b.enraged ? 4 : 2;
           b.burstCd = 0.06;
           b.fireTimer = b.enraged ? 1.25 : 1.65;
-        } else if (cp.pattern === 'long_track_laser' || cp.pattern === 'lightning_zigzag') {
-          const dxA = this.px - b.x, dzA = Math.max(8, this.pz - b.z);
-          const aimAng = Math.atan2(dxA, dzA);
-          for (const sx of activeTurrets) {
-            for (const off of (b.enraged ? [-0.12, 0, 0.12] : [0])) {
-              this.vfx.spawnEnemyOrb({
-                x: b.x + sx, y: 1.5, z: b.z + 2.8,
-                vx: Math.sin(aimAng + off) * 24.5, vz: Math.cos(aimAng + off) * 24.5,
-                damage: dmg, colorHex: col, tintHex: col, spriteKey: cp.laserSprite, scale: bScale
-              });
+            } else if (cp.pattern === 'long_track_laser' || cp.pattern === 'lightning_zigzag') {
+              // v6.0.1 Anti-Camp: Compute aim individually from EACH turret (b.x + sx) straight at player (zero safe-spot exploit!)
+              const dzA = Math.max(8, this.pz - b.z);
+              for (let ti = 0; ti < activeTurrets.length; ti++) {
+                const sx = activeTurrets[ti];
+                const dxT = (this.px + (ti === 1 ? (this.px < 0 ? 1.25 : -1.25) : 0)) - (b.x + sx);
+                const aimAng = Math.atan2(dxT, dzA);
+                for (const off of (b.enraged ? [-0.14, 0, 0.14] : [0])) {
+                  this.vfx.spawnEnemyOrb({
+                    x: b.x + sx, y: 1.5, z: b.z + 2.8,
+                    vx: Math.sin(aimAng + off) * 24.5, vz: Math.cos(aimAng + off) * 24.5,
+                    damage: dmg, colorHex: col, tintHex: col, spriteKey: cp.laserSprite, scale: bScale
+                  });
+                }
+              }
+              if (cp.pattern === 'lightning_zigzag') {
+                this.vfx.spawnLightningArc(b.x, b.z + 1.8, b.x + (Math.random() - 0.5) * 4, b.z + 9, col, 0.9);
+              }
+            } else {
+              // v6.0.1 Anti-Camp: Aim center shot of each turret fan directly at player's lane!
+              const dzF = Math.max(8, this.pz - b.z);
+              const spread = cp.pattern === 'dense_fan'
+                ? (b.enraged ? [-0.28, -0.10, 0.10, 0.28] : [-0.18, 0, 0.18])
+                : (b.enraged ? [-0.22, 0, 0.22] : [-0.12, 0.12]);
+              for (const sx of activeTurrets) {
+                const baseAim = Math.atan2(this.px - (b.x + sx), dzF);
+                for (const ang of spread) {
+                  const effA = baseAim * 0.85 + ang;
+                  this.vfx.spawnEnemyOrb({
+                    x: b.x + sx, y: 1.5, z: b.z + 2.8,
+                    vx: Math.sin(effA) * 20.5, vz: Math.cos(effA) * 21.5,
+                    damage: dmg, colorHex: col, tintHex: col, spriteKey: bKey, scale: bScale
+                  });
+                }
+              }
             }
-          }
-          if (cp.pattern === 'lightning_zigzag') {
-            this.vfx.spawnLightningArc(b.x, b.z + 1.8, b.x + (Math.random() - 0.5) * 4, b.z + 9, col, 0.9);
-          }
-        } else {
-          const spread = cp.pattern === 'dense_fan'
-            ? (b.enraged ? [-0.30, -0.10, 0.10, 0.30] : [-0.18, 0, 0.18])
-            : (b.enraged ? [-0.24, 0, 0.24] : [-0.13, 0.13]);
-          for (const sx of activeTurrets) {
-            for (const ang of spread) {
-              this.vfx.spawnEnemyOrb({
-                x: b.x + sx, y: 1.5, z: b.z + 2.8,
-                vx: Math.sin(ang) * 19.0, vz: Math.cos(ang) * 21.0,
-                damage: dmg, colorHex: col, tintHex: col, spriteKey: bKey, scale: bScale
-              });
-            }
-          }
-        }
       } else {
         // Phase 2 & 3: Distinct Signature Pattern per Boss (NOT generic red circles!)
         b.fireTimer = (b.enraged ? 0.82 : 1.18) * (b.leftDisabled ? 1.24 : 1.0) * (this.diffCfg?.bossExtraVolley ? 0.80 : 1.0);
@@ -5468,19 +5514,51 @@ export class Game3D {
 
   _ensureAaaBossBeams(count = 3) {
     if (!this._aaaBossBeams) this._aaaBossBeams = [];
+    if (!this._bossWarnBadgeTex) {
+      try {
+        const cv = document.createElement('canvas');
+        cv.width = 128; cv.height = 128;
+        const g = cv.getContext('2d');
+        g.clearRect(0, 0, 128, 128);
+        g.beginPath();
+        g.moveTo(64, 12); g.lineTo(116, 108); g.lineTo(12, 108); g.closePath();
+        g.fillStyle = 'rgba(225, 29, 72, 0.94)'; g.fill();
+        g.lineWidth = 7; g.strokeStyle = '#fef08a'; g.stroke();
+        g.fillStyle = '#ffffff';
+        g.font = '900 66px system-ui, sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('!', 64, 74);
+        this._bossWarnBadgeTex = new THREE.CanvasTexture(cv);
+      } catch (_) {}
+    }
     while (this._aaaBossBeams.length < count) {
       const grp = new THREE.Group();
       grp.visible = false;
       const len = 36;
+      // v6.0.1: AAA Dashed Holographic Laser Sightline (0.36m crisp dashes, ZERO solid pink ribbon!)
+      const dashTex = this.vfx?._getDashedLaserTex?.() || null;
       const warnMat = new THREE.MeshBasicMaterial({
-        color: 0xf43f5e, transparent: true, opacity: 0,
+        map: dashTex, color: 0xff1e42, transparent: true, opacity: 0,
         side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
       });
-      const warnPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.95, len), warnMat);
+      const warnPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.36, len), warnMat);
       warnPlane.rotation.x = -Math.PI / 2;
       warnPlane.position.set(0, 0.24, len * 0.5);
       warnPlane.renderOrder = 22;
       grp.add(warnPlane);
+
+      // Pulsing Red "!" Danger Triangle right ahead of player's lane!
+      let warnSprite = null, warnSpriteMat = null;
+      if (this._bossWarnBadgeTex) {
+        warnSpriteMat = new THREE.SpriteMaterial({
+          map: this._bossWarnBadgeTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false
+        });
+        warnSprite = new THREE.Sprite(warnSpriteMat);
+        warnSprite.position.set(0, 1.85, 19.5);
+        warnSprite.scale.set(2.1, 2.1, 1);
+        warnSprite.renderOrder = 45;
+        grp.add(warnSprite);
+      }
 
       if (!this._bossLaserTex) {
         this._bossLaserTex = new THREE.TextureLoader().load('assets/vfx/vfx_plasma_flow.webp');
@@ -5493,7 +5571,7 @@ export class Game3D {
         map: this._bossLaserTex, color: 0xf97316, transparent: true, opacity: 0,
         side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
       });
-      const outerGeo = new THREE.CylinderGeometry(0.28, 0.36, len, 12, 1, true);
+      const outerGeo = new THREE.CylinderGeometry(0.24, 0.30, len, 12, 1, true);
       outerGeo.rotateX(Math.PI / 2);
       const outerMesh = new THREE.Mesh(outerGeo, outerMat);
       outerMesh.position.set(0, 1.05, len * 0.5);
@@ -5504,7 +5582,7 @@ export class Game3D {
         color: 0xffffff, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      const coreGeo = new THREE.CylinderGeometry(0.09, 0.12, len, 8, 1, true);
+      const coreGeo = new THREE.CylinderGeometry(0.08, 0.11, len, 8, 1, true);
       coreGeo.rotateX(Math.PI / 2);
       const coreMesh = new THREE.Mesh(coreGeo, coreMat);
       coreMesh.position.set(0, 1.05, len * 0.5);
@@ -5515,13 +5593,15 @@ export class Game3D {
         color: 0xfef08a, transparent: true, opacity: 0,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      const flareMesh = new THREE.Mesh(new THREE.SphereGeometry(0.68, 10, 10), flareMat);
-      flareMesh.position.set(0, 1.08, 0.2);
+      const flareMesh = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 10), flareMat);
+      flareMesh.position.set(0, 1.08, 0.25);
       flareMesh.renderOrder = 26;
       grp.add(flareMesh);
 
       this.scene.add(grp);
-      this._aaaBossBeams.push({ group: grp, warnMat, outerMat, coreMat, flareMat, outerMesh, coreMesh, flareMesh });
+      this._aaaBossBeams.push({
+        group: grp, warnMat, warnSprite, warnSpriteMat, outerMat, coreMat, flareMat, outerMesh, coreMesh, flareMesh
+      });
     }
     return this._aaaBossBeams;
   }
@@ -5594,24 +5674,29 @@ export class Game3D {
     const lanes = b.laserLanes || [];
     const tMs = performance.now();
 
-    if (b.laserState === 'warn') {
-      const pulse = 0.42 + Math.abs(Math.sin(tMs * 0.026)) * 0.50;
-      for (let i = 0; i < beams.length; i++) {
-        const bm = beams[i];
-        if (i < lanes.length) {
-          bm.group.visible = true;
-          bm.group.position.set(lanes[i].x, 0, bossZ);
-          bm.warnMat.color.setHex(warnHex);
-          bm.warnMat.opacity = pulse;
-          bm.outerMat.opacity = 0;
-          bm.coreMat.opacity = 0;
-          bm.flareMat.color.setHex(outerHex);
-          bm.flareMat.opacity = pulse * 0.55;
-          bm.flareMesh.scale.setScalar(0.55 + pulse * 0.45);
-        } else {
-          bm.group.visible = false;
+      if (b.laserState === 'warn') {
+        const pulse = 0.48 + Math.abs(Math.sin(tMs * 0.032)) * 0.50;
+        if (this.vfx?._dashedLaserTex) this.vfx._dashedLaserTex.offset.y -= 0.12;
+        for (let i = 0; i < beams.length; i++) {
+          const bm = beams[i];
+          if (i < lanes.length) {
+            bm.group.visible = true;
+            bm.group.position.set(lanes[i].x, 0, bossZ);
+            bm.warnMat.color.setHex(warnHex);
+            bm.warnMat.opacity = pulse;
+            if (bm.warnSpriteMat && bm.warnSprite) {
+              bm.warnSpriteMat.opacity = pulse;
+              bm.warnSprite.scale.setScalar(1.85 + pulse * 0.52);
+            }
+            bm.outerMat.opacity = 0;
+            bm.coreMat.opacity = 0;
+            bm.flareMat.color.setHex(outerHex);
+            bm.flareMat.opacity = pulse * 0.65;
+            bm.flareMesh.scale.setScalar(0.45 + pulse * 0.45);
+          } else {
+            bm.group.visible = false;
+          }
         }
-      }
       if (b.laserTimer <= 0) {
         b.laserState = 'fire';
         b.laserTimer = b.laserPattern === 'alternating_lanes' ? 0.92 : (b.enraged ? 1.45 : 1.25);
@@ -5621,10 +5706,11 @@ export class Game3D {
       return;
     }
 
-    if (b.laserState === 'fire') {
-      const shimmer = 0.90 + Math.sin(tMs * 0.06) * 0.16;
-      let playerHit = false;
-      for (let i = 0; i < beams.length; i++) {
+      if (b.laserState === 'fire') {
+        const shimmer = 0.90 + Math.sin(tMs * 0.06) * 0.16;
+        let playerHit = false;
+        for (let i = 0; i < beams.length; i++) {
+          if (beams[i].warnSpriteMat) beams[i].warnSpriteMat.opacity = 0;
         const bm = beams[i];
         if (i < lanes.length) {
           const ln = lanes[i];
@@ -5847,7 +5933,9 @@ export class Game3D {
           }
         }
       }
-      _emitSetFloat(this.px, 2.45, this.pz, isAr ? '\ud83d\udc51 \u0637\u0642\u0645 \u0623\u0648\u0645\u064a\u063a\u0627 4/4 (+8 \u062a\u0648\u0631\u0628\u0648)' : '\ud83d\udc51 OMEGA 4/4 (+8 TURBO)', '#facc15');
+      const setLblAr = pSet?.nameAr ? `\ud83d\udc51 ${pSet.nameAr} 4/4 (+8 \u062a\u0648\u0631\u0628\u0648)` : '\ud83d\udc51 \u062a\u0639\u0632\u064a\u0632 \u0627\u0644\u0637\u0642\u0645 4/4 (+8 \u062a\u0648\u0631\u0628\u0648)';
+      const setLblEn = pSet?.nameEn ? `\ud83d\udc51 ${pSet.nameEn} 4/4 (+8 NITRO)` : '\ud83d\udc51 SET 4/4 SURGE (+8 NITRO)';
+      _emitSetFloat(this.px, 2.45, this.pz, isAr ? setLblAr : setLblEn, '#facc15');
     }
     audio.playCombo(7);
   }

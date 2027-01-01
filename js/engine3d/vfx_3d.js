@@ -1061,7 +1061,119 @@ export class Vfx3D {
     this._debrisPool = this._buildDebrisPool();
     this._flashLight = this._initFlashLight();
     this._chargeOrbsPool = this._buildChargeGatherPool();
+    this._biomeEnemyPalette = { primary: 0xff1e56, accent: 0xfde047 };
+  }
+
+  // v6.0.1: Dynamic Biome-Contrasting Enemy Projectile Palette (fits environment + pops for instant dodging!)
+  setBiomeEnemyPalette(chapterNum = 1, sceneryType = 'desert') {
+    const ch = Math.max(1, Math.floor(Number(chapterNum) || 1));
+    const sc = String(sceneryType || '').toLowerCase();
+    if (sc === 'volcanic' || ch === 4 || ch === 13 || ch === 19) {
+      // Volcanic / Ignis lava (orange/red floor) -> Electric Cyan-Violet pops unmistakably!
+      this._biomeEnemyPalette = { primary: 0x22d3ee, accent: 0xe879f9 };
+    } else if (sc === 'neon_city' || ch === 3 || ch === 14 || ch === 18) {
+      // Dark Neon City (purple/blue) -> Radioactive Lime-Gold pops cleanly!
+      this._biomeEnemyPalette = { primary: 0xa3e635, accent: 0xfef08a };
+    } else if (sc === 'bridge' || sc === 'dam' || ch === 2 || ch === 9) {
+      // Steel-Blue Ocean Bridge -> Blazing Solar-Orange / Amber!
+      this._biomeEnemyPalette = { primary: 0xff6b00, accent: 0xfef08a };
+    } else if (sc === 'arctic' || ch === 5 || ch === 12) {
+      // Bright White/Ice Arctic -> Deep Ruby-Crimson!
+      this._biomeEnemyPalette = { primary: 0xe11d48, accent: 0xfacc15 };
+    } else if (sc === 'jungle' || ch === 8 || ch === 11) {
+      // Emerald Jungle -> Electric Magenta-Amber!
+      this._biomeEnemyPalette = { primary: 0xf43f5e, accent: 0xfde047 };
+    } else if (ch >= 21) {
+      // Act 5 Rift Sovereign -> Imperial Gold-Violet!
+      this._biomeEnemyPalette = { primary: 0xfacc15, accent: 0xc084fc };
+    } else if (ch >= 16) {
+      // Act 4 Orbital -> Plasma Rose-Cyan!
+      this._biomeEnemyPalette = { primary: 0xf43f5e, accent: 0x38bdf8 };
+    } else if (ch >= 6) {
+      // Act 2 Iron Legion -> Molten Amber-Red!
+      this._biomeEnemyPalette = { primary: 0xf97316, accent: 0xff1e56 };
+    } else {
+      // Ch 1 Desert Sand -> Electric Crimson-Magenta!
+      this._biomeEnemyPalette = { primary: 0xff1e56, accent: 0xfde047 };
     }
+  }
+
+  _getDashedLaserTex() {
+    if (this._dashedLaserTex) return this._dashedLaserTex;
+    try {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 256;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, 64, 256);
+      // 4 crisp holographic laser dashes with soft edges & bright core
+      for (let k = 0; k < 4; k++) {
+        const y0 = k * 64 + 8;
+        const grad = g.createLinearGradient(0, 0, 64, 0);
+        grad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+        grad.addColorStop(0.28, 'rgba(255,255,255,0.65)');
+        grad.addColorStop(0.50, 'rgba(255,255,255,1.0)');
+        grad.addColorStop(0.72, 'rgba(255,255,255,0.65)');
+        grad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+        g.fillStyle = grad;
+        g.fillRect(10, y0, 44, 34);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 5.5);
+      this._dashedLaserTex = tex;
+    } catch (_) {}
+    return this._dashedLaserTex;
+  }
+
+  _ensureSniperLanceMesh(slot) {
+    if (slot.sniperLanceGroup) return slot.sniperLanceGroup;
+    const g = new THREE.Group();
+    // 1) Razor-sharp metallic-emissive hyper-velocity spearhead pointing +Z (toward player)
+    const headGeo = new THREE.ConeGeometry(0.24, 1.65, 6);
+    headGeo.rotateX(Math.PI / 2);
+    const bodyGeo = new THREE.CylinderGeometry(0.14, 0.04, 2.5, 6);
+    bodyGeo.rotateX(Math.PI / 2);
+    const coreGeo = new THREE.CylinderGeometry(0.06, 0.02, 3.6, 6);
+    coreGeo.rotateX(Math.PI / 2);
+    const ringGeo1 = new THREE.TorusGeometry(0.38, 0.042, 6, 18);
+    const ringGeo2 = new THREE.TorusGeometry(0.58, 0.036, 6, 18);
+
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.94 });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 });
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a, transparent: true, opacity: 0.88,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+
+    const head = new THREE.Mesh(headGeo, outerMat);
+    head.position.z = 1.45;
+    const body = new THREE.Mesh(bodyGeo, outerMat);
+    body.position.z = -0.35;
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    core.position.z = 0.25;
+    const r1 = new THREE.Mesh(ringGeo1, ringMat);
+    r1.position.z = 0.45;
+    const r2 = new THREE.Mesh(ringGeo2, ringMat);
+    r2.position.z = -0.65;
+
+    // 2) Sleek soft-edged Mach streak tail (zero hard rectangular borders!)
+    const streakMat = new THREE.MeshBasicMaterial({
+      map: this._getDashedLaserTex(), color: 0xff007a, transparent: true, opacity: 0.82,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const streakGeo = new THREE.PlaneGeometry(0.55, 5.2);
+    streakGeo.rotateX(-Math.PI / 2);
+    const streak = new THREE.Mesh(streakGeo, streakMat);
+    streak.position.z = -2.85;
+
+    g.add(head, body, core, r1, r2, streak);
+    g.visible = false;
+    slot.mesh.add(g);
+    slot.sniperLanceGroup = g;
+    slot.sniperLanceMats = { outerMat, ringMat, streakMat };
+    return g;
+  }
 
   _buildOrbitalMissilePool() {
     const pool = [];
@@ -1096,20 +1208,24 @@ export class Vfx3D {
 
   _buildEnemyMortarPool() {
     const pool = [];
-    const shellGeo = new THREE.SphereGeometry(0.38, 10, 8);
-    const retRingGeo = new THREE.RingGeometry(1.55, 1.92, 24);
+    // v6.0.1: Faceted 3D molten volcanic boulder instead of flat smooth sphere!
+    const shellGeo = new THREE.IcosahedronGeometry(0.38, 1);
+    const retRingGeo = new THREE.RingGeometry(1.55, 1.88, 24);
     retRingGeo.rotateX(-Math.PI / 2);
-    const retFillGeo = new THREE.CircleGeometry(1.55, 24);
+    const retFillGeo = new THREE.CircleGeometry(1.52, 24);
     retFillGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 12; i++) {
-      const sMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      const sMat = new THREE.MeshStandardMaterial({
+        color: 0x3b1208, emissive: 0xff4d00, emissiveIntensity: 0.92,
+        roughness: 0.45, metalness: 0.35
+      });
       const shell = new THREE.Mesh(shellGeo, sMat);
       shell.visible = false;
       this.group.add(shell);
 
       const rGrp = new THREE.Group();
-      const rMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.85, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-      const fMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const rMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const fMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, transparent: true, opacity: 0.09, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
       const fMesh = new THREE.Mesh(retFillGeo, fMat);
       const innerRingGeo = new THREE.RingGeometry(1.38, 1.56, 24);
       innerRingGeo.rotateX(-Math.PI / 2);
@@ -1237,11 +1353,17 @@ export class Vfx3D {
     slot.active = true;
     slot.life = durationSec;
     slot.maxLife = Math.max(0.15, durationSec);
+    if (!slot._dashedTexApplied) {
+      slot._dashedTexApplied = true;
+      slot.mat.map = this._getDashedLaserTex();
+      slot.mat.needsUpdate = true;
+    }
     slot.mat.color.setHex(colorHex);
-    slot.mat.opacity = 0.65;
+    slot.mat.opacity = 0.78;
     const len = Math.max(6, Math.abs(zEnd - zStart));
-    slot.mesh.scale.set(width / 0.46, 1, len / 44);
-    slot.mesh.position.set(x, 0.09, (zStart + zEnd) * 0.5);
+    // Sleek 0.28m holographic dashed laser corridor (never a wide solid pink ribbon!)
+    slot.mesh.scale.set(Math.min(0.68, width / 0.72), 1, len / 44);
+    slot.mesh.position.set(x, 0.12, (zStart + zEnd) * 0.5);
     slot.mesh.visible = true;
     return slot;
   }
@@ -1342,35 +1464,13 @@ export class Vfx3D {
     slot.damage = damage;
     slot.colorHex = colorHex;
     slot.onImpact = onImpact;
-    // v6.0.0: Upgrade flat orange mortar sphere into high-contrast molten fireball (white core + dark outline + halo!)
-    if (!slot._v600MortarFx && slot.shell) {
-      slot._v600MortarFx = true;
-      try {
-        if (!this._mortarFlameTex) {
-          this._mortarFlameTex = new THREE.TextureLoader().load('assets/vfx/vfx_flame_streak.webp', undefined, undefined, () => {});
-          this._mortarFlameTex.colorSpace = THREE.SRGBColorSpace;
-        }
-        if (slot.sMat) {
-          slot.sMat.map = this._mortarFlameTex;
-          slot.sMat.needsUpdate = true;
-        }
-        const coreM = new THREE.Mesh(
-          new THREE.SphereGeometry(0.24, 10, 8),
-          new THREE.MeshBasicMaterial({ color: 0xfffde7, transparent: true, opacity: 0.95 })
-        );
-        const rimM = new THREE.Mesh(
-          new THREE.SphereGeometry(0.54, 12, 10),
-          new THREE.MeshBasicMaterial({ color: 0x1a0414, transparent: true, opacity: 0.72, side: THREE.BackSide })
-        );
-        const haloM = new THREE.Mesh(
-          new THREE.SphereGeometry(0.68, 12, 10),
-          new THREE.MeshBasicMaterial({ color: 0xff007a, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false })
-        );
-        slot.shell.add(coreM, rimM, haloM);
-      } catch (_) {}
+    // v6.0.1: Crisp 3D glowing volcanic boulder (NO giant floating pink bubbles!)
+    if (slot.sMat) {
+      if (slot.sMat.emissive) slot.sMat.emissive.setHex(colorHex === 0xf97316 ? 0xff4d00 : colorHex);
+      else slot.sMat.color.setHex(colorHex === 0xf97316 ? 0xff4d00 : colorHex);
     }
-    slot.sMat.color.setHex(colorHex === 0xf97316 ? 0xff4d00 : colorHex);
     slot.shell.position.set(sx, 2.0, sz);
+    slot.shell.rotation.set(Math.random() * 3, Math.random() * 3, 0);
     slot.shell.visible = true;
     slot.reticle.position.set(tx, 0.08, tz);
     slot.fMesh.scale.setScalar(0.1);
@@ -1959,31 +2059,50 @@ export class Vfx3D {
     }
   }
 
-  spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e, spriteKey = 'eproj_01_crimson_bolt', scale = 1.0, tintHex = null }) {
+  spawnEnemyOrb({ x, y, z, vx, vz, damage, colorHex = 0xf43f5e, spriteKey = 'eproj_01_crimson_bolt', scale = 1.0, tintHex = null, isSniperShot = false }) {
     const slot = this._enemyPool.find((p) => !p.active);
     if (!slot) return null;
     slot.active = true;
     slot.x = x; slot.y = y; slot.z = z;
     slot.vx = vx; slot.vz = vz;
     slot.prevX = x; slot.prevZ = z;
-    slot.damage = damage; slot.colorHex = colorHex;
+    slot.damage = damage;
     slot.spriteKey = spriteKey;
+    slot.isSniperShot = Boolean(isSniperShot);
 
-    const isOrb = spriteKey === 'eproj_04_plasma_orb' || spriteKey === 'eproj_09_magma_orb';
-    const isLaser = spriteKey === 'eproj_05_laser_needle';
-    const isMlrs = spriteKey === 'eproj_07_mlrs_salvo';
-    const isAcid = spriteKey === 'eproj_08_acid_glob';
-    const isMagma = spriteKey === 'eproj_09_magma_orb';
-    const isRift = spriteKey === 'eproj_10_rift_bolt';
-    const isCryo = spriteKey === 'eproj_06_cryo_spike';
-    // v5.9.8: LEGACY ENEMY SPHERES & OLD SPRITES PURGED 100% — Pure AAA 3D GLB + Beacon Pipeline!
-    slot.spin = isOrb ? 6.5 : 0;
-    slot.mesh.position.set(x, y, z);
-    slot.mesh.rotation.set(0, Math.atan2(-vx, -vz), 0);
+    // v6.0.1: Apply high-contrast biome-aware color so enemy projectiles NEVER blend into background & visually evolve per chapter!
+    const bPal = this._biomeEnemyPalette || { primary: 0xff1e56, accent: 0xfde047 };
+    const effectiveCol = isSniperShot ? (colorHex || 0xff0055) : (bPal.primary || tintHex || colorHex || 0xff1e56);
+    slot.colorHex = effectiveCol;
+
     if (slot.spriteMesh) slot.spriteMesh.visible = false;
     if (slot.orbFallback) slot.orbFallback.visible = false;
     if (slot.haloMesh) slot.haloMesh.visible = false;
     if (slot.darkRimMesh) slot.darkRimMesh.visible = false;
+    slot.mesh.position.set(x, y, z);
+
+    if (isSniperShot) {
+      // v6.0.1: Dedicated AAA 3D Hyper-Rail Sniper Lance (spearhead + white-hot core + Mach shock rings!)
+      if (slot.glbHolder) slot.glbHolder.visible = false;
+      if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
+      slot._usingGlb = false;
+      slot.spin = 0;
+      const lance = this._ensureSniperLanceMesh(slot);
+      if (slot.sniperLanceMats) {
+        slot.sniperLanceMats.outerMat.color.setHex(effectiveCol);
+        slot.sniperLanceMats.ringMat.color.setHex(bPal.accent || 0xfef08a);
+        slot.sniperLanceMats.streakMat.color.setHex(effectiveCol);
+      }
+      lance.scale.setScalar(Math.max(1.0, scale || 1.12));
+      lance.visible = true;
+      slot.mesh.rotation.set(0, Math.atan2(vx || 0, vz || 1), 0);
+      slot.mesh.visible = true;
+      return slot;
+    }
+
+    if (slot.sniperLanceGroup) slot.sniperLanceGroup.visible = false;
+    const isOrb = spriteKey === 'eproj_04_plasma_orb' || spriteKey === 'eproj_09_magma_orb';
+    slot.spin = isOrb ? 6.5 : 0;
 
     const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
     const _eSpec = getProjSpec(eGlbKey);
@@ -1991,7 +2110,7 @@ export class Vfx3D {
     const _eMult = _isOrb ? Math.max(0.92, Math.min(1.18, scale || 1.0)) : Math.max(0.92, Math.min(1.24, scale || 1.0));
     const eS = Math.max(_isOrb ? 1.04 : 1.18, Math.min(_isOrb ? 1.32 : 1.56, (_eSpec.cs || 1.12) * _eMult * 1.22));
     try {
-      applyProjGlbVisual(slot, eGlbKey, _eSpec.col || tintHex || colorHex || 0xe11d48, [eS, eS, eS], true);
+      applyProjGlbVisual(slot, eGlbKey, effectiveCol, [eS, eS, eS], true);
     } catch (_eErr) {
       console.warn('[Vfx3D] enemy applyProjGlbVisual guard:', _eErr?.message || _eErr);
     }

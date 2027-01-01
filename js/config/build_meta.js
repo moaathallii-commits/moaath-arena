@@ -1,8 +1,8 @@
 export const BUILD_META = Object.freeze({
-  versionName: '6.0.0',
-  versionCode: 600,
+  versionName: '6.0.1',
+  versionCode: 601,
   flavor: 'direct',
-  cacheTag: 'ie-v6.0.0-sniper-evo-b600',
+  cacheTag: 'ie-v6.0.1-aaa-boss-b601',
   engine: 'three-3d-v591-hotfix',
   builtAt: '2026-12-30T15:07:49.000Z'
 });
