@@ -204,13 +204,12 @@ export class Weather3D {
       else if (slot.x > px + 14) slot.x = px - 13.5;
 
       // v6.0.0: Keep the 4 road combat lanes & FPV windshield 100% clear of obstructing embers/spores/snow/sand!
-      const isMote = p.mode === 'embers' || p.mode === 'spores' || p.mode === 'snow';
+      // v6.0.4: Keep embers, spores, snow AND desert sand cleanly on outer roadside flanks (ZERO FPV windshield triangles!)
+      const isMote = p.mode === 'embers' || p.mode === 'spores' || p.mode === 'snow' || p.mode === 'sand';
       let drawX = slot.x;
       let drawY = slot.y;
-      if (isMote && Math.abs(drawX) < 6.4 && drawY < 6.6) {
-        drawX = (drawX >= 0 ? 1 : -1) * (6.6 + (Math.abs(drawX) % 4.5));
-      } else if (p.mode === 'sand' && slot.z > pz - 6 && Math.abs(drawX - px) < 3.6 && drawY < 3.2) {
-        drawY = 3.4 + (i % 5) * 0.6;
+      if (isMote && Math.abs(drawX) < 6.5 && drawY < 6.6) {
+        drawX = (drawX >= 0 ? 1 : -1) * (6.7 + (Math.abs(drawX) % 4.5));
       }
 
       slot.mesh.position.set(drawX, drawY, slot.z);

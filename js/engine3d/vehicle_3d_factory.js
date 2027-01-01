@@ -1817,10 +1817,65 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
       w.position.set(wx, 0.30, wz); fallback.add(w);
     }
   } else if (typeKey === 'barrier') {
-    const blk = new THREE.Mesh(SHARED.barrierBlk, SHARED.concreteMat);
-    blk.position.y = 0.42; blk.castShadow = true; fallback.add(blk);
-    const st = new THREE.Mesh(SHARED.barrierStripe, SHARED.orangeBasic);
-    st.position.y = 0.62; fallback.add(st);
+    // v6.0.4: Sculpted AAA Armored Tactical Energy Barricade (angled bunker base + twin stanchions + crimson energy rails!)
+    const bDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b, metalness: 0.78, roughness: 0.34, envMapIntensity: 0.9
+    });
+    const bTrimMat = new THREE.MeshStandardMaterial({
+      color: 0x475569, metalness: 0.82, roughness: 0.28
+    });
+    const bLaserMat = new THREE.MeshBasicMaterial({
+      color: 0xf43f5e, transparent: true, opacity: 0.82,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const bWarnMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    bDarkMat.userData.disposable = true;
+    bTrimMat.userData.disposable = true;
+    bLaserMat.userData.disposable = true;
+    bWarnMat.userData.disposable = true;
+
+    // Angled heavy armor base
+    const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.36, 0.82), bDarkMat);
+    baseMesh.geometry.userData.disposable = true;
+    baseMesh.position.set(0, 0.18, 0);
+    baseMesh.castShadow = true;
+    fallback.add(baseMesh);
+
+    const slopeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.24, 0.56), bTrimMat);
+    slopeMesh.geometry.userData.disposable = true;
+    slopeMesh.position.set(0, 0.44, 0);
+    fallback.add(slopeMesh);
+
+    // Twin armored emitter stanchions on left & right ends
+    for (const sx of [-0.94, 0.94]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.05, 0.44), bDarkMat);
+      post.geometry.userData.disposable = true;
+      post.position.set(sx, 0.54, 0);
+      post.castShadow = true;
+      fallback.add(post);
+
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.10, 0.48), bWarnMat);
+      cap.geometry.userData.disposable = true;
+      cap.position.set(sx, 1.08, 0);
+      fallback.add(cap);
+    }
+
+    // Twin glowing crimson plasma barrier rails + translucent energy shield pane
+    for (const ly of [0.68, 0.94]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.08, 0.08), bLaserMat);
+      rail.geometry.userData.disposable = true;
+      rail.position.set(0, ly, 0);
+      fallback.add(rail);
+    }
+    const fieldMat = new THREE.MeshBasicMaterial({
+      color: 0xf43f5e, transparent: true, opacity: 0.22,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    fieldMat.userData.disposable = true;
+    const fieldPane = new THREE.Mesh(new THREE.PlaneGeometry(1.72, 0.52), fieldMat);
+    fieldPane.geometry.userData.disposable = true;
+    fieldPane.position.set(0, 0.80, 0);
+    fallback.add(fieldPane);
   } else {
     // AAA Sculpted Civilian Traffic Sedan (distinct front/rear windows, warm headlights, crimson brake lights & silver rims!)
     const mat = SHARED.civMats[Math.floor(Math.random() * SHARED.civMats.length)];

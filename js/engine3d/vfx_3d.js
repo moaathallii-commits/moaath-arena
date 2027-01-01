@@ -1061,7 +1061,126 @@ export class Vfx3D {
     this._debrisPool = this._buildDebrisPool();
     this._flashLight = this._initFlashLight();
     this._chargeOrbsPool = this._buildChargeGatherPool();
-    this._biomeEnemyPalette = { primary: 0xff1e56, accent: 0xfde047, chapter: 1, subTier: 1 };
+    this._biomeEnemyPalette = { primary: 0xff1e56, accent: 0xfde047, chapter: 1, subTier: 1, act: 1 };
+    this._v604EnemyTexCache = Object.create(null);
+    this._preloadV604EnemyTextures();
+  }
+
+  _preloadV604EnemyTextures() {
+    const baseDir = 'assets/sprites/enemy_projectiles_v604/';
+    const keys = [
+      'eproj_fx_01_raider_bolt', 'eproj_fx_02_iron_siege', 'eproj_fx_03_cyber_laser',
+      'eproj_fx_04_orbital_ion', 'eproj_fx_05_rift_crescent', 'eproj_fx_06_magma_comet',
+      'eproj_fx_07_cryo_shard', 'eproj_fx_08_sniper_lance', 'eproj_fx_dark_contrast',
+      'eproj_fx_evo_sub2_wake', 'eproj_fx_evo_sub3_crescent',
+      'eproj_fx_evo_sub4_streamers', 'eproj_fx_evo_sub5_crown'
+    ];
+    const loader = new THREE.TextureLoader();
+    for (const k of keys) {
+      if (this._v604EnemyTexCache[k]) continue;
+      const tex = loader.load(baseDir + k + '.webp', undefined, undefined, () => {});
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.generateMipmaps = true;
+      this._v604EnemyTexCache[k] = tex;
+    }
+  }
+
+  _getV604EnemyTex(key) {
+    if (!this._v604EnemyTexCache) this._v604EnemyTexCache = Object.create(null);
+    if (!this._v604EnemyTexCache[key]) this._preloadV604EnemyTextures();
+    return this._v604EnemyTexCache[key] || null;
+  }
+
+  _ensureV604TransparentRig(slot) {
+    if (slot.v604SpriteGroup) return slot.v604SpriteGroup;
+    if (!this._v604PlaneGeo) {
+      const geo = new THREE.PlaneGeometry(1.75, 2.05);
+      geo.rotateX(-Math.PI / 2 + 0.24);
+      this._v604PlaneGeo = geo;
+    }
+    const geo = this._v604PlaneGeo;
+    const grp = new THREE.Group();
+
+    const darkMat = new THREE.MeshBasicMaterial({
+      map: this._getV604EnemyTex('eproj_fx_dark_contrast'),
+      color: 0xffffff, transparent: true, opacity: 0.72,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    const darkMesh = new THREE.Mesh(geo, darkMat);
+    darkMesh.position.y = -0.06;
+    darkMesh.scale.set(1.16, 1, 1.16);
+    darkMesh.renderOrder = 14;
+
+    const sub2Mat = new THREE.MeshBasicMaterial({
+      map: this._getV604EnemyTex('eproj_fx_evo_sub2_wake'),
+      color: 0xff1e56, transparent: true, opacity: 0.80,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const sub2Mesh = new THREE.Mesh(geo, sub2Mat);
+    sub2Mesh.position.set(0, -0.03, -0.14);
+    sub2Mesh.scale.set(1.12, 1, 1.16);
+    sub2Mesh.renderOrder = 15;
+
+    const sub3Mat = new THREE.MeshBasicMaterial({
+      map: this._getV604EnemyTex('eproj_fx_evo_sub3_crescent'),
+      color: 0xfde047, transparent: true, opacity: 0.84,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const sub3Mesh = new THREE.Mesh(geo, sub3Mat);
+    sub3Mesh.position.y = -0.02;
+    sub3Mesh.scale.set(1.14, 1, 1.14);
+    sub3Mesh.renderOrder = 15;
+
+    const sub4Mat = new THREE.MeshBasicMaterial({
+      map: this._getV604EnemyTex('eproj_fx_evo_sub4_streamers'),
+      color: 0xff1e56, transparent: true, opacity: 0.82,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const sub4Mesh = new THREE.Mesh(geo, sub4Mat);
+    sub4Mesh.position.set(0, -0.01, -0.06);
+    sub4Mesh.scale.set(1.18, 1, 1.18);
+    sub4Mesh.renderOrder = 15;
+
+    const mainMat = new THREE.MeshBasicMaterial({
+      map: this._getV604EnemyTex('eproj_fx_01_raider_bolt'),
+      color: 0xff1e56, transparent: true, opacity: 0.96,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    const mainMesh = new THREE.Mesh(geo, mainMat);
+    mainMesh.position.y = 0.0;
+    mainMesh.renderOrder = 16;
+
+    const coreMat = new THREE.MeshBasicMaterial({
+      map: this._getV604EnemyTex('eproj_fx_01_raider_bolt'),
+      color: 0xffffff, transparent: true, opacity: 0.68,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const coreMesh = new THREE.Mesh(geo, coreMat);
+    coreMesh.position.y = 0.02;
+    coreMesh.scale.set(0.76, 1, 0.78);
+    coreMesh.renderOrder = 17;
+
+    const sub5Mat = new THREE.MeshBasicMaterial({
+      map: this._getV604EnemyTex('eproj_fx_evo_sub5_crown'),
+      color: 0xfde047, transparent: true, opacity: 0.86,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const sub5Mesh = new THREE.Mesh(geo, sub5Mat);
+    sub5Mesh.position.y = 0.03;
+    sub5Mesh.scale.set(1.24, 1, 1.24);
+    sub5Mesh.renderOrder = 18;
+
+    grp.add(darkMesh, sub2Mesh, sub3Mesh, sub4Mesh, mainMesh, coreMesh, sub5Mesh);
+    grp.visible = false;
+    slot.mesh.add(grp);
+    slot.v604SpriteGroup = grp;
+    slot.v604Parts = {
+      darkMesh, darkMat, sub2Mesh, sub2Mat, sub3Mesh, sub3Mat,
+      sub4Mesh, sub4Mat, mainMesh, mainMat, coreMesh, coreMat, sub5Mesh, sub5Mat
+    };
+    return grp;
   }
 
   // v6.0.2: Dynamic Biome-Contrasting Enemy Palette + 25-Chapter Per-Chapter Visual Evolution (subTier 1..5 inside each 5-Ch Act!)
@@ -1099,6 +1218,7 @@ export class Vfx3D {
     }
     this._biomeEnemyPalette.chapter = ch;
     this._biomeEnemyPalette.subTier = subTier;
+    this._biomeEnemyPalette.act = Math.max(1, Math.min(5, Math.ceil(ch / 5)));
   }
 
   // v6.0.2: Sculpted 3D AAA Warheads replacing flat red cards (eproj_01/05/08/10) & pink spheres (eproj_04)
@@ -2173,103 +2293,110 @@ export class Vfx3D {
     slot.spriteKey = spriteKey;
     slot.isSniperShot = Boolean(isSniperShot);
 
-    // v6.0.1: Apply high-contrast biome-aware color so enemy projectiles NEVER blend into background & visually evolve per chapter!
-    const bPal = this._biomeEnemyPalette || { primary: 0xff1e56, accent: 0xfde047 };
-    const effectiveCol = isSniperShot ? (colorHex || 0xff0055) : (bPal.primary || tintHex || colorHex || 0xff1e56);
-    slot.colorHex = effectiveCol;
+    const bPal = this._biomeEnemyPalette || { primary: 0xff1e56, accent: 0xfde047, chapter: 1, subTier: 1, act: 1 };
+    const subTier = bPal.subTier || 1;
+    const actNum = bPal.act || Math.max(1, Math.min(5, Math.ceil((bPal.chapter || 1) / 5)));
+    const primaryCol = isSniperShot ? (colorHex || 0xff0055) : (bPal.primary || tintHex || colorHex || 0xff1e56);
+    const accentCol = bPal.accent || 0xfde047;
+    slot.colorHex = primaryCol;
 
     if (slot.spriteMesh) slot.spriteMesh.visible = false;
     if (slot.orbFallback) slot.orbFallback.visible = false;
     if (slot.haloMesh) slot.haloMesh.visible = false;
     if (slot.darkRimMesh) slot.darkRimMesh.visible = false;
+    if (slot.sculptedEnemyGroup) slot.sculptedEnemyGroup.visible = false;
+    if (slot.enemyChEvoGroup) slot.enemyChEvoGroup.visible = false;
+    if (slot.sniperLanceGroup) slot.sniperLanceGroup.visible = false;
     slot.mesh.position.set(x, y, z);
 
-    if (isSniperShot) {
-      // v6.0.1: Dedicated AAA 3D Hyper-Rail Sniper Lance (spearhead + white-hot core + Mach shock rings!)
-      if (slot.glbHolder) slot.glbHolder.visible = false;
-      if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
-      if (slot.sculptedEnemyGroup) slot.sculptedEnemyGroup.visible = false;
-      if (slot.enemyChEvoGroup) slot.enemyChEvoGroup.visible = false;
-      slot._usingGlb = false;
+    const rig = this._ensureV604TransparentRig(slot);
+    const P = slot.v604Parts;
+
+    const is3dRocket = !isSniperShot && (spriteKey === 'eproj_02_heli_rocket' || spriteKey === 'eproj_07_mlrs_salvo');
+    if (is3dRocket) {
       slot.spin = 0;
-      const lance = this._ensureSniperLanceMesh(slot);
-      if (slot.sniperLanceMats) {
-        slot.sniperLanceMats.outerMat.color.setHex(effectiveCol);
-        slot.sniperLanceMats.ringMat.color.setHex(bPal.accent || 0xfef08a);
-        slot.sniperLanceMats.streakMat.color.setHex(effectiveCol);
+      const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
+      const _eSpec = getProjSpec(eGlbKey);
+      const tierBoost = 1.0 + (subTier - 1) * 0.032;
+      const eS = Math.max(1.14, Math.min(1.52, (_eSpec.cs || 1.12) * Math.max(0.92, Math.min(1.24, (scale || 1.0) * tierBoost)) * 1.18));
+      try {
+        applyProjGlbVisual(slot, eGlbKey, primaryCol, [eS, eS, eS], true);
+      } catch (_eErr) {
+        console.warn('[Vfx3D] enemy rocket GLB guard:', _eErr?.message || _eErr);
       }
-      lance.scale.setScalar(Math.max(1.0, scale || 1.12));
-      lance.visible = true;
-      slot.mesh.rotation.set(0, Math.atan2(vx || 0, vz || 1), 0);
+      P.darkMesh.visible = true;
+      P.mainMesh.visible = false;
+      P.coreMesh.visible = false;
+      P.sub2Mat.color.setHex(primaryCol);
+      P.sub3Mat.color.setHex(accentCol);
+      P.sub4Mat.color.setHex(primaryCol);
+      P.sub5Mat.color.setHex(accentCol);
+      P.sub2Mesh.visible = true;
+      P.sub3Mesh.visible = subTier >= 3;
+      P.sub4Mesh.visible = subTier >= 4;
+      P.sub5Mesh.visible = subTier >= 5;
+      rig.rotation.y = Math.PI;
+      rig.scale.setScalar(Math.max(0.88, Math.min(1.25, (scale || 1.0) * 0.96)));
+      rig.visible = true;
+      slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
       slot.mesh.visible = true;
       return slot;
     }
 
-    if (slot.sniperLanceGroup) slot.sniperLanceGroup.visible = false;
-    const subTier = bPal.subTier || 1;
-    const accentCol = bPal.accent || 0xfde047;
-    const SCULPTED_3D_KEYS = new Set([
-      'eproj_01_crimson_bolt', 'eproj_04_plasma_orb', 'eproj_05_laser_needle',
-      'eproj_08_acid_glob', 'eproj_10_rift_bolt'
-    ]);
+    if (slot.glbHolder) slot.glbHolder.visible = false;
+    if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
+    slot._usingGlb = false;
+    slot.spin = 0;
 
-    this._ensureSculptedEnemyMesh(slot);
-    const evoGrp = slot.enemyChEvoGroup;
-    const evoP = slot.enemyChEvoParts;
+    const ACT_BASE_KEYS = [
+      'eproj_fx_01_raider_bolt',
+      'eproj_fx_02_iron_siege',
+      'eproj_fx_03_cyber_laser',
+      'eproj_fx_04_orbital_ion',
+      'eproj_fx_05_rift_crescent'
+    ];
+    let fxKey = ACT_BASE_KEYS[actNum - 1] || 'eproj_fx_01_raider_bolt';
+    if (isSniperShot) fxKey = 'eproj_fx_08_sniper_lance';
+    else if (spriteKey === 'eproj_09_magma_orb') fxKey = 'eproj_fx_06_magma_comet';
+    else if (spriteKey === 'eproj_06_cryo_spike') fxKey = 'eproj_fx_07_cryo_shard';
+    else if (spriteKey === 'eproj_05_laser_needle') fxKey = 'eproj_fx_03_cyber_laser';
+    else if (spriteKey === 'eproj_10_rift_bolt') fxKey = 'eproj_fx_05_rift_crescent';
+    else if (spriteKey === 'eproj_03_heavy_shell' && actNum === 1) fxKey = 'eproj_fx_02_iron_siege';
 
-    if (SCULPTED_3D_KEYS.has(spriteKey)) {
-      // v6.0.2: Render razor-sharp 3D sculpted warhead (ZERO flat red cards, ZERO smooth pink spheres!)
-      if (slot.glbHolder) slot.glbHolder.visible = false;
-      if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
-      slot._usingGlb = false;
-
-      const sp = slot.sculptedEnemyParts;
-      sp.bodyMat.emissive.setHex(effectiveCol);
-      sp.bodyMat.emissiveIntensity = 0.85 + subTier * 0.08;
-      sp.accentMat.color.setHex(accentCol);
-
-      const isNeedle = spriteKey === 'eproj_05_laser_needle';
-      const isCrystal = spriteKey === 'eproj_04_plasma_orb' || spriteKey === 'eproj_08_acid_glob';
-      sp.boltSub.visible = !isNeedle && !isCrystal;
-      sp.needleSub.visible = isNeedle;
-      sp.orbSub.visible = isCrystal;
-
-      const tierScale = 1.0 + (subTier - 1) * 0.045;
-      slot.sculptedEnemyGroup.scale.setScalar(Math.max(0.95, Math.min(1.38, (scale || 1.0) * tierScale)));
-      slot.sculptedEnemyGroup.visible = true;
-      slot.spin = isCrystal ? 7.0 : (isNeedle ? 0 : 4.5);
-      slot.mesh.rotation.set(0, Math.atan2(vx || 0, vz || 1), 0);
-    } else {
-      // Real sculpted 3D GLB warheads (heli rockets, heavy shells, cryo spikes, MLRS, volcanic magma orbs)
-      if (slot.sculptedEnemyGroup) slot.sculptedEnemyGroup.visible = false;
-      const isOrb = spriteKey === 'eproj_09_magma_orb';
-      slot.spin = isOrb ? 6.5 : 0;
-
-      const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
-      const _eSpec = getProjSpec(eGlbKey);
-      const _isOrb = _eSpec.m === 'sphere';
-      const tierBoost = 1.0 + (subTier - 1) * 0.035;
-      const _eMult = _isOrb ? Math.max(0.92, Math.min(1.22, (scale || 1.0) * tierBoost)) : Math.max(0.92, Math.min(1.28, (scale || 1.0) * tierBoost));
-      const eS = Math.max(_isOrb ? 1.04 : 1.18, Math.min(_isOrb ? 1.38 : 1.62, (_eSpec.cs || 1.12) * _eMult * 1.22));
-      try {
-        applyProjGlbVisual(slot, eGlbKey, effectiveCol, [eS, eS, eS], true);
-      } catch (_eErr) {
-        console.warn('[Vfx3D] enemy applyProjGlbVisual guard:', _eErr?.message || _eErr);
-      }
-      slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
+    const baseTex = this._getV604EnemyTex(fxKey);
+    if (P.mainMat.map !== baseTex) {
+      P.mainMat.map = baseTex;
+      P.mainMat.needsUpdate = true;
+    }
+    if (P.coreMat.map !== baseTex) {
+      P.coreMat.map = baseTex;
+      P.coreMat.needsUpdate = true;
     }
 
-    // v6.0.2: 5-Tier Per-Chapter Visual Upgrade Rings on Enemy Projectiles (Ch 1->5, 6->10, 11->15, 16->20, 21->25!)
-    if (evoGrp && evoP) {
-      evoGrp.visible = subTier >= 2;
-      evoP.evoMat1.color.setHex(accentCol);
-      evoP.evoMat2.color.setHex(effectiveCol);
-      evoP.r1.visible = subTier >= 2;
-      evoP.r2.visible = subTier >= 3;
-      evoP.crown.visible = subTier >= 5;
-      evoGrp.scale.setScalar(0.88 + subTier * 0.045);
-    }
+    P.darkMesh.visible = true;
+    P.mainMesh.visible = true;
+    P.coreMesh.visible = true;
+    P.mainMat.color.setHex(primaryCol);
+    P.coreMat.color.setHex(0xffffff);
+    P.coreMat.opacity = isSniperShot ? 0.88 : (0.62 + subTier * 0.04);
 
+    P.sub2Mat.color.setHex(primaryCol);
+    P.sub3Mat.color.setHex(accentCol);
+    P.sub4Mat.color.setHex(primaryCol);
+    P.sub5Mat.color.setHex(accentCol);
+    P.sub2Mesh.visible = !isSniperShot && subTier >= 2;
+    P.sub3Mesh.visible = !isSniperShot && subTier >= 3;
+    P.sub4Mesh.visible = !isSniperShot && subTier >= 4;
+    P.sub5Mesh.visible = !isSniperShot && subTier >= 5;
+
+    const baseSc = isSniperShot
+      ? Math.max(1.38, (scale || 1.18) * 1.48)
+      : Math.max(0.86, Math.min(1.42, (scale || 1.0) * (0.94 + (subTier - 1) * 0.045)));
+    rig.rotation.y = 0;
+    rig.scale.set(baseSc, 1, isSniperShot ? baseSc * 1.38 : baseSc);
+    rig.visible = true;
+
+    slot.mesh.rotation.set(0, Math.atan2(vx || 0, vz || 1), 0);
     slot.mesh.visible = true;
     return slot;
   }

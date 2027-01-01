@@ -178,26 +178,10 @@ export class BiomeAtmosphere3D {
   }
 
   _initLightShafts() {
+    // v6.0.4: Disabled distracting tilted yellow translucent panels crossing the Armored Tunnel & highway!
     this.shaftGroup = new THREE.Group();
-    const shaftGeo = new THREE.PlaneGeometry(3.4, 24);
-    this.shaftMat = new THREE.MeshBasicMaterial({
-      color: 0xfef08a,
-      transparent: true,
-      opacity: 0.09,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
+    this.shaftMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0, depthWrite: false });
     this.shaftMeshes = [];
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(shaftGeo, this.shaftMat);
-      const side = i % 2 === 0 ? -1 : 1;
-      m.position.set(side * 4.4, 8.2, -12 - i * 24);
-      m.rotation.z = side * 0.36;
-      m.rotation.y = side * 0.28;
-      this.shaftGroup.add(m);
-      this.shaftMeshes.push(m);
-    }
     this.shaftGroup.visible = false;
     this.group.add(this.shaftGroup);
   }
@@ -267,7 +251,7 @@ export class BiomeAtmosphere3D {
       sceneryType === 'tunnel' || sceneryType === 'reactor' || sceneryType === 'sky_bridge' || chapterNum === 22
     );
     this.shaftsActive = showShafts;
-    this.shaftGroup.visible = showShafts;
+    this.shaftGroup.visible = false;
     if (showShafts) {
       this.shaftMat.color.setHex(sceneryType === 'reactor' ? 0x4ade80 : (chapterNum === 22 ? 0xf87171 : 0xfef08a));
       this.shaftMat.opacity = sceneryType === 'tunnel' ? 0.11 : 0.08;
