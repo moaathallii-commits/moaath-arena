@@ -1633,7 +1633,7 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
     }
   } else if (typeKey === 'ally_rescue') {
     // v3.9.10: Crisp White & Emerald Armored Rescue Ambulance (lightbar + medical cross!)
-    const ambBodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.45, roughness: 0.28, emissive: 0x064e3b, emissiveIntensity: 0.12 });
+    const ambBodyMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, metalness: 0.52, roughness: 0.34, emissive: 0x064e3b, emissiveIntensity: 0.08 });
     const ambStripeMat = new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.55, roughness: 0.25, emissive: 0x10b981, emissiveIntensity: 0.42 });
     const ambCrossMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
     ambBodyMat.userData.disposable = true;
@@ -1675,10 +1675,10 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
       const r = new THREE.Mesh(SHARED.rimGeo, SHARED.chromeMat);
       r.scale.setScalar(0.76); r.position.set(wx, 0.28, wz); fallback.add(r);
     }
-    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false });
     beaconMat.userData.disposable = true;
     const beaconRing = new THREE.Mesh(SHARED.shieldRing, beaconMat);
-    beaconRing.scale.setScalar(1.52);
+    beaconRing.scale.setScalar(1.22);
     beaconRing.position.set(0, 0.14, 0);
     root.add(beaconRing);
     root.userData.rescueRing = beaconRing;
@@ -1875,26 +1875,10 @@ export function buildEnemyRig3D(typeKey, variantCfg = null) {
         baseY: 0,
         rotY: 0,
         onAttached: ({ clone }) => {
-          // v6.0.1: Distinct Per-Chapter Armor Trim & Emissive Glow on GLB Enemies (Ch 2..25) — ZERO HP/DMG changes!
-          const chTint = variantCfg?.chArmorTint || null;
-          const chEm = variantCfg?.chEmissive || null;
+          // v6.0.2: Preserve 100% original PBR materials on all enemy GLBs (new 3D models every 5 chapters, visual proj evo every chapter!)
           clone.traverse((ch) => {
             if (ch.isMesh && ch.material) {
               ch.userData._ieEnemyGlbMesh = true;
-              if (chTint || chEm) {
-                const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
-                const nextMats = mats.map((m) => {
-                  const cm = m.clone();
-                  cm.userData.disposable = true;
-                  if (chTint && cm.color) cm.color.lerp(new THREE.Color(chTint), 0.28);
-                  if (chEm && 'emissive' in cm && cm.emissive) {
-                    cm.emissive.setHex(chEm);
-                    cm.emissiveIntensity = Math.max(cm.emissiveIntensity || 0, 0.16);
-                  }
-                  return cm;
-                });
-                ch.material = Array.isArray(ch.material) ? nextMats : nextMats[0];
-              }
             }
           });
         }

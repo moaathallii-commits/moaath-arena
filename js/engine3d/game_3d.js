@@ -1204,7 +1204,8 @@ export class Game3D {
     this.raidBossId = rbCfg.id;
     this.stage = Math.max(1, rbCfg.tier * 7);
     const arenaCh = rbCfg.arenaChapter || 14;
-    this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(arenaCh), chapter: arenaCh, hpScale: 1.0 + (rbCfg.tier - 1) * 0.65, bossId: rbCfg.id };
+    // v6.0.2: Proper Raid Boss durability so Raid #1 (Ignis) requires real upgrades instead of Lv.1 CP 605!
+    this.chapterCfg = { ...IE_REGISTRY.getChapterSafe(arenaCh), chapter: arenaCh, hpScale: 1.75 + (rbCfg.tier - 1) * 0.95, bossId: rbCfg.id };
     this.isConvoyStage = false;
 
     const eqPre = { ...(playerState?.equipped || {}) };
@@ -2176,14 +2177,10 @@ export class Game3D {
           speedMult: eliteDef.speedMult
         }
       : baseVar;
-    // v6.0.1: Attach distinct Per-Chapter Armor Tint so Ch 1, 2, 3, 4, 5 enemies look visibly upgraded every chapter!
-    const chStyleNow = CHAPTER_VISUAL_EVO_25[Math.max(1, Math.min(25, chNum))] || CHAPTER_VISUAL_EVO_25[1];
-    const enrichedVar = (chNum > 1 && actualType !== 'civilian' && actualType !== 'ally_rescue' && actualType !== 'mine')
-      ? { ...(variantCfg || {}), chArmorTint: chStyleNow.accent, chEmissive: chStyleNow.glow }
-      : variantCfg;
-    const rig = buildEnemyRig3D(actualType, enrichedVar);
+    // v6.0.2: Pure PBR enemy models (full new 3D models every 5 chapters; visual projectile evolution every chapter!)
+    const rig = buildEnemyRig3D(actualType, variantCfg);
     const chEvoSpec = applyChapterEnemyVisualEvo(rig, chNum, actualType, THREE);
-    if (actualType === 'sniper') attachSniperRigFx(rig, enrichedVar, THREE);
+    if (actualType === 'sniper') attachSniperRigFx(rig, variantCfg, THREE);
     rig.root.position.set(x, 0, zOffset);
     this.entityGroup.add(rig.root);
 
@@ -2200,15 +2197,17 @@ export class Game3D {
     if (isRescue) this._lastRescueAt = performance.now();
 
     const effFires = Boolean(spec.fires || variantCfg?.fires);
-    const effFireRate = variantCfg?.fireRate || spec.fireRate || 2.2;
+    // v6.0.2: Progressive fire cadence & lethal damage curve from Ch 2+ (Ch 1 remains smooth & fair!)
+    const chCadenceBoost = this.runMode === 'campaign' ? (1 + Math.min(0.42, Math.max(0, chNum - 1) * 0.055)) : 1.0;
+    const effFireRate = Math.max(0.95, (variantCfg?.fireRate || spec.fireRate || 2.2) / chCadenceBoost);
     const effSpeed = spec.speed * (variantCfg?.speedMult || 1.0);
+    const chDmgBoost = 1 + Math.min(1.65, Math.max(0, chNum - 1) * 0.24);
     const dmgScale = this.isPrologue ? 0.5
       : (this.runMode === 'endless'
-        ? (1.08 + (this.meters / 2500) * 0.42)
+        ? (1.15 + (this.meters / 2500) * 0.48)
         : (this.runMode === 'raid'
-          ? (1.15 + Math.max(0, (RAID_BOSS_MAP.get(this.raidBossId)?.tier || 1) - 1) * 0.42)
-        // v5.9.9: Harsh tactical 2-6 hits-to-die scaling across Book 1 (Ch 1..25) & scalable to 5 Books!
-        : (1.65 + (chNum - 1) * 1.05 + Math.pow(Math.max(0, chNum - 1), 1.35) * 0.085 + (sub - 1) * 0.14)));
+          ? (1.35 + Math.max(0, (RAID_BOSS_MAP.get(this.raidBossId)?.tier || 1) - 1) * 0.50)
+          : (1.65 + (chNum - 1) * 1.15 + Math.pow(Math.max(0, chNum - 1), 1.38) * 0.10 + (sub - 1) * 0.18) * chDmgBoost));
     const diffDmgM = this.runMode === 'campaign' ? (this.diffCfg?.dmgMult || 1.0) : 1.0;
     const scaledDmg = Math.round(spec.dmg * dmgScale * diffDmgM * (eliteDef ? (eliteDef.dmgMult || 1.35) : 1.0));
 
@@ -4999,7 +4998,7 @@ export class Game3D {
         : (this.runMode === 'endless'
           ? (1.15 + this.endlessBossKills * 0.45)
         // v5.9.9: Boss heavy hits kill in 2-3 hits, regular bolts in 3-4 hits!
-        : (2.10 + Math.max(0, (this.chapterCfg?.chapter || 1) - 1) * 1.35 + Math.pow(Math.max(0, (this.chapterCfg?.chapter || 1) - 1), 1.35) * 0.105))));
+        : ((2.10 + Math.max(0, (this.chapterCfg?.chapter || 1) - 1) * 1.55 + Math.pow(Math.max(0, (this.chapterCfg?.chapter || 1) - 1), 1.38) * 0.125) * (1 + Math.min(1.5, Math.max(0, (this.chapterCfg?.chapter || 1) - 1) * 0.20))))));
 
     if (b.specialBannerTimer > 0) b.specialBannerTimer = Math.max(0, b.specialBannerTimer - dt);
 
@@ -5384,7 +5383,8 @@ export class Game3D {
         } else {
           // dense_fan with elemental color-tinted plasma/magma/acid
           const fan = b.enraged ? [-0.44, -0.22, 0, 0.22, 0.44] : [-0.26, 0, 0.26];
-          const sprUse = b.enraged ? 'eproj_04_plasma_orb' : cp.phase2Sprite;
+            // v6.0.2: Keep boss signature magma/acid/heavy 3D warhead even when enraged!
+            const sprUse = cp.phase2Sprite || 'eproj_09_magma_orb';
           for (const ang of fan) {
             this.vfx.spawnEnemyOrb({
               x: b.x, y: 1.6, z: b.z + 2.5,
@@ -6412,25 +6412,27 @@ export class Game3D {
           ctx.stroke();
           ctx.setLineDash([]);
         }
-        ctx.beginPath();
-        ctx.arc(sx, sy, 22, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(6, 10, 20, 0.78)';
-        ctx.lineWidth = 5;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(sx, sy, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.06, rPct));
-        ctx.strokeStyle = '#4ade80';
-        ctx.lineWidth = 4.5;
-        ctx.lineCap = 'round';
-        ctx.stroke();
-        ctx.font = '900 10px Cairo, system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#86efac';
-        ctx.strokeStyle = 'rgba(0,0,0,0.9)';
-        ctx.lineWidth = 2.5;
-        const rLbl = rPct > 0.05 ? `${Math.round(rPct * 100)}%` : t('allyRescueLbl');
-        ctx.strokeText(rLbl, sx, sy - 27);
-        ctx.fillText(rLbl, sx, sy - 27);
+      // v6.0.2: Lift rescue ring cleanly ABOVE the ambulance (sy - 28) so the 3D ambulance is never hidden behind a circle!
+      const ry = sy - 28;
+      ctx.beginPath();
+      ctx.arc(sx, ry, 16, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(6, 10, 20, 0.82)';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sx, ry, 16, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.08, rPct));
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 4.0;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      ctx.font = '900 10px Cairo, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#86efac';
+      ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+      ctx.lineWidth = 2.5;
+      const rLbl = rPct > 0.05 ? `${Math.round(rPct * 100)}%` : t('allyRescueLbl');
+      ctx.strokeText(rLbl, sx, ry - 20);
+      ctx.fillText(rLbl, sx, ry - 20);
         ctx.restore();
       }
 

@@ -476,13 +476,13 @@ export function resolveOverchargeKey(car) {
 export function resolveEnemyProjectileKey(sourceId, enraged = false) {
   if (sourceId === 'car') return 'eproj_01_crimson_bolt';
   if (sourceId === 'heli' || sourceId === 'boss_02_twin_heli' || sourceId === 'boss_06_heavy_gunship') {
-    return enraged ? 'eproj_04_plasma_orb' : 'eproj_02_heli_rocket';
+    return 'eproj_02_heli_rocket';
   }
   if (sourceId === 'truck' || sourceId === 'mortar_truck' || sourceId === 'boss_01_juggernaut' || sourceId === 'boss_05_drill_rig' || sourceId === 'boss_08_hydro_tank' || sourceId === 'boss_09_scrap_rig') {
-    return enraged ? 'eproj_04_plasma_orb' : 'eproj_03_heavy_shell';
+    return 'eproj_03_heavy_shell';
   }
   if (sourceId === 'boss_03_laser_crawler' || sourceId === 'boss_10_isotope_carrier' || sourceId === 'boss_11_sky_mothership' || sourceId === 'boss_13_omega_dreadnought') {
-    return enraged ? 'eproj_04_plasma_orb' : 'eproj_05_laser_needle';
+    return 'eproj_05_laser_needle';
   }
   if (sourceId === 'boss_04_cryo_plow') return 'eproj_06_cryo_spike';
   if (sourceId === 'raid_boss_01_ignis' || sourceId === 'boss_12_molten_walker') {
@@ -1061,12 +1061,13 @@ export class Vfx3D {
     this._debrisPool = this._buildDebrisPool();
     this._flashLight = this._initFlashLight();
     this._chargeOrbsPool = this._buildChargeGatherPool();
-    this._biomeEnemyPalette = { primary: 0xff1e56, accent: 0xfde047 };
+    this._biomeEnemyPalette = { primary: 0xff1e56, accent: 0xfde047, chapter: 1, subTier: 1 };
   }
 
-  // v6.0.1: Dynamic Biome-Contrasting Enemy Projectile Palette (fits environment + pops for instant dodging!)
+  // v6.0.2: Dynamic Biome-Contrasting Enemy Palette + 25-Chapter Per-Chapter Visual Evolution (subTier 1..5 inside each 5-Ch Act!)
   setBiomeEnemyPalette(chapterNum = 1, sceneryType = 'desert') {
-    const ch = Math.max(1, Math.floor(Number(chapterNum) || 1));
+    const ch = Math.max(1, Math.min(25, Math.floor(Number(chapterNum) || 1)));
+    const subTier = ((ch - 1) % 5) + 1; // 1..5 progressive visual upgrade inside EVERY 5-chapter Act!
     const sc = String(sceneryType || '').toLowerCase();
     if (sc === 'volcanic' || ch === 4 || ch === 13 || ch === 19) {
       // Volcanic / Ignis lava (orange/red floor) -> Electric Cyan-Violet pops unmistakably!
@@ -1096,6 +1097,88 @@ export class Vfx3D {
       // Ch 1 Desert Sand -> Electric Crimson-Magenta!
       this._biomeEnemyPalette = { primary: 0xff1e56, accent: 0xfde047 };
     }
+    this._biomeEnemyPalette.chapter = ch;
+    this._biomeEnemyPalette.subTier = subTier;
+  }
+
+  // v6.0.2: Sculpted 3D AAA Warheads replacing flat red cards (eproj_01/05/08/10) & pink spheres (eproj_04)
+  // PLUS 5-Tier Per-Chapter Visual Upgrade Rings/Auras for ALL enemy projectiles (Ch 1..25)!
+  _ensureSculptedEnemyMesh(slot) {
+    if (slot.sculptedEnemyGroup) return slot.sculptedEnemyGroup;
+    if (!this._sculptedEnemyGeos) {
+      const boltHead = new THREE.ConeGeometry(0.20, 1.05, 6);
+      boltHead.rotateX(Math.PI / 2);
+      const boltTail = new THREE.ConeGeometry(0.16, 0.72, 6);
+      boltTail.rotateX(-Math.PI / 2);
+      const finGeo = new THREE.BoxGeometry(0.56, 0.05, 0.44);
+      const needleGeo = new THREE.CylinderGeometry(0.055, 0.13, 2.05, 6);
+      needleGeo.rotateX(Math.PI / 2);
+      const crystalGeo = new THREE.OctahedronGeometry(0.34, 0);
+      const coreGeo = new THREE.SphereGeometry(0.16, 8, 8);
+      const ringGeo1 = new THREE.TorusGeometry(0.36, 0.048, 6, 18);
+      const ringGeo2 = new THREE.TorusGeometry(0.50, 0.036, 6, 18);
+      const crownGeo = new THREE.TorusGeometry(0.62, 0.042, 6, 20);
+      crownGeo.rotateX(Math.PI / 2);
+      this._sculptedEnemyGeos = { boltHead, boltTail, finGeo, needleGeo, crystalGeo, coreGeo, ringGeo1, ringGeo2, crownGeo };
+    }
+    const G = this._sculptedEnemyGeos;
+    const grp = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b, emissive: 0xff1e56, emissiveIntensity: 0.92,
+      metalness: 0.72, roughness: 0.22
+    });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
+    const accentMat = new THREE.MeshBasicMaterial({
+      color: 0xfde047, transparent: true, opacity: 0.88,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+
+    // Sub-style A: Diamond Plasma Bolt / Bio-Pod / Rift Spear
+    const boltSub = new THREE.Group();
+    const bh = new THREE.Mesh(G.boltHead, bodyMat); bh.position.z = 0.48;
+    const bt = new THREE.Mesh(G.boltTail, bodyMat); bt.position.z = -0.34;
+    const bf = new THREE.Mesh(G.finGeo, accentMat); bf.position.z = -0.15;
+    const bc = new THREE.Mesh(G.coreGeo, coreMat); bc.position.z = 0.14;
+    boltSub.add(bh, bt, bf, bc);
+
+    // Sub-style B: Razor Laser Needle (Boss 3 / Cyber)
+    const needleSub = new THREE.Group();
+    const nm = new THREE.Mesh(G.needleGeo, bodyMat);
+    const nc = new THREE.Mesh(G.needleGeo, coreMat); nc.scale.set(0.45, 0.45, 1.08);
+    needleSub.add(nm, nc);
+
+    // Sub-style C: Faceted Energy Crystal Orb (replaces pink ping-pong ball!)
+    const orbSub = new THREE.Group();
+    const om = new THREE.Mesh(G.crystalGeo, bodyMat);
+    const oc = new THREE.Mesh(G.coreGeo, coreMat); oc.scale.setScalar(1.15);
+    orbSub.add(om, oc);
+
+    grp.add(boltSub, needleSub, orbSub);
+    grp.visible = false;
+    slot.mesh.add(grp);
+    slot.sculptedEnemyGroup = grp;
+    slot.sculptedEnemyParts = { boltSub, needleSub, orbSub, bodyMat, accentMat };
+
+    // Per-Chapter Visual Upgrade Aura Group (attached to slot.mesh so BOTH sculpted & 3D GLB rockets evolve Ch 1..25!)
+    const evoGrp = new THREE.Group();
+    const evoMat1 = new THREE.MeshBasicMaterial({
+      color: 0xfde047, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const evoMat2 = new THREE.MeshBasicMaterial({
+      color: 0xff1e56, transparent: true, opacity: 0.78,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const r1 = new THREE.Mesh(G.ringGeo1, evoMat1);
+    const r2 = new THREE.Mesh(G.ringGeo2, evoMat2);
+    r2.rotation.y = Math.PI / 2;
+    const crown = new THREE.Mesh(G.crownGeo, evoMat1);
+    evoGrp.add(r1, r2, crown);
+    evoGrp.visible = false;
+    slot.mesh.add(evoGrp);
+    slot.enemyChEvoGroup = evoGrp;
+    slot.enemyChEvoParts = { r1, r2, crown, evoMat1, evoMat2 };
+    return grp;
   }
 
   _getDashedLaserTex() {
@@ -2085,6 +2168,8 @@ export class Vfx3D {
       // v6.0.1: Dedicated AAA 3D Hyper-Rail Sniper Lance (spearhead + white-hot core + Mach shock rings!)
       if (slot.glbHolder) slot.glbHolder.visible = false;
       if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
+      if (slot.sculptedEnemyGroup) slot.sculptedEnemyGroup.visible = false;
+      if (slot.enemyChEvoGroup) slot.enemyChEvoGroup.visible = false;
       slot._usingGlb = false;
       slot.spin = 0;
       const lance = this._ensureSniperLanceMesh(slot);
@@ -2101,20 +2186,70 @@ export class Vfx3D {
     }
 
     if (slot.sniperLanceGroup) slot.sniperLanceGroup.visible = false;
-    const isOrb = spriteKey === 'eproj_04_plasma_orb' || spriteKey === 'eproj_09_magma_orb';
-    slot.spin = isOrb ? 6.5 : 0;
+    const subTier = bPal.subTier || 1;
+    const accentCol = bPal.accent || 0xfde047;
+    const SCULPTED_3D_KEYS = new Set([
+      'eproj_01_crimson_bolt', 'eproj_04_plasma_orb', 'eproj_05_laser_needle',
+      'eproj_08_acid_glob', 'eproj_10_rift_bolt'
+    ]);
 
-    const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
-    const _eSpec = getProjSpec(eGlbKey);
-    const _isOrb = _eSpec.m === 'sphere';
-    const _eMult = _isOrb ? Math.max(0.92, Math.min(1.18, scale || 1.0)) : Math.max(0.92, Math.min(1.24, scale || 1.0));
-    const eS = Math.max(_isOrb ? 1.04 : 1.18, Math.min(_isOrb ? 1.32 : 1.56, (_eSpec.cs || 1.12) * _eMult * 1.22));
-    try {
-      applyProjGlbVisual(slot, eGlbKey, effectiveCol, [eS, eS, eS], true);
-    } catch (_eErr) {
-      console.warn('[Vfx3D] enemy applyProjGlbVisual guard:', _eErr?.message || _eErr);
+    this._ensureSculptedEnemyMesh(slot);
+    const evoGrp = slot.enemyChEvoGroup;
+    const evoP = slot.enemyChEvoParts;
+
+    if (SCULPTED_3D_KEYS.has(spriteKey)) {
+      // v6.0.2: Render razor-sharp 3D sculpted warhead (ZERO flat red cards, ZERO smooth pink spheres!)
+      if (slot.glbHolder) slot.glbHolder.visible = false;
+      if (slot._glbEvoRig) slot._glbEvoRig.visible = false;
+      slot._usingGlb = false;
+
+      const sp = slot.sculptedEnemyParts;
+      sp.bodyMat.emissive.setHex(effectiveCol);
+      sp.bodyMat.emissiveIntensity = 0.85 + subTier * 0.08;
+      sp.accentMat.color.setHex(accentCol);
+
+      const isNeedle = spriteKey === 'eproj_05_laser_needle';
+      const isCrystal = spriteKey === 'eproj_04_plasma_orb' || spriteKey === 'eproj_08_acid_glob';
+      sp.boltSub.visible = !isNeedle && !isCrystal;
+      sp.needleSub.visible = isNeedle;
+      sp.orbSub.visible = isCrystal;
+
+      const tierScale = 1.0 + (subTier - 1) * 0.045;
+      slot.sculptedEnemyGroup.scale.setScalar(Math.max(0.95, Math.min(1.38, (scale || 1.0) * tierScale)));
+      slot.sculptedEnemyGroup.visible = true;
+      slot.spin = isCrystal ? 7.0 : (isNeedle ? 0 : 4.5);
+      slot.mesh.rotation.set(0, Math.atan2(vx || 0, vz || 1), 0);
+    } else {
+      // Real sculpted 3D GLB warheads (heli rockets, heavy shells, cryo spikes, MLRS, volcanic magma orbs)
+      if (slot.sculptedEnemyGroup) slot.sculptedEnemyGroup.visible = false;
+      const isOrb = spriteKey === 'eproj_09_magma_orb';
+      slot.spin = isOrb ? 6.5 : 0;
+
+      const eGlbKey = resolveEnemyProjGlbKey(spriteKey);
+      const _eSpec = getProjSpec(eGlbKey);
+      const _isOrb = _eSpec.m === 'sphere';
+      const tierBoost = 1.0 + (subTier - 1) * 0.035;
+      const _eMult = _isOrb ? Math.max(0.92, Math.min(1.22, (scale || 1.0) * tierBoost)) : Math.max(0.92, Math.min(1.28, (scale || 1.0) * tierBoost));
+      const eS = Math.max(_isOrb ? 1.04 : 1.18, Math.min(_isOrb ? 1.38 : 1.62, (_eSpec.cs || 1.12) * _eMult * 1.22));
+      try {
+        applyProjGlbVisual(slot, eGlbKey, effectiveCol, [eS, eS, eS], true);
+      } catch (_eErr) {
+        console.warn('[Vfx3D] enemy applyProjGlbVisual guard:', _eErr?.message || _eErr);
+      }
+      slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
     }
-    slot.mesh.rotation.set(0, Math.atan2(-(vx || 0), -(vz || 1)), 0);
+
+    // v6.0.2: 5-Tier Per-Chapter Visual Upgrade Rings on Enemy Projectiles (Ch 1->5, 6->10, 11->15, 16->20, 21->25!)
+    if (evoGrp && evoP) {
+      evoGrp.visible = subTier >= 2 || spriteKey === 'eproj_04_plasma_orb';
+      evoP.evoMat1.color.setHex(accentCol);
+      evoP.evoMat2.color.setHex(effectiveCol);
+      evoP.r1.visible = subTier >= 2 || spriteKey === 'eproj_04_plasma_orb';
+      evoP.r2.visible = subTier >= 4 || spriteKey === 'eproj_04_plasma_orb';
+      evoP.crown.visible = subTier >= 5;
+      evoGrp.scale.setScalar(0.86 + subTier * 0.06);
+    }
+
     slot.mesh.visible = true;
     return slot;
   }

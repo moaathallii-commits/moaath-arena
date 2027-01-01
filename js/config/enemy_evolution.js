@@ -214,63 +214,8 @@ export function applyChapterEnemyVisualEvo(rig, chapterNum = 1, typeKey = 'car',
   if (!rig?.root || !THREE) return null;
   if (typeKey === 'civilian' || typeKey === 'ally_rescue' || typeKey === 'mine') return null;
   const ch = Math.max(1, Math.min(25, Math.floor(Number(chapterNum) || 1)));
-  const spec = CHAPTER_VISUAL_EVO_25[ch] || CHAPTER_VISUAL_EVO_25[1];
-  if (ch === 1) return spec;
-
-  if (!_chEvoGeos) {
-    const ring = new THREE.RingGeometry(0.95, 1.24, 24);
-    ring.rotateX(-Math.PI / 2);
-    const fin = new THREE.BoxGeometry(0.14, 0.24, 1.45);
-    const crest = new THREE.TorusGeometry(0.55, 0.055, 8, 20);
-    crest.rotateX(Math.PI / 2);
-    _chEvoGeos = { ring, fin, crest };
-  }
-
-  const evoGrp = new THREE.Group();
-  const isBig = typeKey === 'truck' || typeKey === 'mlrs_truck' || typeKey === 'mortar_truck' || typeKey === 'shield_carrier' || typeKey === 'sniper';
-  const isAir = typeKey === 'heli' || typeKey === 'suicide_drone';
-  const sc = isBig ? 1.22 : (typeKey === 'bike' ? 0.72 : 1.0);
-
-  const auraMat = new THREE.MeshBasicMaterial({
-    color: spec.glow, transparent: true, opacity: Math.min(0.48, 0.22 + spec.tier * 0.06),
-    side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
-  });
-  auraMat.userData.disposable = true;
-  const auraMesh = new THREE.Mesh(_chEvoGeos.ring, auraMat);
-  auraMesh.position.set(0, isAir ? 1.85 : 0.08, 0);
-  auraMesh.scale.setScalar(sc * (1.0 + spec.tier * 0.05));
-  evoGrp.add(auraMesh);
-
-  if (spec.tier >= 2 || spec.act >= 2) {
-    const bladeMat = new THREE.MeshBasicMaterial({
-      color: spec.accent, transparent: true, opacity: 0.74,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    });
-    bladeMat.userData.disposable = true;
-    const xOff = (isBig ? 1.18 : (typeKey === 'bike' ? 0.56 : 0.96));
-    const yOff = isAir ? 2.15 : (isBig ? 0.65 : 0.44);
-    for (const s of [-1, 1]) {
-      const f = new THREE.Mesh(_chEvoGeos.fin, bladeMat);
-      f.position.set(s * xOff, yOff, 0.15);
-      f.scale.set(1, 0.8 + spec.act * 0.12, 0.85 + spec.tier * 0.10);
-      evoGrp.add(f);
-    }
-  }
-
-  if (spec.tier >= 3 || spec.act >= 4) {
-    const crestMat = new THREE.MeshBasicMaterial({
-      color: spec.act >= 5 ? 0xfef08a : spec.glow, transparent: true, opacity: 0.80,
-      blending: THREE.AdditiveBlending, depthWrite: false
-    });
-    crestMat.userData.disposable = true;
-    const crest = new THREE.Mesh(_chEvoGeos.crest, crestMat);
-    crest.position.set(0, isAir ? 2.95 : (isBig ? 1.85 : 1.35), 0.1);
-    crest.scale.setScalar(sc * 0.90);
-    evoGrp.add(crest);
-  }
-
-  rig.root.add(evoGrp);
-  return spec;
+  // v6.0.2: Return Act movement style cleanly without plastering neon boxes/rings onto enemy 3D chassis!
+  return CHAPTER_VISUAL_EVO_25[ch] || CHAPTER_VISUAL_EVO_25[1];
 }
 
 // ============================================================================
