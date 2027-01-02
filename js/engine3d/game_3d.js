@@ -2245,7 +2245,7 @@ export class Game3D {
       sniperCharge: 0,
       sniperChargeDur: variantCfg?.chargeSec || 4.05,
       sniperCool: 0.55,
-      sniperAnchorZ: -35.5 - Math.random() * 3.0,
+      sniperAnchorZ: -52.0 - Math.random() * 4.0,
       sniperLockX: x,
       sniperLocked: false,
       sniperLockCuePlayed: false,
@@ -2756,12 +2756,11 @@ export class Game3D {
 
   // v6.0.7: Subway Surfers Road Coin Director — 10% Start (0-35%) | 30% Mid (35-90%) | 60% Victory Runway!
   // ============================================================================
-  // v6.0.12: 8 Biome-Themed Lethal Lane Strikes + Cascading Warning Arrows (vvv)
-  // Clean single-block implementation (zero duplicate methods, safe retry reset!)
+  // v6.0.13: 8 Horizon-Rushing Biome Lane Strikes + Cascading Warning Arrows (vvv)
+  // Strikes launch from the horizon (z = -92) straight down the lane at the car!
   // ============================================================================
   _getBiomeStrikeStyle(forcedIdx = null) {
     const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage || 1) / 7);
-    // High-contrast hazard dye palette (6 vivid colors)
     const dyePalette = [0xef4444, 0xf97316, 0xd946ef, 0xfacc15, 0x22c55e, 0xec4899];
     const randDye = dyePalette[Math.floor(Math.random() * dyePalette.length)];
     const styles = [
@@ -2786,18 +2785,16 @@ export class Game3D {
   }
 
   _getChevronArrowTex() {
-    if (this._v612ChevronTex) return this._v612ChevronTex;
+    if (this._v613ChevronTex) return this._v613ChevronTex;
     const c = document.createElement('canvas');
     c.width = 128; c.height = 256;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 128, 256);
 
-    // Thin glowing lane border rails
     ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
     ctx.fillRect(4, 0, 6, 256);
     ctx.fillRect(118, 0, 6, 256);
 
-    // Crisp bright chevron arrows pointing toward player (vvv)
     ctx.fillStyle = '#ffffff';
     for (let y = 12; y < 256; y += 64) {
       ctx.beginPath();
@@ -2815,12 +2812,12 @@ export class Game3D {
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1, 14);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this._v612ChevronTex = tex;
+    this._v613ChevronTex = tex;
     return tex;
   }
 
   _getLaneStrikeWarnTex() {
-    if (this._v612WarnTex) return this._v612WarnTex;
+    if (this._v613WarnTex) return this._v613WarnTex;
     const c = document.createElement('canvas');
     c.width = 128; c.height = 128;
     const ctx = c.getContext('2d');
@@ -2839,17 +2836,17 @@ export class Game3D {
     ctx.fillText('!', 64, 78);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this._v612WarnTex = tex;
+    this._v613WarnTex = tex;
     return tex;
   }
 
   _getBiomeStrikeSpriteTex(fileKey) {
-    if (!this._v612StrikeTexMap) this._v612StrikeTexMap = {};
-    if (this._v612StrikeTexMap[fileKey]) return this._v612StrikeTexMap[fileKey];
+    if (!this._v613StrikeTexMap) this._v613StrikeTexMap = {};
+    if (this._v613StrikeTexMap[fileKey]) return this._v613StrikeTexMap[fileKey];
     const loader = new THREE.TextureLoader();
     const tex = loader.load(`assets/biome_strikes/${fileKey}.png`);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this._v612StrikeTexMap[fileKey] = tex;
+    this._v613StrikeTexMap[fileKey] = tex;
     return tex;
   }
 
@@ -2859,20 +2856,23 @@ export class Game3D {
     const stripGeo = new THREE.PlaneGeometry(2.38, 96);
     stripGeo.rotateX(-Math.PI / 2);
 
-    // 3D Cross-Quad for downward environmental strike sprite (visible in 3rd-person & FPV!)
-    const crossQuadGeo = new THREE.BufferGeometry();
-    const w = 4.6, h = 15.0;
+    // Horizon-Rushing 3D Cross-Quad oriented along Z-axis!
+    // Nose (v=0) is at z=+9.0 pointing directly at the player; tail (v=1) is at z=-9.0 toward the horizon!
+    const rushGeo = new THREE.BufferGeometry();
+    const hw = 2.6, hl = 9.0, yMid = 1.85, hy = 2.4;
     const vertices = new Float32Array([
-      -w/2, 0, 0,   w/2, 0, 0,  -w/2, h, 0,   w/2, h, 0,
-       0, 0, -w/2,  0, 0, w/2,   0, h, -w/2,  0, h, w/2
+      // Horizontal plane (slightly pitched up toward tail for dramatic 3rd-person visibility!)
+      -hw, yMid - 0.35, +hl,   hw, yMid - 0.35, +hl,   -hw, yMid + 0.95, -hl,   hw, yMid + 0.95, -hl,
+      // Vertical fin plane (gives full 3D volume from side angles & FPV!)
+        0, yMid - hy*0.55, +hl,  0, yMid + hy*0.85, +hl,  0, yMid - hy*0.35, -hl,  0, yMid + hy*1.15, -hl
     ]);
     const uvs = new Float32Array([
       0, 0,  1, 0,  0, 1,  1, 1,
       0, 0,  1, 0,  0, 1,  1, 1
     ]);
-    crossQuadGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-    crossQuadGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    crossQuadGeo.setIndex([0, 1, 2, 2, 1, 3,  4, 5, 6, 6, 5, 7]);
+    rushGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    rushGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    rushGeo.setIndex([0, 1, 2, 2, 1, 3,  4, 5, 6, 6, 5, 7]);
 
     const baseArrowTex = this._getChevronArrowTex();
     const warnTex = this._getLaneStrikeWarnTex();
@@ -2881,7 +2881,6 @@ export class Game3D {
       const grp = new THREE.Group();
       grp.visible = false;
 
-      // Clone texture per slot so each lane scrolls smoothly and independently
       const slotArrowTex = baseArrowTex.clone();
       slotArrowTex.needsUpdate = true;
 
@@ -2897,8 +2896,8 @@ export class Game3D {
         color: 0xf97316, transparent: true, opacity: 0.0,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
-      const strikeMesh = new THREE.Mesh(crossQuadGeo, strikeMat);
-      strikeMesh.position.set(0, 0, 0);
+      const strikeMesh = new THREE.Mesh(rushGeo, strikeMat);
+      strikeMesh.position.set(0, 0, -92);
       strikeMesh.visible = false;
       strikeMesh.renderOrder = 26;
 
@@ -2914,7 +2913,8 @@ export class Game3D {
       this.pickupGroup.add(grp);
       this._laneStrikePool.push({
         inUse: false, grp, strip, stripMat, slotArrowTex, strikeMesh, strikeMat, warnSprite, spMat,
-        laneX: 0, phase: 'idle', timer: 0, delay: 0, hitDone: false, style: null, uvOffset: 0
+        laneX: 0, phase: 'idle', timer: 0, delay: 0, hitDone: false, style: null,
+        uvOffset: 0, strikeZ: -92, nextTrailZ: -80
       });
     }
     return this._laneStrikePool;
@@ -2940,10 +2940,12 @@ export class Game3D {
     slot.laneX = laneX;
     slot.delay = Math.max(0, delaySec);
     slot.phase = delaySec > 0 ? 'queued' : 'telegraph';
-    slot.timer = 1.45;
+    slot.timer = 1.35;
     slot.hitDone = false;
     slot.style = style;
     slot.uvOffset = 0;
+    slot.strikeZ = -92;
+    slot.nextTrailZ = -80;
 
     slot.grp.position.set(laneX, 0, 0);
     slot.stripMat.color.setHex(style.warnHex);
@@ -2953,6 +2955,7 @@ export class Game3D {
 
     slot.strip.visible = true;
     slot.strikeMesh.visible = false;
+    slot.strikeMesh.position.set(0, 0, -92);
     slot.warnSprite.visible = true;
     slot.grp.visible = (delaySec <= 0);
 
@@ -2988,49 +2991,60 @@ export class Game3D {
 
       if (s.phase === 'telegraph') {
         s.timer -= dt;
-        // Flowing chevron warning arrows toward the player (vvv)
-        s.uvOffset = (s.uvOffset || 0) + dt * 5.2;
+        s.uvOffset = (s.uvOffset || 0) + dt * 5.6;
         if (s.slotArrowTex) s.slotArrowTex.offset.y = s.uvOffset;
 
-        const pulse = 0.5 + 0.5 * Math.sin((1.45 - s.timer) * 24.0);
+        const pulse = 0.5 + 0.5 * Math.sin((1.35 - s.timer) * 24.0);
         s.stripMat.opacity = 0.45 + pulse * 0.48;
         const sc = 2.15 + pulse * 0.55;
         s.warnSprite.scale.set(sc, sc, 1);
         s.warnSprite.position.z = (this.pz || 8.5) - 10.5;
 
         if (s.timer <= 0) {
-          s.phase = 'impact';
-          s.timer = 0.50;
+          // LAUNCH FROM HORIZON! Rockets straight down the lane toward the player!
+          s.phase = 'rush';
+          s.strikeZ = -92;
+          s.nextTrailZ = -80;
           s.warnSprite.visible = false;
           s.strikeMesh.visible = true;
-          s.strikeMesh.position.set(0, 14.0, (this.pz || 8.5) - 6.0);
+          s.strikeMesh.position.set(0, 0, s.strikeZ);
           s.strikeMat.opacity = 1.0;
-          s.stripMat.opacity = 0.92;
-          this.shakeMs = Math.max(this.shakeMs || 0, 280);
-          this.shakeStrength = Math.max(this.shakeStrength || 1, 1.55);
-          haptics.heavy?.();
-
-          const bCol = s.style?.beamHex || 0xf97316;
-          for (let bz = (this.pz || 8.5) + 2; bz >= -48; bz -= 11) {
-            this.vfx?.spawnExplosion?.(s.laneX, 1.1, bz, true, bCol);
-          }
+          s.stripMat.opacity = 0.85;
+          haptics.medium?.();
         }
-      } else if (s.phase === 'impact') {
-        s.timer -= dt;
-        const k = Math.max(0, s.timer / 0.50);
-        s.strikeMesh.position.y = Math.max(0, (k - 0.15) * 16.0);
-        s.strikeMat.opacity = Math.min(1.0, k * 1.4);
-        s.stripMat.opacity = k * 0.78;
+      } else if (s.phase === 'rush') {
+        const speed = 152.0; // Fast, thrilling horizon-to-player rush (~0.75s across full highway!)
+        s.strikeZ += speed * dt;
+        s.strikeMesh.position.set(0, 0, s.strikeZ);
+        s.uvOffset = (s.uvOffset || 0) + dt * 9.0;
+        if (s.slotArrowTex) s.slotArrowTex.offset.y = s.uvOffset;
 
-        // INSTANT KILL if player is caught inside the struck lane!
-        if (!s.hitDone && k > 0.22 && Math.abs((this.px || 0) - s.laneX) < 1.18) {
+        // Spawn fiery/elemental trail explosions as it tears down the lane!
+        const bCol = s.style?.beamHex || 0xf97316;
+        while (s.strikeZ >= s.nextTrailZ && s.nextTrailZ <= (this.pz || 8.5) + 6) {
+          this.vfx?.spawnExplosion?.(s.laneX, 1.1, s.nextTrailZ, false, bCol);
+          s.nextTrailZ += 12.0;
+        }
+
+        // Camera shake as it roars past the player!
+        const pz = this.pz || 8.5;
+        if (Math.abs(s.strikeZ - pz) < 10.0) {
+          this.shakeMs = Math.max(this.shakeMs || 0, 220);
+          this.shakeStrength = Math.max(this.shakeStrength || 1, 1.4);
+        }
+
+        // INSTANT KILL right when the oncoming strike hits the player's car!
+        if (!s.hitDone && Math.abs(s.strikeZ - pz) < 5.5 && Math.abs((this.px || 0) - s.laneX) < 1.18) {
           if ((this.invulnTimer || 0) <= 0 && !this.cmdTransform?.active) {
             s.hitDone = true;
+            this.vfx?.spawnExplosion?.(s.laneX, 1.5, pz, true, bCol);
+            haptics.heavy?.();
             this._takePlayerDamage(999999, false);
           }
         }
 
-        if (s.timer <= 0) {
+        // Fade out cleanly after passing behind the player
+        if (s.strikeZ > pz + 16) {
           s.inUse = false;
           s.phase = 'idle';
           s.grp.visible = false;
@@ -4974,7 +4988,7 @@ export class Game3D {
 
       if (e.sniper) {
         // v6.0.0: Long-Range Tactical Sniper — ALWAYS holds maximum safe sniping distance (z = -42..-46)!
-        const desiredZ = Math.min(-34.0, e.sniperAnchorZ - (this.nitroActive ? 3.0 : 0));
+        const desiredZ = Math.min(-50.0, e.sniperAnchorZ - (this.nitroActive ? 4.0 : 0));
         if (e.z < desiredZ - 0.6) {
           e.z += Math.max(18, e.speed * 1.65) * (e.slowFactor || 1.0) * eDt;
         } else {
