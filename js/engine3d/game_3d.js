@@ -731,6 +731,10 @@ export class Game3D {
     this.victoryCelebTimer = 0;
     this.victoryCelebFxCd = 0;
     this._victoryAnnounced = false;
+    this._roadCoinsStartSpawned = 0;
+    this._roadCoinsMidSpawned = 0;
+    this._roadCoinCd = 1.4;
+    this._victoryRunwaySpawned = false;
     this.dronePulseCd = 3.2;
     this.droneTargetRef = null;
     this.droneRepairBeamTimer = 0;
@@ -2025,7 +2029,7 @@ export class Game3D {
     if (this.runMode === 'raid') return 45;
     const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage) / STAGES_PER_CHAPTER);
     const dMult = this.diffCfg?.coinMult || 1.0;
-    return Math.round((22 + ch * 14) * dMult);
+    return Math.round((18 + ch * 11) * dMult);
   }
   _getInFlightCoinValue() {
     let sum = 0;
@@ -2662,26 +2666,114 @@ export class Game3D {
     if (rig.sweepWarnMat) rig.sweepWarnMat.color.setHex(combatProf.projCol);
   }
 
-  _spawnCoinFountain3D(x, z, totalValue = 2) {
-    const remBudget = this._getRemainingCoinBudget(true);
-    if (remBudget <= 0) return;
-    totalValue = Math.min(remBudget, Math.max(1, Math.round(totalValue || 1)));
-    const pieces = totalValue >= 4 ? 3 : (totalValue >= 2 ? 2 : 1);
-    const per = Math.max(1, Math.floor(totalValue / pieces));
-    const rem = Math.max(0, totalValue - per * pieces);
+  _spawnCoinFountain3D(x, z, amount = 1, allowDirect = false) {
+    // v6.0.7: Enemy coin drops disabled — coins are now placed on the road (Subway Surfers 10%/30%/60% system)!
+    if (!allowDirect) return;
+    const total = Math.max(1, Math.round(amount));
+    this._spawnRoadCoinFormation(total, 'straight', z, x);
+  }
+
+  // v6.0.7: Subway Surfers Road Coin Formation Spawner (straight, diagonal, zigzag, victory_runway)
+  _spawnRoadCoinFormation(totalValue, pattern = 'straight', startZ = -108, forcedLaneX = null) {
+    const valInt = Math.max(1, Math.round(totalValue || 0));
+    if (valInt <= 0) return 0;
+    const lanes = [-5.4, -2.7, 0, 2.7, 5.4];
+    const baseLaneIdx = (typeof forcedLaneX === 'number' && Number.isFinite(forcedLaneX))
+      ? lanes.reduce((bi, lx, idx) => Math.abs(lx - forcedLaneX) < Math.abs(lanes[bi] - forcedLaneX) ? idx : bi, 2)
+      : Math.floor(Math.random() * lanes.length);
+
+    let pieces = Math.min(valInt, pattern === 'victory_runway' ? 22 : (pattern === 'straight' ? 5 : 6));
+    if (pieces < 1) pieces = 1;
+    const per = Math.floor(valInt / pieces);
+    const rem = valInt - per * pieces;
+    const spacingZ = pattern === 'victory_runway' ? 3.2 : 4.1;
+    let spawnedVal = 0;
+
     for (let i = 0; i < pieces; i++) {
-      const slot = this._coinPool.find((c) => !c.inUse);
-      if (!slot) { this._addRoadCoins((per + (i === 0 ? rem : 0))); continue; }
+      const slot = this.pickupPool?.find?.(s => !s.inUse && s.kind === 'coin')
+        || this.coinPool?.find?.(s => !s.inUse);
+      const coinVal = per + (i === 0 ? rem : 0);
+      if (coinVal <= 0) continue;
+      if (!slot) {
+        // Pool saturated during dense victory runway -> credit cleanly so player never loses victory coins!
+        if (pattern === 'victory_runway') {
+          this._addRoadCoins(coinVal);
+          spawnedVal += coinVal;
+        }
+        continue;
+      }
+      let laneIdx = baseLaneIdx;
+      if (pattern === 'diagonal') {
+        const dir = baseLaneIdx <= 2 ? 1 : -1;
+        laneIdx = Math.max(0, Math.min(lanes.length - 1, baseLaneIdx + Math.floor(i / 2) * dir));
+      } else if (pattern === 'zigzag') {
+        const step = (i % 2 === 0) ? 0 : (baseLaneIdx >= 3 ? -1 : 1);
+        laneIdx = Math.max(0, Math.min(lanes.length - 1, baseLaneIdx + step));
+      } else if (pattern === 'victory_runway') {
+        // Gleaming twin/center golden corridor directly ahead of the player!
+        const pat = [2, 1, 3, 2, 0, 4];
+        laneIdx = pat[i % pat.length];
+      }
+      const cx = lanes[laneIdx];
+      const cz = startZ - i * spacingZ;
       slot.inUse = true;
       const mesh = slot.mesh;
-      mesh.position.set(x, 0.7, z);
+      mesh.position.set(cx, 0.85, cz);
       mesh.visible = true;
-      const ang = (i - (pieces - 1) * 0.5) * 0.7 + (Math.random() - 0.5) * 0.2;
       this.pickups.push({
-        active: true, kind: 'coin', mesh, poolSlot: slot, x, y: 0.7, z,
-        vx: Math.sin(ang) * 4.2, vy: 5.2 + Math.random() * 2.2, vz: -1.5,
-        popTimer: 0.42, value: per + (i === 0 ? rem : 0)
+        active: true, kind: 'coin', mesh, poolSlot: slot,
+        x: cx, y: 0.85, z: cz,
+        vx: 0, vy: 0, vz: 0, popTimer: 0,
+        value: coinVal
       });
+      spawnedVal += coinVal;
+    }
+    return spawnedVal;
+  }
+
+  // v6.0.7: Subway Surfers Road Coin Director — 10% Start (0-35%) | 30% Mid (35-90%) | 60% Victory Runway!
+  _tickSubwayRoadCoins(dt) {
+    if (this.victoryCelebTimer > 0 || this.finisherTimer > 0 || this.introTimer > 0) return;
+    if (this.isPrologue || this.bossSpawned) return;
+    this._roadCoinCd = (this._roadCoinCd ?? 1.4) - dt;
+    if (this._roadCoinCd > 0) return;
+
+    const cap = Math.max(1, this._getRoadCoinsCap());
+    if (this.runMode === 'endless' || this.runMode === 'skill_league') {
+      const remE = this._getRemainingCoinBudget(true);
+      if (remE <= 0) { this._roadCoinCd = 3.0; return; }
+      const chunkE = Math.min(remE, Math.max(3, Math.round(cap * 0.06)));
+      const pats = ['straight', 'diagonal', 'zigzag'];
+      this._spawnRoadCoinFormation(chunkE, pats[Math.floor(Math.random() * pats.length)], -112);
+      this._roadCoinCd = 4.2 + Math.random() * 1.8;
+      return;
+    }
+
+    const prog = Math.max(0, Math.min(1, (this.meters || 0) / Math.max(1, this.targetMeters || 1)));
+    const startTarget = Math.max(1, Math.round(cap * 0.10));
+    const midTarget = Math.max(1, Math.round(cap * 0.30));
+
+    if (prog < 0.35) {
+      const remStart = startTarget - (this._roadCoinsStartSpawned || 0);
+      if (remStart > 0) {
+        const chunk = Math.min(remStart, Math.max(2, Math.ceil(startTarget * 0.5)));
+        const got = this._spawnRoadCoinFormation(chunk, 'straight', -108);
+        this._roadCoinsStartSpawned = (this._roadCoinsStartSpawned || 0) + got;
+      }
+      this._roadCoinCd = 3.6 + Math.random() * 1.2;
+    } else if (prog < 0.90) {
+      const remMid = midTarget - (this._roadCoinsMidSpawned || 0);
+      if (remMid > 0) {
+        const chunk = Math.min(remMid, Math.max(3, Math.ceil(midTarget * 0.34)));
+        const pats = ['straight', 'diagonal', 'zigzag'];
+        const pat = pats[Math.floor(Math.random() * pats.length)];
+        const got = this._spawnRoadCoinFormation(chunk, pat, -112);
+        this._roadCoinsMidSpawned = (this._roadCoinsMidSpawned || 0) + got;
+      }
+      this._roadCoinCd = 3.4 + Math.random() * 1.4;
+    } else {
+      // Final 10% before boss/finish: save the entire 60% budget for the Golden Victory Runway!
+      this._roadCoinCd = 2.0;
     }
   }
 
@@ -3051,6 +3143,16 @@ export class Game3D {
     this.damageNums = [];
     this.floatingTexts = [];
     this.magnetTimer = 3.2;
+    // v6.0.7: Spawn the 60% Golden Victory Coin Runway directly ahead of the player!
+    if (!this._victoryRunwaySpawned && !this.isPrologue) {
+      this._victoryRunwaySpawned = true;
+      const capV = Math.max(1, this._getRoadCoinsCap());
+      const remV = this._getRemainingCoinBudget(true);
+      const runwayVal = Math.min(remV, Math.max(1, Math.round(capV * 0.60)));
+      if (runwayVal > 0) {
+        this._spawnRoadCoinFormation(runwayVal, 'victory_runway', (this.pz || 8.5) - 14);
+      }
+    }
     this.liftChargeActive = false;
     this.liftChargeTime = 0;
     this.steerPointerId = null;
@@ -5670,6 +5772,7 @@ export class Game3D {
   _updatePickups(dt) {
     const armMagMult = this.armorProfile?.magBonus || 1.0;
     const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0) * armMagMult * (this.chipBuffs?.magnetMult || 1.0);
+    this._tickSubwayRoadCoins?.(dt);
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pk = this.pickups[i];
       if (!pk.active) { if (pk.poolSlot) { pk.poolSlot.inUse = false; pk.poolSlot.mesh.visible = false; } else this.pickupGroup.remove(pk.mesh); this.pickups.splice(i, 1); continue; }

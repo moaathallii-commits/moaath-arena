@@ -484,11 +484,11 @@ function _ensureSonicV605Rig(rig, ud) {
   if (ud.sonicV605Grp) return ud.sonicV605Grp;
   if (!_sonicV605GeoH) {
     // Deeply curved wide horizontal crescent (bowing toward -Z = enemies!)
-    _sonicV605GeoH = new THREE.PlaneGeometry(3.35, 2.75);
+    _sonicV605GeoH = new THREE.PlaneGeometry(1.75, 1.55);
     _sonicV605GeoH.rotateX(-Math.PI / 2 + 0.18);
     _sonicV605GeoH.translate(0, 0.24, -0.35);
     // Angled volumetric cross-arc so the shockwave looks 3D & solid in FPV too!
-    _sonicV605GeoV = new THREE.PlaneGeometry(3.15, 2.15);
+    _sonicV605GeoV = new THREE.PlaneGeometry(1.60, 1.25);
     _sonicV605GeoV.rotateX(-Math.PI / 2 + 0.72);
     _sonicV605GeoV.translate(0, 0.56, -0.25);
   }
@@ -1031,7 +1031,7 @@ function _syncSlotEvoRig(slot, evoProf, isEnemy, sx, sy, sz, glbKey = '') {
     ud.shock1.visible = false;
     ud.shock2.visible = false;
     ud.shockDark.visible = false;
-    rig.scale.setScalar(avgS * 1.12 * evoBoost);
+    rig.scale.setScalar(avgS * 0.88 * evoBoost);
     rig.visible = true;
     return;
   }

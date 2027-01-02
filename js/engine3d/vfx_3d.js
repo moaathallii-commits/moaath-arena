@@ -2699,7 +2699,7 @@ export class Vfx3D {
             ud.enemyCore.scale.setScalar(ep);
         } else if (ud.isShock) {
           // v6.0.5: Aspect-Locked Sonic Expansion — NEVER flattens crescent into a thin horizontal wire!
-          const swEx = 1.0 + Math.min(0.62, (p.age || 0) * Math.max(0.85, p.expandRate || 1.05) * 0.34);
+          const swEx = 1.0 + Math.min(0.38, (p.age || 0) * Math.max(0.85, p.expandRate || 1.05) * 0.34);
           er.scale.set(ud.baseAvgS * swEx, ud.baseAvgS * (1.0 + (swEx - 1.0) * 0.52), ud.baseAvgS * swEx * 0.96);
         } else if (ud.isHybrid && ud.hybridSpin) {
             const dPulse = 1.0 + 0.05 * Math.sin((p.age || 0) * 14.0);
