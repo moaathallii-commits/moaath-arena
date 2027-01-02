@@ -2078,7 +2078,7 @@ export class Game3D {
     const rem = this._getRemainingCoinBudget(false);
     if (rem <= 0) return 0;
     const add = Math.min(rem, Math.max(0, Math.round(amount || 0)));
-    this.nearMissCoins += add;
+    return 0; /* v6.0.9: road-only coins — nearMissCoins disabled so 60% Victory Runway is ALWAYS reserved! */
     return add;
   }
 
@@ -3162,7 +3162,7 @@ export class Game3D {
     this.invulnTimer = 0;
     this.damageNums = [];
     this.floatingTexts = [];
-    this.magnetTimer = 3.2;
+    this.magnetTimer = 3.6;
     // v6.0.7: Spawn the 60% Golden Victory Coin Runway directly ahead of the player!
     if (!this._victoryRunwaySpawned && !this.isPrologue) {
       this._victoryRunwaySpawned = true;
