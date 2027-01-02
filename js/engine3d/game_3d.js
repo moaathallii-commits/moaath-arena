@@ -2030,6 +2030,7 @@ export class Game3D {
     this.vfx.spawnExplosion(this.px, 1.0, this.pz, 0x38bdf8, true);
     audio.playUpgrade();
     haptics.success();
+    this._emitHud?.();
     this.setPaused(false);
   }
 
@@ -2211,7 +2212,15 @@ export class Game3D {
     const diffHpM = this.runMode === 'campaign' ? (this.diffCfg?.hpMult || 1.0) : 1.0;
     const eliteHpM = eliteDef ? (eliteDef.hpMult || 2.4) : 1.0;
     if (spec.civilian) return null; // v6.0.10: Civilian cars removed for zero visual ambiguity!
-    const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale * diffHpM * eliteHpM);
+    let _baseHp = spec.hp;
+    let _effEliteHpM = eliteHpM;
+    if (actualType === 'sniper' && !eliteDef) {
+      const _el5 = getBiomeEliteSpec(chNum, 5);
+      const _el5Spec = ENEMY_SPECS[_el5?.baseType || 'mlrs_truck'] || ENEMY_SPECS.mlrs_truck;
+      _baseHp = _el5Spec?.hp || 195;
+      _effEliteHpM = _el5?.hpMult || 3.8;
+    }
+    const maxHp = spec.civilian ? 9999 : Math.round(_baseHp * hpScale * diffHpM * _effEliteHpM);
 
     const isRescue = Boolean(spec.rescue);
     const isHostile = !spec.civilian && !isRescue && !spec.destructible && !spec.explosive;
