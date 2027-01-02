@@ -360,7 +360,7 @@ export class Game3D {
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
     this.combo = 0; this.comboTimer = 0; this.comboCommsFired = false; this.ultCommsFired = false;
     this.introTimer = 0; this.finisherTimer = 0;
-    this.victoryCelebTimer = 0; this.victoryCelebFxCd = 0; this.defeatCinematicTimer = 0; this.defeatCinematicFxCd = 0; this._victoryAnnounced = false; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
+    this.victoryCelebTimer = 0; this.victoryCelebFxCd = 0; this.defeatCinematicTimer = 0; this.defeatCinematicFxCd = 0; this._defeatTriggered = false; this._victoryAnnounced = false; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
     this.shakeMs = 0; this.shakeDirX = 0; this.shakeDirZ = 0; this.shakeStrength = 1.0;
     this.yawAngle = 0; this.driftSparkCd = 0;
     this.grazeCount = 0; this.grazeFeverTier = 0; this.grazeFeverMult = 1.0; this.grazeTimer = 0;
@@ -730,6 +730,7 @@ export class Game3D {
     this._camBaseX = 0;
     this.victoryCelebTimer = 0;
     this.defeatCinematicTimer = 0;
+    this._defeatTriggered = false;
     if (this.playerRig?.root) this.playerRig.root.visible = true;
     document.getElementById("ie-low-hp-vignette")?.classList.remove("active");
     this.victoryCelebFxCd = 0;
@@ -2017,6 +2018,9 @@ export class Game3D {
 
   applyRevive(shieldRatio = 0.5) {
     this.revivedOnce = true;
+    this._defeatTriggered = false;
+    this.defeatCinematicTimer = 0;
+    if (this.playerRig?.root) this.playerRig.root.visible = true;
     this.hp = Math.max(20, Math.round(this.maxHp * shieldRatio));
     this._maxAllowedHp = this.hp;
     this._maxAllowedOpeningShield = 0;
@@ -3475,7 +3479,10 @@ export class Game3D {
 
   _handlePlayerDeath() {
     if (this.isPrologue) { this.hp = this.maxHp; return; } // Invincible showcase mode in Prologue!
-    if (this.defeatCinematicTimer > 0) return; // Already playing 2.0s AAA death explosion!
+    if (this._defeatTriggered || this.defeatCinematicTimer > 0) return; // Guard: NEVER re-trigger!
+    this._defeatTriggered = true;
+    this.hp = 0;
+    this._emitHud?.();
     this.defeatCinematicTimer = 2.0;
     this.defeatCinematicFxCd = 0.08;
     this.hitStopMs = 120;
@@ -3484,41 +3491,45 @@ export class Game3D {
     this.liftChargeActive = false;
     this.pointerActive = false;
     this.nitroActive = false;
+    this._clearBiomeLaneStrikes?.();
     document.getElementById('ie-low-hp-vignette')?.classList.remove('active');
     this.vfx.spawnExplosion(this.px, 1.15, this.pz, 0xffffff, true);
     this.vfx.spawnExplosion(this.px, 0.95, this.pz, 0xef4444, true);
-    this.vfx.spawnSparks(this.px, 1.35, this.pz, 0xfacc15, 22);
+    this.vfx.spawnImpactRing?.(this.px, 1.0, this.pz, 0xf97316, 4.2);
+    this.vfx.spawnSparks(this.px, 1.35, this.pz, 0xfacc15, 24);
     this.road.addScorchMark(this.px, this.pz, 3.8);
     audio.stopVoice();
     audio.playExplosion(true);
     haptics.heavy();
   }
 
-  _tickDefeatCinematic(dt) {
+  _tickDefeatCinematic(rawDt) {
     if (this.defeatCinematicTimer <= 0) return false;
+    const dt = Math.min(0.05, rawDt || 0.016);
     this.defeatCinematicTimer = Math.max(0, this.defeatCinematicTimer - dt);
     this.defeatCinematicFxCd -= dt;
     // Hide destroyed player chassis shortly after core flash
-    if (this.defeatCinematicTimer < 1.68 && this.playerRig?.root) {
+    if (this.defeatCinematicTimer < 1.72 && this.playerRig?.root) {
       this.playerRig.root.visible = false;
     }
-    // Chained secondary AAA explosions & burning debris sparks
+    // Chained secondary AAA explosions, shockwaves & burning debris sparks
     if (this.defeatCinematicFxCd <= 0 && this.defeatCinematicTimer > 0.25) {
-      this.defeatCinematicFxCd = 0.19;
+      this.defeatCinematicFxCd = 0.20;
       const ox = (Math.random() - 0.5) * 2.2;
       const oz = (Math.random() - 0.5) * 2.4;
       const col = Math.random() < 0.5 ? 0xf97316 : 0xef4444;
       this.vfx.spawnExplosion(this.px + ox, 0.7 + Math.random() * 1.1, this.pz + oz, col, true);
-      this.vfx.spawnSparks(this.px + ox, 1.1, this.pz + oz, 0xfef08a, 10);
+      this.vfx.spawnImpactRing?.(this.px + ox, 0.8, this.pz + oz, col, 2.4);
+      this.vfx.spawnSparks(this.px + ox, 1.1, this.pz + oz, 0xfef08a, 12);
       this.shakeMs = Math.max(this.shakeMs || 0, 180);
+      audio.playExplosion?.(false);
       haptics.medium?.();
     }
-    // Update VFX & road in dramatic 0.28x slow-motion
-    const slowDt = dt * 0.28;
+    // Update VFX & road in dramatic 0.26x slow-motion (NO shooting, NO enemy ticks!)
+    const slowDt = dt * 0.26;
     this.vfx?.update?.(slowDt);
     this.road?.update?.(slowDt, 8.0);
     if (this.defeatCinematicTimer <= 0) {
-      if (this.playerRig?.root) this.playerRig.root.visible = true;
       if (!this.revivedOnce && this.onOfferRevive) {
         this.setPaused(true);
         this.onOfferRevive(this.runId);
@@ -3775,6 +3786,8 @@ export class Game3D {
       if (this.finisherTimer <= 0) {
         this._startVictoryCelebration();
       }
+      } else if (this.defeatCinematicTimer > 0) {
+        this._tickDefeatCinematic(rawDt);
       } else if (this.victoryCelebTimer > 0) {
         this._updateVictoryCelebration(rawDt);
         if (this.victoryCelebTimer <= 0) { this._finishRun(true); return; }
@@ -6167,7 +6180,6 @@ export class Game3D {
   _updatePickups(dt) {
     const armMagMult = this.armorProfile?.magBonus || 1.0;
     const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0) * armMagMult * (this.chipBuffs?.magnetMult || 1.0);
-    if (this._tickDefeatCinematic?.(dt)) return;
     const _vigEl = document.getElementById('ie-low-hp-vignette');
     if (_vigEl) {
       const _lowHp = this.hp > 0 && (this.hp / Math.max(1, this.maxHp)) <= 0.25 && this.victoryCelebTimer <= 0 && !this.isPrologue;
