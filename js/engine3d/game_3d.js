@@ -49,7 +49,7 @@ const ENEMY_SPECS = {
   suicide_drone:  { hp: 46,  speed: 14.5, dmg: 26, coins: 5, rx: 0.82, rz: 1.05, fires: false, airborne: false, suicide: true },
   mortar_truck: { hp: 185, speed: 10.0, dmg: 24, coins: 7, rx: 1.18, rz: 2.05, fires: true, fireRate: 2.85, armored: true, mortar: true },
   mlrs_truck:     { hp: 195, speed: 9.8,  dmg: 22, coins: 9,  rx: 1.18, rz: 2.10, fires: true,  fireRate: 2.95, armored: true, mlrs: true },
-  sniper:         { hp: 92,  speed: 13.0, dmg: 52, coins: 12, rx: 1.12, rz: 1.85, fires: true,  fireRate: 4.10, armored: true, sniper: true },
+  sniper: { hp: 260,  speed: 13.0, dmg: 52, coins: 12, rx: 1.12, rz: 1.85, fires: true,  fireRate: 4.10, armored: true, sniper: true },
   ally_rescue:    { hp: 9999, speed: 7.2, dmg: 0,  coins: 15, rx: 0.95, rz: 1.45, fires: false, rescue: true },
   civilian:   { hp: 9999, speed: 13, dmg: 15, coins: 0, rx: 0.92, rz: 1.38, fires: false, civilian: true }
 };
@@ -360,7 +360,7 @@ export class Game3D {
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
     this.combo = 0; this.comboTimer = 0; this.comboCommsFired = false; this.ultCommsFired = false;
     this.introTimer = 0; this.finisherTimer = 0;
-    this.victoryCelebTimer = 0; this.victoryCelebFxCd = 0; this._victoryAnnounced = false; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
+    this.victoryCelebTimer = 0; this.victoryCelebFxCd = 0; this.defeatCinematicTimer = 0; this.defeatCinematicFxCd = 0; this._victoryAnnounced = false; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
     this.shakeMs = 0; this.shakeDirX = 0; this.shakeDirZ = 0; this.shakeStrength = 1.0;
     this.yawAngle = 0; this.driftSparkCd = 0;
     this.grazeCount = 0; this.grazeFeverTier = 0; this.grazeFeverMult = 1.0; this.grazeTimer = 0;
@@ -729,6 +729,9 @@ export class Game3D {
     this.chainKills = 0;
     this._camBaseX = 0;
     this.victoryCelebTimer = 0;
+    this.defeatCinematicTimer = 0;
+    if (this.playerRig?.root) this.playerRig.root.visible = true;
+    document.getElementById("ie-low-hp-vignette")?.classList.remove("active");
     this.victoryCelebFxCd = 0;
     this._victoryAnnounced = false;
     this._roadCoinsStartSpawned = 0;
@@ -2968,7 +2971,7 @@ export class Game3D {
   }
 
   _tickBiomeLaneStrikes(dt) {
-    if (this.victoryCelebTimer > 0 || this.finisherTimer > 0 || this.introTimer > 0 || this.isPrologue) {
+    if (this.victoryCelebTimer > 0 || this.finisherTimer > 0 || this.defeatCinematicTimer > 0 || this.introTimer > 0 || this.isPrologue) {
       this._clearBiomeLaneStrikes();
       return;
     }
@@ -3022,8 +3025,8 @@ export class Game3D {
         // Spawn fiery/elemental trail explosions as it tears down the lane!
         const bCol = s.style?.beamHex || 0xf97316;
         while (s.strikeZ >= s.nextTrailZ && s.nextTrailZ <= (this.pz || 8.5) + 6) {
-          this.vfx?.spawnExplosion?.(s.laneX, 1.1, s.nextTrailZ, false, bCol);
-          s.nextTrailZ += 12.0;
+          this.vfx?.spawnSparks?.(s.laneX, 1.2, s.nextTrailZ, bCol, 10);
+          s.nextTrailZ += 16.0;
         }
 
         // Camera shake as it roars past the player!
@@ -3472,17 +3475,58 @@ export class Game3D {
 
   _handlePlayerDeath() {
     if (this.isPrologue) { this.hp = this.maxHp; return; } // Invincible showcase mode in Prologue!
-    this.vfx.spawnExplosion(this.px, 1.0, this.pz, 0xef4444, true);
-    this.road.addScorchMark(this.px, this.pz, 3.2);
+    if (this.defeatCinematicTimer > 0) return; // Already playing 2.0s AAA death explosion!
+    this.defeatCinematicTimer = 2.0;
+    this.defeatCinematicFxCd = 0.08;
+    this.hitStopMs = 120;
+    this.shakeMs = 720;
+    this.shakeStrength = 1.95;
+    this.liftChargeActive = false;
+    this.pointerActive = false;
+    this.nitroActive = false;
+    document.getElementById('ie-low-hp-vignette')?.classList.remove('active');
+    this.vfx.spawnExplosion(this.px, 1.15, this.pz, 0xffffff, true);
+    this.vfx.spawnExplosion(this.px, 0.95, this.pz, 0xef4444, true);
+    this.vfx.spawnSparks(this.px, 1.35, this.pz, 0xfacc15, 22);
+    this.road.addScorchMark(this.px, this.pz, 3.8);
     audio.stopVoice();
     audio.playExplosion(true);
     haptics.heavy();
-    if (!this.revivedOnce && this.onOfferRevive) {
-      this.setPaused(true);
-      this.onOfferRevive(this.runId);
-    } else {
-      this._finishRun(false);
+  }
+
+  _tickDefeatCinematic(dt) {
+    if (this.defeatCinematicTimer <= 0) return false;
+    this.defeatCinematicTimer = Math.max(0, this.defeatCinematicTimer - dt);
+    this.defeatCinematicFxCd -= dt;
+    // Hide destroyed player chassis shortly after core flash
+    if (this.defeatCinematicTimer < 1.68 && this.playerRig?.root) {
+      this.playerRig.root.visible = false;
     }
+    // Chained secondary AAA explosions & burning debris sparks
+    if (this.defeatCinematicFxCd <= 0 && this.defeatCinematicTimer > 0.25) {
+      this.defeatCinematicFxCd = 0.19;
+      const ox = (Math.random() - 0.5) * 2.2;
+      const oz = (Math.random() - 0.5) * 2.4;
+      const col = Math.random() < 0.5 ? 0xf97316 : 0xef4444;
+      this.vfx.spawnExplosion(this.px + ox, 0.7 + Math.random() * 1.1, this.pz + oz, col, true);
+      this.vfx.spawnSparks(this.px + ox, 1.1, this.pz + oz, 0xfef08a, 10);
+      this.shakeMs = Math.max(this.shakeMs || 0, 180);
+      haptics.medium?.();
+    }
+    // Update VFX & road in dramatic 0.28x slow-motion
+    const slowDt = dt * 0.28;
+    this.vfx?.update?.(slowDt);
+    this.road?.update?.(slowDt, 8.0);
+    if (this.defeatCinematicTimer <= 0) {
+      if (this.playerRig?.root) this.playerRig.root.visible = true;
+      if (!this.revivedOnce && this.onOfferRevive) {
+        this.setPaused(true);
+        this.onOfferRevive(this.runId);
+      } else {
+        this._finishRun(false);
+      }
+    }
+    return true;
   }
 
   _startVictoryCelebration() {
@@ -6123,6 +6167,12 @@ export class Game3D {
   _updatePickups(dt) {
     const armMagMult = this.armorProfile?.magBonus || 1.0;
     const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0) * armMagMult * (this.chipBuffs?.magnetMult || 1.0);
+    if (this._tickDefeatCinematic?.(dt)) return;
+    const _vigEl = document.getElementById('ie-low-hp-vignette');
+    if (_vigEl) {
+      const _lowHp = this.hp > 0 && (this.hp / Math.max(1, this.maxHp)) <= 0.25 && this.victoryCelebTimer <= 0 && !this.isPrologue;
+      _vigEl.classList.toggle('active', _lowHp);
+    }
     this._tickSubwayRoadCoins?.(dt);
     this._tickBiomeLaneStrikes?.(dt);
     for (let i = this.pickups.length - 1; i >= 0; i--) {

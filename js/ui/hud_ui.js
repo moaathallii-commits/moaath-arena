@@ -202,13 +202,15 @@ export class HudUI {
     document.getElementById('comms-text').textContent = text;
     const bossVisible = Boolean(this.elBossWrap && !this.elBossWrap.classList.contains('hidden'));
     this.elCommsBar.classList.toggle('below-boss', bossVisible);
+    if (this.elBossBanner && !this.elBossBanner.classList.contains('hidden')) return;
     this.elCommsBar.classList.remove('hidden');
     this.commsTimer = setTimeout(() => this.elCommsBar?.classList.add('hidden'), 2300);
   }
 
   showBossBanner(boss) {
     if (!this.elBossBanner) return;
-    /* hide comms during boss banner */
+    /* v6.0.14: Cancel pending comms timer & hide comms during boss banner */
+    if (this.commsTimer) { clearTimeout(this.commsTimer); this.commsTimer = null; }
     this.elCommsBar?.classList.add('hidden');
     if (this.bossBannerTimer) clearTimeout(this.bossBannerTimer);
     document.getElementById('boss-banner-title').textContent = t('bossIncomingTitle');

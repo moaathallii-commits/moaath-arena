@@ -231,6 +231,15 @@ export class Hangar3D {
     }
 
     this.carHolder.position.set(0, 0, this.fireEnabled ? 1.4 : 0);
+    // v6.0.14: Hide procedural blocky fallback until real .glb model swaps in (zero cube flash!)
+    if (!this._v614FirstGlbReady && this.rig?.chassis && !this.rig.glbLoaded) {
+      this.rig.chassis.visible = false;
+      clearTimeout(this._v614FallbackReveal);
+      this._v614FallbackReveal = setTimeout(() => {
+        this._v614FirstGlbReady = true;
+        if (this.rig?.chassis) this.rig.chassis.visible = true;
+      }, 1500);
+    }
     this.carHolder.visible = true;
     // v5.9.7: EnvMap is already bound once in constructor; re-running PMREM on every swap blanks PBR car meshes on Adreno GPUs!
     if (!this.scene.environment) applyStudioEnvMap(this.renderer, this.scene);
