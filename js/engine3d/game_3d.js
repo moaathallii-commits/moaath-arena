@@ -3536,11 +3536,13 @@ export class Game3D {
     }
     // Update VFX & road in dramatic 0.26x slow-motion (NO shooting, NO enemy ticks!)
     const slowDt = dt * 0.26;
-    this.vfx?.update?.(slowDt);
-    this.road?.update?.(slowDt, 8.0);
+    try { this.vfx?.update?.(slowDt); } catch (_) {}
+    try { this.road?.update?.(slowDt, 8.0); } catch (_) {}
     if (this.defeatCinematicTimer <= 0) {
+      this.defeatCinematicTimer = 0;
       if (!this.revivedOnce && this.onOfferRevive) {
-        this.setPaused(true);
+        this.paused = true;
+        this.setPaused?.(true);
         this.onOfferRevive(this.runId);
       } else {
         this._finishRun(false);
@@ -3808,6 +3810,19 @@ export class Game3D {
   }
 
   _update(dt, inBulletTime = false) {
+    // v6.0.17: Bulletproof guard — NEVER allow gameplay to continue at 0 HP!
+    if (!this.isPrologue && (this._defeatTriggered || this.hp <= 0)) {
+      if (!this._defeatTriggered) { this._handlePlayerDeath(); return; }
+      if (this.defeatCinematicTimer > 0) return;
+      if (!this.revivedOnce && this.onOfferRevive) {
+        this.paused = true;
+        this.setPaused?.(true);
+        this.onOfferRevive(this.runId);
+      } else {
+        this._finishRun(false);
+      }
+      return;
+    }
     // Update Tactical Lift-Finger Bullet-Time Charge (Decision 12)
     if (!inBulletTime && this.introTimer <= 0) {
       if (this.liftChargeCooldown > 0) this.liftChargeCooldown = Math.max(0, this.liftChargeCooldown - dt);

@@ -486,7 +486,7 @@ export class Hangar3D {
         this.rig.root.scale.set(1, 1, 1);
       }
       if (this.rig.chassis) {
-        this.rig.chassis.visible = true;
+        this.rig.chassis.visible = Boolean(this._v614FirstGlbReady || this.rig.glbLoaded);
         this.rig.chassis.position.set(0, 0, 0);
         const rotZ = -(swayX - prevX) * 2.2;
         this.rig.chassis.rotation.z = Number.isFinite(rotZ) ? Math.max(-0.35, Math.min(0.35, rotZ)) : 0;
