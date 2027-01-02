@@ -735,6 +735,8 @@ export class Game3D {
     this._roadCoinsMidSpawned = 0;
     this._roadCoinCd = 1.4;
     this._victoryRunwaySpawned = false;
+    this._clearBiomeLaneStrikes?.();
+    this._laneStrikeCd = 7.5;
     if (this._v608CoinPool) { for (const cs of this._v608CoinPool) { cs.inUse = false; cs.mesh.visible = false; } }
     this.dronePulseCd = 3.2;
     this.droneTargetRef = null;
@@ -2201,6 +2203,7 @@ export class Game3D {
     const hpScale = this.isPrologue ? 2.8 : (this.chapterCfg?.hpScale || 1.0) * (1 + (sub - 1) * 0.09);
     const diffHpM = this.runMode === 'campaign' ? (this.diffCfg?.hpMult || 1.0) : 1.0;
     const eliteHpM = eliteDef ? (eliteDef.hpMult || 2.4) : 1.0;
+    if (spec.civilian) return null; // v6.0.10: Civilian cars removed for zero visual ambiguity!
     const maxHp = spec.civilian ? 9999 : Math.round(spec.hp * hpScale * diffHpM * eliteHpM);
 
     const isRescue = Boolean(spec.rescue);
@@ -2709,7 +2712,7 @@ export class Game3D {
     if (pieces < 1) pieces = 1;
     const per = Math.floor(valInt / pieces);
     const rem = valInt - per * pieces;
-    const spacingZ = pattern === 'victory_runway' ? 3.1 : 4.2;
+    const spacingZ = pattern === 'victory_runway' ? 1.85 : 4.2;
     let spawnedVal = 0;
 
     for (let i = 0; i < pieces; i++) {
@@ -2752,6 +2755,225 @@ export class Game3D {
   }
 
   // v6.0.7: Subway Surfers Road Coin Director — 10% Start (0-35%) | 30% Mid (35-90%) | 60% Victory Runway!
+  // ============================================================================
+  // v6.0.10: Biome-Themed Lethal Lane Strike (!) — Single & Chain Instant-Kill!
+  // ============================================================================
+  _getBiomeStrikeStyle() {
+    const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage || 1) / 7);
+    if (ch === 5 || ch === 16) return { kind: 'cryo',   warnHex: 0x38bdf8, beamHex: 0x67e8f9, labelAr: 'نيزك جليدي!',   labelEn: 'CRYO METEOR!' };
+    if (ch === 4 || ch === 11 || ch === 13) return { kind: 'magma', warnHex: 0xf97316, beamHex: 0xef4444, labelAr: 'قذيفة صهارة!',  labelEn: 'MAGMA STRIKE!' };
+    if (ch === 3 || ch >= 14) return { kind: 'orbital', warnHex: 0xd946ef, beamHex: 0x22d3ee, labelAr: 'شعاع مداري!',   labelEn: 'ORBITAL BEAM!' };
+    return { kind: 'missile', warnHex: 0xef4444, beamHex: 0xf97316, labelAr: 'صاروخ قاتل!', labelEn: 'MISSILE STRIKE!' };
+  }
+
+  _getLaneStrikeWarnTex() {
+    if (this._v610WarnTex) return this._v610WarnTex;
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 128, 128);
+    // Glowing red/amber warning triangle + crisp bold "!"
+    ctx.beginPath();
+    ctx.moveTo(64, 10); ctx.lineTo(118, 112); ctx.lineTo(10, 112); ctx.closePath();
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.92)';
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#fef08a';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 72px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 64, 78);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._v610WarnTex = tex;
+    return tex;
+  }
+
+  _ensureLaneStrikePool() {
+    if (this._laneStrikePool) return this._laneStrikePool;
+    this._laneStrikePool = [];
+    const stripGeo = new THREE.PlaneGeometry(2.35, 96);
+    stripGeo.rotateX(-Math.PI / 2);
+    const beamGeo = new THREE.CylinderGeometry(1.05, 1.25, 96, 12, 1, true);
+    beamGeo.rotateX(Math.PI / 2);
+    const warnTex = this._getLaneStrikeWarnTex();
+
+    for (let i = 0; i < 4; i++) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+
+      const stripMat = new THREE.MeshBasicMaterial({
+        color: 0xef4444, transparent: true, opacity: 0.42,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      const strip = new THREE.Mesh(stripGeo, stripMat);
+      strip.position.set(0, 0.09, -32);
+      strip.renderOrder = 14;
+
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xf97316, transparent: true, opacity: 0.0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(0, 1.15, -32);
+      beam.visible = false;
+      beam.renderOrder = 22;
+
+      const spMat = new THREE.SpriteMaterial({
+        map: warnTex, transparent: true, opacity: 0.96, depthTest: false
+      });
+      const warnSprite = new THREE.Sprite(spMat);
+      warnSprite.scale.set(2.35, 2.35, 1);
+      warnSprite.position.set(0, 2.1, -6);
+      warnSprite.renderOrder = 25;
+
+      grp.add(strip, beam, warnSprite);
+      this.pickupGroup.add(grp);
+      this._laneStrikePool.push({
+        inUse: false, grp, strip, stripMat, beam, beamMat, warnSprite, spMat,
+        laneX: 0, phase: 'idle', timer: 0, delay: 0, hitDone: false, style: null
+      });
+    }
+    return this._laneStrikePool;
+  }
+
+  _clearBiomeLaneStrikes() {
+    if (!this._laneStrikePool) return;
+    for (const s of this._laneStrikePool) {
+      s.inUse = false;
+      s.phase = 'idle';
+      s.grp.visible = false;
+      s.beam.visible = false;
+    }
+  }
+
+  _spawnBiomeLaneStrike(laneX, delaySec = 0) {
+    const pool = this._ensureLaneStrikePool();
+    const slot = pool.find(s => !s.inUse);
+    if (!slot) return;
+    const style = this._getBiomeStrikeStyle();
+    slot.inUse = true;
+    slot.laneX = laneX;
+    slot.delay = Math.max(0, delaySec);
+    slot.phase = delaySec > 0 ? 'queued' : 'telegraph';
+    slot.timer = 1.38;
+    slot.hitDone = false;
+    slot.style = style;
+
+    slot.grp.position.set(laneX, 0, 0);
+    slot.stripMat.color.setHex(style.warnHex);
+    slot.beamMat.color.setHex(style.beamHex);
+    slot.strip.visible = true;
+    slot.beam.visible = false;
+    slot.warnSprite.visible = true;
+    slot.grp.visible = (delaySec <= 0);
+
+    if (delaySec <= 0) {
+      audio.playBossAlarm?.();
+      haptics.light?.();
+      const isAr = document.documentElement.lang !== 'en';
+      this._addFloat3D(laneX, 2.7, (this.pz || 8.5) - 9, `! ${isAr ? style.labelAr : style.labelEn}`, '#ef4444', false);
+    }
+  }
+
+  _tickBiomeLaneStrikes(dt) {
+    if (this.victoryCelebTimer > 0 || this.finisherTimer > 0 || this.introTimer > 0 || this.isPrologue) {
+      this._clearBiomeLaneStrikes();
+      return;
+    }
+    const pool = this._ensureLaneStrikePool();
+
+    // Update active strikes
+    for (let i = 0; i < pool.length; i++) {
+      const s = pool[i];
+      if (!s.inUse) continue;
+
+      if (s.phase === 'queued') {
+        s.delay -= dt;
+        if (s.delay <= 0) {
+          s.phase = 'telegraph';
+          s.grp.visible = true;
+          audio.playBossAlarm?.();
+          haptics.light?.();
+        }
+        continue;
+      }
+
+      if (s.phase === 'telegraph') {
+        s.timer -= dt;
+        const pulse = 0.5 + 0.5 * Math.sin((1.4 - s.timer) * 22.0);
+        s.stripMat.opacity = 0.28 + pulse * 0.44;
+        const sc = 2.05 + pulse * 0.55;
+        s.warnSprite.scale.set(sc, sc, 1);
+        s.warnSprite.position.z = (this.pz || 8.5) - 11.5;
+
+        if (s.timer <= 0) {
+          // IMPACT! Sweep the entire lane!
+          s.phase = 'impact';
+          s.timer = 0.44;
+          s.warnSprite.visible = false;
+          s.beam.visible = true;
+          s.beamMat.opacity = 0.96;
+          s.stripMat.opacity = 0.85;
+          this.shakeMs = Math.max(this.shakeMs || 0, 260);
+          this.shakeStrength = Math.max(this.shakeStrength || 1, 1.45);
+          haptics.heavy?.();
+          const bCol = s.style?.beamHex || 0xf97316;
+          for (let bz = (this.pz || 8.5) + 2; bz >= -48; bz -= 12) {
+            this.vfx?.spawnExplosion?.(s.laneX, 1.2, bz, true, bCol);
+          }
+        }
+      } else if (s.phase === 'impact') {
+        s.timer -= dt;
+        const k = Math.max(0, s.timer / 0.44);
+        s.beamMat.opacity = k * 0.95;
+        s.stripMat.opacity = k * 0.70;
+        s.beam.scale.set(0.75 + (1 - k) * 0.7, 0.75 + (1 - k) * 0.7, 1);
+
+        // INSTANT KILL if player is caught inside the struck lane!
+        if (!s.hitDone && k > 0.25 && Math.abs((this.px || 0) - s.laneX) < 1.18) {
+          if ((this.invulnTimer || 0) <= 0 && !this.cmdTransform?.active) {
+            s.hitDone = true;
+            this._takePlayerDamage(999999, false);
+          }
+        }
+
+        if (s.timer <= 0) {
+          s.inUse = false;
+          s.phase = 'idle';
+          s.grp.visible = false;
+          s.beam.visible = false;
+        }
+      }
+    }
+
+    // Director: schedule next single or chain strike (always leaves >= 2 safe lanes!)
+    this._laneStrikeCd = (this._laneStrikeCd ?? 7.5) - dt;
+    if (this._laneStrikeCd > 0) return;
+
+    const lanes = [-5.4, -2.7, 0, 2.7, 5.4];
+    const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage || 1) / 7);
+    const playerLaneIdx = lanes.reduce((bi, lx, idx) => Math.abs(lx - (this.px || 0)) < Math.abs(lanes[bi] - (this.px || 0)) ? idx : bi, 2);
+
+    // Early chapters: 1 strike | Mid chapters: 1-2 chain | Late chapters: 2-3 chain
+    let count = 1;
+    if (ch >= 12) count = Math.random() < 0.55 ? 3 : 2;
+    else if (ch >= 4) count = Math.random() < 0.50 ? 2 : 1;
+    else if (Math.random() < 0.25) count = 2;
+
+    const chosen = [playerLaneIdx];
+    while (chosen.length < count) {
+      const cand = Math.floor(Math.random() * lanes.length);
+      if (!chosen.includes(cand)) chosen.push(cand);
+    }
+    for (let k = 0; k < chosen.length; k++) {
+      this._spawnBiomeLaneStrike(lanes[chosen[k]], k * 0.58);
+    }
+    this._laneStrikeCd = Math.max(7.2, 12.5 - ch * 0.22) + Math.random() * 3.5;
+  }
+
   _tickSubwayRoadCoins(dt) {
     if (this.victoryCelebTimer > 0 || this.finisherTimer > 0 || this.introTimer > 0) return;
     if (this.isPrologue || this.bossSpawned) return;
@@ -3156,13 +3378,13 @@ export class Game3D {
 
   _startVictoryCelebration() {
     if (this.victoryCelebTimer > 0) return;
-    this.victoryCelebTimer = this.isPrologue ? 2.8 : 3.0;
+    this.victoryCelebTimer = this.isPrologue ? 2.8 : 3.5;
     this.victoryCelebFxCd = 0.06;
     this._victoryAnnounced = true;
     this.invulnTimer = 0;
     this.damageNums = [];
     this.floatingTexts = [];
-    this.magnetTimer = 3.6;
+    this.magnetTimer = 4.0;
     // v6.0.7: Spawn the 60% Golden Victory Coin Runway directly ahead of the player!
     if (!this._victoryRunwaySpawned && !this.isPrologue) {
       this._victoryRunwaySpawned = true;
@@ -3170,7 +3392,7 @@ export class Game3D {
       const remV = this._getRemainingCoinBudget(true);
       const runwayVal = Math.min(remV, Math.max(1, Math.round(capV * 0.60)));
       if (runwayVal > 0) {
-        this._spawnRoadCoinFormation(runwayVal, 'victory_runway', (this.pz || 8.5) - 14);
+        this._spawnRoadCoinFormation(runwayVal, 'victory_runway', (this.pz || 8.5) - 9.5);
       }
     }
     this.liftChargeActive = false;
@@ -5793,6 +6015,7 @@ export class Game3D {
     const armMagMult = this.armorProfile?.magBonus || 1.0;
     const pullR = (this.magnetTimer > 0 ? 11.5 : 4.2) * (this.loadout?.commander?.passive?.magnetMult || 1.0) * armMagMult * (this.chipBuffs?.magnetMult || 1.0);
     this._tickSubwayRoadCoins?.(dt);
+    this._tickBiomeLaneStrikes?.(dt);
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pk = this.pickups[i];
       if (!pk.active) { if (pk.poolSlot) { pk.poolSlot.inUse = false; pk.poolSlot.mesh.visible = false; } else this.pickupGroup.remove(pk.mesh); this.pickups.splice(i, 1); continue; }
