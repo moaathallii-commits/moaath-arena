@@ -144,7 +144,7 @@ class AssetStreamer {
       }
 
       for (const k of keys) {
-        if (k.startsWith('ie-v') && !k.includes('v6.0.17')) {
+        if (k.startsWith('ie-v') && !k.includes('v6.1.0')) {
           try { await caches.delete(k); } catch (_) {}
         }
       }

@@ -1,3 +1,4 @@
+import { getCards24Effects, rollStageCardDropChance } from '../config/cards_24_radar.js';
 /**
  * Infinite Evolution — World-Class True 3D Tilted Combat Engine (Phase A v2.0.0 #210)
  * Powered by Three.js WebGL with:
@@ -360,7 +361,18 @@ export class Game3D {
     this.roadCoins = 0; this.nearMissCoins = 0; this.kills = 0;
     this.combo = 0; this.comboTimer = 0; this.comboCommsFired = false; this.ultCommsFired = false;
     this.introTimer = 0; this.finisherTimer = 0;
-    this.victoryCelebTimer = 0; this.victoryCelebFxCd = 0; this.defeatCinematicTimer = 0; this.defeatCinematicFxCd = 0; this._defeatTriggered = false; this._victoryAnnounced = false; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
+    this.victoryCelebTimer = 0;
+    this._cardCratePicked = false;
+    this._cardCrateSpawned = false;
+    this._cardCrateMesh = null;
+    this._cardCrateActive = false;
+    this._cardCratePos = { x: 0, z: -85 };
+    this._stageRollsCardCrate = (!this.isPrologue && !this.skillNormalized && this.runMode === 'campaign')
+      ? (Math.random() < rollStageCardDropChance(this.difficulty || 'normal', this.stage || 1))
+      : false;
+    if (!this.skillNormalized && this._cards24Fx?.startUltPct > 0 && this.ultRequiredSec > 0) {
+      this.ultChargeSec = Math.min(this.ultRequiredSec, (this.ultChargeSec || 0) + this.ultRequiredSec * this._cards24Fx.startUltPct);
+    } this.victoryCelebFxCd = 0; this.defeatCinematicTimer = 0; this.defeatCinematicFxCd = 0; this._defeatTriggered = false; this._victoryAnnounced = false; this.hitStopMs = 0; this.hitStopCooldownMs = 0;
     this.shakeMs = 0; this.shakeDirX = 0; this.shakeDirZ = 0; this.shakeStrength = 1.0;
     this.yawAngle = 0; this.driftSparkCd = 0;
     this.grazeCount = 0; this.grazeFeverTier = 0; this.grazeFeverMult = 1.0; this.grazeTimer = 0;
@@ -800,7 +812,16 @@ export class Game3D {
     const carHp = calcScaledPower(car?.stats?.baseHp || 120, this.loadout.carLv);
     const armHp = calcScaledPower(armor?.stats?.maxHp || 80, this.loadout.armorLv);
     const tacticsMult = 1 + (this.loadout.cmdTree.tactics || 0) * 0.08;
+    const _c24 = getCards24Effects(Boolean(this.skillNormalized));
+    this._cards24Fx = _c24;
     const cb = this.loadout.cardBuffs || { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 };
+    if (!this.skillNormalized && _c24.count > 0) {
+      cb.hpMult = (cb.hpMult || 1) * (1 + (_c24.hpBonus || 0));
+      cb.dmgMult = (cb.dmgMult || 1) * (1 + (_c24.dmgBonus || 0));
+      cb.ultMult = (cb.ultMult || 1) * (1 + (_c24.ultDmgBonus || 0));
+      cb.nitroMult = (cb.nitroMult || 1) * (1 + (_c24.nitroBonus || 0));
+      cb.coinsMult = (cb.coinsMult || 1) * (1 + (_c24.coinsBonus || 0));
+    }
     this.maxHp = Math.round((carHp + armHp) * tacticsMult * cb.hpMult * (this.chipBuffs?.maxHpMult || 1.0) * (this.elementalSets?.stats?.hpMult || 1.0));
     if (this.skillNormalized) { this.maxHp = 1250; this.loadout.cardBuffs = { hpMult: 1, nitroMult: 1, dmgMult: 1, ultMult: 1, coinsMult: 1 }; }
     this.hp = this.maxHp;
@@ -2956,7 +2977,7 @@ export class Game3D {
     slot.laneX = laneX;
     slot.delay = Math.max(0, delaySec);
     slot.phase = delaySec > 0 ? 'queued' : 'telegraph';
-    slot.timer = 1.35;
+    slot.timer = 1.35 + (this._cards24Fx?.strikeWarnBonus || 0);
     slot.hitDone = false;
     slot.style = style;
     slot.uvOffset = 0;
@@ -3097,6 +3118,57 @@ export class Game3D {
     }
 
     this._laneStrikeCd = Math.max(6.8, 11.5 - ch * 0.20) + Math.random() * 3.0;
+  }
+
+  _tickCardCrate24(dt) {
+    if (!this._stageRollsCardCrate || this.isPrologue || this.skillNormalized) return;
+    if (!this._cardCrateSpawned && (this.meters || 0) >= 650) {
+      this._cardCrateSpawned = true;
+      const lanes = [-5.4, -2.7, 0, 2.7, 5.4];
+      const lx = lanes[Math.floor(Math.random() * lanes.length)];
+      this._cardCratePos = { x: lx, z: -86 };
+      this._cardCrateActive = true;
+      if (!this._cardCrateMesh) {
+        const grp = new THREE.Group();
+        const box = new THREE.Mesh(
+          new THREE.BoxGeometry(1.35, 1.35, 1.35),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa855f7, emissiveIntensity: 0.9, metalness: 0.65, roughness: 0.25 })
+        );
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.05, 1.45, 24),
+          new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.6;
+        grp.add(box, ring);
+        this._cardCrateMesh = grp;
+        this.pickupGroup.add(grp);
+      }
+      this._cardCrateMesh.visible = true;
+      this._cardCrateMesh.position.set(lx, 1.15, -86);
+      const isAr = document.documentElement.lang !== 'en';
+      this._addFloat3D(lx, 3.2, -32, isAr ? '🃏 صندوق بطاقة نادرة!' : '🃏 RARE CARD CRATE!', '#facc15', false);
+      audio.playUpgrade?.();
+    }
+    if (!this._cardCrateActive || !this._cardCrateMesh) return;
+    this._cardCratePos.z += 15.5 * dt;
+    this._cardCrateMesh.position.set(this._cardCratePos.x, 1.15 + Math.sin(performance.now() * 0.006) * 0.22, this._cardCratePos.z);
+    this._cardCrateMesh.rotation.y += dt * 2.8;
+    const pz = this.pz || 8.5;
+    if (Math.hypot((this.px || 0) - this._cardCratePos.x, pz - this._cardCratePos.z) < 2.35) {
+      this._cardCrateActive = false;
+      this._cardCratePicked = true;
+      this._cardCrateMesh.visible = false;
+      this.vfx?.spawnImpactRing?.(this.px, 1.0, pz, 0xfacc15, 3.6);
+      this.vfx?.spawnSparks?.(this.px, 1.3, pz, 0xfde047, 18);
+      audio.playUpgrade?.();
+      haptics.success?.();
+      const isAr = document.documentElement.lang !== 'en';
+      this._addFloat3D(this.px, 2.8, pz, isAr ? '🃏 التقطت بطاقة! انجُ للنهاية!' : '🃏 CARD CRATE! SURVIVE TO UNLOCK!', '#fde047', false);
+    } else if (this._cardCratePos.z > pz + 14) {
+      this._cardCrateActive = false;
+      this._cardCrateMesh.visible = false;
+    }
   }
 
   _tickSubwayRoadCoins(dt) {
@@ -3675,7 +3747,7 @@ export class Game3D {
       noDmg: Boolean(victory && this.damageTaken === 0)
     };
     const result = {
-      runId: this.runId, mode: this.runMode, raidBossId: this.raidBossId, difficulty: this.difficulty || 'normal',
+      runId: this.runId, mode: this.runMode, cardCrateExtracted: Boolean(victory && this._cardCratePicked), cardCrateLost: Boolean(!victory && this._cardCratePicked), raidBossId: this.raidBossId, difficulty: this.difficulty || 'normal',
       endlessBossKills: this.endlessBossKills, endlessBossBonusCoins: Math.round(this.endlessBossBonusCoins || 0), grazeCount: this.grazeCount || 0, chainKills: this.chainKills || 0, stage: this.stage,
       victory: this.runMode === 'endless' ? false : victory, stars,
       bossDefeated: this.bossDefeated, bossId: this.bossId,
@@ -6210,6 +6282,7 @@ export class Game3D {
       _vigEl.classList.toggle('active', _lowHp);
     }
     this._tickSubwayRoadCoins?.(dt);
+    this._tickCardCrate24?.(dt);
     this._tickBiomeLaneStrikes?.(dt);
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const pk = this.pickups[i];

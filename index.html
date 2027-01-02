@@ -472,5 +472,36 @@
 
           <canvas id="referral-burst-canvas" class="hidden"></canvas>
   <script type="module" src="js/main.js"></script>
+
+<style id="v610-cards24-css">
+.c24-bar{display:flex;gap:8px;justify-content:center;margin:6px auto 4px;max-width:340px;z-index:20;position:relative;}
+.c24-btn{flex:1;padding:7px 10px;border-radius:12px;border:1px solid rgba(250,204,21,.45);background:linear-gradient(135deg,rgba(30,41,59,.92),rgba(15,23,42,.95));color:#fef08a;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.35);}
+.c24-btn.radar{border-color:rgba(56,189,248,.55);color:#7dd3fc;}
+#c24-modal,#c24-reveal{position:fixed;inset:0;z-index:9999;background:rgba(4,8,20,.90);backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:12px;}
+#c24-modal.open,#c24-reveal.open{display:flex;}
+.c24-panel{width:100%;max-width:440px;max-height:86vh;overflow-y:auto;background:#0b1222;border:1.5px solid rgba(250,204,21,.45);border-radius:18px;padding:14px;color:#f8fafc;}
+.c24-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px;}
+.c24-card{background:rgba(15,23,42,.85);border:1px solid rgba(148,163,184,.22);border-radius:14px;padding:8px;font-size:11px;text-align:center;transition:transform .2s ease;}
+.c24-card img{width:100%;aspect-ratio:256/340;object-fit:cover;border-radius:10px;margin-bottom:6px;filter:grayscale(1) brightness(.42);opacity:.65;}
+.c24-card.owned{border-color:rgba(250,204,21,.82);background:linear-gradient(155deg,rgba(88,28,135,.32),rgba(15,23,42,.95));box-shadow:0 0 14px rgba(250,204,21,.22);}
+.c24-card.owned img{filter:none;opacity:1;box-shadow:0 4px 14px rgba(0,0,0,.55);}
+#c24-rev-img{width:170px;aspect-ratio:256/340;object-fit:cover;border-radius:14px;border:2px solid #facc15;box-shadow:0 0 28px rgba(250,204,21,.55);margin:4px auto 10px;display:block;}
+</style>
+<div id="c24-modal"><div class="c24-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <strong id="c24-title" style="color:#facc15;font-size:15px;">🃏 ألبوم البطاقات الدائمة (0/24)</strong>
+    <button onclick="document.getElementById('c24-modal').classList.remove('open')" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:4px 10px;font-weight:800;">✕</button>
+  </div>
+  <div id="c24-radar-info" style="font-size:11px;color:#7dd3fc;margin-top:6px;"></div>
+  <div id="c24-grid" class="c24-grid"></div>
+</div></div>
+<div id="c24-reveal"><div class="c24-panel" style="text-align:center;max-width:340px;">
+  <img id="c24-rev-img" src="" alt="" style="display:none;" />
+  <div style="font-size:44px;display:none;" id="c24-rev-icon">🃏</div>
+  <h3 id="c24-rev-title" style="color:#facc15;margin:6px 0;">بطاقة دائمة جديدة!</h3>
+  <p id="c24-rev-desc" style="color:#e2e8f0;font-size:13px;margin:6px 0 14px;"></p>
+  <button onclick="document.getElementById('c24-reveal').classList.remove('open')" style="width:100%;padding:10px;border-radius:12px;border:none;background:linear-gradient(90deg,#f59e0b,#eab308);color:#0f172a;font-weight:900;font-size:14px;">رائع!</button>
+</div></div>
+
 </body>
 </html>

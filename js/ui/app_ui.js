@@ -1,3 +1,4 @@
+import { CARDS_24_CATALOG, loadCards24State, getCardRadarCost, activateCardRadar, claimExtractedCard24 } from '../config/cards_24_radar.js';
 import { tacticalGuideUI } from './tactical_guide.js';
 /**
  * Infinite Evolution — AAA Shell Controller (v1.2.0 Radical UI Overhaul)
@@ -453,7 +454,11 @@ export class AppUI {
         <div class="stage-row stages-7">${stagePills}</div>
       </div>
 
-      <button class="btn-3d btn-3d-launch" id="btn-launch-stage">
+      <div class="c24-bar">
+            <button class="c24-btn" id="btn-c24-album" type="button">🃏 البطاقات (${loadCards24State().unlocked.length}/24)</button>
+            <button class="c24-btn radar" id="btn-c24-radar" type="button">📡 رادار ${loadCards24State().radarStage ? ('م' + loadCards24State().radarStage) : (getCardRadarCost() + '🪙')}</button>
+          </div>
+          <button class="btn-3d btn-3d-launch" id="btn-launch-stage">
         <span class="btn-sweep"></span>
         <span class="launch-play-tri">▶</span>
         <span>${t('playNow')} — ${t('stageLabel')} ${this.selectedStage}</span>
@@ -488,6 +493,42 @@ export class AppUI {
     document.getElementById('btn-home-raids')?.addEventListener('click', () => endgameE2UI.open('raids'));
     document.getElementById('btn-home-clans')?.addEventListener('click', () => endgameE2UI.open(countUnclaimedAchievements(p) > 0 ? 'league' : 'clans'));
     this._bindChapterCardEvents();
+    document.getElementById('btn-c24-album')?.addEventListener('click', () => {
+      const st = loadCards24State();
+      const isAr = document.documentElement.lang !== 'en';
+      const set = new Set(st.unlocked);
+      const tEl = document.getElementById('c24-title');
+      if (tEl) tEl.textContent = isAr ? `🃏 ألبوم البطاقات الدائمة (${st.unlocked.length}/24)` : `🃏 Permanent Cards (${st.unlocked.length}/24)`;
+      const rEl = document.getElementById('c24-radar-info');
+      if (rEl) rEl.textContent = st.radarStage
+        ? (isAr ? `📡 الرادار نشط: صندوق بطاقة مضمون 100% في المرحلة ${st.radarStage}!` : `📡 Radar Active: 100% Card Crate in Stage ${st.radarStage}!`)
+        : (isAr ? 'فرصة السقوط الطبيعية 3.5%–6.5%، أو استخدم الرادار لضمان 100%.' : 'Natural drop 3.5%–6.5%, or use Radar for 100% guarantee.');
+      const gEl = document.getElementById('c24-grid');
+      if (gEl) gEl.innerHTML = CARDS_24_CATALOG.map(c => {
+        const own = set.has(c.id);
+        return `<div class="c24-card ${own ? 'owned' : ''}"><img src="${c.img}" alt="${c.en}" loading="lazy" /><div style="font-size:12px;color:${own ? '#fef08a' : '#94a3b8'};"><strong>${isAr ? c.ar : c.en}</strong></div><div style="color:#cbd5e1;margin-top:2px;font-size:10px;">${isAr ? c.descAr : c.descEn}</div></div>`;
+      }).join('');
+      document.getElementById('c24-modal')?.classList.add('open');
+    });
+    document.getElementById('btn-c24-radar')?.addEventListener('click', () => {
+      const st = loadCards24State();
+      const isAr = document.documentElement.lang !== 'en';
+      if (st.radarStage) {
+        this.toast?.(isAr ? `📡 الرادار يحدد المرحلة ${st.radarStage} حالياً!` : `📡 Radar already locked on Stage ${st.radarStage}!`);
+        return;
+      }
+      const cost = getCardRadarCost();
+      if ((api.player?.coins || 0) < cost) {
+        this.toast?.(isAr ? `تحتاج ${cost} عملة لتشغيل الرادار` : `Need ${cost} coins for Card Radar`);
+        return;
+      }
+      api.player.coins = Math.max(0, (api.player.coins || 0) - cost);
+      api._saveLocalPlayer?.();
+      const target = activateCardRadar(api.player?.campaignStage || 1);
+      const rBtn = document.getElementById('btn-c24-radar');
+      if (rBtn) rBtn.textContent = `📡 رادار م${target}`;
+      this.toast?.(isAr ? `📡 تم رصد بطاقة نادرة في المرحلة ${target} (مضمونة 100%)!` : `📡 Rare Card detected in Stage ${target} (100%)!`);
+    });
     document.getElementById('btn-launch-stage')?.addEventListener('click', () => {
       const targetCh = Math.ceil(this.selectedStage / STAGES_PER_CHAPTER);
       if (!hasSeenChapterBriefing(targetCh)) {
@@ -1052,6 +1093,28 @@ export class AppUI {
       if (runRes.victory) recordDifficultyClear(runRes.stage || stageNum, dCfgEnd.id, _earnedStarsE);
       const maxReachedCh = Math.ceil(Math.max(1, Number(api.player?.campaignStage || 1)) / STAGES_PER_CHAPTER);
       const farmMult = (dCfgEnd.id === 'normal' && ch < maxReachedCh - 2) ? 0.50 : 1.0;
+      if (runRes.cardCrateExtracted) {
+        const resC = claimExtractedCard24(runRes.stage || stageNum);
+        const isAr = document.documentElement.lang !== 'en';
+        const im = document.getElementById('c24-rev-img');
+        const ic = document.getElementById('c24-rev-icon');
+        const ti = document.getElementById('c24-rev-title');
+        const de = document.getElementById('c24-rev-desc');
+        if (resC.card) {
+          if (im) { im.src = resC.card.img; im.style.display = 'block'; }
+          if (ic) ic.style.display = 'none';
+          if (ti) ti.textContent = isAr ? `بطاقة دائمة جديدة: ${resC.card.ar}` : `New Permanent Card: ${resC.card.en}`;
+          if (de) de.textContent = isAr ? `${resC.card.descAr} (${resC.total}/24)` : `${resC.card.descEn} (${resC.total}/24)`;
+        } else {
+          api.player.coins = (api.player.coins || 0) + (resC.bonusCoins || 350);
+          api._saveLocalPlayer?.();
+          if (im) im.style.display = 'none';
+          if (ic) { ic.textContent = '🪙'; ic.style.display = 'block'; }
+          if (ti) ti.textContent = isAr ? 'مكافأة بطاقة مكررة!' : 'Duplicate Card Bonus!';
+          if (de) de.textContent = isAr ? `+${resC.bonusCoins} عملة إضافية` : `+${resC.bonusCoins} bonus coins`;
+        }
+        setTimeout(() => document.getElementById('c24-reveal')?.classList.add('open'), 450);
+      }
       const isFirstClear = Boolean(runRes.victory && (runRes.stage || stageNum) >= Math.max(1, Number(api.player?.campaignStage || 1)));
       const cmdDefEnd = IE_REGISTRY.getCommanderSafe?.(api.player?.equipped?.commander || 'cmd_01_tariq');
       const tacticsRk = Number(api.player?.commanders?.[api.player?.equipped?.commander || 'cmd_01_tariq']?.tree?.tactics || 0);
