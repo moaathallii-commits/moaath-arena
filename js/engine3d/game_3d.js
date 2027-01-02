@@ -2756,69 +2756,78 @@ export class Game3D {
 
   // v6.0.7: Subway Surfers Road Coin Director — 10% Start (0-35%) | 30% Mid (35-90%) | 60% Victory Runway!
   // ============================================================================
-  // v6.0.10: Biome-Themed Lethal Lane Strike (!) — Single & Chain Instant-Kill!
+  // v6.0.12: 8 Biome-Themed Lethal Lane Strikes + Cascading Warning Arrows (vvv)
+  // Clean single-block implementation (zero duplicate methods, safe retry reset!)
   // ============================================================================
   _getBiomeStrikeStyle(forcedIdx = null) {
     const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage || 1) / 7);
+    // High-contrast hazard dye palette (6 vivid colors)
+    const dyePalette = [0xef4444, 0xf97316, 0xd946ef, 0xfacc15, 0x22c55e, 0xec4899];
+    const randDye = dyePalette[Math.floor(Math.random() * dyePalette.length)];
     const styles = [
-      { id: 1, file: '01_missile',   warnHex: 0xef4444, beamHex: 0xf97316, labelAr: 'صاروخ باليستي!',   labelEn: 'MISSILE STRIKE!' },
-      { id: 2, file: '02_cryo',      warnHex: 0x38bdf8, beamHex: 0x67e8f9, labelAr: 'نيزك جليدي!',     labelEn: 'CRYO METEOR!' },
-      { id: 3, file: '03_magma',     warnHex: 0xf97316, beamHex: 0xef4444, labelAr: 'قذيفة صهارة!',    labelEn: 'MAGMA STRIKE!' },
-      { id: 4, file: '04_orbital',   warnHex: 0xd946ef, beamHex: 0x22d3ee, labelAr: 'شعاع مداري!',     labelEn: 'ORBITAL BEAM!' },
-      { id: 5, file: '05_lightning', warnHex: 0x3b82f6, beamHex: 0x60a5fa, labelAr: 'صاعقة رعدية!',    labelEn: 'LIGHTNING STRIKE!' },
-      { id: 6, file: '06_acid',      warnHex: 0x10b981, beamHex: 0x34d399, labelAr: 'قذيفة حمضية!',    labelEn: 'ACID STRIKE!' },
-      { id: 7, file: '07_airstrike', warnHex: 0xf59e0b, beamHex: 0xfbbf24, labelAr: 'قصف جوي عنقودي!', labelEn: 'AIR STRIKE!' },
-      { id: 8, file: '08_asteroid',  warnHex: 0xf43f5e, beamHex: 0xfda4af, labelAr: 'نيزك صخري!',      labelEn: 'ASTEROID STRIKE!' }
+      { id: 1, file: '01_missile',   warnHex: randDye, beamHex: randDye, labelAr: 'صاروخ باليستي!',   labelEn: 'MISSILE STRIKE!' },
+      { id: 2, file: '02_cryo',      warnHex: randDye, beamHex: randDye, labelAr: 'نيزك جليدي!',     labelEn: 'CRYO METEOR!' },
+      { id: 3, file: '03_magma',     warnHex: randDye, beamHex: randDye, labelAr: 'قذيفة صهارة!',    labelEn: 'MAGMA STRIKE!' },
+      { id: 4, file: '04_orbital',   warnHex: randDye, beamHex: randDye, labelAr: 'شعاع مداري!',     labelEn: 'ORBITAL BEAM!' },
+      { id: 5, file: '05_lightning', warnHex: randDye, beamHex: randDye, labelAr: 'صاعقة رعدية!',    labelEn: 'LIGHTNING STRIKE!' },
+      { id: 6, file: '06_acid',      warnHex: randDye, beamHex: randDye, labelAr: 'قذيفة حمضية!',    labelEn: 'ACID STRIKE!' },
+      { id: 7, file: '07_airstrike', warnHex: randDye, beamHex: randDye, labelAr: 'قصف جوي عنقودي!', labelEn: 'AIR STRIKE!' },
+      { id: 8, file: '08_asteroid',  warnHex: randDye, beamHex: randDye, labelAr: 'نيزك صخري!',      labelEn: 'ASTEROID STRIKE!' }
     ];
     if (typeof forcedIdx === 'number' && forcedIdx >= 0 && forcedIdx < 8) return styles[forcedIdx];
-    
-    // Distribute 8 types based on Chapters & Biomes
-    if (ch === 1 || ch === 7 || ch === 15) return styles[Math.random() < 0.8 ? 0 : 7]; // Missile / Asteroid
-    if (ch === 5 || ch === 16) return styles[1]; // Cryo Meteor
-    if (ch === 4 || ch === 11 || ch === 13) return styles[2]; // Magma Strike
-    if (ch === 3 || ch === 14 || ch === 18) return styles[3]; // Orbital Beam
-    if (ch === 8 || ch === 12) return styles[4]; // Lightning
-    if (ch === 10 || ch === 17) return styles[5]; // Acid
-    if (ch === 2 || ch === 9 || ch === 19) return styles[6]; // Air Strike
+    if (ch === 1 || ch === 7 || ch === 15) return styles[Math.random() < 0.75 ? 0 : 7];
+    if (ch === 5 || ch === 16) return styles[1];
+    if (ch === 4 || ch === 11 || ch === 13) return styles[2];
+    if (ch === 3 || ch === 14 || ch === 18) return styles[3];
+    if (ch === 8 || ch === 12) return styles[4];
+    if (ch === 10 || ch === 17) return styles[5];
+    if (ch === 2 || ch === 9 || ch === 19) return styles[6];
     return styles[Math.floor(Math.random() * styles.length)];
   }
 
   _getChevronArrowTex() {
-    if (this._v611ChevronTex) return this._v611ChevronTex;
+    if (this._v612ChevronTex) return this._v612ChevronTex;
     const c = document.createElement('canvas');
     c.width = 128; c.height = 256;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 128, 256);
-    
-    // Draw flowing translucent warning chevron arrows (vvv) on asphalt
+
+    // Thin glowing lane border rails
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.fillRect(4, 0, 6, 256);
+    ctx.fillRect(118, 0, 6, 256);
+
+    // Crisp bright chevron arrows pointing toward player (vvv)
     ctx.fillStyle = '#ffffff';
-    for (let y = 20; y < 256; y += 42) {
+    for (let y = 12; y < 256; y += 64) {
       ctx.beginPath();
-      ctx.moveTo(14, y);
-      ctx.lineTo(64, y + 26);
-      ctx.lineTo(114, y);
-      ctx.lineTo(64, y + 16);
+      ctx.moveTo(18, y);
+      ctx.lineTo(64, y + 36);
+      ctx.lineTo(110, y);
+      ctx.lineTo(110, y + 18);
+      ctx.lineTo(64, y + 54);
+      ctx.lineTo(18, y + 18);
       ctx.closePath();
       ctx.fill();
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1, 8);
+    tex.repeat.set(1, 14);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this._v611ChevronTex = tex;
+    this._v612ChevronTex = tex;
     return tex;
   }
 
   _getLaneStrikeWarnTex() {
-    if (this._v610WarnTex) return this._v610WarnTex;
+    if (this._v612WarnTex) return this._v612WarnTex;
     const c = document.createElement('canvas');
     c.width = 128; c.height = 128;
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, 128, 128);
     ctx.beginPath();
     ctx.moveTo(64, 10); ctx.lineTo(118, 112); ctx.lineTo(10, 112); ctx.closePath();
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.95)';
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.96)';
     ctx.fill();
     ctx.lineWidth = 7;
     ctx.strokeStyle = '#fef08a';
@@ -2830,146 +2839,82 @@ export class Game3D {
     ctx.fillText('!', 64, 78);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this._v610WarnTex = tex;
+    this._v612WarnTex = tex;
+    return tex;
+  }
+
+  _getBiomeStrikeSpriteTex(fileKey) {
+    if (!this._v612StrikeTexMap) this._v612StrikeTexMap = {};
+    if (this._v612StrikeTexMap[fileKey]) return this._v612StrikeTexMap[fileKey];
+    const loader = new THREE.TextureLoader();
+    const tex = loader.load(`assets/biome_strikes/${fileKey}.png`);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._v612StrikeTexMap[fileKey] = tex;
     return tex;
   }
 
   _ensureLaneStrikePool() {
     if (this._laneStrikePool) return this._laneStrikePool;
     this._laneStrikePool = [];
-    
-    // Chevron strip replaces old solid red warning stripe
-    const stripGeo = new THREE.PlaneGeometry(2.42, 96);
+    const stripGeo = new THREE.PlaneGeometry(2.38, 96);
     stripGeo.rotateX(-Math.PI / 2);
-    const arrowTex = this._getChevronArrowTex();
 
-    // 3D Cross-Quad for detailed downward environmental lethal strike mesh
+    // 3D Cross-Quad for downward environmental strike sprite (visible in 3rd-person & FPV!)
     const crossQuadGeo = new THREE.BufferGeometry();
-    const w = 5.2, h = 18.0;
+    const w = 4.6, h = 15.0;
     const vertices = new Float32Array([
-      -w/2, 0, 0,  w/2, 0, 0,  -w/2, h, 0,   w/2, h, 0,
-      0, 0, -w/2,  0, 0, w/2,   0, h, -w/2,  0, h, w/2
+      -w/2, 0, 0,   w/2, 0, 0,  -w/2, h, 0,   w/2, h, 0,
+       0, 0, -w/2,  0, 0, w/2,   0, h, -w/2,  0, h, w/2
     ]);
     const uvs = new Float32Array([
       0, 0,  1, 0,  0, 1,  1, 1,
       0, 0,  1, 0,  0, 1,  1, 1
     ]);
-    const indices = [0, 1, 2, 2, 1, 3,  4, 5, 6, 6, 5, 7];
     crossQuadGeo.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
     crossQuadGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    crossQuadGeo.setIndex(indices);
+    crossQuadGeo.setIndex([0, 1, 2, 2, 1, 3,  4, 5, 6, 6, 5, 7]);
 
+    const baseArrowTex = this._getChevronArrowTex();
     const warnTex = this._getLaneStrikeWarnTex();
 
     for (let i = 0; i < 6; i++) {
       const grp = new THREE.Group();
       grp.visible = false;
 
-      // Chevron arrow strip (dynamic moving vvv)
+      // Clone texture per slot so each lane scrolls smoothly and independently
+      const slotArrowTex = baseArrowTex.clone();
+      slotArrowTex.needsUpdate = true;
+
       const stripMat = new THREE.MeshBasicMaterial({
-        map: arrowTex, transparent: true, opacity: 0.58,
+        map: slotArrowTex, color: 0xef4444, transparent: true, opacity: 0.78,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
       const strip = new THREE.Mesh(stripGeo, stripMat);
-      strip.position.set(0, 0.11, -36);
-      strip.renderOrder = 14;
+      strip.position.set(0, 0.14, -34);
+      strip.renderOrder = 18;
 
-      // 3D Environmental Strike cross-quad with sprite texture
       const strikeMat = new THREE.MeshBasicMaterial({
-        transparent: true, opacity: 0.0,
+        color: 0xf97316, transparent: true, opacity: 0.0,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
       const strikeMesh = new THREE.Mesh(crossQuadGeo, strikeMat);
       strikeMesh.position.set(0, 0, 0);
       strikeMesh.visible = false;
-      strikeMesh.renderOrder = 24;
+      strikeMesh.renderOrder = 26;
 
       const spMat = new THREE.SpriteMaterial({
-        map: warnTex, transparent: true, opacity: 0.95, depthTest: false
+        map: warnTex, transparent: true, opacity: 0.98, depthTest: false
       });
       const warnSprite = new THREE.Sprite(spMat);
-      warnSprite.scale.set(2.35, 2.35, 1);
+      warnSprite.scale.set(2.4, 2.4, 1);
       warnSprite.position.set(0, 2.1, -6);
-      warnSprite.renderOrder = 25;
+      warnSprite.renderOrder = 28;
 
       grp.add(strip, strikeMesh, warnSprite);
       this.pickupGroup.add(grp);
       this._laneStrikePool.push({
-        inUse: false, grp, strip, stripMat, strikeMesh, strikeMat, warnSprite, spMat,
+        inUse: false, grp, strip, stripMat, slotArrowTex, strikeMesh, strikeMat, warnSprite, spMat,
         laneX: 0, phase: 'idle', timer: 0, delay: 0, hitDone: false, style: null, uvOffset: 0
-      });
-    }
-    return this._laneStrikePool;
-  }
-
-  _getLaneStrikeWarnTex() {
-    if (this._v610WarnTex) return this._v610WarnTex;
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, 128, 128);
-    // Glowing red/amber warning triangle + crisp bold "!"
-    ctx.beginPath();
-    ctx.moveTo(64, 10); ctx.lineTo(118, 112); ctx.lineTo(10, 112); ctx.closePath();
-    ctx.fillStyle = 'rgba(220, 38, 38, 0.92)';
-    ctx.fill();
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = '#fef08a';
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 72px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('!', 64, 78);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    this._v610WarnTex = tex;
-    return tex;
-  }
-
-  _ensureLaneStrikePool() {
-    if (this._laneStrikePool) return this._laneStrikePool;
-    this._laneStrikePool = [];
-    const stripGeo = new THREE.PlaneGeometry(2.35, 96);
-    stripGeo.rotateX(-Math.PI / 2);
-    const beamGeo = new THREE.CylinderGeometry(1.05, 1.25, 96, 12, 1, true);
-    beamGeo.rotateX(Math.PI / 2);
-    const warnTex = this._getLaneStrikeWarnTex();
-
-    for (let i = 0; i < 4; i++) {
-      const grp = new THREE.Group();
-      grp.visible = false;
-
-      const stripMat = new THREE.MeshBasicMaterial({
-        color: 0xef4444, transparent: true, opacity: 0.42,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-      });
-      const strip = new THREE.Mesh(stripGeo, stripMat);
-      strip.position.set(0, 0.09, -32);
-      strip.renderOrder = 14;
-
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: 0xf97316, transparent: true, opacity: 0.0,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-      });
-      const beam = new THREE.Mesh(beamGeo, beamMat);
-      beam.position.set(0, 1.15, -32);
-      beam.visible = false;
-      beam.renderOrder = 22;
-
-      const spMat = new THREE.SpriteMaterial({
-        map: warnTex, transparent: true, opacity: 0.96, depthTest: false
-      });
-      const warnSprite = new THREE.Sprite(spMat);
-      warnSprite.scale.set(2.35, 2.35, 1);
-      warnSprite.position.set(0, 2.1, -6);
-      warnSprite.renderOrder = 25;
-
-      grp.add(strip, beam, warnSprite);
-      this.pickupGroup.add(grp);
-      this._laneStrikePool.push({
-        inUse: false, grp, strip, stripMat, beam, beamMat, warnSprite, spMat,
-        laneX: 0, phase: 'idle', timer: 0, delay: 0, hitDone: false, style: null
       });
     }
     return this._laneStrikePool;
@@ -2980,8 +2925,9 @@ export class Game3D {
     for (const s of this._laneStrikePool) {
       s.inUse = false;
       s.phase = 'idle';
-      s.grp.visible = false;
-      s.beam.visible = false;
+      if (s.grp) s.grp.visible = false;
+      if (s.strikeMesh) s.strikeMesh.visible = false;
+      if (s.warnSprite) s.warnSprite.visible = false;
     }
   }
 
@@ -2994,7 +2940,7 @@ export class Game3D {
     slot.laneX = laneX;
     slot.delay = Math.max(0, delaySec);
     slot.phase = delaySec > 0 ? 'queued' : 'telegraph';
-    slot.timer = 1.38;
+    slot.timer = 1.45;
     slot.hitDone = false;
     slot.style = style;
     slot.uvOffset = 0;
@@ -3002,11 +2948,7 @@ export class Game3D {
     slot.grp.position.set(laneX, 0, 0);
     slot.stripMat.color.setHex(style.warnHex);
     slot.strikeMat.color.setHex(style.beamHex);
-    
-    // Load respective transparent biome strike sprite on the fly
-    const texPath = `assets/biome_strikes/${style.file}.png`;
-    const cachedTex = THREE.Cache?.get?.(texPath) || new THREE.TextureLoader().load(texPath);
-    slot.strikeMat.map = cachedTex;
+    slot.strikeMat.map = this._getBiomeStrikeSpriteTex(style.file);
     slot.strikeMat.needsUpdate = true;
 
     slot.strip.visible = true;
@@ -3029,7 +2971,6 @@ export class Game3D {
     }
     const pool = this._ensureLaneStrikePool();
 
-    // Update active strikes
     for (let i = 0; i < pool.length; i++) {
       const s = pool[i];
       if (!s.inUse) continue;
@@ -3047,46 +2988,42 @@ export class Game3D {
 
       if (s.phase === 'telegraph') {
         s.timer -= dt;
-        
-        // Dynamic cascading chevron arrows flowing down the lane (vvv)
-        s.uvOffset = (s.uvOffset || 0) + dt * 4.6;
-        if (s.stripMat.map) s.stripMat.map.offset.y = -s.uvOffset;
-        
-        const pulse = 0.5 + 0.5 * Math.sin((1.4 - s.timer) * 22.0);
-        s.stripMat.opacity = 0.32 + pulse * 0.48;
-        const sc = 2.10 + pulse * 0.55;
+        // Flowing chevron warning arrows toward the player (vvv)
+        s.uvOffset = (s.uvOffset || 0) + dt * 5.2;
+        if (s.slotArrowTex) s.slotArrowTex.offset.y = s.uvOffset;
+
+        const pulse = 0.5 + 0.5 * Math.sin((1.45 - s.timer) * 24.0);
+        s.stripMat.opacity = 0.45 + pulse * 0.48;
+        const sc = 2.15 + pulse * 0.55;
         s.warnSprite.scale.set(sc, sc, 1);
-        s.warnSprite.position.z = (this.pz || 8.5) - 11.2;
+        s.warnSprite.position.z = (this.pz || 8.5) - 10.5;
 
         if (s.timer <= 0) {
-          // IMPACT! The 8 Biome Strike crashes down with impact FX
           s.phase = 'impact';
-          s.timer = 0.48;
+          s.timer = 0.50;
           s.warnSprite.visible = false;
           s.strikeMesh.visible = true;
-          s.strikeMesh.position.set(0, 18.0, (this.pz || 8.5) - 10.0);
+          s.strikeMesh.position.set(0, 14.0, (this.pz || 8.5) - 6.0);
           s.strikeMat.opacity = 1.0;
-          s.stripMat.opacity = 0.90;
+          s.stripMat.opacity = 0.92;
           this.shakeMs = Math.max(this.shakeMs || 0, 280);
           this.shakeStrength = Math.max(this.shakeStrength || 1, 1.55);
           haptics.heavy?.();
-          
+
           const bCol = s.style?.beamHex || 0xf97316;
-          for (let bz = (this.pz || 8.5) + 2; bz >= -48; bz -= 10) {
+          for (let bz = (this.pz || 8.5) + 2; bz >= -48; bz -= 11) {
             this.vfx?.spawnExplosion?.(s.laneX, 1.1, bz, true, bCol);
           }
         }
       } else if (s.phase === 'impact') {
         s.timer -= dt;
-        const k = Math.max(0, s.timer / 0.48);
-        
-        // Fast downward plunging animation
-        s.strikeMesh.position.y = k * 18.0;
-        s.strikeMat.opacity = k * 1.0;
-        s.stripMat.opacity = k * 0.75;
+        const k = Math.max(0, s.timer / 0.50);
+        s.strikeMesh.position.y = Math.max(0, (k - 0.15) * 16.0);
+        s.strikeMat.opacity = Math.min(1.0, k * 1.4);
+        s.stripMat.opacity = k * 0.78;
 
-        // INSTANT KILL on player caught inside the struck lane
-        if (!s.hitDone && k > 0.20 && Math.abs((this.px || 0) - s.laneX) < 1.20) {
+        // INSTANT KILL if player is caught inside the struck lane!
+        if (!s.hitDone && k > 0.22 && Math.abs((this.px || 0) - s.laneX) < 1.18) {
           if ((this.invulnTimer || 0) <= 0 && !this.cmdTransform?.active) {
             s.hitDone = true;
             this._takePlayerDamage(999999, false);
@@ -3102,141 +3039,34 @@ export class Game3D {
       }
     }
 
-    // Director: schedule next single or intelligent pattern (Sweep, Pincer, Alternating, Progression)
+    // Director: schedule next single or tactical pattern (Sweep / Pincer / Alternating / Targeted)
     this._laneStrikeCd = (this._laneStrikeCd ?? 7.5) - dt;
     if (this._laneStrikeCd > 0) return;
 
     const lanes = [-5.4, -2.7, 0, 2.7, 5.4];
     const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage || 1) / 7);
     const pIdx = lanes.reduce((bi, lx, idx) => Math.abs(lx - (this.px || 0)) < Math.abs(lanes[bi] - (this.px || 0)) ? idx : bi, 2);
-
-    const patternType = Math.random();
     const chosenStyle = this._getBiomeStrikeStyle();
+    const pat = Math.random();
 
-    if (patternType < 0.28 && ch >= 4) {
-      // 1) SWEEP PATTERN: sequential lanes 1->2->3 or 5->4->3
+    if (pat < 0.28 && ch >= 4) {
       const dir = Math.random() < 0.5 ? 1 : -1;
       const start = dir === 1 ? 0 : 4;
       for (let k = 0; k < 3; k++) {
         const laneIdx = start + k * dir;
-        if (laneIdx >= 0 && laneIdx <= 4) {
-          this._spawnBiomeLaneStrike(lanes[laneIdx], k * 0.45, chosenStyle);
-        }
+        if (laneIdx >= 0 && laneIdx <= 4) this._spawnBiomeLaneStrike(lanes[laneIdx], k * 0.48, chosenStyle);
       }
-    } else if (patternType < 0.55 && ch >= 5) {
-      // 2) PINCER PATTERN: external lanes 0 & 4, or internal 1 & 3
+    } else if (pat < 0.55 && ch >= 5) {
       const pair = Math.random() < 0.5 ? [0, 4] : [1, 3];
-      pair.forEach(lIdx => {
-        this._spawnBiomeLaneStrike(lanes[lIdx], 0, chosenStyle);
-      });
-    } else if (patternType < 0.80 && ch >= 7) {
-      // 3) ALTERNATING PATTERN: 0, 2, 4 or 1, 3 (leaves safe buffers!)
+      pair.forEach(lIdx => this._spawnBiomeLaneStrike(lanes[lIdx], 0, chosenStyle));
+    } else if (pat < 0.80 && ch >= 7) {
       const set = Math.random() < 0.5 ? [0, 2, 4] : [1, 3];
-      set.forEach((lIdx, i) => {
-        this._spawnBiomeLaneStrike(lanes[lIdx], i * 0.40, chosenStyle);
-      });
+      set.forEach((lIdx, i) => this._spawnBiomeLaneStrike(lanes[lIdx], i * 0.42, chosenStyle));
     } else {
-      // 4) SINGLE / TARGETED DIRECT PATTERN
       this._spawnBiomeLaneStrike(lanes[pIdx], 0, chosenStyle);
     }
 
     this._laneStrikeCd = Math.max(6.8, 11.5 - ch * 0.20) + Math.random() * 3.0;
-  }
-
-  _tickBiomeLaneStrikes(dt) {
-    if (this.victoryCelebTimer > 0 || this.finisherTimer > 0 || this.introTimer > 0 || this.isPrologue) {
-      this._clearBiomeLaneStrikes();
-      return;
-    }
-    const pool = this._ensureLaneStrikePool();
-
-    // Update active strikes
-    for (let i = 0; i < pool.length; i++) {
-      const s = pool[i];
-      if (!s.inUse) continue;
-
-      if (s.phase === 'queued') {
-        s.delay -= dt;
-        if (s.delay <= 0) {
-          s.phase = 'telegraph';
-          s.grp.visible = true;
-          audio.playBossAlarm?.();
-          haptics.light?.();
-        }
-        continue;
-      }
-
-      if (s.phase === 'telegraph') {
-        s.timer -= dt;
-        const pulse = 0.5 + 0.5 * Math.sin((1.4 - s.timer) * 22.0);
-        s.stripMat.opacity = 0.28 + pulse * 0.44;
-        const sc = 2.05 + pulse * 0.55;
-        s.warnSprite.scale.set(sc, sc, 1);
-        s.warnSprite.position.z = (this.pz || 8.5) - 11.5;
-
-        if (s.timer <= 0) {
-          // IMPACT! Sweep the entire lane!
-          s.phase = 'impact';
-          s.timer = 0.44;
-          s.warnSprite.visible = false;
-          s.beam.visible = true;
-          s.beamMat.opacity = 0.96;
-          s.stripMat.opacity = 0.85;
-          this.shakeMs = Math.max(this.shakeMs || 0, 260);
-          this.shakeStrength = Math.max(this.shakeStrength || 1, 1.45);
-          haptics.heavy?.();
-          const bCol = s.style?.beamHex || 0xf97316;
-          for (let bz = (this.pz || 8.5) + 2; bz >= -48; bz -= 12) {
-            this.vfx?.spawnExplosion?.(s.laneX, 1.2, bz, true, bCol);
-          }
-        }
-      } else if (s.phase === 'impact') {
-        s.timer -= dt;
-        const k = Math.max(0, s.timer / 0.44);
-        s.beamMat.opacity = k * 0.95;
-        s.stripMat.opacity = k * 0.70;
-        s.beam.scale.set(0.75 + (1 - k) * 0.7, 0.75 + (1 - k) * 0.7, 1);
-
-        // INSTANT KILL if player is caught inside the struck lane!
-        if (!s.hitDone && k > 0.25 && Math.abs((this.px || 0) - s.laneX) < 1.18) {
-          if ((this.invulnTimer || 0) <= 0 && !this.cmdTransform?.active) {
-            s.hitDone = true;
-            this._takePlayerDamage(999999, false);
-          }
-        }
-
-        if (s.timer <= 0) {
-          s.inUse = false;
-          s.phase = 'idle';
-          s.grp.visible = false;
-          s.beam.visible = false;
-        }
-      }
-    }
-
-    // Director: schedule next single or chain strike (always leaves >= 2 safe lanes!)
-    this._laneStrikeCd = (this._laneStrikeCd ?? 7.5) - dt;
-    if (this._laneStrikeCd > 0) return;
-
-    const lanes = [-5.4, -2.7, 0, 2.7, 5.4];
-    const ch = this.chapterCfg?.chapter || Math.ceil(Math.max(1, this.stage || 1) / 7);
-    const playerLaneIdx = lanes.reduce((bi, lx, idx) => Math.abs(lx - (this.px || 0)) < Math.abs(lanes[bi] - (this.px || 0)) ? idx : bi, 2);
-
-    // Early chapters: 1 strike | Mid chapters: 1-2 chain | Late chapters: 2-3 chain
-    let count = 1;
-    if (ch >= 12) count = Math.random() < 0.55 ? 3 : 2;
-    else if (ch >= 4) count = Math.random() < 0.50 ? 2 : 1;
-    else if (Math.random() < 0.25) count = 2;
-
-    const chosen = [playerLaneIdx];
-    while (chosen.length < count) {
-      const cand = Math.floor(Math.random() * lanes.length);
-      if (!chosen.includes(cand)) chosen.push(cand);
-    }
-    for (let k = 0; k < chosen.length; k++) {
-      this._spawnBiomeLaneStrike(lanes[chosen[k]], k * 0.58);
-    }
-    this._laneStrikeCd = Math.max(7.2, 12.5 - ch * 0.22) + Math.random() * 3.5;
   }
 
   _tickSubwayRoadCoins(dt) {
